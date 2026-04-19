@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    :root { --bg: #0a0a0a; --card: #141414; --accent: #3498db; --text: #f0f0f0; --border: #2a2a2a; --sun: #f1c40f; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; font-size: 20px; }
+    .header { text-align: center; border-bottom: 3px solid var(--accent); padding-bottom: 10px; margin-bottom: 16px; }
+    .header h2 { margin: 0; color: var(--accent); font-size: 30px; text-transform: uppercase; }
+    .day-card { background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+    .day-card h4 { margin: 0 0 10px 0; color: var(--accent); font-size: 18px; display: flex; justify-content: space-between; border-bottom: 1px solid #333; padding-bottom: 5px; }
+    .weather-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #222; }
+    .row-label b { display: block; font-size: 16px; color: #fff; }
+    .row-label span { font-size: 13px; color: #888; }
+    .row-stats { display: flex; gap: 10px; text-align: right; }
+    .stat { display: flex; flex-direction: column; width: 75px; }
+    .stat small { font-size: 12px; color: #666; }
+    .temp-val { font-size: 22px; font-weight: bold; }
+    .feel-val { font-size: 12px; color: #aaa; }
+    .cold { color: #3498db; } .mild { color: #2ecc71; } .warm { color: #f39c12; } .hot { color: #e74c3c; }
+    .advice-box { background: #1c1c00; border-left: 5px solid var(--sun); padding: 18px; border-radius: 8px; font-size: 19px; margin-bottom: 15px; color: #eee; line-height: 1.4; }
+    .card { background: var(--card); border: 1px solid var(--border); padding: 15px; border-radius: 10px; margin-bottom: 10px; }
+    .card h3 { margin: 0 0 10px 0; font-size: 18px; color: var(--accent); text-transform: uppercase; border-bottom: 1px solid #333; }
+    .gear-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #222; font-size: 18px; }
+    .label { color: #888; }
+    details { background: var(--card); border: 2px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+    summary { padding: 18px; cursor: pointer; font-weight: bold; color: var(--accent); display: flex; justify-content: space-between; align-items: center; list-style: none; font-size: 20px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '▶'; font-size: 16px; color: var(--accent); transition: transform 0.3s ease; margin-left: 10px; }
+    details[open] summary::after { transform: rotate(90deg); }
+    .todo-item { display: flex; align-items: flex-start; background: rgba(255,255,255,0.05); padding: 16px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-size: 19px; text-align: left; }
+    .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; }
+    .todo-item span { line-height: 1.3; }
+    .todo-item.checked { opacity: 0.3; text-decoration: line-through; }
+    .weight-tag { background: #27ae60; color: #fff; padding: 6px 14px; border-radius: 6px; font-weight: bold; font-size: 22px; }
+    input, select, button { width: 100%; padding: 20px; border-radius: 10px; border: 1px solid var(--border); background: #1a1a1a; color: white; margin-top: 10px; font-size: 20px; box-sizing: border-box; }
+    button { background: var(--accent); font-weight: bold; cursor: pointer; border: none; margin-top: 25px; }
+    .hidden { display: none; }
+    label { font-size: 16px; color: #888; margin-top: 20px; display: block; font-weight: bold; text-transform: uppercase; }
+
+    a[onclick="openGearSheet()"]:hover {
+      background: var(--accent);
+      color: #fff !important;
+      box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
+    }
+
+    #btn-maps:hover, #btn-weather:hover {
+    background: #555 !important;
+    border-color: var(--accent);
+    }
+
+  /* Modern Card Style */
+  .card {
+    background: #00000;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    border: 1px solid #eee;
+    padding: 16px;
+    margin-bottom: 15px;
+    transition: transform 0.2s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px); /* Subtle lift when hovering */
+  }
+
+  /* Better Buttons */
+  button {
+    background: linear-gradient(135deg, #2c3e50, #34495e);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* Weather Highlight */
+  .weather-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 8px;
+  }
+  /* Progress Stepper */
+  .stepper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 25px;
+    gap: 15px;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    background: #ddd;
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+  .dot.active {
+    background: #2c3e50;
+    transform: scale(1.3);
+  }
+
+  #loader b {
+  display: inline-block;
+  animation: pulse 2.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.1); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Optional: Add a spinning ring around the icon */
+.spinner-ring {
+  width: 50px;
+  height: 50px;
+  border: 3px solid rgba(74, 222, 128, 0.1);
+  border-top: 3px solid #4ade80;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+  /* Step Container */
+  .setup-step {
+    transition: opacity 0.3s ease;
+  }
+  .hidden { display: none; }
+
+  /* Navigation Buttons */
+  .nav-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn-secondary {
+    background: #ecf0f1;
+    color: #7f8c8d;
+  }
+
+  /* Make the checkbox look better */
+  input[type="checkbox"] {
+    accent-color: #3498db; /* Blue check to match your UI */
+    cursor: pointer;
+  }
+.hidden {
+  display: none !important;
+}
+
+select {
+  /* 1. Reset & Custom Arrow (Keep your previous logic) */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23ffffff' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: calc(100% - 15px) center;
+  background-size: 12px;
+
+  /* 2. TEXT VISIBILITY FIXES */
+  display: block;        /* Ensures it takes up space */
+  width: 100%;           /* Fills the container */
+  color: #ffffff;        /* Explicitly set text color */
+  font-size: 16px;       /* Clear, readable size */
+  padding: 0 15px;       /* Left padding for the text */
+  padding-right: 40px;   /* Room for the arrow */
+  height: 48px;          /* Defined height */
+  line-height: 48px;     /* Matches height to vertically center text */
+  
+  /* 3. STYLING */
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  outline: none;
+  font-family: inherit;
+}
+
+/* 4. FIX FOR FOLDERS/OPTIONS COLOR */
+select option {
+  background-color: #1e1e1e; /* Dark background for the dropdown menu */
+  color: white;
+}
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: var(--bg); color: var(--text);
+  padding: 15px;
+   margin: 0;
+  font-size: 20px;
+  margin: 0;
+  display: flex;
+  justify-content: center; /* Centers the form horizontally */
+  align-items: flex-start; /* Keeps it at the top */
+  min-height: 150vh;
+  box-sizing: border-box;
+}
+
+#setup-view {
+  width: 100%;
+  max-width: 600px; /* This locks the size to a "Dialog" feel */
+  background: #1e1e1e;
+  border-radius: 15px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  padding: 20px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+/* The Input Badge */
+  .input-badge {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .input-badge input {
+    width: 38px;
+    background: none;
+    border: none;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 16px;
+    text-align: right;
+    outline: none;
+    font-family: inherit;
+    padding: 0;
+    margin: 0;
+  }
+
+.stat-row {
+    display: flex;
+    align-items: center; /* 🎯 Critical for vertical centering */
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 12px 16px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    height: 56px; /* Fixed height for consistency */
+  }
+  
+  .unit-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: #777;
+    margin-left: 4px;
+    text-transform: lowercase;
+  }
+
+  /* Dog-specific active state */
+  .dog-active {
+    background: rgba(74, 222, 128, 0.1);
+    border-color: rgba(74, 222, 128, 0.2);
+  }
+  
+  .dog-active input, .dog-active .unit-text {
+    color: #4ade80;
+  }
+
+
+  </style>
+</head>
+<body>
+
+<div id="setup-view" >
+  <div class="stepper">
+    <div id="dot-1" class="dot active"></div>
+    <div id="dot-2" class="dot"></div>
+    <div id="dot-3" class="dot"></div>
+    <div id="dot-4" class="dot"></div>
+  </div>
+
+  <div id="step-1" class="setup-step">
+    <h3 style="margin-top:0;">1. What's the activity? 🏔️</h3>
+    <label>Select Activity</label>
+    <select id="act-in">
+      <option value="Walk 🚶">Walk 🚶</option>
+      <option value="Hiking 🏔️">Hiking 🏔️</option>
+      <option value="Cycling 🚴">Cycling 🚴</option>
+      <option value="Running 🏃">Running 🏃</option>            
+    </select>
+    <div class="nav-buttons">
+      <button onclick="changeStep(2)">Next: Location →</button>
+    </div>
+  </div>
+
+  <div id="step-2" class="setup-step hidden">
+    <h3 style="margin-top:0;">2. Environment 📍</h3>
+    <label>Location (City, Country)</label>
+    <input type="text" id="loc-in" placeholder="e.g. Ciudad Real, ES">
+    
+    <label>Temperature Logic</label>
+    <select id="logic-in">
+      <option value="live">📡 Live Weather Forecast</option>
+      <option value="manual">🐾 Manual Selection</option>
+    </select>
+    
+    <div id="manual-temp-box" class="hidden">
+      <label>Manual Min Temp</label>
+      <select id="tmp-in">
+        <option value="18–22°C">18–22°C (Warm Night ☀️)</option>
+        <option value="15–18°C">15–18°C (Mild / Fresh 🍃)</option>
+        <option value="12–15°C">12–15°C (Cool Night ☁️)</option>
+        <option value="8–12°C">8–12°C (Chilly 🧣)</option>
+        <option value="5–8°C">5–8°C (Cold ❄️)</option>
+        <option value="2–5°C">2–5°C (Very Cold 🧊)</option>
+        <option value="0–2°C">0–2°C (Freezing ⛄)</option>
+        <option value="<0°C">&lt;0°C (Sub-Zero 🏔️)</option>
+      </select>
+    </div>
+
+    <div class="nav-buttons">
+      <button class="btn-secondary" onclick="changeStep(1)">← Back</button>
+      <button onclick="changeStep(3)">Next: Duration →</button>
+    </div>
+  </div>
+
+
+  <div id="step-3" class="setup-step hidden">
+    <h3 style="margin-top:0;">3. Duration 🕒</h3>
+    
+    <label>How long is the mission?</label>
+    <select id="duration-in" onchange="toggleSleepBox()">
+      <option value="quick">Quick Out (2-3 hrs) ⚡</option>
+      <option value="day">Full Day (Until Sunset) ☀️</option>
+      <option value="overnight">Overnight Trip ⛺</option>
+    </select>
+
+    <div id="sleep-system-box" class="hidden" style="margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); pt: 10px;">
+      <label>Sleep Loadout</label>
+      <select id="sleep-mode-in">
+        <option value="comfort">Comfort Setup 🛌</option>
+        <option value="ultralight">Ultralight Setup ⚡</option>
+      </select>
+    </div>
+
+    <div class="nav-buttons">
+      <button class="btn-secondary" onclick="changeStep(2)">← Back</button>
+      <button onclick="changeStep(4)">Next: Gear Loadout →</button>
+    </div>
+  </div>
+
+  <div id="step-4" class="setup-step hidden" style="font-family: sans-serif; color: white;">
+    <h3 style="margin-top:0; margin-bottom: 20px; font-size: 1.1em; letter-spacing: 0.5px;">4. Crew Stats ⚖️</h3>
+    
+      <div class="stat-row">
+      <span class="label-text">Your Weight</span>
+      <div class="input-badge">
+        <input id="user-weight-in" type="number" value="68">
+        <span class="unit-text">kg</span>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <label class="label-text" style="cursor:pointer; margin:0;">
+        <input type="checkbox" id="dog-coming" checked style="width:18px; height:18px; accent-color:#4ade80;">
+        <span>DOG COMING? 🐾</span>
+      </label>
+      
+      <div id="dog-weight-box" class="input-badge dog-active">
+        <input type="number" id="dog-weight-in" value="8.7" step="0.1">
+        <span class="unit-text">kg</span>
+      </div>
+    </div>
+    <div class="nav-buttons" style="margin-top: 25px;">
+      <button class="btn-secondary" onclick="changeStep(3)">← Back</button>
+      <button onclick="process()" style="background: #27ae60;">🚀 CALCULATE</button>
+    </div>
+  </div>
+  
+</div>
+
+<div id="loader" class="hidden" style="text-align:center; padding:100px 0; font-size: 22px; color: #eee;">
+  <div class="spinner-ring"></div>
+  📡 <b>Calculating ...</b>
+  <p style="font-size: 14px; color: #666; margin-top: 10px;">Analyzing parameters...</p>
+</div>
+
+<div id="result-view" class="hidden">  
+  <div class="header" style="border:none; display: flex; align-items: center; justify-content: center; gap: 10px;">
+    <h2 id="out-head" style="margin:0;"></h2>
+    <a href="javascript:void(0)" onclick="openExternal('maps')" style="text-decoration: none; font-size: 24px; opacity: 0.8;" title="View on Maps">🗺️</a>
+  </div>
+  
+  <input type="hidden" id="city-id-store">
+
+  <details class="card" id="weather-card-id">
+    <summary>
+      <span>📅 <b>WEATHER FORECAST</b> <small id="weather-summary-dates">(14/04 - 15/04)</small></span>
+    </summary>
+
+    <div class="details-content">
+      
+      <div class="day-card" id="card-now">
+        <h4><span>📡 LIVE CONDITIONS</span> <span>🕒 Now</span></h4>
+        <div class="weather-row">
+          <div class="row-label"><b>Current</b><span>Right now</span></div>
+          <div class="row-stats">
+            <div class="stat">
+              <b id="w-now-temp" class="temp-val">--°C</b>
+              <span id="w-now-feel" class="feel-val">🌡️ --°C</span>
+            </div>
+            <div class="stat"><small>🚩 Wind</small><b id="w-now-wind">--</b></div>
+            <div class="stat"><small>💧 Rain</small><b id="w-now-rain">--%</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card">
+        <h4><span id="d1-label">☀️ TODAY</span> <span>🌇 Sunset <span id="sun-set">--:--</span></span></h4>
+        <div class="weather-row">
+          <div class="row-label"><b>Peak Temp</b><span id="w-peak-time">@ --:--</span></div>
+          <div class="row-stats">
+            <div class="stat">
+              <b id="t1-temp" class="temp-val">--°C</b>
+              <span id="t1-feel" class="feel-val">🌡️ --°C</span>
+            </div>
+            <div class="stat"><small>🚩 Wind</small><b id="t1-wind">--</b></div>
+            <div class="stat"><small>💧 Rain</small><b id="t1-rain">--%</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card">
+        <h4><span id="d2-label">🌙 TOMORROW</span> <span>🌅 Sunrise <span id="sun-rise">--:--</span></span></h4>
+        <div class="weather-row">
+          <div class="row-label"><b>Minimum</b><span id="w-cold-time">Coldest Slot</span></div>
+          <div class="row-stats">
+            <div class="stat">
+              <b id="t3-temp" class="temp-val">--°C</b>
+              <span id="t3-feel" class="feel-val">🌡️ --°C</span>
+            </div>
+            <div class="stat"><small>🚩 Wind</small><b id="t3-wind">--</b></div>
+            <div class="stat"><small>💧 Rain</small><b id="t3-rain">--%</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: center; padding: 10px 0;">
+        <a href="javascript:void(0)" onclick="openExternal('weather')" style="color: var(--accent); font-size: 13px; text-decoration: none; border: 1px solid var(--accent); padding: 8px 24px; border-radius: 20px; display: inline-block; background: rgba(255,255,255,0.05);">
+          📊 SEE FULL DETAILS
+        </a>
+      </div>
+
+    </div>
+</details>
+
+<div class="card" id="header-card" style="text-align:center; border-bottom: 2px solid #4ade80;">
+  <div id="temp-logic-note" style="font-size: 16px; color: #eee; font-weight: bold;"></div>
+  <div id="feels-like-sub" style="font-size: 12px; color: #888; margin-top: 4px; font-style: italic;"></div>
+</div>
+
+<div class="card"><h3>🧥 Clothing</h3><div id="out-cloth"></div></div>
+<div class="card" id="dog-card-section"><h3>🐕 Dog Clothing</h3><div id="out-dog"></div></div>
+<div class="card" id="out-sleep-card"><h3 id="sleep-card-title">🛌 Sleep</h3><div id="out-sleep"></div></div>
+<div class="card"><h3>💧 Nutrition & Hydration (Hourly)</h3><div id="out-nutrition"></div></div>
+
+<div id="out-advice" class="advice-box"></div>
+
+  <details>
+    <summary><span>📦 GEAR CHECKLIST</span></summary>
+    <div class="details-content">
+      <div id="checklist-container"></div>
+      <div style="margin-top:15px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #333; padding-top:15px;">
+        <b>EST. BASE WEIGHT:</b> <span id="out-weight" class="weight-tag"></span>
+      </div>
+    </div>
+  </details>
+
+  <div style="text-align: center; margin-top: 20px; border-top: 1px solid #333; padding-top: 15px;">
+    <a href="javascript:void(0)" onclick="openGearSheet()" style="color: var(--accent); font-size: 14px; text-decoration: none; border: 1px solid var(--accent); padding: 8px 15px; border-radius: 20px;">
+      🔗 OPEN PACKWIZARD
+    </a>
+  </div>
+
+
+
+  <button onclick="resetMission()" style="background:#333; margin-top:20px;">RESET</button>
+</div>
+
+<script>
+
+window.onload = function() {
+  const actSelect = document.getElementById('act-in');
+  const savedAct = localStorage.getItem('pref_activity');
+
+  // Load Activity
+  if (savedAct) {
+    // Check if the saved value exists in our new list
+    const options = Array.from(actSelect.options).map(opt => opt.value);
+    if (options.includes(savedAct)) {
+      actSelect.value = savedAct;
+    } else {
+      actSelect.selectedIndex = 0; // Default to Hiking if no match
+    }
+  }
+    
+    // Load Activity
+  if (savedAct) {
+    // Check if the saved value exists in our new list
+    const options = Array.from(actSelect.options).map(opt => opt.value);
+    if (options.includes(savedAct)) {
+      actSelect.value = savedAct;
+    } else {
+      actSelect.selectedIndex = 0; // Default to Hiking if no match
+    }
+  }
+
+  if (localStorage.getItem('pref_location')) 
+    document.getElementById('loc-in').value = localStorage.getItem('pref_location');
+
+  const savedLive = localStorage.getItem('pref_isLive');
+  if (savedLive !== null) {
+    document.getElementById('logic-in').value = (savedLive === 'true') ? "live" : "manual";
+    const logicInput = document.getElementById('logic-in');
+    logicInput.dispatchEvent(new Event('change'));
+  }
+
+  const tempIn = localStorage.getItem('pref_temp_in');
+  const tempInputElem = document.getElementById('tmp-in');
+
+  if (tempIn !== null && tempInputElem) {
+    // 1. Set the value
+    tempInputElem.value = tempIn;    
+    tempInputElem.dispatchEvent(new Event('change'));
+    tempInputElem.dispatchEvent(new Event('input'));
+  }
+
+  savedSleep = localStorage.getItem('pref_sleepMode') 
+
+  if (localStorage.getItem('pref_userWeight')) 
+    document.getElementById('user-weight-in').value = localStorage.getItem('pref_userWeight');
+  
+  if (localStorage.getItem('pref_dogWeight')) 
+    document.getElementById('dog-weight-in').value = localStorage.getItem('pref_dogWeight');
+    
+  const savedDog = localStorage.getItem('pref_dog');
+  if (savedDog !== null) {
+    const isDog = (savedDog === 'true');
+    document.getElementById('dog-coming').checked = isDog;
+    document.getElementById('dog-weight-box').classList.toggle('hidden', !isDog);
+  }
+
+  if (localStorage.getItem('pref_duration')) 
+    document.getElementById('duration-in').value = localStorage.getItem('pref_duration');
+
+  // 2. Apply saved value OR default to 'none'
+  if (savedSleep && ["quick", "day", "overnight"].includes(savedSleep)) {
+    document.getElementById('pref_duration').value = savedSleep;
+  } else {
+    document.getElementById('pref_duration').value = "quick"; // Hard default
+  }  
+
+  // 2. Apply saved value OR default to 'none'
+  if (savedSleep && ["none", "comfort", "ultralight"].includes(savedSleep)) {
+    document.getElementById('sleep-mode-in').value = savedSleep;
+  } else {
+    document.getElementById('sleep-mode-in').value = "none"; // Hard default
+  }    
+};
+
+function getTempClass(tStr) {
+  let t = parseInt(tStr);
+  if (t >= 25) return 'hot'; if (t >= 18) return 'warm'; if (t >= 10) return 'mild'; return 'cold';
+}
+
+function process() {  
+  document.getElementById('setup-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  
+  
+  const activity = document.getElementById('act-in').value;  
+  const location = document.getElementById('loc-in').value;
+  const isLive = document.getElementById('logic-in').value === 'live';
+  const temp = document.getElementById('tmp-in').value;
+  
+  const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
+  const dogComing = document.getElementById('dog-coming').checked;
+  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
+
+  const duration = document.getElementById('duration-in').value;
+  const sleepMode = document.getElementById('sleep-mode-in').value;
+
+  // SAVE TO STORAGE
+  localStorage.setItem('pref_activity', activity);
+  localStorage.setItem('pref_location', location);
+  localStorage.setItem('pref_isLive', isLive);
+  localStorage.setItem('pref_userWeight', userWeight);
+  localStorage.setItem('pref_dogWeight', dogWeight);
+  localStorage.setItem('pref_dog', dogComing);
+  localStorage.setItem('pref_duration', duration);
+  localStorage.setItem('pref_sleepMode', sleepMode);
+  localStorage.setItem('pref_temp_in', temp);
+
+  google.script.run
+    .withSuccessHandler(draw)
+    .withFailureHandler(function(err) { alert(err); resetMission(); })
+    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing);
+}
+  
+
+function draw(r) {
+  document.getElementById('loader').classList.add('hidden');
+    
+  if (!r || r.error || !r.weather) {
+    alert("Activity Failed: " + (r.error || "Weather data missing. Check API key."));
+    resetMission();
+    return;
+  }
+
+  document.getElementById('city-id-store').value = r.weather.cityId;
+  document.getElementById('result-view').classList.remove('hidden');
+  document.getElementById('out-head').innerText = r.weather.location + " Plan";
+  
+  const dogComing = document.getElementById('dog-coming').checked;
+  document.getElementById('dog-card-section').classList.toggle('hidden', !dogComing);
+  var duration = document.getElementById('duration-in').value
+  
+  document.getElementById('temp-logic-note').innerHTML = `🛡️ <b>${r.activity.toUpperCase()}</b> gear for <b>${r.tempUsedText}</b>`;
+  document.getElementById('weather-summary-dates').innerText = `(${r.weather.d1} - ${r.weather.d2})`;
+  document.getElementById('out-advice').innerHTML = r.advice;
+
+  const w = r.weather;
+
+// 1. Global Info
+  document.getElementById('sun-set').innerText = w.sunset;
+  document.getElementById('sun-rise').innerText = w.sunrise;
+  document.getElementById('weather-summary-dates').innerText = `(${w.d1} - ${w.d2})`;
+
+  // 2. NOW CARD
+  document.getElementById('w-now-temp').innerText = w.current.temp;
+  document.getElementById('w-now-feel').innerText = `Feels ${w.current.feel}`;
+  document.getElementById('w-now-wind').innerText = w.current.wind;
+  document.getElementById('w-now-rain').innerText = w.current.rain;
+
+
+  applyWeatherStyles('w-now-temp', 'temp', w.current.temp);
+  applyWeatherStyles('w-now-wind', 'wind', w.current.wind);
+  applyWeatherStyles('w-now-rain', 'rain', w.current.rain);
+  
+
+  // 3. PEAK CARD
+  document.getElementById('t1-temp').innerText = w.peak.temp;
+  document.getElementById('t1-feel').innerText = `Feels ${w.peak.feel}`;
+  document.getElementById('t1-wind').innerText = w.peak.wind;
+  document.getElementById('t1-rain').innerText = w.peak.rain;
+  document.getElementById('w-peak-time').innerText = `@ ${w.peakTime}`;
+  applyWeatherStyles('t1-temp', 'temp', w.peak.temp);
+  applyWeatherStyles('t1-wind', 'wind', w.peak.wind);
+  applyWeatherStyles('t1-rain', 'rain', w.peak.rain);
+
+  
+
+  // 4. COLD CARD
+  document.getElementById('t3-temp').innerText = w.cold.temp;
+  document.getElementById('t3-feel').innerText = `Feels ${w.cold.feel}`;
+  document.getElementById('t3-wind').innerText = w.cold.wind;
+  document.getElementById('t3-rain').innerText = w.cold.rain;
+  document.getElementById('w-cold-time').innerText = `@ ${w.coldTime}`;
+
+  applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
+  applyWeatherStyles('t3-wind', 'wind', w.cold.wind);
+  applyWeatherStyles('t3-rain', 'rain', w.cold.rain);
+  
+
+  document.getElementById('out-cloth').innerHTML = 
+  `<div class="gear-row"><span class="label">Active:</span> <b>${r.clothing.active}</b></div>
+  <div class="gear-row"><span class="label">Puffer:</span> <b>${r.clothing.static}</b></div>
+  <div class="gear-row"><span class="label">Shell:</span> <b>${r.clothing.shell}</b></div>
+  <div class="gear-row"><span class="label">Bottom:</span> <b>${r.clothing.bottoms}</b></div>
+  <div class="gear-row"><span class="label">Gloves:</span> <b>${r.clothing.gloves}</b></div>
+  <div class="gear-row"><span class="label">Accesories:</span> <b>${r.clothing.acc}</b></div>`
+  ;
+  
+
+// 1. Get the duration and sleep system details from the results object 'r'
+  const isOvernight = (duration.toLowerCase() === 'overnight');
+  const sleepCard = document.getElementById('out-sleep-card');
+
+  if (!isOvernight) {
+    // Hide the card if it's just a Quick Out or Day Trip
+    sleepCard.classList.add('hidden');
+  } else {
+    // Show the card and fill it with data
+    sleepCard.classList.remove('hidden');
+    
+    // Update the title to show if it's Comfort or Ultralight
+    const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
+    document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+
+    document.getElementById('out-sleep').innerHTML = `
+      <div class="gear-row"><span class="label">Shelter:</span> <b>${r.sleep.tent}</b></div>
+      <div class="gear-row"><span class="label">Pad:</span> <b>${r.sleep.pad}</b></div>
+      <div class="gear-row"><span class="label">Bag/Quilt:</span> <b>${r.sleep.bag}</b></div>
+      <div class="gear-row"><span class="label">Base:</span> <b>${r.sleep.base}</b></div>
+      <div class="gear-row"><span class="label">Accessories:</span> <b>${r.sleep.acc}</b></div>
+    `;
+  }
+
+  document.getElementById('out-dog').innerHTML = `<div class="gear-row"><span class="label">Active:</span> <b>${r.dog.active}</b></div><div class="gear-row"><span class="label">Static/Sleep:</span> <b>${r.dog.sleep}</b></div>`;
+
+  document.getElementById('out-weight').innerText = r.weight + " kg";
+  const cont = document.getElementById('checklist-container');
+  cont.innerHTML = "";
+  r.totalList.forEach(item => {
+    let div = document.createElement('div');
+    div.className = "todo-item";
+    div.innerHTML = `<input type="checkbox"> <span>${item}</span>`;
+    div.onclick = function() { let c = this.querySelector('input'); c.checked = !c.checked; this.classList.toggle('checked', c.checked); };
+    cont.appendChild(div);
+  });
+
+  updateNutrition(r.activity, r.tempUsed, dogComing, duration);
+}
+
+function updateNutrition(activity, targetTemp, dogComing, duration) {
+  const target = document.getElementById('out-nutrition');
+  
+  const myWeight = parseFloat(document.getElementById('user-weight-in').value) || 75;
+  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 8.7;
+  
+  // 1. ENSURE TEMP IS A NUMBER
+  // If targetTemp is "0-2°C", this extracts 0. If it's already a number, it stays a number.
+  const temp = (typeof targetTemp === "string") 
+    ? (parseInt(targetTemp.match(/-?\d+/)) || 0) 
+    : targetTemp;
+
+  const act = activity.toLowerCase();
+
+  // 2. Base Multipliers
+  let waterMult = 5;    
+  let calMult = 3.5;    
+  let dogWaterMult = 3; 
+  let dogCalMult = 2.5;
+
+  // 3. Activity Intensity
+  if (act.includes("running")) { 
+    waterMult = 8; calMult = 10; dogWaterMult = 6; dogCalMult = 7;
+  } else if (act.includes("cycling")) { 
+    waterMult = 7; calMult = 8; 
+    dogWaterMult = 2.5; 
+    dogCalMult = 1.5; 
+  } else if (act.includes("hiking")) { 
+    waterMult = 6; calMult = 5; dogWaterMult = 4; dogCalMult = 4;
+  } else if (act.includes("walk")) {
+    waterMult = 3.5;  calMult = 2.5;  dogWaterMult = 2.5;  dogCalMult = 2.0;
+  }
+
+  // 4. Duration Multiplier
+  let durMult = 1.0;
+  if (duration === "day") durMult = 1.2;
+  if (duration === "overnight") durMult = 1.5;
+
+  // 5. Environmental Adjustments
+  if (temp > 25) { 
+    waterMult += 3; 
+    dogWaterMult += (act.includes("cycling")) ? 3.5 : 2.5; 
+  } 
+  if (temp < 5) { 
+    calMult *= 1.25; 
+    if (act.includes("cycling")) {
+       dogCalMult *= 1.5; 
+       dogWaterMult -= 0.5; 
+    } else {
+       dogCalMult *= 1.2;
+    }
+  }
+
+  // 6. Final Calculations
+  const myWater = Math.round(waterMult * myWeight * durMult);
+  const myCalories = Math.round(calMult * myWeight * durMult);
+  const finalDogWater = Math.round(dogWaterMult * dogWeight * durMult);
+  const finalDogCals = Math.round(dogCalMult * dogWeight * durMult);
+
+  // 7. Generate HTML
+  // Only show "Static" label if the activity is cycling
+  const dogStatus = act.includes("cycling") ? " (Static)" : "";
+  
+  let dogHtml = dogComing ? `
+    <div class="gear-row" style="border-top: 1px solid rgba(255,255,255,0.1); margin-top: 5px; padding-top: 5px;">
+      <span class="label">🐾 Dog${dogStatus}:</span> <b>~${finalDogWater}ml | ~${finalDogCals}kcal / hr</b>
+    </div>` : "";
+
+  // Only add the static disclaimer to the footer if cycling
+  const staticDisclaimer = act.includes("cycling") ? " Dog is static during cycling." : "";
+  const dogText = dogComing ? ` and the weight of your dog of ${dogWeight} kg` : "";
+
+  target.innerHTML = `
+    <div class="gear-row"><span class="label">🏃 Activity:</span> <b>${activity}</b></div>
+    <div class="gear-row"><span class="label">💧 Your Water:</span> <b>~${myWater}ml / hr</b></div>
+    <div class="gear-row"><span class="label">⚡ Your Energy:</span> <b>~${myCalories}kcal / hr</b></div>
+    ${dogHtml}
+    <div style="font-size: 12px; color: #888; margin-top: 8px; font-style: italic;">
+      *Adjusted for ${duration.toUpperCase()} activity (${targetTemp}).${staticDisclaimer} include your weight of ${myWeight} kg ${dogText}
+    </div>
+  `;
+
+  // 1. Identify the logic used for the result
+  // Assuming your result object 'r' contains the logic type
+  const isManual = (document.getElementById('logic-in').value === "manual");
+
+  const weatherCard = document.getElementById('weather-card-id');
+
+  // 2. Hide or Show based on the result context
+  if (isManual) {
+    weatherCard.classList.add('hidden');
+  } else {
+    weatherCard.classList.remove('hidden');
+  }
+}
+
+function openGearSheet() {
+  // Replace the URL below with your PackWizard Share Link
+  window.open('https://www.packwizard.com/packs', '_blank');
+}
+
+function resetMission() {
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  changeStep(1);
+  window.scrollTo(0, 0);
+}
+
+function openExternal(type) {
+  const location = document.getElementById('out-head').innerText.replace(" PLAN", "");
+  const cityId = document.getElementById('city-id-store').value;
+  const encodedLoc = encodeURIComponent(location);
+  
+  let url = "";
+  if (type === 'maps') {
+    // Standard Google Maps search
+    url = "https://www.google.com/maps/search/" + encodedLoc;
+  } else {
+    // If we have a cityId, use the direct link. Otherwise, fallback to search.
+    url = cityId ? 
+      "https://openweathermap.org/city/" + cityId : 
+      "https://openweathermap.org/find?q=" + encodedLoc;
+  }
+  
+  window.open(url, '_blank');
+}
+
+function changeStep(stepNumber) {
+  // Hide all steps
+  document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
+  // Show target step
+  document.getElementById('step-' + stepNumber).classList.remove('hidden');
+  
+  // Update Dots
+  document.querySelectorAll('.dot').forEach((dot, idx) => {
+    dot.classList.toggle('active', idx === (stepNumber - 1));
+  });
+}
+
+// Ensure the "Manual Temp" only shows when "Manual" is selected
+document.getElementById('logic-in').onchange = function() {
+  const isManual = this.value === 'manual';
+  document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
+};
+
+// Toggle dog weight input
+document.getElementById('dog-coming').onchange = function() {
+  document.getElementById('dog-weight-box').classList.toggle('hidden', !this.checked);
+};
+
+// Toggle the sleep box based on duration
+function toggleSleepBox() {
+  const duration = document.getElementById('duration-in').value;
+  const sleepBox = document.getElementById('sleep-system-box');
+  sleepBox.classList.toggle('hidden', duration !== 'overnight');
+}
+
+function applyWeatherStyles(id, type, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+
+  let val = parseInt(value);
+  let color = "#fff"; // Default white
+
+  if (type === 'temp' || type === 'feel') {
+    if (val <= 5 || val >= 32) color = "#ff4d4d";      // Danger: Red
+    else if (val <= 11 || val >= 27) color = "#ffa500"; // Caution: Orange
+    else color = "#4ade80";                            // Good: Green
+  } 
+  else if (type === 'wind') {
+    if (val >= 35) color = "#ff4d4d";
+    else if (val >= 18) color = "#ffa500";
+    else color = "#4ade80";
+  } 
+  else if (type === 'rain' || type === 'hum') {
+    if (val >= 75) color = "#ff4d4d";
+    else if (val >= 40) color = "#ffa500";
+    else color = "#4ade80";
+  }
+
+  el.style.color = color;
+  el.innerText = (type === 'rain' || type === 'hum') ? val + "%" : val + (type === 'wind' ? " km/h" : "°C");
+}
+
+</script>
+</body>
+</html>
