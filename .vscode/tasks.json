@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Push to Google",
+      "type": "shell",
+      "command": "clasp push",
+      "problemMatcher": []
+    },
+    {
+      "label": "Watch & Push to Google",
+      "type": "shell",
+      "command": "clasp push --watch",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
