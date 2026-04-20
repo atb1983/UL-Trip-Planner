@@ -1,0 +1,11 @@
+{
+    "emeraldwalk.runonsave": {
+        "commands": [
+            {
+                "match": ".*\\.(js|html|gs)$",
+                "isAsync": true,
+                "cmd": "clasp push"
+            }
+        ]
+    }
+}

@@ -1,3 +1,27 @@
+/**
+ * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
+ */
+const CONFIG = {
+  AVG_ITEM_WEIGHT: 0.380, // kg
+  THRESHOLDS: [
+    { max: 0, label: "<0°C" }, { max: 2, label: "0–2°C" }, { max: 5, label: "2–5°C" },
+    { max: 8, label: "5–8°C" }, { max: 12, label: "8–12°C" }, { max: 15, label: "12–15°C" },
+    { max: 18, label: "15–18°C" }
+  ],
+  DOG: {
+    COAT_ADJUSTMENT: { 'short': 0, 'double': -4, 'long': -7 }, // How much "colder" can they handle?
+    WATER_BASE: 40, // ml per kg per day (base)
+  },
+  WEATHER: {
+    CACHE_VERSION: "weather_v3_",
+    CACHE_TTL: 900 // 15 mins
+  },
+  SHEETS: {
+    CLOTHING: "Clothing & Activities",
+    SLEEP: "Sleep System"
+  }
+};
+
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
       .addItem('🔍 Calculate my gear', 'showGearDialog')
@@ -20,17 +44,26 @@ function doGet() {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1'); // CRITICAL for mobile
 }
 
-function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing) {
+function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, dogCoat) {
   try {
-    var weather = getWeather(cityInput);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    
+    // Helper to safely get sheets
+    const getSheet = (name) => {
+      const sheet = ss.getSheetByName(name);
+      if (!sheet) throw new Error(`Sheet "${name}" not found. Please check CONFIG.`);
+      return sheet;
+    };
+
+    var weather = getWeather(cityInput);
 
     var gearRange = manualTemp;
-    var targetTemp = "";
+    var tempUsedText = "";
+    var targetTemp = 0;
+    var context = "Manual";
 
     if (useLiveWeather && weather) {
       // 1. Determine which temperature to care about
-      var context = "";
 
       if (duration === 'quick') {
         // Use current temp (T1 is usually the immediate forecast)
@@ -52,53 +85,46 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       const temp = parseFloat(targetTemp); // Force the temperature to be a number (remove any °C or strings)
 
       // 2. Map the temperature
-      if (temp < 0) {
-        gearRange = "<0°C";
-      } else if (temp <= 2) {
-        gearRange = "0–2°C";
-      } else if (temp <= 5) {
-        gearRange = "2–5°C";
-      } else if (temp <= 8) {
-        gearRange = "5–8°C";
-      } else if (temp <= 12) {
-        gearRange = "8–12°C";
-      } else if (temp <= 15) {
-        gearRange = "12–15°C";
-      } else if (temp <= 18) {
-        gearRange = "15–18°C";
-      } else {
-        gearRange = "18–22°C";
-}
+      let match = CONFIG.THRESHOLDS.find(t => temp <= t.max);
+      gearRange = match ? match.label : "18–22°C";
+
         // 2. Fix tempUsed to be human-readable for the UI
       // Example result: "8–12°C (Feels 11°C Now)"
       tempUsedText = `${gearRange} (Feels ${targetTemp}°C ${context})`;
-
     } else {
       tempUsedText = manualTemp;
-      const firstValue = parseInt(manualTemp.match(/\d+/)) || 0;
+      const match = manualTemp ? manualTemp.match(/\d+/) : null;
+      const firstValue = match ? parseInt(match[0]) : 0;
       targetTemp = firstValue;
     }
 
     var result = {
       activity: activity,
-      tempUsed: targetTemp,
+      tempUsed: targetTemp || 0,
       tempUsedText: tempUsedText,
-      context: context,
+      context: context || "Manual",
       weather: weather,
-      advice: getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing),
+      statusHtml: "", // Will be filled below
+      adviceHtml: "", // Will be filled below
       clothing: { active: "-", static: "-", shell: "-", bottoms: "-", gloves: "-", acc: "-" },
       dog: { active: "-", sleep: "-" },
       sleep: { pad: "-", bag: "-", base: "-", tent: "-" }, 
       totalList: [],
-      weight: "0.00"
+      weight: "0.00",
+      weightType: "actual"
     };
+
+    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, dogCoat);
+    result.statusHtml = adviceObj.status;
+    result.adviceHtml = adviceObj.advice;
+
+    var totalWeight = 0;
 
     var searchAct = activity.toLowerCase().trim();
     var searchTmp = gearRange.replace(/\s+/g, '').toLowerCase(); // Remove all spaces
 
     // 2. FETCH CLOTHING
-    var clothSheet = ss.getSheetByName("Clothing & Activities");
-    var clothData = clothSheet.getDataRange().getValues();
+    var clothData = getSheet(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
 
     for (var i = 1; i < clothData.length; i++) {
       // Activity is column 0, Min Temp is column 1
@@ -114,6 +140,10 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
           gloves: clothData[i][6] || "-",
           acc: clothData[i][7] || "-"
         };
+        
+        // Accumulate weights if they exist in Column K (Index 10)
+        if (!isNaN(parseFloat(clothData[i][10]))) totalWeight += clothData[i][10];
+
         result.dog.active = clothData[i][8] || "-";
         break;
       }
@@ -125,8 +155,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       result.sleep = { pad: "-", bag: "-", base: "-", tent: "-" };
       result.dog.sleep = "-";
     } else {
-      var sleepSheet = ss.getSheetByName("Sleep System");
-      var sleepData = sleepSheet.getDataRange().getValues();
+      var sleepData = getSheet(CONFIG.SHEETS.SLEEP).getDataRange().getValues();
       // Determine which table to use
       // Comfort is usually the first table (Rows 1-9)
       // Ultralight is usually the second table (Starts after the second "Min Temp" header)
@@ -152,6 +181,9 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
             base: (sleepData[j][4] || "-") + " + " + (sleepData[j][5] || "-"),
             acc: (sleepData[j][6] || "-")
           };
+          
+          // Accumulate weight from Sleep System Column I (Index 8)
+          if (!isNaN(parseFloat(sleepData[j][8]))) totalWeight += sleepData[j][8];
           result.dog.sleep = sleepData[j][7] || "-";
           break;
         }
@@ -190,7 +222,15 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     });
 
     result.totalList = uniqueList;
-    result.weight = (uniqueList.length * 0.415).toFixed(2);
+    
+    // Use actual weight if found, otherwise use a smarter estimate
+    if (totalWeight > 0) {
+      result.weight = totalWeight.toFixed(2);
+      result.weightType = "measured";
+    } else {
+      result.weight = (uniqueList.length * CONFIG.AVG_ITEM_WEIGHT).toFixed(2);
+      result.weightType = "estimated";
+    }
 
     return result;
   } catch(e) { return { error: e.toString() }; }
@@ -198,7 +238,17 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
 
 function getWeather(cityInput) {
   var city = cityInput || "Ciudad Real, ES";
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get(CONFIG.WEATHER.CACHE_VERSION + city);
+  
+  if (cached) return JSON.parse(cached);
+
   var apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+  
+  if (!apiKey) {
+    console.error("Missing OPENWEATHER_KEY in Script Properties");
+    return null;
+  }
   
   try {
     var url = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
@@ -222,17 +272,17 @@ function getWeather(cityInput) {
 
     function formatSlot(match) {
       if (!match) return { temp: "N/A", feel: "N/A", wind: "0", rain: "0%" };
-      var t = match.main.temp;
-      var v = match.wind.speed * 3.6;
-      var feel = t;
-      if (t <= 10 && v > 4.8) {
-        feel = 13.12 + (0.6215 * t) - (11.37 * Math.pow(v, 0.16)) + (0.3965 * t * Math.pow(v, 0.16));
-      }
+      const t = match.main.temp;
+      const rh = match.main.humidity;
+      const v = match.wind.speed * 3.6; // Convert m/s to km/h
+      
       return {
         temp: Math.round(t) + "°C",
-        feel: Math.round(feel) + "°C",
+        feel: Math.round(match.main.feels_like) + "°C",
         wind: Math.round(v) + " km/h",
-        rain: Math.round(match.pop * 100) + "%"
+        rain: Math.round(match.pop * 100) + "%",
+        humidity: rh + "%",
+        condition: match.weather[0] ? match.weather[0].main : ""
       };
     }
 
@@ -242,14 +292,20 @@ function getWeather(cityInput) {
     // Find the absolute coldest slot in the next 24 hours (usually T3)
     var coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
 
-    return {
+    // Calculate Daylight Duration (Today)
+    const daylightSecs = json.city.sunset - json.city.sunrise;
+    const dH = Math.floor(daylightSecs / 3600);
+    const dM = Math.floor((daylightSecs % 3600) / 60);
+
+    var weatherData = {
       location: json.city.name,
       cityId: json.city.id,
       sunset: new Date(json.city.sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
       sunrise: new Date(json.city.sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      daylight: `${dH}h ${dM}m`,
       d1: d1_raw.split("-")[2] + "/" + d1_raw.split("-")[1],
       d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
-      
+
       // NEW MAPPING
       current: formatSlot(list[0]),         // The forecast for right now
       
@@ -264,15 +320,20 @@ function getWeather(cityInput) {
       t3: formatSlot(coldBlock)
     };
 
+    // Cache for 15 minutes (900 seconds)
+    cache.put(CONFIG.WEATHER.CACHE_VERSION + city, JSON.stringify(weatherData), CONFIG.WEATHER.CACHE_TTL);
+    
+    return weatherData;
+
   } catch(e) { return null; }
 }
 
-function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, dogComing) {
+function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, dogComing, dogCoat) {
   var adv = [];
   var statusEmoji = "🟢"; 
   var statusMsg = " CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
-  
+
   let check = {};
   if (useLiveWeather && weatherObj) {
     if (duration === 'quick') {
@@ -280,28 +341,31 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
       check.feel = parseInt(weatherObj.current.feel);
       check.wind = parseInt(weatherObj.current.wind);
       check.rain = parseInt(weatherObj.current.rain);
+      check.humidity = parseInt(weatherObj.current.humidity);
       check.label = "Current";
     } else if (duration === 'overnight') {
       check.temp = parseInt(weatherObj.cold.temp);
       check.feel = parseInt(weatherObj.cold.feel);
       check.wind = parseInt(weatherObj.peak.wind);
       check.rain = parseInt(weatherObj.peak.rain);
+      check.humidity = parseInt(weatherObj.cold.humidity);
       check.label = "Minimum";
     } else {
       check.temp = parseInt(weatherObj.peak.temp);
       check.feel = parseInt(weatherObj.peak.feel);
       check.wind = parseInt(weatherObj.peak.wind);
       check.rain = parseInt(weatherObj.peak.rain);
+      check.humidity = parseInt(weatherObj.peak.humidity);
       check.label = "Peak";
     }
-    check.source = "Live Weather";
+    check.source = "Live Weather mode";
   } else {
     let mTemp = parseInt(manualTemp);
     check.temp = mTemp;
     check.feel = mTemp;
     check.wind = 0; 
     check.rain = 0;
-    check.source = "Manual Input";
+    check.source = "Manual mode";
     check.label = "Input";
   }
 
@@ -310,193 +374,163 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
   // --- 1. STATUS & HAZARD LOGIC (Updated for Spain Extremes) ---
   if (check.wind > 40 || check.rain > 70 || check.temp > 38 || (check.feel < -2)) {
     statusEmoji = "🔴";
-    statusMsg = " EXTREME CONDITIONS";
+    statusMsg = " EXTREME: STAY ALERT";
   } else if (check.temp > 32 || check.temp < 10 || check.wind > 25) {
     statusEmoji = "🟡";
     statusMsg = " NOTICEABLE CONDITIONS";
   }
 
+  // Helper to wrap advice in a UI-friendly card with an optional header
+  const wrapAdv = (text, type = 'info', title = '') => {
+    const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
+    return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
+  };
+
+  // Dog Thermal Adjustment
+  const coatDiff = CONFIG.DOG.COAT_ADJUSTMENT[dogCoat] || 0;
+  const dogColdLimit = 11 + coatDiff;
+
   // --- 2. THE "CHILLY" ZONE (10°C Threshold) ---
   if (check.temp <= 11 && check.temp >= 7) {
-    adv.push(`🧣 **CHILLY MORNING**: It's ${check.temp}°C. You'll be warm while active, but your core will cool fast during stops.`);
-    if (isStaticDog) {
-      adv.push("🐾 **DOG CARE**: 10°C is the 'Blanket Threshold' for small dogs in baskets. Ensure she has a wind-blocker.");
+    adv.push(wrapAdv(`It's ${check.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING'));
+    if (isStaticDog && check.temp <= dogColdLimit) {
+      adv.push(wrapAdv(`${dogColdLimit}°C is the thermal limit for your dog's coat type. Ensure she has a wind-blocker/blanket.`, "dog", "🐾 DOG CARE"));
     }
   }
-  
+
   // --- 3. EXTREME HEAT LOGIC (Hot city Style) ---
   if (check.temp > 30) {
-    adv.push(`☀️ **HEAT PROFILE**: ${check.label} of ${check.temp}°C.`);
-    
     if (check.temp > 35) {
-      adv.push("🔥 **EXTREME HEAT**: Avoid riding between 14:00 and 18:00. Thermal stress is high.");
-      adv.push("🧂 **ELECTROLYTES**: Water isn't enough; you need salts to prevent cramping in this dry heat.");
+      adv.push(wrapAdv("Avoid activity between 14:00 and 18:00 to prevent thermal stress.", "warning", "🔥 EXTREME HEAT"));
+      adv.push(wrapAdv("High salt loss in dry heat. Water alone is insufficient.", "nutrition", "🧂 ELECTROLYTES"));
     }
 
     if (dogComing) {        
-      adv.push("🐾 **PAW SAFETY**: Pavement can be 20°C hotter than air. If you can't hold your hand on the asphalt for 5 seconds, it's too hot for her to walk.");
-      if (check.temp > 33) adv.push("🌡️ **DOG COOLING**: Wet her fur slightly to help with evaporative cooling since dogs don't sweat.");
-      if (check.temp > 23) adv.push(`⚠️ **PAW ALERT**: Asphalt could be >45°C. Do the "7-second hand test" before letting 🐾 walk on road.`);
+      adv.push(wrapAdv("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY"));
+      if (check.temp > 33) adv.push(wrapAdv("Wet her fur to assist evaporative cooling.", "dog", "🌡️ DOG COOLING"));
     }
   }
-  
+
   // --- 4. COLD & RAIN ---
   if (check.feel < 7) {
-      // Human Advice
-      adv.push(`🧊 **COLD ALERT**: RealFeel is ${check.feel}°C. Your body burns ~20% more fuel just to stay warm.`);
+      adv.push(wrapAdv(`RealFeel is ${check.feel}°C. Your body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT'));
 
       if (dogComing) {
           let dogColdNote = "";
-          
           if (isStaticDog) {
-              // Logic for a dog in a bike trailer or sitting still
-              dogColdNote = `🐾 **CRITICAL DOG CARE**: At ${check.feel}°C, a static small breed dog is at high risk. Must use a **thermal coat + insulated base** in the trailer. Check paws for shivering.`;
+              dogColdNote = `At ${check.feel}°C, a static ${dogCoat}-coat breed is at high risk. Use a **thermal coat + insulated base**.`;
           } else {
-              // Logic for an active dog (walking/running)
-              dogColdNote = `🐾 **ACTIVE DOG CARE**: Your dog would be  moving, but small breeds lose heat fast. Use a light windbreaker and keep her dry to prevent "Wet-Chill" hypothermia.`;
+              dogColdNote = `Even while active, your dog needs protection below ${dogColdLimit}°C. Keep dry to prevent hypothermia.`;
           }
-          
-          adv.push(dogColdNote);
+          adv.push(wrapAdv(dogColdNote, "dog", "🐾 DOG THERMAL CARE"));
       }
   }
 
-    // --- 5. WIND & AERODYNAMICS ---
-    const windSpeed = check.wind; // Assuming km/h
-    const isCold = check.feel < 12;
-    const isVeryCold = check.feel < 5;
+  // --- 5. WIND & AERODYNAMICS ---
+  const windSpeed = check.wind;
+  const isCold = check.feel < 12;
 
-    if (windSpeed > 10) {
-      // Case A: Human Wind-Chill
-      if (isCold) {
-        adv.push(`🌬️ **WIND CHILL**: ${windSpeed} km/h winds making it feel colder. A high-collar windbreaker is essential to protect your neck.`);
+  if (windSpeed > 10) {
+    if (isCold) adv.push(wrapAdv(`${windSpeed} km/h winds. High-collar shell recommended.`, "weather", "🌬️ WIND CHILL"));
+    if (dogComing) {
+      if (isStaticDog) adv.push(wrapAdv("Close trailer mesh to stop the 'wind-tunnel' effect.", "dog", "🐾 DOG WIND-BLOCK"));
+      else if (isCold) adv.push(wrapAdv("Small dogs need a wind-proof layer today.", "dog", "🐾 DOG COAT"));
+    }
+    if (act.includes("cycling") && windSpeed > 20) adv.push(wrapAdv("Heavy headwind detected. Adjust energy intake +15%.", "nutrition", "🚲 DRAG ALERT"));
+  }
+
+  // --- 6. ACCESSORIES & PROTECTIONS ---
+  const weatherMain = (check.weather && check.weather[0]) ? check.weather[0].main.toLowerCase() : "";
+  const weatherDesc = (check.weather && check.weather[0]) ? check.weather[0].description.toLowerCase() : "";
+  const isSunny = weatherMain.includes("clear") || weatherDesc.includes("sun") || weatherMain.includes("clouds") === false;
+  
+  if (isSunny) {
+      adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
+  }
+
+  if (check.feel < 10) {
+      if (check.feel < 4) {
+          adv.push(wrapAdv("Fleece-lined neck seal is critical.", "clothing", "🧣 THERMAL BUFF"));
+          adv.push(wrapAdv("15% heat retention boost.", "clothing", "🧶 BEANIE"));
+      } else {
+          adv.push(wrapAdv("Blocks the chill without overheating.", "clothing", "🧣 LIGHT BUFF"));
       }
+  }
 
-      // Case B: The Dog (Specific to 8.7kg size)
-      if (dogComing) {
-        if (isStaticDog) {
-          // Dog in trailer/stationary
-          adv.push(`🐾 **DOG WIND-BLOCK**: In the trailer, the "wind-tunnel" effect is real. Close the front mesh or use a cover to prevent her core temp from dropping.`);
-        } else if (isCold) {
-          // Dog walking
-          adv.push(`🐾 **DOG COAT**: Wind strips heat from her fur quickly. If your dog is under 10kg, her surface-to-volume ratio means she needs a wind-proof layer today.`);
-        }
-      }
-
-      // Case C: Cycling Drag (Mechanical)
-      if (act.includes("cycling") && windSpeed > 20) {
-        adv.push(`🚲 **DRAG ALERT**: Strong gusts (${windSpeed} km/h). If towing the trailer, expect significantly higher energy drain. Adjust hydration +10%.`);
-      }
-    }
-
-    // --- 6. ACCESSORIES & PROTECTIONS ---
-    const weatherMain = (check.weather && check.weather[0]) ? check.weather[0].main.toLowerCase() : "";
-    const weatherDesc = (check.weather && check.weather[0]) ? check.weather[0].description.toLowerCase() : "";
-
-    const isSunny = weatherMain.includes("clear") || 
-                    weatherDesc.includes("sun") || 
-                    weatherMain.includes("clouds") === false; // If it's not cloudy, assume sun
-    
-    // Sunglasses Logic
-    if (isSunny) {
-        adv.push("🕶️ **SUNGLASSES**: High solar intensity today. Protect your eyes from UV and glare.");
-    }
-
-    // Head & Neck Protection (The "Beanie & Buff" Logic)
-    if (check.feel < 10) {
-        if (check.feel < 4) {
-            adv.push("🧣 **THERMAL BUFF**: Use a fleece-lined buff. Keep that neck sealed to prevent heat loss.");
-            adv.push("🧶 **BEANIE**: Critical for 10%–15% body heat retention in these temps.");
-        } else {
-            // Just standard cold (4°C to 10°C)
-            adv.push("🧣 **LIGHT BUFF**: A thin neck gaiter will block the chill without overheating you.");
-            adv.push("🧢 **RUNNING CAP**: Or a light headband to keep the ears warm.");
-        }
-    }
-
-    // Case D: Extreme Safety
-    if (windSpeed > 40) {
-      adv.push(`⚠️ **GALE WARNING**: Winds over 40 km/h. High risk of debris and lateral gusts. Consider postponing the mission if using a bike trailer.`);
-    }
-
+  if (windSpeed > 40) {
+    adv.push(wrapAdv("Winds >40 km/h. High risk for trailers. Consider postponing.", "warning", "⚠️ GALE WARNING"));
+  }
 
   // Add a rain specific check if your weather data supports it
   if (check.label.toLowerCase().includes("rain")) {
-      adv.push(`🌧️ **HUMIDITY WARNING**: Wet fur loses 90% of its insulating power. Dry the dog immediately upon mission completion.`);
+      adv.push(wrapAdv("Wet fur loses 90% insulation. Dry 🐾 immediately after.", "dog", "🌧️ WET DOG"));
   }
 
   if (check.wind > 30) {
-    adv.push(`🚩 **HIGH WINDS**: ${check.wind} km/h. Crosswinds in open plains (La Mancha) can be dangerous for loaded bikes.`);
+    adv.push(wrapAdv("Crosswinds in open plains can be dangerous for loaded bikes.", "warning", "🚩 HIGH WINDS"));
   }
   
   if (check.rain > 40) {
-    adv.push(`🌧️ **RAIN ALERT**: ${check.rain}% chance. Flash storms can drop temperatures rapidly.`);
+    adv.push(wrapAdv(`${check.rain}% chance. Flash storms possible.`, "weather", "🌧️ RAIN ALERT"));
+  }
+
+  // --- 7. NEW: ENVIRONMENTAL & LOGISTICS (Points 1 & 2) ---
+  
+  // Condensation Logic (Dew Point Approximation)
+  // If humidity is high and temp is low, dew point is very close to ambient temp
+  if (check.humidity > 85 && check.temp < 15) {
+    adv.push(wrapAdv("High humidity detected. Expect internal tent condensation (Dew Point proximity). Keep gear away from tent walls.", "weather", "💧 CONDENSATION RISK"));
+  }
+
+  // Battery Logistics
+  if (check.temp < 5) {
+    adv.push(wrapAdv("Cold temperatures significantly reduce Li-ion capacity. Sleep with your powerbank and phone inside your sleeping bag.", "nutrition", "🔋 BATTERY DRAIN"));
+  }
+
+  if (check.temp > 32) {
+    adv.push(wrapAdv("High heat increases battery internal resistance. Avoid charging devices in direct sunlight or enclosed bike bags.", "warning", "🔋 THERMAL STRESS"));
   }
 
   // Nutrition
   if (act.includes("cycling")) {
-    adv.push(check.temp > 30 ? "🚲 **HEAT FUEL**: Liquid carbs (gels/drinks) are better than solids when it's this hot." : "🚲 **CADENCE FUEL**: 30-60g carbs/hr.");
+    const nutritionTxt = check.temp > 30 ? "Prioritize liquid carbs over solids." : "Aim for 30-60g carbs/hr.";
+    adv.push(wrapAdv(nutritionTxt, "nutrition", "🚲 FUELING STRATEGY"));
   }
 
-  // --- MOSQUITO NET LOGIC (Spring/Summer) ---
-  // April (4) to September (8) are the peak bug months Spain
+  // --- MOSQUITO NET LOGIC ---
   const now = new Date();
-  const month = now.getMonth(); // 0 = Jan, 4 = May
+  const month = now.getMonth();
   const isBugSeason = (month >= 3 && month <= 8);
   if (isBugSeason) {
-    adv.push("🦟 **MOSQUITO NET**: It's bug season. Pack your head net, especially for stops near water or sunset.");
+    adv.push(wrapAdv("It's bug season. Pack your head net for stops near water.", "info", "🦟 MOSQUITO NET"));
   }
 
   // --- BACKPACK LOGIC (Night/Min Temp) ---
-  // If the RealFeel is > 15°C, you don't need heavy layers, so a light bag works.
-  // Otherwise, you need the hiking pack for extra insulation/layers.
-  const minFeel = check.feel; // Assuming this represents your low-point/night feel
-  
+  const minFeel = check.feel;
   if (minFeel > 15) {
-    adv.push("🎒 **PACK**: Use your **Light Backpack (25-30L)**. Temperatures are mild enough that extra bulk isn't needed.");
+    adv.push(wrapAdv("Light 25-30L is sufficient for these temps.", "clothing", "🎒 PACK SELECTION"));
   } else {
-    adv.push("🎒 **PACK**: Use your **Large Backpack (40L)**. You'll need the extra space for a beanie, buff, and heavier insulation layers.");
+    adv.push(wrapAdv("Large 40L needed for extra insulation/layers.", "clothing", "🎒 PACK SELECTION"));
   }
 
-  // DOG
-  // --- 1. THE "BASKET CHILL" FACTOR (Wind vs Static) ---
-  if (isStaticDog && check.wind > 15 && check.temp < 15) {
-      adv.push(`🌬️ **WIND CHILL ALERT**: At ${check.wind} km/h, the air feels much colder to a static dog. Her "Still-Air" insulation is stripped away. **Use the wind-cover for the basket.**`);
-  }
+  // --- HEADER UI ---
+  const descLabel = check.label === "Minimum" ? "Overnight Low" : 
+                    check.label === "Peak" ? "Daytime Peak" : 
+                    check.label === "Current" ? "Feels Like Now" : "Setting";
 
-  // --- 2. EYE PROTECTION (Dust & Wind) ---
-  if (act.includes("cycling") && check.wind > 20) {
-      adv.push("🕶️ **EYE SAFETY**: High speeds and dry winds in La Mancha can cause eye irritation or 'Dry Eye' for dogs in baskets. Ensure she can tuck her head or has a small shield.");
-  }
-
-  // --- 3. THE "10°C TRANSITION" ---
-  if (check.temp <= 12 && check.temp > 5) {
-      adv.push("🐕 **VITAL STAT**: Small dogs lose core heat through their paws and belly first. Even if she isn't shivering, a base-layer fleece is recommended for missions over 1 hour.");
-  }
-
-  // --- 4. THE SPANISH "OVEN" EFFECT (Heat Stroke) ---
-  if (check.temp > 30) {
-      adv.push("💧 **DOG HYDRATION**: Dogs only cool via panting and paw pads. Offer water every 30 mins, even if she doesn't 'ask'.");
-      
-      if (check.temp > 35) {
-          adv.push("⚠️ **HEAT STROKE WATCH**: If she starts heavy, 'spatulated' panting (tongue wide and flat), stop immediately in the shade and wet her neck and underarms.");
-      }
-  }
-
-  // --- 5. THE "BASKET SURFACE" TEMP ---
-  if (check.temp > 28) {
-      adv.push("🧺 **BASKET TEMP**: Dark-colored baskets or pads can absorb UV and become hot. Place a light-colored towel over her bedding to reflect the Ciudad Real sun.");
-  }
-
-  // --- 5. HEADER ---
   var header = `
-    <div style='padding: 10px; border-radius: 8px; background: rgba(255,255,255,0.05); text-align: center; margin-bottom: 15px;'>
-      <span style='font-size: 1.1em;'>${statusEmoji} <b>${statusMsg}</b></span><br>
-      <small style='color: #888;'>Based on ${check.source} ${check.label} (${check.temp}°C)</small>
+    <div class="status-banner" data-status="${statusEmoji}">
+      <div class="status-msg">${statusEmoji} ${statusMsg}</div>
+      <div class="status-subtext">Source: ${check.source} | ${check.temp}°C (${descLabel})</div>
     </div>`;
 
-  adv.push(getRandomULTip());
+  // Wrap the Tip in a card as well
+  adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
-  return header + adv.join("<br><br>");
+  return {
+    status: header,
+    advice: `<div class="advice-container">${adv.join("")}</div>`
+  };
 }
 
 function getRandomULTip() {
