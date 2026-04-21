@@ -13,7 +13,7 @@ const CONFIG = {
     WATER_BASE: 40, // ml per kg per day (base)
   },
   WEATHER: {
-    CACHE_VERSION: "weather_v3",
+    CACHE_VERSION: "weather_v4",
     CACHE_TTL: 900 // 15 mins
   },
   SHEETS: {
@@ -233,6 +233,7 @@ function importFullPackWizardLibrary(jsonInput) {
 
 function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, terrain, forceRefresh = false) {
   try {
+    console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     
     // Save parameters for persistence across refreshes
@@ -743,7 +744,12 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   }
 
   // Use the actual Feel temp if available, otherwise the raw temp
-  const displayForecastTemp = !isNaN(check.feel) ? check.feel : (!isNaN(check.temp) ? check.temp : "--");
+  const actualT = !isNaN(check.temp) ? check.temp : "--";
+  const feelT = !isNaN(check.feel) ? check.feel : actualT;
+  
+  const tempDisplay = (Math.abs(actualT - feelT) > 1) 
+    ? `<b>${actualT}°C</b> (feels like <b>${feelT}°C</b>)` 
+    : `<b>${feelT}°C</b>`;
 
   // Qualitative descriptors for narrative
   // Use current feels-like specifically for the narrative descriptors
@@ -941,9 +947,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
   
-  const missionBriefing = `For your <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${intensityIcon}${terrainIcon}${durationIcon}, ${modeTxt} with ${rainIcon} <b>${rainTxt}</b> and ${windIcon} <b>${windTxt}</b>. Expected feels-like temperature is <b>${displayForecastTemp}°C</b> (${hotness} and ${windiness})${gearNote}${uvLine}${crewTxt}${sleepTxt}. <span style="color:${qaColor}">${quickAdvice}</span>`;
+  const missionBriefing = `For your <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${intensityIcon}${terrainIcon}${durationIcon}, ${modeTxt} with ${rainIcon} <b>${rainTxt}</b> and ${windIcon} <b>${windTxt}</b>. ${check.label} temperature is ${tempDisplay} (${hotness} and ${windiness})${gearNote}${uvLine}${crewTxt}${sleepTxt}. <span style="color:${qaColor}">${quickAdvice}</span>`;
 
-  const briefingTitle = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;"><span>📋 SITUATION REPORT</span><span style="font-size: 0.9em; text-transform: none;">🛡️ <b>Score: <span style="color:${scoreColor}">${safetyScore}/100</span></b></span></div>`;
+  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor}">🛡️ <b>Score: ${safetyScore}/100</b></span></div>`;
 
   return {
     status: "", // Content integrated into briefing
