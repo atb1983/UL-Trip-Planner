@@ -959,51 +959,46 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   let briefingLines = [];
 
-  // 1. Activity & Crew Line
-  let activityAndCrew = `&bull; Your activity is a <b>${durLabel}</b> <b>${act}</b> trip ${intensityIcon} in <b>${terrainTxt}</b> terrain ${terrainIcon}.<br>`;
-  activityAndCrew += `&nbsp;&nbsp;&nbsp;&nbsp;⚖️ Your weight: <b>${userWeight}kg</b> 👤`;
-  if (dogComing) {
-    activityAndCrew += ` and you are bringing your dog (<b>${dogWeight}kg</b>) 🐕.`;
-  }
-  briefingLines.push(activityAndCrew);
+  // 1. PLAN & CREW Summary
+  let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon}`;
+  let crewLine = `<b>CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+  briefingLines.push(`${planLine}<br>${crewLine}`);
 
-  // 2. Forecast Section
-  let forecastLine = `&bull; <b>Forecast:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
+  // 2. WEATHER Section
+  let weatherLine = `<b>WEATHER:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond);
-    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; 🕒 Right now it feels like <b>${weatherObj.current.feel}</b> 🌡️ <b>${currentCond}</b> ${currentEmoji} with ${rainIcon} ${rainTxt} and ${windIcon} <b>${weatherObj.current.wind}</b> wind.`;
+    weatherLine += `<br>&nbsp;&nbsp;🕒 <b>Now:</b> ${weatherObj.current.temp} 🌡️ ${currentCond} ${currentEmoji} | ${windIcon} ${weatherObj.current.wind} | ${rainIcon} ${rainTxt}`;
     
-    // Highlight Max Temp
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; Today's maximum temperature: <b>${weatherObj.peak.temp}</b> ${sunIcon}`;
+    weatherLine += `<br>&nbsp;&nbsp;📈 <b>Peak:</b> ${weatherObj.peak.temp} ${sunIcon} (at ${weatherObj.peakTime})`;
 
-    // Overnight Specifics
     if (duration === 'overnight' && weatherObj.tomorrow) {
       const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
       const tomColdEmoji = getEmoji(tomColdCond);
-      forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; Tomorrow early morning: minimum temperature 🌙 is <b>${weatherObj.cold.temp}</b> (${tomColdCond} ${tomColdEmoji}). Tomorrow's maximum: <b>${weatherObj.tomorrow.peak.temp}</b> ☀️.`;
+      weatherLine += `<br>&nbsp;&nbsp;🌙 <b>Min:</b> ${weatherObj.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning)`;
     }
   } else {
-    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; ${check.label} temperature is set to <b>${tempDisplay}</b> 🌡️.`;
+    weatherLine += `<br>&nbsp;&nbsp;🌡️ <b>Set:</b> ${tempDisplay} (${check.label})`;
   }
-  briefingLines.push(forecastLine);
+  briefingLines.push(weatherLine);
 
-  // 3. Footer & Gear Recommendation
-  let gearNote = `Pack your <b>${gearRange} gear setup</b>${sleepTxt}.`;
+  // 3. GEAR Recommendation
+  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.`;
   if (check.feel < 10) {
-    gearNote += ` It will be ❄️ <b>cold overall</b>, so pack extra layers.`;
+    gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;
   } else if (qaColor !== 'inherit') {
     gearNote += ` <span style="color:${qaColor}">${quickAdvice}</span>`;
   }
+  briefingLines.push(gearNote);
 
-  // Combine separator and footer info into one push to avoid extra <br> from the array join
-  briefingLines.push(`<div style="margin-top:16px; opacity:0.8; font-size:0.9em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">` +
-    `${gearNote}<br>` +
-    `<i>Below you can find calculated gear and hydration based on your setup.</i></div>`);
+  // Combined footer
+  briefingLines.push(`<div style="margin-top:12px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
+    `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`);
 
-  const missionBriefing = briefingLines.join("<br>");
+  const missionBriefing = briefingLines.join("<br><br>");
 
   const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">🛡️ <b>Score: ${safetyScore}/100</b></span></div>`;
 
