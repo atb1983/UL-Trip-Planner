@@ -231,7 +231,7 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, terrain, forceRefresh = false) {
+function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false) {
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -239,7 +239,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     // Save parameters for persistence across refreshes
     const missionParams = {
       activity, manualTemp, cityInput, useLiveWeather, sleepMode,
-      duration, dogComing, userWeight, dogWeight, terrain
+      duration, dogComing, userWeight, dogWeight
     };
     try {
       PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(missionParams));
@@ -323,7 +323,6 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       sleep: { pad: "-", bag: "-", base: "-", tent: "-" }, 
       totalList: [],
       sleepMode: sleepMode,
-      terrain: terrain,
       duration: duration,
       dogComing: dogComing,
       userWeight: userWeight,
@@ -334,7 +333,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       weightType: "actual"
     };
 
-    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, terrain, sleepMode, gearRange);
+    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange);
     result.statusHtml = adviceObj.status;
     result.briefingHtml = adviceObj.briefing;
     result.adviceHtml = adviceObj.advice;
@@ -613,7 +612,7 @@ function getWeather(cityInput, forceRefresh = false) {
   }
 }
 
-function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, terrain, sleepMode, gearRange) {
+function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange) {
   var adv = [];
   var statusEmoji = "🟢"; 
   var statusMsg = "CONDITIONS LOOK GOOD";
@@ -708,15 +707,13 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const durationIcon = duration === 'quick' ? '⚡' : (duration === 'day' ? '☀️' : '⛺');
   const modeTxt = useLiveWeather ? `it will be <b>${conditionTxt}</b>` : `<b>🛠️ Manual mode</b> is active`;
   const durLabel = duration === 'quick' ? 'quick out (2-3h)' : durationTxt.toLowerCase();
-  const terrainTxt = terrain === 'flat' ? 'flat' : (terrain === 'hilly' ? 'hilly' : 'mountainous');
-  const terrainIcon = terrain === 'flat' ? '🛤️' : (terrain === 'hilly' ? '⛰️' : '🏔️');
   const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
 
   // Determine Briefing Color based on Difficulty (Terrain + Intensity + Weather)
   let briefingColor = "green";
-  if (statusEmoji === "🔴" || terrain === "mountain") {
+  if (statusEmoji === "🔴") {
     briefingColor = "red";
-  } else if (statusEmoji === "🟡" || terrain === "hilly" || isHighIntensity) {
+  } else if (statusEmoji === "🟡" || isHighIntensity) {
     briefingColor = "yellow";
   }
 
@@ -740,16 +737,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     scoreExplanation += "• -10: High intensity activity\n";
   }
 
-  // 2. Terrain Difficulty
-  if (terrain === "hilly") {
-    safetyScore -= 10;
-    scoreExplanation += "• -10: Hilly terrain exertion\n";
-  } else if (terrain === "mountain") {
-    safetyScore -= 25;
-    scoreExplanation += "• -25: High mountain technicality/effort\n";
-  }
-
-  // 3. Environmental Conditions
+  // 2. Environmental Conditions
   let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
   if (useLiveWeather && weatherObj) {
     const slots = [weatherObj.current, weatherObj.peak, weatherObj.todayMin];
@@ -1077,7 +1065,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   if (check.temp > 30) difficultyLabel += " (Heat Challenged)";
 
   // 1. PLAN & CREW Summary
-  let planLine = `<b>📋 PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
+  let planLine = `<b>📋 PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
   let crewLine = `<b>👥 CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
   briefingLines.push(`${planLine}<br>${crewLine}`);
@@ -1186,7 +1174,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   }
 
   // 4. GEAR Recommendation
-  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.`;
+  let gearNote = `<b>🛡️ REQUIRED LOADOUT:</b><br>&nbsp;&nbsp;🚀 <b>${gearRange} setup</b>${sleepTxt}`;
   if (check.feel < 10) {
     gearNote += `<br>`;
     gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;

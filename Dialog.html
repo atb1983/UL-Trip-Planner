@@ -532,15 +532,6 @@ body {
         <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
       </div>
       
-      <div class="stat-row" style="margin-top: 15px;">
-        <span class="label-text">Terrain ⛰️</span>
-        <select id="terrain-in" style="margin:0; width:140px; height: 38px; line-height: 38px; padding: 0 12px; padding-right: 32px; background-position: calc(100% - 10px) center; font-size: 15px; border-radius: 8px;">
-          <option value="flat">Flat 🛤️</option>
-          <option value="hilly">Hilly ⛰️</option>
-          <option value="mountain">Mountain 🏔️</option>
-        </select>
-      </div>
-
       <label>Temperature Logic</label>
       <select id="logic-in">
         <option value="live">📡 Live Weather Forecast</option>
@@ -806,7 +797,6 @@ window.addEventListener('load', function() {
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           document.getElementById('dog-coming').checked = p.dogComing;
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
-          document.getElementById('terrain-in').value = p.terrain || "flat";
           
           // Trigger UI updates based on restored values
           document.getElementById('logic-in').dispatchEvent(new Event('change'));
@@ -1043,18 +1033,17 @@ function process(forceRefresh = false) {
   const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
   const dogComing = document.getElementById('dog-coming').checked;
   const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
-  const terrain = document.getElementById('terrain-in').value;
   const duration = document.getElementById('duration-in').value;
   const sleepMode = document.getElementById('sleep-mode-in').value;
 
   localStorage.setItem('pref_activity', activity);
   localStorage.setItem('pref_location', location);
 
-  console.log("Calling getGearData with:", { activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, terrain, forceRefresh });
+  console.log("Calling getGearData with:", { activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh });
   google.script.run
     .withSuccessHandler(draw)
     .withFailureHandler(handleGlobalError)
-    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, terrain, forceRefresh);
+    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh);
 }
 
 function draw(r) {
@@ -1215,7 +1204,7 @@ function draw(r) {
 
   setUI('out-weight', 'innerText', r.weight + " kg");
 
-  updateNutrition(r.activity, r.tempUsed, r.dogComing, r.duration, r.terrain, r.userWeight, r.dogWeight);
+  updateNutrition(r.activity, r.tempUsed, r.dogComing, r.duration, r.userWeight, r.dogWeight);
 
   const weatherCard = document.getElementById('weather-card-id');
   if (weatherCard) weatherCard.classList.toggle('hidden', isManual || !hasWeather);
@@ -1267,7 +1256,7 @@ function updateProgressBar() {
   document.getElementById('out-weight').innerHTML = packedWeight.toFixed(2) + "kg / " + totalWeight.toFixed(2) + "kg";
 }
 
-function updateNutrition(activity, targetTemp, dogComing, duration, terrain, userW, dogW) {
+function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW) {
   const target = document.getElementById('out-nutrition');
   if (!target || !activity) return;
   const myWeight = parseFloat(userW) || 0;
@@ -1293,7 +1282,6 @@ function updateNutrition(activity, targetTemp, dogComing, duration, terrain, use
 
   // Environmental & Terrain adjustments
   if (temp > 25) { hWaterRate *= 1.3; dWaterRate *= 1.5; }
-  if (terrain === 'mountain') { hCalRate *= 1.2; dCalRate *= 1.2; }
 
   const myWater = Math.round(hWaterRate * myWeight);
   const myCalories = Math.round(hCalRate * myWeight);
