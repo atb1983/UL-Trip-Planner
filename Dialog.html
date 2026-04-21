@@ -843,6 +843,12 @@ function draw(r) {
 
   const isOvernight = (r.duration.toLowerCase() === 'overnight');
 
+  // Toggle visibility of tomorrow-specific components based on mission duration
+  const coldCard = document.getElementById('card-cold');
+  if (coldCard) coldCard.classList.toggle('hidden', !isOvernight);
+  const tomSunrise = document.getElementById('tomorrow-sunrise-item');
+  if (tomSunrise) tomSunrise.classList.toggle('hidden', !isOvernight);
+
   if (hasWeather) {
     const w = r.weather;
     setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : w.d1);

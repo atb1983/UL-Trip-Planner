@@ -985,7 +985,20 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   }
   briefingLines.push(weatherLine);
 
-  // 3. GEAR Recommendation
+  // 3. VISIBILITY Section
+  if (useLiveWeather && weatherObj && (isNight || isNearSunset || isLowVisibility)) {
+    let visIcon = isNight ? "🌙" : (isNearSunset ? "🌇" : "🌫️");
+    let visTitle = isNight ? "NIGHT MISSION" : (isNearSunset ? "SUNSET ALERT" : "VISIBILITY HAZARD");
+    let visDetail = "";
+    
+    if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections and check battery burn rates. Depth perception is reduced.";
+    else if (isNearSunset) visDetail = "Golden hour is active. Light will drop rapidly; prep your headlamp and layer up for the temperature shift.";
+    else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
+
+    briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b>${visTitle}</b><br>&nbsp;&nbsp;${visDetail}`);
+  }
+
+  // 4. GEAR Recommendation
   let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.`;
   if (check.feel < 10) {
     gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;
