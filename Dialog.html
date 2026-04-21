@@ -29,6 +29,9 @@
     .advice-card { background: rgba(255,255,255,0.05); border-left: 4px solid var(--accent); padding: 14px; border-radius: 8px; font-size: 17px; line-height: 1.4; color: #eee; position: relative; }
     .advice-card-title { font-weight: bold; text-transform: uppercase; font-size: 13px; margin-bottom: 6px; color: var(--accent); opacity: 0.9; letter-spacing: 0.5px; }
     
+    .briefing-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: -2px; }
+    .safety-score-badge { font-size: 0.82em; text-transform: none; background: rgba(255,255,255,0.08); padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); display: inline-flex; align-items: center; gap: 6px; }
+
     /* Reverting to Yellowish Background for Warnings */
     .advice-warning { border-left-color: var(--sun); background: rgba(241, 196, 15, 0.25); border-left-width: 6px; } 
     .advice-warning .advice-card-title { color: var(--sun); }
@@ -695,9 +698,9 @@ function createGearRow(label, value) {
  */
 function handleGlobalError(err) {
   console.error("Communication Error:", err);
+  document.getElementById('loader').classList.add('hidden');
   console.error("Full error details:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
   alert("Mission Failed: " + (err.message || err));
-  document.getElementById('loader').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
 }
 
@@ -797,6 +800,9 @@ function draw(r) {
     document.getElementById('w-now-rain').innerText = w.current.rain;
     document.getElementById('w-now-hum').innerText = w.current.humidity;
     applyWeatherStyles('w-now-temp', 'temp', w.current.temp);
+    applyStatColor('w-now-wind', w.current.wind, 'wind');
+    applyStatColor('w-now-rain', w.current.rain, 'rain');
+    applyStatColor('w-now-hum', w.current.humidity, 'hum');
 
     document.getElementById('t1-temp').innerText = w.peak.temp;
     document.getElementById('t1-feel').innerText = `Feels ${w.peak.feel}`;
@@ -806,6 +812,9 @@ function draw(r) {
     document.getElementById('w-peak-desc').innerText = w.peak.condition || "Forecast";
     document.getElementById('w-peak-time').innerText = `@ ${w.peakTime}`;
     applyWeatherStyles('t1-temp', 'temp', w.peak.temp);
+    applyStatColor('t1-wind', w.peak.wind, 'wind');
+    applyStatColor('t1-rain', w.peak.rain, 'rain');
+    applyStatColor('t1-hum', w.peak.humidity, 'hum');
 
     document.getElementById('t3-temp').innerText = w.cold.temp;
     document.getElementById('t3-feel').innerText = `Feels ${w.cold.feel}`;
@@ -815,6 +824,9 @@ function draw(r) {
     document.getElementById('w-cold-desc').innerText = w.cold.condition || "Forecast";
     document.getElementById('w-cold-time').innerText = `@ ${w.coldTime}`;
     applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
+    applyStatColor('t3-wind', w.cold.wind, 'wind');
+    applyStatColor('t3-rain', w.cold.rain, 'rain');
+    applyStatColor('t3-hum', w.cold.humidity, 'hum');
   }
   
   const c = r.clothing;
@@ -968,6 +980,27 @@ function applyWeatherStyles(id, type, value) {
   else if (val <= 30) el.style.color = "#f1c40f"; // Warm Yellow
   else el.style.color = "#e74c3c"; // Hot Red
   el.innerText = isNaN(val) ? "--" : val + "°C";
+}
+
+function applyStatColor(id, value, type) {
+  const el = document.getElementById(id);
+  if (!el || value === undefined) return;
+  let val = parseInt(value);
+  let color = "#fff";
+  
+  if (type === 'wind') {
+    if (val < 15) color = "#4ade80"; // Calm Green
+    else if (val < 30) color = "#f1c40f"; // Breezy Yellow
+    else color = "#e74c3c"; // Gale Red
+  } else if (type === 'rain') {
+    if (val === 0) color = "#4ade80"; // Dry Green
+    else if (val < 40) color = "#3498db"; // Showers Blue
+    else color = "#e74c3c"; // Heavy Red
+  } else if (type === 'hum') {
+    if (val >= 30 && val <= 65) color = "#4ade80"; // Comfort Green
+    else color = "#f1c40f"; // Out-of-zone Yellow
+  }
+  el.style.color = color;
 }
 
 </script>
