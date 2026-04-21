@@ -492,6 +492,9 @@ body {
   <div id="loader" style="text-align:center; padding:100px 0;">
     <div class="spinner-ring"></div>
     📡 <b>Calculating ...</b>
+    <div style="margin-top: 60px; opacity: 0.4;">
+      <a href="javascript:void(0)" onclick="clearCache()" style="color: inherit; font-size: 11px; text-decoration: none; letter-spacing: 0.5px;">⚠️ STUCK? RESET APP</a>
+    </div>
   </div>
 
   <div id="result-view" class="hidden">
@@ -844,7 +847,7 @@ function draw(r) {
     const w = r.weather;
     setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : w.d1);
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
-    setUI('d1-label-main', 'innerText', `️ TODAY (${w.d1})`);
+    setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`);
     setUI('sun-set', 'innerText', w.sunset);
     setUI('sun-rise', 'innerText', w.sunrise);
     setUI('weather-summary-daylight', 'innerText', w.daylight);
