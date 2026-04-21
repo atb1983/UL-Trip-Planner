@@ -292,6 +292,18 @@
   100% { transform: rotate(360deg); }
 }
 
+  .header-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-top: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
   /* Step Container */
   .setup-step {
     transition: opacity 0.3s ease;
@@ -632,8 +644,13 @@ body {
     <details class="card" id="weather-card-id">
       <summary>
         <span><span id="weather-icon-header">🌍</span> <b>WEATHER</b> <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small></span>
+        <span>
+          <span id="weather-icon-header">🌍</span> <b>WEATHER</b> 
+          <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
+          <span id="weather-refresh-spinner" class="header-spinner hidden"></span>
+        </span>
         <span id="weather-snapshot" class="weather-summary-snapshot">--°C ☁️</span>
-        <div onclick="event.stopPropagation(); openExternal('weather')" class="header-btn" style="padding: 4px 10px; font-size: 11px;" title="Open OpenWeather">📊 FULL</div>
+        <div onclick="event.stopPropagation(); process(true)" class="header-btn" style="padding: 4px 8px; font-size: 11px; margin-left: 10px;" title="Refresh Weather">🔄</div>
       </summary>
       <div class="details-content">
         <div class="daylight-bar">
@@ -721,6 +738,7 @@ body {
             </div>
           </div>
         </div>
+        <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); border: 1px solid rgba(255,255,255,0.1); font-size:13px; margin-top:10px; padding: 12px; letter-spacing: 1px;">📊 VIEW FULL FORECAST ON OPENWEATHER</button>
       </div>
     </details>
 
@@ -949,6 +967,8 @@ function createGearRow(label, value) {
 function handleGlobalError(err) {
   console.error("Communication Error:", err);
   document.getElementById('loader').classList.add('hidden');
+  const headerSpinner = document.getElementById('weather-refresh-spinner');
+  if (headerSpinner) headerSpinner.classList.add('hidden');
   console.error("Full error details:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
   alert("Mission Failed: " + (err.message || err));
   document.getElementById('setup-view').classList.remove('hidden');
@@ -987,6 +1007,18 @@ function process(forceRefresh = false) {
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
   
+  const isResultView = !document.getElementById('result-view').classList.contains('hidden');
+
+  if (isResultView && forceRefresh) {
+    // Targeted refresh: show spinner in card header instead of hiding everything
+    document.getElementById('weather-refresh-spinner').classList.remove('hidden');
+  } else {
+    // Full page refresh: show global loader
+    document.getElementById('setup-view').classList.add('hidden');
+    document.getElementById('result-view').classList.add('hidden');
+    document.getElementById('loader').classList.remove('hidden');
+  }
+
   const activity = document.getElementById('act-in').value;  
   const location = document.getElementById('loc-in').value;
   const isLive = document.getElementById('logic-in').value === 'live';
@@ -1011,6 +1043,8 @@ function process(forceRefresh = false) {
 function draw(r) {
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
+  const headerSpinner = document.getElementById('weather-refresh-spinner');
+  if (headerSpinner) headerSpinner.classList.add('hidden');
 
   // Helper to safely set element properties without crashing on null
   const setUI = (id, prop, val) => {
@@ -1235,12 +1269,12 @@ function updateNutrition(activity, targetTemp, dogComing, duration, terrain, use
   const myWater = Math.round(hWaterRate * myWeight);
   const myCalories = Math.round(hCalRate * myWeight);
   
-  let html = `<div><b>👤:</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr</div>`;
+  let html = `<div><b>👤</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr</div>`;
   
   if (dogComing && dWeight > 0) {
     const dogWater = Math.round(dWaterRate * dWeight);
     const dogCal = Math.round(dCalRate * dWeight);
-    html += `<div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px; color:#4ade80;"><b>🐾:</b> 💧 ~${dogWater}ml/hr | ⚡ ~${dogCal}kcal/hr</div>`;
+    html += `<div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px; color:#4ade80;"><b>🐾</b> 💧 ~${dogWater}ml/hr | ⚡ ~${dogCal}kcal/hr</div>`;
   }
   
   target.innerHTML = html;

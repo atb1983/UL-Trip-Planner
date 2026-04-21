@@ -675,10 +675,14 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const isStaticDog = (act.includes("cycling") && dogComing);
 
   // --- 1. STATUS & HAZARD LOGIC (Updated for Spain Extremes) ---
-  if (check.wind >= 30 || check.rain > 70 || check.temp > 38 || (check.feel < -2)) {
+  // Extreme thresholds (RED)
+  if (check.wind >= 30 || check.rain > 70 || check.temp >= 35 || (check.feel < -2)) {
     statusEmoji = "🔴";
-    statusMsg = " EXTREME: STAY ALERT";
-  } else if (check.temp > 32 || check.temp < 10 || check.wind >= 15) {
+    statusMsg = " EXTREME: HAZARDOUS CONDITIONS";
+  } 
+  // Warning thresholds (YELLOW) - Now sensitive to Intensity
+  else if ((isHighIntensity && check.temp >= 25) || (!isHighIntensity && check.temp >= 30) || 
+           check.temp < 10 || check.wind >= 15 || (check.uvi >= 8)) {
     statusEmoji = "🟡";
     statusMsg = " NOTICEABLE CONDITIONS";
   }
@@ -756,8 +760,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const t = parseInt(slot.temp);
       const w = parseInt(slot.wind);
       const r = parseInt(slot.rain);
-      if (w >= 30 || r > 70 || t > 38 || t < 0) maxWeatherSeverity = 2;
-      else if (maxWeatherSeverity < 1 && (w >= 15 || r > 40 || t > 32 || t < 10)) maxWeatherSeverity = 1;
+      // Red if: wind >= 30, rain > 70, freezing, or extreme heat (>= 35)
+      if (w >= 30 || r > 70 || t >= 35 || t < 0) maxWeatherSeverity = 2;
+      // Yellow if: wind >= 15, rain > 40, chilly (<10), UV >= 8, or heat vs intensity
+      else if (maxWeatherSeverity < 1 && 
+              (w >= 15 || r > 40 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
     });
   } else if (!useLiveWeather && statusEmoji !== "🟢") {
     maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
@@ -777,15 +784,20 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     safetyScore -= rainPenalty;
     scoreExplanation += `• -${rainPenalty}: Rain hazard (${check.rain}%)\n`;
   }
-  if (check.wind > 25) {
+  if (check.wind >= 25) {
     const windPenalty = Math.round(check.wind - 25);
     safetyScore -= windPenalty;
     scoreExplanation += `• -${windPenalty}: Wind resistance (${check.wind} km/h)\n`;
   }
-  if (check.temp > 35 || check.temp < 0) {
-    safetyScore -= 15;
-    scoreExplanation += "• -15: Temperature extremes\n";
-  } else if (check.temp > 30 || check.temp < 5) {
+
+  // Granular Heat/Cold penalties
+  if (check.temp >= 40 || check.temp < -5) {
+    safetyScore -= 30;
+    scoreExplanation += "• -30: Critical thermal danger\n";
+  } else if (check.temp >= 35 || check.temp < 0) {
+    safetyScore -= 20;
+    scoreExplanation += "• -20: Severe temperature stress\n";
+  } else if (check.temp >= 30 || (isHighIntensity && check.temp >= 25) || check.temp < 5) {
     safetyScore -= 5;
     scoreExplanation += "• -5: Marginal temperature comfort\n";
   }
@@ -893,6 +905,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   // --- HEAT STROKE RISK: High Temp + High Humidity ---
   if (check.temp >= 30 && check.humidity >= 70) {
     adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade.", "warning", "🌡️ HEAT STROKE RISK"));
+  }
+
+  // --- NEW: HEAT STROKE RISK (Specific Thresholds) ---
+  if (check.temp > 32 && check.humidity > 60) {
+    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade immediately.", "warning", "🌡️ HEAT STROKE RISK"));
   }
 
   if (check.temp > 30) {
@@ -1042,6 +1059,10 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     difficultyLabel = "MODERATE 🟡";
     difficultyClass = "difficulty-moderate";
   }
+  // Add Heat Challenged to difficulty if temp > 30
+  if (check.temp > 30) {
+    difficultyLabel += " (Heat Challenged)";
+  }
 
   // 1. PLAN & CREW Summary
   let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
@@ -1061,10 +1082,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     let nColor = "";
     let nWarn = "";
 
-    if (nWind >= 30 || nRain > 70 || nTemp > 38 || nTemp < 0) {
+    // Now color-codes based on intensity as well
+    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nTemp < 0) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = "⚠️ ";
-    } else if (nWind >= 15 || nRain > 40 || nTemp > 32 || nTemp < 10) {
+    } else if (nWind >= 15 || nRain > 40 || nTemp < 10 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
       nColor = 'color: #f1c40f;'; // Yellow Warning
       nWarn = "⚠️ ";
     }
@@ -1089,9 +1111,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tmWind = parseInt(weatherObj.tomorrow.cold.wind);
       const tmRain = parseInt(weatherObj.tomorrow.cold.rain);
       let tmColor = ""; let tmWarn = "";
-      if (tmWind >= 30 || tmRain > 70 || tmTemp > 38 || tmTemp < 0) {
+      if (tmWind >= 30 || tmRain > 70 || tmTemp >= 35 || tmTemp < 0) {
         tmColor = 'color: #ff7675;'; tmWarn = "⚠️ ";
-      } else if (tmWind >= 15 || tmRain > 40 || tmTemp > 32 || tmTemp < 10) {
+      } else if (tmWind >= 15 || tmRain > 40 || tmTemp < 10 || (isHighIntensity ? tmTemp >= 25 : tmTemp >= 30)) {
         tmColor = 'color: #f1c40f;'; tmWarn = "⚠️ ";
       }
       const tmStyle = tmColor ? `style="${tmColor}"` : "";
@@ -1103,9 +1125,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tMXWind = parseInt(weatherObj.tomorrow.peak.wind);
       const tMXRain = parseInt(weatherObj.tomorrow.peak.rain);
       let tMXColor = ""; let tMXWarn = "";
-      if (tMXWind >= 30 || tMXRain > 70 || tMXTemp > 38 || tMXTemp < 0) {
+      if (tMXWind >= 30 || tMXRain > 70 || tMXTemp >= 35 || tMXTemp < 0) {
         tMXColor = 'color: #ff7675;'; tMXWarn = "⚠️ ";
-      } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp > 32 || tMXTemp < 10) {
+      } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp < 10 || (isHighIntensity ? tMXTemp >= 25 : tMXTemp >= 30)) {
         tMXColor = 'color: #f1c40f;'; tMXWarn = "⚠️ ";
       }
       const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
