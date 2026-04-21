@@ -1,35 +1,57 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <style>
     body { font-family: sans-serif; background: #1a1a1a; color: white; padding: 20px; }
-    textarea { width: 100%; height: 200px; background: #333; color: #4ade80; border: 1px solid #444; border-radius: 8px; padding: 10px; font-family: monospace; box-sizing: border-box; }
     button { width: 100%; padding: 15px; margin-top: 15px; background: #3498db; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
     .hint { font-size: 12px; color: #888; margin-bottom: 10px; }
   </style>
 </head>
 <body>
   <h3>🔄 PackWizard Sync</h3>
-  <p class="hint">Go to PackWizard > Export > Copy JSON, then paste it below:</p>
-  <textarea id="json-input" placeholder='{"items": [...]}'></textarea>
-  <button id="sync-btn" onclick="runSync()">UPDATE SPREADSHEET WEIGHTS</button>
+  <p class="hint">Upload a CSV or JSON file from your PackWizard export to update the Master Gear list:</p>
+  
+  <div style="margin-bottom: 15px;">
+    <button onclick="document.getElementById('file-input').click()" style="background: #27ae60; margin-top: 0;">📁 UPLOAD FILE (.CSV / .JSON)</button>
+    <input type="file" id="file-input" accept=".csv,.json" style="display:none" onchange="handleFile(this)">
+  </div>
+  <button id="sync-btn" onclick="runSync()">SYNC GEAR LIBRARY</button>
 
   <script>
+    let fileData = '';
+
+    function handleFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        fileData = e.target.result;
+        document.getElementById('sync-btn').innerText = "SYNC: " + file.name;
+      };
+      reader.readAsText(file);
+    }
+
     function runSync() {
       const btn = document.getElementById('sync-btn');
-      const input = document.getElementById('json-input').value;
+      const input = fileData.trim();
       
-      if (!input) return alert("Please paste the JSON data first.");
+      if (!input) return alert("Please upload a file first.");
       
       btn.disabled = true;
       btn.innerText = "Syncing...";
       
-      google.script.run
-        .withSuccessHandler(msg => {
-          alert(msg);
-          google.script.host.close();
-        })
-        .syncPackWizardWeights(input);
+      const handler = google.script.run.withSuccessHandler(msg => {
+        alert(msg);
+        google.script.host.close();
+      });
+
+      // Detect format
+      if (input.startsWith('{')) {
+        handler.importFullPackWizardLibrary(input);
+      } else {
+        handler.importPackWizardCSV(input);
+      }
     }
   </script>
 </body>

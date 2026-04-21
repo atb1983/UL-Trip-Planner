@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "push:watch": "node scripts/watch-push.mjs"
+  },
   "devDependencies": {
     "@types/google-apps-script": "^2.0.8"
   }
