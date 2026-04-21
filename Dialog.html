@@ -1005,17 +1005,10 @@ function getTempClass(tStr) {
 function process(forceRefresh = false) {  
   console.log("process() started, forceRefresh:", forceRefresh);
 
-  const isResultView = !document.getElementById('result-view').classList.contains('hidden');
-
-  if (isResultView && forceRefresh) {
-    // Targeted refresh: show spinner in card header instead of hiding everything
-    document.getElementById('weather-refresh-spinner').classList.remove('hidden');
-  } else {
-    // Full page refresh: show global loader
-    document.getElementById('setup-view').classList.add('hidden');
-    document.getElementById('result-view').classList.add('hidden');
-    document.getElementById('loader').classList.remove('hidden');
-  }
+  // Always show global loader for a "Whole Page" refresh feel
+  document.getElementById('setup-view').classList.add('hidden');
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
 
   const activity = document.getElementById('act-in').value;  
   const location = document.getElementById('loc-in').value;
@@ -1104,11 +1097,11 @@ function draw(r) {
     setUI('sun-rise', 'innerText', w.sunrise);
     setUI('weather-summary-daylight', 'innerText', w.daylight);
 
-    const currentEmoji = getWeatherEmoji(w.current.condition || "");
+    const currentEmoji = getWeatherEmoji(w.current.condition || "", isNightNow);
     setUI('weather-snapshot', 'innerText', (w.current.temp || "--°C") + " " + currentEmoji);
     setUI('weather-icon-header', 'innerText', "🌍");
 
-    setUI('w-now-icon', 'innerText', getWeatherEmoji(w.current.condition));
+    setUI('w-now-icon', 'innerText', getWeatherEmoji(w.current.condition, isNightNow));
     setUI('w-now-feel', 'innerText', `Feels ${w.current.feel || '--'}`);
     setUI('w-now-wind', 'innerText', w.current.wind);
     setUI('w-now-rain', 'innerText', w.current.rain);
@@ -1134,7 +1127,7 @@ function draw(r) {
       setUI('t2-wind', 'innerText', w.todayMin.wind);
       setUI('t2-rain', 'innerText', w.todayMin.rain);
       setUI('t2-hum', 'innerText', w.todayMin.humidity);
-      setUI('t2-icon', 'innerText', getWeatherEmoji(w.todayMin.condition));
+      setUI('t2-icon', 'innerText', getWeatherEmoji(w.todayMin.condition, true));
       setUI('w-today-min-time-header', 'innerText', `@ ${w.todayMinTime}`);
       applyWeatherStyles('t2-temp', 'temp', w.todayMin.temp);
       applyStatColor('t2-wind', w.todayMin.wind, 'wind');
@@ -1146,7 +1139,7 @@ function draw(r) {
     setUI('t3-wind', 'innerText', w.cold.wind);
     setUI('t3-rain', 'innerText', w.cold.rain);
     setUI('t3-hum', 'innerText', w.cold.humidity);
-    setUI('t3-icon', 'innerText', getWeatherEmoji(w.cold.condition));
+    setUI('t3-icon', 'innerText', getWeatherEmoji(w.cold.condition, true));
     setUI('d2-label', 'innerText', `🗓️ TOMORROW (${w.d2})`);
     setUI('w-cold-time-header', 'innerText', `@ ${w.coldTime}`);
     applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
@@ -1300,15 +1293,15 @@ function openExternal(type) {
   window.open(url, '_blank');
 }
 
-function getWeatherEmoji(condition) {
+function getWeatherEmoji(condition, isNight = false) {
   if (!condition) return '🌡️';
   const c = condition.toLowerCase().trim();
   if (c.includes('rain') || c.includes('drizzle')) return '🌧️';
   if (c.includes('cloud') || c.includes('overcast') || c.includes('clouds')) return '☁️';
-  if (c.includes('clear') || c.includes('sun')) return '☀️';
+  if (c.includes('clear') || c.includes('sun')) return isNight ? '🌙' : '☀️';
   if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
   if (c.includes('snow')) return '❄️';
-  return '🌡️';
+  return isNight ? '🌙' : '🌡️';
 }
 
 function copyGearList() {

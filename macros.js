@@ -820,7 +820,8 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
   const hoursToSunset = (sunsetTime - currentTime) / 3600;
   const minsToSunset = Math.round(hoursToSunset * 60);
-  const isNearSunset = duration !== 'overnight' && minsToSunset > 0 && minsToSunset < 180;
+  const sunsetThreshold = (conditionLower.includes('cloud') || conditionLower.includes('overcast')) ? 240 : 180;
+  const isNearSunset = duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
   const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
 
   // --- QUICK ADVICE LOGIC ---
@@ -1069,21 +1070,17 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     difficultyClass = "difficulty-moderate";
   }
   // Add Heat Challenged to difficulty if temp > 30
-  if (check.temp > 30) {
-    difficultyLabel += " (Heat Challenged)";
-  }
+  if (check.temp > 30) difficultyLabel += " (Heat Challenged)";
 
   // 1. PLAN & CREW Summary
   let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
   let crewLine = `<b>CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   briefingLines.push(`${planLine}<br>${crewLine}`);
-
   // 2. WEATHER Section
   let weatherLine = `<b>WEATHER:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
-    const currentEmoji = getEmoji(currentCond);
-    
+    const currentEmoji = getEmoji(currentCond, isNight);
     // Determine visual alert for "Now" line specifically
     const nTemp = parseInt(weatherObj.current.temp);
     const nWind = parseInt(weatherObj.current.wind);
@@ -1111,11 +1108,10 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
     if (duration === 'overnight' && weatherObj.tomorrow) {
       const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
-      const tomColdEmoji = getEmoji(tomColdCond);
+      const tomColdEmoji = getEmoji(tomColdCond, true);
       const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
-      const tomPeakEmoji = getEmoji(tomPeakCond);
+      const tomPeakEmoji = getEmoji(tomPeakCond, false);
 
-      // Tomorrow Min Alert Logic
       const tmTemp = parseInt(weatherObj.tomorrow.cold.temp);
       const tmWind = parseInt(weatherObj.tomorrow.cold.wind);
       const tmRain = parseInt(weatherObj.tomorrow.cold.rain);
@@ -1178,17 +1174,19 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     let visDetail = "";
     
     if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections and check battery burn rates. Depth perception is reduced.";
-    else if (isNearSunset) visDetail = `Golden hour is active. Sunset in ${minsToSunset} mins. Light will drop rapidly; prep your headlamp and layer up.`;
+    else if (isNearSunset) visDetail = `<span style="color: #f39c12;">🌇 <b>Golden hour is active.</b> Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly; prep your headlamp 🔦 and layer up 🧥.</span>`;
     else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
 
     briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b>${visTitle}</b><br>&nbsp;&nbsp;${visDetail}`);
   }
 
   // 4. GEAR Recommendation
-  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.<br>`;
+  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.`;
   if (check.feel < 10) {
+    gearNote += `<br>`;
     gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;
   } else if (qaColor !== 'inherit') {
+    gearNote += `<br>`;
     gearNote += ` <span style="color:${qaColor}">${quickAdvice}</span>`;
   }
   briefingLines.push(gearNote);
@@ -1307,12 +1305,12 @@ function clearMissionState() {
 /**
  * Global helper to map weather condition strings to emojis.
  */
-function getEmoji(c) {
-  if (!c) return '🌡️';
+function getEmoji(c, isNight = false) {
+  if (!c) return isNight ? '🌙' : '🌡️';
   const cond = c.toLowerCase();
   if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
   if (cond.includes('cloud')) return '☁️';
-  if (cond.includes('clear') || cond.includes('sun')) return '☀️';
+  if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
   if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
-  return '🌡️';
+  return isNight ? '🌙' : '🌡️';
 }
