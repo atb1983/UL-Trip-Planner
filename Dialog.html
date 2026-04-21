@@ -518,41 +518,75 @@ body {
         <div class="daylight-bar">
           <div class="daylight-item"><span>☀️ DAYLIGHT</span><b id="weather-summary-daylight">--h --m</b></div>
           <div class="daylight-item"><span>🌇 SUNSET</span><b id="sun-set">--:--</b></div>
-          <div class="daylight-item" style="border-left: 1px solid #444; padding-left: 15px;"><span>🌅 SUNRISE</span><b id="sun-rise">--:--</b></div>
+          <div class="daylight-item" style="border-left: 1px solid #444; padding-left: 15px;"><span>🌅 SUNRISE (Tomorrow)</span><b id="sun-rise">--:--</b></div>
         </div>
-        <div class="day-card" id="card-now">
-          <h4><span>📡 LIVE</span><span id="w-now-time">🕒 Now</span></h4>
-          <div class="weather-row">
-            <div class="row-label"><b id="w-now-desc">Cloudy</b><span>Currently</span></div>
-            <div class="row-stats">
-              <div class="stat"><b id="w-now-temp" class="temp-val">--°C</b><span id="w-now-feel" class="feel-val">🌡️ --°C</span></div>
-              <div class="stat"><small>🚩 Wind</small><b id="w-now-wind">--</b></div>
-              <div class="stat"><small>💧 Rain</small><b id="w-now-rain">--%</b></div>
-              <div class="stat"><small>☁️ Hum.</small><b id="w-now-hum">--%</b></div>
+        <div class="day-card" id="card-today-split">
+          <h4><span id="d1-label-main">📅 TODAY (--)</span></h4>
+          <div style="display: flex; gap: 10px;">
+            <!-- Today LIVE -->
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 10px;">
+              <div style="font-size: 12px; color: #4ade80; margin-bottom: 4px;">🕒 <b>NOW</b></div>
+              <b id="w-now-temp" class="temp-val" style="font-size: 22px;">--°C</b>
+              <div id="w-now-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div id="w-now-desc" style="font-weight: bold; color: #fff;">--</div>
+                <div style="color: #888; font-size: 10px; margin-top: 2px;">
+                  🚩 <span id="w-now-wind">--</span><br>💧 <span id="w-now-rain">--</span> | ☁️ <span id="w-now-hum">--</span>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        <div class="day-card" id="card-peak">
-          <h4><span id="d1-label">☀️ PEAK</span><span id="w-peak-time-header" style="font-weight:normal; opacity:0.8;">@ --:--</span></h4>
-          <div class="weather-row">
-            <div class="row-label"><b id="w-peak-desc">--</b><span>Forecast High</span></div>
-            <div class="row-stats">
-              <div class="stat"><b id="t1-temp" class="temp-val">--°C</b><span id="t1-feel" class="feel-val">🌡️ --°C</span></div>
-              <div class="stat"><small>🚩 Wind</small><b id="t1-wind">--</b></div>
-              <div class="stat"><small>💧 Rain</small><b id="t1-rain">--%</b></div>
-              <div class="stat"><small>☁️ Hum.</small><b id="t1-hum">--%</b></div>
+            <!-- Today MAX -->
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 10px;">
+              <div style="font-size: 12px; color: var(--sun); margin-bottom: 4px;">📈 <b>MAX</b> <small id="w-peak-time-header" style="opacity:0.6;">@ --:--</small></div>
+              <b id="t1-temp" class="temp-val" style="font-size: 22px;">--°C</b>
+              <div id="t1-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div id="w-peak-desc" style="font-weight: bold; color: #fff;">--</div>
+                <div style="color: #888; font-size: 10px; margin-top: 2px;">
+                  🚩 <span id="t1-wind">--</span><br>💧 <span id="t1-rain">--</span> | ☁️ <span id="t1-hum">--</span>
+                </div>
+              </div>
+            </div>
+            <!-- Today MIN -->
+            <div style="flex: 1;">
+              <div style="font-size: 12px; color: #3498db; margin-bottom: 4px;">📉 <b>MIN</b> <small id="w-today-min-time-header" style="opacity:0.6;">@ --:--</small></div>
+              <b id="t2-temp" class="temp-val" style="font-size: 22px;">--°C</b>
+              <div id="t2-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div id="w-min-desc" style="font-weight: bold; color: #fff;">--</div>
+                <div style="color: #888; font-size: 10px; margin-top: 2px;">
+                  🚩 <span id="t2-wind">--</span><br>💧 <span id="t2-rain">--</span> | ☁️ <span id="t2-hum">--</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
         <div class="day-card" id="card-cold">
-          <h4><span id="d2-label">🌙 MIN</span><span id="w-cold-time-header" style="font-weight:normal; opacity:0.8;">@ --:--</span></h4>
-          <div class="weather-row">
-            <div class="row-label"><b id="w-cold-desc">--</b><span>Tomorrow's Low</span></div>
-            <div class="row-stats">
-              <div class="stat"><b id="t3-temp" class="temp-val">--°C</b><span id="t3-feel" class="feel-val">🌡️ --°C</span></div>
-              <div class="stat"><small>🚩 Wind</small><b id="t3-wind">--</b></div>
-              <div class="stat"><small>💧 Rain</small><b id="t3-rain">--%</b></div>
-              <div class="stat"><small>☁️ Hum.</small><b id="t3-hum">--%</b></div>
+          <h4><span id="d2-label">📅 TOMORROW (--)</span></h4>
+          <div style="display: flex; gap: 10px;">
+            <!-- Tomorrow MIN -->
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 10px;">
+              <div style="font-size: 13px; color: #3498db; margin-bottom: 6px;">🌙 <b>MIN</b> <small id="w-cold-time-header" style="opacity:0.6;">@ --:--</small></div>
+              <b id="t3-temp" class="temp-val" style="font-size: 22px;">--°C</b>
+              <div id="t3-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div id="w-cold-desc" style="font-weight: bold; color: #fff;">--</div>
+                <div style="color: #888; font-size: 11px; margin-top: 2px;">
+                  🚩 <span id="t3-wind">--</span> | 💧 <span id="t3-rain">--</span> | ☁️ <span id="t3-hum">--</span>
+                </div>
+              </div>
+            </div>
+            <!-- Tomorrow MAX -->
+            <div style="flex: 1;">
+              <div style="font-size: 13px; color: var(--sun); margin-bottom: 6px;">☀️ <b>MAX</b> <small id="w-tom-peak-time-header" style="opacity:0.6;">@ --:--</small></div>
+              <b id="t4-temp" class="temp-val" style="font-size: 22px;">--°C</b>
+              <div id="t4-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div id="w-tom-peak-desc" style="font-weight: bold; color: #fff;">--</div>
+                <div style="color: #888; font-size: 11px; margin-top: 2px;">
+                  🚩 <span id="t4-wind">--</span> | 💧 <span id="t4-rain">--</span> | ☁️ <span id="t4-hum">--</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -798,9 +832,7 @@ function draw(r) {
     const w = r.weather;
     setUI('weather-header-dates', 'innerText', `${w.d1} - ${w.d2}`);
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
-    const cardNow = document.getElementById('card-now');
-    if (cardNow) cardNow.className = 'day-card ' + (isNightNow ? 'theme-night' : 'theme-day');
-
+    setUI('d1-label-main', 'innerText', `📅 TODAY (${w.d1})`);
     setUI('sun-set', 'innerText', w.sunset);
     setUI('sun-rise', 'innerText', w.sunrise);
     setUI('weather-summary-daylight', 'innerText', w.daylight);
@@ -809,8 +841,8 @@ function draw(r) {
     setUI('weather-snapshot', 'innerText', (w.current.temp || "--°C") + " " + currentEmoji);
     setUI('weather-icon-header', 'innerText', currentEmoji);
 
-    setUI('w-now-desc', 'innerHTML', `<span>${w.current.condition || "Cloudy"}</span> <span style="margin-left:6px;">${currentEmoji}</span>`);
-    setUI('w-now-feel', 'innerText', `Feels ${w.current.feel}`);
+    setUI('w-now-desc', 'innerHTML', `<span>${w.current.condition || "Cloudy"}</span> <span style="margin-left:4px;">${getWeatherEmoji(w.current.condition)}</span>`);
+    setUI('w-now-feel', 'innerText', `Feels ${w.current.feel || '--'}`);
     setUI('w-now-wind', 'innerText', w.current.wind);
     setUI('w-now-rain', 'innerText', w.current.rain);
     setUI('w-now-hum', 'innerText', w.current.humidity);
@@ -823,24 +855,50 @@ function draw(r) {
     setUI('t1-wind', 'innerText', w.peak.wind);
     setUI('t1-rain', 'innerText', w.peak.rain);
     setUI('t1-hum', 'innerText', w.peak.humidity);
-    setUI('w-peak-desc', 'innerText', w.peak.condition || "Forecast");
+    setUI('w-peak-desc', 'innerHTML', `<span>${w.peak.condition || "Peak"}</span> <span style="margin-left:4px;">${getWeatherEmoji(w.peak.condition)}</span>`);
     setUI('w-peak-time-header', 'innerText', `@ ${w.peakTime}`);
     applyWeatherStyles('t1-temp', 'temp', w.peak.temp);
     applyStatColor('t1-wind', w.peak.wind, 'wind');
     applyStatColor('t1-rain', w.peak.rain, 'rain');
     applyStatColor('t1-hum', w.peak.humidity, 'hum');
 
+    if (w.todayMin) {
+      setUI('t2-feel', 'innerText', `Feels ${w.todayMin.feel || '--'}`);
+      setUI('t2-wind', 'innerText', w.todayMin.wind);
+      setUI('t2-rain', 'innerText', w.todayMin.rain);
+      setUI('t2-hum', 'innerText', w.todayMin.humidity);
+      setUI('w-min-desc', 'innerHTML', `<span>${w.todayMin.condition || "Min"}</span> <span style="margin-left:4px;">${getWeatherEmoji(w.todayMin.condition)}</span>`);
+      setUI('w-today-min-time-header', 'innerText', `@ ${w.todayMinTime}`);
+      applyWeatherStyles('t2-temp', 'temp', w.todayMin.temp);
+      applyStatColor('t2-wind', w.todayMin.wind, 'wind');
+      applyStatColor('t2-rain', w.todayMin.rain, 'rain');
+      applyStatColor('t2-hum', w.todayMin.humidity, 'hum');
+    }
+
     setUI('t3-feel', 'innerText', `Feels ${w.cold.feel}`);
     setUI('t3-wind', 'innerText', w.cold.wind);
     setUI('t3-rain', 'innerText', w.cold.rain);
     setUI('t3-hum', 'innerText', w.cold.humidity);
-    setUI('w-cold-desc', 'innerText', w.cold.condition || "Tomorrow's Low");
-    setUI('d2-label', 'innerText', `🌙 TOMORROW (${w.d2})`);
+    setUI('w-cold-desc', 'innerHTML', `<span>${w.cold.condition || "Morning"}</span> <span style="margin-left:4px;">${getWeatherEmoji(w.cold.condition)}</span>`);
+    setUI('d2-label', 'innerText', `📅 TOMORROW (${w.d2})`);
     setUI('w-cold-time-header', 'innerText', `@ ${w.coldTime}`);
     applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
     applyStatColor('t3-wind', w.cold.wind, 'wind');
     applyStatColor('t3-rain', w.cold.rain, 'rain');
     applyStatColor('t3-hum', w.cold.humidity, 'hum');
+
+    if (w.tomorrow) {
+      setUI('t4-feel', 'innerText', `Feels ${w.tomorrow.peak.feel}`);
+      setUI('t4-wind', 'innerText', w.tomorrow.peak.wind);
+      setUI('t4-rain', 'innerText', w.tomorrow.peak.rain);
+      setUI('t4-hum', 'innerText', w.tomorrow.peak.humidity);
+      setUI('w-tom-peak-desc', 'innerHTML', `<span>${w.tomorrow.peak.condition || "Peak"}</span> <span style="margin-left:4px;">${getWeatherEmoji(w.tomorrow.peak.condition)}</span>`);
+      setUI('w-tom-peak-time-header', 'innerText', `@ ${w.tomorrow.peakTime}`);
+      applyWeatherStyles('t4-temp', 'temp', w.tomorrow.peak.temp);
+      applyStatColor('t4-wind', w.tomorrow.peak.wind, 'wind');
+      applyStatColor('t4-rain', w.tomorrow.peak.rain, 'rain');
+      applyStatColor('t4-hum', w.tomorrow.peak.humidity, 'hum');
+    }
   }
   
   const c = r.clothing;
