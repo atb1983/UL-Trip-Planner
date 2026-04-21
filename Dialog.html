@@ -506,7 +506,6 @@ body {
     <input type="hidden" id="city-id-store">
     
     <div id="out-status"></div> <!-- Mission Status Banner -->
-    <div id="out-briefing"></div>
 
     <!-- Weather Dashboard Section -->
     <details class="card" id="weather-card-id">
@@ -522,7 +521,7 @@ body {
           <div class="daylight-item" style="border-left: 1px solid #444; padding-left: 15px;"><span>🌅 SUNRISE</span><b id="sun-rise">--:--</b></div>
         </div>
         <div class="day-card" id="card-now">
-          <h4><span>📡 LIVE</span><span>🕒 Now</span></h4>
+          <h4><span>📡 LIVE</span><span id="w-now-time">🕒 Now</span></h4>
           <div class="weather-row">
             <div class="row-label"><b id="w-now-desc">Cloudy</b><span>Currently</span></div>
             <div class="row-stats">
@@ -534,9 +533,9 @@ body {
           </div>
         </div>
         <div class="day-card" id="card-peak">
-          <h4><span id="d1-label">☀️ PEAK</span></h4>
+          <h4><span id="d1-label">☀️ PEAK</span><span id="w-peak-time-header" style="font-weight:normal; opacity:0.8;">@ --:--</span></h4>
           <div class="weather-row">
-            <div class="row-label"><b id="w-peak-desc">--</b><span id="w-peak-time">@ --:--</span></div>
+            <div class="row-label"><b id="w-peak-desc">--</b><span>Forecast High</span></div>
             <div class="row-stats">
               <div class="stat"><b id="t1-temp" class="temp-val">--°C</b><span id="t1-feel" class="feel-val">🌡️ --°C</span></div>
               <div class="stat"><small>🚩 Wind</small><b id="t1-wind">--</b></div>
@@ -546,9 +545,9 @@ body {
           </div>
         </div>
         <div class="day-card" id="card-cold">
-          <h4><span id="d2-label">🌙 MIN</span></h4>
+          <h4><span id="d2-label">🌙 MIN</span><span id="w-cold-time-header" style="font-weight:normal; opacity:0.8;">@ --:--</span></h4>
           <div class="weather-row">
-            <div class="row-label"><b id="w-cold-desc">--</b><span id="w-cold-time">@ --:--</span></div>
+            <div class="row-label"><b id="w-cold-desc">--</b><span>Tomorrow's Low</span></div>
             <div class="row-stats">
               <div class="stat"><b id="t3-temp" class="temp-val">--°C</b><span id="t3-feel" class="feel-val">🌡️ --°C</span></div>
               <div class="stat"><small>🚩 Wind</small><b id="t3-wind">--</b></div>
@@ -560,10 +559,12 @@ body {
       </div>
     </details>
 
+    <div id="out-briefing"></div>
+
     <!-- Gear & Advice Cards -->
     <div class="card"><h3>🧥 Clothing</h3><div id="out-cloth"></div></div>
-    <div class="card" id="dog-card-section" class="hidden"><h3>🐕 Dog Clothing</h3><div id="out-dog"></div></div>
-    <div class="card" id="out-sleep-card" class="hidden"><h3 id="sleep-card-title">🛌 Sleep</h3><div id="out-sleep"></div></div>
+    <div class="card hidden" id="dog-card-section"><h3>🐕 Dog Clothing</h3><div id="out-dog"></div></div>
+    <div class="card hidden" id="out-sleep-card"><h3 id="sleep-card-title">🛌 Sleep</h3><div id="out-sleep"></div></div>
     <div class="card"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
 
@@ -759,8 +760,18 @@ function process(forceRefresh = false) {
 }
 
 function draw(r) {
-  document.getElementById('loader').classList.add('hidden');
-  const isManual = r && typeof r.useLiveWeather === 'boolean' ? !r.useLiveWeather : (document.getElementById('logic-in').value === "manual");
+  const loader = document.getElementById('loader');
+  if (loader) loader.classList.add('hidden');
+
+  // Helper to safely set element properties without crashing on null
+  const setUI = (id, prop, val) => {
+    const el = document.getElementById(id);
+    if (el) el[prop] = val;
+    return el;
+  };
+
+  try {
+  const isManual = r && typeof r.useLiveWeather === 'boolean' ? !r.useLiveWeather : (document.getElementById('logic-in')?.value === "manual");
   const hasWeather = !!(r && r.weather);
 
   if (!r || r.error || (!isManual && !hasWeather)) {
@@ -770,59 +781,62 @@ function draw(r) {
   }
 
   localStorage.setItem('pref_last_result', JSON.stringify(r));
-  document.getElementById('city-id-store').value = hasWeather ? r.weather.cityId : "";
-  document.getElementById('result-view').classList.remove('hidden');
-  document.getElementById('out-head').innerText = hasWeather ? r.weather.location : (r.locationLabel || "Manual Location");
+  setUI('city-id-store', 'value', hasWeather ? r.weather.cityId : "");
+  const resultView = document.getElementById('result-view');
+  if (resultView) resultView.classList.remove('hidden');
   
-  document.getElementById('dog-card-section').classList.toggle('hidden', !r.dogComing);
-  document.getElementById('out-status').innerHTML = r.statusHtml;
-  document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
-  document.getElementById('out-advice').innerHTML = r.adviceHtml;
+  setUI('out-head', 'innerText', hasWeather ? r.weather.location : (r.locationLabel || "Manual Location"));
+  
+  const dogCard = document.getElementById('dog-card-section');
+  if (dogCard) dogCard.classList.toggle('hidden', !r.dogComing);
+  
+  setUI('out-status', 'innerHTML', r.statusHtml || "");
+  setUI('out-briefing', 'innerHTML', r.briefingHtml || "");
+  setUI('out-advice', 'innerHTML', r.adviceHtml || "");
 
   if (hasWeather) {
     const w = r.weather;
-    document.getElementById('weather-header-dates').innerText = `${w.d1} - ${w.d2}`;
+    setUI('weather-header-dates', 'innerText', `${w.d1} - ${w.d2}`);
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     const cardNow = document.getElementById('card-now');
-    cardNow.className = 'day-card ' + (isNightNow ? 'theme-night' : 'theme-day');
+    if (cardNow) cardNow.className = 'day-card ' + (isNightNow ? 'theme-night' : 'theme-day');
 
-    document.getElementById('sun-set').innerText = w.sunset;
-    document.getElementById('sun-rise').innerText = w.sunrise;
-    document.getElementById('weather-summary-daylight').innerText = w.daylight;
+    setUI('sun-set', 'innerText', w.sunset);
+    setUI('sun-rise', 'innerText', w.sunrise);
+    setUI('weather-summary-daylight', 'innerText', w.daylight);
 
     const currentEmoji = getWeatherEmoji(w.current.condition || "");
-    document.getElementById('weather-snapshot').innerText = (w.current.temp || "--°C") + " " + currentEmoji;
-    document.getElementById('weather-icon-header').innerText = currentEmoji;
+    setUI('weather-snapshot', 'innerText', (w.current.temp || "--°C") + " " + currentEmoji);
+    setUI('weather-icon-header', 'innerText', currentEmoji);
 
-    document.getElementById('w-now-temp').innerText = w.current.temp;
-    document.getElementById('w-now-feel').innerText = `Feels ${w.current.feel}`;
-    document.getElementById('w-now-wind').innerText = w.current.wind;
-    document.getElementById('w-now-rain').innerText = w.current.rain;
-    document.getElementById('w-now-hum').innerText = w.current.humidity;
+    setUI('w-now-desc', 'innerHTML', `<span>${w.current.condition || "Cloudy"}</span> <span style="margin-left:6px;">${currentEmoji}</span>`);
+    setUI('w-now-feel', 'innerText', `Feels ${w.current.feel}`);
+    setUI('w-now-wind', 'innerText', w.current.wind);
+    setUI('w-now-rain', 'innerText', w.current.rain);
+    setUI('w-now-hum', 'innerText', w.current.humidity);
     applyWeatherStyles('w-now-temp', 'temp', w.current.temp);
     applyStatColor('w-now-wind', w.current.wind, 'wind');
     applyStatColor('w-now-rain', w.current.rain, 'rain');
     applyStatColor('w-now-hum', w.current.humidity, 'hum');
 
-    document.getElementById('t1-temp').innerText = w.peak.temp;
-    document.getElementById('t1-feel').innerText = `Feels ${w.peak.feel}`;
-    document.getElementById('t1-wind').innerText = w.peak.wind;
-    document.getElementById('t1-rain').innerText = w.peak.rain;
-    document.getElementById('t1-hum').innerText = w.peak.humidity;
-    document.getElementById('w-peak-desc').innerText = w.peak.condition || "Forecast";
-    document.getElementById('w-peak-time').innerText = `@ ${w.peakTime}`;
+    setUI('t1-feel', 'innerText', `Feels ${w.peak.feel}`);
+    setUI('t1-wind', 'innerText', w.peak.wind);
+    setUI('t1-rain', 'innerText', w.peak.rain);
+    setUI('t1-hum', 'innerText', w.peak.humidity);
+    setUI('w-peak-desc', 'innerText', w.peak.condition || "Forecast");
+    setUI('w-peak-time-header', 'innerText', `@ ${w.peakTime}`);
     applyWeatherStyles('t1-temp', 'temp', w.peak.temp);
     applyStatColor('t1-wind', w.peak.wind, 'wind');
     applyStatColor('t1-rain', w.peak.rain, 'rain');
     applyStatColor('t1-hum', w.peak.humidity, 'hum');
 
-    document.getElementById('t3-temp').innerText = w.cold.temp;
-    document.getElementById('t3-feel').innerText = `Feels ${w.cold.feel}`;
-    document.getElementById('t3-wind').innerText = w.cold.wind;
-    document.getElementById('t3-rain').innerText = w.cold.rain;
-    document.getElementById('t3-hum').innerText = w.cold.humidity;
-    document.getElementById('w-cold-desc').innerText = w.cold.condition || "Forecast";
-    document.getElementById('w-cold-time').innerText = `@ ${w.coldTime}`;
+    setUI('t3-feel', 'innerText', `Feels ${w.cold.feel}`);
+    setUI('t3-wind', 'innerText', w.cold.wind);
+    setUI('t3-rain', 'innerText', w.cold.rain);
+    setUI('t3-hum', 'innerText', w.cold.humidity);
+    setUI('w-cold-desc', 'innerText', w.cold.condition || "Tomorrow's Low");
+    setUI('d2-label', 'innerText', `🌙 TOMORROW (${w.d2})`);
+    setUI('w-cold-time-header', 'innerText', `@ ${w.coldTime}`);
     applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
     applyStatColor('t3-wind', w.cold.wind, 'wind');
     applyStatColor('t3-rain', w.cold.rain, 'rain');
@@ -830,13 +844,13 @@ function draw(r) {
   }
   
   const c = r.clothing;
-  document.getElementById('out-cloth').innerHTML = 
+  setUI('out-cloth', 'innerHTML', 
     createGearRow("👕 Active", c.active) +
-    createGearRow("🧥 Puffer", c.static) +
+    createGearRow("🧥 Static", c.static) +
     createGearRow("🌧️ Shell", c.shell) +
     createGearRow("👖 Bottom", c.bottoms) +
     createGearRow("🧤 Gloves", c.gloves) +
-    createGearRow("🧢 Accessories", c.acc);
+    createGearRow("🧢 Accessories", c.acc));
   
   const isOvernight = (r.duration.toLowerCase() === 'overnight');
   const sleepCard = document.getElementById('out-sleep-card');
@@ -845,19 +859,18 @@ function draw(r) {
   } else {
     sleepCard.classList.remove('hidden');
     const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
-    document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+    setUI('sleep-card-title', 'innerHTML', `🛌 Sleep System (${modeLabel})`);
     const s = r.sleep;
-    document.getElementById('out-sleep').innerHTML = 
+    setUI('out-sleep', 'innerHTML', 
       createGearRow("⛺ Shelter", s.tent) + createGearRow("📏 Pad", s.pad) +
       createGearRow("🛌 Bag/Quilt", s.bag) + createGearRow("👕 Base", s.base) +
-      createGearRow("🧣 Accessories", s.acc);
+      createGearRow("🧣 Accessories", s.acc));
   }
 
-  document.getElementById('out-dog').innerHTML = 
-    createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep);
+  setUI('out-dog', 'innerHTML', 
+    createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep));
 
-  const weightEl = document.getElementById('out-weight');
-  weightEl.innerText = r.weight + " kg";
+  setUI('out-weight', 'innerText', r.weight + " kg");
 
   updateNutrition(r.activity, r.tempUsed, r.dogComing, r.duration, r.terrain, r.userWeight, r.dogWeight);
 
@@ -886,6 +899,11 @@ function draw(r) {
     cont.appendChild(div);
   });
   updateProgressBar();
+  } catch (err) {
+    console.error("Critical Render Error:", err);
+    alert("Render Error: " + err.message + ". Showing partial results.");
+    document.getElementById('result-view').classList.remove('hidden');
+  }
 }
 
 function updateProgressBar() {
@@ -959,10 +977,13 @@ function openExternal(type) {
 }
 
 function getWeatherEmoji(condition) {
-  const c = condition.toLowerCase();
-  if (c.includes('rain')) return '🌧️';
-  if (c.includes('cloud')) return '☁️';
-  if (c.includes('clear')) return '☀️';
+  if (!condition) return '🌡️';
+  const c = condition.toLowerCase().trim();
+  if (c.includes('rain') || c.includes('drizzle')) return '🌧️';
+  if (c.includes('cloud') || c.includes('overcast') || c.includes('clouds')) return '☁️';
+  if (c.includes('clear') || c.includes('sun')) return '☀️';
+  if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
+  if (c.includes('snow')) return '❄️';
   return '🌡️';
 }
 
@@ -980,6 +1001,23 @@ function applyWeatherStyles(id, type, value) {
   else if (val <= 30) el.style.color = "#f1c40f"; // Warm Yellow
   else el.style.color = "#e74c3c"; // Hot Red
   el.innerText = isNaN(val) ? "--" : val + "°C";
+}
+
+function applyTempDisplay(tempId, feelId, actualStr, feelStr) {
+  const tEl = document.getElementById(tempId);
+  const fEl = document.getElementById(feelId);
+  if (!tEl || !fEl) return;
+  
+  const actual = parseInt(actualStr);
+  const feel = parseInt(feelStr);
+  
+  applyWeatherStyles(tempId, 'temp', actualStr);
+  if (Math.abs(actual - feel) > 1) {
+    fEl.innerText = `🌡️ Feels ${feelStr}`;
+    fEl.style.display = 'block';
+  } else {
+    fEl.style.display = 'none';
+  }
 }
 
 function applyStatColor(id, value, type) {

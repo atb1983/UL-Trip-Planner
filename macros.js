@@ -505,13 +505,16 @@ function getWeather(cityInput, forceRefresh = false) {
     const d1_raw = list[0].dt_txt ? list[0].dt_txt.split(" ")[0] : new Date().toISOString().split('T')[0];
     const d2_raw = (list.find(item => !item.dt_txt.includes(d1_raw)) || list[0]).dt_txt.split(" ")[0]; 
 
-    // Calculate Today's Peak
-    let maxTempToday = -99;
-    let bestBlockToday = list[0];
-    list.filter(item => item.dt_txt.includes(d1_raw)).forEach(block => {
-      if (block.main.temp_max > maxTempToday) {
-        maxTempToday = block.main.temp_max;
-        bestBlockToday = block;
+    // Calculate Peak (Search next 24 hours to find the true daily high)
+    let maxT = currentJson.main.temp;
+    let peakBlock = null; // null means "Now" is the peak
+    
+    // Scan the next 8 blocks (24 hours) for the absolute maximum temperature
+    const scanRange = list.slice(0, 8);
+    scanRange.forEach(block => {
+      if (block.main && block.main.temp > maxT) {
+        maxT = block.main.temp;
+        peakBlock = block;
       }
     });
 
@@ -561,8 +564,8 @@ function getWeather(cityInput, forceRefresh = false) {
       d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
 
       current: formatSlot(currentJson, true),
-      peak: formatSlot(bestBlockToday, false),
-      peakTime: getTime(bestBlockToday),
+      peak: peakBlock ? formatSlot(peakBlock, false) : formatSlot(currentJson, true),
+      peakTime: peakBlock ? getTime(peakBlock) : "Now",
       cold: formatSlot(coldBlock, false),
       coldTime: getTime(coldBlock),
       tomorrow: tomorrowBlocks.length > 0 ? {
@@ -943,13 +946,57 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     adv.push(wrapAdv("Large 40L needed for extra insulation/layers.", "clothing", "🎒 PACK SELECTION"));
   }
 
-  // Wrap the Tip in a card as well
+
+  let briefingLines = [];
+
+  // 1. Activity & Crew Line
+  let crewLine = `Your activity is an <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${terrainIcon}`;
+  crewLine += `👤 Your weight is <b>${userWeight}kg</b> ⚖️`;
+  if (dogComing) {
+    crewLine += ` and you are bringing your 🐾 dog (<b>${dogWeight}kg</b>) 🐕`;
+  }
+  crewLine += "<br>"; 
+  briefingLines.push(crewLine);
+
+  // 2. Forecast Section
+  let forecastLine = `• <b>Forecast:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})<br>`;
+  if (useLiveWeather && weatherObj) {
+    const currentCond = weatherObj.current.condition || "stable";
+    const currentEmoji = getEmoji(currentCond);
+    forecastLine += `&nbsp;&nbsp;&nbsp;&nbsp;• Right now it feels like <b>${weatherObj.current.feel}</b> 🌡️ and today it will be <b>${currentCond}</b> ${currentEmoji} with ${rainIcon} ${rainTxt} and ${windIcon} ${windTxt}. `;
+    
+    // Highlight Max Temp
+    const peakTempInt = parseInt(weatherObj.peak.temp);
+    const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
+    forecastLine += `<br>Today's max temperature is <b>${weatherObj.peak.temp}</b> ${sunIcon}`;
+
+    // Overnight Specifics
+    if (duration === 'overnight' && weatherObj.tomorrow) {
+      forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;• Tomorrow early morning the minimum temperature 🌙 is <b>${weatherObj.cold.temp}</b> (${weatherObj.cold.condition.toLowerCase()}), and max will be <b>${weatherObj.tomorrow.peak.temp}</b> ☀️`;
+    }
+  } else {
+    forecastLine += `&nbsp;&nbsp;&nbsp;&nbsp;• ${check.label} temperature is set to <b>${tempDisplay}</b> 🌡️.`;
+  }
+  briefingLines.push(forecastLine);
+
+  // 3. Gear Recommendation
+  let gearLine = `<br>You need to pack your <b>${gearRange} gear setup</b>${sleepTxt}. `;
+  if (check.feel < 10) {
+    gearLine += `It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.`;
+  } else if (qaColor !== 'inherit') {
+    gearLine += `<span style="color:${qaColor}">${quickAdvice}</span>`;
+  }
+  briefingLines.push(gearLine);
+
+  // 4. Footer
+  briefingLines.push(`<div style="margin-top:10px; opacity:0.8; font-size:0.9em;"><i>Below you can find calculated gear and hydration based on your setup.</i></div>`);
+
+  const missionBriefing = briefingLines.join("<br>");
+
+  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">🛡️ <b>Score: ${safetyScore}/100</b></span></div>`;
+
+  // Add the Tip at the end of the advice container
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
-
-  
-  const missionBriefing = `For your <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${intensityIcon}${terrainIcon}${durationIcon}, ${modeTxt} with ${rainIcon} <b>${rainTxt}</b> and ${windIcon} <b>${windTxt}</b>. ${check.label} temperature is ${tempDisplay} (${hotness} and ${windiness})${gearNote}${uvLine}${crewTxt}${sleepTxt}. <span style="color:${qaColor}">${quickAdvice}</span>`;
-
-  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor}">🛡️ <b>Score: ${safetyScore}/100</b></span></div>`;
 
   return {
     status: "", // Content integrated into briefing
