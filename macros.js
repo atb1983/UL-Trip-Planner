@@ -520,11 +520,20 @@ function getWeather(cityInput, forceRefresh = false) {
 
     // Calculate Tomorrow's Stats for narrative briefing
     const tomorrowBlocks = list.filter(item => item.dt_txt.includes(d2_raw));
+    const todayBlocks = list.filter(item => item.dt_txt.includes(d1_raw));
+
     let maxT2 = -99, minT2 = 99;
     let peakB2 = tomorrowBlocks[0] || list[0], coldB2 = tomorrowBlocks[0] || list[0];
     tomorrowBlocks.forEach(b => {
       if (b.main.temp_max > maxT2) { maxT2 = b.main.temp_max; peakB2 = b; }
       if (b.main.temp_min < minT2) { minT2 = b.main.temp_min; coldB2 = b; }
+    });
+
+    // Find Today's Min (within remaining forecast blocks for today)
+    let minT1 = 99;
+    let coldB1 = todayBlocks[0] || list[0];
+    todayBlocks.forEach(b => {
+      if (b.main.temp_min < minT1) { minT1 = b.main.temp_min; coldB1 = b; }
     });
 
     function formatSlot(match, isRealTime = false) {
@@ -568,6 +577,8 @@ function getWeather(cityInput, forceRefresh = false) {
       peakTime: peakBlock ? getTime(peakBlock) : "Now",
       cold: formatSlot(coldBlock, false),
       coldTime: getTime(coldBlock),
+      todayMin: formatSlot(coldB1),
+      todayMinTime: getTime(coldB1),
       tomorrow: tomorrowBlocks.length > 0 ? {
         peak: formatSlot(peakB2),
         peakTime: getTime(peakB2),
@@ -950,41 +961,42 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   let briefingLines = [];
 
   // 1. Activity & Crew Line
-  let crewLine = `Your activity is an <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${terrainIcon}`;
-  crewLine += `👤 Your weight is <b>${userWeight}kg</b> ⚖️`;
+  let activityAndCrew = `&bull; Your activity is a <b>${durLabel}</b> <b>${act}</b> trip ${intensityIcon} in <b>${terrainTxt}</b> terrain ${terrainIcon}.<br>`;
+  activityAndCrew += `&nbsp;&nbsp;&nbsp;&nbsp;⚖️ Your weight: <b>${userWeight}kg</b> 👤`;
   if (dogComing) {
-    crewLine += ` and you are bringing your 🐾 dog (<b>${dogWeight}kg</b>) 🐕`;
+    activityAndCrew += ` and you are bringing your dog (<b>${dogWeight}kg</b>) 🐕.`;
   }
-  crewLine += "<br>"; 
-  briefingLines.push(crewLine);
+  briefingLines.push(activityAndCrew);
 
   // 2. Forecast Section
-  let forecastLine = `• <b>Forecast:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})<br>`;
+  let forecastLine = `&bull; <b>Forecast:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond);
-    forecastLine += `&nbsp;&nbsp;&nbsp;&nbsp;• Right now it feels like <b>${weatherObj.current.feel}</b> 🌡️ and today it will be <b>${currentCond}</b> ${currentEmoji} with ${rainIcon} ${rainTxt} and ${windIcon} ${windTxt}. `;
+    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; 🕒 Right now it feels like <b>${weatherObj.current.feel}</b> 🌡️ <b>${currentCond}</b> ${currentEmoji} with ${rainIcon} ${rainTxt} and ${windIcon} <b>${weatherObj.current.wind}</b> wind.`;
     
     // Highlight Max Temp
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    forecastLine += `<br>Today's max temperature is <b>${weatherObj.peak.temp}</b> ${sunIcon}`;
+    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; Today's maximum temperature: <b>${weatherObj.peak.temp}</b> ${sunIcon}`;
 
     // Overnight Specifics
     if (duration === 'overnight' && weatherObj.tomorrow) {
-      forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;• Tomorrow early morning the minimum temperature 🌙 is <b>${weatherObj.cold.temp}</b> (${weatherObj.cold.condition.toLowerCase()}), and max will be <b>${weatherObj.tomorrow.peak.temp}</b> ☀️`;
+      const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
+      const tomColdEmoji = getEmoji(tomColdCond);
+      forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; Tomorrow early morning: minimum temperature 🌙 is <b>${weatherObj.cold.temp}</b> (${tomColdCond} ${tomColdEmoji}). Tomorrow's maximum: <b>${weatherObj.tomorrow.peak.temp}</b> ☀️.`;
     }
   } else {
-    forecastLine += `&nbsp;&nbsp;&nbsp;&nbsp;• ${check.label} temperature is set to <b>${tempDisplay}</b> 🌡️.`;
+    forecastLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&bull; ${check.label} temperature is set to <b>${tempDisplay}</b> 🌡️.`;
   }
   briefingLines.push(forecastLine);
 
   // 3. Gear Recommendation
-  let gearLine = `<br>You need to pack your <b>${gearRange} gear setup</b>${sleepTxt}. `;
+  let gearLine = `&bull; Gear recommendation: Pack your <b>${gearRange} gear setup</b>${sleepTxt}.`;
   if (check.feel < 10) {
-    gearLine += `It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.`;
+    gearLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.`;
   } else if (qaColor !== 'inherit') {
-    gearLine += `<span style="color:${qaColor}">${quickAdvice}</span>`;
+    gearLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:${qaColor}">${quickAdvice}</span>`;
   }
   briefingLines.push(gearLine);
 
