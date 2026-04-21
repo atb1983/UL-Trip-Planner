@@ -482,23 +482,37 @@ function getWeather(cityInput, forceRefresh = false) {
   
   if (!apiKey) {
     console.error("Missing OPENWEATHER_KEY in Script Properties");
-    return null;
+    throw new Error("OPENWEATHER_KEY is missing from Script Properties. Please add it in Project Settings.");
   }
   
   try {
-    let urlQuery = `q=${encodeURIComponent(locationParams)}`;
+    let urlQuery;
+    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    if (coordMatch) {
+      urlQuery = `lat=${coordMatch[1]}&lon=${coordMatch[2]}`;
+    } else {
+      urlQuery = `q=${encodeURIComponent(locationParams)}`;
+    }
     let displayLocation = null;
     
     // 1. Fetch Current Weather (Actual observation for 'Now' accuracy)
     const currentUrl = `https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${apiKey}&units=metric`;
-    const currentRes = UrlFetchApp.fetch(currentUrl);
+    const currentRes = UrlFetchApp.fetch(currentUrl, { muteHttpExceptions: true });
     const currentJson = JSON.parse(currentRes.getContentText());
+    
+    if (currentRes.getResponseCode() !== 200) {
+      throw new Error(`Weather API (Current): ${currentJson.message || currentRes.getResponseCode()}`);
+    }
     if (!displayLocation) displayLocation = currentJson.name;
 
     // 2. Fetch Forecast (For Peak/Min logic over the next 24h)
     const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?${urlQuery}&appid=${apiKey}&units=metric`;
-    const forecastRes = UrlFetchApp.fetch(forecastUrl);
+    const forecastRes = UrlFetchApp.fetch(forecastUrl, { muteHttpExceptions: true });
     const forecastJson = JSON.parse(forecastRes.getContentText());
+
+    if (forecastRes.getResponseCode() !== 200) {
+      throw new Error(`Weather API (Forecast): ${forecastJson.message || forecastRes.getResponseCode()}`);
+    }
 
     const list = forecastJson.list || [];
     if (list.length === 0) throw new Error("Weather forecast list is empty.");
@@ -593,8 +607,7 @@ function getWeather(cityInput, forceRefresh = false) {
     return weatherData;
 
   } catch(e) { 
-    console.error("Weather Fetch Failed: " + e.toString());
-    return null; 
+    throw e; // Bubble the error up to getGearData's catch block for the UI to display
   }
 }
 
@@ -662,10 +675,10 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const isStaticDog = (act.includes("cycling") && dogComing);
 
   // --- 1. STATUS & HAZARD LOGIC (Updated for Spain Extremes) ---
-  if (check.wind > 40 || check.rain > 70 || check.temp > 38 || (check.feel < -2)) {
+  if (check.wind >= 30 || check.rain > 70 || check.temp > 38 || (check.feel < -2)) {
     statusEmoji = "🔴";
     statusMsg = " EXTREME: STAY ALERT";
-  } else if (check.temp > 32 || check.temp < 10 || check.wind > 25) {
+  } else if (check.temp > 32 || check.temp < 10 || check.wind >= 15) {
     statusEmoji = "🟡";
     statusMsg = " NOTICEABLE CONDITIONS";
   }
@@ -713,19 +726,79 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   // 🛡️ Calculate Safety Score (out of 100)
   let safetyScore = 100;
-  if (statusEmoji === "🟡") safetyScore -= 15;
-  if (statusEmoji === "🔴") safetyScore -= 40;
-  if (terrain === "hilly") safetyScore -= 10;
-  if (terrain === "mountain") safetyScore -= 25;
-  if (check.rain > 30) safetyScore -= (check.rain / 4);
-  if (check.wind > 25) safetyScore -= (check.wind - 25);
-  if (check.temp > 35 || check.temp < 0) safetyScore -= 15;
-  else if (check.temp > 30 || check.temp < 5) safetyScore -= 5;
-  if (uvVal >= 11) safetyScore -= 20;
-  else if (uvVal >= 8) safetyScore -= 10;
-  
+  let scoreExplanation = "Safety Score Calculation:\n• Base: 100\n";
+
+  // 1. Intensity Impact
+  if (isHighIntensity) {
+    safetyScore -= 10;
+    scoreExplanation += "• -10: High intensity activity\n";
+  }
+
+  // 2. Terrain Difficulty
+  if (terrain === "hilly") {
+    safetyScore -= 10;
+    scoreExplanation += "• -10: Hilly terrain exertion\n";
+  } else if (terrain === "mountain") {
+    safetyScore -= 25;
+    scoreExplanation += "• -25: High mountain technicality/effort\n";
+  }
+
+  // 3. Environmental Conditions
+  let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
+  if (useLiveWeather && weatherObj) {
+    const slots = [weatherObj.current, weatherObj.peak, weatherObj.todayMin];
+    if (duration === 'overnight' && weatherObj.tomorrow) {
+      slots.push(weatherObj.tomorrow.cold, weatherObj.tomorrow.peak);
+    }
+
+    slots.forEach(slot => {
+      if (!slot) return;
+      const t = parseInt(slot.temp);
+      const w = parseInt(slot.wind);
+      const r = parseInt(slot.rain);
+      if (w >= 30 || r > 70 || t > 38 || t < 0) maxWeatherSeverity = 2;
+      else if (maxWeatherSeverity < 1 && (w >= 15 || r > 40 || t > 32 || t < 10)) maxWeatherSeverity = 1;
+    });
+  } else if (!useLiveWeather && statusEmoji !== "🟢") {
+    maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
+  }
+
+  if (maxWeatherSeverity === 2) {
+    safetyScore -= 35;
+    scoreExplanation += "• -35: Extreme alert found in forecast timeline\n";
+  } else if (maxWeatherSeverity === 1) {
+    safetyScore -= 15;
+    scoreExplanation += "• -15: Warning conditions found in forecast timeline\n";
+  }
+
+  // 4. Specific Multipliers
+  if (check.rain > 30) {
+    const rainPenalty = Math.round(check.rain / 4);
+    safetyScore -= rainPenalty;
+    scoreExplanation += `• -${rainPenalty}: Rain hazard (${check.rain}%)\n`;
+  }
+  if (check.wind > 25) {
+    const windPenalty = Math.round(check.wind - 25);
+    safetyScore -= windPenalty;
+    scoreExplanation += `• -${windPenalty}: Wind resistance (${check.wind} km/h)\n`;
+  }
+  if (check.temp > 35 || check.temp < 0) {
+    safetyScore -= 15;
+    scoreExplanation += "• -15: Temperature extremes\n";
+  } else if (check.temp > 30 || check.temp < 5) {
+    safetyScore -= 5;
+    scoreExplanation += "• -5: Marginal temperature comfort\n";
+  }
+  if (uvVal >= 8) {
+    const uvPenalty = uvVal >= 11 ? 20 : 10;
+    safetyScore -= uvPenalty;
+    scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${uvVal})\n`;
+  }
+
   safetyScore = Math.max(0, Math.min(100, Math.round(safetyScore)));
   const scoreColor = safetyScore > 80 ? "#2ecc71" : (safetyScore > 50 ? "#f1c40f" : "#e74c3c");
+  scoreExplanation += `\nFinal Score: ${safetyScore}/100`;
+
 
   // Sunset proximity check for non-overnight missions
   const currentTime = (weatherObj && weatherObj.dt) ? weatherObj.dt : (Date.now() / 1000);
@@ -959,8 +1032,19 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   let briefingLines = [];
 
+  // Determine Difficulty Label
+  let difficultyLabel = "EASY 🟢";
+  let difficultyClass = "";
+  if (briefingColor === "red") {
+    difficultyLabel = "HARD 🔴";
+    difficultyClass = "difficulty-hard-blink";
+  } else if (briefingColor === "yellow") {
+    difficultyLabel = "MODERATE 🟡";
+    difficultyClass = "difficulty-moderate";
+  }
+
   // 1. PLAN & CREW Summary
-  let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon}`;
+  let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
   let crewLine = `<b>CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   briefingLines.push(`${planLine}<br>${crewLine}`);
 
@@ -969,7 +1053,26 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond);
-    weatherLine += `<br>&nbsp;&nbsp;🕒 <b>Now:</b> ${weatherObj.current.temp} 🌡️ ${currentCond} ${currentEmoji} | ${windIcon} ${weatherObj.current.wind} | ${rainIcon} ${rainTxt}`;
+    
+    // Determine visual alert for "Now" line specifically
+    const nTemp = parseInt(weatherObj.current.temp);
+    const nWind = parseInt(weatherObj.current.wind);
+    const nRain = parseInt(weatherObj.current.rain);
+    let nColor = "";
+    let nWarn = "";
+
+    if (nWind >= 30 || nRain > 70 || nTemp > 38 || nTemp < 0) {
+      nColor = 'color: #ff7675;'; // Red Alert
+      nWarn = "⚠️ ";
+    } else if (nWind >= 15 || nRain > 40 || nTemp > 32 || nTemp < 10) {
+      nColor = 'color: #f1c40f;'; // Yellow Warning
+      nWarn = "⚠️ ";
+    }
+    const nStyle = nColor ? `style="${nColor}"` : "";
+    const nRainIcon = nRain > 40 ? "🌧️" : (nRain > 0 ? "🌦️" : "☀️");
+    const nRainTxt = nRain > 0 ? `${nRain}% rain` : "no rain";
+
+    weatherLine += `<br>&nbsp;&nbsp;🕒 <span ${nStyle}><b>Now:</b> ${nWarn}${weatherObj.current.temp} 🌡️ ${currentCond} ${currentEmoji} | ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt}</span>`;
     
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
@@ -980,8 +1083,37 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tomColdEmoji = getEmoji(tomColdCond);
       const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
       const tomPeakEmoji = getEmoji(tomPeakCond);
-      weatherLine += `<br>&nbsp;&nbsp;🌙 <b>Tomorrow Min:</b> ${weatherObj.tomorrow.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning)`;
-      weatherLine += `<br>&nbsp;&nbsp;☀️ <b>Tomorrow Max:</b> ${weatherObj.tomorrow.peak.temp} 🌡️ ${tomPeakCond} ${tomPeakEmoji}`;
+
+      // Tomorrow Min Alert Logic
+      const tmTemp = parseInt(weatherObj.tomorrow.cold.temp);
+      const tmWind = parseInt(weatherObj.tomorrow.cold.wind);
+      const tmRain = parseInt(weatherObj.tomorrow.cold.rain);
+      let tmColor = ""; let tmWarn = "";
+      if (tmWind >= 30 || tmRain > 70 || tmTemp > 38 || tmTemp < 0) {
+        tmColor = 'color: #ff7675;'; tmWarn = "⚠️ ";
+      } else if (tmWind >= 15 || tmRain > 40 || tmTemp > 32 || tmTemp < 10) {
+        tmColor = 'color: #f1c40f;'; tmWarn = "⚠️ ";
+      }
+      const tmStyle = tmColor ? `style="${tmColor}"` : "";
+      const tmRainIcon = tmRain > 40 ? "🌧️" : (tmRain > 0 ? "🌦️" : "☀️");
+      const tmRainTxt = tmRain > 0 ? `${tmRain}% rain` : "no rain";
+
+      // Tomorrow Max Alert Logic
+      const tMXTemp = parseInt(weatherObj.tomorrow.peak.temp);
+      const tMXWind = parseInt(weatherObj.tomorrow.peak.wind);
+      const tMXRain = parseInt(weatherObj.tomorrow.peak.rain);
+      let tMXColor = ""; let tMXWarn = "";
+      if (tMXWind >= 30 || tMXRain > 70 || tMXTemp > 38 || tMXTemp < 0) {
+        tMXColor = 'color: #ff7675;'; tMXWarn = "⚠️ ";
+      } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp > 32 || tMXTemp < 10) {
+        tMXColor = 'color: #f1c40f;'; tMXWarn = "⚠️ ";
+      }
+      const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
+      const tMXRainIcon = tMXRain > 40 ? "🌧️" : (tMXRain > 0 ? "🌦️" : "☀️");
+      const tMXRainTxt = tMXRain > 0 ? `${tMXRain}% rain` : "no rain";
+
+      weatherLine += `<br>&nbsp;&nbsp;🌙 <span ${tmStyle}><b>Tomorrow Min:</b> ${tmWarn}${weatherObj.tomorrow.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning) | ${windIcon} ${weatherObj.tomorrow.cold.wind} | ${tmRainIcon} ${tmRainTxt}</span>`;
+      weatherLine += `<br>&nbsp;&nbsp;☀️ <span ${tMXStyle}><b>Tomorrow Max:</b> ${tMXWarn}${weatherObj.tomorrow.peak.temp} 🌡️ ${tomPeakCond} ${tomPeakEmoji} | ${windIcon} ${weatherObj.tomorrow.peak.wind} | ${tMXRainIcon} ${tMXRainTxt}</span>`;
 
       // Temperature shift warning (Significant delta >= 5°C)
       const t1Peak = parseInt(weatherObj.peak.temp);
@@ -1031,12 +1163,12 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   briefingLines.push(gearNote);
 
   // Combined footer
-  briefingLines.push(`<div style="margin-top:12px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
-    `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`);
+  let footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
+    `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
 
-  const missionBriefing = briefingLines.join("<br><br>");
+  const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
 
-  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">🛡️ <b>Score: ${safetyScore}/100</b></span></div>`;
+  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="safety-score-badge" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">🛡️ <b>Score: ${safetyScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
   // Add the Tip at the end of the advice container
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
@@ -1091,6 +1223,27 @@ function getRandomULTip() {
 
   const randomIndex = Math.floor(Math.random() * tips.length);
   return `🚀 **UL TIP**: ${tips[randomIndex]}`;
+}
+
+/**
+ * Uses OpenWeather Geocoding API to turn coordinates into a City/Country string.
+ */
+function reverseGeocode(lat, lon) {
+  const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+  if (!key) return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+
+  try {
+    const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${key}`;
+    const res = UrlFetchApp.fetch(url);
+    const data = JSON.parse(res.getContentText());
+    
+    if (data && data.length > 0) {
+      return `${data[0].name}, ${data[0].country}`;
+    }
+  } catch (e) {
+    console.error("Reverse Geocode failed: " + e.toString());
+  }
+  return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 }
 
 // Add this at the end to support your Gear Cave link

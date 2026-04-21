@@ -30,7 +30,64 @@
     .advice-card-title { font-weight: bold; text-transform: uppercase; font-size: 13px; margin-bottom: 6px; color: var(--accent); opacity: 0.9; letter-spacing: 0.5px; }
     
     .briefing-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: -2px; }
-    .safety-score-badge { font-size: 0.82em; text-transform: none; background: rgba(255,255,255,0.08); padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); display: inline-flex; align-items: center; gap: 6px; }
+    .safety-score-badge { 
+      font-size: 0.82em; 
+      text-transform: none; 
+      background: rgba(255,255,255,0.08); 
+      padding: 4px 12px; 
+      border-radius: 6px; 
+      border: 1px solid rgba(255,255,255,0.1); 
+      display: inline-flex; 
+      align-items: center; 
+      gap: 6px; 
+      position: relative; /* For tooltip positioning */
+      cursor: help;
+      transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safety-score-badge:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    /* Custom Instant Tooltip */
+    .score-tooltip {
+      visibility: hidden;
+      width: 240px;
+      background-color: #1a1a1a;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 12px;
+      position: absolute;
+      z-index: 1000;
+      top: 130%;
+      right: 0;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-line; /* Preserves \n from JS */
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .score-tooltip::after {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      right: 20px;
+      border-width: 6px;
+      border-style: solid;
+      border-color: transparent transparent rgba(255,255,255,0.2) transparent;
+    }
+    .safety-score-badge:hover .score-tooltip,
+    .safety-score-badge.active .score-tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
 
     /* Reverting to Yellowish Background for Warnings */
     .advice-warning { border-left-color: var(--sun); background: rgba(241, 196, 15, 0.25); border-left-width: 6px; } 
@@ -48,6 +105,21 @@
     .briefing-yellow { border-left-color: #f1c40f !important; background: linear-gradient(90deg, rgba(241, 196, 15, 0.1), transparent); }
     .briefing-red { border-left-color: #e74c3c !important; background: linear-gradient(90deg, rgba(231, 76, 60, 0.1), transparent); }
     .briefing-red b { color: #ff7675; }
+
+    /* Difficulty Label Animations */
+    .difficulty-hard-blink {
+      color: #ff7675;
+      animation: difficulty-blink 1.5s infinite;
+      text-shadow: 0 0 5px rgba(231, 76, 60, 0.5);
+    }
+    @keyframes difficulty-blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+    .difficulty-moderate {
+      color: #f1c40f;
+    }
 
     /* Clickable Header Pills */
     .header-btn {
@@ -223,7 +295,40 @@
   /* Step Container */
   .setup-step {
     transition: opacity 0.3s ease;
+    position: relative;
   }
+
+  .step-overlay {
+    position: absolute;
+    top: -10px; left: -10px; right: -10px; bottom: -10px;
+    background: rgba(30, 30, 30, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border-radius: 15px;
+    backdrop-filter: blur(2px);
+  }
+  
+  #gps-btn, #clear-loc-btn {
+    transition: all 0.2s ease;
+    display: inline-block;
+  }
+  #gps-btn:hover, #clear-loc-btn:hover { opacity: 1 !important; transform: scale(1.15); }
+
+  .pulsing-gps {
+    animation: pulse-gps 1.2s infinite ease-in-out;
+    pointer-events: none;
+    opacity: 1 !important;
+  }
+
+  @keyframes pulse-gps {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+  }
+
   .hidden { display: none; }
 
   /* Navigation Buttons */
@@ -323,6 +428,13 @@ body {
     padding: 6px 12px;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.4s ease;
+  }
+
+  .badge-highlight {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+    background: rgba(52, 152, 219, 0.15) !important;
   }
 
   .input-badge input {
@@ -395,11 +507,17 @@ body {
     </div>
 
     <div id="step-2" class="setup-step hidden">
+      <div id="step-2-loader" class="step-overlay hidden">
+        <div class="spinner-ring" style="width: 40px; height: 40px; margin-bottom: 15px;"></div>
+        <b style="font-size: 16px; letter-spacing: 2px; color: var(--accent);">LOCATING...</b>
+      </div>
       <h3 style="margin-top:0;">2. Environment 📍</h3>
       <label style="margin-bottom: 10px;">Location (City, Country)</label>
       <div class="input-badge" style="width: 100%; height: 48px; display: flex; align-items: center; padding-left: 15px;">
         <span style="font-size: 16px; opacity: 0.4;">🔍</span>
-        <input type="text" id="loc-in" placeholder="e.g. Madrid, ES" class="location-input" autocomplete="off">
+        <input type="text" id="loc-in" placeholder="e.g. Madrid, ES" class="location-input" autocomplete="off" oninput="toggleClearBtn()">
+        <span id="clear-loc-btn" onclick="clearLocation()" style="cursor: pointer; padding-right: 10px; font-size: 14px; opacity: 0.4; display: none;" title="Clear Location">✖️</span>
+        <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
       </div>
       
       <div class="stat-row" style="margin-top: 15px;">
@@ -660,6 +778,7 @@ window.addEventListener('load', function() {
           const p = state.params;
           document.getElementById('act-in').value = p.activity || "Hiking 🏔️";
           document.getElementById('loc-in').value = p.cityInput || "";
+          toggleClearBtn();
           document.getElementById('logic-in').value = p.useLiveWeather ? "live" : "manual";
           document.getElementById('tmp-in').value = p.manualTemp; // Use normalized value
           document.getElementById('duration-in').value = p.duration || "quick";
@@ -713,6 +832,89 @@ function toggleSleepBox() {
   const duration = document.getElementById('duration-in').value;
   const sleepBox = document.getElementById('sleep-system-box');
   sleepBox.classList.toggle('hidden', duration !== 'overnight');
+}
+
+function toggleScoreTooltip(event, el) {
+  event.stopPropagation();
+  const isActive = el.classList.contains('active');
+  
+  // Close any other open tooltips
+  document.querySelectorAll('.safety-score-badge.active').forEach(b => b.classList.remove('active'));
+  
+  if (!isActive) {
+    el.classList.add('active');
+    // One-time listener to close when clicking away
+    const close = () => { el.classList.remove('active'); document.removeEventListener('click', close); };
+    document.addEventListener('click', close);
+  }
+}
+
+function clearLocation() {
+  const locIn = document.getElementById('loc-in');
+  locIn.value = '';
+  toggleClearBtn();
+  locIn.focus();
+}
+
+function toggleClearBtn() {
+  const locIn = document.getElementById('loc-in');
+  const clearBtn = document.getElementById('clear-loc-btn');
+  if (clearBtn) {
+    clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
+  }
+}
+
+function highlightLocationField() {
+  const locIn = document.getElementById('loc-in');
+  const badge = locIn.closest('.input-badge');
+  if (badge) {
+    badge.classList.add('badge-highlight');
+    setTimeout(() => badge.classList.remove('badge-highlight'), 2000);
+  }
+}
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation is not supported by your browser.");
+    return;
+  }
+  
+  const loader = document.getElementById('step-2-loader');
+  const locIn = document.getElementById('loc-in');
+  const gpsBtn = document.getElementById('gps-btn');
+  
+  loader.classList.remove('hidden');
+  gpsBtn.classList.add('pulsing-gps');
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      
+      // Perform Reverse Geocode to get City Name
+      google.script.run
+        .withSuccessHandler((cityName) => {
+          locIn.value = cityName;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .withFailureHandler((err) => {
+          locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .reverseGeocode(lat, lon);
+    },
+    (error) => {
+      loader.classList.add('hidden');
+      gpsBtn.classList.remove('pulsing-gps');
+      alert("Location error: " + error.message);
+    }
+  );
 }
 
 function normalizeManualTempValue(value) {
