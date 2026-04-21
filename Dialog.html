@@ -851,7 +851,7 @@ function draw(r) {
 
   if (hasWeather) {
     const w = r.weather;
-    setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : w.d1);
+    setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : "");
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`);
     setUI('sun-set', 'innerText', w.sunset);
@@ -1033,12 +1033,12 @@ function updateNutrition(activity, targetTemp, dogComing, duration, terrain, use
   const myWater = Math.round(hWaterRate * myWeight);
   const myCalories = Math.round(hCalRate * myWeight);
   
-  let html = `<div><b>👤 YOU:</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr</div>`;
+  let html = `<div><b>👤:</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr</div>`;
   
   if (dogComing && dWeight > 0) {
     const dogWater = Math.round(dWaterRate * dWeight);
     const dogCal = Math.round(dCalRate * dWeight);
-    html += `<div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px; color:#4ade80;"><b>🐾 DOG:</b> 💧 ~${dogWater}ml/hr | ⚡ ~${dogCal}kcal/hr</div>`;
+    html += `<div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px; color:#4ade80;"><b>🐾:</b> 💧 ~${dogWater}ml/hr | ⚡ ~${dogCal}kcal/hr</div>`;
   }
   
   target.innerHTML = html;

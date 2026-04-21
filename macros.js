@@ -978,7 +978,30 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     if (duration === 'overnight' && weatherObj.tomorrow) {
       const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
       const tomColdEmoji = getEmoji(tomColdCond);
-      weatherLine += `<br>&nbsp;&nbsp;🌙 <b>Min:</b> ${weatherObj.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning)`;
+      const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
+      const tomPeakEmoji = getEmoji(tomPeakCond);
+      weatherLine += `<br>&nbsp;&nbsp;🌙 <b>Tomorrow Min:</b> ${weatherObj.tomorrow.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning)`;
+      weatherLine += `<br>&nbsp;&nbsp;☀️ <b>Tomorrow Max:</b> ${weatherObj.tomorrow.peak.temp} 🌡️ ${tomPeakCond} ${tomPeakEmoji}`;
+
+      // Temperature shift warning (Significant delta >= 5°C)
+      const t1Peak = parseInt(weatherObj.peak.temp);
+      const t2Peak = parseInt(weatherObj.tomorrow.peak.temp);
+      const diff = t2Peak - t1Peak;
+      if (Math.abs(diff) >= 5) {
+        const direction = diff > 0 ? "warmer" : "colder";
+        const shiftIcon = diff > 0 ? "📈" : "📉";
+        weatherLine += `<br>&nbsp;&nbsp;⚠️ <b>Temp Shift:</b> Tomorrow is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
+      }
+
+      // Wind shift warning (Significant delta >= 15 km/h)
+      const w1Peak = parseInt(weatherObj.peak.wind);
+      const w2Peak = parseInt(weatherObj.tomorrow.peak.wind);
+      const wDiff = w2Peak - w1Peak;
+      if (Math.abs(wDiff) >= 15) {
+        const wDirection = wDiff > 0 ? "stronger" : "calmer";
+        const wIcon = wDiff > 0 ? "🚩" : "🌬️🍃";
+        weatherLine += `<br>&nbsp;&nbsp;⚠️ <b>Wind Shift:</b> Tomorrow wind will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+      }
     }
   } else {
     weatherLine += `<br>&nbsp;&nbsp;🌡️ <b>Set:</b> ${tempDisplay} (${check.label})`;
