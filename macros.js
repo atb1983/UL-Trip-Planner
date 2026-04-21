@@ -586,6 +586,7 @@ function getWeather(cityInput, forceRefresh = false) {
       d1: d1_raw.split("-")[2] + "/" + d1_raw.split("-")[1],
       d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
       lastUpdated: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      lastUpdatedRaw: Date.now(),
 
       current: formatSlot(currentJson, true),
       peak: peakBlock ? formatSlot(peakBlock, false) : formatSlot(currentJson, true),
@@ -835,9 +836,6 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   } else if (check.rain > 30) {
     quickAdvice = "It will be 🌧️ <b>wet</b>; ensure your waterproofs are ready.";
     qaColor = "#3498db"; // Rain Blue
-  } else if (isNearSunset) {
-    quickAdvice = "Near sunset alert. Plan your return and keep your headlamp accessible.";
-    qaColor = "#e67e22"; // Sunset Orange
   } else if (duration === 'quick' && isNight) {
     quickAdvice = "🌙 <b>Night Mission</b> detected. Visibility is low and navigation is technical. High-lumen mode recommended.";
     qaColor = "#9b59b6"; // Night Purple
@@ -907,6 +905,15 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   // --- HEAT STROKE RISK: High Temp + High Humidity ---
   if (check.temp >= 30 && check.humidity >= 70) {
     adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade.", "warning", "🌡️ HEAT STROKE RISK"));
+  }
+
+  // --- STALE DATA WARNING (Data > 2 hours old) ---
+  if (useLiveWeather && weatherObj && weatherObj.lastUpdatedRaw) {
+    const dataAgeMins = (Date.now() - weatherObj.lastUpdatedRaw) / (1000 * 60);
+    if (dataAgeMins > 120) {
+      const ageHrs = (dataAgeMins / 60).toFixed(1);
+      adv.push(wrapAdv(`Forecast data is ${ageHrs}h old. Weather in dynamic environments can shift rapidly; refresh for maximum precision.`, "warning", "🔄 STALE DATA ALERT"));
+    }
   }
 
   // --- NEW: HEAT STROKE RISK (Specific Thresholds) ---
