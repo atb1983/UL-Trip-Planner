@@ -585,6 +585,7 @@ function getWeather(cityInput, forceRefresh = false) {
       daylight: `${dH}h ${dM}m`,
       d1: d1_raw.split("-")[2] + "/" + d1_raw.split("-")[1],
       d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
+      lastUpdated: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
 
       current: formatSlot(currentJson, true),
       peak: peakBlock ? formatSlot(peakBlock, false) : formatSlot(currentJson, true),
@@ -817,7 +818,8 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const sunsetTime = (weatherObj && weatherObj.sunsetRaw) ? weatherObj.sunsetRaw : 0;
   const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
   const hoursToSunset = (sunsetTime - currentTime) / 3600;
-  const isNearSunset = duration !== 'overnight' && hoursToSunset > 0 && hoursToSunset < 3;
+  const minsToSunset = Math.round(hoursToSunset * 60);
+  const isNearSunset = duration !== 'overnight' && minsToSunset > 0 && minsToSunset < 180;
   const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
 
   // --- QUICK ADVICE LOGIC ---
@@ -834,7 +836,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     quickAdvice = "It will be 🌧️ <b>wet</b>; ensure your waterproofs are ready.";
     qaColor = "#3498db"; // Rain Blue
   } else if (isNearSunset) {
-    quickAdvice = "🌇 <b>Golden Hour</b> is approaching. Plan your return or ensure your headlamp is accessible.";
+    quickAdvice = "Near sunset alert. Plan your return and keep your headlamp accessible.";
     qaColor = "#e67e22"; // Sunset Orange
   } else if (duration === 'quick' && isNight) {
     quickAdvice = "🌙 <b>Night Mission</b> detected. Visibility is low and navigation is technical. High-lumen mode recommended.";
@@ -1169,14 +1171,14 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     let visDetail = "";
     
     if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections and check battery burn rates. Depth perception is reduced.";
-    else if (isNearSunset) visDetail = "Golden hour is active. Light will drop rapidly; prep your headlamp and layer up for the temperature shift.";
+    else if (isNearSunset) visDetail = `Golden hour is active. Sunset in ${minsToSunset} mins. Light will drop rapidly; prep your headlamp and layer up.`;
     else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
 
     briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b>${visTitle}</b><br>&nbsp;&nbsp;${visDetail}`);
   }
 
   // 4. GEAR Recommendation
-  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.`;
+  let gearNote = `<b>🛡️ GEAR:</b> Pack your <b>${gearRange} setup</b>${sleepTxt}.<br>`;
   if (check.feel < 10) {
     gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;
   } else if (qaColor !== 'inherit') {
