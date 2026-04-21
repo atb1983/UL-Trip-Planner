@@ -6,14 +6,14 @@ const CONFIG = {
   THRESHOLDS: [
     { max: 0, label: "<0°C" }, { max: 2, label: "0–2°C" }, { max: 5, label: "2–5°C" },
     { max: 8, label: "5–8°C" }, { max: 12, label: "8–12°C" }, { max: 15, label: "12–15°C" },
-    { max: 18, label: "15–18°C" }
+    { max: 18, label: "15–18°C" },
+    { max: 99, label: ">18º" } // Ensure any high temp maps to the top gear tier
   ],
   DOG: {
-    COAT_ADJUSTMENT: { 'short': 0, 'double': -4, 'long': -7 }, // How much "colder" can they handle?
     WATER_BASE: 40, // ml per kg per day (base)
   },
   WEATHER: {
-    CACHE_VERSION: "weather_v3_",
+    CACHE_VERSION: "weather_v3",
     CACHE_TTL: 900 // 15 mins
   },
   SHEETS: {
@@ -22,9 +22,82 @@ const CONFIG = {
   }
 };
 
+const MANUAL_TEMP_BUCKETS = {
+  gt18: { label: ">18º", temp: 21 },
+  range15_18: { label: "15–18°C", temp: 16 },
+  range12_15: { label: "12–15°C", temp: 13 },
+  range8_12: { label: "8–12°C", temp: 10 },
+  range5_8: { label: "5–8°C", temp: 6 },
+  range2_5: { label: "2–5°C", temp: 3 },
+  range0_2: { label: "0–2°C", temp: 1 },
+  lt0: { label: "<0°C", temp: -1 }
+};
+
+function normalizeManualTempValue(value) {
+  // Handle case where value might contain legacy symbols like º or en-dash
+  if (typeof value !== 'string') return "gt18";
+  const cleanValue = value.replace('º', '').replace('\u00ba', '').replace('\u2013', '-');
+  if (Object.prototype.hasOwnProperty.call(MANUAL_TEMP_BUCKETS, cleanValue)) return cleanValue;
+  for (const key in MANUAL_TEMP_BUCKETS) {
+    if (MANUAL_TEMP_BUCKETS[key].label.replace('º', '').replace('\u2013', '-') === cleanValue) return key;
+  }
+  return "gt18";
+}
+
+function getRepresentativeTempForRange(value) {
+  return MANUAL_TEMP_BUCKETS[normalizeManualTempValue(value)].temp;
+}
+
+function getManualTempLabel(value) {
+  return MANUAL_TEMP_BUCKETS[normalizeManualTempValue(value)].label;
+}
+
+/**
+ * Run this function from the Apps Script editor to verify your API Key.
+ * Check the 'Execution log' at the bottom for results.
+ */
+function verifyOpenWeatherKey() {
+  const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+  
+  if (!key) {
+    console.error("❌ OPENWEATHER_KEY is missing from Script Properties.");
+    return "Missing Key";
+  }
+  
+  // Show first 4 characters for security verification
+  console.log("🔍 Key found in properties (starts with: " + key.substring(0, 4) + "...)");
+
+  try {
+    const response = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?q=London&appid=${key}`, {
+      muteHttpExceptions: true
+    });
+    
+    const code = response.getResponseCode();
+    const data = JSON.parse(response.getContentText());
+
+    if (code === 200) {
+      console.log("✅ SUCCESS: API Key is valid and connection is active.");
+      return "Valid Key";
+    } else {
+      console.error("❌ API ERROR (" + code + "): " + (data.message || "Unknown error"));
+      return "Invalid Key: " + (data.message || code);
+    }
+  } catch (e) {
+    console.error("❌ FETCH FAILED: " + e.toString());
+    return "Connection Error";
+  }
+}
+
+function getLocationLabel(cityInput) {
+  if (typeof cityInput === "string") return cityInput || "Manual Location";
+  return "Manual Location";
+}
+
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
       .addItem('🔍 Calculate my gear', 'showGearDialog')
+      .addSeparator()
+      .addItem('🔄 Sync from PackWizard', 'showSyncDialog')
       .addToUi();
 }
 
@@ -33,6 +106,13 @@ function showGearDialog() {
       .setWidth(700)
       .setHeight(850); 
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
+}
+
+function showSyncDialog() {
+  var html = HtmlService.createHtmlOutputFromFile('SyncDialog')
+      .setWidth(500)
+      .setHeight(450);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library');
 }
 
 function doGet() {
@@ -44,10 +124,128 @@ function doGet() {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1'); // CRITICAL for mobile
 }
 
-function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, dogCoat) {
+/**
+ * Imports PackWizard CSV data into the "Master Gear" sheet.
+ * Handles unit conversion to kg automatically.
+ */
+function importPackWizardCSV(csvInput) {
+  try {
+    const data = Utilities.parseCsv(csvInput);
+    if (data.length < 2) throw new Error("CSV data appears to be empty or invalid.");
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName("Master Gear");
+    if (!sheet) sheet = ss.insertSheet("Master Gear");
+    
+    const rowsRaw = data.slice(1);
+    if (rowsRaw.length === 0) return "CSV contains only headers, no data imported.";
+
+    sheet.clear();
+
+    // Map headers to indices to be resilient against column order changes
+    const headers = data[0].map(h => h.toLowerCase().trim());
+    
+    // Robustness check: Ensure required columns exist
+    const required = ["weight", "unit"];
+    const missing = required.filter(col => headers.indexOf(col) === -1 && headers.indexOf("weight unit") === -1);
+    if (headers.indexOf("item") === -1 && headers.indexOf("name") === -1) missing.push("item/name");
+    if (missing.length > 0) throw new Error("Missing required columns in CSV: " + missing.join(", "));
+
+    const idx = {
+      name: headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name"),
+      cat: headers.indexOf("category") !== -1 ? headers.indexOf("category") : headers.indexOf("cat"),
+      weight: headers.indexOf("weight"),
+      unit: headers.indexOf("unit") !== -1 ? headers.indexOf("unit") : headers.indexOf("weight unit"),
+      brand: headers.indexOf("brand"),
+      model: headers.indexOf("description") !== -1 ? headers.indexOf("description") : headers.indexOf("model")
+    };
+
+    const rows = rowsRaw.map(row => {
+      let w = parseFloat(row[idx.weight]) || 0;
+      let unit = idx.unit !== -1 ? row[idx.unit].toLowerCase() : "kg";
+      
+      // Normalize to kg
+      if (unit === "g") w = w / 1000;
+      else if (unit === "oz") w = w * 0.0283495;
+      else if (unit === "lb") w = w * 0.453592;
+
+      return [
+        row[idx.name] || "Unnamed Item",
+        row[idx.cat] || "Uncategorized",
+        w.toFixed(3),
+        row[idx.brand] || "-",
+        row[idx.model] || "-"
+      ];
+    });
+
+    const syncDate = new Date().toLocaleString();
+    const outputHeaders = [["Name", "Category", "Weight (kg)", "Brand", "Model", "Last Synced: " + syncDate]];
+    
+    sheet.getRange(1, 1, 1, outputHeaders[0].length).setValues(outputHeaders).setFontWeight("bold").setBackground("#d9ead3");
+    sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+    sheet.autoResizeColumns(1, outputHeaders[0].length);
+
+    return `Successfully imported ${rows.length} items into 'Master Gear'. Units normalized to KG.`;
+  } catch (e) {
+    return "Error: " + e.toString();
+  }
+}
+
+/**
+ * Imports the full PackWizard gear library into a "Master Gear" sheet.
+ */
+function importFullPackWizardLibrary(jsonInput) {
+  try {
+    const pack = JSON.parse(jsonInput);
+    const items = pack.items || [];
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    
+    let sheet = ss.getSheetByName("Master Gear");
+    if (!sheet) {
+      sheet = ss.insertSheet("Master Gear");
+    }
+    
+    sheet.clear();
+    
+    // Define headers
+    const syncDate = new Date().toLocaleString();
+    const headers = [["Name", "Category", "Weight (kg)", "Brand", "Model", "Last Synced: " + syncDate]];
+    sheet.getRange(1, 1, 1, headers[0].length).setValues(headers).setFontWeight("bold").setBackground("#d9ead3");
+    
+    const rows = items.map(item => [
+      item.name || "Unnamed Item",
+      item.category || "Uncategorized",
+      parseFloat(item.weight) || 0,
+      item.brand || "-",
+      item.model || "-"
+    ]);
+
+    if (rows.length > 0) {
+      sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+      sheet.autoResizeColumns(1, headers[0].length);
+    }
+
+    return `Successfully loaded ${rows.length} items into 'Master Gear'.`;
+  } catch (e) {
+    return "Error: " + e.toString();
+  }
+}
+
+function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, terrain, forceRefresh = false) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     
+    // Save parameters for persistence across refreshes
+    const missionParams = {
+      activity, manualTemp, cityInput, useLiveWeather, sleepMode,
+      duration, dogComing, userWeight, dogWeight, terrain
+    };
+    try {
+      PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(missionParams));
+    } catch (err) {
+      console.error("Failed to save mission state:", err);
+    }
+
     // Helper to safely get sheets
     const getSheet = (name) => {
       const sheet = ss.getSheetByName(name);
@@ -55,47 +253,60 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       return sheet;
     };
 
-    var weather = getWeather(cityInput);
+    var weather = useLiveWeather ? getWeather(cityInput, forceRefresh) : null;
 
-    var gearRange = manualTemp;
+    const normalizedManualTemp = normalizeManualTempValue(manualTemp);
+    const manualTempLabel = getManualTempLabel(normalizedManualTemp);
+
+    var gearRange = manualTempLabel;
     var tempUsedText = "";
     var targetTemp = 0;
     var context = "Manual";
 
-    if (useLiveWeather && weather) {
+    const isHighIntensity = activity.toLowerCase().includes("running") || activity.toLowerCase().includes("cycling");
+    const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
+
+    if (useLiveWeather) {
+      if (weather) {
       // 1. Determine which temperature to care about
 
       if (duration === 'quick') {
         // Use current temp (T1 is usually the immediate forecast)
-        targetTemp = weather.current.feel;
-        context = "Right Now";
+        targetTemp = parseInt(weather.current.feel);
+        context = "Current temp";
       } 
       else if (duration === 'day') {
-        // Use the Max Temp for today (T1 High)
-        targetTemp = parseInt(weather.t1.temp);
-        context = "Peak";
+        // Use the Max "Feels Like" for today
+        targetTemp = parseInt(weather.peak.feel);
+        context = "Peak temp";
       } 
       else {
         // Overnight: Take the minimum "Feels Like" (T3/Dawn)
-        targetTemp = parseInt(weather.t3.feel);
-        context = "Night Min";
+        targetTemp = parseInt(weather.cold.feel);
+        context = "Min temp";
       }
 
-      // 2. Map the temperature to your Spreadsheet categories
-      const temp = parseFloat(targetTemp); // Force the temperature to be a number (remove any °C or strings)
+      // 2. Map the temperature to Gear Tier
+      const tempVal = parseFloat(targetTemp);
+      let match = CONFIG.THRESHOLDS.find(t => tempVal <= t.max);
+      gearRange = match ? match.label : ">18º";
 
-      // 2. Map the temperature
-      let match = CONFIG.THRESHOLDS.find(t => temp <= t.max);
-      gearRange = match ? match.label : "18–22°C";
-
-        // 2. Fix tempUsed to be human-readable for the UI
-      // Example result: "8–12°C (Feels 11°C Now)"
-      tempUsedText = `${gearRange} (Feels ${targetTemp}°C ${context})`;
+      // 3. UI Label: Use Actual Temperature for reporting clarity
+      // Example: "Standard Intensity | 26°C (Current temp)"
+      tempUsedText = `${intensityTxt} | ${targetTemp}°C (${context})`;
+      } else {
+        targetTemp = NaN;
+        tempUsedText = `${intensityTxt} | --°C (Weather Error)`;
+        context = "Error";
+      }
     } else {
-      tempUsedText = manualTemp;
-      const match = manualTemp ? manualTemp.match(/\d+/) : null;
-      const firstValue = match ? parseInt(match[0]) : 0;
-      targetTemp = firstValue;
+      // Improve manual mode context labels based on duration
+      if (duration === 'quick') context = "Current temp";
+      else if (duration === 'day') context = "Peak temp";
+      else context = "Min temp";
+
+      tempUsedText = `${intensityTxt} | ${manualTempLabel} (${context})`;
+      targetTemp = getRepresentativeTempForRange(normalizedManualTemp);
     }
 
     var result = {
@@ -110,12 +321,21 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       dog: { active: "-", sleep: "-" },
       sleep: { pad: "-", bag: "-", base: "-", tent: "-" }, 
       totalList: [],
+      sleepMode: sleepMode,
+      terrain: terrain,
+      duration: duration,
+      dogComing: dogComing,
+      userWeight: userWeight,
+      dogWeight: dogWeight,
+      useLiveWeather: useLiveWeather,
+      locationLabel: useLiveWeather ? "" : getLocationLabel(cityInput),
       weight: "0.00",
       weightType: "actual"
     };
 
-    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, dogCoat);
+    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, terrain, sleepMode, gearRange);
     result.statusHtml = adviceObj.status;
+    result.briefingHtml = adviceObj.briefing;
     result.adviceHtml = adviceObj.advice;
 
     var totalWeight = 0;
@@ -200,46 +420,60 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     
     // Base gear for every mission
       var uniqueList = [
-      "Backpack 🎒", 
-      "Stakes 📍",
-      "Ground Sheet / Net 🕸️",
-      "Headlamp 🔦", 
-      "First Aid Kit 🩹", 
-      "Water Filter 💧",
-      "Powerbank 🔋", 
-      "Microfiber Towel 🧼",  // Compact and dries fast
-      "Toothbrush & Paste 🪥" // Hygiene essentials
+      { name: "Backpack 🎒", weight: 0.85 }, 
+      { name: "Stakes 📍", weight: 0.08 },
+      { name: "Ground Sheet / Net 🕸️", weight: 0.15 },
+      { name: "Headlamp 🔦", weight: 0.06 }, 
+      { name: "First Aid Kit 🩹", weight: 0.12 }, 
+      { name: "Water Filter 💧", weight: 0.09 },
+      { name: "Powerbank 🔋", weight: 0.22 }, 
+      { name: "Microfiber Towel 🧼", weight: 0.04 },
+      { name: "Toothbrush & Paste 🪥", weight: 0.03 }
     ];
 
-    if (result.sleep.tent !== "-") uniqueList.push(result.sleep.tent);
+    // Dynamic Sun Protection: Triggers when UV Index is High (>= 6)
+    const currentUvi = (weather && weather.current) ? (weather.current.uvi || 0) : 0;
+    const peakUvi = (weather && weather.peak) ? (weather.peak.uvi || 0) : 0;
+    const activeUvi = (duration === 'quick') ? currentUvi : peakUvi;
+
+    if (activeUvi >= 6) {
+      uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
+      uniqueList.push({ name: "Lip Balm (SPF) 💄", weight: 0.01 });
+    }
 
     items.forEach(function(val) {
-      if (!val || val === "-" || val === "None" || val === "No gear found") return;
+      if (!val || val === "-" || val === "None" || val === "No gear found" || val.trim() === "") return;
       val.toString().split("+").forEach(function(item) {
         var clean = item.trim();
-        if (clean && uniqueList.indexOf(clean) === -1) uniqueList.push(clean);
+        if (clean && !uniqueList.some(i => i.name === clean)) {
+          uniqueList.push({ name: clean, weight: CONFIG.AVG_ITEM_WEIGHT });
+        }
       });
     });
 
     result.totalList = uniqueList;
     
     // Use actual weight if found, otherwise use a smarter estimate
-    if (totalWeight > 0) {
-      result.weight = totalWeight.toFixed(2);
-      result.weightType = "measured";
-    } else {
-      result.weight = (uniqueList.length * CONFIG.AVG_ITEM_WEIGHT).toFixed(2);
-      result.weightType = "estimated";
+    const calcWeight = uniqueList.reduce((acc, item) => acc + item.weight, 0);
+    result.weight = calcWeight.toFixed(2);
+    result.weightType = totalWeight > 0 ? "measured" : "estimated";
+
+    // Save the successful result for instant restoration on refresh
+    try {
+      PropertiesService.getUserProperties().setProperty('LAST_RESULT', JSON.stringify(result));
+    } catch (err) {
+      console.error("Failed to save result state:", err);
     }
 
     return result;
   } catch(e) { return { error: e.toString() }; }
 }
 
-function getWeather(cityInput) {
-  var city = cityInput || "Ciudad Real, ES";
+function getWeather(cityInput, forceRefresh = false) {
+  var locationParams = cityInput || "Ciudad Real, ES";
+  
   var cache = CacheService.getScriptCache();
-  var cached = cache.get(CONFIG.WEATHER.CACHE_VERSION + city);
+  var cached = forceRefresh ? null : cache.get(CONFIG.WEATHER.CACHE_VERSION + locationParams);
   
   if (cached) return JSON.parse(cached);
 
@@ -251,124 +485,165 @@ function getWeather(cityInput) {
   }
   
   try {
-    var url = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
-    var response = UrlFetchApp.fetch(url);
-    var json = JSON.parse(response.getContentText());
+    let urlQuery = `q=${encodeURIComponent(locationParams)}`;
+    let displayLocation = null;
+    
+    // 1. Fetch Current Weather (Actual observation for 'Now' accuracy)
+    const currentUrl = `https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${apiKey}&units=metric`;
+    const currentRes = UrlFetchApp.fetch(currentUrl);
+    const currentJson = JSON.parse(currentRes.getContentText());
+    if (!displayLocation) displayLocation = currentJson.name;
 
-    var list = json.list;
-    var d1_raw = list[0].dt_txt.split(" ")[0]; 
-    var d2_raw = list.find(item => !item.dt_txt.includes(d1_raw)).dt_txt.split(" ")[0]; 
+    // 2. Fetch Forecast (For Peak/Min logic over the next 24h)
+    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?${urlQuery}&appid=${apiKey}&units=metric`;
+    const forecastRes = UrlFetchApp.fetch(forecastUrl);
+    const forecastJson = JSON.parse(forecastRes.getContentText());
 
-    var todayBlocks = list.filter(item => item.dt_txt.includes(d1_raw));
-    var maxTempToday = -99;
-    var bestBlockToday = todayBlocks[0];
+    const list = forecastJson.list || [];
+    if (list.length === 0) throw new Error("Weather forecast list is empty.");
+    const d1_raw = list[0].dt_txt ? list[0].dt_txt.split(" ")[0] : new Date().toISOString().split('T')[0];
+    const d2_raw = (list.find(item => !item.dt_txt.includes(d1_raw)) || list[0]).dt_txt.split(" ")[0]; 
 
-    todayBlocks.forEach(block => {
+    // Calculate Today's Peak
+    let maxTempToday = -99;
+    let bestBlockToday = list[0];
+    list.filter(item => item.dt_txt.includes(d1_raw)).forEach(block => {
       if (block.main.temp_max > maxTempToday) {
         maxTempToday = block.main.temp_max;
         bestBlockToday = block;
       }
     });
 
-    function formatSlot(match) {
-      if (!match) return { temp: "N/A", feel: "N/A", wind: "0", rain: "0%" };
-      const t = match.main.temp;
-      const rh = match.main.humidity;
-      const v = match.wind.speed * 3.6; // Convert m/s to km/h
-      
+    // Calculate Tomorrow's Stats for narrative briefing
+    const tomorrowBlocks = list.filter(item => item.dt_txt.includes(d2_raw));
+    let maxT2 = -99, minT2 = 99;
+    let peakB2 = tomorrowBlocks[0] || list[0], coldB2 = tomorrowBlocks[0] || list[0];
+    tomorrowBlocks.forEach(b => {
+      if (b.main.temp_max > maxT2) { maxT2 = b.main.temp_max; peakB2 = b; }
+      if (b.main.temp_min < minT2) { minT2 = b.main.temp_min; coldB2 = b; }
+    });
+
+    function formatSlot(match, isRealTime = false) {
+      if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "" };
       return {
-        temp: Math.round(t) + "°C",
+        temp: Math.round(match.main.temp) + "°C",
         feel: Math.round(match.main.feels_like) + "°C",
-        wind: Math.round(v) + " km/h",
-        rain: Math.round(match.pop * 100) + "%",
-        humidity: rh + "%",
+        wind: Math.round(match.wind.speed * 3.6) + " km/h",
+        // Forecast provides Probability of Precipitation (pop), Current Weather observation does not.
+        rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
+        uvi: match.uvi || 0,
+        humidity: match.main.humidity + "%",
         condition: match.weather[0] ? match.weather[0].main : ""
       };
     }
 
-    // Helper to get the time string "HH:mm" from the weather block
     const getTime = (block) => block.dt_txt.split(" ")[1].substring(0, 5);
+    const coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
 
-    // Find the absolute coldest slot in the next 24 hours (usually T3)
-    var coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
-
-    // Calculate Daylight Duration (Today)
-    const daylightSecs = json.city.sunset - json.city.sunrise;
+    // Daylight logic needs to handle both forecast and current JSON structures
+    const sunset = (currentJson.sys && currentJson.sys.sunset) || (forecastJson.city && forecastJson.city.sunset);
+    const sunrise = (currentJson.sys && currentJson.sys.sunrise) || (forecastJson.city && forecastJson.city.sunrise);
+    const daylightSecs = sunset - sunrise;
     const dH = Math.floor(daylightSecs / 3600);
     const dM = Math.floor((daylightSecs % 3600) / 60);
 
     var weatherData = {
-      location: json.city.name,
-      cityId: json.city.id,
-      sunset: new Date(json.city.sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-      sunrise: new Date(json.city.sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      location: displayLocation || forecastJson.city.name, 
+      cityId: currentJson.id || forecastJson.city.id,
+      sunset: new Date(sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      sunrise: new Date(sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      sunriseRaw: sunrise,
+      sunsetRaw: sunset,
+      dt: currentJson.dt,
       daylight: `${dH}h ${dM}m`,
       d1: d1_raw.split("-")[2] + "/" + d1_raw.split("-")[1],
       d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
 
-      // NEW MAPPING
-      current: formatSlot(list[0]),         // The forecast for right now
-      
-      peak: formatSlot(bestBlockToday),     // The daytime max we calculated
-      peakTime: getTime(bestBlockToday),    // Time of the peak (e.g., 15:00)
-      
-      cold: formatSlot(coldBlock),          // The coldest slot found
-      coldTime: getTime(coldBlock),         // Time of the cold (e.g., 06:00)
-
-      // Legacy support (keeps old code from breaking)
-      t1: formatSlot(bestBlockToday),
-      t3: formatSlot(coldBlock)
+      current: formatSlot(currentJson, true),
+      peak: formatSlot(bestBlockToday, false),
+      peakTime: getTime(bestBlockToday),
+      cold: formatSlot(coldBlock, false),
+      coldTime: getTime(coldBlock),
+      tomorrow: tomorrowBlocks.length > 0 ? {
+        peak: formatSlot(peakB2),
+        peakTime: getTime(peakB2),
+        cold: formatSlot(coldB2),
+        coldTime: getTime(coldB2)
+      } : null
     };
 
     // Cache for 15 minutes (900 seconds)
-    cache.put(CONFIG.WEATHER.CACHE_VERSION + city, JSON.stringify(weatherData), CONFIG.WEATHER.CACHE_TTL);
+    cache.put(CONFIG.WEATHER.CACHE_VERSION + locationParams, JSON.stringify(weatherData), CONFIG.WEATHER.CACHE_TTL);
     
     return weatherData;
 
-  } catch(e) { return null; }
+  } catch(e) { 
+    console.error("Weather Fetch Failed: " + e.toString());
+    return null; 
+  }
 }
 
-function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, dogComing, dogCoat) {
+function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, terrain, sleepMode, gearRange) {
   var adv = [];
   var statusEmoji = "🟢"; 
-  var statusMsg = " CONDITIONS LOOK GOOD";
+  var statusMsg = "CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
 
   let check = {};
-  if (useLiveWeather && weatherObj) {
+  if (useLiveWeather) {
+    if (weatherObj) {
     if (duration === 'quick') {
       check.temp = parseInt(weatherObj.current.temp);
       check.feel = parseInt(weatherObj.current.feel);
       check.wind = parseInt(weatherObj.current.wind);
       check.rain = parseInt(weatherObj.current.rain);
       check.humidity = parseInt(weatherObj.current.humidity);
-      check.label = "Current";
+        check.uvi = weatherObj.current.uvi || 0;
+      check.label = "Current " + (weatherObj.d1 || "");
     } else if (duration === 'overnight') {
       check.temp = parseInt(weatherObj.cold.temp);
       check.feel = parseInt(weatherObj.cold.feel);
       check.wind = parseInt(weatherObj.peak.wind);
       check.rain = parseInt(weatherObj.peak.rain);
       check.humidity = parseInt(weatherObj.cold.humidity);
-      check.label = "Minimum";
+        check.uvi = weatherObj.peak.uvi || 0;
+      check.label = "Minimum " + (weatherObj.d2 || "");
     } else {
       check.temp = parseInt(weatherObj.peak.temp);
       check.feel = parseInt(weatherObj.peak.feel);
       check.wind = parseInt(weatherObj.peak.wind);
       check.rain = parseInt(weatherObj.peak.rain);
       check.humidity = parseInt(weatherObj.peak.humidity);
-      check.label = "Peak";
+        check.uvi = weatherObj.peak.uvi || 0;
+      check.label = "Peak " + (weatherObj.d1 || "");
     }
     check.source = "Live Weather mode";
+    } else {
+      check.temp = NaN;
+      check.feel = NaN;
+      check.wind = NaN;
+      check.rain = NaN;
+      check.humidity = NaN;
+      check.source = "Weather Service Failure";
+      check.label = "Data Unavailable";
+    }
   } else {
-    let mTemp = parseInt(manualTemp);
+    let mTemp = parseInt(targetTemp);
     check.temp = mTemp;
     check.feel = mTemp;
     check.wind = 0; 
     check.rain = 0;
+      check.uvi = 0;
     check.source = "Manual mode";
-    check.label = "Input";
+    // Sync manual label with duration for better briefing clarity
+    if (duration === 'quick') check.label = "Current";
+    else if (duration === 'day') check.label = "Peak";
+    else check.label = "Minimum";
   }
 
+  const isHighIntensity = (act.includes("running") || act.includes("cycling"));
+  const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
+  const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
   const isStaticDog = (act.includes("cycling") && dogComing);
 
   // --- 1. STATUS & HAZARD LOGIC (Updated for Spain Extremes) ---
@@ -386,9 +661,110 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
     return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
   };
 
-  // Dog Thermal Adjustment
-  const coatDiff = CONFIG.DOG.COAT_ADJUSTMENT[dogCoat] || 0;
-  const dogColdLimit = 11 + coatDiff;
+  // --- MISSION BRIEFING (Natural Language Summary) ---
+  const conditionTxt = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
+  const conditionLower = conditionTxt;
+  const crewTxt = dogComing ? ` and your 🐾 dog (<b>${dogWeight}kg</b>)` : "";
+  const gearNote = check.temp < 12 ? ", so you need to <b>pack your cold gear setup</b>" : "";
+  const rainIcon = check.rain > 40 ? "🌧️" : (check.rain > 0 ? "🌦️" : "☀️");
+  const windIcon = "🌬️";
+  const rainTxt = check.rain > 0 ? `${check.rain}% rain` : "no rain";
+  const windTxt = check.wind > 0 ? `${check.wind} km/h wind` : "no wind";
+  const maxTemp = (useLiveWeather && weatherObj) ? weatherObj.peak.temp : `${check.temp}°C`;
+  const intensityIcon = act.includes("running") ? "🏃" : (act.includes("cycling") ? "🚴" : "🥾");
+  const durationIcon = duration === 'quick' ? '⚡' : (duration === 'day' ? '☀️' : '⛺');
+  const modeTxt = useLiveWeather ? `it will be <b>${conditionTxt}</b>` : `<b>🛠️ Manual mode</b> is active`;
+  const durLabel = duration === 'quick' ? 'quick out (2-3h)' : durationTxt.toLowerCase();
+  const terrainTxt = terrain === 'flat' ? 'flat' : (terrain === 'hilly' ? 'hilly' : 'mountainous');
+  const terrainIcon = terrain === 'flat' ? '🛤️' : (terrain === 'hilly' ? '⛰️' : '🏔️');
+  const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
+
+  // Determine Briefing Color based on Difficulty (Terrain + Intensity + Weather)
+  let briefingColor = "green";
+  if (statusEmoji === "🔴" || terrain === "mountain") {
+    briefingColor = "red";
+  } else if (statusEmoji === "🟡" || terrain === "hilly" || isHighIntensity) {
+    briefingColor = "yellow";
+  }
+
+  // Define UV context for the natural language briefing
+  const uvVal = check.uvi || 0;
+  const uvRisk = uvVal >= 11 ? "extreme" : (uvVal >= 8 ? "very high" : (uvVal >= 6 ? "high" : (uvVal >= 3 ? "moderate" : "low")));
+  const uvIcon = uvVal >= 6 ? "⚠️ ☀️" : "☀️";
+  const uvColor = uvVal >= 8 ? "#ff4d4d" : (uvVal >= 6 ? "#e67e22" : (uvVal >= 3 ? "#f1c40f" : "#4ade80"));
+  const uvSpf = uvVal >= 11 ? "50+" : (uvVal >= 8 ? "50" : (uvVal >= 6 ? "30-50" : "30"));
+  const uvLine = uvVal >= 3 ? `, with <b>${uvRisk} UV exposure</b> ${uvIcon}` : "";
+  const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
+  const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
+
+  // 🛡️ Calculate Safety Score (out of 100)
+  let safetyScore = 100;
+  if (statusEmoji === "🟡") safetyScore -= 15;
+  if (statusEmoji === "🔴") safetyScore -= 40;
+  if (terrain === "hilly") safetyScore -= 10;
+  if (terrain === "mountain") safetyScore -= 25;
+  if (check.rain > 30) safetyScore -= (check.rain / 4);
+  if (check.wind > 25) safetyScore -= (check.wind - 25);
+  if (check.temp > 35 || check.temp < 0) safetyScore -= 15;
+  else if (check.temp > 30 || check.temp < 5) safetyScore -= 5;
+  if (uvVal >= 11) safetyScore -= 20;
+  else if (uvVal >= 8) safetyScore -= 10;
+  
+  safetyScore = Math.max(0, Math.min(100, Math.round(safetyScore)));
+  const scoreColor = safetyScore > 80 ? "#2ecc71" : (safetyScore > 50 ? "#f1c40f" : "#e74c3c");
+
+  // Sunset proximity check for non-overnight missions
+  const currentTime = (weatherObj && weatherObj.dt) ? weatherObj.dt : (Date.now() / 1000);
+  const sunsetTime = (weatherObj && weatherObj.sunsetRaw) ? weatherObj.sunsetRaw : 0;
+  const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
+  const hoursToSunset = (sunsetTime - currentTime) / 3600;
+  const isNearSunset = duration !== 'overnight' && hoursToSunset > 0 && hoursToSunset < 3;
+  const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
+
+  // --- QUICK ADVICE LOGIC ---
+  let quickAdvice = "Conditions look stable for a standard gear selection.";
+  let qaColor = "inherit";
+
+  if (check.feel < 10) {
+    quickAdvice = "It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.";
+    qaColor = "#3498db"; // Cold Blue
+  } else if (check.temp > 27 || (isSunny && check.temp > 22)) {
+    quickAdvice = "It will be ☀️ <b>very sunny</b>; you need light gear this time, but extra hydration.";
+    qaColor = "#f1c40f"; // Sun Yellow
+  } else if (check.rain > 30) {
+    quickAdvice = "It will be 🌧️ <b>wet</b>; ensure your waterproofs are ready.";
+    qaColor = "#3498db"; // Rain Blue
+  } else if (isNearSunset) {
+    quickAdvice = "🌇 <b>Golden Hour</b> is approaching. Plan your return or ensure your headlamp is accessible.";
+    qaColor = "#e67e22"; // Sunset Orange
+  } else if (duration === 'quick' && isNight) {
+    quickAdvice = "🌙 <b>Night Mission</b> detected. Visibility is low and navigation is technical. High-lumen mode recommended.";
+    qaColor = "#9b59b6"; // Night Purple
+  }
+
+  // Use the actual Feel temp if available, otherwise the raw temp
+  const displayForecastTemp = !isNaN(check.feel) ? check.feel : (!isNaN(check.temp) ? check.temp : "--");
+
+  // Qualitative descriptors for narrative
+  // Use current feels-like specifically for the narrative descriptors
+  const feelNow = (weatherObj && weatherObj.current) ? parseInt(weatherObj.current.feel) : (check.feel || 0);
+  const windNow = (weatherObj && weatherObj.current) ? parseInt(weatherObj.current.wind) : (check.wind || 0);
+  
+  let hotness = "mild";
+  if (feelNow >= 34) hotness = "very hot";
+  else if (feelNow >= 27) hotness = "hot";
+  else if (feelNow >= 22) hotness = "warm";
+  else if (feelNow >= 15) hotness = "pleasant";
+  else if (feelNow >= 5) hotness = "chilly";
+  else hotness = "freezing";
+
+  let windiness = "calm";
+  if (windNow >= 30) windiness = "extremely windy";
+  else if (windNow >= 18) windiness = "windy";
+  else if (windNow >= 8) windiness = "breezy";
+  else windiness = "calm";
+
+  const dogColdLimit = 11; // Standard threshold for small breeds
 
   // --- 2. THE "CHILLY" ZONE (10°C Threshold) ---
   if (check.temp <= 11 && check.temp >= 7) {
@@ -399,6 +775,34 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
   }
 
   // --- 3. EXTREME HEAT LOGIC (Hot city Style) ---
+  let currentUvi = check.uvi || 0;
+  if (currentUvi >= 3) {
+    const risk = currentUvi >= 11 ? "EXTREME" : (currentUvi >= 8 ? "VERY HIGH" : (currentUvi >= 6 ? "HIGH" : "MODERATE"));
+    const spf = currentUvi >= 11 ? "50+" : (currentUvi >= 8 ? "50" : (currentUvi >= 6 ? "30-50" : "30"));
+    adv.push(wrapAdv(`Actual UV Index is ${currentUvi} (${risk}). Sun protection essential: Apply SPF ${spf}.`, "warning", "☀️ UV RADIATION ALERT"));
+  } else if (check.temp > 25) {
+    adv.push(wrapAdv("High UV radiation likely. Apply SPF 30+ and wear a wide-brimmed hat or sun hoodie.", "warning", "☀️ UV INDEX ALERT"));
+  }
+
+  // --- HYDRATION ALERT: High UV + High Temp ---
+  if (currentUvi >= 6 && check.temp >= 25) {
+    adv.push(wrapAdv("High UV and warm temperatures increase fluid loss. Prioritize consistent hydration and consider electrolyte supplements.", "nutrition", "💧 HYDRATION ALERT"));
+  }
+
+  // --- PEAK HYDRATION ALERT: High UV + High Temp during Peak window ---
+  if (weatherObj && weatherObj.peak) {
+    const peakTemp = parseInt(weatherObj.peak.temp);
+    const peakUvi = weatherObj.peak.uvi || 0;
+    if (peakTemp >= 28 && peakUvi >= 7) {
+      adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUvi}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
+    }
+  }
+
+  // --- HEAT STROKE RISK: High Temp + High Humidity ---
+  if (check.temp >= 30 && check.humidity >= 70) {
+    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade.", "warning", "🌡️ HEAT STROKE RISK"));
+  }
+
   if (check.temp > 30) {
     if (check.temp > 35) {
       adv.push(wrapAdv("Avoid activity between 14:00 and 18:00 to prevent thermal stress.", "warning", "🔥 EXTREME HEAT"));
@@ -418,7 +822,7 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
       if (dogComing) {
           let dogColdNote = "";
           if (isStaticDog) {
-              dogColdNote = `At ${check.feel}°C, a static ${dogCoat}-coat breed is at high risk. Use a **thermal coat + insulated base**.`;
+              dogColdNote = `At ${check.feel}°C, a static small breed dog is at high risk. Use a **thermal coat + insulated base**.`;
           } else {
               dogColdNote = `Even while active, your dog needs protection below ${dogColdLimit}°C. Keep dry to prevent hypothermia.`;
           }
@@ -440,12 +844,12 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
   }
 
   // --- 6. ACCESSORIES & PROTECTIONS ---
-  const weatherMain = (check.weather && check.weather[0]) ? check.weather[0].main.toLowerCase() : "";
-  const weatherDesc = (check.weather && check.weather[0]) ? check.weather[0].description.toLowerCase() : "";
-  const isSunny = weatherMain.includes("clear") || weatherDesc.includes("sun") || weatherMain.includes("clouds") === false;
-  
   if (isSunny) {
       adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
+  }
+
+  if (conditionLower.includes("clear")) {
+    adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
   }
 
   if (check.feel < 10) {
@@ -474,12 +878,32 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
     adv.push(wrapAdv(`${check.rain}% chance. Flash storms possible.`, "weather", "🌧️ RAIN ALERT"));
   }
 
+  // --- HYPOTHERMIA RISK logic ---
+  if (safetyScore < 40 && (check.feel < 10 || check.rain > 30)) {
+    adv.push(wrapAdv("Critical risk of hypothermia due to low safety margin in cold/wet conditions. Prioritize staying dry and keeping your core warm.", "warning", "🌡️ HYPOTHERMIA RISK"));
+  }
+
+  if (isLowVisibility) {
+    adv.push(wrapAdv("Low visibility detected. Use a headlamp even during the day and wear high-visibility gear.", "warning", "🌫️ VISIBILITY ALERT"));
+  }
+
+  if (duration === 'quick' && isNight && check.feel < 5) {
+    adv.push(wrapAdv("Night mission in cold weather. Batteries drain faster. Carry spares and keep electronics close to your body.", "warning", "🔋 BATTERY MANAGEMENT"));
+  }
+
+  if (duration === 'quick' && isNight) {
+    adv.push(wrapAdv("Mission starting after dark. Technical navigation is significantly more difficult; verify your GPS tracks and prioritize high-lumen output.", "warning", "🔦 NIGHT NAVIGATION"));
+  }
+
   // --- 7. NEW: ENVIRONMENTAL & LOGISTICS (Points 1 & 2) ---
   
   // Condensation Logic (Dew Point Approximation)
-  // If humidity is high and temp is low, dew point is very close to ambient temp
-  if (check.humidity > 85 && check.temp < 15) {
-    adv.push(wrapAdv("High humidity detected. Expect internal tent condensation (Dew Point proximity). Keep gear away from tent walls.", "weather", "💧 CONDENSATION RISK"));
+  const humidity = check.humidity || 0;
+  const isDropping = (weatherObj && weatherObj.current && weatherObj.cold) ? 
+                     (parseInt(weatherObj.current.temp) > parseInt(weatherObj.cold.temp)) : false;
+
+  if (humidity > 85 && (isDropping || check.temp < 15)) {
+    adv.push(wrapAdv("High humidity + dropping temperatures detected. Significant tent condensation likely. Keep down gear away from walls.", "weather", "💧 CONDENSATION WARNING"));
   }
 
   // Battery Logistics
@@ -513,22 +937,17 @@ function getAdvice(weatherObj, duration, manualTemp, useLiveWeather, activity, d
     adv.push(wrapAdv("Large 40L needed for extra insulation/layers.", "clothing", "🎒 PACK SELECTION"));
   }
 
-  // --- HEADER UI ---
-  const descLabel = check.label === "Minimum" ? "Overnight Low" : 
-                    check.label === "Peak" ? "Daytime Peak" : 
-                    check.label === "Current" ? "Feels Like Now" : "Setting";
-
-  var header = `
-    <div class="status-banner" data-status="${statusEmoji}">
-      <div class="status-msg">${statusEmoji} ${statusMsg}</div>
-      <div class="status-subtext">Source: ${check.source} | ${check.temp}°C (${descLabel})</div>
-    </div>`;
-
   // Wrap the Tip in a card as well
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
+  
+  const missionBriefing = `For your <b>${durLabel}</b> <b>${act}</b> trip in <b>${terrainTxt}</b> terrain ${intensityIcon}${terrainIcon}${durationIcon}, ${modeTxt} with ${rainIcon} <b>${rainTxt}</b> and ${windIcon} <b>${windTxt}</b>. Expected feels-like temperature is <b>${displayForecastTemp}°C</b> (${hotness} and ${windiness})${gearNote}${uvLine}${crewTxt}${sleepTxt}. <span style="color:${qaColor}">${quickAdvice}</span>`;
+
+  const briefingTitle = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;"><span>📋 SITUATION REPORT</span><span style="font-size: 0.9em; text-transform: none;">🛡️ <b>Score: <span style="color:${scoreColor}">${safetyScore}/100</span></b></span></div>`;
+
   return {
-    status: header,
+    status: "", // Content integrated into briefing
+    briefing: wrapAdv(missionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
     advice: `<div class="advice-container">${adv.join("")}</div>`
   };
 }
@@ -583,4 +1002,37 @@ function getSheetUrl() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Clothing & Activities");
   return ss.getUrl() + "#gid=" + sheet.getSheetId();
+}
+
+/**
+ * Retrieves the last saved mission state for the UI to reconstruct the view.
+ */
+function getLastMissionState() {
+  const props = PropertiesService.getUserProperties();
+  return {
+    params: JSON.parse(props.getProperty('LAST_MISSION_STATE') || 'null'),
+    result: JSON.parse(props.getProperty('LAST_RESULT') || 'null')
+  };
+}
+
+/**
+ * Clears the saved mission state.
+ */
+function clearMissionState() {
+  const props = PropertiesService.getUserProperties();
+  props.deleteProperty('LAST_MISSION_STATE');
+  props.deleteProperty('LAST_RESULT');
+}
+
+/**
+ * Global helper to map weather condition strings to emojis.
+ */
+function getEmoji(c) {
+  if (!c) return '🌡️';
+  const cond = c.toLowerCase();
+  if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
+  if (cond.includes('cloud')) return '☁️';
+  if (cond.includes('clear') || cond.includes('sun')) return '☀️';
+  if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+  return '🌡️';
 }
