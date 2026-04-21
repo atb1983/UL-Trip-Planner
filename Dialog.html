@@ -644,7 +644,7 @@ body {
     <details class="card" id="weather-card-id">
       <summary>
         <span>
-          <span id="weather-icon-header">🌍</span> <b>WEATHER</b> 
+          <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
           <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
           <span id="weather-refresh-spinner" class="header-spinner hidden"></span>
         </span>
@@ -1087,6 +1087,17 @@ function draw(r) {
     const w = r.weather;
     setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : "");
     setUI('weather-last-updated', 'innerText', w.lastUpdated ? `Updated: ${w.lastUpdated}` : "");
+    
+    // Color coding for data freshness
+    const lastUpdateEl = document.getElementById('weather-last-updated');
+    if (lastUpdateEl && w.lastUpdatedRaw) {
+      const ageMins = (Date.now() - w.lastUpdatedRaw) / 1000 / 60;
+      const isOld = ageMins > 30;
+      lastUpdateEl.style.color = isOld ? "#ff7675" : "";
+      lastUpdateEl.style.opacity = isOld ? "1" : "0.35";
+      lastUpdateEl.style.fontWeight = isOld ? "bold" : "normal";
+    }
+
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`);
     setUI('sun-set', 'innerText', w.sunset);
@@ -1095,7 +1106,7 @@ function draw(r) {
 
     const currentEmoji = getWeatherEmoji(w.current.condition || "");
     setUI('weather-snapshot', 'innerText', (w.current.temp || "--°C") + " " + currentEmoji);
-    setUI('weather-icon-header', 'innerText', currentEmoji);
+    setUI('weather-icon-header', 'innerText', "🌍");
 
     setUI('w-now-icon', 'innerText', getWeatherEmoji(w.current.condition));
     setUI('w-now-feel', 'innerText', `Feels ${w.current.feel || '--'}`);
