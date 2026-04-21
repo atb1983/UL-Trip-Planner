@@ -643,14 +643,16 @@ body {
     <!-- Weather Dashboard Section -->
     <details class="card" id="weather-card-id">
       <summary>
-        <span><span id="weather-icon-header">🌍</span> <b>WEATHER</b> <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small></span>
         <span>
           <span id="weather-icon-header">🌍</span> <b>WEATHER</b> 
           <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
           <span id="weather-refresh-spinner" class="header-spinner hidden"></span>
         </span>
         <span id="weather-snapshot" class="weather-summary-snapshot">--°C ☁️</span>
-        <div onclick="event.stopPropagation(); process(true)" class="header-btn" style="padding: 4px 8px; font-size: 11px; margin-left: 10px;" title="Refresh Weather">🔄</div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <small id="weather-last-updated" style="font-weight:normal; opacity:0.35; font-size:10px; text-transform: uppercase; white-space: nowrap;"></small>
+          <div onclick="event.stopPropagation(); process(true)" class="header-btn" style="padding: 4px 8px; font-size: 11px;" title="Refresh Weather">🔄</div>
+        </div>
       </summary>
       <div class="details-content">
         <div class="daylight-bar">
@@ -1003,10 +1005,6 @@ function getTempClass(tStr) {
 function process(forceRefresh = false) {  
   console.log("process() started, forceRefresh:", forceRefresh);
 
-  // Show loader and hide setup view
-  document.getElementById('setup-view').classList.add('hidden');
-  document.getElementById('loader').classList.remove('hidden');
-  
   const isResultView = !document.getElementById('result-view').classList.contains('hidden');
 
   if (isResultView && forceRefresh) {
@@ -1088,6 +1086,7 @@ function draw(r) {
   if (hasWeather) {
     const w = r.weather;
     setUI('weather-header-dates', 'innerText', isOvernight ? `${w.d1} - ${w.d2}` : "");
+    setUI('weather-last-updated', 'innerText', w.lastUpdated ? `Updated: ${w.lastUpdated}` : "");
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`);
     setUI('sun-set', 'innerText', w.sunset);
