@@ -680,7 +680,6 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const conditionTxt = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
   const conditionLower = conditionTxt;
   const crewTxt = dogComing ? ` and your 🐾 dog (<b>${dogWeight}kg</b>)` : "";
-  const gearNote = check.temp < 12 ? ", so you need to <b>pack your cold gear setup</b>" : "";
   const rainIcon = check.rain > 40 ? "🌧️" : (check.rain > 0 ? "🌦️" : "☀️");
   const windIcon = "🌬️";
   const rainTxt = check.rain > 0 ? `${check.rain}% rain` : "no rain";
@@ -991,17 +990,18 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   }
   briefingLines.push(forecastLine);
 
-  // 3. Gear Recommendation
-  let gearLine = `&bull; Gear recommendation: Pack your <b>${gearRange} gear setup</b>${sleepTxt}.`;
+  // 3. Footer & Gear Recommendation
+  let gearNote = `Pack your <b>${gearRange} gear setup</b>${sleepTxt}.`;
   if (check.feel < 10) {
-    gearLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.`;
+    gearNote += ` It will be ❄️ <b>cold overall</b>, so pack extra layers.`;
   } else if (qaColor !== 'inherit') {
-    gearLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:${qaColor}">${quickAdvice}</span>`;
+    gearNote += ` <span style="color:${qaColor}">${quickAdvice}</span>`;
   }
-  briefingLines.push(gearLine);
 
-  // 4. Footer
-  briefingLines.push(`<div style="margin-top:10px; opacity:0.8; font-size:0.9em;"><i>Below you can find calculated gear and hydration based on your setup.</i></div>`);
+  // Combine separator and footer info into one push to avoid extra <br> from the array join
+  briefingLines.push(`<div style="margin-top:16px; opacity:0.8; font-size:0.9em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">` +
+    `${gearNote}<br>` +
+    `<i>Below you can find calculated gear and hydration based on your setup.</i></div>`);
 
   const missionBriefing = briefingLines.join("<br>");
 
