@@ -934,6 +934,10 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     }
   }
 
+  if (check.temp > 30) {
+    adv.push(wrapAdv("Difficulty is 'Heat Challenged'. Use ultra-breathable, light-colored fabrics (sun hoodies) and consider a wet neck-gaiter to lower core temperature via evaporation.", "clothing", "👕 HEAT MANAGEMENT"));
+  }
+
   // --- 4. COLD & RAIN ---
   if (check.feel < 7) {
       adv.push(wrapAdv(`RealFeel is ${check.feel}°C. Your body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT'));
@@ -1073,11 +1077,12 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   if (check.temp > 30) difficultyLabel += " (Heat Challenged)";
 
   // 1. PLAN & CREW Summary
-  let planLine = `<b>PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
-  let crewLine = `<b>CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+  let planLine = `<b>📋 PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b> in <b>${terrainTxt}</b> terrain ${terrainIcon} | Difficulty: <b class="${difficultyClass}">${difficultyLabel}</b>`;
+  let crewLine = `<b>👥 CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+
   briefingLines.push(`${planLine}<br>${crewLine}`);
   // 2. WEATHER Section
-  let weatherLine = `<b>WEATHER:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
+  let weatherLine = `<b>🌤️ WEATHER:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond, isNight);
