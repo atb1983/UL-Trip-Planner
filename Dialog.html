@@ -688,6 +688,15 @@ body {
           <div class="daylight-item"><span>🌇 SUNSET</span><b id="sun-set">--:--</b></div>
           <div id="tomorrow-sunrise-item" class="daylight-item" style="border-left: 1px solid #444; padding-left: 15px;"><span>🌅 SUNRISE (Tomorrow)</span><b id="sun-rise">--:--</b></div>
         </div>
+        <div id="daylight-progress-wrapper" class="hidden" style="margin-bottom: 20px; padding: 0 4px;">
+          <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;">
+            <span>Daylight Remaining</span>
+            <span id="daylight-percent-text">--%</span>
+          </div>
+          <div class="progress-container" style="height: 6px; background: rgba(255,255,255,0.05); margin: 0; border: 1px solid rgba(255,255,255,0.03);">
+            <div id="daylight-progress-fill" style="width: 0%; height: 100%; background: var(--sun); transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 4px; box-shadow: 0 0 8px rgba(241, 196, 15, 0.2);"></div>
+          </div>
+        </div>
         <div class="day-card" id="card-today-split">
           <h4><span id="d1-label-main">🗓️ TODAY (--)</span></h4>
           <div style="display: flex; gap: 10px;">
@@ -705,22 +714,8 @@ body {
                 </div>
               </div>
             </div>
-            <!-- Today MAX -->
-            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 10px;">
-              <div style="font-size: 12px; color: var(--sun); margin-bottom: 4px;">📈 <b>MAX</b> <small id="w-peak-time-header" style="opacity:0.6;">@ --:--</small></div>
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <b id="t1-temp" class="temp-val" style="font-size: 24px;">--°C</b>
-                <span id="t1-icon" style="font-size: 26px;"></span>
-              </div>
-              <div id="t1-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
-              <div style="font-size: 12px; margin-top: 6px;">
-                <div style="color: #888; font-size: 10px; margin-top: 2px;">
-                  🚩 <span id="t1-wind">--</span> | 🌧️ <span id="t1-rain">--</span> | 💧 <span id="t1-hum">--</span>
-                </div>
-              </div>
-            </div>
             <!-- Today MIN -->
-            <div style="flex: 1;">
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 10px;">
               <div style="font-size: 12px; color: #3498db; margin-bottom: 4px;">📉 <b>MIN</b> <small id="w-today-min-time-header" style="opacity:0.6;">@ --:--</small></div>
               <div style="display: flex; align-items: center; gap: 4px;">
                 <b id="t2-temp" class="temp-val" style="font-size: 24px;">--°C</b>
@@ -730,6 +725,20 @@ body {
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 10px; margin-top: 2px;">
                   🚩 <span id="t2-wind">--</span> | 🌧️ <span id="t2-rain">--</span> | 💧 <span id="t2-hum">--</span>
+                </div>
+              </div>
+            </div>
+            <!-- Today MAX -->
+            <div style="flex: 1;">
+              <div style="font-size: 12px; color: var(--sun); margin-bottom: 4px;">📈 <b>MAX</b> <small id="w-peak-time-header" style="opacity:0.6;">@ --:--</small></div>
+              <div style="display: flex; align-items: center; gap: 4px;">
+                <b id="t1-temp" class="temp-val" style="font-size: 24px;">--°C</b>
+                <span id="t1-icon" style="font-size: 26px;"></span>
+              </div>
+              <div id="t1-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
+              <div style="font-size: 12px; margin-top: 6px;">
+                <div style="color: #888; font-size: 10px; margin-top: 2px;">
+                  🚩 <span id="t1-wind">--</span> | 🌧️ <span id="t1-rain">--</span> | 💧 <span id="t1-hum">--</span>
                 </div>
               </div>
             </div>
