@@ -613,11 +613,15 @@ const OpenWeatherProvider = {
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
       
       // Extract next forecast slots for "Quick Out" hourly pivot
-      const hourlySource = (idx === 0) ? list : blocks;
-      const hourly = hourlySource.slice(0, 3).map(b => ({
+      // Filter against actual real-time to ensure we only show future blocks
+      const nowSecs = Math.floor(Date.now() / 1000);
+      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
+      
+      const hourly = hourlySource.slice(0, 4).map(b => ({
         slot: this.formatSlot(b),
         time: getTime(b.dt),
-        dt: b.dt
+        dt: b.dt,
+        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
       }));
 
       return {
@@ -750,11 +754,15 @@ const MockWeatherProvider = {
       const cold = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp < curr.main.temp) ? prev : curr) : current;
       const start = blocks.length > 0 ? blocks[0] : current;
 
-      const hourlySource = (idx === 0) ? list : blocks;
-      const hourly = hourlySource.slice(0, 3).map(b => ({
+      // Standardize filtering against current time for mock data as well
+      const nowSecs = Math.floor(Date.now() / 1000);
+      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
+      
+      const hourly = hourlySource.slice(0, 4).map(b => ({
         slot: this.formatSlot(b),
         time: getTime(b.dt),
-        dt: b.dt
+        dt: b.dt,
+        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
       }));
 
       return {
@@ -1239,12 +1247,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const nRainStyle = `style="color: ${getStatColor(nRain, 'rain')}"`;
     const nHumStyle = `style="color: ${getStatColor(startSlot.humidity, 'hum')}"`;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (<b>${startEmoji} ${startSlot.condition}</b>)</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
     const peakTempInt = parseInt(mDay1.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime}) ${sunIcon}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${sunIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})`;
 
     if (duration === 'overnight' && mDay2) {
       const tomColdCond = mDay2.cold.condition.toLowerCase();
@@ -1288,13 +1296,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tmRainStyle = `style="color: ${getStatColor(tmRain, 'rain')}"`;
       const tmHumStyle = `style="color: ${getStatColor(mDay2.cold.humidity, 'hum')}"`;
 
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}>${day2Icon} <b>${day2Name} Min:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (${tomColdCond} ${tomColdEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}>${day2Icon} <b>${day2Name} Min:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (<b>${tomColdEmoji} ${tomColdCond}</b>)</span>`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${tmWindStyle}>${tmWind}</span>${tmGustHtml} | ${getRainIcon(tmRain, tomColdCond)} <span ${tmRainStyle}>${tmRain}%</span> | 💧 <span ${tmHumStyle}>${mDay2.cold.humidity}</span>`;
 
       const tMXRainStyle = `style="color: ${getStatColor(tMXRain, 'rain')}"`;
       const tMXHumStyle = `style="color: ${getStatColor(mDay2.peak.humidity, 'hum')}"`;
       const tMXGustHtml = (tMXGust && (tMXGust > tMXWind + 12 || tMXGust >= 40)) ? ` <span title="Gusts up to ${tMXGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tMXGust, 'wind')}">🚩 (${tMXGust})</span>` : '';
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (${tomPeakCond} ${tomPeakEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (<b>${tomPeakEmoji} ${tomPeakCond}</b>)</span>`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span>${tMXGustHtml} | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
 
       const t1Peak = parseInt(mDay1.peak.temp);
