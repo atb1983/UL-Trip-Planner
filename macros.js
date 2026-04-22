@@ -348,6 +348,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       dogWeight: dogWeight,
       useLiveWeather: useLiveWeather,
       locationLabel: useLiveWeather ? "" : getLocationLabel(cityInput),
+      timestamp: Date.now(),
       weight: "0.00",
       weightType: "actual"
     };
