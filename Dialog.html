@@ -569,6 +569,7 @@ body {
       <label>Temperature Logic</label>
       <select id="logic-in">
         <option value="live">📡 Live Weather Forecast</option>
+        <option value="mock">🧪 Mock Weather</option>
         <option value="manual">🐾 Manual Selection</option>
       </select>
       
@@ -682,6 +683,7 @@ body {
         <span>
           <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
           <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
+          <span id="mock-badge" class="mock-badge hidden">MOCK DATA</span>
         </span>
         <div id="weather-snapshot" class="weather-summary-snapshot">
           <span id="weather-snapshot-icon">☁️</span>
@@ -833,11 +835,11 @@ window.addEventListener('load', function() {
         // Restore the Form Parameters
         if (state.params) {
           console.log("Restoring form parameters:", state.params);
-          const p = state.params;
+          const p = state.params; // p.weatherMode will be 'live', 'mock', or 'manual'
           document.getElementById('act-in').value = p.activity || "Hiking 🏔️";
           document.getElementById('loc-in').value = p.cityInput || "";
           toggleClearBtn();
-          document.getElementById('logic-in').value = p.useLiveWeather ? "live" : "manual";
+          document.getElementById('logic-in').value = p.weatherMode || "live";
           document.getElementById('tmp-in').value = p.manualTemp; // Use normalized value
           document.getElementById('start-date-in').value = p.startDate || "0";
           document.getElementById('duration-in').value = p.duration || "quick";
@@ -847,7 +849,7 @@ window.addEventListener('load', function() {
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
           
           // Trigger UI updates based on restored values
-          document.getElementById('logic-in').dispatchEvent(new Event('change'));
+          document.getElementById('logic-in').dispatchEvent(new Event('change')); // This will toggle manual-temp-box
           toggleSleepBox();
           document.getElementById('dog-coming').dispatchEvent(new Event('change'));
         }
@@ -883,6 +885,10 @@ window.addEventListener('load', function() {
       document.getElementById('logic-in').onchange = function() {
         const isManual = this.value === 'manual';
         document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
+        // Also update the weather card visibility if changing to/from manual
+        const resultView = document.getElementById('result-view');
+        const weatherCard = document.getElementById('weather-card-id');
+        if (resultView && weatherCard) weatherCard.classList.toggle('hidden', isManual);
       };
 
       document.getElementById('dog-coming').onchange = function() {
@@ -1090,7 +1096,7 @@ function process(forceRefresh = false) {
   document.getElementById('loader').classList.remove('hidden');
 
   const activity = document.getElementById('act-in').value;  
-  const location = document.getElementById('loc-in').value;
+  const location = document.getElementById('loc-in').value.trim();
   const isLive = document.getElementById('logic-in').value === 'live';
   const temp = document.getElementById('tmp-in').value;
   const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
@@ -1098,17 +1104,19 @@ function process(forceRefresh = false) {
   const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
   const duration = document.getElementById('duration-in').value;
   const sleepMode = document.getElementById('sleep-mode-in').value;
+  const weatherMode = document.getElementById('logic-in').value; // Get the selected weather mode
   const startDate = document.getElementById('start-date-in').value;
 
   localStorage.setItem('pref_activity', activity);
   localStorage.setItem('pref_location', location);
   localStorage.setItem('pref_startDate', startDate); // Persist startDate
+  localStorage.setItem('pref_weatherMode', weatherMode); // Persist weather mode
 
   console.log("Calling getGearData with:", { activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh });
   google.script.run
     .withSuccessHandler(draw)
     .withFailureHandler(handleGlobalError)
-    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate);
+    .getGearData(activity, temp, location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate);
 }
 
 function draw(r) {
@@ -1124,18 +1132,19 @@ function draw(r) {
     return el;
   };
 
-  try {
-  const isManual = r && typeof r.useLiveWeather === 'boolean' ? !r.useLiveWeather : (document.getElementById('logic-in')?.value === "manual");
+  const weatherMode = r.weatherMode || 'live';
+  const isManual = weatherMode === 'manual';
+  const isMock = weatherMode === 'mock';
   const hasWeather = !!(r && r.weather);
 
-  if (!isManual && !hasWeather) {
-    alert("Weather API connection failed or returned no data. Check your location name or try again later.");
+  try {
+  if (r && r.error) {
+    alert("Activity Failed: Server Error: " + r.error);
     backToWizard();
     return;
   }
-
-  if (!r || r.error || (!isManual && !hasWeather)) {
-    alert("Activity Failed: " + (r.error ? `Server Error: ${r.error}` : "Weather data missing or API key invalid."));
+  if (!isManual && !hasWeather && !isMock) { // Only show this if live API failed
+    alert("Weather API connection failed or returned no data. Check your location name or try again later. If using Mock, ensure it's configured.");
     backToWizard();
     return;
   }
@@ -1163,6 +1172,10 @@ function draw(r) {
   if (coldCard) coldCard.classList.toggle('hidden', !isOvernight);
   const tomSunrise = document.getElementById('tomorrow-sunrise-item');
   if (tomSunrise) tomSunrise.classList.toggle('hidden', !isOvernight);
+
+  // Show mock badge if in mock mode
+  const mockBadge = document.getElementById('mock-badge');
+  if (mockBadge) mockBadge.classList.toggle('hidden', !isMock);
 
   if (hasWeather) {
     const w = r.weather;
