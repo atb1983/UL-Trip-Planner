@@ -611,7 +611,7 @@ function getWeather(cityInput, forceRefresh = false) {
       peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
       cold: formatSlot(coldBlock, false),
       coldTime: getTime(coldBlock.dt),
-      todayMin: formatSlot(coldB1),
+      todayMin: coldB1 ? formatSlot(coldB1) : formatSlot(currentJson, true),
       todayMinTime: coldB1 ? getTime(coldB1.dt) : "Now",
       tomorrow: tomorrowBlocks.length > 0 ? {
         peak: formatSlot(peakB2),
@@ -823,7 +823,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
   const durLabel = duration === 'quick' ? 'quick out (2-3h)' : durationTxt.toLowerCase();
   const isStaticDog = (act.includes("cycling") && dogComing);
-  const windIcon = "🌬️";
+  const windIcon = "💨";
   const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
 
   // --- QUICK ADVICE LOGIC ---
@@ -960,7 +960,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const isCold = check.feel < 12;
 
   if (windSpeed > 10) {
-    if (isCold) adv.push(wrapAdv(`${windSpeed} km/h winds. High-collar shell recommended.`, "weather", "🌬️ WIND CHILL"));
+    if (isCold) adv.push(wrapAdv(`${windSpeed} km/h winds. High-collar shell recommended.`, "weather", "💨 WIND CHILL"));
     if (dogComing) {
       if (isStaticDog) adv.push(wrapAdv("Close trailer mesh to stop the 'wind-tunnel' effect.", "dog", "🐾 DOG WIND-BLOCK"));
       else if (isCold) adv.push(wrapAdv("Small dogs need a wind-proof layer today.", "dog", "🐾 DOG COAT"));
@@ -975,6 +975,10 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   if (conditionLower.includes("clear")) {
     adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
+  }
+
+  if (!conditionLower.includes("rain") && (conditionLower.includes("cloud") || conditionLower.includes("overcast"))) {
+    adv.push(wrapAdv("Overcast skies can feel deceptively cool due to the lack of direct sun. A light windshell or gilet is recommended for breaks even if no rain is expected.", "clothing", "☁️ OVERCAST TIP"));
   }
 
   if (check.feel < 10) {
@@ -1078,23 +1082,30 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond, isNight);
     const nTemp = parseInt(weatherObj.current.temp);
+    const nFeel = parseInt(weatherObj.current.feel); // Get feels like temperature
     const nWind = parseInt(weatherObj.current.wind);
     const nRain = parseInt(weatherObj.current.rain);
     let nColor = "";
     let nWarn = "";
+    let nWarnReason = ""; // To store the specific reason for the warning
 
-    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nTemp < 0) {
+    // Red Alert conditions (using nFeel for extreme cold)
+    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nFeel < -2) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = "⚠️ ";
-    } else if (nWind >= 15 || nRain > 40 || nTemp < 10 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
+      if (nFeel < -2) nWarnReason = ` (Feels ${nFeel}°C)`;
+    } 
+    // Yellow Warning conditions (including nFeel for cold warning)
+    else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 10 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
       nColor = 'color: #f1c40f;'; // Yellow Warning
       nWarn = "⚠️ ";
+      if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
     }
     const nStyle = nColor ? `style="${nColor}"` : "";
-    const nRainIcon = nRain > 40 ? "🌧️" : (nRain > 0 ? "🌦️" : "☀️");
+    const nRainIcon = getRainIcon(nRain, currentCond);
     const nRainTxt = nRain > 0 ? `${nRain}% rain` : "no rain";
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}<b>${weatherObj.current.temp}</b> (${currentCond} ${currentEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}<b>${weatherObj.current.temp}</b>${nWarnReason} (${currentCond} ${currentEmoji})</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt}`;
     
     const peakTempInt = parseInt(weatherObj.peak.temp);
@@ -1114,7 +1125,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
         tmColor = 'color: #f1c40f;'; tmWarn = "⚠️ ";
       }
       const tmStyle = tmColor ? `style="${tmColor}"` : "";
-      const tmRainIcon = tmRain > 40 ? "🌧️" : (tmRain > 0 ? "🌦️" : "☀️");
+      const tmRainIcon = getRainIcon(tmRain, tomColdCond);
       const tmRainTxt = tmRain > 0 ? `${tmRain}% rain` : "no rain";
 
       const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
@@ -1129,7 +1140,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
         tMXColor = 'color: #f1c40f;'; tMXWarn = "⚠️ ";
       }
       const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
-      const tMXRainIcon = tMXRain > 40 ? "🌧️" : (tMXRain > 0 ? "🌦️" : "☀️");
+      const tMXRainIcon = getRainIcon(tMXRain, tomPeakCond);
       const tMXRainTxt = tMXRain > 0 ? `${tMXRain}% rain` : "no rain";
 
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}><b>Tomorrow Min:</b> ${tmWarn}<b>${weatherObj.tomorrow.cold.temp}</b> (${tomColdCond} ${tomColdEmoji})</span>`;
@@ -1151,7 +1162,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const wDiff = w2Peak - w1Peak;
       if (Math.abs(wDiff) >= 15) {
         const wDirection = wDiff > 0 ? "stronger" : "calmer";
-        const wIcon = wDiff > 0 ? "🚩" : "🌬️🍃";
+        const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
         weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Tomorrow will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
       } else {
         weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
@@ -1412,4 +1423,19 @@ function getEmoji(c, isNight = false) {
   if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
   if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
   return isNight ? '🌙' : '🌡️';
+}
+
+/**
+ * Determines the appropriate weather icon based on rain probability and sky conditions.
+ * @param {number|string} rain - Probability of precipitation (0-100).
+ * @param {string} condition - Weather condition string (e.g., "Clouds", "Clear").
+ * @returns {string} Emoji representing the rain/sky state.
+ */
+function getRainIcon(rain, condition) {
+  const r = parseInt(rain) || 0;
+  const cond = (condition || "").toLowerCase();
+  const isCloudy = cond.includes("cloud") || cond.includes("overcast");
+  if (r > 40) return "🌧️";
+  if (r > 0) return "🌦️";
+  return isCloudy ? "☁️" : "☀️";
 }

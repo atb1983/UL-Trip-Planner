@@ -710,7 +710,7 @@ body {
               <div id="w-now-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 10px; margin-top: 2px;">
-                  🚩 <span id="w-now-wind">--</span> | 🌧️ <span id="w-now-rain">--</span> | 💧 <span id="w-now-hum">--</span>
+                   <span id="w-now-wind">--</span> | 🌧️ <span id="w-now-rain">--</span> | 💧 <span id="w-now-hum">--</span>
                 </div>
               </div>
             </div>
@@ -724,7 +724,7 @@ body {
               <div id="t2-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 10px; margin-top: 2px;">
-                  🚩 <span id="t2-wind">--</span> | 🌧️ <span id="t2-rain">--</span> | 💧 <span id="t2-hum">--</span>
+                  💨 <span id="t2-wind">--</span> | 🌧️ <span id="t2-rain">--</span> | 💧 <span id="t2-hum">--</span>
                 </div>
               </div>
             </div>
@@ -738,7 +738,7 @@ body {
               <div id="t1-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 10px; margin-top: 2px;">
-                  🚩 <span id="t1-wind">--</span> | 🌧️ <span id="t1-rain">--</span> | 💧 <span id="t1-hum">--</span>
+                   <span id="t1-wind">--</span> | 🌧️ <span id="t1-rain">--</span> | 💧 <span id="t1-hum">--</span>
                 </div>
               </div>
             </div>
@@ -757,7 +757,7 @@ body {
               <div id="t3-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 11px; margin-top: 2px;">
-                  🚩 <span id="t3-wind">--</span> | 🌧️ <span id="t3-rain">--</span> | 💧 <span id="t3-hum">--</span>
+                   <span id="t3-wind">--</span> | 🌧️ <span id="t3-rain">--</span> | 💧 <span id="t3-hum">--</span>
                 </div>
               </div>
             </div>
@@ -771,7 +771,7 @@ body {
               <div id="t4-feel" class="feel-val" style="margin-bottom:4px;">🌡️ Feels --°C</div>
               <div style="font-size: 12px; margin-top: 6px;">
                 <div style="color: #888; font-size: 11px; margin-top: 2px;">
-                  🚩 <span id="t4-wind">--</span> | 🌧️ <span id="t4-rain">--</span> | 💧 <span id="t4-hum">--</span>
+                  💨 <span id="t4-wind">--</span> | 🌧️ <span id="t4-rain">--</span> | 💧 <span id="t4-hum">--</span>
                 </div>
               </div>
             </div>
@@ -1196,19 +1196,22 @@ function draw(r) {
       applyStatColor('t2-hum', w.todayMin.humidity, 'hum');
     }
 
-    setUI('t3-feel', 'innerText', `Feels ${w.cold.feel}`);
-    setUI('t3-wind', 'innerText', w.cold.wind);
-    setUI('t3-rain', 'innerText', w.cold.rain);
-    setUI('t3-hum', 'innerText', w.cold.humidity);
-    setUI('t3-icon', 'innerText', getWeatherEmoji(w.cold.condition, true));
-    setUI('d2-label', 'innerText', `🗓️ TOMORROW (${w.d2})`);
-    setUI('w-cold-time-header', 'innerText', `@ ${w.coldTime}`);
-    applyWeatherStyles('t3-temp', 'temp', w.cold.temp);
-    applyStatColor('t3-wind', w.cold.wind, 'wind');
-    applyStatColor('t3-rain', w.cold.rain, 'rain');
-    applyStatColor('t3-hum', w.cold.humidity, 'hum');
-
     if (w.tomorrow) {
+      setUI('d2-label', 'innerText', `🗓️ TOMORROW (${w.d2})`);
+
+      // Tomorrow MIN
+      setUI('t3-feel', 'innerText', `Feels ${w.tomorrow.cold.feel}`);
+      setUI('t3-wind', 'innerText', w.tomorrow.cold.wind);
+      setUI('t3-rain', 'innerText', w.tomorrow.cold.rain);
+      setUI('t3-hum', 'innerText', w.tomorrow.cold.humidity);
+      setUI('t3-icon', 'innerText', getWeatherEmoji(w.tomorrow.cold.condition, true));
+      setUI('w-cold-time-header', 'innerText', `@ ${w.tomorrow.coldTime}`);
+      applyWeatherStyles('t3-temp', 'temp', w.tomorrow.cold.temp);
+      applyStatColor('t3-wind', w.tomorrow.cold.wind, 'wind');
+      applyStatColor('t3-rain', w.tomorrow.cold.rain, 'rain');
+      applyStatColor('t3-hum', w.tomorrow.cold.humidity, 'hum');
+
+      // Tomorrow MAX
       setUI('t4-feel', 'innerText', `Feels ${w.tomorrow.peak.feel}`);
       setUI('t4-wind', 'innerText', w.tomorrow.peak.wind);
       setUI('t4-rain', 'innerText', w.tomorrow.peak.rain);
