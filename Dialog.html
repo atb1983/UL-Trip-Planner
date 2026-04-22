@@ -1191,12 +1191,12 @@ function draw(r) {
     setUI('weather-snapshot-icon', 'innerText', getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 ? isNightNow : false)));
     applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp, snapshotSlot.thermalIcon);
 
-    // Dynamically render Day 1 Card
-    renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow, w);
+    // Dynamically render Day 1 Card, passing duration for quick-out hourly pivot
+    renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow, w, r.duration);
 
     // Dynamically render Day 2 Card if Overnight
     if (isOvernight && mDay2) {
-      renderWeatherCard('card-cold', startIdx + 1, mDay2, null, false, w);
+      renderWeatherCard('card-cold', startIdx + 1, mDay2, null, false, w, r.duration);
     }
   }
   
@@ -1354,7 +1354,7 @@ function getWeatherEmoji(condition, isNight = false) {
   return isNight ? '🌙' : '🌡️';
 }
 
-function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow, fullWeather) {
+function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow, fullWeather, duration) {
   const container = document.getElementById(containerId);
   if (!container || !dayData) return;
   const info = getMissionDayLabel(dayIdx);
@@ -1366,19 +1366,31 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   else sunInfo = `🌅 ${fullWeather.sunrise} | 🌇 ${fullWeather.sunset}`;
 
   const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
-  columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
-
-  columns.push({ title: "MIN", icon: "📉", color: "#eee", slot: dayData.cold, time: dayData.coldTime, isNight: true });
-  columns.push({ title: "MAX", icon: "📈", color: "#eee", slot: dayData.peak, time: dayData.peakTime, isNight: false });
+  
+  // "Quick Out" pivot: Show next two forecast blocks instead of Min/Max for Today
+  if (duration === 'quick' && dayIdx === 0 && dayData.hourly && dayData.hourly.length >= 3) {
+    columns.push({ title: "NOW", icon: "🕒", color: "#eee", slot, time: null, isNight: isNightNow });
+    
+    dayData.hourly.slice(1, 3).forEach((h, idx) => {
+      const isNightAtSlot = (h.dt < fullWeather.sunriseRaw || h.dt > fullWeather.sunsetRaw);
+      columns.push({ title: idx === 0 ? "+1 HOUR" : "+2 HOURS", icon: "⏳", color: "#eee", slot: h.slot, time: h.time, isNight: isNightAtSlot });
+    });
+  } else {
+    columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
+    columns.push({ title: "MIN", icon: "📉", color: "#eee", slot: dayData.cold, time: dayData.coldTime, isNight: true });
+    columns.push({ title: "MAX", icon: "📈", color: "#eee", slot: dayData.peak, time: dayData.peakTime, isNight: false });
+  }
 
   let html = `<h4>
-    <span>${info.name} (${dayData.dateLabel}) ${info.icon}</span>
+    <span>${info.icon} ${info.name} (${dayData.dateLabel})</span>
     <span style="margin-left: auto; font-size: 11px; color: #888; font-weight: normal; display: flex; align-items: center; gap: 8px;">${sunInfo}</span>
   </h4><div style="display: flex; gap: 10px;">`;
   columns.forEach((col, i) => {
     const isFutureStart = i === 0 && dayIdx > 0;
+    const isQuickNow = (duration === 'quick' && dayIdx === 0 && i === 0);
     const highlightClass = isFutureStart ? 'future-start-highlight' : '';
-    const border = (!isFutureStart && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
+    const liveStyle = isQuickNow ? `border: 1px solid var(--accent); border-radius: 8px; background: rgba(52, 152, 219, 0.05);` : 'border: 1px solid transparent;';
+    const border = (!isFutureStart && !isQuickNow && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
     
     const t = parseInt(col.slot.temp), f = parseInt(col.slot.feel), w = parseInt(col.slot.wind), r = parseInt(col.slot.rain), h = parseInt(col.slot.humidity);
     
@@ -1441,16 +1453,16 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const condEmoji = getWeatherEmoji(col.slot.condition, false);
     const mainIcon = (col.isNight && condEmoji === '☀️') ? '' : `<span style="font-size: 26px;">${condEmoji}</span>`;
     html += `
-      <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px; position: relative;">
-        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px; display: flex; align-items: center; min-height: 32px;">
-          <b style="font-weight: 800;">${col.title}</b> <span style="margin-left: 6px; margin-right: 2px;">${col.icon}</span> ${col.time ? `<small style="opacity:0.6;"> @ ${col.time}</small>` : ''}
+      <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${liveStyle} ${border} padding: 4px 8px; position: relative;">
+        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px; display: flex; align-items: center; min-height: 34px;">
+          <span style="margin-right: 6px;">${col.icon}</span> <b style="font-weight: 800;">${col.title}</b> ${col.time ? `<small style="opacity:0.6;"> @ ${col.time}</small>` : ''}
           ${col.isNight ? '<span style="margin-left: auto; font-size: 20px; line-height: 1; margin-top: -2px;">🌙</span>' : ''}
         </div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; min-height: 38px;">
           <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${genericWarning}</b>
           ${mainIcon}
         </div>
-        <div class="feel-val" style="margin-bottom:4px; min-height: 18px; color: ${isRedSeverity || Math.abs(t - f) > 5 ? alertRed : fColor}; ${isRedSeverity || Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">${feelIcon}Feels ${col.slot.feel}</div>
+        <div class="feel-val" style="margin-bottom:4px; color: ${isRedSeverity || Math.abs(t - f) > 5 ? alertRed : fColor}; ${isRedSeverity || Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">${feelIcon}Feels ${col.slot.feel}</div>
         <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
           💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
         </div>
