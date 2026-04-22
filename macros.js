@@ -533,10 +533,15 @@ function getWeather(cityInput, forceRefresh = false) {
     if (currentRes.getResponseCode() !== 200) {
       throw new Error(`Weather API (Current): ${currentJson.message || currentRes.getResponseCode()}`);
     }
+    
+    // Coordinate Locking: Use the exact coordinates from the current weather 
+    // to ensure the forecast is pinned to the same weather station/location.
+    const lat = currentJson.coord.lat;
+    const lon = currentJson.coord.lon;
     if (!displayLocation) displayLocation = currentJson.name;
 
-    // 2. Fetch Forecast (For Peak/Min logic over the next 24h)
-    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?${urlQuery}&appid=${apiKey}&units=metric`;
+    // 2. Fetch Forecast using locked coordinates
+    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
     const forecastRes = UrlFetchApp.fetch(forecastUrl, { muteHttpExceptions: true });
     const forecastJson = JSON.parse(forecastRes.getContentText());
 
@@ -1121,11 +1126,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
     const nStyle = nColor ? `style="${nColor}"` : "";
     const nRainIcon = getRainIcon(nRain, currentCond);
-    const nRainTxt = `${nRain}% rain`;
+    const nRainTxt = `${nRain}%`;
     const nHum = weatherObj.current.humidity;
 
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}${tempIcon}<b>${weatherObj.current.temp}</b>${nWarnReason} (${currentCond} ${currentEmoji})</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | 🌧️ ${nRainTxt} | 💧 ${nHum}`;
     
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
