@@ -1407,14 +1407,21 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 
     const shakeClass = isFreezingMin ? 'freeze-shake' : '';
 
+    // feels color grading logic
+    let fColor = "#ffffff";
+    if (col.title === "MIN") fColor = "#3498db";
+    else if (col.title === "MAX") fColor = "var(--sun)";
+    else if (f <= 5) fColor = "#3498db";
+    else if (f >= 30) fColor = "var(--sun)";
+
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px;">
         <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
-          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${col.slot.thermalIcon || ''}</b>
+          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}</b>
           <span style="font-size: 26px;">${getWeatherEmoji(col.slot.condition, col.isNight)}</span>
         </div>
-        <div class="feel-val" style="margin-bottom:4px; ${Math.abs(t - f) > 5 ? 'color: #ff7675; font-weight: bold;' : ''}">🌡️ Feels ${col.slot.feel}</div>
+        <div class="feel-val" style="margin-bottom:4px; color: ${Math.abs(t - f) > 5 ? '#ff7675' : fColor}; ${Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">🌡️ Feels ${col.slot.feel}</div>
         <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
           💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
         </div>
@@ -1444,10 +1451,10 @@ function applyWeatherStyles(id, type, value) {
   const el = document.getElementById(id);
   if (!el) return;
   let val = parseInt(value);
-  if (val <= 5) el.style.color = "#3498db"; 
-  else if (val >= 30) el.style.color = "#f1c40f"; 
-  else el.style.color = "#e74c3c"; // Hot Red
-  if (val > 5 && val < 30) el.style.color = "#ffffff";
+  let color = "#ffffff";
+  if (val <= 5) color = "#3498db";
+  else if (val >= 30) color = "var(--sun)";
+  el.style.color = color;
   el.innerText = isNaN(val) ? "--" : val + "°C";
 }
 
@@ -1462,8 +1469,15 @@ function applyTempDisplay(tempId, feelId, actualStr, feelStr) {
   applyWeatherStyles(tempId, 'temp', actualStr);
   fEl.innerText = `🌡️ Feels ${feelStr}`;
   fEl.style.display = 'block';
-  fEl.style.color = Math.abs(actual - feel) > 5 ? '#ff7675' : '';
-  fEl.style.fontWeight = Math.abs(actual - feel) > 5 ? 'bold' : 'normal';
+
+  // Color grading for feel based on the same logic as actual temp
+  applyWeatherStyles(feelId, 'temp', feelStr);
+  if (Math.abs(actual - feel) > 5) {
+    fEl.style.color = '#ff7675';
+    fEl.style.fontWeight = 'bold';
+  } else {
+    fEl.style.fontWeight = 'normal';
+  }
 }
 
 function applyStatColor(id, value, type) {

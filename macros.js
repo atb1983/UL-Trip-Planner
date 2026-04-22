@@ -1208,13 +1208,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
     }
 
-    let tempIcon = ""; // This icon is for the briefing, not the card
-    if (nFeel < 0) tempIcon = "🧊 ";
-    else if (nFeel < 10) tempIcon = "❄️ ";
-    else if (nFeel >= 35) tempIcon = "🥵 ";
-    else if (nFeel >= 30) tempIcon = "🔥 ";
-    else if (nFeel >= 25) tempIcon = "☀️ ";
-    }
+    let tempIcon = ""; // Removed to limit to 1 condition icon per slot
 
     const nStyle = nColor ? `style="${nColor}"` : "";
     const nRainIcon = getRainIcon(nRain, startSlot.condition);
@@ -1773,9 +1767,17 @@ function getMissionDayLabel(idx) {
 function getThermalIcon(feelTemp) {
   const feel = parseInt(feelTemp);
   if (isNaN(feel)) return "";
-  if (feel < 0) return "🧊 ";
-  if (feel < 10) return "❄️ ";
-  if (feel >= 35) return "🥵 ";
-  if (feel >= 30) return "🔥 ";
-  return "";
+  
+  let icon = "";
+  let tip = "";
+
+  if (feel < 0) { icon = "🧊"; tip = "Freezing: Sub-zero perceived temperature. High risk of ice and frostbite."; }
+  else if (feel < 10) { icon = "❄️"; tip = "Cold: Feels below 10°C. Risk of chill; insulation required."; }
+  else if (feel >= 35) { icon = "🥵"; tip = "Extreme Heat: Perceived temp above 35°C. Risk of heat stroke."; }
+  else if (feel >= 30) { icon = "🔥"; tip = "High Heat: Perceived temp above 30°C. Thermal stress is significant."; }
+  else if (feel >= 25) { icon = "☀️"; tip = "Warm: Perceived temp above 25°C. Pleasant summer conditions."; }
+
+  if (!icon) return "";
+  // Using title attribute for native tooltips and help cursor to indicate interactivity
+  return `<span title="${tip}" style="cursor: help; margin-left: 2px;">${icon} </span>`;
 }
