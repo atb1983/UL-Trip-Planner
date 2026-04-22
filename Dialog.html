@@ -14,7 +14,7 @@
     .theme-night { background: linear-gradient(145deg, #0a0a1a, #14142b) !important; border: 1px solid #1e3a8a !important; }
     .theme-day { background: linear-gradient(145deg, #1c1c1c, #252525) !important; border: 1px solid #f1c40f44 !important; }
 
-    .day-card h4 { margin: 0 0 10px 0; color: var(--accent); font-size: 16px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+    .day-card h4 { margin: 0 0 10px 0; color: #aaa; font-size: 16px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
     .weather-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #222; }
     .row-label b { display: block; font-size: 16px; color: #fff; }
     .row-label span { font-size: 13px; color: #888; }
@@ -1366,14 +1366,14 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   else sunInfo = `🌅 ${fullWeather.sunrise} | 🌇 ${fullWeather.sunset}`;
 
   const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
-  columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#4ade80", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
+  columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
 
-  columns.push({ title: "MIN", icon: "📉", color: "#3498db", slot: dayData.cold, time: dayData.coldTime, isNight: true });
-  columns.push({ title: "MAX", icon: "📈", color: "var(--sun)", slot: dayData.peak, time: dayData.peakTime, isNight: false });
+  columns.push({ title: "MIN", icon: "📉", color: "#eee", slot: dayData.cold, time: dayData.coldTime, isNight: true });
+  columns.push({ title: "MAX", icon: "📈", color: "#eee", slot: dayData.peak, time: dayData.peakTime, isNight: false });
 
   let html = `<h4>
     <span>${info.icon} ${info.name} (${dayData.dateLabel})</span>
-    <span style="margin-left: auto; font-size: 11px; opacity: 0.6; font-weight: normal; display: flex; align-items: center; gap: 8px;">${sunInfo}</span>
+    <span style="margin-left: auto; font-size: 11px; color: #888; font-weight: normal; display: flex; align-items: center; gap: 8px;">${sunInfo}</span>
   </h4><div style="display: flex; gap: 10px;">`;
   columns.forEach((col, i) => {
     const isFutureStart = i === 0 && dayIdx > 0;
@@ -1422,6 +1422,16 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 
     const shakeClass = isFreezingMin ? 'freeze-shake' : '';
 
+    let feelIcon = '';
+    const tempDiff = t - f; // Positive if feels colder, negative if feels hotter
+    if (Math.abs(tempDiff) > 5) { // Only show icon if difference is significant
+        if (tempDiff > 0) { // Feels colder than actual (wind chill)
+            feelIcon = '<span style="font-size: 0.8em; opacity: 0.7; margin-right: 3px;" title="Wind Chill">🌬️</span>';
+        } else { // Feels hotter than actual (heat index)
+            feelIcon = '<span style="font-size: 0.8em; opacity: 0.7; margin-right: 3px;" title="Heat Index">🔥</span>';
+        }
+    }
+
     // feels color grading logic
     let fColor = isRedSeverity ? alertRed : "#ffffff";
     if (!isRedSeverity && col.title === "MIN") fColor = "#3498db";
@@ -1433,13 +1443,13 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const mainIcon = (col.isNight && condEmoji === '☀️') ? '' : `<span style="font-size: 26px;">${condEmoji}</span>`;
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px; position: relative;">
-        <div style="font-size: 12px; color: ${isRedSeverity ? alertRed : col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
+        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         ${col.isNight ? '<span style="position: absolute; top: 4px; right: 4px; font-size: 20px;">🌙</span>' : ''}
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px;">
           <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${genericWarning}</b>
           ${mainIcon}
         </div>
-        <div class="feel-val" style="margin-bottom:4px; color: ${isRedSeverity || Math.abs(t - f) > 5 ? alertRed : fColor}; ${isRedSeverity || Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">Feels ${col.slot.feel}</div>
+        <div class="feel-val" style="margin-bottom:4px; color: ${isRedSeverity || Math.abs(t - f) > 5 ? alertRed : fColor}; ${isRedSeverity || Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">${feelIcon}Feels ${col.slot.feel}</div>
         <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
           💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
         </div>
@@ -1452,7 +1462,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
-  const colors = ["#ffffff", "#ffffff", "#ffffff", "#ffffff"]; 
+  const colors = ["#aaa", "#aaa", "#aaa", "#aaa"]; 
   return {
     icon: icons[idx] || "🗓️",
     name: names[idx] || "FUTURE",
