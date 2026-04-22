@@ -250,16 +250,18 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0") {
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0") {
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
     
+    const useLiveWeather = (weatherMode === 'live' || weatherMode === 'mock');
+
     // Save parameters for persistence across refreshes
     const missionParams = {
       activity, manualTemp, cityInput, useLiveWeather, sleepMode,
-      duration, dogComing, userWeight, dogWeight, startDate
+      duration, dogComing, userWeight, dogWeight, startDate, weatherMode
     };
+
     try {
       PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(missionParams));
     } catch (err) {
@@ -267,13 +269,14 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     }
 
     // Helper to safely get sheets
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
     const getSheet = (name) => {
       const sheet = ss.getSheetByName(name);
       if (!sheet) throw new Error(`Sheet "${name}" not found. Please check CONFIG.`);
       return sheet;
     };
 
-    var weather = useLiveWeather ? getWeather(cityInput, forceRefresh) : null;
+    var weather = (weatherMode === 'live' || weatherMode === 'mock') ? WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode) : null;
 
     const normalizedManualTemp = normalizeManualTempValue(manualTemp);
     const manualTempLabel = getManualTempLabel(normalizedManualTemp);
@@ -288,7 +291,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
 
     const startIdx = parseInt(startDate) || 0;
 
-    if (useLiveWeather && weather) {
+    if ((weatherMode === 'live' || weatherMode === 'mock') && weather) {
       const mDay1 = weather.days[startIdx];
       if (mDay1) {
       if (duration === 'quick') {
@@ -345,6 +348,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
       dogComing: dogComing,
       userWeight: userWeight,
       dogWeight: dogWeight,
+      weatherMode: weatherMode, // Store the weather mode in the result
       startDate: startDate,
       useLiveWeather: useLiveWeather,
       locationLabel: useLiveWeather ? "" : getLocationLabel(cityInput),
@@ -445,7 +449,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     const hasHeadlamp = allGearStrings.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
 
     // Now call getAdvice with headlamp status
-    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate);
+    var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate);
     result.statusHtml = adviceObj.status;
     result.briefingHtml = adviceObj.briefing;
     result.adviceHtml = adviceObj.advice;
@@ -500,59 +504,222 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
   } catch(e) { return { error: e.toString() }; }
 }
 
-function getWeather(cityInput, forceRefresh = false) {
-  var locationParams = cityInput || "Ciudad Real, ES";
-  
-  var cache = CacheService.getScriptCache();
-  var cached = forceRefresh ? null : cache.get(CONFIG.WEATHER.CACHE_VERSION + locationParams);
-  
-  if (cached) return JSON.parse(cached);
+/**
+ * WEATHER INTERACTOR
+ * Decouples the UI and Business Logic from specific API providers.
+ */
+const WeatherInteractor = {
+  // Set the active provider here. In the future, this can be dynamic.
+  provider: null,
 
-  var apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-  
-  if (!apiKey) {
-    console.error("Missing OPENWEATHER_KEY in Script Properties");
-    throw new Error("OPENWEATHER_KEY is missing from Script Properties. Please add it in Project Settings.");
+  initProvider(weatherMode) {
+    this.provider = (weatherMode === 'mock') ? MockWeatherProvider : OpenWeatherProvider;
+  },
+
+  getWeatherData(location, forceRefresh = false, weatherMode = 'live') {
+    this.initProvider(weatherMode);
+    const locKey = location || "Ciudad Real, ES";
+    const cacheKey = CONFIG.WEATHER.CACHE_VERSION + locKey;
+    const cache = CacheService.getScriptCache();
+    
+    if (!forceRefresh) {
+      const cached = cache.get(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } // Cache is only for live weather, not mock
+
+    try {
+      const rawData = this.provider.fetch(locKey);
+      const normalizedData = this.provider.normalize(rawData);
+      
+      // Cache result
+      cache.put(cacheKey, JSON.stringify(normalizedData), CONFIG.WEATHER.CACHE_TTL);
+      return normalizedData;
+    } catch (e) {
+      throw e;
+    }
+  },
+
+  reverseGeocode(lat, lon) {
+    // For reverse geocoding, we always use the OpenWeatherProvider
+    this.provider = OpenWeatherProvider; 
+    return this.provider.reverseGeocode(lat, lon);
   }
-  
-  try {
-    let urlQuery;
-    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
-    if (coordMatch) {
-      urlQuery = `lat=${coordMatch[1]}&lon=${coordMatch[2]}`;
-    } else {
-      urlQuery = `q=${encodeURIComponent(locationParams)}`;
-    }
-    let displayLocation = null;
-    
-    // 1. Fetch Current Weather (Actual observation for 'Now' accuracy)
-    const currentUrl = `https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${apiKey}&units=metric`;
-    const currentRes = UrlFetchApp.fetch(currentUrl, { muteHttpExceptions: true });
-    const currentJson = JSON.parse(currentRes.getContentText());
-    
-    if (currentRes.getResponseCode() !== 200) {
-      throw new Error(`Weather API (Current): ${currentJson.message || currentRes.getResponseCode()}`);
-    }
-    
-    // Coordinate Locking: Use the exact coordinates from the current weather 
-    // to ensure the forecast is pinned to the same weather station/location.
-    const lat = currentJson.coord.lat;
-    const lon = currentJson.coord.lon;
-    if (!displayLocation) displayLocation = currentJson.name;
+};
+
+/**
+ * OPENWEATHER PROVIDER
+ * Contains OpenWeatherMap specific implementation details.
+ */
+const OpenWeatherProvider = {
+  getApiKey() {
+    const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+    if (!key) throw new Error("OPENWEATHER_KEY is missing from Script Properties.");
+    return key;
+  },
+
+  fetch(locationParams) {
+    const apiKey = this.getApiKey();
+    let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
+      ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
+      : `q=${encodeURIComponent(locationParams)}`;
+
+    // 1. Fetch Current
+    const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${apiKey}&units=metric`);
+    const current = JSON.parse(currentRes.getContentText());
+    if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message}`);
 
     // 2. Fetch Forecast using locked coordinates
-    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
-    const forecastRes = UrlFetchApp.fetch(forecastUrl, { muteHttpExceptions: true });
-    const forecastJson = JSON.parse(forecastRes.getContentText());
+    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${apiKey}&units=metric`);
+    const forecast = JSON.parse(forecastRes.getContentText());
+    if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
 
-    if (forecastRes.getResponseCode() !== 200) {
-      throw new Error(`Weather API (Forecast): ${forecastJson.message || forecastRes.getResponseCode()}`);
-    }
+    return { current, forecast };
+  },
 
-    const list = forecastJson.list || [];
-    if (list.length === 0) throw new Error("Weather forecast list is empty.");
+  normalize(data) {
+    const { current, forecast } = data;
+    const list = forecast.list || [];
+    const tzOffset = forecast.city.timezone || 0;
 
-    const tzOffset = forecastJson.city.timezone || 0;
+    const getLocalDate = (dt) => { // Helper function for date formatting
+      const d = new Date((dt + tzOffset) * 1000);
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    };
+    const getTime = (dt) => {
+      const d = new Date((dt + tzOffset) * 1000);
+      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
+    };
+
+    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
+
+    const days = dateList.map((dateStr, idx) => {
+      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr); // Filter forecast blocks for this specific day
+      if (blocks.length === 0 && idx > 0) return null;
+
+      let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
+      let maxT = blocks[0]?.main.temp ?? current.main.temp;
+      let minT = blocks[0]?.main.temp ?? current.main.temp;
+
+      blocks.forEach(b => {
+        if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; } // Find peak temp block
+        if (b.main.temp < minT) { minT = b.main.temp; coldBlock = b; } // Find cold temp block
+        if (idx > 0) {
+          const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
+          const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
+          if (Math.abs(bHour - 12) < Math.abs(mHour - 12)) middayBlock = b;
+        }
+      });
+
+      const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
+      
+      return {
+        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
+        peak: this.formatSlot(peakBlock || current),
+        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
+        cold: this.formatSlot(coldBlock || current),
+        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
+        start: this.formatSlot(startSlot || current),
+        startTime: startSlot ? getTime(startSlot.dt) : "Now"
+      };
+    }).filter(d => d !== null);
+    
+    const sunset = (current.sys?.sunset) || (forecast.city?.sunset);
+    const sunrise = (current.sys?.sunrise) || (forecast.city?.sunrise);
+    const daylightSecs = sunset - sunrise;
+
+    return {
+      location: current.name,
+      cityId: current.id,
+      sunset: getTime(sunset), // Formatted sunset time
+      sunrise: getTime(sunrise), // Formatted sunrise time
+      sunriseRaw: sunrise,
+      sunsetRaw: sunset,
+      dt: current.dt,
+      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
+      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      lastUpdatedRaw: Date.now(),
+      days: days,
+      current: this.formatSlot(current, true)
+    };
+  },
+
+  formatSlot(match, isRealTime = false) {
+    if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
+    const feel = Math.round(match.main.feels_like);
+    return {
+      temp: Math.round(match.main.temp) + "°C",
+      feel: feel + "°C",
+      wind: Math.round(match.wind.speed * 3.6) + " km/h",
+      rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
+      uvi: match.uvi || 0, // UVI is not always present in forecast blocks
+      humidity: match.main.humidity + "%",
+      condition: match.weather[0]?.main || "",
+      thermalIcon: getThermalIcon(feel)
+    };
+  },
+
+  reverseGeocode(lat, lon) {
+    const key = this.getApiKey();
+    try {
+      const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${key}`);
+      const data = JSON.parse(res.getContentText());
+      if (data?.length > 0) return `${data[0].name}, ${data[0].country}`;
+    } catch (e) { console.error("Geocode failed", e); }
+    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  }
+};
+
+/**
+ * MOCK PROVIDER (Example for testing)
+ */
+const MockWeatherProvider = {
+  fetch(loc) { 
+    const now = Math.floor(Date.now() / 1000);
+    const today = new Date(now * 1000);
+    today.setHours(0, 0, 0, 0);
+    const todayStart = Math.floor(today.getTime() / 1000);
+
+    return { 
+      current: { 
+        main: { temp: 20, feels_like: 19, humidity: 60 }, 
+        coord: { lat: 40.41, lon: -3.70 }, 
+        name: "Mock City", 
+        sys: { sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) }, // Mock sunrise 6am, sunset 8pm
+        weather: [{ main: "Clouds" }], 
+        dt: now, 
+        uvi: 5, 
+        wind: { speed: 5 } 
+      }, 
+      forecast: { 
+        list: [
+          // Day 0 (Today) - 3-hour blocks
+          { dt: todayStart + (9 * 3600), main: { temp: 22, feels_like: 21, humidity: 55 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 6 } },
+          { dt: todayStart + (12 * 3600), main: { temp: 25, feels_like: 24, humidity: 50 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 7 } },
+          { dt: todayStart + (15 * 3600), main: { temp: 23, feels_like: 22, humidity: 58 }, weather: [{ main: "Clouds" }], pop: 0.1, wind: { speed: 4 } },
+          { dt: todayStart + (18 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clouds" }], pop: 0.2, wind: { speed: 3 } },
+          { dt: todayStart + (21 * 3600), main: { temp: 15, feels_like: 14, humidity: 75 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 2 } },
+          
+          // Day 1 (Tomorrow)
+          { dt: todayStart + (24 * 3600) + (3 * 3600), main: { temp: 10, feels_like: 8, humidity: 90 }, weather: [{ main: "Rain" }], pop: 0.9, wind: { speed: 15 } },
+          { dt: todayStart + (24 * 3600) + (6 * 3600), main: { temp: 12, feels_like: 10, humidity: 85 }, weather: [{ main: "Rain" }], pop: 0.8, wind: { speed: 12 } },
+          { dt: todayStart + (24 * 3600) + (9 * 3600), main: { temp: 14, feels_like: 12, humidity: 80 }, weather: [{ main: "Rain" }], pop: 0.7, wind: { speed: 10 } },
+          { dt: todayStart + (24 * 3600) + (12 * 3600), main: { temp: 16, feels_like: 15, humidity: 75 }, weather: [{ main: "Clouds" }], pop: 0.5, wind: { speed: 8 } },
+          { dt: todayStart + (24 * 3600) + (15 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clear" }], pop: 0.3, wind: { speed: 6 } },
+
+          // Day 2 (Day After Tomorrow)
+          { dt: todayStart + (48 * 3600) + (6 * 3600), main: { temp: 5, feels_like: 2, humidity: 95 }, weather: [{ main: "Snow" }], pop: 1.0, wind: { speed: 20 } },
+          { dt: todayStart + (48 * 3600) + (12 * 3600), main: { temp: 8, feels_like: 5, humidity: 90 }, weather: [{ main: "Snow" }], pop: 0.9, wind: { speed: 18 } },
+          { dt: todayStart + (48 * 3600) + (18 * 3600), main: { temp: 3, feels_like: 0, humidity: 80 }, weather: [{ main: "Clear" }], pop: 0.2, wind: { speed: 10 } }
+        ], 
+        city: { timezone: 0, sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) } 
+      } 
+    }; 
+  },
+  normalize(data) {
+    const { current, forecast } = data;
+    const list = forecast.list || [];
+    const tzOffset = forecast.city?.timezone || 0;
+
     const getLocalDate = (dt) => {
       const d = new Date((dt + tzOffset) * 1000);
       return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
@@ -562,101 +729,75 @@ function getWeather(cityInput, forceRefresh = false) {
       return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
     };
 
-    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(currentJson.dt + offset * 86400));
+    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
 
     const days = dateList.map((dateStr, idx) => {
       const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
-      if (blocks.length === 0 && idx > 0) return null;
       
-      const isToday = (idx === 0);
-      let peakBlock = blocks[0];
-      let coldBlock = blocks[0];
-      let maxT = blocks[0] ? blocks[0].main.temp : currentJson.main.temp;
-      let minT = blocks[0] ? blocks[0].main.temp : currentJson.main.temp;
-
-      if (isToday) {
-        if (currentJson.main.temp > maxT) { maxT = currentJson.main.temp; peakBlock = null; }
-        if (currentJson.main.temp < minT) { minT = currentJson.main.temp; coldBlock = null; }
-      }
-
-      blocks.forEach(b => {
-        if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; }
-        if (b.main.temp < minT) { minT = b.main.temp; coldBlock = b; }
-      });
-
-      if (!blocks[0] && !isToday) return null;
+      const peak = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp > curr.main.temp) ? prev : curr) : current;
+      const cold = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp < curr.main.temp) ? prev : curr) : current;
+      const start = blocks.length > 0 ? blocks[0] : current;
 
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
-        peak: peakBlock ? formatSlot(peakBlock) : formatSlot(currentJson, true),
-        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
-        cold: coldBlock ? formatSlot(coldBlock) : formatSlot(currentJson, true),
-        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
-        start: blocks[0] ? formatSlot(blocks[0]) : formatSlot(currentJson, true)
+        peak: this.formatSlot(peak),
+        peakTime: blocks.length > 0 ? getTime(peak.dt) : "Now",
+        cold: this.formatSlot(cold),
+        coldTime: blocks.length > 0 ? getTime(cold.dt) : "Now",
+        start: this.formatSlot(start),
+        startTime: blocks.length > 0 ? getTime(start.dt) : "Now"
       };
-    }).filter(d => d !== null);
+    });
 
-    function formatSlot(match, isRealTime = false) {
-      if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "" };
-      return {
-        temp: Math.round(match.main.temp) + "°C",
-        feel: Math.round(match.main.feels_like) + "°C",
-        wind: Math.round(match.wind.speed * 3.6) + " km/h",
-        // Forecast provides Probability of Precipitation (pop), Current Weather observation does not.
-        rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
-        uvi: match.uvi || 0,
-        humidity: match.main.humidity + "%",
-        condition: match.weather[0] ? match.weather[0].main : ""
-      };
-    }
-    const coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
-
-    // Daylight logic needs to handle both forecast and current JSON structures
-    const sunset = (currentJson.sys && currentJson.sys.sunset) || (forecastJson.city && forecastJson.city.sunset);
-    const sunrise = (currentJson.sys && currentJson.sys.sunrise) || (forecastJson.city && forecastJson.city.sunrise);
+    const sunset = current.sys?.sunset || 0;
+    const sunrise = current.sys?.sunrise || 0;
     const daylightSecs = sunset - sunrise;
-    const dH = Math.floor(daylightSecs / 3600);
-    const dM = Math.floor((daylightSecs % 3600) / 60);
-
-    var weatherData = {
-      location: displayLocation || forecastJson.city.name, 
-      cityId: currentJson.id || forecastJson.city.id,
-      sunset: new Date(sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-      sunrise: new Date(sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+    
+    return {
+      location: current.name,
+      cityId: 9999,
+      sunset: getTime(sunset),
+      sunrise: getTime(sunrise),
       sunriseRaw: sunrise,
       sunsetRaw: sunset,
-      dt: currentJson.dt,
-      daylight: `${dH}h ${dM}m`,
-      d1: dateList[0].split("-")[2] + "/" + dateList[0].split("-")[1],
-      d2: dateList[1].split("-")[2] + "/" + dateList[1].split("-")[1],
-      lastUpdated: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      dt: current.dt,
+      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
+      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       lastUpdatedRaw: Date.now(),
-
       days: days,
-      current: formatSlot(currentJson, true),
-      // Keeping legacy fields for safety, mapped to today
-      peak: days[0].peak,
-      peakTime: days[0].peakTime,
-      cold: days[0].cold,
-      todayMin: days[0].cold,
-      todayMinTime: days[0].coldTime
+      current: this.formatSlot(current, true)
     };
+  },
+  formatSlot(match, isRealTime = false) {
+    if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "", thermalIcon: "" };
+    const feel = Math.round(match.main.feels_like);
+    return {
+      temp: Math.round(match.main.temp) + "°C",
+      feel: feel + "°C",
+      wind: Math.round((match.wind?.speed || 0) * 3.6) + " km/h",
+      rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
+      uvi: match.uvi || 0, // Mock UVI
+      humidity: match.main.humidity + "%", 
+      condition: match.weather[0]?.main || "Clouds",
+      thermalIcon: getThermalIcon(feel)
+    };
+  },
+  reverseGeocode(lat, lon) { return "Mock City, MC"; }
+};
 
-    // Cache for 15 minutes (900 seconds)
-    cache.put(CONFIG.WEATHER.CACHE_VERSION + locationParams, JSON.stringify(weatherData), CONFIG.WEATHER.CACHE_TTL);
-    
-    return weatherData;
-
-  } catch(e) { 
-    throw e; // Bubble the error up to getGearData's catch block for the UI to display
-  }
+/**
+ * LEGACY WRAPPER for UI calls
+ */
+function reverseGeocode(lat, lon) {
+  return WeatherInteractor.reverseGeocode(lat, lon);
 }
 
-function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0") {
+function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0") {
   var adv = [];
   var statusEmoji = "🟢"; 
   var statusMsg = "CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
+  const useLiveWeather = (weatherMode === 'live' || weatherMode === 'mock');
 
   // Sunset proximity check
   const currentTime = (weatherObj && weatherObj.dt) ? weatherObj.dt : (Date.now() / 1000);
@@ -1111,7 +1252,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   briefingLines.push(planSection);
 
   // 2. CONDITIONS Section
-  let weatherSection = `<b>🌤️ CONDITIONS</b> (${useLiveWeather ? "📡 Live Forecast" : "🛠️ Manual Mode"})`;
+  let modeLabel = "🛠️ Manual Mode";
+  if (weatherMode === 'live') modeLabel = "📡 Live Forecast";
+  if (weatherMode === 'mock') modeLabel = "🧪 Mock Forecast";
+
+  let weatherSection = `<b>🌤️ CONDITIONS</b> (${modeLabel})`;
   if (useLiveWeather && weatherObj) {
     // Helper to color report stats
     const getStatColor = (val, type) => {
@@ -1198,6 +1343,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp < 10 || (isHighIntensity ? tMXTemp >= 25 : tMXTemp >= 30)) {
         tMXColor = 'color: #f1c40f;'; tMXWarn = "⚠️ ";
       }
+      const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
       
       const missionDay2Info = getMissionDayLabel(startIdx + 1);
       const day2Icon = missionDay2Info.icon;
@@ -1662,7 +1808,7 @@ function getRainIcon(rain, condition) {
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
-  const colors = ["#4ade80", "#f1c40f", "#3498db", "#95a5a6"]; // Green, Yellow, Blue, Gray
+  const colors = ["#ffffff", "#ffffff", "#ffffff", "#ffffff"]; // Normalized to white
   return {
     icon: icons[idx] || "🗓️",
     name: names[idx] || "FUTURE",
