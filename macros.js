@@ -466,6 +466,33 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     // Initialize with a shallow copy of base gear to keep the global config immutable
     var uniqueList = [...CONFIG.BASE_GEAR];
 
+    // --- DYNAMIC HYDRATION LOGIC (Add to Checklist) ---
+    const durHours = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 24);
+    let hWR = 5, dWR = 2.5, hCR = 3.5, dCR = 3; // Base rates (per kg/hr)
+    if (searchAct.includes("run") || searchAct.includes("cycl")) { hWR = 10; dWR = 8; hCR = 9; dCR = 12; }
+    else if (searchAct.includes("hike")) { hWR = 7; dWR = 5; hCR = 5.5; dCR = 7; }
+
+    // Env adjustments (matching UI logic)
+    const nutritionTemp = targetTemp || 0;
+    if (nutritionTemp >= 28) { hWR *= 1.6; dWR *= 1.8; }
+    else if (nutritionTemp > 25) { hWR *= 1.3; dWR *= 1.5; }
+
+    const totalHumanWaterL = (hWR * userWeight * durHours) / 1000;
+    uniqueList.push({ name: `💧 Water (Human): ${totalHumanWaterL.toFixed(1)}L`, weight: totalHumanWaterL, consumable: true });
+
+    const totalHumanCals = Math.round(hCR * userWeight * durHours);
+    const humanFoodWeight = totalHumanCals / 4000; // Heuristic: ~4kcal/g for trail food
+    uniqueList.push({ name: `🍎 Food (Human): ${totalHumanCals.toLocaleString()} kcal`, weight: parseFloat(humanFoodWeight.toFixed(2)), consumable: true });
+
+    if (dogComing && dogWeight > 0) {
+      const totalDogWaterL = (dWR * dogWeight * durHours) / 1000;
+      uniqueList.push({ name: `🐾 Water (Dog): ${totalDogWaterL.toFixed(1)}L`, weight: totalDogWaterL, consumable: true });
+
+      const totalDogCals = Math.round(dCR * dogWeight * durHours);
+      const dogFoodWeight = totalDogCals / 3500; // Heuristic: ~3.5kcal/g for high-density kibble
+      uniqueList.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat(dogFoodWeight.toFixed(2)), consumable: true });
+    }
+
     // Dynamic Sun Protection: Triggers when UV Index is High (>= 6)
     const currentUvi = (weather && weather.current) ? (weather.current.uvi || 0) : 0;
     const peakUvi = (weather && weather.peak) ? (weather.peak.uvi || 0) : 0;
@@ -1083,11 +1110,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   }
 
   // --- 6. ACCESSORIES & PROTECTIONS ---
-  if (isSunny) {
+  if (isSunny && !isNight) {
       adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
   }
 
-  if (conditionLower.includes("clear")) {
+  if (conditionLower.includes("clear") && !isNight) {
     adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
   }
 
@@ -1481,8 +1508,8 @@ function getHazardAdvice(p) {
   if (check.wind > 30) adv.push(wrapAdv("Crosswinds in open plains can be dangerous for loaded bikes.", "warning", "🚩 HIGH WINDS"));
 
   // 8. Clothing & Accessories
-  if (isSunny) adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
-  if (conditionLower.includes("clear")) adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
+  if (isSunny && !isNight) adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
+  if (conditionLower.includes("clear") && !isNight) adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
   if (!conditionLower.includes("rain") && (conditionLower.includes("cloud") || conditionLower.includes("overcast"))) {
     adv.push(wrapAdv("Overcast skies can feel deceptively cool due to the lack of direct sun. A light windshell or gilet is recommended for breaks even if no rain is expected.", "clothing", "☁️ OVERCAST TIP"));
   }
@@ -1653,11 +1680,16 @@ function calculateMissionScore(params) {
     scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${maxTempOverall}°C overall)\n`;
   }
 
-  // 5. Gear Safety Penalty
+  // 6. Darkness & Technical Risk
   const isDarkMission = isNight || duration === 'overnight' || isNearSunset;
-  if (isDarkMission && !hasHeadlamp) {
-    missionScore -= 20;
-    scoreExplanation += "• -20: No headlamp for mission ending after sunset\n";
+  if (isDarkMission) {
+    missionScore -= 10;
+    scoreExplanation += "• -10: Technical difficulty (Night/Darkness risk)\n";
+
+    if (!hasHeadlamp) {
+      missionScore -= 20;
+      scoreExplanation += "• -20: Critical: No headlamp for dark mission\n";
+    }
   }
 
   missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
