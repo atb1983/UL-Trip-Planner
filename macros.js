@@ -856,6 +856,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   var statusMsg = "CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
   const useLiveWeather = (weatherMode === 'live' || weatherMode === 'mock');
+  const startIdx = parseInt(startDate) || 0;
 
   // Sunset proximity check
   const currentTime = (weatherObj && weatherObj.dt) ? weatherObj.dt : (Date.now() / 1000);
@@ -863,14 +864,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
   const hoursToSunset = (sunsetTime - currentTime) / 3600;
   const minsToSunset = Math.round(hoursToSunset * 60);
-  const conditionTxt = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
-  const conditionLower = conditionTxt;
-  const sunsetThreshold = (conditionLower.includes('cloud') || conditionLower.includes('overcast')) ? 120 : 90; // 2 hours for cloudy, 1.5 hours for clear
-  const isNearSunset = duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
-  const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
+  const currentCondition = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
+  const sunsetThreshold = (currentCondition.includes('cloud') || currentCondition.includes('overcast')) ? 120 : 90; // 2 hours for cloudy, 1.5 hours for clear
+  const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
+  const isNight = startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
 
   let check = {};
-  const startIdx = parseInt(startDate) || 0;
   if (useLiveWeather && weatherObj) {
     const mDay1 = weatherObj.days[startIdx];
     if (mDay1) {
@@ -883,6 +882,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       check.humidity = parseInt(slot.humidity);
       check.uvi = slot.uvi || 0;
       check.label = (startIdx === 0 ? "Current " : "Start ") + mDay1.dateLabel;
+      check.condition = slot.condition;
     } else if (duration === 'overnight') {
       check.temp = parseInt(mDay1.cold.temp);
       check.feel = parseInt(mDay1.cold.feel);
@@ -891,6 +891,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       check.humidity = parseInt(mDay1.cold.humidity);
       check.uvi = mDay1.peak.uvi || 0;
       check.label = "Minimum " + mDay1.dateLabel;
+      check.condition = mDay1.cold.condition;
     } else {
       check.temp = parseInt(mDay1.peak.temp);
       check.feel = parseInt(mDay1.peak.feel);
@@ -899,6 +900,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       check.humidity = parseInt(mDay1.peak.humidity);
       check.uvi = mDay1.peak.uvi || 0;
       check.label = "Peak " + mDay1.dateLabel;
+      check.condition = mDay1.peak.condition;
     }
       check.source = "Live Weather mode";
     } else {
@@ -926,6 +928,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     check.rain = 0;
       check.uvi = 0;
     check.source = "Manual mode";
+    check.condition = "Stable";
     // Sync manual label with duration for better briefing clarity
     if (duration === 'quick') check.label = "Current Temp";
     else if (duration === 'day') check.label = "Peak Temp";
@@ -947,6 +950,8 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const uvColor = uvVal >= 8 ? "#ff4d4d" : (uvVal >= 6 ? "#e67e22" : (uvVal >= 3 ? "#f1c40f" : "#4ade80"));
   const uvSpf = uvVal >= 11 ? "50+" : (uvVal >= 8 ? "50" : (uvVal >= 6 ? "30-50" : "30"));
   const uvLine = uvVal >= 3 ? `, with <b>${uvRisk} UV exposure</b> ${uvIcon}` : "";
+  
+  const conditionLower = (check.condition || "stable").toLowerCase();
   const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
   const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
 
@@ -976,11 +981,23 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   if (check.feel < 10) {
     quickAdvice = "It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.";
     qaColor = "#3498db"; // Cold Blue
-  } else if (check.temp > 27 || (isSunny && check.temp > 22)) {
-    quickAdvice = "It will be ☀️ <b>very sunny</b>; you need light gear this time, but extra hydration.";
+  } else if (check.temp > 30) {
+    quickAdvice = `It will be 🔥 <b>very hot (${check.temp}°C)</b>; prioritize hydration and heat management.`;
+    qaColor = "#e67e22"; // Heat Orange
+  } else if (check.rain > 70) {
+    quickAdvice = `It will be ⛈️ <b>very wet (${check.rain}%)</b>; heavy rain expected, ensure full waterproofs.`;
+    qaColor = "#e74c3c"; // Alert Red
+  } else if (check.rain > 40) {
+    quickAdvice = `It will be 🌧️ <b>rainy (${check.rain}%)</b>; consistent rain likely, waterproof shell required.`;
+    qaColor = "#3498db"; // Rain Blue
+  } else if (isSunny && check.temp > 25) {
+    quickAdvice = `It will be ☀️ <b>very sunny (${check.temp}°C)</b>; sun protection and extra water are essential.`;
     qaColor = "#f1c40f"; // Sun Yellow
-  } else if (check.rain > 30) {
-    quickAdvice = "It will be 🌧️ <b>wet</b>; ensure your waterproofs are ready.";
+  } else if (isSunny) {
+    quickAdvice = `It will be 🌤️ <b>sunny (${check.temp}°C)</b>; standard light gear with sun protection.`;
+    qaColor = "#f1c40f";
+  } else if (check.rain > 15) {
+    quickAdvice = `It will be 🌦️ <b>showers possible (${check.rain}%)</b>; keep a light shell accessible.`;
     qaColor = "#3498db"; // Rain Blue
   }
 
@@ -1157,11 +1174,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     adv.push(wrapAdv("Low visibility detected. Use a headlamp even during the day and wear high-visibility gear.", "warning", "🌫️ VISIBILITY ALERT"));
   }
 
-  if (duration === 'quick' && isNight && check.feel < 5) {
+  if (duration === 'quick' && startIdx === 0 && isNight && check.feel < 5) {
     adv.push(wrapAdv("Night mission in cold weather. Batteries drain faster. Carry spares and keep electronics close to your body.", "warning", "🔋 BATTERY MANAGEMENT"));
   }
 
-  if (duration === 'quick' && isNight) {
+  if (duration === 'quick' && startIdx === 0 && isNight) {
     adv.push(wrapAdv("Mission starting after dark. Technical navigation is significantly more difficult; verify your GPS tracks and prioritize high-lumen output.", "warning", "🔦 NIGHT NAVIGATION"));
   }
 
@@ -1370,7 +1387,8 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   }
 
   // 3. VISIBILITY Section (Appended to Conditions Block)
-  if (useLiveWeather && weatherObj && (isNight || isNearSunset || isLowVisibility)) {
+  // Only show real-time visibility alerts if the mission is scheduled for Today
+  if (useLiveWeather && weatherObj && startIdx === 0 && (isNight || isNearSunset || isLowVisibility)) {
     let visIcon = isNight ? "🌙" : (isNearSunset ? "🌇" : "🌫️");
     let visTitle = isNight ? "NIGHT MISSION" : (isNearSunset ? "SUNSET ALERT" : "VISIBILITY HAZARD");
     let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
