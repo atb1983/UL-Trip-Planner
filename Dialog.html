@@ -1472,7 +1472,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${liveStyle} ${border} padding: 4px 8px; position: relative;">
         <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px; display: flex; align-items: center; min-height: 34px;">
-          <span style="margin-right: 6px;">${col.icon}</span> <b style="font-weight: 800;">${col.title}</b>${liveBadge} ${col.time ? `<small style="opacity:0.6;"> @${col.time}</small>` : ''}
+          <span style="margin-right: 6px;">${col.icon}</span> <b style="font-weight: 800;">${col.title}</b>${liveBadge} ${col.time ? `<small style="opacity:0.6;">&nbsp;@${col.time}</small>` : ''}
           ${col.isNight ? '<span style="margin-left: auto; font-size: 20px; line-height: 1; margin-top: -2px;">🌙</span>' : ''}
         </div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; min-height: 38px;">
