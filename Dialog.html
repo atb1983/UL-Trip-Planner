@@ -594,6 +594,12 @@ body {
 
     <div id="step-3" class="setup-step hidden">
       <h3 style="margin-top:0;">3. Duration 🕒</h3>
+      <label>Mission Start Date</label>
+      <select id="start-date-in">
+        <option value="0">🗓️ Today</option>
+        <option value="1">⏭️ Tomorrow</option>
+        <option value="2">📅 Day After Tomorrow</option>
+      </select>
       <label>How long is the mission?</label>
       <select id="duration-in" onchange="toggleSleepBox()">
         <option value="quick">Quick Out (2-3 hrs) ⚡</option>
@@ -1092,6 +1098,7 @@ function process(forceRefresh = false) {
   const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
   const duration = document.getElementById('duration-in').value;
   const sleepMode = document.getElementById('sleep-mode-in').value;
+  const startDate = document.getElementById('start-date-in').value;
 
   localStorage.setItem('pref_activity', activity);
   localStorage.setItem('pref_location', location);
@@ -1182,7 +1189,7 @@ function draw(r) {
 
     // Card 1: Start (Now or Future Start)
     const startSlot = (startIdx === 0) ? w.current : mDay1.start;
-    setUI('w-now-label', 'innerHTML', `${startIdx === 0 ? '🕒' : day1Info.icon} <b>${startIdx === 0 ? 'NOW' : 'START'}</b>`);
+    setUI('w-now-label', 'innerHTML', `${startIdx === 0 ? '🕒' : day1Info.icon} <b>${day1Info.name}</b>`);
     setUI('w-now-icon', 'innerText', getWeatherEmoji(startSlot.condition, (startIdx === 0 ? isNightNow : false))); // Icon for condition
     setUI('w-now-feel', 'innerText', `Feels ${startSlot.feel || '--'}`);
     setUI('w-now-wind', 'innerText', startSlot.wind);
