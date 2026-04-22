@@ -955,9 +955,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   } else if (check.rain > 30) {
     quickAdvice = "It will be 🌧️ <b>wet</b>; ensure your waterproofs are ready.";
     qaColor = "#3498db"; // Rain Blue
-  } else if (duration === 'quick' && isNight) {
-    quickAdvice = "🌙 <b>Night Mission</b> detected. Visibility is low and navigation is technical. High-lumen mode recommended.";
-    qaColor = "#9b59b6"; // Night Purple
   }
 
   // Use the actual Feel temp if available, otherwise the raw temp
