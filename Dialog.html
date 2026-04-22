@@ -178,6 +178,29 @@
     .daylight-item span { display: block; font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 2px; }
     .daylight-item b { font-size: 18px; color: var(--sun); }
     .weather-summary-snapshot { font-size: 16px; font-weight: normal; color: #eee; margin-left: auto; padding-right: 10px; }
+    /* Updated weather-summary-snapshot for bigger icon and real feel */
+    .weather-summary-snapshot {
+      display: flex;
+      flex-direction: row; /* Align temp and icon horizontally */
+      align-items: center;
+      gap: 10px; /* Space between icon and temperature */
+      margin-left: auto;
+      padding-right: 10px;
+    }
+    .weather-summary-snapshot #weather-snapshot-icon {
+      font-size: 36px; /* Significantly bigger icon */
+      order: 1; /* Keep icon first */
+    }
+    .weather-summary-snapshot #weather-snapshot-temp {
+      font-size: 16px; 
+      font-weight: bold;
+      color: var(--text); /* Explicitly set color */
+      order: 2;
+    }
+    .weather-summary-snapshot #weather-snapshot-feel {
+      font-size: 12px; /* Smaller for feels like */
+      color: #aaa;
+    }
     #card-cold { border-right: 4px solid #3498db; } /* Blue hint for cold */
     #card-peak { border-right: 4px solid var(--sun); } /* Yellow hint for peak */
 
@@ -654,7 +677,10 @@ body {
           <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
           <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
         </span>
-        <span id="weather-snapshot" class="weather-summary-snapshot">--°C ☁️</span>
+        <div id="weather-snapshot" class="weather-summary-snapshot">
+          <span id="weather-snapshot-icon">☁️</span>
+          <span id="weather-snapshot-temp">--°C</span>
+        </div>
       </summary>
       <div class="details-content">
         <div class="daylight-bar">
@@ -1118,14 +1144,14 @@ function draw(r) {
     }
 
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
-    setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`);
+    const currentEmoji = getWeatherEmoji(w.current.condition || "", isNightNow);
+    setUI('d1-label-main', 'innerText', `🗓️ TODAY (${w.d1})`); 
+    setUI('weather-snapshot-temp', 'innerText', (w.current.temp || "--") + "°C");
+    applyWeatherStyles('weather-snapshot-temp', 'temp', w.current.temp);
+    setUI('weather-snapshot-icon', 'innerText', currentEmoji);
     setUI('sun-set', 'innerText', w.sunset);
     setUI('sun-rise', 'innerText', w.sunrise);
     setUI('weather-summary-daylight', 'innerText', w.daylight);
-
-    const currentEmoji = getWeatherEmoji(w.current.condition || "", isNightNow);
-    setUI('weather-snapshot', 'innerText', (w.current.temp || "--°C") + " " + currentEmoji);
-    setUI('weather-icon-header', 'innerText', "🌍");
 
     setUI('w-now-icon', 'innerText', getWeatherEmoji(w.current.condition, isNightNow));
     setUI('w-now-feel', 'innerText', `Feels ${w.current.feel || '--'}`);
