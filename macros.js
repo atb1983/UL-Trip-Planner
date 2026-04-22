@@ -612,6 +612,14 @@ const OpenWeatherProvider = {
 
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
       
+      // Extract next forecast slots for "Quick Out" hourly pivot
+      const hourlySource = (idx === 0) ? list : blocks;
+      const hourly = hourlySource.slice(0, 3).map(b => ({
+        slot: this.formatSlot(b),
+        time: getTime(b.dt),
+        dt: b.dt
+      }));
+
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         peak: this.formatSlot(peakBlock || current),
@@ -619,7 +627,8 @@ const OpenWeatherProvider = {
         cold: this.formatSlot(coldBlock || current),
         coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
         start: this.formatSlot(startSlot || current),
-        startTime: startSlot ? getTime(startSlot.dt) : "Now"
+        startTime: startSlot ? getTime(startSlot.dt) : "Now",
+        hourly: hourly
       };
     }).filter(d => d !== null);
     
@@ -741,6 +750,13 @@ const MockWeatherProvider = {
       const cold = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp < curr.main.temp) ? prev : curr) : current;
       const start = blocks.length > 0 ? blocks[0] : current;
 
+      const hourlySource = (idx === 0) ? list : blocks;
+      const hourly = hourlySource.slice(0, 3).map(b => ({
+        slot: this.formatSlot(b),
+        time: getTime(b.dt),
+        dt: b.dt
+      }));
+
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         peak: this.formatSlot(peak),
@@ -748,7 +764,8 @@ const MockWeatherProvider = {
         cold: this.formatSlot(cold),
         coldTime: blocks.length > 0 ? getTime(cold.dt) : "Now",
         start: this.formatSlot(start),
-        startTime: blocks.length > 0 ? getTime(start.dt) : "Now"
+        startTime: blocks.length > 0 ? getTime(start.dt) : "Now",
+        hourly: hourly
       };
     });
 
@@ -1165,7 +1182,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
   const missionStartDayInfo = getMissionDayLabel(startIdx);
   let planSection = `<b>📋 MISSION PLAN</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ <b>Start:</b> ${missionStartDayInfo.name} ${missionStartDayInfo.icon}<br>` +
+    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
     `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
     `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   briefingLines.push(planSection);
@@ -1204,24 +1221,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const subIconStyle = 'font-size: 0.85em; vertical-align: middle;';
     let nWarnReason = ""; // To store the specific reason for the warning
 
-    // Standardized threshold logic for slot labeling
-    // Standardized threshold logic for slot labeling
-    if (nWind >= 30 || nGust >= 40 || nRain > 70 || nTemp >= 35 || nTemp < 0 || nFeel < -2) {
-      nColor = 'color: #ff7675;'; // Red Alert
+    // Standardized threshold logic using the central helper
+    const nSev = getWeatherSeverity(startSlot, isHighIntensity);
+    if (nSev.severity > 0) {
+      nColor = `color: ${nSev.color};`;
       nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+      nWarnReason = nSev.reason;
       hasSignificantWeatherEvent = true;
-      if (nGust >= 40) {
-        nWarnReason = " (Dangerous Gusts)";
-      } else if (nFeel < -2) {
-        nWarnReason = ` (Feels ${nFeel}°C)`;
-      }
-    } else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 7 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
-      nColor = 'color: #f1c40f;'; // Yellow Warning
-      nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-      hasSignificantWeatherEvent = true;
-      if (nFeel < 10 && nTemp >= 10) {
-        nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
-      }
     }
 
     let tempIcon = ""; // Removed to limit to 1 condition icon per slot
@@ -1233,7 +1239,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const nRainStyle = `style="color: ${getStatColor(nRain, 'rain')}"`;
     const nHumStyle = `style="color: ${getStatColor(startSlot.humidity, 'hum')}"`;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}><b>${startLabel}</b> ${startIcon}<b>:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
     const peakTempInt = parseInt(mDay1.peak.temp);
@@ -1282,13 +1288,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tmRainStyle = `style="color: ${getStatColor(tmRain, 'rain')}"`;
       const tmHumStyle = `style="color: ${getStatColor(mDay2.cold.humidity, 'hum')}"`;
 
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}><b>${day2Name} Min</b> ${day2Icon}<b>:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (${tomColdCond} ${tomColdEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}>${day2Icon} <b>${day2Name} Min:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (${tomColdCond} ${tomColdEmoji})</span>`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${tmWindStyle}>${tmWind}</span>${tmGustHtml} | ${getRainIcon(tmRain, tomColdCond)} <span ${tmRainStyle}>${tmRain}%</span> | 💧 <span ${tmHumStyle}>${mDay2.cold.humidity}</span>`;
 
       const tMXRainStyle = `style="color: ${getStatColor(tMXRain, 'rain')}"`;
       const tMXHumStyle = `style="color: ${getStatColor(mDay2.peak.humidity, 'hum')}"`;
       const tMXGustHtml = (tMXGust && (tMXGust > tMXWind + 12 || tMXGust >= 40)) ? ` <span title="Gusts up to ${tMXGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tMXGust, 'wind')}">🚩 (${tMXGust})</span>` : '';
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}><b>${day2Name} Max</b> ${day2Icon}<b>:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (${tomPeakCond} ${tomPeakEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (${tomPeakCond} ${tomPeakEmoji})</span>`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span>${tMXGustHtml} | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
 
       const t1Peak = parseInt(mDay1.peak.temp);
@@ -1562,9 +1568,11 @@ function calculateMissionScore(params) {
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
       maxUviOverall = Math.max(maxUviOverall, parseInt(slot.uvi || 0));
 
-      // Use central helper for severity calculation
-      const sevResult = getWeatherSeverity(slot, isHighIntensity);
-      maxWeatherSeverity = Math.max(maxWeatherSeverity, sevResult.severity);
+      // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
+      if (w >= 30 || r > 70 || t >= 35 || t < 0 || f < -2) maxWeatherSeverity = 2;
+      // Yellow if: wind >= 15, rain > 40, chilly (<10), wind chill (<7), UV >= 8, or heat vs intensity
+      else if (maxWeatherSeverity < 1 && 
+              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
     });
     
     // If weatherObj is available, update overall min/max temps and UVI
