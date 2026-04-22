@@ -852,8 +852,14 @@ window.addEventListener('load', function() {
 
         // If a result exists, skip the wizard and show the results
         if (state.result) {
-          console.log("Previous result found. Drawing result view.");
-          draw(state.result);
+          const ageMs = Date.now() - (state.result.timestamp || 0);
+          if (ageMs > 60000) {
+            console.log("Stored result is stale (>1 min). Renewing completely...");
+            process(true);
+          } else {
+            console.log("Previous result found. Drawing result view.");
+            draw(state.result);
+          }
         } else {
           // If parameters exist but no previous result, show the wizard
           console.log("Parameters found, but no result. Showing setup view.");
