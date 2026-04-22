@@ -903,92 +903,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
   const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
 
-  // 🛡️ Calculate Mission Score (out of 100)
-  let missionScore = 100;
-  let scoreExplanation = "Mission Score Calculation:\n• Base: 100\n";
-
-  // 1. Intensity Impact
-  if (isHighIntensity) {
-    missionScore -= 10;
-    scoreExplanation += "• -10: High intensity activity\n";
-  }
-
-  // 2. Environmental Conditions
-  let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
-  if (useLiveWeather && weatherObj) {
-    const slots = [weatherObj.current, weatherObj.peak, weatherObj.todayMin];
-    if (duration === 'overnight' && weatherObj.tomorrow) {
-      slots.push(weatherObj.tomorrow.cold, weatherObj.tomorrow.peak);
-    }
-
-    slots.forEach(slot => {
-      if (!slot) return;
-      const t = parseInt(slot.temp);
-      const w = parseInt(slot.wind);
-      const r = parseInt(slot.rain);
-      // Red if: wind >= 30, rain > 70, freezing, or extreme heat (>= 35)
-      if (w >= 30 || r > 70 || t >= 35 || t < 0) maxWeatherSeverity = 2;
-      // Yellow if: wind >= 15, rain > 40, chilly (<10), UV >= 8, or heat vs intensity
-      else if (maxWeatherSeverity < 1 && 
-              (w >= 15 || r > 40 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
-    });
-  } else if (!useLiveWeather && statusEmoji !== "🟢") {
-    maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
-  }
-
-  if (maxWeatherSeverity === 2) {
-    missionScore -= 35;
-    scoreExplanation += "• -35: Extreme alert found in forecast timeline\n";
-  } else if (maxWeatherSeverity === 1) {
-    missionScore -= 15;
-    scoreExplanation += "• -15: Warning conditions found in forecast timeline\n";
-  }
-
-  // 4. Specific Multipliers
-  if (check.rain > 30) {
-    const rainPenalty = Math.round(check.rain / 4);
-    missionScore -= rainPenalty;
-    scoreExplanation += `• -${rainPenalty}: Rain hazard (${check.rain}%)\n`;
-  }
-  if (check.wind >= 25) {
-    const windPenalty = Math.round(check.wind - 25);
-    missionScore -= windPenalty;
-    scoreExplanation += `• -${windPenalty}: Wind resistance (${check.wind} km/h)\n`;
-  }
-
-  // Granular Heat/Cold penalties
-  if (check.temp >= 40 || check.temp < -5) {
-    missionScore -= 30;
-    scoreExplanation += "• -30: Critical thermal danger\n";
-  } else if (check.temp >= 35 || check.temp < 0) {
-    missionScore -= 20;
-    scoreExplanation += "• -20: Severe temperature stress\n";
-  } else if (check.temp >= 30 || (isHighIntensity && check.temp >= 25) || check.temp < 5) {
-    missionScore -= 5;
-    scoreExplanation += "• -5: Marginal temperature comfort\n";
-  }
-  if (uvVal >= 8) {
-    const uvPenalty = uvVal >= 11 ? 20 : 10;
-    missionScore -= uvPenalty;
-    scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${uvVal})\n`;
-  }
-
-  // 4b. Radiant Heat Struggle (Direct sun + Heat)
-  if (isSunny && (check.temp >= 28 || check.feel >= 28)) {
-    missionScore -= 10;
-    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${check.feel}°C)\n`;
-  }
-
-  // 5. Gear Safety Penalty
-  const isDarkMission = isNight || duration === 'overnight' || isNearSunset;
-  if (isDarkMission && !hasHeadlamp) {
-    missionScore -= 20;
-    scoreExplanation += "• -20: No headlamp for mission ending after sunset\n";
-  }
-
-  missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
-  const scoreColor = missionScore > 80 ? "#2ecc71" : (missionScore > 50 ? "#f1c40f" : "#e74c3c");
-  scoreExplanation += `\nFinal Score: ${missionScore}/100`;
+  const scoreData = calculateMissionScore({
+    isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
+    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp
+  });
+  const { missionScore, scoreExplanation, scoreColor } = scoreData;
   const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
   const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
 
@@ -1583,12 +1502,18 @@ function getHazardAdvice(p) {
 function calculateMissionScore(params) {
   const {
     isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
-    statusEmoji, check, uvVal, isSunny, isNight, isNearSunset, hasHeadlamp
+    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp
   } = params;
 
   let missionScore = 100;
   let scoreExplanation = "Mission Score Calculation:\n• Base: 100\n";
   const startIdx = parseInt(startDate) || 0;
+
+  let maxWindOverall = 0;
+  let maxRainOverall = 0;
+  let minTempOverall = Infinity;
+  let maxTempOverall = -Infinity;
+  let maxUviOverall = 0;
 
   // 1. Intensity Impact
   if (isHighIntensity) {
@@ -1601,10 +1526,10 @@ function calculateMissionScore(params) {
   if (useLiveWeather && weatherObj && weatherObj.days) {
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
-    
-    const slots = [mDay1.peak, mDay1.cold];
+
+    // Look for the WORST conditions across the mission duration
+    const slots = [mDay1.peak, mDay1.cold, mDay1.start];
     if (startIdx === 0) slots.push(weatherObj.current);
-    
     if (duration === 'overnight' && mDay2) {
       slots.push(mDay2.cold, mDay2.peak);
     }
@@ -1614,14 +1539,55 @@ function calculateMissionScore(params) {
       const t = parseInt(slot.temp);
       const w = parseInt(slot.wind);
       const r = parseInt(slot.rain);
+      maxWindOverall = Math.max(maxWindOverall, w); // Update the overall max wind
+      maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
+      maxUviOverall = Math.max(maxUviOverall, parseInt(slot.uvi || 0));
+
       // Red if: wind >= 30, rain > 70, freezing, or extreme heat (>= 35)
       if (w >= 30 || r > 70 || t >= 35 || t < 0) maxWeatherSeverity = 2;
       // Yellow if: wind >= 15, rain > 40, chilly (<10), UV >= 8, or heat vs intensity
       else if (maxWeatherSeverity < 1 && 
               (w >= 15 || r > 40 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
     });
-  } else if (!useLiveWeather && statusEmoji !== "🟢") {
-    maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
+    
+    // If weatherObj is available, update overall min/max temps and UVI
+    minTempOverall = Math.min(minTempOverall, ...slots.filter(s => s).map(s => parseInt(s.temp)));
+    maxTempOverall = Math.max(maxTempOverall, ...slots.filter(s => s).map(s => parseInt(s.temp)));
+
+    // Penalties based on overall worst conditions
+    if (maxWindOverall >= 25) {
+      const windPenalty = Math.round((maxWindOverall - 25) * (maxWindOverall > 45 ? 1.5 : 1));
+      missionScore -= windPenalty;
+      scoreExplanation += `• -${windPenalty}: High wind impact (${maxWindOverall} km/h overall)\n`;
+    }
+    if (maxRainOverall > 30) {
+      const rainPenalty = Math.round(maxRainOverall / 3.5);
+      missionScore -= rainPenalty;
+      scoreExplanation += `• -${rainPenalty}: Precipitation hazard (${maxRainOverall}% overall)\n`;
+    }
+
+    // This section is for shifts between Day 1 and Day 2, which is distinct from overall max/min
+    // Penalty for Mission Shifts (Temp Drops / Wind Spikes)
+    if (duration === 'overnight' && mDay2) {
+      const tShift = parseInt(mDay1.peak.temp) - parseInt(mDay2.peak.temp);
+      if (tShift >= 8) {
+        missionScore -= 10;
+        scoreExplanation += `• -10: Sharp temp drop detected (${tShift}°C)\n`;
+      }
+      const wShift = parseInt(mDay2.peak.wind) - parseInt(mDay1.peak.wind);
+      if (wShift >= 20) {
+        missionScore -= 15;
+        scoreExplanation += `• -15: Significant wind spike Day 2 (+${wShift} km/h)\n`;
+      }
+    }
+  } else {
+    // Manual mode or fallback: Use the values from the 'check' object provided by the wizard
+    if (statusEmoji !== "🟢") maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
+    maxTempOverall = check.temp;
+    minTempOverall = check.temp;
+    maxWindOverall = check.wind;
+    maxRainOverall = check.rain;
+    maxUviOverall = check.uvi || 0;
   }
 
   if (maxWeatherSeverity === 2) {
@@ -1632,39 +1598,29 @@ function calculateMissionScore(params) {
     scoreExplanation += "• -15: Warning conditions found in forecast timeline\n";
   }
 
-  // 4. Specific Multipliers
-  if (check.rain > 30) {
-    const rainPenalty = Math.round(check.rain / 4);
-    missionScore -= rainPenalty;
-    scoreExplanation += `• -${rainPenalty}: Rain hazard (${check.rain}%)\n`;
-  }
-  if (check.wind >= 25) {
-    const windPenalty = Math.round(check.wind - 25);
-    missionScore -= windPenalty;
-    scoreExplanation += `• -${windPenalty}: Wind resistance (${check.wind} km/h)\n`;
-  }
-
-  // Granular Heat/Cold penalties
-  if (check.temp >= 40 || check.temp < -5) {
+  // Granular Heat/Cold penalties (using overall min/max temps)
+  if (maxTempOverall >= 40 || minTempOverall < -5) {
     missionScore -= 30;
-    scoreExplanation += "• -30: Critical thermal danger\n";
-  } else if (check.temp >= 35 || check.temp < 0) {
+    scoreExplanation += "• -30: Critical thermal danger (Overall)\n";
+  } else if (maxTempOverall >= 35 || minTempOverall < 0) {
     missionScore -= 20;
-    scoreExplanation += "• -20: Severe temperature stress\n";
-  } else if (check.temp >= 30 || (isHighIntensity && check.temp >= 25) || check.temp < 5) {
+    scoreExplanation += "• -20: Severe temperature stress (Overall)\n";
+  } else if (maxTempOverall >= 30 || (isHighIntensity && maxTempOverall >= 25) || minTempOverall < 5) {
     missionScore -= 5;
-    scoreExplanation += "• -5: Marginal temperature comfort\n";
-  }
-  if (uvVal >= 8) {
-    const uvPenalty = uvVal >= 11 ? 20 : 10;
-    missionScore -= uvPenalty;
-    scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${uvVal})\n`;
+    scoreExplanation += "• -5: Marginal temperature comfort (Overall)\n";
   }
 
-  // 4b. Radiant Heat Struggle (Direct sun + Heat)
-  if (isSunny && (check.temp >= 28 || check.feel >= 28)) {
+  // UV penalties (using overall max UVI)
+  if (maxUviOverall >= 8) {
+    const uvPenalty = maxUviOverall >= 11 ? 20 : 10;
+    missionScore -= uvPenalty;
+    scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${maxUviOverall} overall)\n`;
+  }
+
+  // Radiant Heat Struggle (Direct sun + Heat) - `isSunny` is from current conditions, `check.feel` is from the current/start slot.
+  if (isSunny && (maxTempOverall >= 28 || check.feel >= 28)) { // Use maxTempOverall for the heat component
     missionScore -= 10;
-    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${check.feel}°C)\n`;
+    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${maxTempOverall}°C overall)\n`;
   }
 
   // 5. Gear Safety Penalty
