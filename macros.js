@@ -1068,24 +1068,24 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   let briefingLines = [];
 
-  // 1. PLAN & CREW Summary
-  let planLine = `<b>📋 PLAN:</b> ${intensityIcon} <b>${durLabel} ${act}</b>`;
-  let crewLine = `<b>👥 CREW:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+  // 1. MISSION PLAN & CREW
+  const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
+  let planSection = `<b>📋 MISSION PLAN</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
+    `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+  briefingLines.push(planSection);
 
-  briefingLines.push(`${planLine}<br>${crewLine}`);
-  // 2. WEATHER Section
-  let weatherLine = `<b>🌤️ WEATHER:</b> (${useLiveWeather ? "📡 Live Mode" : "🛠️ Manual Mode"})`;
+  // 2. CONDITIONS Section
+  let weatherSection = `<b>🌤️ CONDITIONS</b> (${useLiveWeather ? "📡 Live Forecast" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
     const currentCond = weatherObj.current.condition || "stable";
     const currentEmoji = getEmoji(currentCond, isNight);
-    // Determine visual alert for "Now" line specifically
     const nTemp = parseInt(weatherObj.current.temp);
     const nWind = parseInt(weatherObj.current.wind);
     const nRain = parseInt(weatherObj.current.rain);
     let nColor = "";
     let nWarn = "";
 
-    // Now color-codes based on intensity as well
     if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nTemp < 0) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = "⚠️ ";
@@ -1097,18 +1097,16 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     const nRainIcon = nRain > 40 ? "🌧️" : (nRain > 0 ? "🌦️" : "☀️");
     const nRainTxt = nRain > 0 ? `${nRain}% rain` : "no rain";
 
-    weatherLine += `<br>&nbsp;&nbsp;🕒 <span ${nStyle}><b>Now:</b> ${nWarn}${weatherObj.current.temp} 🌡️ ${currentCond} ${currentEmoji} | ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt}</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}<b>${weatherObj.current.temp}</b> (${currentCond} ${currentEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt}`;
     
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    weatherLine += `<br>&nbsp;&nbsp;📈 <b>Peak:</b> ${weatherObj.peak.temp} ${sunIcon} (at ${weatherObj.peakTime})`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 📈 <b>Peak:</b> <b>${weatherObj.peak.temp}</b> (at ${weatherObj.peakTime}) ${sunIcon}`;
 
     if (duration === 'overnight' && weatherObj.tomorrow) {
       const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
       const tomColdEmoji = getEmoji(tomColdCond, true);
-      const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
-      const tomPeakEmoji = getEmoji(tomPeakCond, false);
-
       const tmTemp = parseInt(weatherObj.tomorrow.cold.temp);
       const tmWind = parseInt(weatherObj.tomorrow.cold.wind);
       const tmRain = parseInt(weatherObj.tomorrow.cold.rain);
@@ -1122,7 +1120,8 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tmRainIcon = tmRain > 40 ? "🌧️" : (tmRain > 0 ? "🌦️" : "☀️");
       const tmRainTxt = tmRain > 0 ? `${tmRain}% rain` : "no rain";
 
-      // Tomorrow Max Alert Logic
+      const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
+      const tomPeakEmoji = getEmoji(tomPeakCond, false);
       const tMXTemp = parseInt(weatherObj.tomorrow.peak.temp);
       const tMXWind = parseInt(weatherObj.tomorrow.peak.wind);
       const tMXRain = parseInt(weatherObj.tomorrow.peak.rain);
@@ -1136,58 +1135,65 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tMXRainIcon = tMXRain > 40 ? "🌧️" : (tMXRain > 0 ? "🌦️" : "☀️");
       const tMXRainTxt = tMXRain > 0 ? `${tMXRain}% rain` : "no rain";
 
-      weatherLine += `<br>&nbsp;&nbsp;🌙 <span ${tmStyle}><b>Tomorrow Min:</b> ${tmWarn}${weatherObj.tomorrow.cold.temp} 🌡️ ${tomColdCond} ${tomColdEmoji} (early morning) | ${windIcon} ${weatherObj.tomorrow.cold.wind} | ${tmRainIcon} ${tmRainTxt}</span>`;
-      weatherLine += `<br>&nbsp;&nbsp;☀️ <span ${tMXStyle}><b>Tomorrow Max:</b> ${tMXWarn}${weatherObj.tomorrow.peak.temp} 🌡️ ${tomPeakCond} ${tomPeakEmoji} | ${windIcon} ${weatherObj.tomorrow.peak.wind} | ${tMXRainIcon} ${tMXRainTxt}</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}><b>Tomorrow Min:</b> ${tmWarn}<b>${weatherObj.tomorrow.cold.temp}</b> (${tomColdCond} ${tomColdEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.tomorrow.cold.wind} | ${tmRainIcon} ${tmRainTxt}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}><b>Tomorrow Max:</b> ${tMXWarn}<b>${weatherObj.tomorrow.peak.temp}</b> (${tomPeakCond} ${tomPeakEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.tomorrow.peak.wind} | ${tMXRainIcon} ${tMXRainTxt}`;
 
-      // Temperature shift warning (Significant delta >= 5°C)
       const t1Peak = parseInt(weatherObj.peak.temp);
       const t2Peak = parseInt(weatherObj.tomorrow.peak.temp);
       const diff = t2Peak - t1Peak;
       if (Math.abs(diff) >= 5) {
         const direction = diff > 0 ? "warmer" : "colder";
         const shiftIcon = diff > 0 ? "📈" : "📉";
-        weatherLine += `<br>&nbsp;&nbsp;⚠️ <b>Temp Shift:</b> Tomorrow is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
+        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Tomorrow is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
       }
 
-      // Wind shift warning (Significant delta >= 15 km/h)
       const w1Peak = parseInt(weatherObj.peak.wind);
       const w2Peak = parseInt(weatherObj.tomorrow.peak.wind);
       const wDiff = w2Peak - w1Peak;
       if (Math.abs(wDiff) >= 15) {
         const wDirection = wDiff > 0 ? "stronger" : "calmer";
         const wIcon = wDiff > 0 ? "🚩" : "🌬️🍃";
-        weatherLine += `<br>&nbsp;&nbsp;⚠️ <b>Wind Shift:</b> Tomorrow wind will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Tomorrow will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+      } else {
+        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
       }
+    } else {
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
     }
   } else {
-    weatherLine += `<br>&nbsp;&nbsp;🌡️ <b>Set:</b> ${tempDisplay} (${check.label})`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌡️ <b>Set:</b> ${tempDisplay} (${check.label})`;
   }
-  briefingLines.push(weatherLine);
 
-  // 3. VISIBILITY Section
+  // 3. VISIBILITY Section (Appended to Conditions Block)
   if (useLiveWeather && weatherObj && (isNight || isNearSunset || isLowVisibility)) {
     let visIcon = isNight ? "🌙" : (isNearSunset ? "🌇" : "🌫️");
     let visTitle = isNight ? "NIGHT MISSION" : (isNearSunset ? "SUNSET ALERT" : "VISIBILITY HAZARD");
     let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
     let visDetail = "";
-    
-    if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections and check battery burn rates. Depth perception is reduced.";
-    else if (isNearSunset) visDetail = `<b>Golden hour is active.</b> Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly; prep your headlamp 🔦 and layer up 🧥.`;
+
+    if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections.";
+    else if (isNearSunset) visDetail = `Golden hour is active. Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly.`;
     else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
 
-    briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b class="vis-alert-pulse" style="color: ${visColor}">${visTitle}</b><br>&nbsp;&nbsp;<span style="color: ${visColor}; opacity: 0.9;">${visDetail}</span>`);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${visColor}">${visIcon} ${visTitle}</b>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ <span style="color: ${visColor}; opacity: 0.9; font-style: italic;">${visDetail}</span>`;
   }
+  briefingLines.push(weatherSection);
 
-  // 4. GEAR Recommendation
-  let gearNote = `<b>🛡️ REQUIRED LOADOUT:</b><br>&nbsp;&nbsp;🚀 <b>${gearRange} setup</b>${sleepTxt}`;
+  // 4. GEAR & LOGISTICS
+  let gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}`;
   if (check.feel < 10) {
-    gearNote += `<br>`;
-    gearNote += ` ❄️ <b>Cold Alert:</b> Extra layers recommended.`;
+    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ ❄️ <b>Alert:</b> Extra layers recommended; core will cool fast during stops.`;
   } else if (qaColor !== 'inherit') {
-    gearNote += `<br>`;
-    gearNote += ` <span style="color:${qaColor}">${quickAdvice}</span>`;
+    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${qaColor}">${quickAdvice}</span>`;
+  } else {
+    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ 📦 <b>Status:</b> Standard loadout confirmed.`;
   }
-  briefingLines.push(gearNote);
+  briefingLines.push(gearSection);
 
   // Combined footer
   let footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
