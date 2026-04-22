@@ -1357,7 +1357,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   columns.push({ title: "MAX", icon: "📈", color: "var(--sun)", slot: dayData.peak, time: dayData.peakTime, isNight: false });
 
   let html = `<h4>
-    <span style="color:${info.color}">${info.icon} ${info.name} (${dayData.dateLabel})</span>
+    <span>${info.icon} ${info.name} (${dayData.dateLabel})</span>
     <span style="margin-left: auto; font-size: 11px; opacity: 0.6; font-weight: normal; display: flex; align-items: center; gap: 8px;">${sunInfo}</span>
   </h4><div style="display: flex; gap: 10px;">`;
   columns.forEach((col, i) => {
@@ -1366,10 +1366,17 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const border = (!isFutureStart && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
     
     const t = parseInt(col.slot.temp), f = parseInt(col.slot.feel), w = parseInt(col.slot.wind), r = parseInt(col.slot.rain), h = parseInt(col.slot.humidity);
-    const tColor = t <= 5 ? "#3498db" : (t <= 20 ? "#4ade80" : (t <= 30 ? "#f1c40f" : "#e74c3c"));
-    const wColor = w < 15 ? "#4ade80" : (w < 30 ? "#f1c40f" : "#e74c3c");
-    const rColor = r === 0 ? "#4ade80" : (r < 40 ? "#3498db" : "#e74c3c");
-    const hColor = (h >= 30 && h <= 65) ? "#4ade80" : "#f1c40f";
+    
+    // Temperature color logic: Context-aware
+    let tColor = "#ffffff";
+    if (col.title === "MIN") tColor = "#3498db";
+    else if (col.title === "MAX") tColor = "var(--sun)";
+    else if (t <= 5) tColor = "#3498db";
+    else if (t >= 30) tColor = "var(--sun)";
+
+    const wColor = w < 15 ? "#ffffff" : (w < 30 ? "#f1c40f" : "#e74c3c");
+    const rColor = r === 0 ? "#ffffff" : (r < 40 ? "#3498db" : "#e74c3c");
+    const hColor = (h >= 30 && h <= 65) ? "#ffffff" : "#f1c40f";
 
     const isHotMax = col.title === "MAX" && t >= 30;
     const isColdMin = col.title === "MIN" && t < 4;
@@ -1386,7 +1393,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px;">
-        <div style="font-size: 12px; color: ${col.color}; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
+        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
           <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${heatWarning}${coldWarning}${col.slot.thermalIcon || ''}${isNaN(t) ? '--' : t + '°C'}</b>
           <span style="font-size: 26px;">${getWeatherEmoji(col.slot.condition, col.isNight)}</span>
@@ -1404,7 +1411,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
-  const colors = ["#4ade80", "#f1c40f", "#3498db", "#95a5a6"]; // Green, Yellow, Blue, Gray
+  const colors = ["#ffffff", "#ffffff", "#ffffff", "#ffffff"]; 
   return {
     icon: icons[idx] || "🗓️",
     name: names[idx] || "FUTURE",
@@ -1421,10 +1428,10 @@ function applyWeatherStyles(id, type, value) {
   const el = document.getElementById(id);
   if (!el) return;
   let val = parseInt(value);
-  if (val <= 5) el.style.color = "#3498db"; // Cold Blue
-  else if (val <= 20) el.style.color = "#4ade80"; // Pleasant Green
-  else if (val <= 30) el.style.color = "#f1c40f"; // Warm Yellow
+  if (val <= 5) el.style.color = "#3498db"; 
+  else if (val >= 30) el.style.color = "#f1c40f"; 
   else el.style.color = "#e74c3c"; // Hot Red
+  if (val > 5 && val < 30) el.style.color = "#ffffff";
   el.innerText = isNaN(val) ? "--" : val + "°C";
 }
 
@@ -1452,15 +1459,15 @@ function applyStatColor(id, value, type) {
   let color = "#fff";
   
   if (type === 'wind') {
-    if (val < 15) color = "#4ade80"; // Calm Green
+    if (val < 15) color = "#ffffff"; 
     else if (val < 30) color = "#f1c40f"; // Breezy Yellow
     else color = "#e74c3c"; // Gale Red
   } else if (type === 'rain') {
-    if (val === 0) color = "#4ade80"; // Dry Green
+    if (val === 0) color = "#ffffff"; 
     else if (val < 40) color = "#3498db"; // Showers Blue
     else color = "#e74c3c"; // Heavy Red
   } else if (type === 'hum') {
-    if (val >= 30 && val <= 65) color = "#4ade80"; // Comfort Green
+    if (val >= 30 && val <= 65) color = "#ffffff"; 
     else color = "#f1c40f"; // Out-of-zone Yellow
   }
   el.style.color = color;
