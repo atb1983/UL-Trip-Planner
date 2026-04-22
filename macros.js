@@ -803,6 +803,12 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${uvVal})\n`;
   }
 
+  // 4b. Radiant Heat Struggle (Direct sun + Heat)
+  if (isSunny && (check.temp >= 28 || check.feel >= 28)) {
+    missionScore -= 10;
+    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${check.feel}°C)\n`;
+  }
+
   // 5. Gear Safety Penalty
   const isDarkMission = isNight || duration === 'overnight' || isNearSunset;
   if (isDarkMission && !hasHeadlamp) {
@@ -1160,13 +1166,14 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   if (useLiveWeather && weatherObj && (isNight || isNearSunset || isLowVisibility)) {
     let visIcon = isNight ? "🌙" : (isNearSunset ? "🌇" : "🌫️");
     let visTitle = isNight ? "NIGHT MISSION" : (isNearSunset ? "SUNSET ALERT" : "VISIBILITY HAZARD");
+    let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
     let visDetail = "";
     
     if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections and check battery burn rates. Depth perception is reduced.";
-    else if (isNearSunset) visDetail = `<span style="color: #f39c12;">🌇 <b>Golden hour is active.</b> Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly; prep your headlamp 🔦 and layer up 🧥.</span>`;
+    else if (isNearSunset) visDetail = `<b>Golden hour is active.</b> Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly; prep your headlamp 🔦 and layer up 🧥.`;
     else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
 
-    briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b>${visTitle}</b><br>&nbsp;&nbsp;${visDetail}`);
+    briefingLines.push(`<b>👁️ VISIBILITY:</b> ${visIcon} <b class="vis-alert-pulse" style="color: ${visColor}">${visTitle}</b><br>&nbsp;&nbsp;<span style="color: ${visColor}; opacity: 0.9;">${visDetail}</span>`);
   }
 
   // 4. GEAR Recommendation

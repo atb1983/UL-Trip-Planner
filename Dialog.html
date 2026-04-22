@@ -121,6 +121,17 @@
       color: #f1c40f;
     }
 
+    /* Visibility Alert Pulse */
+    @keyframes vis-pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .vis-alert-pulse {
+      display: inline-block;
+      animation: vis-pulse 2s infinite ease-in-out;
+    }
+
     /* Clickable Header Pills */
     .header-btn {
       display: inline-flex;
