@@ -1151,7 +1151,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     const nHum = startSlot.humidity;
 
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startIcon} <span ${nStyle}><b>${startLabel}:</b> ${nWarn}${tempIcon}<b>${startSlot.temp}</b>${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${nWind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${nWind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}%`;
     
     const peakTempInt = parseInt(mDay1.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
@@ -1192,9 +1192,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const day2Name = (startIdx === 0) ? "Tomorrow" : (startIdx === 1 ? "Day 2" : "Day 3");
 
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} 🌙 <span ${tmStyle}><b>${day2Name} Min:</b> ${tmWarn}<b>${mDay2.cold.temp}</b> (${tomColdCond} ${tomColdEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tmWind} | ${tmRainIcon} ${tmRainTxt}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tmWind} | ${tmRainIcon} ${tmRainTxt} | 💧 ${mDay2.cold.humidity}`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} ☀️ <span ${tMXStyle}><b>${day2Name} Max:</b> ${tMXWarn}<b>${mDay2.peak.temp}</b> (${tomPeakCond} ${tomPeakEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tMXWind} | ${tMXRainIcon} ${tMXRainTxt}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tMXWind} | ${tMXRainIcon} ${tMXRainTxt} | 💧 ${mDay2.peak.humidity}`;
 
       const t1Peak = parseInt(mDay1.peak.temp);
       const t2Peak = parseInt(mDay2.peak.temp);
@@ -1226,7 +1226,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     else if (mTemp >= 35) manualIcon = "🥵";
     else if (mTemp >= 30) manualIcon = "🔥";
     
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${check.label})`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${check.label}) | 💧 ${check.humidity}%`;
   }
 
   // 3. VISIBILITY Section (Appended to Conditions Block)
@@ -1635,4 +1635,17 @@ function getRainIcon(rain, condition) {
   if (r > 40) return "🌧️";
   if (r > 0) return "🌦️";
   return isCloudy ? "☁️" : "☀️";
+}
+
+/**
+ * Returns a thermal icon based on the "Feels Like" temperature.
+ */
+function getThermalIcon(feelTemp) {
+  const feel = parseInt(feelTemp);
+  if (isNaN(feel)) return "";
+  if (feel < 0) return "🧊 ";
+  if (feel < 10) return "❄️ ";
+  if (feel >= 35) return "🥵 ";
+  if (feel >= 30) return "🔥 ";
+  return "";
 }
