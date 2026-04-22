@@ -1102,7 +1102,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   // 1. MISSION PLAN & CREW
   const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
+  const missionStartDayInfo = getMissionDayLabel(startIdx);
   let planSection = `<b>📋 MISSION PLAN</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
     `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
     `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   briefingLines.push(planSection);
@@ -1635,6 +1637,20 @@ function getRainIcon(rain, condition) {
   if (r > 40) return "🌧️";
   if (r > 0) return "🌦️";
   return isCloudy ? "☁️" : "☀️";
+}
+
+/**
+ * Returns label, icon, and color for a given mission day index.
+ */
+function getMissionDayLabel(idx) {
+  const icons = ["🗓️", "⏭️", "📅", "📆"];
+  const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
+  const colors = ["#4ade80", "#f1c40f", "#3498db", "#95a5a6"]; // Green, Yellow, Blue, Gray
+  return {
+    icon: icons[idx] || "🗓️",
+    name: names[idx] || "FUTURE",
+    color: colors[idx] || "#95a5a6" // Default to gray if index out of bounds
+  };
 }
 
 /**

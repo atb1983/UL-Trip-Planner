@@ -865,7 +865,12 @@ window.addEventListener('load', function() {
           console.log("Parameters found, but no result. Showing setup view.");
           if (loader) loader.classList.add('hidden');
           if (setupView) setupView.classList.remove('hidden');
-          changeStep(1);
+          // If startDate was previously set, go to step 3, otherwise step 1
+          if (state.params && state.params.startDate !== undefined) {
+            changeStep(3);
+          } else {
+            changeStep(1);
+          }
         }
       }
       // Attach Dropdown Listeners (always attach after elements are present)
