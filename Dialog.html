@@ -1400,10 +1400,21 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const isColdMin = col.title === "MIN" && t < 4;
     const isFreezingMin = col.title === "MIN" && t < 0;
 
-    const warnStyle = 'font-size: 0.75em; vertical-align: middle; margin-left: 3px;';
-    const heatWarning = isHotMax ? `<span style="${warnStyle}">${(t >= 35 ? "🔴" : "🟡")}⚠️</span>` : "";
-    const coldWarning = isColdMin ? `<span style="${warnStyle}">⚠️</span>` : "";
-    const genericWarning = (isRedSeverity && !heatWarning && !coldWarning) ? `<span style="${warnStyle}">⚠️</span>` : "";
+    // Determine tooltip reasons based on triggered thresholds
+    let reasons = [];
+    if (t >= 35) reasons.push("Extreme Heat");
+    else if (t >= 30) reasons.push("Heat Warning");
+    if (t < 0) reasons.push("Freezing");
+    else if (t < 4) reasons.push("Cold Warning");
+    if (w >= 30) reasons.push("High Winds");
+    if (r >= 40) reasons.push("Heavy Rain");
+    if (f < -2) reasons.push("Extreme Wind Chill");
+    const warnTip = reasons.join(" | ");
+
+    const warnStyle = 'font-size: 0.75em; vertical-align: middle; margin-left: 3px; cursor: help;';
+    const heatWarning = isHotMax ? `<span style="${warnStyle}" title="${warnTip}">${(t >= 35 ? "🔴" : "🟡")}⚠️</span>` : "";
+    const coldWarning = isColdMin ? `<span style="${warnStyle}" title="${warnTip}">⚠️</span>` : "";
+    const genericWarning = (isRedSeverity && !heatWarning && !coldWarning) ? `<span style="${warnStyle}" title="${warnTip}">⚠️</span>` : "";
 
     const isWarning = isHotMax || isColdMin || isRedSeverity;
     const tWeight = isWarning ? "900" : "bold";
