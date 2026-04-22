@@ -688,12 +688,7 @@ body {
           <span id="weather-snapshot-temp">--°C</span>
         </div>
       </summary>
-      <div class="details-content">
-        <div class="daylight-bar">
-          <div class="daylight-item"><span>☀️ DAYLIGHT</span><b id="weather-summary-daylight">--h --m</b></div>
-          <div class="daylight-item"><span>🌇 SUNSET</span><b id="sun-set">--:--</b></div>
-          <div id="tomorrow-sunrise-item" class="daylight-item" style="border-left: 1px solid #444; padding-left: 15px;"><span>🌅 SUNRISE (Tomorrow)</span><b id="sun-rise">--:--</b></div>
-        </div>
+      <div class="details-content" style="padding-top: 5px;">
         <div id="daylight-progress-wrapper" class="hidden" style="margin-bottom: 20px; padding: 0 4px;">
           <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;">
             <span>Daylight Remaining</span>
@@ -1181,16 +1176,12 @@ function draw(r) {
     setUI('weather-snapshot-icon', 'innerText', getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 ? isNightNow : false)));
     applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp, snapshotSlot.thermalIcon);
 
-    setUI('sun-set', 'innerText', w.sunset);
-    setUI('sun-rise', 'innerText', w.sunrise);
-    setUI('weather-summary-daylight', 'innerText', w.daylight);
-
     // Dynamically render Day 1 Card
-    renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow);
+    renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow, w);
 
     // Dynamically render Day 2 Card if Overnight
     if (isOvernight && mDay2) {
-      renderWeatherCard('card-cold', startIdx + 1, mDay2, null, false);
+      renderWeatherCard('card-cold', startIdx + 1, mDay2, null, false, w);
     }
   }
   
@@ -1283,7 +1274,11 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
     target.innerHTML = '⚠️ Enter weight in Step 4.';
     return;
   }
-  const temp = (typeof targetTemp === "number") ? targetTemp : 15;
+  const temp = (typeof targetTemp === "number" && !isNaN(targetTemp)) ? targetTemp : NaN;
+  if (isNaN(temp)) {
+    target.innerHTML = '<div style="opacity:0.6; font-size:14px;">(Awaiting final mission data)</div>';
+    return;
+  }
   const actLower = activity.toLowerCase();
 
   // Intensity-based multipliers (per kg per hour)
@@ -1344,23 +1339,29 @@ function getWeatherEmoji(condition, isNight = false) {
   return isNight ? '🌙' : '🌡️';
 }
 
-function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow) {
+function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow, fullWeather) {
   const container = document.getElementById(containerId);
   if (!container || !dayData) return;
   const info = getMissionDayLabel(dayIdx);
-  const isFirst = (containerId === 'card-today-split');
   const columns = [];
 
-  if (isFirst) {
-    const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
-    columns.push({ title: dayIdx === 0 ? "NOW" : "START", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#4ade80", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
-  }
+  // Daylight info for header integration
+  let sunInfo = "";
+  if (dayIdx === 0) sunInfo = `🌇 ${fullWeather.sunset}`;
+  else sunInfo = `🌅 ${fullWeather.sunrise} | 🌇 ${fullWeather.sunset}`;
+
+  const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
+  columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#4ade80", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
+
   columns.push({ title: "MIN", icon: "📉", color: "#3498db", slot: dayData.cold, time: dayData.coldTime, isNight: true });
   columns.push({ title: "MAX", icon: "📈", color: "var(--sun)", slot: dayData.peak, time: dayData.peakTime, isNight: false });
 
-  let html = `<h4><span style="color:${info.color}">${info.icon} ${info.name} (${dayData.dateLabel})</span></h4><div style="display: flex; gap: 10px;">`;
+  let html = `<h4>
+    <span style="color:${info.color}">${info.icon} ${info.name} (${dayData.dateLabel})</span>
+    <span style="margin-left: auto; font-size: 11px; opacity: 0.6; font-weight: normal; display: flex; align-items: center; gap: 8px;">${sunInfo}</span>
+  </h4><div style="display: flex; gap: 10px;">`;
   columns.forEach((col, i) => {
-    const isFutureStart = isFirst && i === 0 && dayIdx > 0;
+    const isFutureStart = i === 0 && dayIdx > 0;
     const highlightClass = isFutureStart ? 'future-start-highlight' : '';
     const border = (!isFutureStart && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
     
@@ -1370,11 +1371,24 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const rColor = r === 0 ? "#4ade80" : (r < 40 ? "#3498db" : "#e74c3c");
     const hColor = (h >= 30 && h <= 65) ? "#4ade80" : "#f1c40f";
 
+    const isHotMax = col.title === "MAX" && t >= 30;
+    const isColdMin = col.title === "MIN" && t < 4;
+    const isFreezingMin = col.title === "MIN" && t < 0;
+
+    const heatWarning = isHotMax ? (t >= 35 ? "🔴" : "🟡") + "⚠️ " : "";
+    const coldWarning = isColdMin ? "❄️⚠️ " : "";
+
+    const isWarning = isHotMax || isColdMin;
+    const tWeight = isWarning ? "900" : "bold";
+    const tSize = isWarning ? "27px" : "24px";
+
+    const shakeClass = isFreezingMin ? 'freeze-shake' : '';
+
     html += `
-      <div class="${highlightClass}" style="flex: 1; ${border} padding: 4px 8px;">
+      <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px;">
         <div style="font-size: 12px; color: ${col.color}; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
-          <b style="font-size: 24px; color: ${tColor};">${col.slot.thermalIcon || ''}${isNaN(t) ? '--' : t + '°C'}</b>
+          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${heatWarning}${coldWarning}${col.slot.thermalIcon || ''}${isNaN(t) ? '--' : t + '°C'}</b>
           <span style="font-size: 26px;">${getWeatherEmoji(col.slot.condition, col.isNight)}</span>
         </div>
         <div class="feel-val" style="margin-bottom:4px; ${Math.abs(t - f) > 1 ? '' : 'display:none;'}">🌡️ Feels ${col.slot.feel}</div>
