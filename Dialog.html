@@ -1384,6 +1384,17 @@ function getWeatherEmoji(condition, isNight = false) {
   return isNight ? '🌙' : '🌡️';
 }
 
+function getMissionDayLabel(idx) {
+  const icons = ["🗓️", "⏭️", "📅", "📆"];
+  const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
+  const colors = ["#4ade80", "#f1c40f", "#3498db", "#95a5a6"]; // Green, Yellow, Blue, Gray
+  return {
+    icon: icons[idx] || "🗓️",
+    name: names[idx] || "FUTURE",
+    color: colors[idx] || "#95a5a6" // Default to gray if index out of bounds
+  };
+}
+
 function copyGearList() {
   const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
   navigator.clipboard.writeText(items).then(() => alert("Copied!"));

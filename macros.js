@@ -727,9 +727,9 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       check.uvi = 0;
     check.source = "Manual mode";
     // Sync manual label with duration for better briefing clarity
-    if (duration === 'quick') check.label = "Current";
-    else if (duration === 'day') check.label = "Peak";
-    else check.label = "Minimum";
+    if (duration === 'quick') check.label = "Current Temp";
+    else if (duration === 'day') check.label = "Peak Temp";
+    else check.label = "Minimum Temperature";
   }
 
   const isHighIntensity = (act.includes("running") || act.includes("cycling"));
@@ -1219,7 +1219,14 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
     }
   } else {
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌡️ <b>Set:</b> ${tempDisplay} (${check.label})`;
+    let manualIcon = "🌡️";
+    const mTemp = parseInt(targetTemp);
+    if (mTemp < 0) manualIcon = "🧊";
+    else if (mTemp < 10) manualIcon = "❄️";
+    else if (mTemp >= 35) manualIcon = "🥵";
+    else if (mTemp >= 30) manualIcon = "🔥";
+    
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${check.label})`;
   }
 
   // 3. VISIBILITY Section (Appended to Conditions Block)
