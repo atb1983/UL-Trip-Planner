@@ -104,6 +104,14 @@ function getLocationLabel(cityInput) {
   return "Manual Location";
 }
 
+/**
+ * Helper to wrap advice in a UI-friendly card with an optional header.
+ */
+function wrapAdv(text, type = 'info', title = '') {
+  const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
+  return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
+}
+
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
       .addItem('🔍 Calculate my gear', 'showGearDialog')
@@ -1101,12 +1109,22 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       nWarn = "⚠️ ";
       if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
     }
+
+    let tempIcon = "";
+    if (nWarn) {
+      if (nFeel < 0) tempIcon = "🧊 ";
+      else if (nFeel < 10) tempIcon = "❄️ ";
+      else if (nFeel >= 35) tempIcon = "🥵 ";
+      else if (nFeel >= 30) tempIcon = "🔥 ";
+    }
+
     const nStyle = nColor ? `style="${nColor}"` : "";
     const nRainIcon = getRainIcon(nRain, currentCond);
-    const nRainTxt = nRain > 0 ? `${nRain}% rain` : "no rain";
+    const nRainTxt = `${nRain}% rain`;
+    const nHum = weatherObj.current.humidity;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}<b>${weatherObj.current.temp}</b>${nWarnReason} (${currentCond} ${currentEmoji})</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}${tempIcon}<b>${weatherObj.current.temp}</b>${nWarnReason} (${currentCond} ${currentEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}`;
     
     const peakTempInt = parseInt(weatherObj.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
@@ -1219,6 +1237,142 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     briefing: wrapAdv(missionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
     advice: `<div class="advice-container">${adv.join("")}</div>`
   };
+}
+
+/**
+ * Generates all weather-related hazard advice based on current mission parameters.
+ */
+function getHazardAdvice(p) {
+  let adv = [];
+  const { check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore, conditionLower, isStaticDog, useLiveWeather, act, isLowVisibility, humidity, isDropping } = p;
+  const dogColdLimit = 11;
+  const windSpeed = check.wind;
+  const isCold = check.feel < 12;
+
+  // 1. Temperature / Dog Care
+  if (check.temp <= 11 && check.temp >= 7) {
+    adv.push(wrapAdv(`It's ${check.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING'));
+    if (isStaticDog && check.temp <= dogColdLimit) {
+      adv.push(wrapAdv(`${dogColdLimit}°C is the thermal limit for your dog's coat type. Ensure she has a wind-blocker/blanket.`, "dog", "🐾 DOG CARE"));
+    }
+  }
+
+  // 2. Solar & UV
+  const currentUvi = check.uvi || 0;
+  if (currentUvi >= 3) {
+    const risk = currentUvi >= 11 ? "EXTREME" : (currentUvi >= 8 ? "VERY HIGH" : (currentUvi >= 6 ? "HIGH" : "MODERATE"));
+    const spf = currentUvi >= 11 ? "50+" : (currentUvi >= 8 ? "50" : (currentUvi >= 6 ? "30-50" : "30"));
+    adv.push(wrapAdv(`Actual UV Index is ${currentUvi} (${risk}). Sun protection essential: Apply SPF ${spf}.`, "warning", "☀️ UV RADIATION ALERT"));
+  } else if (check.temp > 25) {
+    adv.push(wrapAdv("High UV radiation likely. Apply SPF 30+ and wear a wide-brimmed hat or sun hoodie.", "warning", "☀️ UV INDEX ALERT"));
+  }
+
+  // 3. Hydration & Heat Stress
+  if (currentUvi >= 6 && check.temp >= 25) {
+    adv.push(wrapAdv("High UV and warm temperatures increase fluid loss. Prioritize consistent hydration and consider electrolyte supplements.", "nutrition", "💧 HYDRATION ALERT"));
+  }
+  if (weatherObj && weatherObj.peak) {
+    const peakTemp = parseInt(weatherObj.peak.temp);
+    const peakUvi = weatherObj.peak.uvi || 0;
+    if (peakTemp >= 28 && peakUvi >= 7) {
+      adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUvi}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
+    }
+  }
+  if (check.temp >= 30 && check.humidity >= 70) {
+    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade.", "warning", "🌡️ HEAT STROKE RISK"));
+  }
+  if (check.temp > 32 && check.humidity > 60) {
+    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade immediately.", "warning", "🌡️ HEAT STROKE RISK"));
+  }
+
+  // 4. Stale Data Warning
+  if (useLiveWeather && weatherObj && weatherObj.lastUpdatedRaw) {
+    const dataAgeMins = (Date.now() - weatherObj.lastUpdatedRaw) / (1000 * 60);
+    if (dataAgeMins > 120) {
+      const ageHrs = (dataAgeMins / 60).toFixed(1);
+      adv.push(wrapAdv(`Forecast data is ${ageHrs}h old. Weather in dynamic environments can shift rapidly; refresh for maximum precision.`, "warning", "🔄 STALE DATA ALERT"));
+    }
+  }
+
+  // 5. Extreme Heat & Dog Safety
+  if (check.temp > 30) {
+    if (check.temp > 35) {
+      adv.push(wrapAdv("Avoid activity between 14:00 and 18:00 to prevent thermal stress.", "warning", "🔥 EXTREME HEAT"));
+      adv.push(wrapAdv("High salt loss in dry heat. Water alone is insufficient.", "nutrition", "🧂 ELECTROLYTES"));
+    }
+    if (dogComing) {        
+      adv.push(wrapAdv("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY"));
+      if (check.temp > 33) adv.push(wrapAdv("Wet her fur to assist evaporative cooling.", "dog", "🌡️ DOG COOLING"));
+    }
+    adv.push(wrapAdv("Difficulty is 'Heat Challenged'. Use ultra-breathable, light-colored fabrics (sun hoodies) and consider a wet neck-gaiter to lower core temperature via evaporation.", "clothing", "👕 HEAT MANAGEMENT"));
+  }
+
+  // 6. Cold Stress
+  if (check.feel < 7) {
+    adv.push(wrapAdv(`RealFeel is ${check.feel}°C. Your body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT'));
+    if (dogComing) {
+      let dogColdNote = isStaticDog ? 
+        `At ${check.feel}°C, a static small breed dog is at high risk. Use a **thermal coat + insulated base**.` :
+        `Even while active, your dog needs protection below ${dogColdLimit}°C. Keep dry to prevent hypothermia.`;
+      adv.push(wrapAdv(dogColdNote, "dog", "🐾 DOG THERMAL CARE"));
+    }
+  }
+
+  // 7. Wind & Aerodynamics
+  if (windSpeed > 10) {
+    if (isCold) adv.push(wrapAdv(`${windSpeed} km/h winds. High-collar shell recommended.`, "weather", "💨 WIND CHILL"));
+    if (dogComing) {
+      if (isStaticDog) adv.push(wrapAdv("Close trailer mesh to stop the 'wind-tunnel' effect.", "dog", "🐾 DOG WIND-BLOCK"));
+      else if (isCold) adv.push(wrapAdv("Small dogs need a wind-proof layer today.", "dog", "🐾 DOG COAT"));
+    }
+    if (act.includes("cycling") && windSpeed > 20) adv.push(wrapAdv("Heavy headwind detected. Adjust energy intake +15%.", "nutrition", "🚲 DRAG ALERT"));
+  }
+  if (windSpeed > 40) adv.push(wrapAdv("Winds >40 km/h. High risk for trailers. Consider postponing.", "warning", "⚠️ GALE WARNING"));
+  if (check.wind > 30) adv.push(wrapAdv("Crosswinds in open plains can be dangerous for loaded bikes.", "warning", "🚩 HIGH WINDS"));
+
+  // 8. Clothing & Accessories
+  if (isSunny) adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
+  if (conditionLower.includes("clear")) adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
+  if (!conditionLower.includes("rain") && (conditionLower.includes("cloud") || conditionLower.includes("overcast"))) {
+    adv.push(wrapAdv("Overcast skies can feel deceptively cool due to the lack of direct sun. A light windshell or gilet is recommended for breaks even if no rain is expected.", "clothing", "☁️ OVERCAST TIP"));
+  }
+  if (check.feel < 10) {
+    if (check.feel < 4) {
+      adv.push(wrapAdv("Fleece-lined neck seal is critical.", "clothing", "🧣 THERMAL BUFF"));
+      adv.push(wrapAdv("15% heat retention boost.", "clothing", "🧶 BEANIE"));
+    } else {
+      adv.push(wrapAdv("Blocks the chill without overheating.", "clothing", "🧣 LIGHT BUFF"));
+    }
+  }
+
+  // 9. Rain & Visibility
+  if (check.label.toLowerCase().includes("rain")) adv.push(wrapAdv("Wet fur loses 90% insulation. Dry 🐾 immediately after.", "dog", "🌧️ WET DOG"));
+  if (check.rain > 40) adv.push(wrapAdv(`${check.rain}% chance. Flash storms possible.`, "weather", "🌧️ RAIN ALERT"));
+  if (missionScore < 40 && (check.feel < 10 || check.rain > 30)) adv.push(wrapAdv("Critical risk of hypothermia due to low safety margin in cold/wet conditions. Prioritize staying dry and keeping your core warm.", "warning", "🌡️ HYPOTHERMIA RISK"));
+  if (isLowVisibility) adv.push(wrapAdv("Low visibility detected. Use a headlamp even during the day and wear high-visibility gear.", "warning", "🌫️ VISIBILITY ALERT"));
+
+  // 10. Night Operations
+  if (duration === 'quick' && isNight) {
+    if (check.feel < 5) adv.push(wrapAdv("Night mission in cold weather. Batteries drain faster. Carry spares and keep electronics close to your body.", "warning", "🔋 BATTERY MANAGEMENT"));
+    adv.push(wrapAdv("Mission starting after dark. Technical navigation is significantly more difficult; verify your GPS tracks and prioritize high-lumen output.", "warning", "🔦 NIGHT NAVIGATION"));
+  }
+
+  // 11. Logistics & Gear
+  if (humidity > 85 && (isDropping || check.temp < 15)) adv.push(wrapAdv("High humidity + dropping temperatures detected. Significant tent condensation likely. Keep down gear away from walls.", "weather", "💧 CONDENSATION WARNING"));
+  if (check.temp < 5) adv.push(wrapAdv("Cold temperatures significantly reduce Li-ion capacity. Sleep with your powerbank and phone inside your sleeping bag.", "nutrition", "🔋 BATTERY DRAIN"));
+  if (check.temp > 32) adv.push(wrapAdv("High heat increases battery internal resistance. Avoid charging devices in direct sunlight or enclosed bike bags.", "warning", "🔋 THERMAL STRESS"));
+  if (act.includes("cycling")) {
+    const nutritionTxt = check.temp > 30 ? "Prioritize liquid carbs over solids." : "Aim for 30-60g carbs/hr.";
+    adv.push(wrapAdv(nutritionTxt, "nutrition", "🚲 FUELING STRATEGY"));
+  }
+  
+  const now = new Date();
+  if (now.getMonth() >= 3 && now.getMonth() <= 8) adv.push(wrapAdv("It's bug season. Pack your head net for stops near water.", "info", "🦟 MOSQUITO NET"));
+  
+  if (check.feel > 15) adv.push(wrapAdv("Light 25-30L is sufficient for these temps.", "clothing", "🎒 PACK SELECTION"));
+  else adv.push(wrapAdv("Large 40L needed for extra insulation/layers.", "clothing", "🎒 PACK SELECTION"));
+
+  return adv;
 }
 
 /**
