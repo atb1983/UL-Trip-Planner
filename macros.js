@@ -537,38 +537,37 @@ function getWeather(cityInput, forceRefresh = false) {
 
     const list = forecastJson.list || [];
     if (list.length === 0) throw new Error("Weather forecast list is empty.");
-    const d1_raw = list[0].dt_txt ? list[0].dt_txt.split(" ")[0] : new Date().toISOString().split('T')[0];
-    const d2_raw = (list.find(item => !item.dt_txt.includes(d1_raw)) || list[0]).dt_txt.split(" ")[0]; 
 
-    // Calculate Peak (Search next 24 hours to find the true daily high)
-    let maxT = currentJson.main.temp;
-    let peakBlock = null; // null means "Now" is the peak
-    
-    // Scan the next 8 blocks (24 hours) for the absolute maximum temperature
-    const scanRange = list.slice(0, 8);
-    scanRange.forEach(block => {
-      if (block.main && block.main.temp > maxT) {
-        maxT = block.main.temp;
-        peakBlock = block;
-      }
+    const tzOffset = forecastJson.city.timezone || 0;
+    const getLocalDate = (dt) => {
+      const d = new Date((dt + tzOffset) * 1000);
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    };
+    const getTime = (dt) => {
+      const d = new Date((dt + tzOffset) * 1000);
+      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
+    };
+
+    const d1_raw = getLocalDate(currentJson.dt);
+    const d2_raw = getLocalDate(currentJson.dt + 86400);
+
+    const todayBlocks = list.filter(item => getLocalDate(item.dt) === d1_raw);
+    const tomorrowBlocks = list.filter(item => getLocalDate(item.dt) === d2_raw);
+
+    // Calculate Peak/Min for Today
+    let peakBlock = null, coldB1 = null;
+    let maxT = currentJson.main.temp, minT1 = currentJson.main.temp;
+    todayBlocks.forEach(b => {
+      if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; }
+      if (b.main.temp < minT1) { minT1 = b.main.temp; coldB1 = b; }
     });
 
-    // Calculate Tomorrow's Stats for narrative briefing
-    const tomorrowBlocks = list.filter(item => item.dt_txt.includes(d2_raw));
-    const todayBlocks = list.filter(item => item.dt_txt.includes(d1_raw));
-
+    // Calculate Tomorrow's Stats
     let maxT2 = -99, minT2 = 99;
     let peakB2 = tomorrowBlocks[0] || list[0], coldB2 = tomorrowBlocks[0] || list[0];
     tomorrowBlocks.forEach(b => {
       if (b.main.temp_max > maxT2) { maxT2 = b.main.temp_max; peakB2 = b; }
       if (b.main.temp_min < minT2) { minT2 = b.main.temp_min; coldB2 = b; }
-    });
-
-    // Find Today's Min (within remaining forecast blocks for today)
-    let minT1 = 99;
-    let coldB1 = todayBlocks[0] || list[0];
-    todayBlocks.forEach(b => {
-      if (b.main.temp_min < minT1) { minT1 = b.main.temp_min; coldB1 = b; }
     });
 
     function formatSlot(match, isRealTime = false) {
@@ -584,8 +583,6 @@ function getWeather(cityInput, forceRefresh = false) {
         condition: match.weather[0] ? match.weather[0].main : ""
       };
     }
-
-    const getTime = (block) => block.dt_txt.split(" ")[1].substring(0, 5);
     const coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
 
     // Daylight logic needs to handle both forecast and current JSON structures
@@ -611,16 +608,16 @@ function getWeather(cityInput, forceRefresh = false) {
 
       current: formatSlot(currentJson, true),
       peak: peakBlock ? formatSlot(peakBlock, false) : formatSlot(currentJson, true),
-      peakTime: peakBlock ? getTime(peakBlock) : "Now",
+      peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
       cold: formatSlot(coldBlock, false),
-      coldTime: getTime(coldBlock),
+      coldTime: getTime(coldBlock.dt),
       todayMin: formatSlot(coldB1),
-      todayMinTime: getTime(coldB1),
+      todayMinTime: coldB1 ? getTime(coldB1.dt) : "Now",
       tomorrow: tomorrowBlocks.length > 0 ? {
         peak: formatSlot(peakB2),
-        peakTime: getTime(peakB2),
+        peakTime: getTime(peakB2.dt),
         cold: formatSlot(coldB2),
-        coldTime: getTime(coldB2)
+        coldTime: getTime(coldB2.dt)
       } : null
     };
 
