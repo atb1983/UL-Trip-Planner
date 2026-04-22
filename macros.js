@@ -1753,7 +1753,7 @@ function getRainIcon(rain, condition) {
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
-  const colors = ["#ffffff", "#ffffff", "#ffffff", "#ffffff"]; // Normalized to white
+  const colors = ["#aaa", "#aaa", "#aaa", "#aaa"]; 
   return {
     icon: icons[idx] || "🗓️",
     name: names[idx] || "FUTURE",
