@@ -819,6 +819,8 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
   const scoreColor = missionScore > 80 ? "#2ecc71" : (missionScore > 50 ? "#f1c40f" : "#e74c3c");
   scoreExplanation += `\nFinal Score: ${missionScore}/100`;
+  const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
+  const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
 
   const intensityIcon = act.includes("running") ? "🏃" : (act.includes("cycling") ? "🚴" : "🥾");
   const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
@@ -1193,7 +1195,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
 
   const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
 
-  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
+  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
   // Add the Tip at the end of the advice container
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
@@ -1203,6 +1205,104 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     briefing: wrapAdv(missionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
     advice: `<div class="advice-container">${adv.join("")}</div>`
   };
+}
+
+/**
+ * Calculates the Mission Score (out of 100) based on weather, intensity, and gear.
+ */
+function calculateMissionScore(params) {
+  const {
+    isHighIntensity, useLiveWeather, weatherObj, duration,
+    statusEmoji, check, uvVal, isSunny, isNight, isNearSunset, hasHeadlamp
+  } = params;
+
+  let missionScore = 100;
+  let scoreExplanation = "Mission Score Calculation:\n• Base: 100\n";
+
+  // 1. Intensity Impact
+  if (isHighIntensity) {
+    missionScore -= 10;
+    scoreExplanation += "• -10: High intensity activity\n";
+  }
+
+  // 2. Environmental Conditions
+  let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
+  if (useLiveWeather && weatherObj) {
+    const slots = [weatherObj.current, weatherObj.peak, weatherObj.todayMin];
+    if (duration === 'overnight' && weatherObj.tomorrow) {
+      slots.push(weatherObj.tomorrow.cold, weatherObj.tomorrow.peak);
+    }
+
+    slots.forEach(slot => {
+      if (!slot) return;
+      const t = parseInt(slot.temp);
+      const w = parseInt(slot.wind);
+      const r = parseInt(slot.rain);
+      // Red if: wind >= 30, rain > 70, freezing, or extreme heat (>= 35)
+      if (w >= 30 || r > 70 || t >= 35 || t < 0) maxWeatherSeverity = 2;
+      // Yellow if: wind >= 15, rain > 40, chilly (<10), UV >= 8, or heat vs intensity
+      else if (maxWeatherSeverity < 1 && 
+              (w >= 15 || r > 40 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
+    });
+  } else if (!useLiveWeather && statusEmoji !== "🟢") {
+    maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
+  }
+
+  if (maxWeatherSeverity === 2) {
+    missionScore -= 35;
+    scoreExplanation += "• -35: Extreme alert found in forecast timeline\n";
+  } else if (maxWeatherSeverity === 1) {
+    missionScore -= 15;
+    scoreExplanation += "• -15: Warning conditions found in forecast timeline\n";
+  }
+
+  // 4. Specific Multipliers
+  if (check.rain > 30) {
+    const rainPenalty = Math.round(check.rain / 4);
+    missionScore -= rainPenalty;
+    scoreExplanation += `• -${rainPenalty}: Rain hazard (${check.rain}%)\n`;
+  }
+  if (check.wind >= 25) {
+    const windPenalty = Math.round(check.wind - 25);
+    missionScore -= windPenalty;
+    scoreExplanation += `• -${windPenalty}: Wind resistance (${check.wind} km/h)\n`;
+  }
+
+  // Granular Heat/Cold penalties
+  if (check.temp >= 40 || check.temp < -5) {
+    missionScore -= 30;
+    scoreExplanation += "• -30: Critical thermal danger\n";
+  } else if (check.temp >= 35 || check.temp < 0) {
+    missionScore -= 20;
+    scoreExplanation += "• -20: Severe temperature stress\n";
+  } else if (check.temp >= 30 || (isHighIntensity && check.temp >= 25) || check.temp < 5) {
+    missionScore -= 5;
+    scoreExplanation += "• -5: Marginal temperature comfort\n";
+  }
+  if (uvVal >= 8) {
+    const uvPenalty = uvVal >= 11 ? 20 : 10;
+    missionScore -= uvPenalty;
+    scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${uvVal})\n`;
+  }
+
+  // 4b. Radiant Heat Struggle (Direct sun + Heat)
+  if (isSunny && (check.temp >= 28 || check.feel >= 28)) {
+    missionScore -= 10;
+    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${check.feel}°C)\n`;
+  }
+
+  // 5. Gear Safety Penalty
+  const isDarkMission = isNight || duration === 'overnight' || isNearSunset;
+  if (isDarkMission && !hasHeadlamp) {
+    missionScore -= 20;
+    scoreExplanation += "• -20: No headlamp for mission ending after sunset\n";
+  }
+
+  missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
+  const scoreColor = missionScore > 80 ? "#2ecc71" : (missionScore > 50 ? "#f1c40f" : "#e74c3c");
+  scoreExplanation += `\nFinal Score: ${missionScore}/100`;
+
+  return { missionScore, scoreExplanation, scoreColor };
 }
 
 function getRandomULTip() {
