@@ -860,7 +860,11 @@ window.addEventListener('load', function() {
         // If a result exists, skip the wizard and show the results
         if (state.result) {
           const ageMs = Date.now() - (state.result.timestamp || 0);
-          if (ageMs > 60000) {
+          // Force recalculation if result is stale OR if it's an old result missing startDate
+          if (ageMs > 60000 || state.result.startDate === undefined) {
+            if (state.result.startDate === undefined) {
+              console.log("Stored result is missing startDate. Forcing recalculation.");
+            }
             console.log("Stored result is stale (>1 min). Renewing completely...");
             process(true);
           } else {
@@ -1103,6 +1107,7 @@ function process(forceRefresh = false) {
 
   localStorage.setItem('pref_activity', activity);
   localStorage.setItem('pref_location', location);
+  localStorage.setItem('pref_startDate', startDate); // Persist startDate
 
   console.log("Calling getGearData with:", { activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh });
   google.script.run
@@ -1127,6 +1132,12 @@ function draw(r) {
   try {
   const isManual = r && typeof r.useLiveWeather === 'boolean' ? !r.useLiveWeather : (document.getElementById('logic-in')?.value === "manual");
   const hasWeather = !!(r && r.weather);
+
+  if (!isManual && !hasWeather) {
+    alert("Weather API connection failed or returned no data. Check your location name or try again later.");
+    backToWizard();
+    return;
+  }
 
   if (!r || r.error || (!isManual && !hasWeather)) {
     alert("Activity Failed: " + (r.error ? `Server Error: ${r.error}` : "Weather data missing or API key invalid."));
@@ -1164,95 +1175,22 @@ function draw(r) {
     const mDay2 = w.days[startIdx + 1];
     setUI('weather-header-dates', 'innerText', isOvernight && mDay2 ? `${mDay1.dateLabel} - ${mDay2.dateLabel}` : "");
     setUI('weather-last-updated', 'innerText', w.lastUpdated ? `Updated: ${w.lastUpdated}` : "");
-    
-    // Color coding for data freshness
-    const lastUpdateEl = document.getElementById('weather-last-updated');
-    if (lastUpdateEl && w.lastUpdatedRaw) {
-      const ageMins = (Date.now() - w.lastUpdatedRaw) / 1000 / 60;
-      const isOld = ageMins > 30;
-      lastUpdateEl.style.color = isOld ? "#ff7675" : "";
-      lastUpdateEl.style.opacity = isOld ? "1" : "0.35";
-      lastUpdateEl.style.fontWeight = isOld ? "bold" : "normal";
-    }
-
-    const day1Info = getMissionDayLabel(startIdx);
-    setUI('d1-label-main', 'innerHTML', `${day1Info.icon} <span style="color:${day1Info.color}">${day1Info.name}</span> (${mDay1.dateLabel})`); 
 
     const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
-    const snapshotEmoji = getWeatherEmoji(snapshotSlot.condition || "", (startIdx === 0 ? isNightNow : false));
-    
-    setUI('weather-snapshot-temp', 'innerText', snapshotSlot.temp);
-    applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
-    setUI('weather-snapshot-icon', 'innerText', snapshotEmoji);
+    setUI('weather-snapshot-icon', 'innerText', getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 ? isNightNow : false)));
+    applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp, snapshotSlot.thermalIcon);
+
     setUI('sun-set', 'innerText', w.sunset);
     setUI('sun-rise', 'innerText', w.sunrise);
     setUI('weather-summary-daylight', 'innerText', w.daylight);
 
-    // Card 1: Start (Now or Future Start)
-    const startSlot = (startIdx === 0) ? w.current : mDay1.start;
-    setUI('w-now-label', 'innerHTML', `${startIdx === 0 ? '🕒' : day1Info.icon} <b>${day1Info.name}</b>`);
-    setUI('w-now-icon', 'innerText', getWeatherEmoji(startSlot.condition, (startIdx === 0 ? isNightNow : false))); // Icon for condition
-    setUI('w-now-feel', 'innerText', `Feels ${startSlot.feel || '--'}`);
-    setUI('w-now-wind', 'innerText', startSlot.wind);
-    setUI('w-now-rain', 'innerText', startSlot.rain);
-    setUI('w-now-hum', 'innerText', startSlot.humidity);
-    applyWeatherStyles('w-now-temp', 'temp', startSlot.temp);
-    applyStatColor('w-now-wind', startSlot.wind, 'wind');
-    applyStatColor('w-now-rain', startSlot.rain, 'rain');
-    applyStatColor('w-now-hum', startSlot.humidity, 'hum'); // Apply color to humidity value
+    // Dynamically render Day 1 Card
+    renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow);
 
-    // Card 1: MIN
-    setUI('t2-feel', 'innerText', `Feels ${mDay1.cold.feel || '--'}`);
-    setUI('t2-wind', 'innerText', mDay1.cold.wind);
-    setUI('t2-rain', 'innerText', mDay1.cold.rain);
-    setUI('t2-hum', 'innerText', mDay1.cold.humidity);
-    setUI('t2-icon', 'innerText', getWeatherEmoji(mDay1.cold.condition, true));
-    setUI('w-today-min-time-header', 'innerText', `@ ${mDay1.coldTime}`);
-    applyWeatherStyles('t2-temp', 'temp', mDay1.cold.temp, mDay1.cold.thermalIcon); // Pass thermal icon
-    applyStatColor('t2-wind', mDay1.cold.wind, 'wind');
-    applyStatColor('t2-rain', mDay1.cold.rain, 'rain');
-    applyStatColor('t2-hum', mDay1.cold.humidity, 'hum');
-
-    // Card 1: MAX
-    setUI('t1-feel', 'innerText', `Feels ${mDay1.peak.feel}`);
-    setUI('t1-wind', 'innerText', mDay1.peak.wind);
-    setUI('t1-rain', 'innerText', mDay1.peak.rain);
-    setUI('t1-hum', 'innerText', mDay1.peak.humidity);
-    setUI('t1-icon', 'innerText', getWeatherEmoji(mDay1.peak.condition));
-    setUI('w-peak-time-header', 'innerText', `@ ${mDay1.peakTime}`);
-    applyWeatherStyles('t1-temp', 'temp', mDay1.peak.temp, mDay1.peak.thermalIcon); // Pass thermal icon
-    applyStatColor('t1-wind', mDay1.peak.wind, 'wind');
-    applyStatColor('t1-rain', mDay1.peak.rain, 'rain');
-    applyStatColor('t1-hum', mDay1.peak.humidity, 'hum');
-
-    if (mDay2) {
-      const day2Info = getMissionDayLabel(startIdx + 1);
-      setUI('d2-label', 'innerHTML', `${day2Info.icon} <span style="color:${day2Info.color}">${day2Info.name}</span> (${mDay2.dateLabel})`);
-
-      // Card 2 MIN
-      setUI('t3-feel', 'innerText', `Feels ${mDay2.cold.feel}`);
-      setUI('t3-wind', 'innerText', mDay2.cold.wind);
-      setUI('t3-rain', 'innerText', mDay2.cold.rain);
-      setUI('t3-hum', 'innerText', mDay2.cold.humidity);
-      setUI('t3-icon', 'innerText', getWeatherEmoji(mDay2.cold.condition, true));
-      setUI('w-cold-time-header', 'innerText', `@ ${mDay2.coldTime}`);
-      applyWeatherStyles('t3-temp', 'temp', mDay2.cold.temp, mDay2.cold.thermalIcon); // Pass thermal icon
-      applyStatColor('t3-wind', mDay2.cold.wind, 'wind');
-      applyStatColor('t3-rain', mDay2.cold.rain, 'rain');
-      applyStatColor('t3-hum', mDay2.cold.humidity, 'hum');
-
-      // Card 2 MAX
-      setUI('t4-feel', 'innerText', `Feels ${mDay2.peak.feel}`);
-      setUI('t4-wind', 'innerText', mDay2.peak.wind);
-      setUI('t4-rain', 'innerText', mDay2.peak.rain);
-      setUI('t4-hum', 'innerText', mDay2.peak.humidity);
-      setUI('t4-icon', 'innerText', getWeatherEmoji(mDay2.peak.condition));
-      setUI('w-tom-peak-time-header', 'innerText', `@ ${mDay2.peakTime}`);
-      applyWeatherStyles('t4-temp', 'temp', mDay2.peak.temp, mDay2.peak.thermalIcon); // Pass thermal icon
-      applyStatColor('t4-wind', mDay2.peak.wind, 'wind');
-      applyStatColor('t4-rain', mDay2.peak.rain, 'rain');
-      applyStatColor('t4-hum', mDay2.peak.humidity, 'hum');
+    // Dynamically render Day 2 Card if Overnight
+    if (isOvernight && mDay2) {
+      renderWeatherCard('card-cold', startIdx + 1, mDay2, null, false);
     }
   }
   
@@ -1361,12 +1299,20 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
   }
 
   // Environmental & Terrain adjustments
-  if (temp > 25) { hWaterRate *= 1.3; dWaterRate *= 1.5; }
+  let heatWarning = "";
+  if (temp >= 28) { 
+    hWaterRate *= 1.6; 
+    dWaterRate *= 1.8; 
+    heatWarning = ' <b style="color:#e74c3c;">(🥵 HEAT ALERT)</b>';
+  } else if (temp > 25) { 
+    hWaterRate *= 1.3; 
+    dWaterRate *= 1.5; 
+  }
 
   const myWater = Math.round(hWaterRate * myWeight);
   const myCalories = Math.round(hCalRate * myWeight);
   
-  let html = `<div><b>👤</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr</div>`;
+  let html = `<div><b>👤</b> 💧 ~${myWater}ml/hr | ⚡ ~${myCalories}kcal/hr${heatWarning}</div>`;
   
   if (dogComing && dWeight > 0) {
     const dogWater = Math.round(dWaterRate * dWeight);
@@ -1396,6 +1342,49 @@ function getWeatherEmoji(condition, isNight = false) {
   if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
   if (c.includes('snow')) return '❄️';
   return isNight ? '🌙' : '🌡️';
+}
+
+function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow) {
+  const container = document.getElementById(containerId);
+  if (!container || !dayData) return;
+  const info = getMissionDayLabel(dayIdx);
+  const isFirst = (containerId === 'card-today-split');
+  const columns = [];
+
+  if (isFirst) {
+    const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
+    columns.push({ title: dayIdx === 0 ? "NOW" : "START", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#4ade80", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
+  }
+  columns.push({ title: "MIN", icon: "📉", color: "#3498db", slot: dayData.cold, time: dayData.coldTime, isNight: true });
+  columns.push({ title: "MAX", icon: "📈", color: "var(--sun)", slot: dayData.peak, time: dayData.peakTime, isNight: false });
+
+  let html = `<h4><span style="color:${info.color}">${info.icon} ${info.name} (${dayData.dateLabel})</span></h4><div style="display: flex; gap: 10px;">`;
+  columns.forEach((col, i) => {
+    const isFutureStart = isFirst && i === 0 && dayIdx > 0;
+    const highlightClass = isFutureStart ? 'future-start-highlight' : '';
+    const border = (!isFutureStart && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
+    
+    const t = parseInt(col.slot.temp), f = parseInt(col.slot.feel), w = parseInt(col.slot.wind), r = parseInt(col.slot.rain), h = parseInt(col.slot.humidity);
+    const tColor = t <= 5 ? "#3498db" : (t <= 20 ? "#4ade80" : (t <= 30 ? "#f1c40f" : "#e74c3c"));
+    const wColor = w < 15 ? "#4ade80" : (w < 30 ? "#f1c40f" : "#e74c3c");
+    const rColor = r === 0 ? "#4ade80" : (r < 40 ? "#3498db" : "#e74c3c");
+    const hColor = (h >= 30 && h <= 65) ? "#4ade80" : "#f1c40f";
+
+    html += `
+      <div class="${highlightClass}" style="flex: 1; ${border} padding: 4px 8px;">
+        <div style="font-size: 12px; color: ${col.color}; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+          <b style="font-size: 24px; color: ${tColor};">${col.slot.thermalIcon || ''}${isNaN(t) ? '--' : t + '°C'}</b>
+          <span style="font-size: 26px;">${getWeatherEmoji(col.slot.condition, col.isNight)}</span>
+        </div>
+        <div class="feel-val" style="margin-bottom:4px; ${Math.abs(t - f) > 1 ? '' : 'display:none;'}">🌡️ Feels ${col.slot.feel}</div>
+        <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
+          💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
+        </div>
+      </div>`;
+  });
+  html += `</div>`;
+  container.innerHTML = html;
 }
 
 function getMissionDayLabel(idx) {

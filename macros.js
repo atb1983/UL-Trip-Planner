@@ -592,7 +592,8 @@ function getWeather(cityInput, forceRefresh = false) {
         peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
         cold: coldBlock ? formatSlot(coldBlock) : formatSlot(currentJson, true),
         coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
-        start: blocks[0] ? formatSlot(blocks[0]) : formatSlot(currentJson, true)
+        start: blocks[0] ? formatSlot(blocks[0]) : formatSlot(currentJson, true),
+        startTime: blocks[0] ? getTime(blocks[0].dt) : "Now"
       };
     }).filter(d => d !== null);
 
@@ -606,7 +607,8 @@ function getWeather(cityInput, forceRefresh = false) {
         rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
         uvi: match.uvi || 0,
         humidity: match.main.humidity + "%",
-        condition: match.weather[0] ? match.weather[0].main : ""
+        condition: match.weather[0] ? match.weather[0].main : "",
+        thermalIcon: getThermalIcon(Math.round(match.main.feels_like))
       };
     }
     const coldBlock = list.slice(0, 16).reduce((min, b) => b.main.temp < min.main.temp ? b : min, list[0]);
