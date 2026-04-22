@@ -1155,7 +1155,7 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     const nHum = startSlot.humidity;
 
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startIcon} <span ${nStyle}><b>${startLabel}:</b> ${nWarn}${tempIcon}<b>${startSlot.temp}</b>${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`; // Removed hardcoded "Now"
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${nWind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}%`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${nWind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}`;
     
     const peakTempInt = parseInt(mDay1.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
