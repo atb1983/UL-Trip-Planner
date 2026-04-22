@@ -844,6 +844,7 @@ window.addEventListener('load', function() {
           toggleClearBtn();
           document.getElementById('logic-in').value = p.useLiveWeather ? "live" : "manual";
           document.getElementById('tmp-in').value = p.manualTemp; // Use normalized value
+          document.getElementById('start-date-in').value = p.startDate || "0";
           document.getElementById('duration-in').value = p.duration || "quick";
           document.getElementById('sleep-mode-in').value = p.sleepMode || "none";
           document.getElementById('user-weight-in').value = p.userWeight || 68;
@@ -1107,7 +1108,7 @@ function process(forceRefresh = false) {
   google.script.run
     .withSuccessHandler(draw)
     .withFailureHandler(handleGlobalError)
-    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh);
+    .getGearData(activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate);
 }
 
 function draw(r) {
@@ -1140,6 +1141,7 @@ function draw(r) {
   
   setUI('out-head', 'innerText', hasWeather ? r.weather.location : (r.locationLabel || "Manual Location"));
   
+  setUI('start-date-in', 'value', r.startDate || "0");
   const dogCard = document.getElementById('dog-card-section');
   const startIdx = parseInt(r.startDate) || 0;
   if (dogCard) dogCard.classList.toggle('hidden', !r.dogComing);
