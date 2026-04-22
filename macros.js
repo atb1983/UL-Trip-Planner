@@ -250,7 +250,7 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false) {
+function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0") {
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -258,7 +258,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     // Save parameters for persistence across refreshes
     const missionParams = {
       activity, manualTemp, cityInput, useLiveWeather, sleepMode,
-      duration, dogComing, userWeight, dogWeight
+      duration, dogComing, userWeight, dogWeight, startDate
     };
     try {
       PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(missionParams));
@@ -286,23 +286,22 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     const isHighIntensity = activity.toLowerCase().includes("running") || activity.toLowerCase().includes("cycling");
     const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
 
-    if (useLiveWeather) {
-      if (weather) {
-      // 1. Determine which temperature to care about
+    const startIdx = parseInt(startDate) || 0;
 
+    if (useLiveWeather && weather) {
+      const mDay1 = weather.days[startIdx];
+      if (mDay1) {
       if (duration === 'quick') {
-        // Use current temp (T1 is usually the immediate forecast)
-        targetTemp = parseInt(weather.current.feel);
-        context = "Current temp";
+        const slot = (startIdx === 0) ? weather.current : mDay1.start;
+        targetTemp = parseInt(slot.feel);
+        context = (startIdx === 0) ? "Current temp" : "Start temp";
       } 
       else if (duration === 'day') {
-        // Use the Max "Feels Like" for today
-        targetTemp = parseInt(weather.peak.feel);
+        targetTemp = parseInt(mDay1.peak.feel);
         context = "Peak temp";
       } 
       else {
-        // Overnight: Take the minimum "Feels Like" (T3/Dawn)
-        targetTemp = parseInt(weather.cold.feel);
+        targetTemp = parseInt(mDay1.cold.feel);
         context = "Min temp";
       }
 
@@ -445,7 +444,7 @@ function getGearData(activity, manualTemp, cityInput, useLiveWeather, sleepMode,
     const hasHeadlamp = allGearStrings.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
 
     // Now call getAdvice with headlamp status
-    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp);
+    var adviceObj = getAdvice(weather, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate);
     result.statusHtml = adviceObj.status;
     result.briefingHtml = adviceObj.briefing;
     result.adviceHtml = adviceObj.advice;
@@ -562,27 +561,39 @@ function getWeather(cityInput, forceRefresh = false) {
       return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
     };
 
-    const d1_raw = getLocalDate(currentJson.dt);
-    const d2_raw = getLocalDate(currentJson.dt + 86400);
+    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(currentJson.dt + offset * 86400));
 
-    const todayBlocks = list.filter(item => getLocalDate(item.dt) === d1_raw);
-    const tomorrowBlocks = list.filter(item => getLocalDate(item.dt) === d2_raw);
+    const days = dateList.map((dateStr, idx) => {
+      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
+      if (blocks.length === 0 && idx > 0) return null;
+      
+      const isToday = (idx === 0);
+      let peakBlock = blocks[0];
+      let coldBlock = blocks[0];
+      let maxT = blocks[0] ? blocks[0].main.temp : currentJson.main.temp;
+      let minT = blocks[0] ? blocks[0].main.temp : currentJson.main.temp;
 
-    // Calculate Peak/Min for Today
-    let peakBlock = null, coldB1 = null;
-    let maxT = currentJson.main.temp, minT1 = currentJson.main.temp;
-    todayBlocks.forEach(b => {
-      if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; }
-      if (b.main.temp < minT1) { minT1 = b.main.temp; coldB1 = b; }
-    });
+      if (isToday) {
+        if (currentJson.main.temp > maxT) { maxT = currentJson.main.temp; peakBlock = null; }
+        if (currentJson.main.temp < minT) { minT = currentJson.main.temp; coldBlock = null; }
+      }
 
-    // Calculate Tomorrow's Stats
-    let maxT2 = -99, minT2 = 99;
-    let peakB2 = tomorrowBlocks[0] || list[0], coldB2 = tomorrowBlocks[0] || list[0];
-    tomorrowBlocks.forEach(b => {
-      if (b.main.temp_max > maxT2) { maxT2 = b.main.temp_max; peakB2 = b; }
-      if (b.main.temp_min < minT2) { minT2 = b.main.temp_min; coldB2 = b; }
-    });
+      blocks.forEach(b => {
+        if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; }
+        if (b.main.temp < minT) { minT = b.main.temp; coldBlock = b; }
+      });
+
+      if (!blocks[0] && !isToday) return null;
+
+      return {
+        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
+        peak: peakBlock ? formatSlot(peakBlock) : formatSlot(currentJson, true),
+        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
+        cold: coldBlock ? formatSlot(coldBlock) : formatSlot(currentJson, true),
+        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
+        start: blocks[0] ? formatSlot(blocks[0]) : formatSlot(currentJson, true)
+      };
+    }).filter(d => d !== null);
 
     function formatSlot(match, isRealTime = false) {
       if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "" };
@@ -615,24 +626,19 @@ function getWeather(cityInput, forceRefresh = false) {
       sunsetRaw: sunset,
       dt: currentJson.dt,
       daylight: `${dH}h ${dM}m`,
-      d1: d1_raw.split("-")[2] + "/" + d1_raw.split("-")[1],
-      d2: d2_raw.split("-")[2] + "/" + d2_raw.split("-")[1],
+      d1: dateList[0].split("-")[2] + "/" + dateList[0].split("-")[1],
+      d2: dateList[1].split("-")[2] + "/" + dateList[1].split("-")[1],
       lastUpdated: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
       lastUpdatedRaw: Date.now(),
 
+      days: days,
       current: formatSlot(currentJson, true),
-      peak: peakBlock ? formatSlot(peakBlock, false) : formatSlot(currentJson, true),
-      peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
-      cold: formatSlot(coldBlock, false),
-      coldTime: getTime(coldBlock.dt),
-      todayMin: coldB1 ? formatSlot(coldB1) : formatSlot(currentJson, true),
-      todayMinTime: coldB1 ? getTime(coldB1.dt) : "Now",
-      tomorrow: tomorrowBlocks.length > 0 ? {
-        peak: formatSlot(peakB2),
-        peakTime: getTime(peakB2.dt),
-        cold: formatSlot(coldB2),
-        coldTime: getTime(coldB2.dt)
-      } : null
+      // Keeping legacy fields for safety, mapped to today
+      peak: days[0].peak,
+      peakTime: days[0].peakTime,
+      cold: days[0].cold,
+      todayMin: days[0].cold,
+      todayMinTime: days[0].coldTime
     };
 
     // Cache for 15 minutes (900 seconds)
@@ -645,7 +651,7 @@ function getWeather(cityInput, forceRefresh = false) {
   }
 }
 
-function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp) {
+function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0") {
   var adv = [];
   var statusEmoji = "🟢"; 
   var statusMsg = "CONDITIONS LOOK GOOD";
@@ -664,34 +670,37 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
 
   let check = {};
-  if (useLiveWeather) {
-    if (weatherObj) {
+  const startIdx = parseInt(startDate) || 0;
+  if (useLiveWeather && weatherObj) {
+    const mDay1 = weatherObj.days[startIdx];
+    if (mDay1) {
     if (duration === 'quick') {
-      check.temp = parseInt(weatherObj.current.temp);
-      check.feel = parseInt(weatherObj.current.feel);
-      check.wind = parseInt(weatherObj.current.wind);
-      check.rain = parseInt(weatherObj.current.rain);
-      check.humidity = parseInt(weatherObj.current.humidity);
-        check.uvi = weatherObj.current.uvi || 0;
-      check.label = "Current " + (weatherObj.d1 || "");
+      const slot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+      check.temp = parseInt(slot.temp);
+      check.feel = parseInt(slot.feel);
+      check.wind = parseInt(slot.wind);
+      check.rain = parseInt(slot.rain);
+      check.humidity = parseInt(slot.humidity);
+      check.uvi = slot.uvi || 0;
+      check.label = (startIdx === 0 ? "Current " : "Start ") + mDay1.dateLabel;
     } else if (duration === 'overnight') {
-      check.temp = parseInt(weatherObj.cold.temp);
-      check.feel = parseInt(weatherObj.cold.feel);
-      check.wind = parseInt(weatherObj.peak.wind);
-      check.rain = parseInt(weatherObj.peak.rain);
-      check.humidity = parseInt(weatherObj.cold.humidity);
-        check.uvi = weatherObj.peak.uvi || 0;
-      check.label = "Minimum " + (weatherObj.d2 || "");
+      check.temp = parseInt(mDay1.cold.temp);
+      check.feel = parseInt(mDay1.cold.feel);
+      check.wind = parseInt(mDay1.peak.wind);
+      check.rain = parseInt(mDay1.peak.rain);
+      check.humidity = parseInt(mDay1.cold.humidity);
+      check.uvi = mDay1.peak.uvi || 0;
+      check.label = "Minimum " + mDay1.dateLabel;
     } else {
-      check.temp = parseInt(weatherObj.peak.temp);
-      check.feel = parseInt(weatherObj.peak.feel);
-      check.wind = parseInt(weatherObj.peak.wind);
-      check.rain = parseInt(weatherObj.peak.rain);
-      check.humidity = parseInt(weatherObj.peak.humidity);
-        check.uvi = weatherObj.peak.uvi || 0;
-      check.label = "Peak " + (weatherObj.d1 || "");
+      check.temp = parseInt(mDay1.peak.temp);
+      check.feel = parseInt(mDay1.peak.feel);
+      check.wind = parseInt(mDay1.peak.wind);
+      check.rain = parseInt(mDay1.peak.rain);
+      check.humidity = parseInt(mDay1.peak.humidity);
+      check.uvi = mDay1.peak.uvi || 0;
+      check.label = "Peak " + mDay1.dateLabel;
     }
-    check.source = "Live Weather mode";
+      check.source = "Live Weather mode";
     } else {
       check.temp = NaN;
       check.feel = NaN;
@@ -701,6 +710,14 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       check.source = "Weather Service Failure";
       check.label = "Data Unavailable";
     }
+  } else if (useLiveWeather && !weatherObj) {
+      check.temp = NaN;
+      check.feel = NaN;
+      check.wind = NaN;
+      check.rain = NaN;
+      check.humidity = NaN;
+      check.source = "Weather Service Failure";
+      check.label = "Data Unavailable";
   } else {
     let mTemp = parseInt(targetTemp);
     check.temp = mTemp;
@@ -1093,12 +1110,16 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
   // 2. CONDITIONS Section
   let weatherSection = `<b>🌤️ CONDITIONS</b> (${useLiveWeather ? "📡 Live Forecast" : "🛠️ Manual Mode"})`;
   if (useLiveWeather && weatherObj) {
-    const currentCond = weatherObj.current.condition || "stable";
-    const currentEmoji = getEmoji(currentCond, isNight);
-    const nTemp = parseInt(weatherObj.current.temp);
-    const nFeel = parseInt(weatherObj.current.feel); // Get feels like temperature
-    const nWind = parseInt(weatherObj.current.wind);
-    const nRain = parseInt(weatherObj.current.rain);
+    const mDay1 = weatherObj.days[startIdx];
+    const mDay2 = weatherObj.days[startIdx + 1];
+    const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+    const startEmoji = getEmoji(startSlot.condition, (startIdx === 0 ? isNight : false));
+    const startLabel = (startIdx === 0) ? "Now" : (startIdx === 1 ? "Tomorrow" : "Day After");
+    const startIcon = (startIdx === 0) ? "🕒" : (startIdx === 1 ? "⏭️" : "📅");
+    const nTemp = parseInt(startSlot.temp);
+    const nFeel = parseInt(startSlot.feel);
+    const nWind = parseInt(startSlot.wind);
+    const nRain = parseInt(startSlot.rain);
     let nColor = "";
     let nWarn = "";
     let nWarnReason = ""; // To store the specific reason for the warning
@@ -1125,23 +1146,23 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
     }
 
     const nStyle = nColor ? `style="${nColor}"` : "";
-    const nRainIcon = getRainIcon(nRain, currentCond);
+    const nRainIcon = getRainIcon(nRain, startSlot.condition);
     const nRainTxt = `${nRain}%`;
-    const nHum = weatherObj.current.humidity;
+    const nHum = startSlot.humidity;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🕒 <span ${nStyle}><b>Now:</b> ${nWarn}${tempIcon}<b>${weatherObj.current.temp}</b>${nWarnReason} (${currentCond} ${currentEmoji})</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.current.wind} | 🌧️ ${nRainTxt} | 💧 ${nHum}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startIcon} <span ${nStyle}><b>${startLabel}:</b> ${nWarn}${tempIcon}<b>${startSlot.temp}</b>${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${nWind} | ${nRainIcon} ${nRainTxt} | 💧 ${nHum}`;
     
-    const peakTempInt = parseInt(weatherObj.peak.temp);
+    const peakTempInt = parseInt(mDay1.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 📈 <b>Peak:</b> <b>${weatherObj.peak.temp}</b> (at ${weatherObj.peakTime}) ${sunIcon}`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime}) ${sunIcon}`;
 
-    if (duration === 'overnight' && weatherObj.tomorrow) {
-      const tomColdCond = weatherObj.tomorrow.cold.condition.toLowerCase();
+    if (duration === 'overnight' && mDay2) {
+      const tomColdCond = mDay2.cold.condition.toLowerCase();
       const tomColdEmoji = getEmoji(tomColdCond, true);
-      const tmTemp = parseInt(weatherObj.tomorrow.cold.temp);
-      const tmWind = parseInt(weatherObj.tomorrow.cold.wind);
-      const tmRain = parseInt(weatherObj.tomorrow.cold.rain);
+      const tmTemp = parseInt(mDay2.cold.temp);
+      const tmWind = parseInt(mDay2.cold.wind);
+      const tmRain = parseInt(mDay2.cold.rain);
       let tmColor = ""; let tmWarn = "";
       if (tmWind >= 30 || tmRain > 70 || tmTemp >= 35 || tmTemp < 0) {
         tmColor = 'color: #ff7675;'; tmWarn = "⚠️ ";
@@ -1152,11 +1173,11 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tmRainIcon = getRainIcon(tmRain, tomColdCond);
       const tmRainTxt = tmRain > 0 ? `${tmRain}% rain` : "no rain";
 
-      const tomPeakCond = weatherObj.tomorrow.peak.condition.toLowerCase();
+      const tomPeakCond = mDay2.peak.condition.toLowerCase();
       const tomPeakEmoji = getEmoji(tomPeakCond, false);
-      const tMXTemp = parseInt(weatherObj.tomorrow.peak.temp);
-      const tMXWind = parseInt(weatherObj.tomorrow.peak.wind);
-      const tMXRain = parseInt(weatherObj.tomorrow.peak.rain);
+      const tMXTemp = parseInt(mDay2.peak.temp);
+      const tMXWind = parseInt(mDay2.peak.wind);
+      const tMXRain = parseInt(mDay2.peak.rain);
       let tMXColor = ""; let tMXWarn = "";
       if (tMXWind >= 30 || tMXRain > 70 || tMXTemp >= 35 || tMXTemp < 0) {
         tMXColor = 'color: #ff7675;'; tMXWarn = "⚠️ ";
@@ -1167,27 +1188,30 @@ function getAdvice(weatherObj, duration, targetTemp, useLiveWeather, activity, d
       const tMXRainIcon = getRainIcon(tMXRain, tomPeakCond);
       const tMXRainTxt = tMXRain > 0 ? `${tMXRain}% rain` : "no rain";
 
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}><b>Tomorrow Min:</b> ${tmWarn}<b>${weatherObj.tomorrow.cold.temp}</b> (${tomColdCond} ${tomColdEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.tomorrow.cold.wind} | ${tmRainIcon} ${tmRainTxt}`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}><b>Tomorrow Max:</b> ${tMXWarn}<b>${weatherObj.tomorrow.peak.temp}</b> (${tomPeakCond} ${tomPeakEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${weatherObj.tomorrow.peak.wind} | ${tMXRainIcon} ${tMXRainTxt}`;
+      const day2Icon = (startIdx === 0) ? "⏭️" : (startIdx === 1 ? "📅" : "📆");
+      const day2Name = (startIdx === 0) ? "Tomorrow" : (startIdx === 1 ? "Day 2" : "Day 3");
 
-      const t1Peak = parseInt(weatherObj.peak.temp);
-      const t2Peak = parseInt(weatherObj.tomorrow.peak.temp);
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} 🌙 <span ${tmStyle}><b>${day2Name} Min:</b> ${tmWarn}<b>${mDay2.cold.temp}</b> (${tomColdCond} ${tomColdEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tmWind} | ${tmRainIcon} ${tmRainTxt}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} ☀️ <span ${tMXStyle}><b>${day2Name} Max:</b> ${tMXWarn}<b>${mDay2.peak.temp}</b> (${tomPeakCond} ${tomPeakEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} ${tMXWind} | ${tMXRainIcon} ${tMXRainTxt}`;
+
+      const t1Peak = parseInt(mDay1.peak.temp);
+      const t2Peak = parseInt(mDay2.peak.temp);
       const diff = t2Peak - t1Peak;
       if (Math.abs(diff) >= 5) {
         const direction = diff > 0 ? "warmer" : "colder";
         const shiftIcon = diff > 0 ? "📈" : "📉";
-        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Tomorrow is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
+        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
       }
 
-      const w1Peak = parseInt(weatherObj.peak.wind);
-      const w2Peak = parseInt(weatherObj.tomorrow.peak.wind);
+      const w1Peak = parseInt(mDay1.peak.wind);
+      const w2Peak = parseInt(mDay2.peak.wind);
       const wDiff = w2Peak - w1Peak;
       if (Math.abs(wDiff) >= 15) {
         const wDirection = wDiff > 0 ? "stronger" : "calmer";
         const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
-        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Tomorrow will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
       } else {
         weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
       }
@@ -1386,12 +1410,13 @@ function getHazardAdvice(p) {
  */
 function calculateMissionScore(params) {
   const {
-    isHighIntensity, useLiveWeather, weatherObj, duration,
+    isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
     statusEmoji, check, uvVal, isSunny, isNight, isNearSunset, hasHeadlamp
   } = params;
 
   let missionScore = 100;
   let scoreExplanation = "Mission Score Calculation:\n• Base: 100\n";
+  const startIdx = parseInt(startDate) || 0;
 
   // 1. Intensity Impact
   if (isHighIntensity) {
@@ -1401,10 +1426,15 @@ function calculateMissionScore(params) {
 
   // 2. Environmental Conditions
   let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
-  if (useLiveWeather && weatherObj) {
-    const slots = [weatherObj.current, weatherObj.peak, weatherObj.todayMin];
-    if (duration === 'overnight' && weatherObj.tomorrow) {
-      slots.push(weatherObj.tomorrow.cold, weatherObj.tomorrow.peak);
+  if (useLiveWeather && weatherObj && weatherObj.days) {
+    const mDay1 = weatherObj.days[startIdx];
+    const mDay2 = weatherObj.days[startIdx + 1];
+    
+    const slots = [mDay1.peak, mDay1.cold];
+    if (startIdx === 0) slots.push(weatherObj.current);
+    
+    if (duration === 'overnight' && mDay2) {
+      slots.push(mDay2.cold, mDay2.peak);
     }
 
     slots.forEach(slot => {
