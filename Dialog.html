@@ -1043,6 +1043,7 @@ function createGearRow(label, value) {
  * Global error handler to prevent UI hanging.
  */
 function handleGlobalError(err) {
+  isProcessing = false;
   console.error("Communication Error:", err);
   document.getElementById('loader').classList.add('hidden');
   const headerSpinner = document.getElementById('weather-refresh-spinner');
@@ -1112,7 +1113,7 @@ function process(forceRefresh = false) {
   localStorage.setItem('pref_startDate', startDate); // Persist startDate
   localStorage.setItem('pref_weatherMode', weatherMode); // Persist weather mode
 
-  console.log("Calling getGearData with:", { activity, temp, location, isLive, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh });
+  console.log("Calling getGearData with:", { activity, temp, location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate });
   google.script.run
     .withSuccessHandler(draw)
     .withFailureHandler(handleGlobalError)
@@ -1120,6 +1121,7 @@ function process(forceRefresh = false) {
 }
 
 function draw(r) {
+  isProcessing = false;
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
   const headerSpinner = document.getElementById('weather-refresh-spinner');
@@ -1395,8 +1397,9 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const isColdMin = col.title === "MIN" && t < 4;
     const isFreezingMin = col.title === "MIN" && t < 0;
 
-    const heatWarning = isHotMax ? (t >= 35 ? "🔴" : "🟡") + "⚠️ " : "";
-    const coldWarning = isColdMin ? "❄️⚠️ " : "";
+    const warnStyle = 'font-size: 0.75em; vertical-align: middle; margin-left: 3px;';
+    const heatWarning = isHotMax ? `<span style="${warnStyle}">${(t >= 35 ? "🔴" : "🟡")}⚠️</span>` : "";
+    const coldWarning = isColdMin ? `<span style="${warnStyle}">⚠️</span>` : "";
 
     const isWarning = isHotMax || isColdMin;
     const tWeight = isWarning ? "900" : "bold";
@@ -1408,10 +1411,10 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px;">
         <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
-          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${heatWarning}${coldWarning}${col.slot.thermalIcon || ''}${isNaN(t) ? '--' : t + '°C'}</b>
+          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${col.slot.thermalIcon || ''}</b>
           <span style="font-size: 26px;">${getWeatherEmoji(col.slot.condition, col.isNight)}</span>
         </div>
-        <div class="feel-val" style="margin-bottom:4px; ${Math.abs(t - f) > 1 ? '' : 'display:none;'}">🌡️ Feels ${col.slot.feel}</div>
+        <div class="feel-val" style="margin-bottom:4px; ${Math.abs(t - f) > 5 ? 'color: #ff7675; font-weight: bold;' : ''}">🌡️ Feels ${col.slot.feel}</div>
         <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
           💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
         </div>
@@ -1457,12 +1460,10 @@ function applyTempDisplay(tempId, feelId, actualStr, feelStr) {
   const feel = parseInt(feelStr);
   
   applyWeatherStyles(tempId, 'temp', actualStr);
-  if (Math.abs(actual - feel) > 1) {
-    fEl.innerText = `🌡️ Feels ${feelStr}`;
-    fEl.style.display = 'block';
-  } else {
-    fEl.style.display = 'none';
-  }
+  fEl.innerText = `🌡️ Feels ${feelStr}`;
+  fEl.style.display = 'block';
+  fEl.style.color = Math.abs(actual - feel) > 5 ? '#ff7675' : '';
+  fEl.style.fontWeight = Math.abs(actual - feel) > 5 ? 'bold' : 'normal';
 }
 
 function applyStatColor(id, value, type) {
