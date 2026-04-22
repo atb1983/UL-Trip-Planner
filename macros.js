@@ -646,10 +646,13 @@ const OpenWeatherProvider = {
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
     const feel = Math.round(match.main.feels_like);
+    const speed = Math.round(match.wind.speed * 3.6);
+    const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     return {
       temp: Math.round(match.main.temp) + "°C",
       feel: feel + "°C",
-      wind: Math.round(match.wind.speed * 3.6) + " km/h",
+      wind: speed + " km/h",
+      gust: gust,
       rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
       uvi: match.uvi || 0, // UVI is not always present in forecast blocks
       humidity: match.main.humidity + "%",
@@ -771,10 +774,13 @@ const MockWeatherProvider = {
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "", thermalIcon: "" };
     const feel = Math.round(match.main.feels_like);
+    const speed = Math.round((match.wind?.speed || 0) * 3.6);
+    const gust = match.wind?.gust ? Math.round(match.wind.gust * 3.6) : null;
     return {
       temp: Math.round(match.main.temp) + "°C",
       feel: feel + "°C",
-      wind: Math.round((match.wind?.speed || 0) * 3.6) + " km/h",
+      wind: speed + " km/h",
+      gust: gust,
       rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
       uvi: match.uvi || 0, // Mock UVI
       humidity: match.main.humidity + "%", 
@@ -1159,7 +1165,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
   const missionStartDayInfo = getMissionDayLabel(startIdx);
   let planSection = `<b>📋 MISSION PLAN</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
+    `&nbsp;&nbsp;&nbsp;┣ <b>Start:</b> ${missionStartDayInfo.name} ${missionStartDayInfo.icon}<br>` +
     `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
     `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   briefingLines.push(planSection);
@@ -1190,22 +1196,27 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const nTemp = parseInt(startSlot.temp);
     const nFeel = parseInt(startSlot.feel);
     const nWind = parseInt(startSlot.wind);
+    const nGust = startSlot.gust ? parseInt(startSlot.gust) : 0;
     const nRain = parseInt(startSlot.rain);
     let nColor = "";
     let nWarn = ""; 
+    let hasSignificantWeatherEvent = false; // Flag to track if any non-stable event occurs
     const subIconStyle = 'font-size: 0.85em; vertical-align: middle;';
     let nWarnReason = ""; // To store the specific reason for the warning
 
     // Standardized threshold logic for slot labeling
-    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nTemp < 0 || nFeel < -2) {
+    if (nWind >= 30 || nGust >= 40 || nRain > 70 || nTemp >= 35 || nTemp < 0 || nFeel < -2) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-      if (nFeel < -2) nWarnReason = ` (Feels ${nFeel}°C)`;
+      hasSignificantWeatherEvent = true;
+      if (nGust >= 40) nWarnReason = " (Dangerous Gusts)";
+      else if (nFeel < -2) nWarnReason = ` (Feels ${nFeel}°C)`;
     } 
     else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 7 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
       nColor = 'color: #f1c40f;'; // Yellow Warning
       nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
       if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
+      hasSignificantWeatherEvent = true;
     }
 
     let tempIcon = ""; // Removed to limit to 1 condition icon per slot
@@ -1213,11 +1224,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const nStyle = nColor ? `style="${nColor}"` : "";
     const nRainIcon = getRainIcon(nRain, startSlot.condition);
     const nWindStyle = `style="color: ${getStatColor(nWind, 'wind')}"`;
+    const nGustHtml = (nGust && (nGust > nWind + 12 || nGust >= 40)) ? ` <span title="Gusts up to ${nGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(nGust, 'wind')}">🚩 (${nGust})</span>` : '';
     const nRainStyle = `style="color: ${getStatColor(nRain, 'rain')}"`;
     const nHumStyle = `style="color: ${getStatColor(startSlot.humidity, 'hum')}"`;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startIcon} <span ${nStyle}><b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span> | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}><b>${startLabel}</b> ${startIcon}<b>:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason} (${startSlot.condition} ${startEmoji})</span>`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
     const peakTempInt = parseInt(mDay1.peak.temp);
     const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
@@ -1228,12 +1240,15 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tomColdEmoji = getEmoji(tomColdCond, true);
       const tmTemp = parseInt(mDay2.cold.temp);
       const tmWind = parseInt(mDay2.cold.wind);
+      const tmGust = mDay2.cold.gust ? parseInt(mDay2.cold.gust) : 0;
       const tmRain = parseInt(mDay2.cold.rain);
       let tmColor = ""; let tmWarn = "";
-      if (tmWind >= 30 || tmRain > 70 || tmTemp >= 35 || tmTemp < 0) {
+      if (tmWind >= 30 || tmGust >= 40 || tmRain > 70 || tmTemp >= 35 || tmTemp < 0) {
         tmColor = 'color: #ff7675;'; tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        hasSignificantWeatherEvent = true;
       } else if (tmWind >= 15 || tmRain > 40 || tmTemp < 10 || (isHighIntensity ? tmTemp >= 25 : tmTemp >= 30)) {
         tmColor = 'color: #f1c40f;'; tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        hasSignificantWeatherEvent = true;
       }
       const tmStyle = tmColor ? `style="${tmColor}"` : "";
       const tmRainIcon = getRainIcon(tmRain, tomColdCond);
@@ -1243,12 +1258,15 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tomPeakEmoji = getEmoji(tomPeakCond, false);
       const tMXTemp = parseInt(mDay2.peak.temp);
       const tMXWind = parseInt(mDay2.peak.wind);
+      const tMXGust = mDay2.peak.gust ? parseInt(mDay2.peak.gust) : 0;
       const tMXRain = parseInt(mDay2.peak.rain);
       let tMXColor = ""; let tMXWarn = "";
-      if (tMXWind >= 30 || tMXRain > 70 || tMXTemp >= 35 || tMXTemp < 0) {
+      if (tMXWind >= 30 || tMXGust >= 40 || tMXRain > 70 || tMXTemp >= 35 || tMXTemp < 0 || tMXGust >= 40) {
         tMXColor = 'color: #ff7675;'; tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        hasSignificantWeatherEvent = true;
       } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp < 10 || (isHighIntensity ? tMXTemp >= 25 : tMXTemp >= 30)) {
         tMXColor = 'color: #f1c40f;'; tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        hasSignificantWeatherEvent = true;
       }
       const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
       
@@ -1257,21 +1275,24 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const day2Name = missionDay2Info.name;
 
       const tmWindStyle = `style="color: ${getStatColor(tmWind, 'wind')}"`;
+      const tmGustHtml = (tmGust && (tmGust > tmWind + 12 || tmGust >= 40)) ? ` <span title="Gusts up to ${tmGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tmGust, 'wind')}">🚩 (${tmGust})</span>` : '';
       const tmRainStyle = `style="color: ${getStatColor(tmRain, 'rain')}"`;
       const tmHumStyle = `style="color: ${getStatColor(mDay2.cold.humidity, 'hum')}"`;
 
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} 🌙 <span ${tmStyle}><b>${day2Name} Min:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (${tomColdCond} ${tomColdEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${tmWindStyle}>${tmWind}</span> | ${getRainIcon(tmRain, tomColdCond)} <span ${tmRainStyle}>${tmRain}%</span> | 💧 <span ${tmHumStyle}>${mDay2.cold.humidity}</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}><b>${day2Name} Min</b> ${day2Icon}<b>:</b> <b>${mDay2.cold.temp}</b> ${tmWarn} (${tomColdCond} ${tomColdEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${tmWindStyle}>${tmWind}</span>${tmGustHtml} | ${getRainIcon(tmRain, tomColdCond)} <span ${tmRainStyle}>${tmRain}%</span> | 💧 <span ${tmHumStyle}>${mDay2.cold.humidity}</span>`;
 
       const tMXRainStyle = `style="color: ${getStatColor(tMXRain, 'rain')}"`;
       const tMXHumStyle = `style="color: ${getStatColor(mDay2.peak.humidity, 'hum')}"`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${day2Icon} ☀️ <span ${tMXStyle}><b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (${tomPeakCond} ${tomPeakEmoji})</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span> | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
+      const tMXGustHtml = (tMXGust && (tMXGust > tMXWind + 12 || tMXGust >= 40)) ? ` <span title="Gusts up to ${tMXGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tMXGust, 'wind')}">🚩 (${tMXGust})</span>` : '';
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}><b>${day2Name} Max</b> ${day2Icon}<b>:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (${tomPeakCond} ${tomPeakEmoji})</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span>${tMXGustHtml} | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
 
       const t1Peak = parseInt(mDay1.peak.temp);
       const t2Peak = parseInt(mDay2.peak.temp);
       const diff = t2Peak - t1Peak;
       if (Math.abs(diff) >= 5) {
+        hasSignificantWeatherEvent = true;
         const direction = diff > 0 ? "warmer" : "colder";
         const shiftIcon = diff > 0 ? "📈" : "📉";
         weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
@@ -1281,13 +1302,14 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const w2Peak = parseInt(mDay2.peak.wind);
       const wDiff = w2Peak - w1Peak;
       if (Math.abs(wDiff) >= 15) {
+        hasSignificantWeatherEvent = true;
         const wDirection = wDiff > 0 ? "stronger" : "calmer";
         const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
         weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
-      } else {
-        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
       }
-    } else {
+    }
+    // Add the stable status ONLY if no significant weather events were detected
+    if (!hasSignificantWeatherEvent) {
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
     }
   } else {
@@ -1298,7 +1320,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     else if (mTemp >= 35) manualIcon = "🥵";
     else if (mTemp >= 30) manualIcon = "🔥";
     
+    // If manual mode and the initial check (nWarn) indicates a problem, it's not stable
+    if (nWarn) hasSignificantWeatherEvent = true;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${check.label}) | 💧 ${check.humidity}%`;
+    if (!hasSignificantWeatherEvent) {
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
+    }
   }
 
   // 3. VISIBILITY Section (Appended to Conditions Block)

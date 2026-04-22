@@ -568,9 +568,9 @@ body {
       
       <label>Temperature Logic</label>
       <select id="logic-in">
-        <option value="live">📡 Live Weather Forecast</option>
-        <option value="mock">🧪 Mock Weather</option>
-        <option value="manual">🐾 Manual Selection</option>
+        <option value="live">Live Weather Forecast 📡 </option>
+        <option value="mock">Mock Weather 🧪 </option>
+        <option value="manual">Manual Selection 🐾 </option>
       </select>
       
       <div id="manual-temp-box" class="hidden">
@@ -597,9 +597,9 @@ body {
       <h3 style="margin-top:0;">3. Duration 🕒</h3>
       <label>Mission Start Date</label>
       <select id="start-date-in">
-        <option value="0">🗓️ Today</option>
-        <option value="1">⏭️ Tomorrow</option>
-        <option value="2">📅 Day After Tomorrow</option>
+        <option value="0">Today 🗓️</option>
+        <option value="1">Tomorrow ⏭️</option>
+        <option value="2">Day After Tomorrow 📅</option>
       </select>
       <label>How long is the mission?</label>
       <select id="duration-in" onchange="toggleSleepBox()">
@@ -1422,7 +1422,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 
     const shakeClass = isFreezingMin ? 'freeze-shake' : '';
 
-    let feelIcon = '';
+    let feelIcon = '<span style="font-size: 0.8em; opacity: 0.7; margin-right: 3px;" title="Perceived Temperature">🌡️</span>'; // Default thermometer icon
     const tempDiff = t - f; // Positive if feels colder, negative if feels hotter
     if (Math.abs(tempDiff) > 5) { // Only show icon if difference is significant
         if (tempDiff > 0) { // Feels colder than actual (wind chill)
@@ -1431,7 +1431,6 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
             feelIcon = '<span style="font-size: 0.8em; opacity: 0.7; margin-right: 3px;" title="Heat Index">🔥</span>';
         }
     }
-
     // feels color grading logic
     let fColor = isRedSeverity ? alertRed : "#ffffff";
     if (!isRedSeverity && col.title === "MIN") fColor = "#3498db";
@@ -1443,8 +1442,10 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const mainIcon = (col.isNight && condEmoji === '☀️') ? '' : `<span style="font-size: 26px;">${condEmoji}</span>`;
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px; position: relative;">
-        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
-        ${col.isNight ? '<span style="position: absolute; top: 4px; right: 4px; font-size: 20px;">🌙</span>' : ''}
+        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px; display: flex; align-items: center; min-height: 20px;">
+          <b>${col.title}</b> ${col.icon} ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}
+          ${col.isNight ? '<span style="margin-left: auto; font-size: 20px;">🌙</span>' : ''}
+        </div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px;">
           <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${genericWarning}</b>
           ${mainIcon}
