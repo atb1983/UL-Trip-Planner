@@ -957,7 +957,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   const scoreData = calculateMissionScore({
     isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
-    statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp
+    statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
   });
   const { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity } = scoreData;
   const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
@@ -1304,9 +1304,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tmRain = parseInt(mDay2.cold.rain);
       let tmColor = ""; let tmWarn = "";
       const tmSev = getWeatherSeverity(mDay2.cold, isHighIntensity);
+      let tmWarnReason = "";
       if (tmSev.severity > 0) {
         tmColor = `color: ${tmSev.color};`;
         tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        tmWarnReason = tmSev.reason;
         hasSignificantWeatherEvent = true;
       }
       const tmStyle = tmColor ? `style="${tmColor}"` : "";
@@ -1320,10 +1322,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tMXGust = mDay2.peak.gust ? parseInt(mDay2.peak.gust) : 0;
       const tMXRain = parseInt(mDay2.peak.rain);
       let tMXColor = ""; let tMXWarn = "";
+      let tMXWarnReason = "";
       const tMXSev = getWeatherSeverity(mDay2.peak, isHighIntensity);
       if (tMXSev.severity > 0) {
         tMXColor = `color: ${tMXSev.color};`;
         tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+        tMXWarnReason = tMXSev.reason;
         hasSignificantWeatherEvent = true;
       }
       const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
@@ -1343,7 +1347,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tMXRainStyle = `style="color: ${getStatColor(tMXRain, 'rain')}"`;
       const tMXHumStyle = `style="color: ${getStatColor(mDay2.peak.humidity, 'hum')}"`;
       const tMXGustHtml = (tMXGust && (tMXGust > tMXWind + 12 || tMXGust >= 40)) ? ` <span title="Gusts up to ${tMXGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tMXGust, 'wind')}">🚩 (${tMXGust})</span>` : '';
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn} (<b>${tomPeakEmoji} ${tomPeakCond}</b>)</span>`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn}${tMXWarnReason} (<b>${tomPeakEmoji} ${tomPeakCond}</b>)</span>`;
       weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span>${tMXGustHtml} | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
 
       const t1Peak = parseInt(mDay1.peak.temp);
@@ -1387,10 +1391,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   }
 
   // 3. VISIBILITY Section (Appended to Conditions Block)
-  // Only show real-time visibility alerts if the mission is scheduled for Today
-  if (useLiveWeather && weatherObj && startIdx === 0 && (isNight || isNearSunset || isLowVisibility)) {
-    let visIcon = isNight ? "🌙" : (isNearSunset ? "🌇" : "🌫️");
-    let visTitle = isNight ? "NIGHT MISSION" : (isNearSunset ? "SUNSET ALERT" : "VISIBILITY HAZARD");
+  // Show Night/Sunset alerts ONLY for Today. Show Visibility (Fog) hazards for any day.
+  if (useLiveWeather && weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
+    let visIcon = isLowVisibility ? "🌫️" : (isNight ? "🌙" : "🌇");
+    let visTitle = isLowVisibility ? "VISIBILITY HAZARD" : (isNight ? "NIGHT MISSION" : "SUNSET ALERT");
     let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
     let visDetail = "";
 
@@ -1407,9 +1411,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   // 4. GEAR & LOGISTICS
   let gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
     `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}`;
-  if (check.feel < 10) {
-    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ ❄️ <b>Alert:</b> Extra layers recommended; core will cool fast during stops.`;
-  } else if (qaColor !== 'inherit') {
+  if (qaColor !== 'inherit') {
     gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${qaColor}">${quickAdvice}</span>`;
   } else {
     gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ 📦 <b>Status:</b> Standard loadout confirmed.`;
@@ -1576,7 +1578,7 @@ function getHazardAdvice(p) {
 function calculateMissionScore(params) {
   const {
     isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
-    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp
+    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
   } = params;
 
   let missionScore = 100;
@@ -1699,15 +1701,25 @@ function calculateMissionScore(params) {
   }
 
   // 6. Darkness & Technical Risk
-  const isDarkMission = isNight || duration === 'overnight' || isNearSunset;
-  if (isDarkMission) {
-    missionScore -= 10;
-    scoreExplanation += "• -10: Technical difficulty (Night/Darkness risk)\n";
+  const isStartingInDark = isNight || isNearSunset;
+  const isOvernight = duration === 'overnight';
+  
+  if (isStartingInDark) {
+    missionScore -= 15;
+    scoreExplanation += "• -15: High risk: Starting in low light/night\n";
+  } else if (isOvernight) {
+    missionScore -= 5;
+    scoreExplanation += "• -5: Minor technical risk (Overnight darkness)\n";
+  }
 
-    if (!hasHeadlamp) {
-      missionScore -= 20;
-      scoreExplanation += "• -20: Critical: No headlamp for dark mission\n";
-    }
+  if (isLowVisibility) {
+    missionScore -= 10;
+    scoreExplanation += "• -10: Visibility hazard (Fog/Mist detected)\n";
+  }
+
+  if ((isStartingInDark || isOvernight || isLowVisibility) && !hasHeadlamp) {
+    missionScore -= 25;
+    scoreExplanation += "• -25: Critical: No headlamp for low-visibility mission\n";
   }
 
   missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
@@ -1861,16 +1873,17 @@ function getThermalIcon(feelTemp) {
   
   let icon = "";
   let tip = "";
+  let sevClass = "";
 
-  if (feel < 0) { icon = "🧊"; tip = "Freezing: Sub-zero perceived temperature. High risk of ice and frostbite."; }
-  else if (feel < 10) { icon = "❄️"; tip = "Cold: Feels below 10°C. Risk of chill; insulation required."; }
-  else if (feel >= 35) { icon = "🥵"; tip = "Extreme Heat: Perceived temp above 35°C. Risk of heat stroke."; }
-  else if (feel >= 30) { icon = "🔥"; tip = "High Heat: Perceived temp above 30°C. Thermal stress is significant."; }
+  if (feel < 0) { icon = "🧊"; tip = `Freezing (${feel}°C): Sub-zero perceived temperature. High risk of ice and frostbite.`; sevClass = "tooltip-red"; }
+  else if (feel < 10) { icon = "❄️"; tip = `Cold (${feel}°C): Feels below 10°C. Risk of chill; insulation required.`; sevClass = "tooltip-yellow"; }
+  else if (feel >= 35) { icon = "🥵"; tip = `Extreme Heat (${feel}°C): Perceived temp above 35°C. Risk of heat stroke.`; sevClass = "tooltip-red"; }
+  else if (feel >= 30) { icon = "🔥"; tip = `High Heat (${feel}°C): Perceived temp above 30°C. Thermal stress is significant.`; sevClass = "tooltip-yellow"; }
   else if (feel >= 25) { icon = "☀️"; tip = "Warm: Perceived temp above 25°C. Pleasant summer conditions."; }
 
   if (!icon) return "";
-  // Using title attribute for native tooltips and help cursor to indicate interactivity
-  return `<span title="${tip}" style="cursor: help; margin-left: 2px;">${icon} </span>`;
+  // Using custom tooltip instead of native title attribute
+  return `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help; margin-left: 2px;">${icon}<div class="custom-tooltip ${sevClass}">${tip}</div></span>`;
 }
 
 /**
@@ -1889,16 +1902,23 @@ function getWeatherSeverity(slot, isHighIntensity) {
   // RED ALERT: Extreme conditions
   if (w >= 30 || g >= 40 || r > 70 || t >= 35 || t < 0 || f < -2) {
     let reason = "";
-    if (g >= 40) reason = " (Dangerous Gusts)";
-    else if (f < -2) reason = ` (Feels ${f}°C)`;
-    else if (t >= 35) reason = " (Extreme Heat)";
+    if (g >= 40) reason = ` (Dangerous Gusts: ${g}km/h)`;
+    else if (w >= 30) reason = ` (High Wind: ${w}km/h)`;
+    else if (r > 70) reason = ` (Heavy Rain: ${r}%)`;
+    else if (t >= 35) reason = ` (Extreme Heat: ${t}°C)`;
+    else if (t < 0) reason = ` (Freezing: ${t}°C)`;
+    else if (f < -2) reason = ` (Wind Chill: ${f}°C)`;
     return { severity: 2, reason, color: '#ff7675' };
   }
 
   // YELLOW WARNING: Marginal or stressing conditions
   if (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
     let reason = "";
-    if (f < 10 && t >= 10) reason = ` (Feels ${f}°C)`;
+    if (r > 40) reason = ` (Rain Warning: ${r}%)`;
+    else if (w >= 15) reason = ` (Breezy: ${w}km/h)`;
+    else if (f < 7) reason = ` (Wind Chill: ${f}°C)`;
+    else if (t < 10) reason = ` (Cold: ${t}°C)`;
+    else if (isHighIntensity && t >= 25) reason = ` (Heat: ${t}°C)`;
     return { severity: 1, reason, color: '#f1c40f' };
   }
 

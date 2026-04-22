@@ -64,10 +64,10 @@
       padding: 12px;
       position: absolute;
       z-index: 1000;
-      top: 130%;
+      top: 140%;
       right: 0;
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.2s ease, top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       font-size: 13px;
       line-height: 1.5;
       white-space: pre-line; /* Preserves \n from JS */
@@ -87,6 +87,59 @@
     .mission-score-badge.active .score-tooltip {
       visibility: visible;
       opacity: 1;
+      top: 130%;
+    }
+
+    /* Generic Custom Tooltip (Based on Mission Score) */
+    .custom-tooltip {
+      visibility: hidden;
+      width: 180px;
+      background-color: #1a1a1a;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 10px;
+      position: absolute;
+      z-index: 1000;
+      bottom: 115%; /* Show above the element */
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.2s ease, bottom 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: normal;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+      font-weight: normal;
+    }
+    .custom-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -6px;
+      border-width: 6px;
+      border-style: solid;
+      border-color: rgba(255,255,255,0.2) transparent transparent transparent;
+    }
+
+    /* Tooltip Severity Colors */
+    .tooltip-yellow { background-color: #f1c40f !important; color: #000 !important; border-color: #d4ac0d !important; }
+    .tooltip-yellow::after { border-top-color: #f1c40f !important; }
+    .tooltip-yellow-below::after { border-bottom-color: #f1c40f !important; } /* For Mission Score */
+
+    .tooltip-red { background-color: #e74c3c !important; color: #fff !important; border-color: #c0392b !important; }
+    .tooltip-red::after { border-top-color: #e74c3c !important; }
+    .tooltip-red-below::after { border-bottom-color: #e74c3c !important; } /* For Mission Score */
+
+    .has-tooltip { position: relative; }
+    .has-tooltip:hover .custom-tooltip,
+    .has-tooltip.active .custom-tooltip {
+      visibility: visible;
+      opacity: 1;
+      bottom: 125%;
     }
 
     /* Reverting to Yellowish Background for Warnings */
@@ -945,6 +998,17 @@ function toggleScoreTooltip(event, el) {
   }
 }
 
+function toggleCustomTooltip(event, el) {
+  event.stopPropagation();
+  const isActive = el.classList.contains('active');
+  document.querySelectorAll('.has-tooltip.active').forEach(b => b.classList.remove('active'));
+  if (!isActive) {
+    el.classList.add('active');
+    const close = () => { el.classList.remove('active'); document.removeEventListener('click', close); };
+    document.addEventListener('click', close);
+  }
+}
+
 function clearLocation() {
   const locIn = document.getElementById('loc-in');
   locIn.value = '';
@@ -1492,19 +1556,19 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
 
     // Determine tooltip reasons based on triggered thresholds
     let reasons = [];
-    if (t >= 35) reasons.push("Extreme Heat");
-    else if (t >= 30) reasons.push("Heat Warning");
-    if (t < 0) reasons.push("Freezing");
-    else if (t < 4) reasons.push("Cold Warning");
-    if (w >= 30) reasons.push("High Winds");
-    if (r >= 40) reasons.push("Heavy Rain");
-    if (f < -2) reasons.push("Extreme Wind Chill");
+    if (t >= 35) reasons.push(`Extreme Heat (${t}°C)`);
+    else if (t >= 30) reasons.push(`Heat Warning (${t}°C)`);
+    if (t < 0) reasons.push(`Freezing (${t}°C)`);
+    else if (t < 4) reasons.push(`Cold Warning (${t}°C)`);
+    if (w >= 30) reasons.push(`High Winds (${w}km/h)`);
+    if (r >= 40) reasons.push(`Heavy Rain (${r}%)`);
+    if (f < -2) reasons.push(`Extreme Wind Chill (${f}°C)`);
     const warnTip = reasons.join(" | ");
 
     const warnStyle = 'font-size: 0.75em; vertical-align: middle; margin-left: 3px; cursor: help;';
-    const heatWarning = isHotMax ? `<span style="${warnStyle}" title="${warnTip}">${(t >= 35 ? "🔴" : "🟡")}⚠️</span>` : "";
-    const coldWarning = isColdMin ? `<span style="${warnStyle}" title="${warnTip}">⚠️</span>` : "";
-    const genericWarning = (isRedSeverity && !heatWarning && !coldWarning) ? `<span style="${warnStyle}" title="${warnTip}">⚠️</span>` : "";
+    const heatWarning = isHotMax ? `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${warnStyle}">${(t >= 35 ? "🔴" : "🟡")}⚠️<div class="custom-tooltip">${warnTip}</div></span>` : "";
+    const coldWarning = isColdMin ? `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${warnStyle}">⚠️<div class="custom-tooltip">${warnTip}</div></span>` : "";
+    const genericWarning = (isRedSeverity && !heatWarning && !coldWarning) ? `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${warnStyle}">⚠️<div class="custom-tooltip">${warnTip}</div></span>` : "";
 
     const isWarning = isHotMax || isColdMin || isRedSeverity;
     const tWeight = isWarning ? "900" : "bold";
