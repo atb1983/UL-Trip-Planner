@@ -1205,18 +1205,23 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     let nWarnReason = ""; // To store the specific reason for the warning
 
     // Standardized threshold logic for slot labeling
+    // Standardized threshold logic for slot labeling
     if (nWind >= 30 || nGust >= 40 || nRain > 70 || nTemp >= 35 || nTemp < 0 || nFeel < -2) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
       hasSignificantWeatherEvent = true;
-      if (nGust >= 40) nWarnReason = " (Dangerous Gusts)";
-      else if (nFeel < -2) nWarnReason = ` (Feels ${nFeel}°C)`;
-    } 
-    else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 7 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
+      if (nGust >= 40) {
+        nWarnReason = " (Dangerous Gusts)";
+      } else if (nFeel < -2) {
+        nWarnReason = ` (Feels ${nFeel}°C)`;
+      }
+    } else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 7 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
       nColor = 'color: #f1c40f;'; // Yellow Warning
       nWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-      if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
       hasSignificantWeatherEvent = true;
+      if (nFeel < 10 && nTemp >= 10) {
+        nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
+      }
     }
 
     let tempIcon = ""; // Removed to limit to 1 condition icon per slot
@@ -1243,11 +1248,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tmGust = mDay2.cold.gust ? parseInt(mDay2.cold.gust) : 0;
       const tmRain = parseInt(mDay2.cold.rain);
       let tmColor = ""; let tmWarn = "";
-      if (tmWind >= 30 || tmGust >= 40 || tmRain > 70 || tmTemp >= 35 || tmTemp < 0) {
-        tmColor = 'color: #ff7675;'; tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-        hasSignificantWeatherEvent = true;
-      } else if (tmWind >= 15 || tmRain > 40 || tmTemp < 10 || (isHighIntensity ? tmTemp >= 25 : tmTemp >= 30)) {
-        tmColor = 'color: #f1c40f;'; tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+      const tmSev = getWeatherSeverity(mDay2.cold, isHighIntensity);
+      if (tmSev.severity > 0) {
+        tmColor = `color: ${tmSev.color};`;
+        tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
         hasSignificantWeatherEvent = true;
       }
       const tmStyle = tmColor ? `style="${tmColor}"` : "";
@@ -1261,11 +1265,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const tMXGust = mDay2.peak.gust ? parseInt(mDay2.peak.gust) : 0;
       const tMXRain = parseInt(mDay2.peak.rain);
       let tMXColor = ""; let tMXWarn = "";
-      if (tMXWind >= 30 || tMXGust >= 40 || tMXRain > 70 || tMXTemp >= 35 || tMXTemp < 0 || tMXGust >= 40) {
-        tMXColor = 'color: #ff7675;'; tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-        hasSignificantWeatherEvent = true;
-      } else if (tMXWind >= 15 || tMXRain > 40 || tMXTemp < 10 || (isHighIntensity ? tMXTemp >= 25 : tMXTemp >= 30)) {
-        tMXColor = 'color: #f1c40f;'; tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
+      const tMXSev = getWeatherSeverity(mDay2.peak, isHighIntensity);
+      if (tMXSev.severity > 0) {
+        tMXColor = `color: ${tMXSev.color};`;
+        tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
         hasSignificantWeatherEvent = true;
       }
       const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
@@ -1559,11 +1562,9 @@ function calculateMissionScore(params) {
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
       maxUviOverall = Math.max(maxUviOverall, parseInt(slot.uvi || 0));
 
-      // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
-      if (w >= 30 || r > 70 || t >= 35 || t < 0 || f < -2) maxWeatherSeverity = 2;
-      // Yellow if: wind >= 15, rain > 40, chilly (<10), wind chill (<7), UV >= 8, or heat vs intensity
-      else if (maxWeatherSeverity < 1 && 
-              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
+      // Use central helper for severity calculation
+      const sevResult = getWeatherSeverity(slot, isHighIntensity);
+      maxWeatherSeverity = Math.max(maxWeatherSeverity, sevResult.severity);
     });
     
     // If weatherObj is available, update overall min/max temps and UVI
@@ -1807,4 +1808,36 @@ function getThermalIcon(feelTemp) {
   if (!icon) return "";
   // Using title attribute for native tooltips and help cursor to indicate interactivity
   return `<span title="${tip}" style="cursor: help; margin-left: 2px;">${icon} </span>`;
+}
+
+/**
+ * CENTRAL SEVERITY LOGIC: Determines if conditions are normal, warning, or alert.
+ * @returns {Object} { severity: 0|1|2, reason: string, color: hex }
+ */
+function getWeatherSeverity(slot, isHighIntensity) {
+  if (!slot) return { severity: 0, reason: "", color: "" };
+  
+  const t = parseInt(slot.temp);
+  const f = parseInt(slot.feel);
+  const w = parseInt(slot.wind);
+  const g = slot.gust ? parseInt(slot.gust) : 0;
+  const r = parseInt(slot.rain);
+
+  // RED ALERT: Extreme conditions
+  if (w >= 30 || g >= 40 || r > 70 || t >= 35 || t < 0 || f < -2) {
+    let reason = "";
+    if (g >= 40) reason = " (Dangerous Gusts)";
+    else if (f < -2) reason = ` (Feels ${f}°C)`;
+    else if (t >= 35) reason = " (Extreme Heat)";
+    return { severity: 2, reason, color: '#ff7675' };
+  }
+
+  // YELLOW WARNING: Marginal or stressing conditions
+  if (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
+    let reason = "";
+    if (f < 10 && t >= 10) reason = ` (Feels ${f}°C)`;
+    return { severity: 1, reason, color: '#f1c40f' };
+  }
+
+  return { severity: 0, reason: "", color: "" };
 }
