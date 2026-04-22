@@ -132,6 +132,22 @@
       animation: vis-pulse 2s infinite ease-in-out;
     }
 
+    /* Pulse Dot for Live Data */
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: #ff4d4d;
+      border-radius: 50%;
+      display: inline-block;
+      margin-left: 6px;
+      animation: pulse-red 2s infinite;
+    }
+    @keyframes pulse-red {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(255, 77, 77, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
+    }
+
     /* Clickable Header Pills */
     .header-btn {
       display: inline-flex;
@@ -1368,15 +1384,15 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   const slot = (dayIdx === 0 && currentSlot) ? currentSlot : dayData.start;
   
   // "Quick Out" pivot: Show next two forecast blocks instead of Min/Max for Today
-  if (duration === 'quick' && dayIdx === 0 && dayData.hourly && dayData.hourly.length >= 3) {
-    columns.push({ title: "NOW", icon: "🕒", color: "#eee", slot, time: null, isNight: isNightNow });
-    
-    dayData.hourly.slice(1, 3).forEach((h, idx) => {
+  if (duration === 'quick' && dayIdx === 0 && dayData.hourly && dayData.hourly.length >= 2) {
+    columns.push({ title: "NOW", icon: "🕒", color: "#eee", slot, time: fullWeather.lastUpdated, isNight: isNightNow });
+    dayData.hourly.slice(0, 2).forEach((h, idx) => {
       const isNightAtSlot = (h.dt < fullWeather.sunriseRaw || h.dt > fullWeather.sunsetRaw);
-      columns.push({ title: idx === 0 ? "+1 HOUR" : "+2 HOURS", icon: "⏳", color: "#eee", slot: h.slot, time: h.time, isNight: isNightAtSlot });
+      const deltaLabel = idx === 0 ? "+1 HOUR" : "+2 HOURS";
+      columns.push({ title: deltaLabel, icon: "⏳", color: "#eee", slot: h.slot, time: h.time, isNight: isNightAtSlot });
     });
   } else {
-    columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? null : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
+    columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? fullWeather.lastUpdated : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
     columns.push({ title: "MIN", icon: "📉", color: "#eee", slot: dayData.cold, time: dayData.coldTime, isNight: true });
     columns.push({ title: "MAX", icon: "📈", color: "#eee", slot: dayData.peak, time: dayData.peakTime, isNight: false });
   }
@@ -1388,6 +1404,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   columns.forEach((col, i) => {
     const isFutureStart = i === 0 && dayIdx > 0;
     const isQuickNow = (duration === 'quick' && dayIdx === 0 && i === 0);
+    const liveBadge = isQuickNow ? '<span class="pulse-dot" title="Live Data"></span>' : '';
     const highlightClass = isFutureStart ? 'future-start-highlight' : '';
     const liveStyle = isQuickNow ? `border: 1px solid var(--accent); border-radius: 8px; background: rgba(52, 152, 219, 0.05);` : 'border: 1px solid transparent;';
     const border = (!isFutureStart && !isQuickNow && i < columns.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.1);' : '';
@@ -1455,7 +1472,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${liveStyle} ${border} padding: 4px 8px; position: relative;">
         <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px; display: flex; align-items: center; min-height: 34px;">
-          <span style="margin-right: 6px;">${col.icon}</span> <b style="font-weight: 800;">${col.title}</b> ${col.time ? `<small style="opacity:0.6;"> @ ${col.time}</small>` : ''}
+          <span style="margin-right: 6px;">${col.icon}</span> <b style="font-weight: 800;">${col.title}</b>${liveBadge} ${col.time ? `<small style="opacity:0.6;"> @ ${col.time}</small>` : ''}
           ${col.isNight ? '<span style="margin-left: auto; font-size: 20px; line-height: 1; margin-top: -2px;">🌙</span>' : ''}
         </div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; min-height: 38px;">
