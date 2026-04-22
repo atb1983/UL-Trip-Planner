@@ -1382,9 +1382,12 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     
     const t = parseInt(col.slot.temp), f = parseInt(col.slot.feel), w = parseInt(col.slot.wind), r = parseInt(col.slot.rain), h = parseInt(col.slot.humidity);
     
+    const isRedSeverity = (w >= 30 || r >= 40 || t >= 35 || t < 0 || f < -2);
+    const alertRed = "#ff7675";
+
     // Temperature color logic: Context-aware
-    let tColor = "#ffffff";
-    if (col.title === "MIN") tColor = "#3498db";
+    let tColor = isRedSeverity ? alertRed : "#ffffff";
+    if (!isRedSeverity && col.title === "MIN") tColor = "#3498db";
     else if (col.title === "MAX") tColor = "var(--sun)";
     else if (t <= 5) tColor = "#3498db";
     else if (t >= 30) tColor = "var(--sun)";
@@ -1400,16 +1403,17 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const warnStyle = 'font-size: 0.75em; vertical-align: middle; margin-left: 3px;';
     const heatWarning = isHotMax ? `<span style="${warnStyle}">${(t >= 35 ? "🔴" : "🟡")}⚠️</span>` : "";
     const coldWarning = isColdMin ? `<span style="${warnStyle}">⚠️</span>` : "";
+    const genericWarning = (isRedSeverity && !heatWarning && !coldWarning) ? `<span style="${warnStyle}">⚠️</span>` : "";
 
-    const isWarning = isHotMax || isColdMin;
+    const isWarning = isHotMax || isColdMin || isRedSeverity;
     const tWeight = isWarning ? "900" : "bold";
     const tSize = isWarning ? "27px" : "24px";
 
     const shakeClass = isFreezingMin ? 'freeze-shake' : '';
 
     // feels color grading logic
-    let fColor = "#ffffff";
-    if (col.title === "MIN") fColor = "#3498db";
+    let fColor = isRedSeverity ? alertRed : "#ffffff";
+    if (!isRedSeverity && col.title === "MIN") fColor = "#3498db";
     else if (col.title === "MAX") fColor = "var(--sun)";
     else if (f <= 5) fColor = "#3498db";
     else if (f >= 30) fColor = "var(--sun)";
@@ -1418,13 +1422,13 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
     const mainIcon = (col.isNight && condEmoji === '☀️') ? '' : `<span style="font-size: 26px;">${condEmoji}</span>`;
     html += `
       <div class="${highlightClass} ${shakeClass}" style="flex: 1; ${border} padding: 4px 8px; position: relative;">
-        <div style="font-size: 12px; color: ${col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
+        <div style="font-size: 12px; color: ${isRedSeverity ? alertRed : col.color}; opacity: 0.8; margin-bottom: 4px;">${col.icon} <b>${col.title}</b> ${col.time ? `<small style="opacity:0.6;">@ ${col.time}</small>` : ''}</div>
         ${col.isNight ? '<span style="position: absolute; top: 4px; right: 4px; font-size: 20px;">🌙</span>' : ''}
         <div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px;">
-          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}</b>
+          <b style="font-size: ${tSize}; color: ${tColor}; font-weight: ${tWeight};">${isNaN(t) ? '--' : t + '°C'} ${heatWarning}${coldWarning}${genericWarning}</b>
           ${mainIcon}
         </div>
-        <div class="feel-val" style="margin-bottom:4px; color: ${Math.abs(t - f) > 5 ? '#ff7675' : fColor}; ${Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">Feels ${col.slot.feel}</div>
+        <div class="feel-val" style="margin-bottom:4px; color: ${isRedSeverity || Math.abs(t - f) > 5 ? alertRed : fColor}; ${isRedSeverity || Math.abs(t - f) > 5 ? 'font-weight: bold;' : ''}">Feels ${col.slot.feel}</div>
         <div style="font-size: 12px; margin-top: 6px; color: #888; font-size: 10px;">
           💨 <span style="color:${wColor}">${col.slot.wind}</span> | 🌧️ <span style="color:${rColor}">${col.slot.rain}</span> | 💧 <span style="color:${hColor}">${col.slot.humidity}</span>
         </div>
