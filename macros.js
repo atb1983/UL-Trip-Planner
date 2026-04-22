@@ -807,7 +807,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const minsToSunset = Math.round(hoursToSunset * 60);
   const conditionTxt = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
   const conditionLower = conditionTxt;
-  const sunsetThreshold = (conditionLower.includes('cloud') || conditionLower.includes('overcast')) ? 240 : 180;
+  const sunsetThreshold = (conditionLower.includes('cloud') || conditionLower.includes('overcast')) ? 120 : 90; // 2 hours for cloudy, 1.5 hours for clear
   const isNearSunset = duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
   const isNight = currentTime > sunsetTime || currentTime < sunriseTime;
 
@@ -876,17 +876,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   const isHighIntensity = (act.includes("running") || act.includes("cycling"));
 
-  // Define Briefing Color based on Difficulty (Terrain + Intensity + Weather)
-  let briefingColor = "green";
-  if (check.wind >= 30 || check.rain > 70 || check.temp >= 35 || (check.feel < -2)) {
-    statusEmoji = "🔴";
-    briefingColor = "red";
-  } else if ((isHighIntensity && check.temp >= 25) || (!isHighIntensity && check.temp >= 30) || 
-           check.temp < 10 || check.wind >= 15 || (check.uvi >= 8) || isHighIntensity) {
-    statusEmoji = "🟡";
-    briefingColor = "yellow";
-  }
-
   // Helper to wrap advice in a UI-friendly card with an optional header
   const wrapAdv = (text, type = 'info', title = '') => {
     const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
@@ -905,11 +894,15 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   const scoreData = calculateMissionScore({
     isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
-    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp
+    statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp
   });
-  const { missionScore, scoreExplanation, scoreColor } = scoreData;
+  const { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity } = scoreData;
   const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
   const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
+
+  // Unified Briefing Color logic based on detected severity
+  const briefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
+  statusEmoji = maxWeatherSeverity === 2 ? "🔴" : (maxWeatherSeverity === 1 ? "🟡" : "🟢");
 
   const intensityIcon = act.includes("running") ? "🏃" : (act.includes("cycling") ? "🚴" : "🥾");
   const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
@@ -1201,14 +1194,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     let nWarn = "";
     let nWarnReason = ""; // To store the specific reason for the warning
 
-    // Red Alert conditions (using nFeel for extreme cold)
-    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nFeel < -2) {
+    // Standardized threshold logic for slot labeling
+    if (nWind >= 30 || nRain > 70 || nTemp >= 35 || nTemp < 0 || nFeel < -2) {
       nColor = 'color: #ff7675;'; // Red Alert
       nWarn = "⚠️ ";
       if (nFeel < -2) nWarnReason = ` (Feels ${nFeel}°C)`;
     } 
-    // Yellow Warning conditions (including nFeel for cold warning)
-    else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 10 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
+    else if (nWind >= 15 || nRain > 40 || nTemp < 10 || nFeel < 7 || (isHighIntensity ? nTemp >= 25 : nTemp >= 30)) {
       nColor = 'color: #f1c40f;'; // Yellow Warning
       nWarn = "⚠️ ";
       if (nFeel < 10 && nTemp >= 10) nWarnReason = ` (Feels ${nFeel}°C)`; // Warn if feel is cold but temp isn't
@@ -1537,17 +1529,18 @@ function calculateMissionScore(params) {
     slots.forEach(slot => {
       if (!slot) return;
       const t = parseInt(slot.temp);
+      const f = parseInt(slot.feel);
       const w = parseInt(slot.wind);
       const r = parseInt(slot.rain);
       maxWindOverall = Math.max(maxWindOverall, w); // Update the overall max wind
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
       maxUviOverall = Math.max(maxUviOverall, parseInt(slot.uvi || 0));
 
-      // Red if: wind >= 30, rain > 70, freezing, or extreme heat (>= 35)
-      if (w >= 30 || r > 70 || t >= 35 || t < 0) maxWeatherSeverity = 2;
-      // Yellow if: wind >= 15, rain > 40, chilly (<10), UV >= 8, or heat vs intensity
+      // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
+      if (w >= 30 || r > 70 || t >= 35 || t < 0 || f < -2) maxWeatherSeverity = 2;
+      // Yellow if: wind >= 15, rain > 40, chilly (<10), wind chill (<7), UV >= 8, or heat vs intensity
       else if (maxWeatherSeverity < 1 && 
-              (w >= 15 || r > 40 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
+              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
     });
     
     // If weatherObj is available, update overall min/max temps and UVI
@@ -1634,7 +1627,7 @@ function calculateMissionScore(params) {
   const scoreColor = missionScore > 80 ? "#2ecc71" : (missionScore > 50 ? "#f1c40f" : "#e74c3c");
   scoreExplanation += `\nFinal Score: ${missionScore}/100`;
 
-  return { missionScore, scoreExplanation, scoreColor };
+  return { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity };
 }
 
 function getRandomULTip() {
