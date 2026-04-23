@@ -298,11 +298,13 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
         const slot = (startIdx === 0) ? weather.current : mDay1.start;
         targetTemp = parseInt(slot.feel);
         context = (startIdx === 0) ? "Current temp" : "Start temp";
-      } 
-      else {
-        // For longer trips, find the lowest temperature across all mission windows
+      } else if (duration === 'day') {
+        targetTemp = parseInt(mDay1.peak.feel);
+        context = "Peak temp";
+      } else {
+        // Find the lowest temperature across all relevant mission windows
         let temps = [parseInt(mDay1.peak.feel), parseInt(mDay1.cold.feel)];
-        if (duration === 'overnight' && weather.days[startIdx + 1]) {
+        if (weather.days[startIdx + 1]) {
           temps.push(parseInt(weather.days[startIdx + 1].cold.feel));
           temps.push(parseInt(weather.days[startIdx + 1].peak.feel));
         }
@@ -1001,6 +1003,52 @@ function reverseGeocode(lat, lon) {
   return WeatherInteractor.reverseGeocode(lat, lon);
 }
 
+/**
+ * HELPER: Returns rain icons, colors, and descriptors to ensure UI consistency.
+ */
+function getRainNarrative(rainProb) {
+  const r = parseInt(rainProb) || 0;
+  if (r >= 70) return { icon: "⛈️", desc: "Storms/Torrents", color: "#ff7675" };
+  if (r >= 40) return { icon: "🌧️", desc: "Very Rainy", color: "#ff7675" };
+  if (r > 15) return { icon: "☁️", desc: "Rainy", color: "#3498db" };
+  return { icon: null, desc: "", color: "#eee" };
+}
+
+/**
+ * HELPER: Returns UV risk levels, icons, and narrative strings.
+ */
+function getUVNarrative(uvi) {
+  const val = parseInt(uvi) || 0;
+  const risk = val >= 11 ? "extreme" : (val >= 8 ? "very high" : (val >= 6 ? "high" : (val >= 3 ? "moderate" : "low")));
+  const icon = val >= 6 ? "⚠️ ☀️" : "☀️";
+  const color = val >= 8 ? "#ff4d4d" : (val >= 6 ? "#e67e22" : (val >= 3 ? "#f1c40f" : "#4ade80"));
+  const spf = val >= 11 ? "50+" : (val >= 8 ? "50" : (val >= 6 ? "30-50" : "30"));
+  const line = val >= 3 ? `, with <b>${risk} UV exposure</b> ${icon}` : "";
+  
+  return { val, risk, icon, color, spf, line };
+}
+
+/**
+ * HELPER: Checks for humidity-related hazards like Heat Stroke or Condensation.
+ */
+function getHumidityHazards(temp, humidity, isDropping) {
+  const hazards = [];
+  const h = parseInt(humidity) || 0;
+  const t = parseInt(temp) || 0;
+
+  if (t >= 30 && h >= 60) {
+    const msg = h >= 70 
+      ? "High humidity prevents sweat from evaporating. Extreme heat stroke risk. Reduce intensity and find shade."
+      : "High humidity and heat detected. Sweat evaporation is less efficient. Monitor hydration closely.";
+    hazards.push({ title: "🌡️ HEAT STROKE RISK", text: msg, type: "warning" });
+  }
+
+  if (h > 85 && (isDropping || t < 15)) {
+    hazards.push({ title: "💧 CONDENSATION WARNING", text: "High humidity + dropping temperatures. Significant tent condensation likely. Keep down gear away from walls.", type: "weather" });
+  }
+  return hazards;
+}
+
 function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0") {
   var adv = [];
   var statusEmoji = "🟢"; 
@@ -1088,20 +1136,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   const isHighIntensity = (act.includes("running") || act.includes("cycling"));
 
-  // Helper to wrap advice in a UI-friendly card with an optional header
-  const wrapAdv = (text, type = 'info', title = '') => {
-    const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
-    return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
-  };
-
-  // Define UV context for the natural language briefing
-  const uvVal = check.uvi || 0;
-  const uvRisk = uvVal >= 11 ? "extreme" : (uvVal >= 8 ? "very high" : (uvVal >= 6 ? "high" : (uvVal >= 3 ? "moderate" : "low")));
-  const uvIcon = uvVal >= 6 ? "⚠️ ☀️" : "☀️";
-  const uvColor = uvVal >= 8 ? "#ff4d4d" : (uvVal >= 6 ? "#e67e22" : (uvVal >= 3 ? "#f1c40f" : "#4ade80"));
-  const uvSpf = uvVal >= 11 ? "50+" : (uvVal >= 8 ? "50" : (uvVal >= 6 ? "30-50" : "30"));
-  const uvLine = uvVal >= 3 ? `, with <b>${uvRisk} UV exposure</b> ${uvIcon}` : "";
-  
+  const uv = getUVNarrative(check.uvi);
   const conditionLower = (check.condition || "stable").toLowerCase();
   const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
   const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
@@ -1191,33 +1226,25 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   }
 
   // --- 3. EXTREME HEAT LOGIC (Hot city Style) ---
-  let currentUvi = check.uvi || 0;
-  if (currentUvi >= 3) {
-    const risk = currentUvi >= 11 ? "EXTREME" : (currentUvi >= 8 ? "VERY HIGH" : (currentUvi >= 6 ? "HIGH" : "MODERATE"));
-    const spf = currentUvi >= 11 ? "50+" : (currentUvi >= 8 ? "50" : (currentUvi >= 6 ? "30-50" : "30"));
-    adv.push(wrapAdv(`Actual UV Index is ${currentUvi} (${risk}). Sun protection essential: Apply SPF ${spf}.`, "warning", "☀️ UV RADIATION ALERT"));
+  if (uv.val >= 3) {
+    adv.push(wrapAdv(`Actual UV Index is ${uv.val} (${uv.risk.toUpperCase()}). Sun protection essential: Apply SPF ${uv.spf}.`, "warning", "☀️ UV RADIATION ALERT"));
   } else if (check.temp > 25) {
     adv.push(wrapAdv("High UV radiation likely. Apply SPF 30+ and wear a wide-brimmed hat or sun hoodie.", "warning", "☀️ UV INDEX ALERT"));
-  }
-
-  // --- HYDRATION ALERT: High UV + High Temp ---
-  if (currentUvi >= 6 && check.temp >= 25) {
-    adv.push(wrapAdv("High UV and warm temperatures increase fluid loss. Prioritize consistent hydration and consider electrolyte supplements.", "nutrition", "💧 HYDRATION ALERT"));
   }
 
   // --- PEAK HYDRATION ALERT: High UV + High Temp during Peak window ---
   if (weatherObj && weatherObj.peak) {
     const peakTemp = parseInt(weatherObj.peak.temp);
-    const peakUvi = weatherObj.peak.uvi || 0;
-    if (peakTemp >= 28 && peakUvi >= 7) {
-      adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUvi}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
+    const peakUv = getUVNarrative(weatherObj.peak.uvi);
+    if (peakTemp >= 28 && peakUv.val >= 7) {
+      adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUv.val}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
     }
   }
 
-  // --- HEAT STROKE RISK: High Temp + High Humidity ---
-  if (check.temp >= 30 && check.humidity >= 70) {
-    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade.", "warning", "🌡️ HEAT STROKE RISK"));
-  }
+  // Humidity Hazards (Heat Stroke & Condensation)
+  const isDropping = (weatherObj && weatherObj.current && weatherObj.cold) ? (parseInt(weatherObj.current.temp) > parseInt(weatherObj.cold.temp)) : false;
+  const humidityHazards = getHumidityHazards(check.temp, check.humidity, isDropping);
+  humidityHazards.forEach(h => adv.push(wrapAdv(h.text, h.type, h.title)));
 
   // --- STALE DATA WARNING (Data > 2 hours old) ---
   if (useLiveWeather && weatherObj && weatherObj.lastUpdatedRaw) {
@@ -1226,11 +1253,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       const ageHrs = (dataAgeMins / 60).toFixed(1);
       adv.push(wrapAdv(`Forecast data is ${ageHrs}h old. Weather in dynamic environments can shift rapidly; refresh for maximum precision.`, "warning", "🔄 STALE DATA ALERT"));
     }
-  }
-
-  // --- NEW: HEAT STROKE RISK (Specific Thresholds) ---
-  if (check.temp > 32 && check.humidity > 60) {
-    adv.push(wrapAdv("High humidity prevents sweat from evaporating, significantly increasing internal body temperature. Extreme heat stroke risk. Reduce intensity and find shade immediately.", "warning", "🌡️ HEAT STROKE RISK"));
   }
 
   if (check.temp > 30) {
@@ -1333,32 +1355,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     adv.push(wrapAdv("Mission starting after dark. Technical navigation is significantly more difficult; verify your GPS tracks and prioritize high-lumen output.", "warning", "🔦 NIGHT NAVIGATION"));
   }
 
-  // --- 7. NEW: ENVIRONMENTAL & LOGISTICS (Points 1 & 2) ---
-  
-  // Condensation Logic (Dew Point Approximation)
-  const humidity = check.humidity || 0;
-  const isDropping = (weatherObj && weatherObj.current && weatherObj.cold) ? 
-                     (parseInt(weatherObj.current.temp) > parseInt(weatherObj.cold.temp)) : false;
-
-  if (humidity > 85 && (isDropping || check.temp < 15)) {
-    adv.push(wrapAdv("High humidity + dropping temperatures detected. Significant tent condensation likely. Keep down gear away from walls.", "weather", "💧 CONDENSATION WARNING"));
-  }
-
-  // Battery Logistics
-  if (check.temp < 5) {
-    adv.push(wrapAdv("Cold temperatures significantly reduce Li-ion capacity. Sleep with your powerbank and phone inside your sleeping bag.", "nutrition", "🔋 BATTERY DRAIN"));
-  }
-
-  if (check.temp > 32) {
-    adv.push(wrapAdv("High heat increases battery internal resistance. Avoid charging devices in direct sunlight or enclosed bike bags.", "warning", "🔋 THERMAL STRESS"));
-  }
-
-  // Nutrition
-  if (act.includes("cycling")) {
-    const nutritionTxt = check.temp > 30 ? "Prioritize liquid carbs over solids." : "Aim for 30-60g carbs/hr.";
-    adv.push(wrapAdv(nutritionTxt, "nutrition", "🚲 FUELING STRATEGY"));
-  }
-
   // --- MOSQUITO NET LOGIC ---
   const now = new Date();
   const month = now.getMonth();
@@ -1427,12 +1423,21 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const nRainStyle = `style="color: ${getStatColor(nRain, 'rain')}"`;
     const nHumStyle = `style="color: ${getStatColor(startSlot.humidity, 'hum')}"`;
 
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${startEmoji} ${startSlot.condition}</b>)`}</span>`;
+    // Start Narrative
+    const startRain = getRainNarrative(nRain);
+    const startRainText = startRain.desc ? ` (<span style="color:${startRain.color}"><b>${nRain}%</b></span> - <i>${startRain.desc}</i>)` : "";
+    const finalStartEmoji = startRain.icon || startEmoji;
+
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalStartEmoji} ${startSlot.condition}</b>)${startRainText}`}</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
-    const peakTempInt = parseInt(mDay1.peak.temp);
-    const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${sunIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})`;
+    // Peak Narrative
+    const pRain = parseInt(mDay1.peak.rain);
+    const pRainNar = getRainNarrative(pRain);
+    const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${pRain}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
+    const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
+
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
 
     if (duration === 'overnight' && mDay2) {
       const tomColdCond = mDay2.cold.condition.toLowerCase();
@@ -1549,25 +1554,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   }
   briefingLines.push(weatherSection);
 
-  // 4. GEAR & LOGISTICS
-  const quickAdviceObj = generateQuickAdvice(check, isSunny);
-
-  let gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}`;
-  if (quickAdviceObj.color !== 'inherit') {
-    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${quickAdviceObj.color}">${quickAdviceObj.text}</span>`;
-  } else {
-    gearSection += `<br>&nbsp;&nbsp;&nbsp;┗ 📦 <b>Status:</b> Standard loadout confirmed.`;
-  }
-  briefingLines.push(gearSection);
-
-  const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
-    `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
-
-  const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
-  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
-
-  // --- DYNAMIC HAZARD SCANNING FOR SUMMARY ---
+  // 4. GEAR & LOGISTICS - DYNAMIC HAZARD SCANNING
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj ? weatherObj.days[startIdx].startTime : "");
@@ -1586,8 +1573,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     }
 
     slots.forEach(item => {
+      if (!item.s) return;
       const sev = getWeatherSeverity(item.s, isHighIntensity).severity;
-      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(item.s.rain) > parseInt(hazardSlot.rain))) {
+      // Update hazard slot if this window is more dangerous, or equally dangerous but wetter
+      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(item.s.rain) > (parseInt(hazardSlot.rain) || 0))) {
         currentMaxSev = sev;
         hazardSlot = item.s;
         hazardLabel = item.l;
@@ -1599,18 +1588,25 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const finalAdvice = generateQuickAdvice(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"));
   const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
 
-  const updatedGearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
+  const gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
     `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}${hazardReport}` +
     `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${finalAdvice.color}">${finalAdvice.text}</span>`;
+  
+  briefingLines.push(gearSection);
 
-  const finalMissionBriefing = briefingLines.slice(0, -1).join("<br><br>") + "<br><br>" + updatedGearSection + "<br>" + footerDiv;
+  const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
+    `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
+
+  const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
+  const finalBriefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
+  const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
   // Add the Tip at the end of the advice container
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
   return {
     status: "", // Content integrated into briefing
-    briefing: wrapAdv(finalMissionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
+    briefing: wrapAdv(missionBriefing, `briefing briefing-${finalBriefingColor}`, briefingTitle),
     advice: `<div class="advice-container">${adv.join("")}</div>`
   };
 }
