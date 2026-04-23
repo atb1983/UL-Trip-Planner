@@ -19,40 +19,6 @@
  * @property {number} score - The mission score (0-100)
  */
 
-/**
- * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
- */
-const CONFIG = {
-  AVG_ITEM_WEIGHT: 0.380, // kg
-  THRESHOLDS: [
-    { max: 0, label: "<0°C" }, { max: 2, label: "0–2°C" }, { max: 5, label: "2–5°C" },
-    { max: 8, label: "5–8°C" }, { max: 12, label: "8–12°C" }, { max: 15, label: "12–15°C" },
-    { max: 18, label: "15–18°C" },
-    { max: 99, label: ">18º" } // Ensure any high temp maps to the top gear tier
-  ],
-  DOG: {
-    WATER_BASE: 40, // ml per kg per day (base)
-  },
-  WEATHER: {
-    CACHE_VERSION: "weather_v4",
-    CACHE_TTL: 900 // 15 mins
-  },
-  SHEETS: {
-    CLOTHING: "Clothing & Activities",
-    SLEEP: "Sleep System"
-  },
-  BASE_GEAR: [
-    { name: "Backpack 🎒", weight: 0.85 }, 
-    { name: "Stakes 📍", weight: 0.08 },
-    { name: "Ground Sheet / Net 🕸️", weight: 0.15 },
-    { name: "Headlamp 🔦", weight: 0.06 }, 
-    { name: "First Aid Kit 🩹", weight: 0.12 }, 
-    { name: "Water Filter 💧", weight: 0.09 },
-    { name: "Powerbank 🔋", weight: 0.22 }, 
-    { name: "Microfiber Towel 🧼", weight: 0.04 },
-    { name: "Toothbrush & Paste 🪥", weight: 0.03 }
-  ]
-};
 
 /**
  * Run this function from the Apps Script editor to verify your API Key.
@@ -335,78 +301,47 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
 
     // 2. FETCH CLOTHING
     var clothData = getSheet(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
-    var foundClothing = { active: "-", static: "-", shell: "-", bottoms: "-", gloves: "-", acc: "-" };
-    var foundDogActive = "-";
+    const clothingRow = clothData.slice(1).find(row => 
+      (row[0] || "").toString().toLowerCase().includes(searchAct) && 
+      (row[1] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
+    );
 
-    for (var i = 1; i < clothData.length; i++) {
-      // Activity is column 0, Min Temp is column 1
-      var cellAct = clothData[i][0] ? clothData[i][0].toString().toLowerCase() : "";
-      var cellTmp = clothData[i][1] ? clothData[i][1].toString().replace(/\s+/g, '').toLowerCase() : "";
-
-      if (cellAct.includes(searchAct) && cellTmp === searchTmp) {
-        foundClothing = {
-          active: clothData[i][2] || "-",
-          static: clothData[i][3] || "-",
-          shell: clothData[i][4] || "-",
-          bottoms: clothData[i][5] || "-",
-          gloves: clothData[i][6] || "-",
-          acc: clothData[i][7] || "-"
-        };
-        
-        // Accumulate weights if they exist in Column K (Index 10)
-        if (!isNaN(parseFloat(clothData[i][10]))) totalWeight += clothData[i][10];
-        foundDogActive = clothData[i][8] || "-";
-        break;
-      }
+    if (clothingRow) {
+      result.clothing = {
+        active: clothingRow[2] || "-", static: clothingRow[3] || "-",
+        shell: clothingRow[4] || "-", bottoms: clothingRow[5] || "-",
+        gloves: clothingRow[6] || "-", acc: clothingRow[7] || "-"
+      };
+      result.dog.active = clothingRow[8] || "-";
+      if (!isNaN(parseFloat(clothingRow[10]))) totalWeight += parseFloat(clothingRow[10]);
     }
-    result.clothing = foundClothing;
-    result.dog.active = foundDogActive;
 
     // 3. FETCH SLEEP SYSTEM (Sheet: Sleep System)
-    var foundSleep = { pad: "-", bag: "-", base: "-", tent: "-", acc: "-" };
-    var foundDogSleep = "-";
-
-    if (sleepMode === "none") {
-      // If "none", ensure sleep items are cleared
-      foundSleep = { pad: "-", bag: "-", base: "-", tent: "-", acc: "-" };
-      foundDogSleep = "-";
-    } else {
+    if (sleepMode !== "none") {
       var sleepData = getSheet(CONFIG.SHEETS.SLEEP).getDataRange().getValues();
-      // Determine which table to use
-      // Comfort is usually the first table (Rows 1-9)
-      // Ultralight is usually the second table (Starts after the second "Min Temp" header)
       var tableStart = 1;
+      
       if (sleepMode === "ultralight") {
-        var headersFound = 0;
-        for (var k = 0; k < sleepData.length; k++) {
-          if (sleepData[k][0].toString().includes("Min Temp")) {
-            headersFound++;
-            if (headersFound === 2) { tableStart = k + 1; break; }
-          }
-        }
+        // Find second table start
+        const headerIndices = sleepData.reduce((acc, row, idx) => 
+          row[0].toString().includes("Min Temp") ? [...acc, idx] : acc, []);
+        if (headerIndices.length >= 2) tableStart = headerIndices[1] + 1;
       }
 
-      for (var j = tableStart; j < sleepData.length; j++) {
-        var sTemp = sleepData[j][0] ? sleepData[j][0].toString().toLowerCase().trim() : "";
-        if (sTemp === "") break; // End of table
-        if (sTemp === searchTmp) {
-          foundSleep = {
-            pad: sleepData[j][1] || "-",
-            tent: sleepData[j][2] || "-",
-            bag: sleepData[j][3] || "-",
-            base: (sleepData[j][4] || "-") + " + " + (sleepData[j][5] || "-"),
-            acc: (sleepData[j][6] || "-")
-          };
-          
-          // Accumulate weight from Sleep System Column I (Index 8)
-          if (!isNaN(parseFloat(sleepData[j][8]))) totalWeight += sleepData[j][8];
-          foundDogSleep = sleepData[j][7] || "-";
-          break;
-        }
+      const sleepRow = sleepData.slice(tableStart).find(row => 
+        (row[0] || "").toString().toLowerCase().trim() === searchTmp
+      );
+
+      if (sleepRow) {
+        result.sleep = {
+          pad: sleepRow[1] || "-", tent: sleepRow[2] || "-",
+          bag: sleepRow[3] || "-", acc: sleepRow[6] || "-",
+          base: (sleepRow[4] || "-") + " + " + (sleepRow[5] || "-")
+        };
+        result.dog.sleep = sleepRow[7] || "-";
+        if (!isNaN(parseFloat(sleepRow[8]))) totalWeight += parseFloat(sleepRow[8]);
       }
     }
-    result.sleep = foundSleep;
-    result.dog.sleep = foundDogSleep;
 
     // --- DYNAMIC EXTRA GEAR SCAN ---
     let extraC = [];
@@ -445,6 +380,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     result.dog.extra = highlightExtras(extraD);
 
     const hasHeadlamp = baseGearString.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
+    const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
 
     // Now call getAdvice with headlamp status
     var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate);
@@ -464,33 +400,12 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     // Initialize with a shallow copy of base gear to keep the global config immutable
     var uniqueList = [...CONFIG.BASE_GEAR];
 
-    // --- DYNAMIC HYDRATION LOGIC (Add to Checklist) ---
-    const durHours = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 24);
-    let hWR = 5, dWR = 2.5, hCR = 3.5, dCR = 3; // Base rates (per kg/hr)
-    if (searchAct.includes("run") || searchAct.includes("cycl")) { hWR = 10; dWR = 8; hCR = 9; dCR = 12; }
-    else if (searchAct.includes("hike")) { hWR = 7; dWR = 5; hCR = 5.5; dCR = 7; }
-
-    // Env adjustments (matching UI logic)
-    const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
-
-    if (nutritionTemp >= 28) { hWR *= 1.6; dWR *= 1.8; }
-    else if (nutritionTemp > 25) { hWR *= 1.3; dWR *= 1.5; }
-
-    const totalHumanWaterL = (hWR * userWeight * durHours) / 1000;
-    uniqueList.push({ name: `💧 Water (Human): ${totalHumanWaterL.toFixed(1)}L`, weight: totalHumanWaterL, consumable: true });
-
-    const totalHumanCals = Math.round(hCR * userWeight * durHours);
-    const humanFoodWeight = totalHumanCals / 4000; // Heuristic: ~4kcal/g for trail food
-    uniqueList.push({ name: `🍎 Food (Human): ${totalHumanCals.toLocaleString()} kcal`, weight: parseFloat(humanFoodWeight.toFixed(2)), consumable: true });
-
-    if (dogComing && dogWeight > 0) {
-      const totalDogWaterL = (dWR * dogWeight * durHours) / 1000;
-      uniqueList.push({ name: `🐾 Water (Dog): ${totalDogWaterL.toFixed(1)}L`, weight: totalDogWaterL, consumable: true });
-
-      const totalDogCals = Math.round(dCR * dogWeight * durHours);
-      const dogFoodWeight = totalDogCals / 3500; // Heuristic: ~3.5kcal/g for high-density kibble
-      uniqueList.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat(dogFoodWeight.toFixed(2)), consumable: true });
-    }
+    // --- HYDRATION & NUTRITION CHECKLIST ---
+    const nutrition = _calculateRequirements({
+      searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing
+    });
+    
+    uniqueList.push(...nutrition.checklist);
 
     // Dynamic Sun Protection: Triggers when UV Index is High (>= 6)
     const currentUvi = (weather && weather.current) ? (weather.current.uvi || 0) : 0;
@@ -1180,8 +1095,8 @@ function calculateMissionScore(params) {
 
   // 1. Intensity Impact
   if (isHighIntensity) {
-    missionScore -= 10;
-    scoreExplanation += "• -10: High intensity activity\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity activity\n`;
   }
 
   // 2. Environmental Conditions
@@ -1207,10 +1122,10 @@ function calculateMissionScore(params) {
       maxTempOverall = Math.max(maxTempOverall, t); // Update max temp
 
       // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
-      if (w >= 30 || r > 70 || t >= 35 || t < 0 || f < -2) maxWeatherSeverity = 2;
+      if (w >= 30 || r > 70 || t >= CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_HIGH || t < CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_LOW || f < -2) maxWeatherSeverity = 2;
       // Yellow if: wind >= 15, rain > 40, chilly (<10), wind chill (<7), UV >= 8, or heat vs intensity
       else if (maxWeatherSeverity < 1 && 
-              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
+              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH_INTENSITY_TEMP : t >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH))) maxWeatherSeverity = 1;
     });
     
     // Penalties based on overall worst conditions
@@ -1218,8 +1133,9 @@ function calculateMissionScore(params) {
       const windPenalty = Math.round((maxWindOverall - 25) * (maxWindOverall > 45 ? 1.5 : 1));
       // Ensure penalty doesn't exceed 100
       if (windPenalty > 100) windPenalty = 100;
-      missionScore -= windPenalty;
-      scoreExplanation += `• -${windPenalty}: High wind impact (${maxWindOverall} km/h overall)\n`;
+      const finalWindPenalty = Math.round((maxWindOverall - CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_START) * (maxWindOverall > 45 ? CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_FACTOR_HIGH : CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_FACTOR_NORMAL));
+      missionScore -= finalWindPenalty;
+      scoreExplanation += `• -${finalWindPenalty}: High wind impact (${maxWindOverall} km/h overall)\n`;
     }
     if (maxRainOverall > 30) {
       const rainPenalty = Math.round(maxRainOverall / 3.5);
@@ -1232,15 +1148,15 @@ function calculateMissionScore(params) {
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
     if (duration === 'overnight' && mDay1 && mDay2) {
-      const tShift = parseInt(mDay1.peak.temp) - parseInt(mDay2.peak.temp);
-      if (tShift >= 8) {
-        missionScore -= 10;
-        scoreExplanation += `• -10: Sharp temp drop detected (${tShift}°C)\n`;
+      const tShift = parseInt(mDay1.peak.temp) - parseInt(mDay2.peak.temp); // Temp drop
+      if (tShift >= CONFIG.SCORE_THRESHOLDS.TEMP_SHIFT_THRESHOLD) {
+        missionScore -= CONFIG.SCORE_THRESHOLDS.TEMP_SHIFT_PENALTY;
+        scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.TEMP_SHIFT_PENALTY}: Sharp temp drop detected (${tShift}°C)\n`;
       }
-      const wShift = parseInt(mDay2.peak.wind) - parseInt(mDay1.peak.wind);
-      if (wShift >= 20) {
-        missionScore -= 15;
-        scoreExplanation += `• -15: Significant wind spike Day 2 (+${wShift} km/h)\n`;
+      const wShift = parseInt(mDay2.peak.wind) - parseInt(mDay1.peak.wind); // Wind increase
+      if (wShift >= CONFIG.SCORE_THRESHOLDS.WIND_SHIFT_THRESHOLD) {
+        missionScore -= CONFIG.SCORE_THRESHOLDS.WIND_SHIFT_PENALTY;
+        scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.WIND_SHIFT_PENALTY}: Significant wind spike Day 2 (+${wShift} km/h)\n`;
       }
     }
   }
@@ -1249,36 +1165,36 @@ function calculateMissionScore(params) {
   if (maxTempOverall === -Infinity) maxTempOverall = parseInt(check.temp);
 
   if (maxWeatherSeverity === 2) {
-    missionScore -= 35;
-    scoreExplanation += "• -35: Extreme alert found in forecast timeline\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.SEVERITY_RED_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.SEVERITY_RED_PENALTY}: Extreme alert found in forecast timeline\n`;
   } else if (maxWeatherSeverity === 1) {
-    missionScore -= 15;
-    scoreExplanation += "• -15: Warning conditions found in forecast timeline\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.SEVERITY_YELLOW_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.SEVERITY_YELLOW_PENALTY}: Warning conditions found in forecast timeline\n`;
   }
 
   // Granular Heat/Cold penalties (using overall min/max temps)
-  if (maxTempOverall >= 40 || minTempOverall < -5) {
-    missionScore -= 30;
-    scoreExplanation += "• -30: Critical thermal danger (Overall)\n";
-  } else if (maxTempOverall >= 35 || minTempOverall < 0) {
-    missionScore -= 20;
-    scoreExplanation += "• -20: Severe temperature stress (Overall)\n";
-  } else if (maxTempOverall >= 30 || (isHighIntensity && maxTempOverall >= 25) || minTempOverall < 5) {
-    missionScore -= 5;
-    scoreExplanation += "• -5: Marginal temperature comfort (Overall)\n";
+  if (maxTempOverall >= CONFIG.SCORE_THRESHOLDS.THERMAL_CRITICAL_HIGH || minTempOverall < CONFIG.SCORE_THRESHOLDS.THERMAL_CRITICAL_LOW) {
+    missionScore -= CONFIG.SCORE_THRESHOLDS.THERMAL_CRITICAL_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.THERMAL_CRITICAL_PENALTY}: Critical thermal danger (Overall)\n`;
+  } else if (maxTempOverall >= CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_HIGH || minTempOverall < CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_LOW) {
+    missionScore -= CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_PENALTY}: Severe temperature stress (Overall)\n`;
+  } else if (maxTempOverall >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH || (isHighIntensity && maxTempOverall >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH_INTENSITY_TEMP) || minTempOverall < CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_LOW) {
+    missionScore -= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_PENALTY}: Marginal temperature comfort (Overall)\n`;
   }
 
   // UV penalties (using overall max UVI)
-  if (maxUviOverall >= 8) {
-    const uvPenalty = maxUviOverall >= 11 ? 20 : 10;
+  if (maxUviOverall >= CONFIG.SCORE_THRESHOLDS.UVI_HIGH) {
+    const uvPenalty = maxUviOverall >= CONFIG.SCORE_THRESHOLDS.UVI_EXTREME ? CONFIG.SCORE_THRESHOLDS.UVI_PENALTY_EXTREME : CONFIG.SCORE_THRESHOLDS.UVI_PENALTY_HIGH;
     missionScore -= uvPenalty;
     scoreExplanation += `• -${uvPenalty}: Dangerous UV levels (UVI ${maxUviOverall} overall)\n`;
   }
 
   // Radiant Heat Struggle (Direct sun + Heat) - `isSunny` is from current conditions, `check.feel` is from the current/start slot.
-  if (isSunny && (maxTempOverall >= 28 || parseInt(check.feel) >= 28)) { // Use maxTempOverall for the heat component
-    missionScore -= 10;
-    scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${maxTempOverall}°C overall)\n`;
+  if (isSunny && (maxTempOverall >= CONFIG.SCORE_THRESHOLDS.RADIANT_HEAT_TEMP || parseInt(check.feel) >= CONFIG.SCORE_THRESHOLDS.RADIANT_HEAT_TEMP)) {
+    missionScore -= CONFIG.SCORE_THRESHOLDS.RADIANT_HEAT_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.RADIANT_HEAT_PENALTY}: Radiant heat impact (Direct sun at ${maxTempOverall}°C overall)\n`;
   }
 
   // 6. Darkness & Technical Risk
@@ -1286,21 +1202,21 @@ function calculateMissionScore(params) {
   const isOvernight = duration === 'overnight';
   
   if (isStartingInDark) {
-    missionScore -= 15;
-    scoreExplanation += "• -15: High risk: Starting in low light/night\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.DARK_START_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.DARK_START_PENALTY}: High risk: Starting in low light/night\n`;
   } else if (isOvernight) {
-    missionScore -= 5;
-    scoreExplanation += "• -5: Minor technical risk (Overnight darkness)\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.OVERNIGHT_DARK_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.OVERNIGHT_DARK_PENALTY}: Minor technical risk (Overnight darkness)\n`;
   }
 
   if (isLowVisibility) {
-    missionScore -= 10;
-    scoreExplanation += "• -10: Visibility hazard (Fog/Mist detected)\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.LOW_VISIBILITY_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.LOW_VISIBILITY_PENALTY}: Visibility hazard (Fog/Mist detected)\n`;
   }
 
   if ((isStartingInDark || isOvernight || isLowVisibility) && !hasHeadlamp) {
-    missionScore -= 25;
-    scoreExplanation += "• -25: Critical: No headlamp for low-visibility mission\n";
+    missionScore -= CONFIG.SCORE_THRESHOLDS.NO_HEADLAMP_PENALTY;
+    scoreExplanation += `• -${CONFIG.SCORE_THRESHOLDS.NO_HEADLAMP_PENALTY}: Critical: No headlamp for low-visibility mission\n`;
   }
 
   missionScore = Math.max(0, Math.min(100, Math.round(missionScore)));
@@ -1393,4 +1309,44 @@ function getMissionDayLabel(idx) {
     name: names[idx] || "FUTURE",
     color: "#aaa"
   };
+}
+
+/**
+ * Helper to calculate hydration and nutrition based on activity and mission duration.
+ */
+function _calculateRequirements(p) {
+  const { searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing } = p;
+  const durHours = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 24);
+  const checklist = [];
+
+  // Determine base rates from CONFIG
+  let type = "low";
+  if (searchAct.includes("run") || searchAct.includes("cycl")) type = "aerobic";
+  else if (searchAct.includes("hike")) type = "standard";
+  
+  let { hWR, dWR, hCR, dCR } = CONFIG.HYDRATION_RATES[type];
+
+  // Environmental multipliers
+  if (nutritionTemp >= 28) { 
+    hWR *= 1.6; 
+    dWR *= 1.8; 
+  } else if (nutritionTemp > 25) { 
+    hWR *= 1.3; 
+    dWR *= 1.5; 
+  }
+
+  const humanWater = (hWR * userWeight * durHours) / 1000;
+  const humanCals = Math.round(hCR * userWeight * durHours);
+  
+  checklist.push({ name: `💧 Water (Human): ${humanWater.toFixed(1)}L`, weight: humanWater, consumable: true });
+  checklist.push({ name: `🍎 Food (Human): ${humanCals.toLocaleString()} kcal`, weight: parseFloat((humanCals / 4000).toFixed(2)), consumable: true });
+
+  if (dogComing && dogWeight > 0) {
+    const dogWater = (dWR * dogWeight * durHours) / 1000;
+    const dogCals = Math.round(dCR * dogWeight * durHours);
+    checklist.push({ name: `🐾 Water (Dog): ${dogWater.toFixed(1)}L`, weight: dogWater, consumable: true });
+    checklist.push({ name: `🦴 Food (Dog): ${dogCals.toLocaleString()} kcal`, weight: parseFloat((dogCals / 3500).toFixed(2)), consumable: true });
+  }
+
+  return { checklist };
 }
