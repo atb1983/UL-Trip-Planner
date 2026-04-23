@@ -250,7 +250,7 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0") {
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", weatherProvider = "owm") {
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     
@@ -259,7 +259,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     // Save parameters for persistence across refreshes
     const missionParams = {
       activity, manualTemp, cityInput, useLiveWeather, sleepMode,
-      duration, dogComing, userWeight, dogWeight, startDate, weatherMode
+      duration, dogComing, userWeight, dogWeight, startDate, weatherMode, weatherProvider
     };
 
     try {
@@ -276,7 +276,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
       return sheet;
     };
 
-    var weather = (weatherMode === 'live' || weatherMode === 'mock') ? WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode) : null;
+    var weather = (weatherMode === 'live' || weatherMode === 'mock') ? WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, weatherProvider) : null;
 
     const normalizedManualTemp = normalizeManualTempValue(manualTemp);
     const manualTempLabel = getManualTempLabel(normalizedManualTemp);
@@ -646,7 +646,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       days: days,
       current: this.formatSlot(current, true)
     };
-  },
+  }
 
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
@@ -664,12 +664,11 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       condition: match.weather[0]?.main || "",
       thermalIcon: getThermalIcon(feel)
     };
-  },
+  }
 
   reverseGeocode(lat, lon) {
-    const key = this.getApiKey();
     try {
-      const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${key}`);
+      const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
       const data = JSON.parse(res.getContentText());
       if (data?.length > 0) return `${data[0].name}, ${data[0].country}`;
     } catch (e) { console.error("Geocode failed", e); }
@@ -678,10 +677,150 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
 };
 
 /**
- * MOCK PROVIDER (Example for testing)
+ * ACCUWEATHER PROVIDER
+ * Implements the 2-step AccuWeather location-key/forecast flow.
  */
-const MockWeatherProvider = {
-  fetch(loc) { 
+class AccuWeatherProvider extends BaseWeatherProvider {
+  constructor() {
+    super();
+    this.apiKey = PropertiesService.getScriptProperties().getProperty("ACCUWEATHER_KEY");
+    if (!this.apiKey) throw new Error("ACCUWEATHER_KEY is missing from Script Properties.");
+    this.baseUrl = "http://dataservice.accuweather.com";
+  }
+
+  fetch(locationParams) {
+    // 1. Get Location Key (Search by name or Geoposition)
+    let locUrl = `${this.baseUrl}/locations/v1/cities/search?apikey=${this.apiKey}&q=${encodeURIComponent(locationParams)}`;
+    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    if (coordMatch) {
+      locUrl = `${this.baseUrl}/locations/v1/cities/geoposition/search?apikey=${this.apiKey}&q=${coordMatch[1]},${coordMatch[2]}`;
+    }
+
+    const locRes = UrlFetchApp.fetch(locUrl);
+    const locData = JSON.parse(locRes.getContentText());
+    const location = Array.isArray(locData) ? locData[0] : locData;
+    if (!location || !location.Key) throw new Error("AccuWeather: Location not found.");
+
+    const locKey = location.Key;
+
+    // 2. Fetch Current Conditions, Daily (5 days), and Hourly (12 hours)
+    const currentRes = UrlFetchApp.fetch(`${this.baseUrl}/currentconditions/v1/${locKey}?apikey=${this.apiKey}&details=true`);
+    const current = JSON.parse(currentRes.getContentText())[0];
+
+    const dailyRes = UrlFetchApp.fetch(`${this.baseUrl}/forecasts/v1/daily/5day/${locKey}?apikey=${this.apiKey}&details=true&metric=true`);
+    const daily = JSON.parse(dailyRes.getContentText());
+
+    const hourlyRes = UrlFetchApp.fetch(`${this.baseUrl}/forecasts/v1/hourly/12hour/${locKey}?apikey=${this.apiKey}&details=true&metric=true`);
+    const hourly = JSON.parse(hourlyRes.getContentText());
+
+    return { location, current, daily, hourly };
+  }
+
+  normalize(data) {
+    const { location, current, daily, hourly } = data;
+    
+    const days = daily.DailyForecasts.map((d, idx) => {
+      const date = new Date(d.Date);
+      const dateLabel = `${date.getDate()}/${date.getMonth() + 1}`;
+      
+      // Filter hourly slots that fall on this day
+      const dayHourly = hourly.filter(h => new Date(h.DateTime).getDate() === date.getDate());
+
+      return {
+        dateLabel,
+        peak: this.formatSlot(d, 'peak'),
+        peakTime: "Day", 
+        cold: this.formatSlot(d, 'cold'),
+        coldTime: "Night",
+        start: dayHourly.length > 0 ? this.formatSlot(dayHourly[0]) : this.formatSlot(d, 'peak'),
+        startTime: dayHourly.length > 0 ? new Date(dayHourly[0].DateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "Morning",
+        hourly: dayHourly.map(h => ({
+            slot: this.formatSlot(h),
+            time: new Date(h.DateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+            dt: Math.floor(new Date(h.DateTime).getTime()/1000)
+        }))
+      };
+    });
+
+    const sun = daily.DailyForecasts[0].Sun;
+
+    return {
+      location: location.LocalizedName,
+      cityId: location.Key,
+      sunset: new Date(sun.Set).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      sunrise: new Date(sun.Rise).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      sunriseRaw: Math.floor(new Date(sun.Rise).getTime()/1000),
+      sunsetRaw: Math.floor(new Date(sun.Set).getTime()/1000),
+      dt: Math.floor(Date.now() / 1000),
+      daylight: "--", 
+      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      lastUpdatedRaw: Date.now(),
+      days,
+      current: this.formatSlot(current, 'current')
+    };
+  }
+
+  formatSlot(match, type = 'hourly') {
+    if (!match) return null;
+    
+    let temp, feel, wind, rain, hum, cond, uvi;
+
+    if (type === 'current') {
+      temp = match.Temperature.Metric.Value;
+      feel = match.RealFeelTemperature.Metric.Value;
+      wind = match.Wind.Speed.Metric.Value;
+      rain = match.HasPrecipitation ? 100 : 0;
+      hum = match.RelativeHumidity;
+      cond = match.WeatherText;
+      uvi = match.UVIndex;
+    } else if (type === 'peak' || type === 'cold') {
+      const isPeak = type === 'peak';
+      const block = isPeak ? match.Day : match.Night;
+      temp = isPeak ? match.Temperature.Maximum.Value : match.Temperature.Minimum.Value;
+      feel = isPeak ? match.RealFeelTemperature.Maximum.Value : match.RealFeelTemperature.Minimum.Value;
+      wind = block.Wind.Speed.Value;
+      rain = block.PrecipitationProbability;
+      hum = block.RelativeHumidity.Average;
+      cond = block.IconPhrase;
+      uvi = match.AirAndPollen?.find(p => p.Name === 'UVIndex')?.Value || 0;
+    } else {
+      temp = match.Temperature.Value;
+      feel = match.RealFeelTemperature.Value;
+      wind = match.Wind.Speed.Value;
+      rain = match.PrecipitationProbability;
+      hum = match.RelativeHumidity;
+      cond = match.IconPhrase;
+      uvi = match.UVIndex;
+    }
+
+    return {
+      temp: Math.round(temp) + "°C",
+      feel: Math.round(feel) + "°C",
+      wind: Math.round(wind) + " km/h",
+      rain: rain + "%",
+      humidity: hum + "%",
+      condition: cond,
+      uvi: uvi,
+      thermalIcon: getThermalIcon(Math.round(feel))
+    };
+  }
+
+  reverseGeocode(lat, lon) {
+    try {
+      const url = `${this.baseUrl}/locations/v1/cities/geoposition/search?apikey=${this.apiKey}&q=${lat},${lon}`;
+      const data = JSON.parse(UrlFetchApp.fetch(url).getContentText());
+      if (data) return `${data.LocalizedName}, ${data.Country.ID}`;
+    } catch (e) { console.error("AccuWeather Geocode failed", e); }
+    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  }
+}
+
+class MockWeatherProvider extends BaseWeatherProvider {
+  constructor() {
+    super();
+  }
+
+  fetch(loc) {
     const now = Math.floor(Date.now() / 1000);
     const today = new Date(now * 1000);
     today.setHours(0, 0, 0, 0);
@@ -775,8 +914,8 @@ const MockWeatherProvider = {
     const daylightSecs = sunset - sunrise;
     
     return {
-      location: current.name,
-      cityId: 9999,
+      location: current.name || "Mock City",
+      cityId: 9999, 
       sunset: getTime(sunset),
       sunrise: getTime(sunrise),
       sunriseRaw: sunrise,
@@ -817,7 +956,10 @@ const MockWeatherProvider = {
  */
 const WeatherInteractor = {
   getProvider(mode) {
-    return (mode === 'mock') ? new MockWeatherProvider() : new OpenWeatherMapProvider();
+    if (mode === 'mock') return new MockWeatherProvider();
+    // For now, check if an AccuWeather key exists to prioritize it, otherwise fallback to OWM
+    const accuKey = PropertiesService.getScriptProperties().getProperty("ACCUWEATHER_KEY");
+    return accuKey ? new AccuWeatherProvider() : new OpenWeatherMapProvider();
   },
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live') {
@@ -1406,7 +1548,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   briefingLines.push(weatherSection);
 
   // 4. GEAR & LOGISTICS
-  const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
   const quickAdviceObj = generateQuickAdvice(check, isSunny);
 
   let gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
@@ -1422,7 +1563,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
 
   const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
-  const briefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
   const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
   // Add the Tip at the end of the advice container
@@ -1939,11 +2079,10 @@ function getRainIcon(rain, condition) {
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
-  const colors = ["#aaa", "#aaa", "#aaa", "#aaa"]; 
   return {
     icon: icons[idx] || "🗓️",
     name: names[idx] || "FUTURE",
-    color: colors[idx] || "#95a5a6" // Default to gray if index out of bounds
+    color: "#aaa"
   };
 }
 
