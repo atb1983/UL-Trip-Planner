@@ -638,6 +638,12 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   const mDay1 = weatherObj.days[startIdx];
   if (!mDay1) return { section: weatherSection, hasSignificantWeatherEvent: false };
 
+  // Check the entire mission window for hazards to determine if status is truly "Stable"
+  if (weatherObj.missionSlots) {
+    const hasHazard = weatherObj.missionSlots.some(s => WeatherInteractor.getWeatherSeverity(s, isHighIntensity).severity > 0);
+    if (hasHazard) hasSignificantWeatherEvent = true;
+  }
+
   // Start/Current Slot
   const startSlot = (startIdx === 0) ? weatherObj.current : (mDay1 && mDay1.start ? mDay1.start : weatherObj.current);
   const missionDay1Info = getMissionDayLabel(startIdx);
@@ -689,13 +695,13 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
       hasSignificantWeatherEvent = true;
       const wDirection = wDiff > 0 ? "stronger" : "calmer";
       const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
     }
   }
 
-  if (!hasSignificantWeatherEvent) {
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
-  }
+  const statusMsg = hasSignificantWeatherEvent ? `⚠️ <b>Status:</b> Dynamic environment (see alerts).` : `🌬️ <b>Status:</b> Stable environment forecast.`;
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${statusMsg}`;
+
   return { section: weatherSection, hasSignificantWeatherEvent };
 }
 
