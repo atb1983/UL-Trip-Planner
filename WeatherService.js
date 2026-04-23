@@ -326,10 +326,15 @@ const WeatherInteractor = {
         temp: temp + "°C", feel: temp + "°C", wind: 0, rain: "0%", humidity: "50%",
         uvi: 0, condition: "Stable", thermalIcon: this.getThermalIcon(temp)
       };
+      // Generate 4 identical days to prevent crashes when selecting future start dates in manual mode
+      const manualDays = [0, 1, 2, 3].map(() => ({ 
+        start: manualSlot, peak: manualSlot, cold: manualSlot, 
+        dateLabel: "Manual", hourly: [], startTime: "00:00" 
+      }));
       data = {
         location: "Manual Entry",
         current: manualSlot,
-        days: [{ start: manualSlot, peak: manualSlot, cold: manualSlot, dateLabel: "Manual", hourly: [], startTime: "00:00" }],
+        days: manualDays,
         isManual: true
       };
     } else {
@@ -358,7 +363,7 @@ const WeatherInteractor = {
       if (mDay1.hourly) {
         mDay1.hourly.filter(h => h.delta <= 3).forEach(h => horizon.push(h.slot));
       }
-      return horizon.length > 0 ? horizon : [mDay1.start];
+      return horizon.length > 0 ? horizon : (mDay1 && mDay1.start ? [mDay1.start] : [data.current]);
     }
 
     const slots = [mDay1.start, mDay1.peak, mDay1.cold];
