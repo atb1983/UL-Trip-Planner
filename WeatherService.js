@@ -357,19 +357,30 @@ const WeatherInteractor = {
     const mDay1 = data.days[startIdx];
     if (!mDay1) return [data.current];
 
-    if (duration === 'quick') {
-      const horizon = [];
-      if (startIdx === 0) horizon.push(data.current);
-      if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => horizon.push(h.slot));
-      }
-      return horizon.length > 0 ? horizon : (mDay1 && mDay1.start ? [mDay1.start] : [data.current]);
-    }
+    const slots = [];
+    if (startIdx === 0) slots.push(data.current); // Always include real-time conditions if starting today
 
-    const slots = [mDay1.start, mDay1.peak, mDay1.cold];
-    if (duration === 'overnight' && data.days && data.days[startIdx + 1]) {
-      const mDay2 = data.days[startIdx + 1];
-      slots.push(mDay2.peak, mDay2.cold);
+    if (duration === 'quick') {
+      if (mDay1.hourly) {
+        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
+      }
+      if (slots.length === 1 && mDay1.start) slots.push(mDay1.start);
+    } else {
+      // For Full Day or Overnight, scan all hourly blocks to ensure worst-case scenario is captured
+      if (mDay1.hourly && mDay1.hourly.length > 0) {
+        mDay1.hourly.forEach(h => slots.push(h.slot));
+      } else {
+        slots.push(mDay1.start, mDay1.peak, mDay1.cold);
+      }
+
+      if (duration === 'overnight' && data.days && data.days[startIdx + 1]) {
+        const mDay2 = data.days[startIdx + 1];
+        if (mDay2.hourly && mDay2.hourly.length > 0) {
+          mDay2.hourly.forEach(h => slots.push(h.slot));
+        } else {
+          slots.push(mDay2.peak, mDay2.cold);
+        }
+      }
     }
     return slots.filter(s => !!s);
   },

@@ -288,10 +288,10 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
 
     // Determine representative temp purely from the mission window
-    if (weather && weather.missionSlots) {
-      const temps = weather.missionSlots.map(s => parseInt(s.feel));
-      targetTemp = duration === 'day' ? Math.max(...temps) : Math.min(...temps);
-      context = weather.isManual ? "Manual" : (duration === 'quick' ? "Window" : (duration === 'day' ? "Peak" : "Min"));
+    if (weather && weather.missionSlots && weather.missionSlots.length > 0) {
+      const feelTemps = weather.missionSlots.map(s => parseInt(s.feel));
+      targetTemp = Math.min(...feelTemps); // Safety first: select gear tier for the coldest window encountered
+      context = weather.isManual ? "Manual" : (startIdx === 0 ? "Today's Min" : "Mission Min");
 
       // 2. Map the temperature to Gear Tier
       const tempVal = parseFloat(targetTemp);
@@ -435,7 +435,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
       if (!baseGearString.includes("windbreaker") && !baseGearString.includes("windstopper")) extraC.push("Windbreaker");
       if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
     }
-    if (targetTemp > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
+    
+    const peakFeel = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.feel))) : targetTemp;
+    if (peakFeel > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
     
     // Highlight extras to make them stand out as weather-driven additions
     const highlightExtras = (list) => list.length > 0 ? `<b style="color: #e67e22;">${list.join(" + ")}</b>` : "-";
@@ -469,7 +471,8 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     else if (searchAct.includes("hike")) { hWR = 7; dWR = 5; hCR = 5.5; dCR = 7; }
 
     // Env adjustments (matching UI logic)
-    const nutritionTemp = targetTemp || 0;
+    const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
+
     if (nutritionTemp >= 28) { hWR *= 1.6; dWR *= 1.8; }
     else if (nutritionTemp > 25) { hWR *= 1.3; dWR *= 1.5; }
 
