@@ -299,13 +299,15 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
         targetTemp = parseInt(slot.feel);
         context = (startIdx === 0) ? "Current temp" : "Start temp";
       } 
-      else if (duration === 'day') {
-        targetTemp = parseInt(mDay1.peak.feel);
-        context = "Peak temp";
-      } 
       else {
-        targetTemp = parseInt(mDay1.cold.feel);
-        context = "Min temp";
+        // For longer trips, find the lowest temperature across all mission windows
+        let temps = [parseInt(mDay1.peak.feel), parseInt(mDay1.cold.feel)];
+        if (duration === 'overnight' && weather.days[startIdx + 1]) {
+          temps.push(parseInt(weather.days[startIdx + 1].cold.feel));
+          temps.push(parseInt(weather.days[startIdx + 1].peak.feel));
+        }
+        targetTemp = Math.min(...temps);
+        context = "Mission Min";
       }
 
       // 2. Map the temperature to Gear Tier
@@ -1428,28 +1430,9 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${startEmoji} ${startSlot.condition}</b>)`}</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
-    const peakSev = getWeatherSeverity(mDay1.peak, isHighIntensity);
-    if (peakSev.severity > 0) hasSignificantWeatherEvent = true;
-
-    const peakRain = parseInt(mDay1.peak.rain);
     const peakTempInt = parseInt(mDay1.peak.temp);
-    
-    // 1. Icon Selection: Remove sun icon if any rain is likely
-    let peakIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    if (peakRain >= 70) peakIcon = "⛈️";
-    else if (peakRain >= 40) peakIcon = "🌧️";
-    else if (peakRain > 15) peakIcon = "☁️";
-
-    // 2. Dynamic Rain Text with descriptors and colors
-    let peakRainTxt = "";
-    if (peakRain > 15) {
-      let rColor = (peakRain >= 40) ? "#ff7675" : "#3498db";
-      let rDesc = (peakRain >= 70) ? "Storms/Torrents" : (peakRain >= 40 ? "Very Rainy" : "Rainy");
-      
-      peakRainTxt = ` (<span style="color:${rColor}"><b>${peakRain}%</b></span> - <i>${rDesc}</i>)`;
-    }
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${peakRainTxt}`;
+    const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${sunIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})`;
 
     if (duration === 'overnight' && mDay2) {
       const tomColdCond = mDay2.cold.condition.toLowerCase();
@@ -1584,12 +1567,50 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const missionBriefing = briefingLines.join("<br><br>") + "<br>" + footerDiv;
   const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
+  // --- DYNAMIC HAZARD SCANNING FOR SUMMARY ---
+  let hazardSlot = check;
+  let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
+  let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj ? weatherObj.days[startIdx].startTime : "");
+  let currentMaxSev = getWeatherSeverity(check, isHighIntensity).severity;
+
+  if (useLiveWeather && weatherObj) {
+    const d1 = weatherObj.days[startIdx];
+    const d2 = weatherObj.days[startIdx + 1];
+    const slots = [
+      { s: d1.peak, l: "Today Peak", t: d1.peakTime },
+      { s: d1.cold, l: "Today Min", t: d1.coldTime }
+    ];
+    if (duration === 'overnight' && d2) {
+      slots.push({ s: d2.cold, l: "Tomorrow Min", t: d2.coldTime });
+      slots.push({ s: d2.peak, l: "Tomorrow Peak", t: d2.peakTime });
+    }
+
+    slots.forEach(item => {
+      const sev = getWeatherSeverity(item.s, isHighIntensity).severity;
+      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(item.s.rain) > parseInt(hazardSlot.rain))) {
+        currentMaxSev = sev;
+        hazardSlot = item.s;
+        hazardLabel = item.l;
+        hazardTime = item.t;
+      }
+    });
+  }
+
+  const finalAdvice = generateQuickAdvice(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"));
+  const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
+
+  const updatedGearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}${hazardReport}` +
+    `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${finalAdvice.color}">${finalAdvice.text}</span>`;
+
+  const finalMissionBriefing = briefingLines.slice(0, -1).join("<br><br>") + "<br><br>" + updatedGearSection + "<br>" + footerDiv;
+
   // Add the Tip at the end of the advice container
   adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
   return {
     status: "", // Content integrated into briefing
-    briefing: wrapAdv(missionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
+    briefing: wrapAdv(finalMissionBriefing, `briefing briefing-${briefingColor}`, briefingTitle),
     advice: `<div class="advice-container">${adv.join("")}</div>`
   };
 }
