@@ -254,11 +254,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     
-    const useLiveWeather = (weatherMode === 'live' || weatherMode === 'mock');
-
     // Save parameters for persistence across refreshes
     const missionParams = {
-      activity, manualTemp, cityInput, useLiveWeather, sleepMode,
+      activity, manualTemp, cityInput, sleepMode,
       duration, dogComing, userWeight, dogWeight, startDate, weatherMode, weatherProvider
     };
 
@@ -291,7 +289,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
 
     const startIdx = parseInt(startDate) || 0;
 
-    if ((weatherMode === 'live' || weatherMode === 'mock') && weather) {
+    if (weather) {
       const mDay1 = weather.days[startIdx];
       if (mDay1) {
       if (duration === 'quick') {
@@ -354,8 +352,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
       dogWeight: dogWeight,
       weatherMode: weatherMode, // Store the weather mode in the result
       startDate: startDate,
-      useLiveWeather: useLiveWeather,
-      locationLabel: useLiveWeather ? "" : getLocationLabel(cityInput),
+      locationLabel: weather ? "" : getLocationLabel(cityInput),
       timestamp: Date.now(),
       weight: "0.00",
       weightType: "actual"
@@ -1054,7 +1051,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   var statusEmoji = "🟢"; 
   var statusMsg = "CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
-  const useLiveWeather = (weatherMode === 'live' || weatherMode === 'mock');
   const startIdx = parseInt(startDate) || 0;
 
   // Sunset proximity check
@@ -1063,13 +1059,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
   const hoursToSunset = (sunsetTime - currentTime) / 3600;
   const minsToSunset = Math.round(hoursToSunset * 60);
-  const currentCondition = (useLiveWeather && weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
+  const currentCondition = (weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
   const sunsetThreshold = (currentCondition.includes('cloud') || currentCondition.includes('overcast')) ? 120 : 90; // 2 hours for cloudy, 1.5 hours for clear
   const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
   const isNight = startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
 
   let check = {};
-  if (useLiveWeather && weatherObj) {
+  if (weatherObj) {
     const mDay1 = weatherObj.days[startIdx];
     if (mDay1) {
     if (duration === 'quick') {
@@ -1111,7 +1107,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       check.source = "Weather Service Failure";
       check.label = "Data Unavailable";
     }
-  } else if (useLiveWeather && !weatherObj) {
+  } else if (!weatherObj && weatherMode !== 'manual') {
       check.temp = NaN;
       check.feel = NaN;
       check.wind = NaN;
@@ -1142,7 +1138,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
 
   const scoreData = calculateMissionScore({
-    isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
+    isHighIntensity, weatherObj, duration, startDate,
     statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
   });
   const { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity } = scoreData;
@@ -1247,7 +1243,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   humidityHazards.forEach(h => adv.push(wrapAdv(h.text, h.type, h.title)));
 
   // --- STALE DATA WARNING (Data > 2 hours old) ---
-  if (useLiveWeather && weatherObj && weatherObj.lastUpdatedRaw) {
+  if (weatherObj && weatherObj.lastUpdatedRaw) {
     const dataAgeMins = (Date.now() - weatherObj.lastUpdatedRaw) / (1000 * 60);
     if (dataAgeMins > 120) {
       const ageHrs = (dataAgeMins / 60).toFixed(1);
@@ -1384,12 +1380,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   briefingLines.push(planSection);
 
   // 2. CONDITIONS Section
-  let modeLabel = "🛠️ Manual Mode";
-  if (weatherMode === 'live') modeLabel = "📡 Live Forecast";
-  if (weatherMode === 'mock') modeLabel = "🧪 Mock Forecast";
+  const modeLabel = weatherObj ? (weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast") : "🛠️ Manual Mode";
 
   let weatherSection = `<b>🌤️ CONDITIONS</b> (${modeLabel})`;
-  if (useLiveWeather && weatherObj) {
+  if (weatherObj) {
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
     
@@ -1538,7 +1532,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   // 3. VISIBILITY Section (Appended to Conditions Block)
   // Show Night/Sunset alerts ONLY for Today. Show Visibility (Fog) hazards for any day.
-  if (useLiveWeather && weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
+  if (weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
     let visIcon = isLowVisibility ? "🌫️" : (isNight ? "🌙" : "🌇");
     let visTitle = isLowVisibility ? "VISIBILITY HAZARD" : (isNight ? "NIGHT MISSION" : "SUNSET ALERT");
     let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
@@ -1560,7 +1554,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj ? weatherObj.days[startIdx].startTime : "");
   let currentMaxSev = getWeatherSeverity(check, isHighIntensity).severity;
 
-  if (useLiveWeather && weatherObj) {
+  if (weatherObj) {
     const d1 = weatherObj.days[startIdx];
     const d2 = weatherObj.days[startIdx + 1];
     const slots = [
@@ -1614,10 +1608,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 /**
  * HELPER: Extracts the relevant weather slot based on mission duration.
  */
-function getActiveWeatherSlot(weatherObj, duration, startIdx, useLiveWeather, targetTemp) {
+function getActiveWeatherSlot(weatherObj, duration, startIdx, targetTemp) {
   const check = { source: "Manual mode", label: "Data Unavailable", condition: "Stable", temp: NaN, humidity: 0 };
   
-  if (!useLiveWeather || !weatherObj) {
+  if (!weatherObj) {
     const mTemp = parseInt(targetTemp);
     check.temp = mTemp; check.feel = mTemp;
     check.label = duration === 'quick' ? "Current Temp" : (duration === 'day' ? "Peak Temp" : "Min Temp");
@@ -1712,7 +1706,7 @@ function generateQuickAdvice(check, isSunny) {
  */
 function getHazardAdvice(p) {
   let adv = [];
-  const { check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore, conditionLower, isStaticDog, useLiveWeather, act, isLowVisibility, humidity, isDropping } = p;
+  const { check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore, conditionLower, isStaticDog, act, isLowVisibility, humidity, isDropping } = p;
   const dogColdLimit = 11;
   const windSpeed = check.wind;
   const isCold = check.feel < 12;
@@ -1754,7 +1748,7 @@ function getHazardAdvice(p) {
   }
 
   // 4. Stale Data Warning
-  if (useLiveWeather && weatherObj && weatherObj.lastUpdatedRaw) {
+  if (weatherObj && weatherObj.lastUpdatedRaw) {
     const dataAgeMins = (Date.now() - weatherObj.lastUpdatedRaw) / (1000 * 60);
     if (dataAgeMins > 120) {
       const ageHrs = (dataAgeMins / 60).toFixed(1);
@@ -1848,7 +1842,7 @@ function getHazardAdvice(p) {
  */
 function calculateMissionScore(params) {
   const {
-    isHighIntensity, useLiveWeather, weatherObj, duration, startDate,
+    isHighIntensity, weatherObj, duration, startDate,
     statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
   } = params;
 
@@ -1870,7 +1864,7 @@ function calculateMissionScore(params) {
 
   // 2. Environmental Conditions
   let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
-  if (useLiveWeather && weatherObj && weatherObj.days) {
+  if (weatherObj && weatherObj.days) {
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
 
