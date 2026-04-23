@@ -1428,9 +1428,28 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${startEmoji} ${startSlot.condition}</b>)`}</span>`;
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
     
+    const peakSev = getWeatherSeverity(mDay1.peak, isHighIntensity);
+    if (peakSev.severity > 0) hasSignificantWeatherEvent = true;
+
+    const peakRain = parseInt(mDay1.peak.rain);
     const peakTempInt = parseInt(mDay1.peak.temp);
-    const sunIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${sunIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})`;
+    
+    // 1. Icon Selection: Remove sun icon if any rain is likely
+    let peakIcon = peakTempInt > 28 ? "☀️🔴" : "☀️";
+    if (peakRain >= 70) peakIcon = "⛈️";
+    else if (peakRain >= 40) peakIcon = "🌧️";
+    else if (peakRain > 15) peakIcon = "☁️";
+
+    // 2. Dynamic Rain Text with descriptors and colors
+    let peakRainTxt = "";
+    if (peakRain > 15) {
+      let rColor = (peakRain >= 40) ? "#ff7675" : "#3498db";
+      let rDesc = (peakRain >= 70) ? "Storms/Torrents" : (peakRain >= 40 ? "Very Rainy" : "Rainy");
+      
+      peakRainTxt = ` (<span style="color:${rColor}"><b>${peakRain}%</b></span> - <i>${rDesc}</i>)`;
+    }
+
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${peakRainTxt}`;
 
     if (duration === 'overnight' && mDay2) {
       const tomColdCond = mDay2.cold.condition.toLowerCase();
