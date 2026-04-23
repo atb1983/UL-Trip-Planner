@@ -267,12 +267,10 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
 
     const startIdx = parseInt(startDate) || 0;
 
-    // WeatherInteractor now acts as the single source of truth for all weather modes
     var weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
 
-    const manualLabel = weather.isManual ? WeatherInteractor.normalizeManualTempValue(manualTemp) : null;
-    var gearRange = weather.isManual ? manualLabel : "gt18";
     var tempUsedText = "";
+    var gearRange = "";
     var targetTemp = 0;
     var context = "Manual";
 
@@ -536,7 +534,10 @@ function _getWeatherCheckSlot(weatherObj, duration, startIdx) {
   if (!mDay1) return check;
 
   let slot;
-  if (duration === 'quick') {
+  if (weatherObj.isManual) {
+    slot = weatherObj.current;
+    check.label = "Manual";
+  } else if (duration === 'quick') {
     slot = (startIdx === 0) ? weatherObj.current : mDay1.start;
     check.label = (startIdx === 0 ? "Current " : "Start ") + mDay1.dateLabel;
   } else if (duration === 'overnight') {
@@ -549,7 +550,7 @@ function _getWeatherCheckSlot(weatherObj, duration, startIdx) {
 
   check.temp = parseInt(slot.temp); check.feel = parseInt(slot.feel); check.wind = parseInt(slot.wind);
   check.rain = parseInt(slot.rain); check.humidity = parseInt(slot.humidity); check.uvi = slot.uvi || 0;
-  check.condition = slot.condition; check.source = "Live Weather mode";
+  check.condition = slot.condition; check.source = weatherObj.isManual ? "Manual mode" : "Live Weather mode";
 
   return check;
 }
@@ -600,10 +601,14 @@ function _buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeigh
  * Helper to build the "Weather Conditions" section of the briefing.
  */
 function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, checkForManualMode) {
-  let weatherSection = `<b>🌤️ CONDITIONS</b> (${weatherObj ? (weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast") : "🛠️ Manual Mode"})`;
+  let modeLabel = "🛠️ Manual Mode";
+  if (weatherObj && !weatherObj.isManual) {
+    modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
+  }
+  let weatherSection = `<b>🌤️ CONDITIONS</b> (${modeLabel})`;
   let hasSignificantWeatherEvent = false;
 
-  if (!weatherObj) {
+  if (!weatherObj || weatherObj.isManual) {
     // Manual mode or weather service failure
     const manualIcon = "🌡️";
     const actualT = !isNaN(checkForManualMode.temp) ? checkForManualMode.temp : "--";
@@ -694,7 +699,7 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
   else if (isNearSunset) visDetail = `Golden hour is active. Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly.`;
   else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
 
-  let visibilitySection = `<br>&nbsp;&nbsp;&nbsp;┃`;
+  let visibilitySection = `&nbsp;&nbsp;&nbsp;┃`;
   visibilitySection += `<br>&nbsp;&nbsp;&nbsp;┗ 👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${visColor}">${visIcon} ${visTitle}</b>`;
   visibilitySection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ <span style="color: ${visColor}; opacity: 0.9; font-style: italic;">${visDetail}</span>`;
   return visibilitySection;
@@ -792,7 +797,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const currentCondition = (weatherObj && weatherObj.current) ? weatherObj.current.condition.toLowerCase() : "stable";
   const sunsetThreshold = (currentCondition.includes('cloud') || currentCondition.includes('overcast')) ? 120 : 90; // 2 hours for cloudy, 1.5 hours for clear
   const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
-  const isNight = startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
+  const isNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
 
   // 3. Calculate Mission Score
   const scoreData = calculateMissionScore({
