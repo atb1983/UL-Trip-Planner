@@ -724,145 +724,6 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 };
 
-/**
- * ACCUWEATHER PROVIDER
- * Implements the 2-step AccuWeather location-key/forecast flow.
- */
-class AccuWeatherProvider extends BaseWeatherProvider {
-  constructor() {
-    super();
-    this.apiKey = PropertiesService.getScriptProperties().getProperty("ACCUWEATHER_KEY");
-    if (!this.apiKey) throw new Error("ACCUWEATHER_KEY is missing from Script Properties.");
-    this.baseUrl = "http://dataservice.accuweather.com";
-  }
-
-  fetch(locationParams) {
-    // 1. Get Location Key (Search by name or Geoposition)
-    let locUrl = `${this.baseUrl}/locations/v1/cities/search?apikey=${this.apiKey}&q=${encodeURIComponent(locationParams)}`;
-    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
-    if (coordMatch) {
-      locUrl = `${this.baseUrl}/locations/v1/cities/geoposition/search?apikey=${this.apiKey}&q=${coordMatch[1]},${coordMatch[2]}`;
-    }
-
-    const locRes = UrlFetchApp.fetch(locUrl);
-    const locData = JSON.parse(locRes.getContentText());
-    const location = Array.isArray(locData) ? locData[0] : locData;
-    if (!location || !location.Key) throw new Error("AccuWeather: Location not found.");
-
-    const locKey = location.Key;
-
-    // 2. Fetch Current Conditions, Daily (5 days), and Hourly (12 hours)
-    const currentRes = UrlFetchApp.fetch(`${this.baseUrl}/currentconditions/v1/${locKey}?apikey=${this.apiKey}&details=true`);
-    const current = JSON.parse(currentRes.getContentText())[0];
-
-    const dailyRes = UrlFetchApp.fetch(`${this.baseUrl}/forecasts/v1/daily/5day/${locKey}?apikey=${this.apiKey}&details=true&metric=true`);
-    const daily = JSON.parse(dailyRes.getContentText());
-
-    const hourlyRes = UrlFetchApp.fetch(`${this.baseUrl}/forecasts/v1/hourly/12hour/${locKey}?apikey=${this.apiKey}&details=true&metric=true`);
-    const hourly = JSON.parse(hourlyRes.getContentText());
-
-    return { location, current, daily, hourly };
-  }
-
-  normalize(data) {
-    const { location, current, daily, hourly } = data;
-    
-    const days = daily.DailyForecasts.map((d, idx) => {
-      const date = new Date(d.Date);
-      const dateLabel = `${date.getDate()}/${date.getMonth() + 1}`;
-      
-      // Filter hourly slots that fall on this day
-      const dayHourly = hourly.filter(h => new Date(h.DateTime).getDate() === date.getDate());
-
-      return {
-        dateLabel,
-        peak: this.formatSlot(d, 'peak'),
-        peakTime: "Day", 
-        cold: this.formatSlot(d, 'cold'),
-        coldTime: "Night",
-        start: dayHourly.length > 0 ? this.formatSlot(dayHourly[0]) : this.formatSlot(d, 'peak'),
-        startTime: dayHourly.length > 0 ? new Date(dayHourly[0].DateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "Morning",
-        hourly: dayHourly.map(h => ({
-            slot: this.formatSlot(h),
-            time: new Date(h.DateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-            dt: Math.floor(new Date(h.DateTime).getTime()/1000)
-        }))
-      };
-    });
-
-    const sun = daily.DailyForecasts[0].Sun;
-
-    return {
-      location: location.LocalizedName,
-      cityId: location.Key,
-      sunset: new Date(sun.Set).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-      sunrise: new Date(sun.Rise).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-      sunriseRaw: Math.floor(new Date(sun.Rise).getTime()/1000),
-      sunsetRaw: Math.floor(new Date(sun.Set).getTime()/1000),
-      dt: Math.floor(Date.now() / 1000),
-      daylight: "--", 
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      lastUpdatedRaw: Date.now(),
-      days,
-      current: this.formatSlot(current, 'current')
-    };
-  }
-
-  formatSlot(match, type = 'hourly') {
-    if (!match) return null;
-    
-    let temp, feel, wind, rain, hum, cond, uvi;
-
-    if (type === 'current') {
-      temp = match.Temperature.Metric.Value;
-      feel = match.RealFeelTemperature.Metric.Value;
-      wind = match.Wind.Speed.Metric.Value;
-      rain = match.HasPrecipitation ? 100 : 0;
-      hum = match.RelativeHumidity;
-      cond = match.WeatherText;
-      uvi = match.UVIndex;
-    } else if (type === 'peak' || type === 'cold') {
-      const isPeak = type === 'peak';
-      const block = isPeak ? match.Day : match.Night;
-      temp = isPeak ? match.Temperature.Maximum.Value : match.Temperature.Minimum.Value;
-      feel = isPeak ? match.RealFeelTemperature.Maximum.Value : match.RealFeelTemperature.Minimum.Value;
-      wind = block.Wind.Speed.Value;
-      rain = block.PrecipitationProbability;
-      hum = block.RelativeHumidity.Average;
-      cond = block.IconPhrase;
-      uvi = match.AirAndPollen?.find(p => p.Name === 'UVIndex')?.Value || 0;
-    } else {
-      temp = match.Temperature.Value;
-      feel = match.RealFeelTemperature.Value;
-      wind = match.Wind.Speed.Value;
-      rain = match.PrecipitationProbability;
-      hum = match.RelativeHumidity;
-      cond = match.IconPhrase;
-      uvi = match.UVIndex;
-    }
-
-    return {
-      temp: Math.round(temp) + "°C",
-      feel: Math.round(feel) + "°C",
-      wind: Math.round(wind) + " km/h",
-      rain: rain + "%",
-      humidity: hum + "%",
-      condition: cond,
-      uvi: uvi,
-      thermalIcon: getThermalIcon(Math.round(feel))
-    };
-  }
-
-  reverseGeocode(lat, lon) {
-    try {
-      const url = `${this.baseUrl}/locations/v1/cities/geoposition/search?apikey=${this.apiKey}&q=${lat},${lon}`;
-      const data = JSON.parse(UrlFetchApp.fetch(url).getContentText());
-      if (data) return `${data.LocalizedName}, ${data.Country.ID}`;
-    } catch (e) { console.error("AccuWeather Geocode failed", e); }
-    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-  }
-}
-
 class MockWeatherProvider extends BaseWeatherProvider {
   constructor() {
     super();
@@ -1015,9 +876,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
 const WeatherInteractor = {
   getProvider(mode) {
     if (mode === 'mock') return new MockWeatherProvider();
-    // For now, check if an AccuWeather key exists to prioritize it, otherwise fallback to OWM
-    const accuKey = PropertiesService.getScriptProperties().getProperty("ACCUWEATHER_KEY");
-    return accuKey ? new AccuWeatherProvider() : new OpenWeatherMapProvider();
+    return new OpenWeatherMapProvider();
   },
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live') {
@@ -1614,13 +1473,20 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   if (weatherObj) {
     const d1 = weatherObj.days[startIdx];
     const d2 = weatherObj.days[startIdx + 1];
-    const slots = [
-      { s: d1.peak, l: "Today Peak", t: d1.peakTime },
-      { s: d1.cold, l: "Today Min", t: d1.coldTime }
-    ];
-    if (duration === 'overnight' && d2) {
-      slots.push({ s: d2.cold, l: "Tomorrow Min", t: d2.coldTime });
-      slots.push({ s: d2.peak, l: "Tomorrow Peak", t: d2.peakTime });
+    let slots = [];
+
+    if (duration === 'quick') {
+      // For quick trips, only scan hourly blocks within a 4-hour horizon
+      if (d1.hourly) {
+        d1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push({ s: h.slot, l: "Incoming", t: h.time }));
+      }
+    } else {
+      slots.push({ s: d1.peak, l: "Today Peak", t: d1.peakTime });
+      slots.push({ s: d1.cold, l: "Today Min", t: d1.coldTime });
+      if (duration === 'overnight' && d2) {
+        slots.push({ s: d2.cold, l: "Tomorrow Min", t: d2.coldTime });
+        slots.push({ s: d2.peak, l: "Tomorrow Peak", t: d2.peakTime });
+      }
     }
 
     slots.forEach(item => {
@@ -1925,11 +1791,19 @@ function calculateMissionScore(params) {
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
 
-    // Look for the WORST conditions across the mission duration
-    const slots = [mDay1.peak, mDay1.cold, mDay1.start];
-    if (startIdx === 0) slots.push(weatherObj.current);
-    if (duration === 'overnight' && mDay2) {
-      slots.push(mDay2.cold, mDay2.peak);
+    let slots = [];
+    if (duration === 'quick') {
+      // Only penalize score based on immediate weather (Current + 4hr horizon)
+      if (startIdx === 0) slots.push(weatherObj.current);
+      if (mDay1.hourly) {
+        mDay1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push(h.slot));
+      }
+    } else {
+      slots = [mDay1.peak, mDay1.cold, mDay1.start];
+      if (startIdx === 0) slots.push(weatherObj.current);
+      if (duration === 'overnight' && mDay2) {
+        slots.push(mDay2.cold, mDay2.peak);
+      }
     }
 
     slots.forEach(slot => {
