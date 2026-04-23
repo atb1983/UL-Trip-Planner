@@ -1288,7 +1288,8 @@ function draw(r) {
     createGearRow("🌧️ Shell", c.shell) +
     createGearRow("👖 Bottom", c.bottoms) +
     createGearRow("🧤 Gloves", c.gloves) +
-    createGearRow("🧢 Accessories", c.acc));
+    createGearRow("🧢 Accessories", c.acc) +
+    (c.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${c.extra}</b></span>`) : ""));
   
   const sleepCard = document.getElementById('out-sleep-card');
   if (!isOvernight) {
@@ -1305,7 +1306,8 @@ function draw(r) {
   }
 
   setUI('out-dog', 'innerHTML', 
-    createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep));
+    createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep) +
+    (r.dog.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${r.dog.extra}</b></span>`) : ""));
 
   setUI('out-weight', 'innerText', r.weight + " kg");
 

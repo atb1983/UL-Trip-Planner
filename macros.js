@@ -1,4 +1,25 @@
 /**
+ * @typedef {Object} WeatherSlot
+ * @property {number} temp - Actual temperature in Celsius
+ * @property {number} feel - Perceived temperature in Celsius
+ * @property {number} wind - Wind speed in km/h
+ * @property {number|null} gust - Wind gust in km/h
+ * @property {number} rain - Probability of precipitation (0-100)
+ * @property {number} humidity - Relative humidity (0-100)
+ * @property {number} uvi - UV Index
+ * @property {string} condition - Weather condition (e.g., "Rain", "Clear")
+ * @property {string} thermalIcon - HTML span with tooltip
+ */
+
+/**
+ * @typedef {Object} BriefingData
+ * @property {string} title - The header title for the briefing
+ * @property {string} color - The severity color (green, yellow, red)
+ * @property {Array<string>} lines - Individual lines of the report
+ * @property {number} score - The mission score (0-100)
+ */
+
+/**
  * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
  */
 const CONFIG = {
@@ -437,6 +458,32 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     }
     result.sleep = foundSleep;
     result.dog.sleep = foundDogSleep;
+
+    // --- DYNAMIC EXTRA GEAR SCAN ---
+    let extraC = [];
+    let extraD = [];
+    
+    // Extract numeric values for hazard checking
+    let peakRain = 0;
+    let peakWind = 0;
+    if (weather) {
+      const slots = [weather.current, weather.days[startIdx].peak, weather.days[startIdx].cold];
+      if (duration === 'overnight' && weather.days[startIdx + 1]) {
+        slots.push(weather.days[startIdx + 1].peak, weather.days[startIdx + 1].cold);
+      }
+      slots.forEach(s => {
+        if (!s) return;
+        peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
+        peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
+      });
+    }
+
+    if (peakRain > 40) { extraC.push("Waterproof shell"); extraD.push("Rain cape"); }
+    if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
+    if (targetTemp > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
+    
+    result.clothing.extra = extraC.length > 0 ? extraC.join(" + ") : "-";
+    result.dog.extra = extraD.length > 0 ? extraD.join(" + ") : "-";
 
     // Check for Headlamp in current gear selection
     const allGearStrings = [
@@ -931,19 +978,29 @@ class MockWeatherProvider extends BaseWeatherProvider {
   }
 
   formatSlot(match, isRealTime = false) {
-    if (!match) return { temp: null, feel: null, wind: null, rain: null, humidity: null, condition: "", thermalIcon: "" };
-    const feel = Math.round(match.main.feels_like);
-    const speed = Math.round((match.wind?.speed || 0) * 3.6);
-    const gust = match.wind?.gust ? Math.round(match.wind.gust * 3.6) : null;
+    // Defensive Default Object to prevent "undefined" errors
+    const defaultSlot = {
+      main: { temp: 0, feels_like: 0, humidity: 0 },
+      wind: { speed: 0, gust: 0 },
+      weather: [{ main: "Stable" }],
+      pop: 0,
+      uvi: 0
+    };
+    const data = match || defaultSlot;
+    
+    const feel = Math.round(data.main.feels_like);
+    const speed = Math.round((data.wind?.speed || 0) * 3.6);
+    const gust = data.wind?.gust ? Math.round(data.wind.gust * 3.6) : null;
+    
     return {
-      temp: Math.round(match.main.temp) + "°C",
+      temp: Math.round(data.main.temp), // Store as number for logic
       feel: feel + "°C",
-      wind: speed + " km/h",
+      wind: speed,
       gust: gust,
-      rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
-      uvi: match.uvi || 0, // Mock UVI
-      humidity: match.main.humidity + "%", 
-      condition: match.weather[0]?.main || "Clouds",
+      rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
+      uvi: data.uvi || 0,
+      humidity: data.main.humidity,
+      condition: data.weather[0]?.main || "Stable",
       thermalIcon: getThermalIcon(feel)
     };
   }
