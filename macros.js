@@ -962,14 +962,281 @@ function getHumidityHazards(temp, humidity, isDropping) {
   return hazards;
 }
 
+// --- NEW HELPER FUNCTIONS FOR REFACTORING ---
+
+/**
+ * Helper to get the primary weather slot for advice and briefing.
+ */
+function _getWeatherCheckSlot(weatherObj, duration, startIdx, targetTemp, weatherMode) {
+  const check = {
+    temp: NaN, feel: NaN, wind: NaN, rain: NaN, humidity: NaN, uvi: 0,
+    label: "Data Unavailable", condition: "Unknown", source: "Weather Service Failure"
+  };
+
+  if (!weatherObj) {
+    if (weatherMode === 'manual') {
+      const mTemp = parseInt(targetTemp);
+      check.temp = mTemp; check.feel = mTemp; check.wind = 0; check.rain = 0; check.uvi = 0;
+      check.source = "Manual mode"; check.condition = "Stable";
+      if (duration === 'quick') check.label = "Current Temp";
+      else if (duration === 'day') check.label = "Peak Temp";
+      else check.label = "Minimum Temperature";
+    }
+    return check;
+  }
+
+  const mDay1 = weatherObj.days[startIdx];
+  if (!mDay1) return check;
+
+  let slot;
+  if (duration === 'quick') {
+    slot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+    check.label = (startIdx === 0 ? "Current " : "Start ") + mDay1.dateLabel;
+  } else if (duration === 'overnight') {
+    slot = mDay1.cold;
+    check.label = "Minimum " + mDay1.dateLabel;
+  } else { // duration === 'day'
+    slot = mDay1.peak;
+    check.label = "Peak " + mDay1.dateLabel;
+  }
+
+  check.temp = parseInt(slot.temp); check.feel = parseInt(slot.feel); check.wind = parseInt(slot.wind);
+  check.rain = parseInt(slot.rain); check.humidity = parseInt(slot.humidity); check.uvi = slot.uvi || 0;
+  check.condition = slot.condition; check.source = "Live Weather mode";
+
+  return check;
+}
+
+/**
+ * Helper for formatting wind gust information.
+ */
+function _getGustHtml(wind, gust) {
+  const nGust = gust ? parseInt(gust) : 0;
+  return (nGust && (nGust > wind + 12 || nGust >= 40)) ? ` <span title="Gusts up to ${nGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(nGust, 'wind')}">🚩 (${nGust})</span>` : '';
+}
+
+/**
+ * Helper to format a single weather slot's details into a readable HTML line.
+ */
+function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
+  const subIconStyle = 'font-size: 0.85em; vertical-align: middle;';
+  const windIcon = "💨";
+
+  const nRain = parseInt(slot.rain);
+  const nSev = getWeatherSeverity(slot, isHighIntensity);
+  const nColor = nSev.severity > 0 ? `color: ${nSev.color};` : "";
+  const nWarn = nSev.severity > 0 ? `<span style="${subIconStyle}">⚠️ </span>` : "";
+  const nWarnReason = nSev.severity > 0 ? nSev.reason : "";
+  const nStyle = nColor ? `style="${nColor}"` : "";
+  const nRainNar = getRainNarrative(nRain);
+  const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}"><b>${nRain}%</b></span> - <i>${nRainNar.desc}</i>)` : "";
+  const finalEmoji = nRainNar.icon || getEmoji(slot.condition, isNight);
+
+  let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
+  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind}</span>${_getGustHtml(slot.wind, slot.gust)} | ${getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}</span>`;
+  return { line, hasSeverity: nSev.severity > 0 };
+}
+
+/**
+ * Helper to build the "Mission Plan" section of the briefing.
+ */
+function _buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeight, startIdx, intensityIcon, durLabel) {
+  const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
+  const missionStartDayInfo = getMissionDayLabel(startIdx);
+  return `<b>📋 MISSION PLAN</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
+    `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
+    `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+}
+
+/**
+ * Helper to build the "Weather Conditions" section of the briefing.
+ */
+function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, checkForManualMode) {
+  let weatherSection = `<b>🌤️ CONDITIONS</b> (${weatherObj ? (weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast") : "🛠️ Manual Mode"})`;
+  let hasSignificantWeatherEvent = false;
+
+  if (!weatherObj) {
+    // Manual mode or weather service failure
+    const manualIcon = "🌡️";
+    const actualT = !isNaN(checkForManualMode.temp) ? checkForManualMode.temp : "--";
+    const feelT = !isNaN(checkForManualMode.feel) ? checkForManualMode.feel : actualT;
+    const feelHighlight = Math.abs(actualT - feelT) > 5 ? 'style="color: #ff7675; font-weight: bold;"' : '';
+    const tempDisplay = (Math.abs(actualT - feelT) > 1)
+      ? `<b>${actualT}°C</b> (<span ${feelHighlight}>feels like <b>${feelT}°C</b></span>)`
+      : `<b>${feelT}°C</b>`;
+
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${checkForManualMode.label}) | 💧 ${checkForManualMode.humidity}%`;
+    return { section: weatherSection, hasSignificantWeatherEvent: false };
+  }
+
+  const mDay1 = weatherObj.days[startIdx];
+  if (!mDay1) return { section: weatherSection, hasSignificantWeatherEvent: false };
+
+  // Start/Current Slot
+  const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+  const missionDay1Info = getMissionDayLabel(startIdx);
+  const startLabel = (startIdx === 0) ? "Now" : missionDay1Info.name;
+  const startIcon = (startIdx === 0) ? "🕒" : missionDay1Info.icon;
+  const startLine = _formatWeatherSlotLine(startSlot, startLabel, startIcon, isNight, isHighIntensity);
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startLine.line}`;
+  if (startLine.hasSeverity) hasSignificantWeatherEvent = true;
+
+  // Peak Narrative (Day 1)
+  const pRainNar = getRainNarrative(parseInt(mDay1.peak.rain));
+  const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${parseInt(mDay1.peak.rain)}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
+  const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
+
+  // Overnight details (Day 2)
+  if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+    const mDay2 = weatherObj.days[startIdx + 1];
+    const missionDay2Info = getMissionDayLabel(startIdx + 1);
+    const day2Icon = missionDay2Info.icon;
+    const day2Name = missionDay2Info.name;
+
+    // Day 2 Cold
+    const cold2Line = _formatWeatherSlotLine(mDay2.cold, `${day2Name} Min`, "🌙", true, isHighIntensity);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${cold2Line.line}`;
+    if (cold2Line.hasSeverity) hasSignificantWeatherEvent = true;
+
+    // Day 2 Peak
+    const peak2Line = _formatWeatherSlotLine(mDay2.peak, `${day2Name} Max`, "☀️", false, isHighIntensity);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peak2Line.line}`;
+    if (peak2Line.hasSeverity) hasSignificantWeatherEvent = true;
+
+    // Temp Shift
+    const t1Peak = parseInt(mDay1.peak.temp);
+    const t2Peak = parseInt(mDay2.peak.temp);
+    const diff = t2Peak - t1Peak;
+    if (Math.abs(diff) >= 5) {
+      hasSignificantWeatherEvent = true;
+      const direction = diff > 0 ? "warmer" : "colder";
+      const shiftIcon = diff > 0 ? "📈" : "📉";
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
+    }
+
+    // Wind Shift
+    const w1Peak = parseInt(mDay1.peak.wind);
+    const w2Peak = parseInt(mDay2.peak.wind);
+    const wDiff = w2Peak - w1Peak;
+    if (Math.abs(wDiff) >= 15) {
+      hasSignificantWeatherEvent = true;
+      const wDirection = wDiff > 0 ? "stronger" : "calmer";
+      const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+    }
+  }
+
+  if (!hasSignificantWeatherEvent) {
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
+  }
+  return { section: weatherSection, hasSignificantWeatherEvent };
+}
+
+/**
+ * Helper to build the "Visibility" section of the briefing.
+ */
+function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset) {
+  let visIcon = isLowVisibility ? "🌫️" : (isNight ? "🌙" : "🌇");
+  let visTitle = isLowVisibility ? "VISIBILITY HAZARD" : (isNight ? "NIGHT MISSION" : "SUNSET ALERT");
+  let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
+  let visDetail = "";
+
+  if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections.";
+  else if (isNearSunset) visDetail = `Golden hour is active. Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly.`;
+  else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
+
+  let visibilitySection = `<br>&nbsp;&nbsp;&nbsp;┃`;
+  visibilitySection += `<br>&nbsp;&nbsp;&nbsp;┗ 👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${visColor}">${visIcon} ${visTitle}</b>`;
+  visibilitySection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ <span style="color: ${visColor}; opacity: 0.9; font-style: italic;">${visDetail}</span>`;
+  return visibilitySection;
+}
+
+/**
+ * Helper to build the "Gear & Logistics" section of the briefing.
+ */
+function _buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev) {
+  const finalAdvice = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"));
+  const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
+
+  return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
+    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}${hazardReport}` +
+    `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${finalAdvice.color}">${finalAdvice.text}</span>`;
+}
+
+/**
+ * Helper to generate the initial quick advice summary based on primary weather slot.
+ */
+function _getInitialQuickAdvice(check, isSunny) {
+  let text = "Conditions look stable for a standard gear selection.";
+  let color = "inherit";
+
+  if (check.feel < 10) {
+    text = "It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.";
+    color = "#3498db"; // Cold Blue
+  } else if (check.temp > 30) {
+    text = `It will be 🔥 <b>very hot (${check.temp}°C)</b>; prioritize hydration and heat management.`;
+    color = "#e67e22"; // Heat Orange
+  } else if (check.rain > 70) {
+    text = `It will be ⛈️ <b>very wet (${check.rain}%)</b>; heavy rain expected, ensure full waterproofs.`;
+    color = "#e74c3c"; // Alert Red
+  } else if (check.rain > 40) {
+    text = `It will be 🌧️ <b>rainy (${check.rain}%)</b>; consistent rain likely, waterproof shell required.`;
+    color = "#3498db"; // Rain Blue
+  } else if (isSunny && check.temp > 25) {
+    text = `It will be ☀️ <b>very sunny (${check.temp}°C)</b>; sun protection and extra water are essential.`;
+    color = "#f1c40f"; // Sun Yellow
+  } else if (isSunny) {
+    text = `It will be 🌤️ <b>sunny (${check.temp}°C)</b>; standard light gear with sun protection.`;
+    color = "#f1c40f";
+  } else if (check.rain > 15) {
+    text = `🌦️ <b>showers possible (${check.rain}%)</b>; keep a light shell accessible.`;
+    color = "#3498db"; // Rain Blue
+  }
+  return { text, color };
+}
+
+/**
+ * Helper to get a qualitative hotness descriptor.
+ */
+function _getHotnessDescriptor(feelTemp) {
+  if (feelTemp >= 34) return "very hot";
+  if (feelTemp >= 27) return "hot";
+  if (feelTemp >= 22) return "warm";
+  if (feelTemp >= 15) return "pleasant";
+  if (feelTemp >= 5) return "chilly";
+  return "freezing";
+}
+
+/**
+ * Helper to get a qualitative windiness descriptor.
+ */
+function _getWindinessDescriptor(windSpeed) {
+  if (windSpeed >= 30) return "extremely windy";
+  if (windSpeed >= 18) return "windy";
+  if (windSpeed >= 8) return "breezy";
+  return "calm";
+}
+
+// --- END NEW HELPER FUNCTIONS ---
+
 function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0") {
   var adv = [];
-  var statusEmoji = "🟢"; 
-  var statusMsg = "CONDITIONS LOOK GOOD";
   var act = activity.toLowerCase();
   const startIdx = parseInt(startDate) || 0;
 
-  // Sunset proximity check
+  // 1. Determine primary weather slot for advice and briefing
+  const check = _getWeatherCheckSlot(weatherObj, duration, startIdx, targetTemp, weatherMode);
+
+  // 2. Calculate derived properties
+  const isHighIntensity = (act.includes("running") || act.includes("cycling"));
+  const uv = getUVNarrative(check.uvi);
+  const conditionLower = (check.condition || "stable").toLowerCase();
+  const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
+  const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
+
+  // Sunset/sunrise proximity checks
   const currentTime = (weatherObj && weatherObj.dt) ? weatherObj.dt : (Date.now() / 1000);
   const sunsetTime = (weatherObj && weatherObj.sunsetRaw) ? weatherObj.sunsetRaw : 0;
   const sunriseTime = (weatherObj && weatherObj.sunriseRaw) ? weatherObj.sunriseRaw : 0;
@@ -980,79 +1247,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
   const isNight = startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
 
-  let check = {};
-  if (weatherObj) {
-    const mDay1 = weatherObj.days[startIdx];
-    if (mDay1) {
-    if (duration === 'quick') {
-      const slot = (startIdx === 0) ? weatherObj.current : mDay1.start;
-      check.temp = parseInt(slot.temp);
-      check.feel = parseInt(slot.feel);
-      check.wind = parseInt(slot.wind);
-      check.rain = parseInt(slot.rain);
-      check.humidity = parseInt(slot.humidity);
-      check.uvi = slot.uvi || 0;
-      check.label = (startIdx === 0 ? "Current " : "Start ") + mDay1.dateLabel;
-      check.condition = slot.condition;
-    } else if (duration === 'overnight') {
-      check.temp = parseInt(mDay1.cold.temp);
-      check.feel = parseInt(mDay1.cold.feel);
-      check.wind = parseInt(mDay1.peak.wind);
-      check.rain = parseInt(mDay1.peak.rain);
-      check.humidity = parseInt(mDay1.cold.humidity);
-      check.uvi = mDay1.peak.uvi || 0;
-      check.label = "Minimum " + mDay1.dateLabel;
-      check.condition = mDay1.cold.condition;
-    } else {
-      check.temp = parseInt(mDay1.peak.temp);
-      check.feel = parseInt(mDay1.peak.feel);
-      check.wind = parseInt(mDay1.peak.wind);
-      check.rain = parseInt(mDay1.peak.rain);
-      check.humidity = parseInt(mDay1.peak.humidity);
-      check.uvi = mDay1.peak.uvi || 0;
-      check.label = "Peak " + mDay1.dateLabel;
-      check.condition = mDay1.peak.condition;
-    }
-      check.source = "Live Weather mode";
-    } else {
-      check.temp = NaN;
-      check.feel = NaN;
-      check.wind = NaN;
-      check.rain = NaN;
-      check.humidity = NaN;
-      check.source = "Weather Service Failure";
-      check.label = "Data Unavailable";
-    }
-  } else if (!weatherObj && weatherMode !== 'manual') {
-      check.temp = NaN;
-      check.feel = NaN;
-      check.wind = NaN;
-      check.rain = NaN;
-      check.humidity = NaN;
-      check.source = "Weather Service Failure";
-      check.label = "Data Unavailable";
-  } else {
-    let mTemp = parseInt(targetTemp);
-    check.temp = mTemp;
-    check.feel = mTemp;
-    check.wind = 0; 
-    check.rain = 0;
-      check.uvi = 0;
-    check.source = "Manual mode";
-    check.condition = "Stable";
-    // Sync manual label with duration for better briefing clarity
-    if (duration === 'quick') check.label = "Current Temp";
-    else if (duration === 'day') check.label = "Peak Temp";
-    else check.label = "Minimum Temperature";
-  }
-
-  const isHighIntensity = (act.includes("running") || act.includes("cycling"));
-
-  const uv = getUVNarrative(check.uvi);
-  const conditionLower = (check.condition || "stable").toLowerCase();
-  const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
-  const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
-
+  // 3. Calculate Mission Score
   const scoreData = calculateMissionScore({
     isHighIntensity, weatherObj, duration, startDate,
     statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
@@ -1061,10 +1256,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
   const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
 
-  // Unified Briefing Color logic based on detected severity
+  // 4. Determine Briefing Color and Status Emoji
   const briefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
-  statusEmoji = maxWeatherSeverity === 2 ? "🔴" : (maxWeatherSeverity === 1 ? "🟡" : "🟢");
+  const statusEmoji = maxWeatherSeverity === 2 ? "🔴" : (maxWeatherSeverity === 1 ? "🟡" : "🟢"); // This is not used directly in the briefing, but kept for consistency.
 
+  // 5. Prepare common briefing variables
   const intensityIcon = act.includes("running") ? "🏃" : (act.includes("cycling") ? "🚴" : "🥾");
   const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
   const durLabel = duration === 'quick' ? 'quick out (2-3h)' : durationTxt.toLowerCase();
@@ -1072,34 +1268,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const windIcon = "💨";
   const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
 
-  // --- QUICK ADVICE LOGIC ---
-  let quickAdvice = "Conditions look stable for a standard gear selection.";
-  let qaColor = "inherit";
+  // 6. Generate Quick Advice Summary (for the old quickAdvice block)
+  const initialQuickAdvice = _getInitialQuickAdvice(check, isSunny);
+  let quickAdvice = initialQuickAdvice.text; // Not directly used in the final briefing, but was in original.
+  let qaColor = initialQuickAdvice.color; // Not directly used in the final briefing, but was in original.
 
-  if (check.feel < 10) {
-    quickAdvice = "It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.";
-    qaColor = "#3498db"; // Cold Blue
-  } else if (check.temp > 30) {
-    quickAdvice = `It will be 🔥 <b>very hot (${check.temp}°C)</b>; prioritize hydration and heat management.`;
-    qaColor = "#e67e22"; // Heat Orange
-  } else if (check.rain > 70) {
-    quickAdvice = `It will be ⛈️ <b>very wet (${check.rain}%)</b>; heavy rain expected, ensure full waterproofs.`;
-    qaColor = "#e74c3c"; // Alert Red
-  } else if (check.rain > 40) {
-    quickAdvice = `It will be 🌧️ <b>rainy (${check.rain}%)</b>; consistent rain likely, waterproof shell required.`;
-    qaColor = "#3498db"; // Rain Blue
-  } else if (isSunny && check.temp > 25) {
-    quickAdvice = `It will be ☀️ <b>very sunny (${check.temp}°C)</b>; sun protection and extra water are essential.`;
-    qaColor = "#f1c40f"; // Sun Yellow
-  } else if (isSunny) {
-    quickAdvice = `It will be 🌤️ <b>sunny (${check.temp}°C)</b>; standard light gear with sun protection.`;
-    qaColor = "#f1c40f";
-  } else if (check.rain > 15) {
-    quickAdvice = `It will be 🌦️ <b>showers possible (${check.rain}%)</b>; keep a light shell accessible.`;
-    qaColor = "#3498db"; // Rain Blue
-  }
-
-  // Use the actual Feel temp if available, otherwise the raw temp
+  // 7. Prepare Temperature Display
   const actualT = !isNaN(check.temp) ? check.temp : "--";
   const feelT = !isNaN(check.feel) ? check.feel : actualT;
   
@@ -1108,361 +1282,36 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     ? `<b>${actualT}°C</b> (<span ${feelHighlight}>feels like <b>${feelT}°C</b></span>)` 
     : `<b>${feelT}°C</b>`;
 
-  // Qualitative descriptors for narrative
-  // Use current feels-like specifically for the narrative descriptors
+  // 8. Prepare Qualitative Descriptors (Hotness, Windiness)
   const feelNow = (weatherObj && weatherObj.current) ? parseInt(weatherObj.current.feel) : (check.feel || 0);
   const windNow = (weatherObj && weatherObj.current) ? parseInt(weatherObj.current.wind) : (check.wind || 0);
   
-  let hotness = "mild";
-  if (feelNow >= 34) hotness = "very hot";
-  else if (feelNow >= 27) hotness = "hot";
-  else if (feelNow >= 22) hotness = "warm";
-  else if (feelNow >= 15) hotness = "pleasant";
-  else if (feelNow >= 5) hotness = "chilly";
-  else hotness = "freezing";
+  const hotness = _getHotnessDescriptor(feelNow);
+  const windiness = _getWindinessDescriptor(windNow);
 
-  let windiness = "calm";
-  if (windNow >= 30) windiness = "extremely windy";
-  else if (windNow >= 18) windiness = "windy";
-  else if (windNow >= 8) windiness = "breezy";
-  else windiness = "calm";
-
-  const dogColdLimit = 11; // Standard threshold for small breeds
-
-  // --- 2. THE "CHILLY" ZONE (10°C Threshold) ---
-  if (check.temp <= 11 && check.temp >= 7) {
-    adv.push(wrapAdv(`It's ${check.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING'));
-    if (isStaticDog && check.temp <= dogColdLimit) {
-      adv.push(wrapAdv(`${dogColdLimit}°C is the thermal limit for your dog's coat type. Ensure she has a wind-blocker/blanket.`, "dog", "🐾 DOG CARE"));
-    }
-  }
-
-  // --- 3. EXTREME HEAT LOGIC (Hot city Style) ---
-  if (uv.val >= 3) {
-    adv.push(wrapAdv(`Actual UV Index is ${uv.val} (${uv.risk.toUpperCase()}). Sun protection essential: Apply SPF ${uv.spf}.`, "warning", "☀️ UV RADIATION ALERT"));
-  } else if (check.temp > 25) {
-    adv.push(wrapAdv("High UV radiation likely. Apply SPF 30+ and wear a wide-brimmed hat or sun hoodie.", "warning", "☀️ UV INDEX ALERT"));
-  }
-
-  // --- PEAK HYDRATION ALERT: High UV + High Temp during Peak window ---
-  if (weatherObj && weatherObj.peak) {
-    const peakTemp = parseInt(weatherObj.peak.temp);
-    const peakUv = getUVNarrative(weatherObj.peak.uvi);
-    if (peakTemp >= 28 && peakUv.val >= 7) {
-      adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUv.val}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
-    }
-  }
-
-  // Humidity Hazards (Heat Stroke & Condensation)
-  const isDropping = (weatherObj && weatherObj.current && weatherObj.cold) ? (parseInt(weatherObj.current.temp) > parseInt(weatherObj.cold.temp)) : false;
-  const humidityHazards = getHumidityHazards(check.temp, check.humidity, isDropping);
-  humidityHazards.forEach(h => adv.push(wrapAdv(h.text, h.type, h.title)));
-
-  // --- STALE DATA WARNING (Data > 2 hours old) ---
-  if (weatherObj && weatherObj.lastUpdatedRaw) {
-    const dataAgeMins = (Date.now() - weatherObj.lastUpdatedRaw) / (1000 * 60);
-    if (dataAgeMins > 120) {
-      const ageHrs = (dataAgeMins / 60).toFixed(1);
-      adv.push(wrapAdv(`Forecast data is ${ageHrs}h old. Weather in dynamic environments can shift rapidly; refresh for maximum precision.`, "warning", "🔄 STALE DATA ALERT"));
-    }
-  }
-
-  if (check.temp > 30) {
-    if (check.temp > 35) {
-      adv.push(wrapAdv("Avoid activity between 14:00 and 18:00 to prevent thermal stress.", "warning", "🔥 EXTREME HEAT"));
-      adv.push(wrapAdv("High salt loss in dry heat. Water alone is insufficient.", "nutrition", "🧂 ELECTROLYTES"));
-    }
-
-    if (dogComing) {        
-      adv.push(wrapAdv("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY"));
-      if (check.temp > 33) adv.push(wrapAdv("Wet her fur to assist evaporative cooling.", "dog", "🌡️ DOG COOLING"));
-    }
-  }
-
-  if (check.temp > 30) {
-    adv.push(wrapAdv("Difficulty is 'Heat Challenged'. Use ultra-breathable, light-colored fabrics (sun hoodies) and consider a wet neck-gaiter to lower core temperature via evaporation.", "clothing", "👕 HEAT MANAGEMENT"));
-  }
-
-  // --- 4. COLD & RAIN ---
-  if (check.feel < 7) {
-      adv.push(wrapAdv(`RealFeel is ${check.feel}°C. Your body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT'));
-
-      if (dogComing) {
-          let dogColdNote = "";
-          if (isStaticDog) {
-              dogColdNote = `At ${check.feel}°C, a static small breed dog is at high risk. Use a **thermal coat + insulated base**.`;
-          } else {
-              dogColdNote = `Even while active, your dog needs protection below ${dogColdLimit}°C. Keep dry to prevent hypothermia.`;
-          }
-          adv.push(wrapAdv(dogColdNote, "dog", "🐾 DOG THERMAL CARE"));
-      }
-  }
-
-  // --- 5. WIND & AERODYNAMICS ---
-  const windSpeed = check.wind;
-  const isCold = check.feel < 12;
-
-  if (windSpeed > 10) {
-    if (isCold) adv.push(wrapAdv(`${windSpeed} km/h winds. High-collar shell recommended.`, "weather", "💨 WIND CHILL"));
-    if (dogComing) {
-      if (isStaticDog) adv.push(wrapAdv("Close trailer mesh to stop the 'wind-tunnel' effect.", "dog", "🐾 DOG WIND-BLOCK"));
-      else if (isCold) adv.push(wrapAdv("Small dogs need a wind-proof layer today.", "dog", "🐾 DOG COAT"));
-    }
-    if (act.includes("cycling") && windSpeed > 20) adv.push(wrapAdv("Heavy headwind detected. Adjust energy intake +15%.", "nutrition", "🚲 DRAG ALERT"));
-  }
-
-  // --- 6. ACCESSORIES & PROTECTIONS ---
-  if (isSunny && !isNight) {
-      adv.push(wrapAdv("High solar intensity. Protect your eyes from UV glare.", "info", "🕶️ SUNGLASSES"));
-  }
-
-  if (conditionLower.includes("clear") && !isNight) {
-    adv.push(wrapAdv("Intense direct sunlight forecast. A breathable sun hoodie or wide-brimmed hat is highly recommended to manage radiant heat gain.", "clothing", "🧢 SOLAR PROTECTION"));
-  }
-
-  if (!conditionLower.includes("rain") && (conditionLower.includes("cloud") || conditionLower.includes("overcast"))) {
-    adv.push(wrapAdv("Overcast skies can feel deceptively cool due to the lack of direct sun. A light windshell or gilet is recommended for breaks even if no rain is expected.", "clothing", "☁️ OVERCAST TIP"));
-  }
-
-  if (check.feel < 10) {
-      if (check.feel < 4) {
-          adv.push(wrapAdv("Fleece-lined neck seal is critical.", "clothing", "🧣 THERMAL BUFF"));
-          adv.push(wrapAdv("15% heat retention boost.", "clothing", "🧶 BEANIE"));
-      } else {
-          adv.push(wrapAdv("Blocks the chill without overheating.", "clothing", "🧣 LIGHT BUFF"));
-      }
-  }
-
-  if (windSpeed > 40) {
-    adv.push(wrapAdv("Winds >40 km/h. High risk for trailers. Consider postponing.", "warning", "⚠️ GALE WARNING"));
-  }
-
-  // Add a rain specific check if your weather data supports it
-  if (check.label.toLowerCase().includes("rain")) {
-      adv.push(wrapAdv("Wet fur loses 90% insulation. Dry 🐾 immediately after.", "dog", "🌧️ WET DOG"));
-  }
-
-  if (check.wind > 30) {
-    adv.push(wrapAdv("Crosswinds in open plains can be dangerous for loaded bikes.", "warning", "🚩 HIGH WINDS"));
-  }
-  
-  if (check.rain > 40) {
-    adv.push(wrapAdv(`${check.rain}% chance. Flash storms possible.`, "weather", "🌧️ RAIN ALERT"));
-  }
-
-  // --- HYPOTHERMIA RISK logic ---
-  if (missionScore < 40 && (check.feel < 10 || check.rain > 30)) {
-    adv.push(wrapAdv("Critical risk of hypothermia due to low safety margin in cold/wet conditions. Prioritize staying dry and keeping your core warm.", "warning", "🌡️ HYPOTHERMIA RISK"));
-  }
-
-  if (isLowVisibility) {
-    adv.push(wrapAdv("Low visibility detected. Use a headlamp even during the day and wear high-visibility gear.", "warning", "🌫️ VISIBILITY ALERT"));
-  }
-
-  if (duration === 'quick' && startIdx === 0 && isNight && check.feel < 5) {
-    adv.push(wrapAdv("Night mission in cold weather. Batteries drain faster. Carry spares and keep electronics close to your body.", "warning", "🔋 BATTERY MANAGEMENT"));
-  }
-
-  if (duration === 'quick' && startIdx === 0 && isNight) {
-    adv.push(wrapAdv("Mission starting after dark. Technical navigation is significantly more difficult; verify your GPS tracks and prioritize high-lumen output.", "warning", "🔦 NIGHT NAVIGATION"));
-  }
-
-  // --- MOSQUITO NET LOGIC ---
-  const now = new Date();
-  const month = now.getMonth();
-  const isBugSeason = (month >= 3 && month <= 8);
-  if (isBugSeason) {
-    adv.push(wrapAdv("It's bug season. Pack your head net for stops near water.", "info", "🦟 MOSQUITO NET"));
-  }
-
-  // --- BACKPACK LOGIC (Night/Min Temp) ---
-  const minFeel = check.feel;
-  if (minFeel > 15) {
-    adv.push(wrapAdv("Light 25-30L is sufficient for these temps.", "clothing", "🎒 PACK SELECTION"));
-  } else {
-    adv.push(wrapAdv("Large 40L needed for extra insulation/layers.", "clothing", "🎒 PACK SELECTION"));
-  }
-
+  // 9. Generate Detailed Hazard Advice
+  const isDropping = (weatherObj && weatherObj.current && weatherObj.days[startIdx] && weatherObj.days[startIdx].cold) ? (parseInt(weatherObj.current.temp) > parseInt(weatherObj.days[startIdx].cold.temp)) : false;
+  adv = getHazardAdvice({
+    check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore,
+    conditionLower, isStaticDog, act, isLowVisibility, humidity: check.humidity,
+    isDropping, minsToSunset, hasHeadlamp, sunsetTime, sunriseTime, currentTime, startIdx,
+    targetTemp, userWeight, dogWeight, sleepMode, gearRange, tempUsedText, uv
+  });
 
   let briefingLines = [];
 
   // 1. MISSION PLAN & CREW
-  const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
-  const missionStartDayInfo = getMissionDayLabel(startIdx);
-  let planSection = `<b>📋 MISSION PLAN</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
-    `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
-    `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
-  briefingLines.push(planSection);
+  briefingLines.push(_buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeight, startIdx, intensityIcon, durLabel));
 
   // 2. CONDITIONS Section
-  const modeLabel = weatherObj ? (weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast") : "🛠️ Manual Mode";
+  const weatherSectionResult = _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check);
+  briefingLines.push(weatherSectionResult.section);
+  const hasSignificantWeatherEventInBriefing = weatherSectionResult.hasSignificantWeatherEvent; // This variable is not used after this point.
 
-  let weatherSection = `<b>🌤️ CONDITIONS</b> (${modeLabel})`;
-  if (weatherObj) {
-    const mDay1 = weatherObj.days[startIdx];
-    const mDay2 = weatherObj.days[startIdx + 1];
-    
-    const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
-    const startEmoji = getEmoji(startSlot.condition, (startIdx === 0 ? isNight : false));
-    const missionDay1Info = getMissionDayLabel(startIdx);
-    const startLabel = (startIdx === 0) ? "Now" : missionDay1Info.name;
-    const startIcon = (startIdx === 0) ? "🕒" : missionDay1Info.icon;
-    const nTemp = parseInt(startSlot.temp);
-    const nFeel = parseInt(startSlot.feel);
-    const nWind = parseInt(startSlot.wind);
-    const nGust = startSlot.gust ? parseInt(startSlot.gust) : 0;
-    const nRain = parseInt(startSlot.rain);
-    let hasSignificantWeatherEvent = false; // Flag to track if any non-stable event occurs
-    
-    const subIconStyle = 'font-size: 0.85em; vertical-align: middle;';
-
-    const nSev = getWeatherSeverity(startSlot, isHighIntensity);
-    if (nSev.severity > 0) hasSignificantWeatherEvent = true;
-    
-    const nColor = nSev.severity > 0 ? `color: ${nSev.color};` : "";
-    const nWarn = nSev.severity > 0 ? `<span style="${subIconStyle}">⚠️ </span>` : "";
-    const nWarnReason = nSev.severity > 0 ? nSev.reason : "";
-
-    let tempIcon = "";
-
-    const nStyle = nColor ? `style="${nColor}"` : "";
-    const nRainIcon = getRainIcon(nRain, startSlot.condition);
-    const nWindStyle = `style="color: ${getStatColor(nWind, 'wind')}"`;
-    const nGustHtml = (nGust && (nGust > nWind + 12 || nGust >= 40)) ? ` <span title="Gusts up to ${nGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(nGust, 'wind')}">🚩 (${nGust})</span>` : '';
-    const nRainStyle = `style="color: ${getStatColor(nRain, 'rain')}"`;
-    const nHumStyle = `style="color: ${getStatColor(startSlot.humidity, 'hum')}"`;
-
-    // Start Narrative
-    const startRain = getRainNarrative(nRain);
-    const startRainText = startRain.desc ? ` (<span style="color:${startRain.color}"><b>${nRain}%</b></span> - <i>${startRain.desc}</i>)` : "";
-    const finalStartEmoji = startRain.icon || startEmoji;
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span ${nStyle}>${startIcon} <b>${startLabel}:</b> <b>${startSlot.temp}</b> ${nWarn}${tempIcon}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalStartEmoji} ${startSlot.condition}</b>)${startRainText}`}</span>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span ${nWindStyle}>${nWind}</span>${nGustHtml} | ${nRainIcon} <span ${nRainStyle}>${nRain}%</span> | 💧 <span ${nHumStyle}>${startSlot.humidity}</span>`;
-    
-    // Peak Narrative
-    const pRain = parseInt(mDay1.peak.rain);
-    const pRainNar = getRainNarrative(pRain);
-    const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${pRain}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
-    const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
-
-    if (duration === 'overnight' && mDay2) {
-      const tomColdCond = mDay2.cold.condition.toLowerCase();
-      const tomColdEmoji = getEmoji(tomColdCond, true);
-      const tmTemp = parseInt(mDay2.cold.temp);
-      const tmWind = parseInt(mDay2.cold.wind);
-      const tmGust = mDay2.cold.gust ? parseInt(mDay2.cold.gust) : 0;
-      const tmRain = parseInt(mDay2.cold.rain);
-      const tmSev = getWeatherSeverity(mDay2.cold, isHighIntensity);
-      let tmColor = ""; let tmWarn = ""; let tmWarnReason = "";
-
-      if (tmSev.severity > 0) {
-        tmColor = `color: ${tmSev.color};`;
-        tmWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-        tmWarnReason = tmSev.reason;
-        hasSignificantWeatherEvent = true;
-      }
-      const tmStyle = tmColor ? `style="${tmColor}"` : "";
-      const tmRainIcon = getRainIcon(tmRain, tomColdCond);
-      const tmRainTxt = tmRain > 0 ? `${tmRain}% rain` : "no rain";
-
-      const tomPeakCond = mDay2.peak.condition.toLowerCase();
-      const tomPeakEmoji = getEmoji(tomPeakCond, false);
-      const tMXTemp = parseInt(mDay2.peak.temp);
-      const tMXWind = parseInt(mDay2.peak.wind);
-      const tMXGust = mDay2.peak.gust ? parseInt(mDay2.peak.gust) : 0;
-      const tMXRain = parseInt(mDay2.peak.rain);
-      let tMXColor = ""; let tMXWarn = ""; let tMXWarnReason = "";
-
-      const tMXSev = getWeatherSeverity(mDay2.peak, isHighIntensity);
-      if (tMXSev.severity > 0) {
-        tMXColor = `color: ${tMXSev.color};`;
-        tMXWarn = `<span style="${subIconStyle}">⚠️ </span>`;
-        tMXWarnReason = tMXSev.reason;
-        hasSignificantWeatherEvent = true;
-      }
-      const tMXStyle = tMXColor ? `style="${tMXColor}"` : "";
-      
-      const missionDay2Info = getMissionDayLabel(startIdx + 1);
-      const day2Icon = missionDay2Info.icon;
-      const day2Name = missionDay2Info.name;
-
-      const tmWindStyle = `style="color: ${getStatColor(tmWind, 'wind')}"`;
-      const tmGustHtml = (tmGust && (tmGust > tmWind + 12 || tmGust >= 40)) ? ` <span title="Gusts up to ${tmGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tmGust, 'wind')}">🚩 (${tmGust})</span>` : '';
-      const tmRainStyle = `style="color: ${getStatColor(tmRain, 'rain')}"`;
-      const tmHumStyle = `style="color: ${getStatColor(mDay2.cold.humidity, 'hum')}"`;
-
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ 🌙 <span ${tmStyle}>${day2Icon} <b>${day2Name} Min:</b> <b>${mDay2.cold.temp}</b> ${tmWarn}${tmWarnReason}${tmWarnReason.trim() ? '' : ` (<b>${tomColdEmoji} ${tomColdCond}</b>)`}</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ 💨 <span ${tmWindStyle}>${tmWind}</span>${tmGustHtml} | ${getRainIcon(tmRain, tomColdCond)} <span ${tmRainStyle}>${tmRain}%</span> | 💧 <span ${tmHumStyle}>${mDay2.cold.humidity}</span>`;
-
-      const tMXRainStyle = `style="color: ${getStatColor(tMXRain, 'rain')}"`;
-      const tMXHumStyle = `style="color: ${getStatColor(mDay2.peak.humidity, 'hum')}"`;
-      const tMXGustHtml = (tMXGust && (tMXGust > tMXWind + 12 || tMXGust >= 40)) ? ` <span title="Gusts up to ${tMXGust} km/h" style="cursor:help; font-size:0.85em; opacity:0.8; color:${getStatColor(tMXGust, 'wind')}">🚩 (${tMXGust})</span>` : '';
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ☀️ <span ${tMXStyle}>${day2Icon} <b>${day2Name} Max:</b> <b>${mDay2.peak.temp}</b> ${tMXWarn}${tMXWarnReason}${tMXWarnReason.trim() ? '' : ` (<b>${tomPeakEmoji} ${tomPeakCond}</b>)`}</span>`;
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃ &nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(tMXWind, 'wind')}">${tMXWind}</span>${tMXGustHtml} | ${getRainIcon(tMXRain, tomPeakCond)} <span ${tMXRainStyle}>${tMXRain}%</span> | 💧 <span ${tMXHumStyle}>${mDay2.peak.humidity}</span>`;
-
-      const t1Peak = parseInt(mDay1.peak.temp);
-      const t2Peak = parseInt(mDay2.peak.temp);
-      const diff = t2Peak - t1Peak;
-      if (Math.abs(diff) >= 5) {
-        hasSignificantWeatherEvent = true;
-        const direction = diff > 0 ? "warmer" : "colder";
-        const shiftIcon = diff > 0 ? "📈" : "📉";
-        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
-      }
-
-      const w1Peak = parseInt(mDay1.peak.wind);
-      const w2Peak = parseInt(mDay2.peak.wind);
-      const wDiff = w2Peak - w1Peak;
-      if (Math.abs(wDiff) >= 15) {
-        hasSignificantWeatherEvent = true;
-        const wDirection = wDiff > 0 ? "stronger" : "calmer";
-        const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
-        weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
-      }
-    }
-    // Add the stable status ONLY if no significant weather events were detected
-    if (!hasSignificantWeatherEvent) {
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 🌬️ <b>Status:</b> Stable environment forecast.`;
-    }
-  } else {
-    let manualIcon = "🌡️";
-    const mTemp = parseInt(targetTemp);
-    if (mTemp < 0) manualIcon = "🧊";
-    else if (mTemp < 10) manualIcon = "❄️";
-    else if (mTemp >= 35) manualIcon = "🥵";
-    else if (mTemp >= 30) manualIcon = "🔥";
-    
-    const actualT = !isNaN(check.temp) ? check.temp : "--";
-    const feelT = !isNaN(check.feel) ? check.feel : actualT;
-    const feelHighlight = Math.abs(actualT - feelT) > 5 ? 'style="color: #ff7675; font-weight: bold;"' : '';
-    const tempDisplay = (Math.abs(actualT - feelT) > 1) 
-      ? `<b>${actualT}°C</b> (<span ${feelHighlight}>feels like <b>${feelT}°C</b></span>)` 
-      : `<b>${feelT}°C</b>`;
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${check.label}) | 💧 ${check.humidity}%`;
-  }
-
-  // 3. VISIBILITY Section (Appended to Conditions Block)
-  // Show Night/Sunset alerts ONLY for Today. Show Visibility (Fog) hazards for any day.
+  // 3. VISIBILITY Section
   if (weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
-    let visIcon = isLowVisibility ? "🌫️" : (isNight ? "🌙" : "🌇");
-    let visTitle = isLowVisibility ? "VISIBILITY HAZARD" : (isNight ? "NIGHT MISSION" : "SUNSET ALERT");
-    let visColor = isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe");
-    let visDetail = "";
-
-    if (isNight) visDetail = "Ambient light is zero. Use high-lumen output for technical sections.";
-    else if (isNearSunset) visDetail = `Golden hour is active. Sunset in <b>${minsToSunset} mins</b>. Light will drop rapidly.`;
-    else if (isLowVisibility) visDetail = "Fog/Mist reduces contrast. Keep the crew in sight and use reflective gear or active beacons.";
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┃`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ 👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${visColor}">${visIcon} ${visTitle}</b>`;
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ <span style="color: ${visColor}; opacity: 0.9; font-style: italic;">${visDetail}</span>`;
+    briefingLines.push(_buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset));
   }
-  briefingLines.push(weatherSection);
 
   // 4. GEAR & LOGISTICS - DYNAMIC HAZARD SCANNING
   let hazardSlot = check;
@@ -1476,8 +1325,8 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     let slots = [];
 
     if (duration === 'quick') {
-      // For quick trips, only scan hourly blocks within a 4-hour horizon
-      if (d1.hourly) {
+      // For quick trips, only scan hourly blocks within a 3-hour horizon
+      if (d1.hourly) { // For quick trips, only scan hourly blocks within a 3-hour horizon
         d1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push({ s: h.slot, l: "Incoming", t: h.time }));
       }
       if (slots.length === 0) slots.push({ s: d1.start, l: "Start", t: d1.startTime });
@@ -1502,15 +1351,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       }
     });
   }
-
-  const finalAdvice = generateQuickAdvice(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"));
-  const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
-
-  const gearSection = `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}${hazardReport}` +
-    `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${finalAdvice.color}">${finalAdvice.text}</span>`;
-  
-  briefingLines.push(gearSection);
+  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev));
 
   const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
     `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
@@ -1530,7 +1371,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 }
 
 /**
- * HELPER: Extracts the relevant weather slot based on mission duration.
+ * @deprecated This helper is no longer used directly in getAdvice after refactoring.
  */
 function getActiveWeatherSlot(weatherObj, duration, startIdx, targetTemp) {
   const check = { source: "Manual mode", label: "Data Unavailable", condition: "Stable", temp: NaN, humidity: 0 };
@@ -1581,11 +1422,12 @@ function getStatColor(val, type) {
 }
 
 /**
- * HELPER: High-level summary text for gear logistics.
+ * HELPER: High-level summary text for gear logistics (used in the briefing's GEAR & LOGISTICS section).
+ * Renamed from generateQuickAdvice to avoid confusion with _getInitialQuickAdvice.
  */
-function generateQuickAdvice(check, isSunny) {
-  let text = "Conditions look stable for a standard gear selection.";
-  let color = "inherit";
+function _getGearLogisticsSummary(check, isSunny) {
+  let text = "Conditions look stable for a standard gear selection."; // Initialize with default
+  let color = "inherit"; 
   
   // CRITICAL: Parse strings ("90%", "54 km/h") into numbers for comparison
   const wind = parseInt(check.wind) || 0;
@@ -1630,7 +1472,13 @@ function generateQuickAdvice(check, isSunny) {
  */
 function getHazardAdvice(p) {
   let adv = [];
-  const { check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore, conditionLower, isStaticDog, act, isLowVisibility, humidity, isDropping } = p;
+  const {
+    check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore,
+    conditionLower, isStaticDog, act, isLowVisibility, humidity, isDropping,
+    minsToSunset, hasHeadlamp, sunsetTime, sunriseTime, currentTime, startIdx = 0,
+    targetTemp, userWeight, dogWeight, sleepMode, gearRange, tempUsedText, uv
+  } = p;
+
   const dogColdLimit = 11;
   const windSpeed = check.wind;
   const isCold = check.feel < 12;
@@ -1645,7 +1493,7 @@ function getHazardAdvice(p) {
 
   // 2. Solar & UV
   const currentUvi = check.uvi || 0;
-  if (currentUvi >= 3) {
+  if (currentUvi >= 3 && !isNight) { // Only show UV alert if not night
     const risk = currentUvi >= 11 ? "EXTREME" : (currentUvi >= 8 ? "VERY HIGH" : (currentUvi >= 6 ? "HIGH" : "MODERATE"));
     const spf = currentUvi >= 11 ? "50+" : (currentUvi >= 8 ? "50" : (currentUvi >= 6 ? "30-50" : "30"));
     adv.push(wrapAdv(`Actual UV Index is ${currentUvi} (${risk}). Sun protection essential: Apply SPF ${spf}.`, "warning", "☀️ UV RADIATION ALERT"));
@@ -1657,9 +1505,10 @@ function getHazardAdvice(p) {
   if (currentUvi >= 6 && check.temp >= 25) {
     adv.push(wrapAdv("High UV and warm temperatures increase fluid loss. Prioritize consistent hydration and consider electrolyte supplements.", "nutrition", "💧 HYDRATION ALERT"));
   }
-  if (weatherObj && weatherObj.peak) {
-    const peakTemp = parseInt(weatherObj.peak.temp);
-    const peakUvi = weatherObj.peak.uvi || 0;
+  if (weatherObj && weatherObj.days && weatherObj.days[startIdx] && weatherObj.days[startIdx].peak) {
+    const dayPeak = weatherObj.days[startIdx].peak;
+    const peakTemp = parseInt(dayPeak.temp);
+    const peakUvi = dayPeak.uvi || 0;
     if (peakTemp >= 28 && peakUvi >= 7) {
       adv.push(wrapAdv(`Peak conditions (${peakTemp}°C, UV ${peakUvi}) will trigger extreme sweat rates. Increase intake to ~750ml-1L per hour during the afternoon peak.`, "nutrition", "💧 PEAK HYDRATION"));
     }
@@ -1732,7 +1581,7 @@ function getHazardAdvice(p) {
   }
 
   // 9. Rain & Visibility
-  if (check.label.toLowerCase().includes("rain")) adv.push(wrapAdv("Wet fur loses 90% insulation. Dry 🐾 immediately after.", "dog", "🌧️ WET DOG"));
+  if (check.condition.toLowerCase().includes("rain") && dogComing) adv.push(wrapAdv("Wet fur loses 90% insulation. Dry 🐾 immediately after.", "dog", "🌧️ WET DOG"));
   if (check.rain > 40) adv.push(wrapAdv(`${check.rain}% chance. Flash storms possible.`, "weather", "🌧️ RAIN ALERT"));
   if (missionScore < 40 && (check.feel < 10 || check.rain > 30)) adv.push(wrapAdv("Critical risk of hypothermia due to low safety margin in cold/wet conditions. Prioritize staying dry and keeping your core warm.", "warning", "🌡️ HYPOTHERMIA RISK"));
   if (isLowVisibility) adv.push(wrapAdv("Low visibility detected. Use a headlamp even during the day and wear high-visibility gear.", "warning", "🌫️ VISIBILITY ALERT"));
