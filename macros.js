@@ -54,36 +54,6 @@ const CONFIG = {
   ]
 };
 
-const MANUAL_TEMP_BUCKETS = {
-  gt18: { label: ">18º", temp: 21 },
-  range15_18: { label: "15–18°C", temp: 16 },
-  range12_15: { label: "12–15°C", temp: 13 },
-  range8_12: { label: "8–12°C", temp: 10 },
-  range5_8: { label: "5–8°C", temp: 6 },
-  range2_5: { label: "2–5°C", temp: 3 },
-  range0_2: { label: "0–2°C", temp: 1 },
-  lt0: { label: "<0°C", temp: -1 }
-};
-
-function normalizeManualTempValue(value) {
-  // Handle case where value might contain legacy symbols like º or en-dash
-  if (typeof value !== 'string') return "gt18";
-  const cleanValue = value.replace('º', '').replace('\u00ba', '').replace('\u2013', '-');
-  if (Object.prototype.hasOwnProperty.call(MANUAL_TEMP_BUCKETS, cleanValue)) return cleanValue;
-  for (const key in MANUAL_TEMP_BUCKETS) {
-    if (MANUAL_TEMP_BUCKETS[key].label.replace('º', '').replace('\u2013', '-') === cleanValue) return key;
-  }
-  return "gt18";
-}
-
-function getRepresentativeTempForRange(value) {
-  return MANUAL_TEMP_BUCKETS[normalizeManualTempValue(value)].temp;
-}
-
-function getManualTempLabel(value) {
-  return MANUAL_TEMP_BUCKETS[normalizeManualTempValue(value)].label;
-}
-
 /**
  * Run this function from the Apps Script editor to verify your API Key.
  * Check the 'Execution log' at the bottom for results.
@@ -295,12 +265,13 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
       return sheet;
     };
 
-    var weather = (weatherMode === 'live' || weatherMode === 'mock') ? WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, weatherProvider) : null;
+    const startIdx = parseInt(startDate) || 0;
 
-    const normalizedManualTemp = normalizeManualTempValue(manualTemp);
-    const manualTempLabel = getManualTempLabel(normalizedManualTemp);
+    // WeatherInteractor now acts as the single source of truth for all weather modes
+    var weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
 
-    var gearRange = manualTempLabel;
+    const manualLabel = weather.isManual ? WeatherInteractor.normalizeManualTempValue(manualTemp) : null;
+    var gearRange = weather.isManual ? manualLabel : "gt18";
     var tempUsedText = "";
     var targetTemp = 0;
     var context = "Manual";
@@ -308,28 +279,11 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     const isHighIntensity = activity.toLowerCase().includes("running") || activity.toLowerCase().includes("cycling");
     const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
 
-    const startIdx = parseInt(startDate) || 0;
-
-    if (weather) {
-      const mDay1 = weather.days[startIdx];
-      if (mDay1) {
-      if (duration === 'quick') {
-        const slot = (startIdx === 0) ? weather.current : mDay1.start;
-        targetTemp = parseInt(slot.feel);
-        context = (startIdx === 0) ? "Current temp" : "Start temp";
-      } else if (duration === 'day') {
-        targetTemp = parseInt(mDay1.peak.feel);
-        context = "Peak temp";
-      } else {
-        // Find the lowest temperature across all relevant mission windows
-        let temps = [parseInt(mDay1.peak.feel), parseInt(mDay1.cold.feel)];
-        if (weather.days[startIdx + 1]) {
-          temps.push(parseInt(weather.days[startIdx + 1].cold.feel));
-          temps.push(parseInt(weather.days[startIdx + 1].peak.feel));
-        }
-        targetTemp = Math.min(...temps);
-        context = "Mission Min";
-      }
+    // Determine representative temp purely from the mission window
+    if (weather && weather.missionSlots) {
+      const temps = weather.missionSlots.map(s => parseInt(s.feel));
+      targetTemp = duration === 'day' ? Math.max(...temps) : Math.min(...temps);
+      context = duration === 'quick' ? "Window" : (duration === 'day' ? "Peak" : "Min");
 
       // 2. Map the temperature to Gear Tier
       const tempVal = parseFloat(targetTemp);
@@ -339,19 +293,6 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
       // 3. UI Label: Use Actual Temperature for reporting clarity
       // Example: "Standard Intensity | 26°C (Current temp)"
       tempUsedText = `${intensityTxt} | ${targetTemp}°C (${context})`;
-      } else {
-        targetTemp = NaN;
-        tempUsedText = `${intensityTxt} | --°C (Weather Error)`;
-        context = "Error";
-      }
-    } else {
-      // Improve manual mode context labels based on duration
-      if (duration === 'quick') context = "Current temp";
-      else if (duration === 'day') context = "Peak temp";
-      else context = "Min temp";
-
-      tempUsedText = `${intensityTxt} | ${manualTempLabel} (${context})`;
-      targetTemp = getRepresentativeTempForRange(normalizedManualTemp);
     }
 
     var result = {
@@ -463,25 +404,18 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     let extraC = [];
     let extraD = [];
     
+    const baseGearString = [
+      ...Object.values(result.clothing),
+      ...Object.values(result.sleep),
+      result.dog.active,
+      result.dog.sleep
+    ].join(" ").toLowerCase();
+
     // Extract numeric values for hazard checking, respecting mission duration
     let peakRain = 0;
     let peakWind = 0;
-    if (weather) {
-      let slots = [];
-      const mDay1 = weather.days[startIdx];
-      const mDay2 = weather.days[startIdx + 1];
-
-      if (duration === 'quick') {
-        if (startIdx === 0) slots.push(weather.current);
-        if (mDay1.hourly) mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
-        if (slots.length === 0) slots.push(mDay1.start); // Fallback if no hourly data or current
-      } else {
-        slots = [weather.current, mDay1.peak, mDay1.cold]; // Assuming current is always relevant
-        if (duration === 'overnight' && mDay2) {
-          slots.push(mDay2.peak, mDay2.cold);
-        }
-      }
-      slots.forEach(s => { // Iterate over the filtered slots
+    if (weather && weather.missionSlots) {
+      weather.missionSlots.forEach(s => {
         if (!s) return;
         peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
         peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
@@ -489,22 +423,18 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     }
 
     if (peakRain > 40) { extraC.push("Waterproof shell"); extraD.push("Rain cape"); }
-    if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
+    if (peakWind >= 15) {
+      if (!baseGearString.includes("windbreaker") && !baseGearString.includes("windstopper")) extraC.push("Windbreaker");
+      if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
+    }
     if (targetTemp > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
     
-    result.clothing.extra = extraC.length > 0 ? extraC.join(" + ") : "-";
-    result.dog.extra = extraD.length > 0 ? extraD.join(" + ") : "-";
+    // Highlight extras to make them stand out as weather-driven additions
+    const highlightExtras = (list) => list.length > 0 ? `<b style="color: #e67e22;">${list.join(" + ")}</b>` : "-";
+    result.clothing.extra = highlightExtras(extraC);
+    result.dog.extra = highlightExtras(extraD);
 
-    // Check for Headlamp in current gear selection
-    const allGearStrings = [
-      ...Object.values(result.clothing),
-      ...Object.values(result.sleep),
-      result.dog.active,
-      result.dog.sleep
-    ].join(" ").toLowerCase();
-    
-    // Check sheet results + base gear list (which currently includes Headlamp)
-    const hasHeadlamp = allGearStrings.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
+    const hasHeadlamp = baseGearString.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
 
     // Now call getAdvice with headlamp status
     var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate);
@@ -589,411 +519,18 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
   } catch(e) { return { error: e.toString() }; }
 }
 
-/**
- * BASE WEATHER PROVIDER
- * Defines the interface for all weather service implementations.
- */
-class BaseWeatherProvider {
-  fetch(location) { throw new Error("Method 'fetch()' must be implemented."); }
-  normalize(data) { throw new Error("Method 'normalize()' must be implemented."); }
-  formatSlot(match, isRealTime) { throw new Error("Method 'formatSlot()' must be implemented."); }
-  reverseGeocode(lat, lon) { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
-}
-
-/**
- * OPENWEATHERMAP PROVIDER
- */
-class OpenWeatherMapProvider extends BaseWeatherProvider {
-  constructor() {
-    super();
-    this.apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-    if (!this.apiKey) throw new Error("OPENWEATHER_KEY is missing from Script Properties.");
-  }
-
-  fetch(locationParams) {
-    let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
-      ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
-      : `q=${encodeURIComponent(locationParams)}`;
-
-    const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`);
-    const current = JSON.parse(currentRes.getContentText());
-    if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message}`);
-
-    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`);
-    const forecast = JSON.parse(forecastRes.getContentText());
-    if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
-
-    return { current, forecast };
-  }
-
-  normalize(data) {
-    const { current, forecast } = data;
-    const list = forecast.list || [];
-    const tzOffset = forecast.city.timezone || 0;
-
-    const getLocalDate = (dt) => { // Helper function for date formatting
-      const d = new Date((dt + tzOffset) * 1000);
-      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-    };
-    const getTime = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
-    };
-
-    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
-
-    const days = dateList.map((dateStr, idx) => {
-      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr); // Filter forecast blocks for this specific day
-      if (blocks.length === 0 && idx > 0) return null;
-
-      let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
-      let maxT = blocks[0]?.main.temp ?? current.main.temp;
-      let minT = blocks[0]?.main.temp ?? current.main.temp;
-
-      blocks.forEach(b => {
-        if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; } // Find peak temp block
-        if (b.main.temp < minT) { minT = b.main.temp; coldBlock = b; } // Find cold temp block
-        if (idx > 0) {
-          const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
-          const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
-          if (Math.abs(bHour - 12) < Math.abs(mHour - 12)) middayBlock = b;
-        }
-      });
-
-      const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
-      
-      // Extract next forecast slots for "Quick Out" hourly pivot
-      // Filter against actual real-time to ensure we only show future blocks
-      const nowSecs = Math.floor(Date.now() / 1000);
-      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
-      
-      const hourly = hourlySource.slice(0, 4).map(b => ({
-        slot: this.formatSlot(b),
-        time: getTime(b.dt),
-        dt: b.dt,
-        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
-      }));
-
-      return {
-        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
-        peak: this.formatSlot(peakBlock || current),
-        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
-        cold: this.formatSlot(coldBlock || current),
-        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
-        start: this.formatSlot(startSlot || current),
-        startTime: startSlot ? getTime(startSlot.dt) : "Now",
-        hourly: hourly
-      };
-    }).filter(d => d !== null);
-    
-    const sunset = (current.sys?.sunset) || (forecast.city?.sunset);
-    const sunrise = (current.sys?.sunrise) || (forecast.city?.sunrise);
-    const daylightSecs = sunset - sunrise;
-
-    return {
-      location: current.name,
-      cityId: current.id,
-      sunset: getTime(sunset), // Formatted sunset time
-      sunrise: getTime(sunrise), // Formatted sunrise time
-      sunriseRaw: sunrise,
-      sunsetRaw: sunset,
-      dt: current.dt,
-      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      lastUpdatedRaw: Date.now(),
-      days: days,
-      current: this.formatSlot(current, true)
-    };
-  }
-
-  formatSlot(match, isRealTime = false) {
-    if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
-    const feel = Math.round(match.main.feels_like);
-    const speed = Math.round(match.wind.speed * 3.6);
-    const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
-    return {
-      temp: Math.round(match.main.temp) + "°C",
-      feel: feel + "°C",
-      wind: speed + " km/h",
-      gust: gust,
-      rain: isRealTime ? "0%" : (Math.round((match.pop || 0) * 100) + "%"),
-      uvi: match.uvi || 0, // UVI is not always present in forecast blocks
-      humidity: match.main.humidity + "%",
-      condition: match.weather[0]?.main || "",
-      thermalIcon: getThermalIcon(feel)
-    };
-  }
-
-  reverseGeocode(lat, lon) {
-    try {
-      const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
-      const data = JSON.parse(res.getContentText());
-      if (data?.length > 0) return `${data[0].name}, ${data[0].country}`;
-    } catch (e) { console.error("Geocode failed", e); }
-    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-  }
-};
-
-class MockWeatherProvider extends BaseWeatherProvider {
-  constructor() {
-    super();
-  }
-
-  fetch(loc) {
-    const now = Math.floor(Date.now() / 1000);
-    const today = new Date(now * 1000);
-    today.setHours(0, 0, 0, 0);
-    const todayStart = Math.floor(today.getTime() / 1000);
-
-    return { 
-      current: { 
-        main: { temp: 20, feels_like: 19, humidity: 60 }, 
-        coord: { lat: 40.41, lon: -3.70 }, 
-        name: "Mock City", 
-        sys: { sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) }, // Mock sunrise 6am, sunset 8pm
-        weather: [{ main: "Clouds" }], 
-        dt: now, 
-        uvi: 5, 
-        wind: { speed: 5 } 
-      }, 
-      forecast: { 
-        list: [
-          // Day 0 (Today) - 3-hour blocks
-          { dt: todayStart + (9 * 3600), main: { temp: 22, feels_like: 21, humidity: 55 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 6 } },
-          { dt: todayStart + (12 * 3600), main: { temp: 25, feels_like: 24, humidity: 50 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 7 } },
-          { dt: todayStart + (15 * 3600), main: { temp: 23, feels_like: 22, humidity: 58 }, weather: [{ main: "Clouds" }], pop: 0.1, wind: { speed: 4 } },
-          { dt: todayStart + (18 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clouds" }], pop: 0.2, wind: { speed: 3 } },
-          { dt: todayStart + (21 * 3600), main: { temp: 15, feels_like: 14, humidity: 75 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 2 } },
-          
-          // Day 1 (Tomorrow)
-          { dt: todayStart + (24 * 3600) + (3 * 3600), main: { temp: 10, feels_like: 8, humidity: 90 }, weather: [{ main: "Rain" }], pop: 0.9, wind: { speed: 15 } },
-          { dt: todayStart + (24 * 3600) + (6 * 3600), main: { temp: 12, feels_like: 10, humidity: 85 }, weather: [{ main: "Rain" }], pop: 0.8, wind: { speed: 12 } },
-          { dt: todayStart + (24 * 3600) + (9 * 3600), main: { temp: 14, feels_like: 12, humidity: 80 }, weather: [{ main: "Rain" }], pop: 0.7, wind: { speed: 10 } },
-          { dt: todayStart + (24 * 3600) + (12 * 3600), main: { temp: 16, feels_like: 15, humidity: 75 }, weather: [{ main: "Clouds" }], pop: 0.5, wind: { speed: 8 } },
-          { dt: todayStart + (24 * 3600) + (15 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clear" }], pop: 0.3, wind: { speed: 6 } },
-
-          // Day 2 (Day After Tomorrow)
-          { dt: todayStart + (48 * 3600) + (6 * 3600), main: { temp: 5, feels_like: 2, humidity: 95 }, weather: [{ main: "Snow" }], pop: 1.0, wind: { speed: 20 } },
-          { dt: todayStart + (48 * 3600) + (12 * 3600), main: { temp: 8, feels_like: 5, humidity: 90 }, weather: [{ main: "Snow" }], pop: 0.9, wind: { speed: 18 } },
-          { dt: todayStart + (48 * 3600) + (18 * 3600), main: { temp: 3, feels_like: 0, humidity: 80 }, weather: [{ main: "Clear" }], pop: 0.2, wind: { speed: 10 } }
-        ], 
-        city: { timezone: 0, sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) } 
-      } 
-    }; 
-  }
-
-  normalize(data) {
-    const { current, forecast } = data;
-    const list = forecast.list || [];
-    const tzOffset = forecast.city?.timezone || 0;
-
-    const getLocalDate = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-    };
-    const getTime = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
-    };
-
-    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
-
-    const days = dateList.map((dateStr, idx) => {
-      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
-      
-      const peak = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp > curr.main.temp) ? prev : curr) : current;
-      const cold = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp < curr.main.temp) ? prev : curr) : current;
-      const start = blocks.length > 0 ? blocks[0] : current;
-
-      // Standardize filtering against current time for mock data as well
-      const nowSecs = Math.floor(Date.now() / 1000);
-      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
-      
-      const hourly = hourlySource.slice(0, 4).map(b => ({
-        slot: this.formatSlot(b),
-        time: getTime(b.dt),
-        dt: b.dt,
-        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
-      }));
-
-      return {
-        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
-        peak: this.formatSlot(peak),
-        peakTime: blocks.length > 0 ? getTime(peak.dt) : "Now",
-        cold: this.formatSlot(cold),
-        coldTime: blocks.length > 0 ? getTime(cold.dt) : "Now",
-        start: this.formatSlot(start),
-        startTime: blocks.length > 0 ? getTime(start.dt) : "Now",
-        hourly: hourly
-      };
-    });
-
-    const sunset = current.sys?.sunset || 0;
-    const sunrise = current.sys?.sunrise || 0;
-    const daylightSecs = sunset - sunrise;
-    
-    return {
-      location: current.name || "Mock City",
-      cityId: 9999, 
-      sunset: getTime(sunset),
-      sunrise: getTime(sunrise),
-      sunriseRaw: sunrise,
-      sunsetRaw: sunset,
-      dt: current.dt,
-      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      lastUpdatedRaw: Date.now(),
-      days: days,
-      current: this.formatSlot(current, true)
-    };
-  }
-
-  formatSlot(match, isRealTime = false) {
-    // Defensive Default Object to prevent "undefined" errors
-    const defaultSlot = {
-      main: { temp: 0, feels_like: 0, humidity: 0 },
-      wind: { speed: 0, gust: 0 },
-      weather: [{ main: "Stable" }],
-      pop: 0,
-      uvi: 0
-    };
-    const data = match || defaultSlot;
-    
-    const feel = Math.round(data.main.feels_like);
-    const speed = Math.round((data.wind?.speed || 0) * 3.6);
-    const gust = data.wind?.gust ? Math.round(data.wind.gust * 3.6) : null;
-    
-    return {
-      temp: Math.round(data.main.temp), // Store as number for logic
-      feel: feel + "°C",
-      wind: speed,
-      gust: gust,
-      rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
-      uvi: data.uvi || 0,
-      humidity: data.main.humidity,
-      condition: data.weather[0]?.main || "Stable",
-      thermalIcon: getThermalIcon(feel)
-    };
-  }
-
-  reverseGeocode(lat, lon) { return "Mock City, MC"; }
-}
-
-/**
- * WEATHER INTERACTOR
- * Acts as a Factory and Manager for weather providers.
- */
-const WeatherInteractor = {
-  getProvider(mode) {
-    if (mode === 'mock') return new MockWeatherProvider();
-    return new OpenWeatherMapProvider();
-  },
-
-  getWeatherData(location, forceRefresh = false, weatherMode = 'live') {
-    const provider = this.getProvider(weatherMode);
-    const locKey = location || "Ciudad Real, ES";
-    const cacheKey = CONFIG.WEATHER.CACHE_VERSION + locKey;
-    const cache = CacheService.getScriptCache();
-    
-    if (!forceRefresh && weatherMode !== 'mock') {
-      const cached = cache.get(cacheKey);
-      if (cached) return JSON.parse(cached);
-    }
-
-    try {
-      const rawData = provider.fetch(locKey);
-      const normalizedData = provider.normalize(rawData);
-      
-      if (weatherMode !== 'mock') {
-        cache.put(cacheKey, JSON.stringify(normalizedData), CONFIG.WEATHER.CACHE_TTL);
-      }
-      return normalizedData;
-    } catch (e) {
-      throw e;
-    }
-  },
-
-  reverseGeocode(lat, lon) {
-    // Geocoding defaults to OWM unless explicit mock is needed
-    return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
-  }
-};
-
-/**
- * LEGACY WRAPPER for UI calls
- */
-function reverseGeocode(lat, lon) {
-  return WeatherInteractor.reverseGeocode(lat, lon);
-}
-
-/**
- * HELPER: Returns rain icons, colors, and descriptors to ensure UI consistency.
- */
-function getRainNarrative(rainProb) {
-  const r = parseInt(rainProb) || 0;
-  if (r >= 70) return { icon: "⛈️", desc: "Storms/Torrents", color: "#ff7675" };
-  if (r >= 40) return { icon: "🌧️", desc: "Very Rainy", color: "#ff7675" };
-  if (r > 15) return { icon: "☁️", desc: "Rainy", color: "#3498db" };
-  return { icon: null, desc: "", color: "#eee" };
-}
-
-/**
- * HELPER: Returns UV risk levels, icons, and narrative strings.
- */
-function getUVNarrative(uvi) {
-  const val = parseInt(uvi) || 0;
-  const risk = val >= 11 ? "extreme" : (val >= 8 ? "very high" : (val >= 6 ? "high" : (val >= 3 ? "moderate" : "low")));
-  const icon = val >= 6 ? "⚠️ ☀️" : "☀️";
-  const color = val >= 8 ? "#ff4d4d" : (val >= 6 ? "#e67e22" : (val >= 3 ? "#f1c40f" : "#4ade80"));
-  const spf = val >= 11 ? "50+" : (val >= 8 ? "50" : (val >= 6 ? "30-50" : "30"));
-  const line = val >= 3 ? `, with <b>${risk} UV exposure</b> ${icon}` : "";
-  
-  return { val, risk, icon, color, spf, line };
-}
-
-/**
- * HELPER: Checks for humidity-related hazards like Heat Stroke or Condensation.
- */
-function getHumidityHazards(temp, humidity, isDropping) {
-  const hazards = [];
-  const h = parseInt(humidity) || 0;
-  const t = parseInt(temp) || 0;
-
-  if (t >= 30 && h >= 60) {
-    const msg = h >= 70 
-      ? "High humidity prevents sweat from evaporating. Extreme heat stroke risk. Reduce intensity and find shade."
-      : "High humidity and heat detected. Sweat evaporation is less efficient. Monitor hydration closely.";
-    hazards.push({ title: "🌡️ HEAT STROKE RISK", text: msg, type: "warning" });
-  }
-
-  if (h > 85 && (isDropping || t < 15)) {
-    hazards.push({ title: "💧 CONDENSATION WARNING", text: "High humidity + dropping temperatures. Significant tent condensation likely. Keep down gear away from walls.", type: "weather" });
-  }
-  return hazards;
-}
-
 // --- NEW HELPER FUNCTIONS FOR REFACTORING ---
 
 /**
  * Helper to get the primary weather slot for advice and briefing.
  */
-function _getWeatherCheckSlot(weatherObj, duration, startIdx, targetTemp, weatherMode) {
+function _getWeatherCheckSlot(weatherObj, duration, startIdx) {
   const check = {
     temp: NaN, feel: NaN, wind: NaN, rain: NaN, humidity: NaN, uvi: 0,
     label: "Data Unavailable", condition: "Unknown", source: "Weather Service Failure"
   };
 
-  if (!weatherObj) {
-    if (weatherMode === 'manual') {
-      const mTemp = parseInt(targetTemp);
-      check.temp = mTemp; check.feel = mTemp; check.wind = 0; check.rain = 0; check.uvi = 0;
-      check.source = "Manual mode"; check.condition = "Stable";
-      if (duration === 'quick') check.label = "Current Temp";
-      else if (duration === 'day') check.label = "Peak Temp";
-      else check.label = "Minimum Temperature";
-    }
-    return check;
-  }
+  if (!weatherObj) return check;
 
   const mDay1 = weatherObj.days[startIdx];
   if (!mDay1) return check;
@@ -1033,17 +570,17 @@ function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
   const windIcon = "💨";
 
   const nRain = parseInt(slot.rain);
-  const nSev = getWeatherSeverity(slot, isHighIntensity);
+  const nSev = WeatherInteractor.getWeatherSeverity(slot, isHighIntensity);
   const nColor = nSev.severity > 0 ? `color: ${nSev.color};` : "";
   const nWarn = nSev.severity > 0 ? `<span style="${subIconStyle}">⚠️ </span>` : "";
   const nWarnReason = nSev.severity > 0 ? nSev.reason : "";
   const nStyle = nColor ? `style="${nColor}"` : "";
-  const nRainNar = getRainNarrative(nRain);
+  const nRainNar = WeatherInteractor.getRainNarrative(nRain);
   const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}"><b>${nRain}%</b></span> - <i>${nRainNar.desc}</i>)` : "";
-  const finalEmoji = nRainNar.icon || getEmoji(slot.condition, isNight);
+  const finalEmoji = nRainNar.icon || WeatherInteractor.getEmoji(slot.condition, isNight);
 
   let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
-  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind}</span>${_getGustHtml(slot.wind, slot.gust)} | ${getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}</span>`;
+  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind}</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}</span>`;
   return { line, hasSeverity: nSev.severity > 0 };
 }
 
@@ -1093,7 +630,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   if (startLine.hasSeverity) hasSignificantWeatherEvent = true;
 
   // Peak Narrative (Day 1)
-  const pRainNar = getRainNarrative(parseInt(mDay1.peak.rain));
+  const pRainNar = WeatherInteractor.getRainNarrative(parseInt(mDay1.peak.rain));
   const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${parseInt(mDay1.peak.rain)}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
   const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
@@ -1166,8 +703,8 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
 /**
  * Helper to build the "Gear & Logistics" section of the briefing.
  */
-function _buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev) {
-  const finalAdvice = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"));
+function _buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev, isHighIntensity) {
+  const finalAdvice = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"), isHighIntensity);
   const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
 
   return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
@@ -1237,11 +774,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const startIdx = parseInt(startDate) || 0;
 
   // 1. Determine primary weather slot for advice and briefing
-  const check = _getWeatherCheckSlot(weatherObj, duration, startIdx, targetTemp, weatherMode);
+  const check = _getWeatherCheckSlot(weatherObj, duration, startIdx);
 
   // 2. Calculate derived properties
   const isHighIntensity = (act.includes("running") || act.includes("cycling"));
-  const uv = getUVNarrative(check.uvi);
+  const uv = WeatherInteractor.getUVNarrative(check.uvi);
   const conditionLower = (check.condition || "stable").toLowerCase();
   const isLowVisibility = conditionLower.includes("fog") || conditionLower.includes("mist") || conditionLower.includes("haze");
   const isSunny = conditionLower.includes("clear") || conditionLower.includes("sun");
@@ -1327,41 +864,20 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj ? weatherObj.days[startIdx].startTime : "");
-  let currentMaxSev = getWeatherSeverity(check, isHighIntensity).severity;
+  let currentMaxSev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity).severity;
 
-  if (weatherObj) {
-    const d1 = weatherObj.days[startIdx];
-    const d2 = weatherObj.days[startIdx + 1];
-    let slots = [];
-
-    if (duration === 'quick') {
-      // For quick trips, only scan hourly blocks within a 3-hour horizon
-      if (d1.hourly) { // For quick trips, only scan hourly blocks within a 3-hour horizon
-        d1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push({ s: h.slot, l: "Incoming", t: h.time }));
-      }
-      if (slots.length === 0) slots.push({ s: d1.start, l: "Start", t: d1.startTime });
-    } else {
-      slots.push({ s: d1.peak, l: "Today Peak", t: d1.peakTime });
-      slots.push({ s: d1.cold, l: "Today Min", t: d1.coldTime });
-      if (duration === 'overnight' && d2) {
-        slots.push({ s: d2.cold, l: "Tomorrow Min", t: d2.coldTime });
-        slots.push({ s: d2.peak, l: "Tomorrow Peak", t: d2.peakTime });
-      }
-    }
-
-    slots.forEach(item => {
-      if (!item.s) return;
-      const sev = getWeatherSeverity(item.s, isHighIntensity).severity;
+  if (weatherObj && weatherObj.missionSlots) {
+    weatherObj.missionSlots.forEach(slot => {
+      const sev = WeatherInteractor.getWeatherSeverity(slot, isHighIntensity).severity;
       // Update hazard slot if this window is more dangerous, or equally dangerous but wetter
-      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(item.s.rain) > (parseInt(hazardSlot.rain) || 0))) {
+      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(slot.rain) > (parseInt(hazardSlot.rain) || 0))) {
         currentMaxSev = sev;
-        hazardSlot = item.s;
-        hazardLabel = item.l;
-        hazardTime = item.t;
+        hazardSlot = slot;
+        // Note: You can add labels/times to missionSlots in the Interactor if specific naming is needed
       }
     });
   }
-  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev));
+  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev, isHighIntensity));
 
   const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
     `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
@@ -1435,9 +951,11 @@ function getStatColor(val, type) {
  * HELPER: High-level summary text for gear logistics (used in the briefing's GEAR & LOGISTICS section).
  * Renamed from generateQuickAdvice to avoid confusion with _getInitialQuickAdvice.
  */
-function _getGearLogisticsSummary(check, isSunny) {
-  let text = "Conditions look stable for a standard gear selection."; // Initialize with default
-  let color = "inherit"; 
+function _getGearLogisticsSummary(check, isSunny, isHighIntensity) {
+  const sev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity);
+  // Default to technical reason if a hazard exists, otherwise default to stable message
+  let text = sev.severity > 0 ? `⚠️ <b>Forecast Alert:</b> ${sev.reason}` : "Conditions look stable for a standard gear selection.";
+  let color = sev.severity > 0 ? sev.color : "inherit"; 
   
   // CRITICAL: Parse strings ("90%", "54 km/h") into numbers for comparison
   const wind = parseInt(check.wind) || 0;
@@ -1466,7 +984,7 @@ function _getGearLogisticsSummary(check, isSunny) {
   } else if (rain > 40) {
     text = `🌧️ <b>Rainy (${rain}%)</b>; consistent rain likely, waterproof shell required.`;
     color = "#3498db";
-  } else if (isSunny) {
+  } else if (isSunny && sev.severity === 0) {
     text = `🌤️ <b>Sunny (${temp}°C)</b>; standard light gear with sun protection.`;
     color = "#f1c40f";
   } else if (rain > 15) {
@@ -1634,10 +1152,6 @@ function calculateMissionScore(params) {
   const startIdx = parseInt(startDate) || 0;
 
   let maxWindOverall = 0;
-  let maxRainOverall = 0;
-  let minTempOverall = Infinity;
-  let maxTempOverall = -Infinity;
-  let maxUviOverall = 0;
 
   // 1. Intensity Impact
   if (isHighIntensity) {
@@ -1647,35 +1161,25 @@ function calculateMissionScore(params) {
 
   // 2. Environmental Conditions
   let maxWeatherSeverity = 0; // 0: Good, 1: Yellow, 2: Red
-  if (weatherObj && weatherObj.days) {
-    const mDay1 = weatherObj.days[startIdx];
-    const mDay2 = weatherObj.days[startIdx + 1];
+  let maxRainOverall = 0;
+  let minTempOverall = Infinity;
+  let maxTempOverall = -Infinity;
+  let maxUviOverall = 0;
 
-    let slots = [];
-    if (duration === 'quick') {
-      // Only penalize score based on immediate weather (Current + 4hr horizon)
-      if (startIdx === 0) slots.push(weatherObj.current);
-      if (mDay1.hourly) { // For quick trips, only scan hourly blocks within a 3-hour horizon
-        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
-      }
-      if (slots.length === 0) slots.push(mDay1.start);
-    } else {
-      slots = [mDay1.peak, mDay1.cold, mDay1.start];
-      if (startIdx === 0) slots.push(weatherObj.current);
-      if (duration === 'overnight' && mDay2) {
-        slots.push(mDay2.cold, mDay2.peak);
-      }
-    }
-
-    slots.forEach(slot => {
+  if (weatherObj && weatherObj.missionSlots && weatherObj.missionSlots.length > 0) {
+    weatherObj.missionSlots.forEach(slot => {
       if (!slot) return;
       const t = parseInt(slot.temp);
       const f = parseInt(slot.feel);
       const w = parseInt(slot.wind);
       const r = parseInt(slot.rain);
+      const u = parseInt(slot.uvi || 0);
+
       maxWindOverall = Math.max(maxWindOverall, w); // Update the overall max wind
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
-      maxUviOverall = Math.max(maxUviOverall, parseInt(slot.uvi || 0));
+      maxUviOverall = Math.max(maxUviOverall, u);
+      minTempOverall = Math.min(minTempOverall, t); // Update min temp
+      maxTempOverall = Math.max(maxTempOverall, t); // Update max temp
 
       // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
       if (w >= 30 || r > 70 || t >= 35 || t < 0 || f < -2) maxWeatherSeverity = 2;
@@ -1684,13 +1188,11 @@ function calculateMissionScore(params) {
               (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30))) maxWeatherSeverity = 1;
     });
     
-    // If weatherObj is available, update overall min/max temps and UVI
-    minTempOverall = Math.min(minTempOverall, ...slots.filter(s => s).map(s => parseInt(s.temp)));
-    maxTempOverall = Math.max(maxTempOverall, ...slots.filter(s => s).map(s => parseInt(s.temp)));
-
     // Penalties based on overall worst conditions
     if (maxWindOverall >= 25) {
       const windPenalty = Math.round((maxWindOverall - 25) * (maxWindOverall > 45 ? 1.5 : 1));
+      // Ensure penalty doesn't exceed 100
+      if (windPenalty > 100) windPenalty = 100;
       missionScore -= windPenalty;
       scoreExplanation += `• -${windPenalty}: High wind impact (${maxWindOverall} km/h overall)\n`;
     }
@@ -1701,7 +1203,9 @@ function calculateMissionScore(params) {
     }
 
     // This section is for shifts between Day 1 and Day 2, which is distinct from overall max/min
-    // Penalty for Mission Shifts (Temp Drops / Wind Spikes)
+    // Penalty for Mission Shifts (Temp Drops / Wind Spikes) - still needs full day data
+    const mDay1 = weatherObj.days[startIdx];
+    const mDay2 = weatherObj.days[startIdx + 1];
     if (duration === 'overnight' && mDay2) {
       const tShift = parseInt(mDay1.peak.temp) - parseInt(mDay2.peak.temp);
       if (tShift >= 8) {
@@ -1714,15 +1218,10 @@ function calculateMissionScore(params) {
         scoreExplanation += `• -15: Significant wind spike Day 2 (+${wShift} km/h)\n`;
       }
     }
-  } else {
-    // Manual mode or fallback: Use the values from the 'check' object provided by the wizard
-    if (statusEmoji !== "🟢") maxWeatherSeverity = statusEmoji === "🔴" ? 2 : 1;
-    maxTempOverall = check.temp;
-    minTempOverall = check.temp;
-    maxWindOverall = check.wind;
-    maxRainOverall = check.rain;
-    maxUviOverall = check.uvi || 0;
   }
+  // If missionSlots was empty (e.g., no data), use the check object as a fallback for overall metrics
+  if (minTempOverall === Infinity) minTempOverall = parseInt(check.temp);
+  if (maxTempOverall === -Infinity) maxTempOverall = parseInt(check.temp);
 
   if (maxWeatherSeverity === 2) {
     missionScore -= 35;
@@ -1752,7 +1251,7 @@ function calculateMissionScore(params) {
   }
 
   // Radiant Heat Struggle (Direct sun + Heat) - `isSunny` is from current conditions, `check.feel` is from the current/start slot.
-  if (isSunny && (maxTempOverall >= 28 || check.feel >= 28)) { // Use maxTempOverall for the heat component
+  if (isSunny && (maxTempOverall >= 28 || parseInt(check.feel) >= 28)) { // Use maxTempOverall for the heat component
     missionScore -= 10;
     scoreExplanation += `• -10: Radiant heat impact (Direct sun at ${maxTempOverall}°C overall)\n`;
   }
@@ -1831,27 +1330,6 @@ function getRandomULTip() {
   return `🚀 **UL TIP**: ${tips[randomIndex]}`;
 }
 
-/**
- * Uses OpenWeather Geocoding API to turn coordinates into a City/Country string.
- */
-function reverseGeocode(lat, lon) {
-  const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-  if (!key) return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-
-  try {
-    const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${key}`;
-    const res = UrlFetchApp.fetch(url);
-    const data = JSON.parse(res.getContentText());
-    
-    if (data && data.length > 0) {
-      return `${data[0].name}, ${data[0].country}`;
-    }
-  } catch (e) {
-    console.error("Reverse Geocode failed: " + e.toString());
-  }
-  return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-}
-
 // Add this at the end to support your Gear Cave link
 function getSheetUrl() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1880,34 +1358,6 @@ function clearMissionState() {
 }
 
 /**
- * Global helper to map weather condition strings to emojis.
- */
-function getEmoji(c, isNight = false) {
-  if (!c) return isNight ? '🌙' : '🌡️';
-  const cond = c.toLowerCase();
-  if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
-  if (cond.includes('cloud')) return '☁️';
-  if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
-  if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
-  return isNight ? '🌙' : '🌡️';
-}
-
-/**
- * Determines the appropriate weather icon based on rain probability and sky conditions.
- * @param {number|string} rain - Probability of precipitation (0-100).
- * @param {string} condition - Weather condition string (e.g., "Clouds", "Clear").
- * @returns {string} Emoji representing the rain/sky state.
- */
-function getRainIcon(rain, condition) {
-  const r = parseInt(rain) || 0;
-  const cond = (condition || "").toLowerCase();
-  const isCloudy = cond.includes("cloud") || cond.includes("overcast");
-  if (r > 40) return "🌧️";
-  if (r > 0) return "🌦️";
-  return isCloudy ? "☁️" : "☀️";
-}
-
-/**
  * Returns label, icon, and color for a given mission day index.
  */
 function getMissionDayLabel(idx) {
@@ -1918,65 +1368,4 @@ function getMissionDayLabel(idx) {
     name: names[idx] || "FUTURE",
     color: "#aaa"
   };
-}
-
-/**
- * Returns a thermal icon based on the "Feels Like" temperature.
- */
-function getThermalIcon(feelTemp) {
-  const feel = parseInt(feelTemp);
-  if (isNaN(feel)) return "";
-  
-  let icon = "";
-  let tip = "";
-  let sevClass = "";
-
-  if (feel < 0) { icon = "🧊"; tip = `Freezing (${feel}°C): Sub-zero perceived temperature. High risk of ice and frostbite.`; sevClass = "tooltip-red"; }
-  else if (feel < 10) { icon = "❄️"; tip = `Cold (${feel}°C): Feels below 10°C. Risk of chill; insulation required.`; sevClass = "tooltip-yellow"; }
-  else if (feel >= 35) { icon = "🥵"; tip = `Extreme Heat (${feel}°C): Perceived temp above 35°C. Risk of heat stroke.`; sevClass = "tooltip-red"; }
-  else if (feel >= 30) { icon = "🔥"; tip = `High Heat (${feel}°C): Perceived temp above 30°C. Thermal stress is significant.`; sevClass = "tooltip-yellow"; }
-  else if (feel >= 25) { icon = "☀️"; tip = "Warm: Perceived temp above 25°C. Pleasant summer conditions."; }
-
-  if (!icon) return "";
-  // Using custom tooltip instead of native title attribute
-  return `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help; margin-left: 2px;">${icon}<div class="custom-tooltip ${sevClass}">${tip}</div></span>`;
-}
-
-/**
- * CENTRAL SEVERITY LOGIC: Determines if conditions are normal, warning, or alert.
- * @returns {Object} { severity: 0|1|2, reason: string, color: hex }
- */
-function getWeatherSeverity(slot, isHighIntensity) {
-  if (!slot) return { severity: 0, reason: "", color: "" };
-  
-  const t = parseInt(slot.temp);
-  const f = parseInt(slot.feel);
-  const w = parseInt(slot.wind);
-  const g = slot.gust ? parseInt(slot.gust) : 0;
-  const r = parseInt(slot.rain);
-
-  // RED ALERT: Extreme conditions
-  if (w >= 30 || g >= 40 || r > 70 || t >= 35 || t < 0 || f < -2) {
-    let reason = "";
-    if (g >= 40) reason = ` (🚩 Gusts: ${g}km/h)`;
-    else if (w >= 30) reason = ` (🚩 Wind: ${w}km/h)`;
-    else if (r > 70) reason = ` (⛈️ Heavy Rain: ${r}%)`;
-    else if (t >= 35) reason = ` (🥵 Heat: ${t}°C)`;
-    else if (t < 0) reason = ` (🧊 Freezing: ${t}°C)`;
-    else if (f < -2) reason = ` (🥶 Wind Chill: ${f}°C)`;
-    return { severity: 2, reason, color: '#ff7675' };
-  }
-
-  // YELLOW WARNING: Marginal or stressing conditions
-  if (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
-    let reason = "";
-    if (r > 40) reason = ` (🌧️ Rain: ${r}%)`;
-    else if (w >= 15) reason = ` (💨 Breezy: ${w}km/h)`;
-    else if (f < 7) reason = ` (🥶 Wind Chill: ${f}°C)`;
-    else if (t < 10) reason = ` (❄️ Cold: ${t}°C)`;
-    else if (isHighIntensity && t >= 25) reason = ` (🔥 Heat: ${t}°C)`;
-    return { severity: 1, reason, color: '#f1c40f' };
-  }
-
-  return { severity: 0, reason: "", color: "" };
 }
