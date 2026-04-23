@@ -245,6 +245,14 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     
+    // NEXT button validation: Verify required inputs based on mode
+    if (weatherMode === 'live' && (!cityInput || cityInput.trim() === "")) {
+      throw new Error("Please enter a location for Live Forecast.");
+    }
+    if (weatherMode === 'manual' && (!manualTemp || manualTemp === "")) {
+      throw new Error("Please select a temperature range for Manual Mode.");
+    }
+
     // Save parameters for persistence across refreshes
     const missionParams = {
       activity, manualTemp, cityInput, sleepMode,
@@ -267,21 +275,23 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
 
     const startIdx = parseInt(startDate) || 0;
 
+    // Ensure manualTemp has a safe default if the UI dropdown value is missing
     var weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
 
     var tempUsedText = "";
-    var gearRange = "";
+    var gearRange = ">18º"; // Default to warmest tier to prevent empty selection bugs
     var targetTemp = 0;
     var context = "Manual";
 
-    const isHighIntensity = activity.toLowerCase().includes("running") || activity.toLowerCase().includes("cycling");
+    const actLower = activity.toLowerCase();
+    const isHighIntensity = actLower.includes("running") || actLower.includes("cycling");
     const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
 
     // Determine representative temp purely from the mission window
     if (weather && weather.missionSlots) {
       const temps = weather.missionSlots.map(s => parseInt(s.feel));
       targetTemp = duration === 'day' ? Math.max(...temps) : Math.min(...temps);
-      context = duration === 'quick' ? "Window" : (duration === 'day' ? "Peak" : "Min");
+      context = weather.isManual ? "Manual" : (duration === 'quick' ? "Window" : (duration === 'day' ? "Peak" : "Min"));
 
       // 2. Map the temperature to Gear Tier
       const tempVal = parseFloat(targetTemp);
@@ -534,7 +544,7 @@ function _getWeatherCheckSlot(weatherObj, duration, startIdx) {
   if (!mDay1) return check;
 
   let slot;
-  if (weatherObj.isManual) {
+  if (weatherObj && weatherObj.isManual) {
     slot = weatherObj.current;
     check.label = "Manual";
   } else if (duration === 'quick') {
@@ -626,7 +636,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   if (!mDay1) return { section: weatherSection, hasSignificantWeatherEvent: false };
 
   // Start/Current Slot
-  const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+  const startSlot = (startIdx === 0) ? weatherObj.current : (mDay1 && mDay1.start ? mDay1.start : weatherObj.current);
   const missionDay1Info = getMissionDayLabel(startIdx);
   const startLabel = (startIdx === 0) ? "Now" : missionDay1Info.name;
   const startIcon = (startIdx === 0) ? "🕒" : missionDay1Info.icon;
@@ -857,18 +867,19 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
 
   // 2. CONDITIONS Section
   const weatherSectionResult = _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check);
-  briefingLines.push(weatherSectionResult.section);
+  let conditionBlock = weatherSectionResult.section;
   const hasSignificantWeatherEventInBriefing = weatherSectionResult.hasSignificantWeatherEvent; // This variable is not used after this point.
 
   // 3. VISIBILITY Section
   if (weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
-    briefingLines.push(_buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset));
+    conditionBlock += _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset);
   }
+  briefingLines.push(conditionBlock);
 
   // 4. GEAR & LOGISTICS - DYNAMIC HAZARD SCANNING
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
-  let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj ? weatherObj.days[startIdx].startTime : "");
+  let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj && weatherObj.days && weatherObj.days[startIdx] ? weatherObj.days[startIdx].startTime : "");
   let currentMaxSev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity).severity;
 
   if (weatherObj && weatherObj.missionSlots) {
@@ -1211,7 +1222,7 @@ function calculateMissionScore(params) {
     // Penalty for Mission Shifts (Temp Drops / Wind Spikes) - still needs full day data
     const mDay1 = weatherObj.days[startIdx];
     const mDay2 = weatherObj.days[startIdx + 1];
-    if (duration === 'overnight' && mDay2) {
+    if (duration === 'overnight' && mDay1 && mDay2) {
       const tShift = parseInt(mDay1.peak.temp) - parseInt(mDay2.peak.temp);
       if (tShift >= 8) {
         missionScore -= 10;
