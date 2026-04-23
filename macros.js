@@ -1478,8 +1478,9 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     if (duration === 'quick') {
       // For quick trips, only scan hourly blocks within a 4-hour horizon
       if (d1.hourly) {
-        d1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push({ s: h.slot, l: "Incoming", t: h.time }));
+        d1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push({ s: h.slot, l: "Incoming", t: h.time }));
       }
+      if (slots.length === 0) slots.push({ s: d1.start, l: "Start", t: d1.startTime });
     } else {
       slots.push({ s: d1.peak, l: "Today Peak", t: d1.peakTime });
       slots.push({ s: d1.cold, l: "Today Min", t: d1.coldTime });
@@ -1795,9 +1796,10 @@ function calculateMissionScore(params) {
     if (duration === 'quick') {
       // Only penalize score based on immediate weather (Current + 4hr horizon)
       if (startIdx === 0) slots.push(weatherObj.current);
-      if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push(h.slot));
+      if (mDay1.hourly) { // For quick trips, only scan hourly blocks within a 3-hour horizon
+        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
       }
+      if (slots.length === 0) slots.push(mDay1.start);
     } else {
       slots = [mDay1.peak, mDay1.cold, mDay1.start];
       if (startIdx === 0) slots.push(weatherObj.current);
