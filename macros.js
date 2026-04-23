@@ -1668,27 +1668,39 @@ function getStatColor(val, type) {
 function generateQuickAdvice(check, isSunny) {
   let text = "Conditions look stable for a standard gear selection.";
   let color = "inherit";
+  
+  // CRITICAL: Parse strings ("90%", "54 km/h") into numbers for comparison
+  const wind = parseInt(check.wind) || 0;
+  const rain = parseInt(check.rain) || 0;
+  const temp = parseInt(check.temp) || 0;
+  const feel = parseInt(check.feel) || 0;
 
-  if (check.feel < 10) {
-    text = "It will be ❄️ <b>cold overall</b>, so pack some extra clothing layers.";
+  if (wind >= 30) {
+    text = `🚩 <b>Gale Winds (${wind}km/h)</b>; high resistance and safety risk, exercise extreme caution.`;
+    color = "#ff7675";
+  } else if (rain > 70) {
+    text = `⛈️ <b>Very wet (${rain}%)</b>; heavy rain/storms expected, ensure full waterproofs.`;
+    color = "#ff7675";
+  } else if (feel < 5) {
+    text = `🧊 <b>Freezing conditions (${feel}°C)</b>; high thermal demand, pack heavy layers.`;
     color = "#3498db";
-  } else if (check.temp > 30) {
-    text = `It will be 🔥 <b>very hot (${check.temp}°C)</b>; prioritize hydration and heat management.`;
+  } else if (temp > 35) {
+    text = `🥵 <b>Extreme Heat (${temp}°C)</b>; severe thermal stress risk, avoid peak exposure.`;
+    color = "#ff7675";
+  } else if (feel < 11) {
+    text = "❄️ <b>Cold overall</b>; body will lose heat fast, pack extra clothing layers.";
+    color = "#3498db";
+  } else if (temp > 30) {
+    text = `🔥 <b>Very hot (${temp}°C)</b>; prioritize hydration and heat management.`;
     color = "#e67e22";
-  } else if (check.rain > 70) {
-    text = `It will be ⛈️ <b>very wet (${check.rain}%)</b>; heavy rain expected, ensure full waterproofs.`;
-    color = "#e74c3c";
-  } else if (check.rain > 40) {
-    text = `It will be 🌧️ <b>rainy (${check.rain}%)</b>; consistent rain likely, waterproof shell required.`;
+  } else if (rain > 40) {
+    text = `🌧️ <b>Rainy (${rain}%)</b>; consistent rain likely, waterproof shell required.`;
     color = "#3498db";
-  } else if (isSunny && check.temp > 25) {
-    text = `It will be ☀️ <b>very sunny (${check.temp}°C)</b>; sun protection and extra water are essential.`;
-    color = "#f1c40f";
   } else if (isSunny) {
-    text = `It will be 🌤️ <b>sunny (${check.temp}°C)</b>; standard light gear with sun protection.`;
+    text = `🌤️ <b>Sunny (${temp}°C)</b>; standard light gear with sun protection.`;
     color = "#f1c40f";
-  } else if (check.rain > 15) {
-    text = `It will be 🌦️ <b>showers possible (${check.rain}%)</b>; keep a light shell accessible.`;
+  } else if (rain > 15) {
+    text = `🌦️ <b>Showers possible (${rain}%)</b>; keep a light shell accessible.`;
     color = "#3498db";
   }
   
