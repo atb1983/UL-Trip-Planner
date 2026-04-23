@@ -463,15 +463,25 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, du
     let extraC = [];
     let extraD = [];
     
-    // Extract numeric values for hazard checking
+    // Extract numeric values for hazard checking, respecting mission duration
     let peakRain = 0;
     let peakWind = 0;
     if (weather) {
-      const slots = [weather.current, weather.days[startIdx].peak, weather.days[startIdx].cold];
-      if (duration === 'overnight' && weather.days[startIdx + 1]) {
-        slots.push(weather.days[startIdx + 1].peak, weather.days[startIdx + 1].cold);
+      let slots = [];
+      const mDay1 = weather.days[startIdx];
+      const mDay2 = weather.days[startIdx + 1];
+
+      if (duration === 'quick') {
+        if (startIdx === 0) slots.push(weather.current);
+        if (mDay1.hourly) mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
+        if (slots.length === 0) slots.push(mDay1.start); // Fallback if no hourly data or current
+      } else {
+        slots = [weather.current, mDay1.peak, mDay1.cold]; // Assuming current is always relevant
+        if (duration === 'overnight' && mDay2) {
+          slots.push(mDay2.peak, mDay2.cold);
+        }
       }
-      slots.forEach(s => {
+      slots.forEach(s => { // Iterate over the filtered slots
         if (!s) return;
         peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
         peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
