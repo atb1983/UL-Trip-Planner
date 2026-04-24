@@ -875,7 +875,7 @@ body {
         <div onclick="openExternal('maps')" class="header-btn" title="View on Maps">🗺️ MAP</div>
         <h2 id="out-head" style="flex-grow: 1; text-align: center;"></h2>
         <div style="display: flex; align-items: center; gap: 8px; margin-left: auto;">
-          <small id="weather-last-updated" style="font-weight:normal; opacity:0.35; font-size:10px; text-transform: uppercase; white-space: nowrap;"></small>
+          <small id="weather-last-updated" onclick="showDebugJson()" style="font-weight:normal; opacity:0.35; font-size:10px; text-transform: uppercase; white-space: nowrap; cursor: pointer;" title="View Raw JSON Data"></small>
           <div onclick="event.stopPropagation(); process(true)" class="header-btn" style="padding: 4px 8px; font-size: 11px;" title="Refresh Weather">🔄</div>
           <span id="weather-refresh-spinner" class="header-spinner hidden"></span>
         </div>
@@ -901,7 +901,6 @@ body {
               <span id="mock-badge" class="mock-badge hidden">MOCK DATA</span>
             </span>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <div onclick="showDebugJson()" class="header-btn" style="color: #636e72; border-color: #636e72; padding: 4px 8px; font-size: 11px;" title="Debug API JSON">🔬 JSON</div>
               <div id="weather-snapshot" class="weather-summary-snapshot">
                 <span id="weather-snapshot-icon">☁️</span>
                 <span id="weather-snapshot-temp">--°C</span>
@@ -1503,10 +1502,13 @@ function draw(r) {
   setUI('city-id-store', 'value', hasWeather ? r.weather.cityId : "");
   const resultView = document.getElementById('result-view');
   if (resultView) resultView.classList.remove('hidden');
-  
+
+  setStartDate(r.startDate || "0");
+  setDuration(r.duration || "quick");
+  setSleepMode(r.sleepMode || "comfort");
+
   setUI('out-head', 'innerText', hasWeather ? r.weather.location : (r.locationLabel || "Manual Location"));
   
-  setUI('start-date-in', 'value', r.startDate || "0");
   const dogCard = document.getElementById('dog-card-section');
   const startIdx = parseInt(r.startDate) || 0;
   if (dogCard) dogCard.classList.toggle('hidden', !r.dogComing);

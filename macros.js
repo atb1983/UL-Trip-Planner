@@ -221,7 +221,8 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     // Save parameters for persistence across refreshes
     const missionParams = {
-      activity, manualTemp, cityInput, sleepMode,
+      activity, manualTemp, cityInput, 
+      sleepMode: sleepMode || "none",
       duration, dogComing, userWeight, dogWeight, startDate, weatherMode, weatherProvider
     };
 
@@ -562,17 +563,17 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   // Day 1: NOW (or START if in future)
   const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
   const startLabel = (startIdx === 0) ? "Now" : "Start";
-  const nowLine = _formatWeatherSlotLine(startSlot, startLabel, (startIdx === 0 ? "🕒" : "🚀"), isNight, isHighIntensity, (startIdx === 0 ? weatherObj.lastUpdated : mDay1.startTime));
+  const nowLine = _formatWeatherSlotLine(startSlot, startLabel, (startIdx === 0 ? "🕒" : "➡️"), isNight, isHighIntensity, (startIdx === 0 ? weatherObj.lastUpdated : mDay1.startTime));
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${nowLine.line}`;
   if (nowLine.hasSeverity) hasSignificantWeatherEvent = true;
 
   // Day 1: MIN
-  const min1Line = _formatWeatherSlotLine(mDay1.cold, "Min", "📉", true, isHighIntensity, mDay1.coldTime);
+  const min1Line = _formatWeatherSlotLine(mDay1.cold, "Min Temp", "📉", true, isHighIntensity, mDay1.coldTime);
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${min1Line.line}`;
   if (min1Line.hasSeverity) hasSignificantWeatherEvent = true;
 
   // Day 1: MAX
-  const max1Line = _formatWeatherSlotLine(mDay1.peak, "Max", "📈", false, isHighIntensity, mDay1.peakTime);
+  const max1Line = _formatWeatherSlotLine(mDay1.peak, "Max Temp", "📈", false, isHighIntensity, mDay1.peakTime);
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${max1Line.line}`;
   if (max1Line.hasSeverity) hasSignificantWeatherEvent = true;
 
@@ -582,11 +583,11 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     const missionDay2Info = getMissionDayLabel(startIdx + 1);
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <b>${missionDay2Info.name}</b> (${mDay2.dateLabel})`;
 
-    const min2Line = _formatWeatherSlotLine(mDay2.cold, "Min", "📉", true, isHighIntensity, mDay2.coldTime);
+    const min2Line = _formatWeatherSlotLine(mDay2.cold, "Min Temp", "📉", true, isHighIntensity, mDay2.coldTime);
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${min2Line.line}`;
     if (min2Line.hasSeverity) hasSignificantWeatherEvent = true;
 
-    const max2Line = _formatWeatherSlotLine(mDay2.peak, "Max", "📈", false, isHighIntensity, mDay2.peakTime);
+    const max2Line = _formatWeatherSlotLine(mDay2.peak, "Max Temp", "📈", false, isHighIntensity, mDay2.peakTime);
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${max2Line.line}`;
     if (max2Line.hasSeverity) hasSignificantWeatherEvent = true;
   }
@@ -602,13 +603,10 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     let lines = [];
     
     // List all detected hazard events
-    hazardEvents.forEach(ev => {
-      lines.push(`<span style="color:${ev.sev.color}">🕒 <b>${ev.time}</b>: ${ev.sev.reason} (<i>${ev.label}</i>)</span>`);
-    });
+    hazardEvents.forEach(ev => lines.push(`<span style="color:${ev.sev.color}">🕒 <b>${ev.time}</b>: ${ev.sev.reason} (<i>${ev.label}</i>)</span>`));
 
-    if (recentRain || predictsRain) {
+    if (recentRain || predictsRain) { // Only add once if either condition is met
       const isCycling = activity.toLowerCase().includes("cycl");
-      statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b></span>`;
       const icon = recentRain ? "🪵" : "🌧️";
       const label = isCycling ? "Slippery Tarmac" : "Muddy Trails";
       const reason = recentRain ? "Recent rain detected" : "High probability rain";
@@ -935,39 +933,46 @@ function getStatColor(val, type) {
  */
 function _getGearLogisticsSummary(check, isSunny, isHighIntensity) {
   const sev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity);
-  // Default to technical reason if a hazard exists, otherwise default to stable message
-  let text = sev.severity > 0 ? `⚠️ <b>Forecast Alert:</b> ${sev.reason}` : "Conditions look stable for a standard gear selection.";
-  let color = sev.severity > 0 ? sev.color : "inherit"; 
+  let text = "Conditions look stable for a standard gear selection.";
+  let color = "inherit"; 
   
   // CRITICAL: Parse strings ("90%", "54 km/h") into numbers for comparison
-  const wind = parseInt(check.wind) || 0;
-  const rain = parseInt(check.rain) || 0;
-  const temp = parseInt(check.temp) || 0;
-  const feel = parseInt(check.feel) || 0;
+  const wind = parseInt(check.wind || 0);
+  const rain = parseInt(check.rain || 0);
+  const temp = parseInt(check.temp || 0);
+  const feel = parseInt(check.feel || 0);
 
-  if (wind >= 30) {
-    text = `🚩 <b>Gale Winds (${wind}km/h)</b>; high resistance and safety risk, exercise extreme caution.`;
+  if (sev.severity === 2) {
+    text = `⚠️ <b>Mission Alert:</b> ${sev.reason}`;
+    color = sev.color;
+    // Refine text for specific severe hazards
+    if (wind >= 30) text = `🚩 <b>Gale Winds (${wind} km/h)</b>; high resistance and safety risk, exercise extreme caution.`;
+    else if (rain > 70) text = `⛈️ <b>Very wet (${rain}%)</b>; heavy rain/storms expected, ensure full waterproofs and dry storage.`;
+    else if (temp > 35) text = `🥵 <b>Extreme Heat (${temp}º)</b>; severe thermal stress risk, avoid peak exposure.`;
+  } else if (wind >= 15) {
+    text = `🚩 <b>Gale Winds (${wind} km/h)</b>; high resistance and safety risk, exercise extreme caution.`;
     color = "#ff7675";
   } else if (rain > 70) {
-    text = `⛈️ <b>Very wet (${rain}%)</b>; heavy rain/storms expected, ensure full waterproofs.`;
+    text = `⛈️ <b>Very wet (${rain}%)</b>; heavy rain/storms expected, ensure full waterproofs and dry storage.`;
     color = "#ff7675";
   } else if (feel < 5) {
-    text = `🧊 <b>Freezing conditions (${feel}°C)</b>; high thermal demand, pack heavy layers.`;
+    text = `🧊 <b>Freezing conditions (${feel}º)</b>; high thermal demand, pack heavy layers.`;
     color = "#3498db";
   } else if (temp > 35) {
-    text = `🥵 <b>Extreme Heat (${temp}°C)</b>; severe thermal stress risk, avoid peak exposure.`;
+    text = `🥵 <b>Extreme Heat (${temp}º)</b>; severe thermal stress risk, avoid peak exposure.`;
     color = "#ff7675";
   } else if (feel < 11) {
     text = "❄️ <b>Cold overall</b>; body will lose heat fast, pack extra clothing layers.";
     color = "#3498db";
   } else if (temp > 30) {
-    text = `🔥 <b>Very hot (${temp}°C)</b>; prioritize hydration and heat management.`;
+    text = `🔥 <b>Very hot (${temp}º)</b>; prioritize hydration and heat management.`;
     color = "#e67e22";
-  } else if (rain > 40) {
+  } else if (rain > 40 || sev.severity === 1) {
     text = `🌧️ <b>Rainy (${rain}%)</b>; consistent rain likely, waterproof shell required.`;
+    if (sev.severity === 1 && !text.includes(sev.reason)) text = `⚠️ <b>Alert:</b> ${sev.reason}`;
     color = "#ff7675";
-  } else if (isSunny && sev.severity === 0) {
-    text = `🌤️ <b>Sunny (${temp}°C)</b>; standard light gear with sun protection.`;
+  } else if (isSunny && temp > 20 && sev.severity === 0) {
+    text = `🌤️ <b>Sunny (${temp}º)</b>; standard light gear with sun protection.`;
     color = "#f1c40f";
   } else if (rain > 15) {
     text = `🌦️ <b>Showers possible (${rain}%)</b>; keep a light shell accessible.`;
