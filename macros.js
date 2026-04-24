@@ -511,7 +511,7 @@ function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity, tim
   const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}">${nRainNar.icon} ${nRainNar.desc}: <b>${nRain}%</b></span>)` : "";
   const finalEmoji = nRainNar.icon || WeatherInteractor.getEmoji(slot.condition, isNight);
 
-  const timeHtml = time ? `<small style="opacity:0.6; font-weight:normal;">(at ${time})</small> ` : "";
+  const timeHtml = time ? `<small style="opacity:0.6; font-weight:normal;">(@${time})</small> ` : "";
   let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}º</b> ${timeHtml}${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
   line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind} km/h</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}%</span>`;
   return { line, hasSeverity: nSev.severity > 0 };
@@ -532,7 +532,7 @@ function _buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeigh
 /**
  * Helper to build the "Weather Conditions" section of the briefing.
  */
-function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, checkForManualMode, recentRain, activity, hazardSlot, hazardLabel, hazardTime, currentMaxSev) {
+function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, checkForManualMode, recentRain, predictsRain, activity, hazardEvents, hazardSlot, hazardLabel, hazardTime, currentMaxSev) {
   let modeLabel = "🛠️ Manual Mode";
   if (weatherObj && !weatherObj.isManual) {
     modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
@@ -593,19 +593,30 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
 
   // --- STATUS & HAZARDS ---
   let statusLine = "";
-  if (currentMaxSev > 0 || recentRain || hasSignificantWeatherEvent) {
+  if (currentMaxSev > 0 || recentRain || predictsRain || hasSignificantWeatherEvent) {
     const gearSum = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"), isHighIntensity);
     const statusColor = currentMaxSev === 2 ? "#ff7675" : "#f1c40f";
     statusLine = `<span style="color:${statusColor}">⚠️ <b>Status:</b></span>`;
     const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
 
-    statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🕒 <b>Critical Timing:</b> ${hazardTime || 'N/A'} (<i>${hazardLabel}</i>)</span>`;
+    let lines = [];
+    
+    // List all detected hazard events
+    hazardEvents.forEach(ev => {
+      lines.push(`<span style="color:${ev.sev.color}">🕒 <b>${ev.time}</b>: ${ev.sev.reason} (<i>${ev.label}</i>)</span>`);
+    });
 
-    if (recentRain) {
+    if (recentRain || predictsRain) {
       const isCycling = activity.toLowerCase().includes("cycl");
       statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b></span>`;
+      const icon = recentRain ? "🪵" : "🌧️";
+      const label = isCycling ? "Slippery Tarmac" : "Muddy Trails";
+      const reason = recentRain ? "Recent rain detected" : "High probability rain";
+      lines.push(`<span style="color:#f1c40f">${icon} <b>${label}</b> (${reason})</span>`);
     }
-    statusLine += `<br>${indent}┗ <span style="color:${gearSum.color}">${gearSum.text}</span>`;
+    
+    lines.push(`<span style="color:${gearSum.color}">${gearSum.text}</span>`);
+    statusLine += lines.map((l, i) => `<br>${indent}${i === lines.length - 1 ? '┗' : '┣'} ${l}`).join("");
   } else {
     statusLine = `🌬️ <b>Status:</b> Stable environment forecast.`;
   }
@@ -641,7 +652,7 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
  */
 function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp) {
   return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b> <i style="opacity: 0.75; font-size: 0.9em;">(due to <b>${minTemp}º</b> min. perceived temp)</i>${sleepTxt}`;
+    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${minTemp}º</b> min. chill)</i>${sleepTxt}`;
 }
 
 /**
@@ -745,7 +756,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const durLabel = duration === 'quick' ? 'quick out (2-3h)' : durationTxt.toLowerCase();
   const isStaticDog = (act.includes("cycling") && dogComing);
   const windIcon = "💨";
-  const sleepTxt = (duration === 'overnight') ? ` and a <b>${sleepMode} sleep system</b>` : "";
+  const sleepTxt = (duration === 'overnight') ? ` with <b>${sleepMode}</b> sleep loadout` : "";
 
   // 6. Generate Quick Advice Summary (for the old quickAdvice block)
   const initialQuickAdvice = _getInitialQuickAdvice(check, isSunny);
@@ -786,23 +797,28 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj && weatherObj.days && weatherObj.days[startIdx] ? weatherObj.days[startIdx].startTime : "");
-  let currentMaxSev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity).severity;
+  
+  let hazardEvents = [];
+  const startSev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity);
+  if (startSev.severity > 0) {
+    hazardEvents.push({ time: hazardTime, label: hazardLabel, sev: startSev });
+  }
+  
+  let predictsRain = parseInt(check.rain) > 40;
+  let currentMaxSev = startSev.severity;
 
-  // Scan Specifically to preserve metadata (time/label) for hazard reporting
   if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
     const scanSlots = [];
     const d1 = weatherObj.days[startIdx];
     
-    // Add Peak and Hourly from Day 1
     scanSlots.push({ slot: d1.peak, label: "Peak Conditions", time: d1.peakTime });
     if (d1.hourly) {
       const hourlyLimit = (duration === 'quick') ? 3 : 99;
       d1.hourly
         .filter(h => h.delta <= hourlyLimit)
-        .forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time }));
+        .forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time, dt: h.dt }));
     }
 
-    // If overnight, scan Day 2
     if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
       const d2 = weatherObj.days[startIdx + 1];
       scanSlots.push({ slot: d2.cold, label: "Day 2 Min", time: d2.coldTime });
@@ -810,7 +826,14 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     }
 
     scanSlots.forEach(item => {
-      const sev = WeatherInteractor.getWeatherSeverity(item.slot, isHighIntensity).severity;
+      const sevObj = WeatherInteractor.getWeatherSeverity(item.slot, isHighIntensity);
+      const sev = sevObj.severity;
+      if (parseInt(item.slot.rain) > 40) predictsRain = true;
+
+      if (sev > 0 && !hazardEvents.some(e => e.time === item.time)) {
+        hazardEvents.push({ time: item.time, label: item.label, sev: sevObj });
+      }
+
       const isWorse = sev > currentMaxSev;
       const isEquallyBadButWetter = (sev === currentMaxSev && parseInt(item.slot.rain) > (parseInt(hazardSlot.rain) || 0));
       
@@ -826,7 +849,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   // 2. CONDITIONS & STATUS Section
   const weatherSectionResult = _buildWeatherConditionsSection(
     weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check, 
-    weatherObj ? weatherObj.recentRain : false, act, hazardSlot, hazardLabel, hazardTime, currentMaxSev
+    weatherObj ? weatherObj.recentRain : false, predictsRain, act, hazardEvents, hazardSlot, hazardLabel, hazardTime, currentMaxSev
   );
   briefingLines.push(weatherSectionResult.section);
 
