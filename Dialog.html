@@ -1882,13 +1882,9 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
   if (duration === 'quick' && dayIdx === 0 && dayData.hourly && dayData.hourly.length >= 2) {
     columns.push({ title: "NOW", icon: "🕒", color: "#eee", slot, time: fullWeather.lastUpdated, isNight: isNightNow });
     dayData.hourly.slice(0, 2).forEach((h, idx) => {
-      const offsetTime = new Date(fullWeather.lastUpdatedRaw + ((idx + 1) * 3600000));
-      const futureTimeStr = offsetTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const futureDt = Math.floor(offsetTime.getTime() / 1000);
-      const isNightAtSlot = (futureDt < fullWeather.sunriseRaw || futureDt > fullWeather.sunsetRaw);
-      
+      const isNightAtSlot = (h.dt < fullWeather.sunriseRaw || h.dt > fullWeather.sunsetRaw);
       const deltaLabel = `+${h.delta} HOUR${h.delta > 1 ? 'S' : ''}`;
-      columns.push({ title: deltaLabel, icon: "⏳", color: "#eee", slot: h.slot, time: futureTimeStr, isNight: isNightAtSlot });
+      columns.push({ title: deltaLabel, icon: "⏳", color: "#eee", slot: h.slot, time: h.time, isNight: isNightAtSlot });
     });
   } else {
     columns.push({ title: dayIdx === 0 ? "NOW" : "DAY", icon: dayIdx === 0 ? "🕒" : info.icon, color: "#eee", slot, time: (dayIdx === 0 ? fullWeather.lastUpdated : dayData.startTime), isNight: (dayIdx === 0 ? isNightNow : false) });
