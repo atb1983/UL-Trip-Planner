@@ -496,7 +496,7 @@ function _getGustHtml(wind, gust) {
 /**
  * Helper to format a single weather slot's details into a readable HTML line.
  */
-function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
+function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity, time = "") {
   const subIconStyle = 'font-size: 0.85em; vertical-align: middle;';
   const windIcon = "💨";
 
@@ -507,11 +507,13 @@ function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
   const nWarnReason = nSev.severity > 0 ? nSev.reason : "";
   const nStyle = nColor ? `style="${nColor}"` : "";
   const nRainNar = WeatherInteractor.getRainNarrative(nRain);
-  const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}"><b>${nRain}%</b></span> - <i>${nRainNar.desc}</i>)` : "";
+  // Unified Rain Format: (Icon Desc: Value%)
+  const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}">${nRainNar.icon} ${nRainNar.desc}: <b>${nRain}%</b></span>)` : "";
   const finalEmoji = nRainNar.icon || WeatherInteractor.getEmoji(slot.condition, isNight);
 
-  let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}º</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
-  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind} km/h</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}%</span>`;
+  const timeHtml = time ? `<small style="opacity:0.6; font-weight:normal;">(at ${time})</small> ` : "";
+  let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}º</b> ${timeHtml}${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
+  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind} km/h</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}%</span>`;
   return { line, hasSeverity: nSev.severity > 0 };
 }
 
@@ -539,7 +541,6 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   let hasSignificantWeatherEvent = false;
 
   if (!weatherObj || weatherObj.isManual) {
-    // Manual mode or weather service failure
     const manualIcon = "🌡️";
     const actualT = !isNaN(checkForManualMode.temp) ? checkForManualMode.temp : "--";
     const feelT = (checkForManualMode.feel !== undefined && !isNaN(checkForManualMode.feel)) ? checkForManualMode.feel : actualT;
@@ -547,104 +548,63 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     const tempDisplay = (Math.abs(actualT - feelT) > 1)
       ? `<b>${actualT}º</b> (<span ${feelHighlight}>feels like <b>${feelT}º</b></span>)`
       : `<b>${feelT}º</b>`;
-
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${checkForManualMode.label}) | 💧 ${checkForManualMode.humidity}%`;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Manual Set:</b> ${tempDisplay} (${checkForManualMode.label}) | 💧 ${checkForManualMode.humidity}%`;
     return { section: weatherSection, hasSignificantWeatherEvent: false };
   }
 
   const mDay1 = weatherObj.days[startIdx];
   if (!mDay1) return { section: weatherSection, hasSignificantWeatherEvent: false };
 
-  // Check the entire mission window for hazards to determine if status is truly "Stable"
-  if (weatherObj.missionSlots) {
-    const hasHazard = weatherObj.missionSlots.some(s => WeatherInteractor.getWeatherSeverity(s, isHighIntensity).severity > 0);
-    if (hasHazard) hasSignificantWeatherEvent = true;
-  }
-
-  // Start/Current Slot
-  const startSlot = (startIdx === 0) ? weatherObj.current : (mDay1 && mDay1.start ? mDay1.start : weatherObj.current);
+  // --- DAY 1 (TODAY) ---
   const missionDay1Info = getMissionDayLabel(startIdx);
-  const startLabel = (startIdx === 0) ? "Now" : missionDay1Info.name;
-  const startIcon = (startIdx === 0) ? "🕒" : missionDay1Info.icon;
-  const startLine = _formatWeatherSlotLine(startSlot, startLabel, startIcon, isNight, isHighIntensity);
-  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${startLine.line}`;
-  if (startLine.hasSeverity) hasSignificantWeatherEvent = true;
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <b>${missionDay1Info.name}</b> (${mDay1.dateLabel})`;
 
-  // Peak Narrative (Day 1)
-  const pRainNar = WeatherInteractor.getRainNarrative(parseInt(mDay1.peak.rain));
-  const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}">${pRainNar.icon} ${pRainNar.desc}: <b>${parseInt(mDay1.peak.rain)}%</b></span>)` : "";
-  const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
-  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak Temp:</b> <b>${mDay1.peak.temp}º</b> (at ${mDay1.peakTime})${pRainText}`;
+  // Day 1: NOW (or START if in future)
+  const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
+  const startLabel = (startIdx === 0) ? "Now" : "Start";
+  const nowLine = _formatWeatherSlotLine(startSlot, startLabel, (startIdx === 0 ? "🕒" : "🚀"), isNight, isHighIntensity, (startIdx === 0 ? weatherObj.lastUpdated : mDay1.startTime));
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${nowLine.line}`;
+  if (nowLine.hasSeverity) hasSignificantWeatherEvent = true;
 
-  // Add Explicit Hazard Window Line if it's significantly different from Start/Peak
-  const startTimeStr = (startIdx === 0) ? (weatherObj ? weatherObj.lastUpdated : "") : mDay1.startTime;
-  const isRedundantWithStart = hazardTime === startTimeStr;
-  const isRedundantWithPeak = hazardTime === mDay1.peakTime;
+  // Day 1: MIN
+  const min1Line = _formatWeatherSlotLine(mDay1.cold, "Min", "📉", true, isHighIntensity, mDay1.coldTime);
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${min1Line.line}`;
+  if (min1Line.hasSeverity) hasSignificantWeatherEvent = true;
 
-  if (currentMaxSev > 0 && !isRedundantWithStart && !isRedundantWithPeak) {
-    const isNightHazard = (hazardTime.startsWith("00:") || hazardTime.startsWith("2") || hazardTime.startsWith("01:"));
-    const hazardLine = _formatWeatherSlotLine(hazardSlot, hazardLabel, "🚨", isNightHazard, isHighIntensity);
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${hazardLine.line}`;
-  }
+  // Day 1: MAX
+  const max1Line = _formatWeatherSlotLine(mDay1.peak, "Max", "📈", false, isHighIntensity, mDay1.peakTime);
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${max1Line.line}`;
+  if (max1Line.hasSeverity) hasSignificantWeatherEvent = true;
 
-  // Overnight details (Day 2)
+  // --- DAY 2 (TOMORROW) ---
   if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
     const mDay2 = weatherObj.days[startIdx + 1];
     const missionDay2Info = getMissionDayLabel(startIdx + 1);
-    const day2Icon = missionDay2Info.icon;
-    const day2Name = missionDay2Info.name;
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <b>${missionDay2Info.name}</b> (${mDay2.dateLabel})`;
 
-    // Day 2 Cold
-    const cold2Line = _formatWeatherSlotLine(mDay2.cold, `${day2Name} Min`, "🌙", true, isHighIntensity);
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${cold2Line.line}`;
-    if (cold2Line.hasSeverity) hasSignificantWeatherEvent = true;
+    const min2Line = _formatWeatherSlotLine(mDay2.cold, "Min", "📉", true, isHighIntensity, mDay2.coldTime);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${min2Line.line}`;
+    if (min2Line.hasSeverity) hasSignificantWeatherEvent = true;
 
-    // Day 2 Peak
-    const peak2Line = _formatWeatherSlotLine(mDay2.peak, `${day2Name} Max`, "☀️", false, isHighIntensity);
-    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peak2Line.line}`;
-    if (peak2Line.hasSeverity) hasSignificantWeatherEvent = true;
-
-    // Temp Shift
-    const t1Peak = parseInt(mDay1.peak.temp);
-    const t2Peak = parseInt(mDay2.peak.temp);
-    const diff = t2Peak - t1Peak;
-    if (Math.abs(diff) >= 5) {
-      hasSignificantWeatherEvent = true;
-      const direction = diff > 0 ? "warmer" : "colder";
-      const shiftIcon = diff > 0 ? "📈" : "📉";
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span style="color: #f1c40f;">⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}</span>`;
-    }
-
-    // Wind Shift
-    const w1Peak = parseInt(mDay1.peak.wind);
-    const w2Peak = parseInt(mDay2.peak.wind);
-    const wDiff = w2Peak - w1Peak;
-    if (Math.abs(wDiff) >= 15) {
-      hasSignificantWeatherEvent = true;
-      const wDirection = wDiff > 0 ? "stronger" : "calmer";
-      const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span style="color: #f1c40f;">⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}</span>`;
-    }
+    const max2Line = _formatWeatherSlotLine(mDay2.peak, "Max", "📈", false, isHighIntensity, mDay2.peakTime);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${max2Line.line}`;
+    if (max2Line.hasSeverity) hasSignificantWeatherEvent = true;
   }
 
-  // Integrated Overall Condition Message
+  // --- STATUS & HAZARDS ---
   let statusLine = "";
-  if (currentMaxSev > 0 || recentRain) {
+  if (currentMaxSev > 0 || recentRain || hasSignificantWeatherEvent) {
     const gearSum = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"), isHighIntensity);
-    const statusColor = currentMaxSev === 2 ? "#ff7675" : ((currentMaxSev === 1 || recentRain) ? "#f1c40f" : "inherit");
-    
+    const statusColor = currentMaxSev === 2 ? "#ff7675" : "#f1c40f";
     statusLine = `<span style="color:${statusColor}">⚠️ <b>Status:</b></span>`;
-    const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
+    const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
 
-    // 1. Hazard Window always shown first
     statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🕒 <b>Critical Timing:</b> ${hazardTime || 'N/A'} (<i>${hazardLabel}</i>)</span>`;
 
     if (recentRain) {
       const isCycling = activity.toLowerCase().includes("cycl");
       statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b></span>`;
     }
-
-    // 2. Specific Forecast Alert shown as the final branch
     statusLine += `<br>${indent}┗ <span style="color:${gearSum.color}">${gearSum.text}</span>`;
   } else {
     statusLine = `🌬️ <b>Status:</b> Stable environment forecast.`;
