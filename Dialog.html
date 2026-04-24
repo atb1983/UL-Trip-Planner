@@ -753,7 +753,7 @@ body {
       </div>
       
       <label>Forecast Source</label>
-      <div class="option-grid" id="forecast-source-options">
+      <div class="option-grid">
         <div class="option-opt active" data-value="live" onclick="setForecastSource('live')">
           <span>📡</span>Live
         </div>
@@ -1118,7 +1118,7 @@ function setStartDate(val) {
 }
 
 function setForecastSource(val) {
-  document.querySelectorAll('#forecast-source-options .option-opt').forEach(opt => {
+  document.querySelectorAll('#step-2 .option-grid .option-opt').forEach(opt => {
     opt.classList.toggle('active', opt.getAttribute('data-value') === val);
   });
   const sel = document.getElementById('logic-in');
@@ -1405,11 +1405,11 @@ function draw(r) {
   const weatherMode = r.weatherMode || 'live';
   const isManual = weatherMode === 'manual'; // Manual mode
   const isMock = weatherMode === 'mock'; // Mock mode
-  const hasWeather = !!(r && r.weather); // Determine if weather data exists
-  const w = hasWeather ? r.weather : null; // Assign weather object or null safely
+  const hasWeather = !!(r && r.weather);
+  const w = r.weather;
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
-  const startIdx = parseInt(r.startDate) || 0; // Ensure startIdx is defined early
-  const isNightNow = (hasWeather && w) ? (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw) : false; // Now safe to use w
+  const isNightNow = (hasWeather && w) ? (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw) : false;
+
   try {
   if (r && r.error) {
     alert("Activity Failed: Server Error: " + r.error);
@@ -1478,41 +1478,7 @@ function draw(r) {
     }
   }
   
-  // Situation Report: Inject Mud Alert if detected and not already mentioned
-  let briefing = r.briefingHtml || "";
-
-  // Visibility Hazard Check: Fog + Rain
-  let hasFog = false;
-  let hasRain = false;
-  if (hasWeather && r.weather.days && r.weather.days[startIdx]) {
-    const slots = [r.weather.days[startIdx].start, r.weather.days[startIdx].peak, r.weather.days[startIdx].cold];
-    if (isOvernight && r.weather.days[startIdx + 1]) slots.push(...[r.weather.days[startIdx+1].start, r.weather.days[startIdx+1].peak, r.weather.days[startIdx+1].cold]);
-    
-    slots.forEach(s => {
-      if (!s) return;
-      const cond = (s.condition || "").toLowerCase();
-      if (cond.includes("mist") || cond.includes("fog") || cond.includes("haze")) hasFog = true;
-      if (cond.includes("rain") || cond.includes("drizzle") || (parseInt(s.rain) > 25)) hasRain = true;
-    });
-  }
-
-  if (hasFog && hasRain) {
-    briefing = `<div class="situation-sub-card" style="border-left: 4px solid #95a5a6; background: rgba(149, 165, 166, 0.1); margin-bottom: 15px;">
-      <div class="gear-logic-row" style="color: #ecf0f1;">🌫️ SITUATION: LOW VISIBILITY</div>
-      <div class="briefing-row">Dangerous combination of <b>fog and precipitation</b>. Depth perception is compromised and contrast is low. Use active lighting and high-visibility gear.</div>
-    </div>` + briefing;
-  }
-
-  if (r.recentRain && !briefing.toLowerCase().includes("mud") && !briefing.toLowerCase().includes("slippery")) {
-    const isCycling = (r.activity || "").toLowerCase().includes("cycl");
-    const hazardTitle = isCycling ? "SLIPPERY ROADS & MUD" : "MUDDY TRAILS";
-    const hazardDetail = isCycling ? "Wet roads and mud detected. Corner with caution." : "Recent rainfall detected. Expect slippery terrain and slower pace.";
-    briefing = `<div class="situation-sub-card" style="border-left: 4px solid #e74c3c; background: rgba(231, 76, 60, 0.05); margin-bottom: 15px;">
-      <div class="gear-logic-row" style="color: #ff7675;">🚨 SITUATION: ${hazardTitle}</div>
-      <div class="briefing-row">${hazardDetail} <b>Mission score adjusted</b> for safety and projected pace.</div>
-    </div>` + briefing;
-  }
-  setUI('out-briefing', 'innerHTML', briefing);
+  setUI('out-briefing', 'innerHTML', r.briefingHtml || "");
   setUI('out-advice', 'innerHTML', r.adviceHtml || "");
 
   // Toggle visibility of tomorrow-specific components based on mission duration
