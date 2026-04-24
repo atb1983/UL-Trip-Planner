@@ -377,22 +377,15 @@ const WeatherInteractor = {
       if (mDay1.hourly) {
         mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
       }
-      if (slots.length === 1 && mDay1.start) slots.push(mDay1.start);
+      slots.push(mDay1.start, mDay1.peak, mDay1.cold);
     } else {
-      // For Full Day or Overnight, scan all hourly blocks to ensure worst-case scenario is captured
-      if (mDay1.hourly && mDay1.hourly.length > 0) {
-        mDay1.hourly.forEach(h => slots.push(h.slot));
-      } else {
-        slots.push(mDay1.start, mDay1.peak, mDay1.cold);
-      }
+      slots.push(mDay1.start, mDay1.peak, mDay1.cold);
+      if (mDay1.hourly) mDay1.hourly.forEach(h => slots.push(h.slot));
 
       if (duration === 'overnight' && data.days && data.days[startIdx + 1]) {
         const mDay2 = data.days[startIdx + 1];
-        if (mDay2.hourly && mDay2.hourly.length > 0) {
-          mDay2.hourly.forEach(h => slots.push(h.slot));
-        } else {
-          slots.push(mDay2.peak, mDay2.cold);
-        }
+        slots.push(mDay2.start, mDay2.peak, mDay2.cold);
+        if (mDay2.hourly) mDay2.hourly.forEach(h => slots.push(h.slot));
       }
     }
     return slots.filter(s => !!s);
@@ -422,11 +415,11 @@ const WeatherInteractor = {
     const r = parseInt(slot.rain);
 
     if (w >= 30 || g >= 40 || r > 70 || t >= 35 || t < 0 || f < -2) {
-      let reason = g >= 40 ? ` (🚩 Gusts: ${g}km/h)` : (w >= 30 ? ` (🚩 Wind: ${w}km/h)` : (r > 70 ? ` (⛈️ Heavy Rain: ${r}%)` : (t >= 35 ? ` (🥵 Heat: ${t}°C)` : (t < 0 ? ` (🧊 Freezing: ${t}°C)` : ` (🥶 Wind Chill: ${f}°C)`))));
+      let reason = (r > 70 ? `⛈️ Heavy Rain (${r}%)` : (g >= 40 ? `🚩 Gusts (${g} km/h)` : (w >= 30 ? `🚩 Wind (${w} km/h)` : (t >= 35 ? `🥵 Heat (${t}º)` : (t < 0 ? `🧊 Freezing (${t}º)` : `🥶 Wind Chill (${f}º)`)))));
       return { severity: 2, reason, color: '#ff7675' };
     }
     if (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
-      let reason = r > 40 ? ` (🌧️ Rain: ${r}%)` : (w >= 15 ? ` (💨 Breezy: ${w}km/h)` : (f < 7 ? ` (🥶 Wind Chill: ${f}°C)` : (t < 10 ? ` (❄️ Cold: ${t}°C)` : ` (🔥 Heat: ${t}°C)`)));
+      let reason = (r > 40 ? `🌧️ Rain (${r}%)` : (w >= 15 ? `💨 Breezy (${w} km/h)` : (f < 7 ? `🥶 Wind Chill (${f}º)` : (t < 10 ? `❄️ Cold (${t}º)` : `🔥 Heat (${t}º)`))));
       return { severity: 1, reason, color: '#f1c40f' };
     }
     return { severity: 0, reason: "", color: "" };
