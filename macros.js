@@ -620,15 +620,21 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   let statusLine = "";
   if (currentMaxSev > 0 || recentRain) {
     const gearSum = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"), isHighIntensity);
+    const statusColor = currentMaxSev === 2 ? "#ff7675" : ((currentMaxSev === 1 || recentRain) ? "#f1c40f" : "inherit");
     
-    let groundPart = "";
+    statusLine = `<span style="color:${statusColor}">⚠️ <b>Status:</b></span>`;
+    const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
+
+    // 1. Hazard Window always shown first
+    statusLine += `<br>${indent}┣ 🕒 <b>Hazard Window:</b> ${hazardLabel} (${hazardTime || 'N/A'})`;
+
     if (recentRain) {
       const isCycling = activity.toLowerCase().includes("cycl");
-      groundPart = ` | 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b>`;
+      statusLine += `<br>${indent}┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b>`;
     }
 
-    statusLine = `⚠️ <b>Status:</b> ${gearSum.text}${groundPart}`;
-    statusLine += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ 🕒 <b>Hazard Window:</b> ${hazardLabel} (${hazardTime || 'N/A'})`;
+    // 2. Specific Forecast Alert shown as the final branch
+    statusLine += `<br>${indent}┗ <span style="color:${gearSum.color}">${gearSum.text}</span>`;
   } else {
     statusLine = `🌬️ <b>Status:</b> Stable environment forecast.`;
   }
@@ -662,20 +668,9 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
 /**
  * Helper to build the "Gear & Logistics" section of the briefing.
  */
-function _buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev, isHighIntensity, recentRain, activity) {
-  const finalAdvice = _getGearLogisticsSummary(hazardSlot, (hazardSlot.condition || "").toLowerCase().includes("sun"), isHighIntensity);
-  const hazardReport = currentMaxSev > 0 ? `<br>&nbsp;&nbsp;&nbsp;⚠️ <b>Hazard Window:</b> ${hazardLabel} (${hazardTime})` : "";
-  
-  let groundLine = "";
-  if (recentRain) {
-    const isCycling = activity.toLowerCase().includes("cycl");
-    const label = isCycling ? "Slippery Tarmac" : "Muddy Trails";
-    groundLine = `<br>&nbsp;&nbsp;&nbsp;┣ 🪵 <b>Ground:</b> <b style="color: #ff7675;">${label}</b>`;
-  }
-
+function _buildGearAndLogisticsSection(gearRange, sleepTxt) {
   return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}${groundLine}${hazardReport}` +
-    `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color:${finalAdvice.color}">${finalAdvice.text}</span>`;
+    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}`;
 }
 
 /**
@@ -816,18 +811,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   // 1. MISSION PLAN & CREW
   briefingLines.push(_buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeight, startIdx, intensityIcon, durLabel));
 
-  // 2. CONDITIONS Section
-  const weatherSectionResult = _buildWeatherConditionsSection(weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check);
-  let conditionBlock = weatherSectionResult.section;
-  const hasSignificantWeatherEventInBriefing = weatherSectionResult.hasSignificantWeatherEvent; // This variable is not used after this point.
-
-  // 3. VISIBILITY Section
-  if (weatherObj && (isNight || isNearSunset || (isLowVisibility))) {
-    conditionBlock += _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset);
-  }
-  briefingLines.push(conditionBlock);
-
-  // 4. GEAR & LOGISTICS - DYNAMIC HAZARD SCANNING
+  // 1. DYNAMIC HAZARD SCANNING (Pre-calculating to inform the Status area)
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj && weatherObj.days && weatherObj.days[startIdx] ? weatherObj.days[startIdx].startTime : "");
@@ -840,11 +824,25 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
       if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(slot.rain) > (parseInt(hazardSlot.rain) || 0))) {
         currentMaxSev = sev;
         hazardSlot = slot;
-        // Note: You can add labels/times to missionSlots in the Interactor if specific naming is needed
       }
     });
   }
-  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, hazardSlot, hazardLabel, hazardTime, currentMaxSev, isHighIntensity, weatherObj.recentRain, act));
+
+  // 2. CONDITIONS & STATUS Section
+  const weatherSectionResult = _buildWeatherConditionsSection(
+    weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check, 
+    weatherObj ? weatherObj.recentRain : false, act, hazardSlot, hazardLabel, hazardTime, currentMaxSev
+  );
+  let conditionBlock = weatherSectionResult.section;
+
+  // 3. VISIBILITY Section
+  if (weatherObj && (isNight || isNearSunset || isLowVisibility)) {
+    conditionBlock += _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset);
+  }
+  briefingLines.push(conditionBlock);
+
+  // 4. GEAR & LOGISTICS
+  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt));
 
   const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
     `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
