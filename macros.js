@@ -542,11 +542,11 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     // Manual mode or weather service failure
     const manualIcon = "🌡️";
     const actualT = !isNaN(checkForManualMode.temp) ? checkForManualMode.temp : "--";
-    const feelT = !isNaN(checkForManualMode.feel) ? checkForManualMode.feel : actualT;
+    const feelT = (checkForManualMode.feel !== undefined && !isNaN(checkForManualMode.feel)) ? checkForManualMode.feel : actualT;
     const feelHighlight = Math.abs(actualT - feelT) > 5 ? 'style="color: #ff7675; font-weight: bold;"' : '';
     const tempDisplay = (Math.abs(actualT - feelT) > 1)
-      ? `<b>${actualT}°C</b> (<span ${feelHighlight}>feels like <b>${feelT}°C</b></span>)`
-      : `<b>${feelT}°C</b>`;
+      ? `<b>${actualT}º</b> (<span ${feelHighlight}>feels like <b>${feelT}º</b></span>)`
+      : `<b>${feelT}º</b>`;
 
     weatherSection += `<br>&nbsp;&nbsp;&nbsp;┗ ${manualIcon} <b>Set:</b> ${tempDisplay} (${checkForManualMode.label}) | 💧 ${checkForManualMode.humidity}%`;
     return { section: weatherSection, hasSignificantWeatherEvent: false };
@@ -572,7 +572,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
 
   // Peak Narrative (Day 1)
   const pRainNar = WeatherInteractor.getRainNarrative(parseInt(mDay1.peak.rain));
-  const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${parseInt(mDay1.peak.rain)}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
+  const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}">${pRainNar.icon} ${pRainNar.desc}: <b>${parseInt(mDay1.peak.rain)}%</b></span>)` : "";
   const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak Temp:</b> <b>${mDay1.peak.temp}º</b> (at ${mDay1.peakTime})${pRainText}`;
 
@@ -681,7 +681,7 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
  */
 function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp) {
   return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b> <i style="opacity: 0.75; font-size: 0.9em;">(due to <b>${minTemp}°C</b> min. perceived temp)</i>${sleepTxt}`;
+    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b> <i style="opacity: 0.75; font-size: 0.9em;">(due to <b>${minTemp}º</b> min. perceived temp)</i>${sleepTxt}`;
 }
 
 /**
@@ -836,7 +836,10 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     // Add Peak and Hourly from Day 1
     scanSlots.push({ slot: d1.peak, label: "Peak Conditions", time: d1.peakTime });
     if (d1.hourly) {
-      d1.hourly.forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time }));
+      const hourlyLimit = (duration === 'quick') ? 3 : 99;
+      d1.hourly
+        .filter(h => h.delta <= hourlyLimit)
+        .forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time }));
     }
 
     // If overnight, scan Day 2

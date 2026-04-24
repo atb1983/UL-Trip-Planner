@@ -122,7 +122,8 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     return {
       temp: Math.round(match.main.temp),
-      feel: feel + "°C",
+      feel: feel,
+      feel: feel,
       wind: speed + " km/h",
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
