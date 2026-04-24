@@ -205,6 +205,9 @@
       background: rgba(255, 118, 117, 0.08) !important;
       border-left: 4px solid #ff7675 !important;
     }
+    .extra-hazard-row b { /* Ensure text inside hazard rows is red */
+      color: #ff7675 !important;
+    }
 
     /* Clickable Header Pills */
     .header-btn {
@@ -1249,8 +1252,16 @@ function changeStep(stepNumber) {
 /**
  * UI Utility: Reusable gear row component
  */
-function createGearRow(label, value) {
-  return `<div class="gear-row"><span class="label">${label}:</span><b>${value}</b></div>`;
+function createGearRow(label, value, additionalClass = "") {
+  let finalClass = "gear-row";
+  if (additionalClass) {
+    finalClass += ` ${additionalClass}`;
+  }
+  // Check if the value contains a hazard marker (🧊, 🚨, 🔥, 🌧️, or 💨)
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('💨'))) {
+    finalClass += " extra-hazard-row";
+  }
+  return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
 }
 
 /**
@@ -1432,6 +1443,47 @@ function draw(r) {
   
   const c = r.clothing;
 
+  // Tactical Hazard Injection: Peak Environmental Stats
+  let maxRain = 0, maxWind = 0;
+  if (hasWeather && r.weather.days && r.weather.days[startIdx]) {
+    maxRain = r.weather.days[startIdx].peak.rain || 0;
+    maxWind = r.weather.days[startIdx].peak.wind || 0;
+    if (isOvernight && r.weather.days[startIdx + 1]) {
+      maxRain = Math.max(maxRain, r.weather.days[startIdx + 1].peak.rain || 0);
+      maxWind = Math.max(maxWind, r.weather.days[startIdx + 1].peak.wind || 0);
+    }
+  }
+
+  // 1. Heat Hazard (🔥)
+  if (r.tempUsed >= 30) {
+    ['acc', 'extra'].forEach(k => {
+      if (c[k] && c[k] !== "-" && !c[k].includes('🔥')) {
+        const low = c[k].toLowerCase();
+        if (low.includes('cap') || low.includes('sun') || low.includes('electro')) c[k] += " 🔥";
+      }
+    });
+  }
+
+  // 2. Rain Hazard (🌧️)
+  if (maxRain > 0) {
+    ['shell', 'extra'].forEach(k => {
+      if (c[k] && c[k] !== "-" && !c[k].includes('🌧️')) {
+        const low = c[k].toLowerCase();
+        if (low.includes('shell') || low.includes('jacket') || low.includes('poncho')) c[k] += " 🌧️";
+      }
+    });
+  }
+
+  // 3. Wind Hazard (💨)
+  if (maxWind >= 30) {
+    ['shell', 'extra', 'acc'].forEach(k => {
+      if (c[k] && c[k] !== "-" && !c[k].includes('💨')) {
+        const low = c[k].toLowerCase();
+        if (low.includes('wind') || low.includes('shell') || low.includes('buff')) c[k] += " 💨";
+      }
+    });
+  }
+
   // Tactical Hazard Injection: Cold Weather Safety Item Check
   if (r.tempUsed < 5) {
     const currentExtra = (c.extra || "").toLowerCase();
@@ -1447,6 +1499,10 @@ function draw(r) {
     if (!currentInsulation.includes('down')) {
       if (c.extra === "-" || !c.extra) c.extra = "Insulated Down Jacket (Critical 🧊)";
       else if (!c.extra.toLowerCase().includes('down')) c.extra += ", Insulated Down Jacket 🧊";
+    } else {
+      // Highlight existing down item since it is critical for this mission
+      if (c.static && c.static.toLowerCase().includes('down') && !c.static.includes('🧊')) c.static += " 🧊";
+      else if (c.active && c.active.toLowerCase().includes('down') && !c.active.includes('🧊')) c.active += " 🧊";
     }
   }
 
@@ -1457,7 +1513,7 @@ function draw(r) {
     createGearRow("👖 Bottom", c.bottoms) +
     createGearRow("🧤 Gloves", c.gloves) +
     createGearRow("🧢 Accessories", c.acc) +
-    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${c.extra}</b></span>`) : ""));
+    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : ""));
   
   const sleepCard = document.getElementById('out-sleep-card');
   if (!isOvernight) {
@@ -1475,7 +1531,7 @@ function draw(r) {
 
   setUI('out-dog', 'innerHTML', 
     createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep) +
-    (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${r.dog.extra}</b></span>`) : ""));
+    (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : ""));
 
   setUI('out-weight', 'innerText', r.weight + " kg");
 
