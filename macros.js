@@ -511,7 +511,7 @@ function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
   const finalEmoji = nRainNar.icon || WeatherInteractor.getEmoji(slot.condition, isNight);
 
   let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}º</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
-  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind}</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}</span>`;
+  line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind} km/h</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}%</span>`;
   return { line, hasSeverity: nSev.severity > 0 };
 }
 
@@ -637,7 +637,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
 
     // 1. Hazard Window always shown first
-    statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🕒 <b>Hazard Window:</b> ${hazardLabel} (${hazardTime || 'N/A'})</span>`;
+    statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🕒 <b>Critical Timing:</b> ${hazardTime || 'N/A'} (<i>${hazardLabel}</i>)</span>`;
 
     if (recentRain) {
       const isCycling = activity.toLowerCase().includes("cycl");
@@ -836,7 +836,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     // Add Peak and Hourly from Day 1
     scanSlots.push({ slot: d1.peak, label: "Peak Conditions", time: d1.peakTime });
     if (d1.hourly) {
-      d1.hourly.forEach(h => scanSlots.push({ slot: h.slot, label: `Hazard Window (+${h.delta}h)`, time: h.time }));
+      d1.hourly.forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time }));
     }
 
     // If overnight, scan Day 2

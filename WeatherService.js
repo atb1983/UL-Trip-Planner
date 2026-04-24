@@ -127,7 +127,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       uvi: match.uvi || 0, // UVI is not always present in forecast blocks
-      humidity: match.main.humidity + "%",
+      humidity: match.main.humidity,
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: WeatherInteractor.getThermalIcon(feel)
     };
