@@ -562,7 +562,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
 
   // Day 1: NOW (or START if in future)
   const startSlot = (startIdx === 0) ? weatherObj.current : mDay1.start;
-  const startLabel = (startIdx === 0) ? "Now" : "Start";
+  const startLabel = (startIdx === 0) ? "Now" : "Mission Start";
   const nowLine = _formatWeatherSlotLine(startSlot, startLabel, (startIdx === 0 ? "🕒" : "➡️"), isNight, isHighIntensity, (startIdx === 0 ? weatherObj.lastUpdated : mDay1.startTime));
   weatherSection += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┣ ${nowLine.line}`;
   if (nowLine.hasSeverity) hasSignificantWeatherEvent = true;
