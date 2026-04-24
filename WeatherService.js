@@ -122,9 +122,8 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     return {
       temp: Math.round(match.main.temp),
-      feel: feel,
-      feel: feel,
-      wind: speed + " km/h",
+      feel: feel + "°C",
+      wind: speed,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       uvi: match.uvi || 0, // UVI is not always present in forecast blocks
