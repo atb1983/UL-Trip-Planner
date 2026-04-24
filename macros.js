@@ -207,7 +207,7 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", weatherProvider = "owm") {
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", weatherProvider = "owm") {
   try {
     console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
     
@@ -475,7 +475,7 @@ function _getWeatherCheckSlot(weatherObj, duration, startIdx) {
     check.label = "Minimum " + mDay1.dateLabel;
   } else { // duration === 'day'
     slot = mDay1.peak;
-    check.label = "Peak " + mDay1.dateLabel;
+    check.label = "Peak Temp " + mDay1.dateLabel;
   }
 
   check.temp = parseInt(slot.temp); check.feel = parseInt(slot.feel); check.wind = parseInt(slot.wind);
@@ -574,7 +574,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   const pRainNar = WeatherInteractor.getRainNarrative(parseInt(mDay1.peak.rain));
   const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${parseInt(mDay1.peak.rain)}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
   const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
-  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak Temp:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
 
   // Overnight details (Day 2)
   if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
@@ -601,7 +601,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
       hasSignificantWeatherEvent = true;
       const direction = diff > 0 ? "warmer" : "colder";
       const shiftIcon = diff > 0 ? "📈" : "📉";
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span style="color: #f1c40f;">⚠️ <b>Temp Shift:</b> Day 2 is ${Math.abs(diff)}°C ${direction} ${shiftIcon}</span>`;
     }
 
     // Wind Shift
@@ -612,7 +612,7 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
       hasSignificantWeatherEvent = true;
       const wDirection = wDiff > 0 ? "stronger" : "calmer";
       const wIcon = wDiff > 0 ? "🚩" : "💨🍃";
-      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}`;
+      weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ <span style="color: #f1c40f;">⚠️ <b>Wind Shift:</b> Day 2 will be ${Math.abs(wDiff)} km/h ${wDirection} ${wIcon}</span>`;
     }
   }
 
@@ -626,11 +626,11 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
     const indent = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
 
     // 1. Hazard Window always shown first
-    statusLine += `<br>${indent}┣ 🕒 <b>Hazard Window:</b> ${hazardLabel} (${hazardTime || 'N/A'})`;
+    statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🕒 <b>Hazard Window:</b> ${hazardLabel} (${hazardTime || 'N/A'})</span>`;
 
     if (recentRain) {
       const isCycling = activity.toLowerCase().includes("cycl");
-      statusLine += `<br>${indent}┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b>`;
+      statusLine += `<br>${indent}<span style="color:${statusColor}">┣ 🪵 <b>${isCycling ? "Slippery Tarmac" : "Muddy Trails"}</b></span>`;
     }
 
     // 2. Specific Forecast Alert shown as the final branch
@@ -668,9 +668,9 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
 /**
  * Helper to build the "Gear & Logistics" section of the briefing.
  */
-function _buildGearAndLogisticsSection(gearRange, sleepTxt) {
+function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp) {
   return `<b>🛡️ GEAR & LOGISTICS</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b>${sleepTxt}`;
+    `&nbsp;&nbsp;&nbsp;┗ 🚀 <b>Setup:</b> <b>${gearRange}</b> <i style="opacity: 0.75; font-size: 0.9em;">(due to <b>${minTemp}°C</b> min. perceived temp)</i>${sleepTxt}`;
 }
 
 /**
@@ -691,7 +691,7 @@ function _getInitialQuickAdvice(check, isSunny) {
     color = "#e74c3c"; // Alert Red
   } else if (check.rain > 40) {
     text = `It will be 🌧️ <b>rainy (${check.rain}%)</b>; consistent rain likely, waterproof shell required.`;
-    color = "#3498db"; // Rain Blue
+    color = "#ff7675"; // Alert Red
   } else if (isSunny && check.temp > 25) {
     text = `It will be ☀️ <b>very sunny (${check.temp}°C)</b>; sun protection and extra water are essential.`;
     color = "#f1c40f"; // Sun Yellow
@@ -842,7 +842,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   briefingLines.push(conditionBlock);
 
   // 4. GEAR & LOGISTICS
-  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt));
+  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, targetTemp));
 
   const footerDiv = `<div style="margin-top:10px; opacity:0.6; font-size:0.85em; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">` +
     `<i>Gear and hydration below are dynamically calculated for this mission.</i></div>`;
@@ -886,7 +886,7 @@ function getActiveWeatherSlot(weatherObj, duration, startIdx, targetTemp) {
     check.label = "Minimum";
   } else {
     slot = mDay.peak;
-    check.label = "Peak";
+    check.label = "Peak Temp";
   }
 
   check.temp = parseInt(slot.temp);
@@ -948,7 +948,7 @@ function _getGearLogisticsSummary(check, isSunny, isHighIntensity) {
     color = "#e67e22";
   } else if (rain > 40) {
     text = `🌧️ <b>Rainy (${rain}%)</b>; consistent rain likely, waterproof shell required.`;
-    color = "#3498db";
+    color = "#ff7675";
   } else if (isSunny && sev.severity === 0) {
     text = `🌤️ <b>Sunny (${temp}°C)</b>; standard light gear with sun protection.`;
     color = "#f1c40f";
