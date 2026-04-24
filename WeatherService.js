@@ -56,12 +56,12 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       if (blocks.length === 0 && idx > 0) return null;
 
       let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
-      let maxT = blocks[0]?.main.temp ?? current.main.temp;
-      let minT = blocks[0]?.main.temp ?? current.main.temp;
+      let maxFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
+      let minFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
 
       blocks.forEach(b => {
-        if (b.main.temp > maxT) { maxT = b.main.temp; peakBlock = b; } // Find peak temp block
-        if (b.main.temp < minT) { minT = b.main.temp; coldBlock = b; } // Find cold temp block
+        if (b.main.feels_like > maxFeel) { maxFeel = b.main.feels_like; peakBlock = b; } 
+        if (b.main.feels_like < minFeel) { minFeel = b.main.feels_like; coldBlock = b; }
         if (idx > 0) {
           const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
           const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
@@ -121,7 +121,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const speed = Math.round(match.wind.speed * 3.6);
     const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     return {
-      temp: Math.round(match.main.temp) + "°C",
+      temp: Math.round(match.main.temp),
       feel: feel + "°C",
       wind: speed + " km/h",
       gust: gust,
@@ -345,6 +345,7 @@ const WeatherInteractor = {
       } else {
         const rawData = provider.fetch(locKey);
         data = provider.normalize(rawData);
+        data.rawOpenWeatherMapData = rawData; // Store raw data for debugging
         if (weatherMode !== 'mock') {
           cache.put(cacheKey, JSON.stringify(data), CONFIG.WEATHER.CACHE_TTL);
         }
@@ -364,7 +365,7 @@ const WeatherInteractor = {
 
     if (duration === 'quick') {
       if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
+        mDay1.hourly.filter(h => h.delta <= 6).forEach(h => slots.push(h.slot));
       }
       if (slots.length === 1 && mDay1.start) slots.push(mDay1.start);
     } else {
