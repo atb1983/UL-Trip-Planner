@@ -142,6 +142,23 @@
       bottom: 125%;
     }
 
+    /* Ground Hazard Badge */
+    .hazard-alert-badge {
+      background: rgba(231, 76, 60, 0.1);
+      color: #ff7675;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+      border-left: 5px solid #e74c3c;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      line-height: 1.4;
+      animation: pulse-red 2s infinite;
+    }
+
     /* Reverting to Yellowish Background for Warnings */
     .advice-warning { border-left-color: var(--sun); background: rgba(241, 196, 15, 0.25); border-left-width: 6px; } 
     .advice-warning .advice-card-title { color: var(--sun); }
@@ -736,7 +753,7 @@ body {
       </div>
       
       <label>Forecast Source</label>
-      <div class="option-grid">
+      <div class="option-grid" id="forecast-source-options">
         <div class="option-opt active" data-value="live" onclick="setForecastSource('live')">
           <span>📡</span>Live
         </div>
@@ -747,6 +764,7 @@ body {
           <span>🧪</span>Mock
         </div>
       </div>
+
       <select id="logic-in" class="hidden">
         <option value="live">live</option>
         <option value="manual">manual</option>
@@ -811,9 +829,17 @@ body {
       </select>
       <div id="sleep-system-box" class="hidden" style="margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); pt: 10px;">
         <label>Sleep Loadout</label>
-        <select id="sleep-mode-in">
-          <option value="comfort">Comfort Setup 🛌</option>
-          <option value="ultralight">Ultralight Setup ⚡</option>
+        <div class="option-grid">
+          <div class="option-opt active" data-value="comfort" onclick="setSleepMode('comfort')">
+            <span>🛌</span>Comfort
+          </div>
+          <div class="option-opt" data-value="ultralight" onclick="setSleepMode('ultralight')">
+            <span>⚡</span>Ultralight
+          </div>
+        </div>
+        <select id="sleep-mode-in" class="hidden">
+          <option value="comfort">comfort</option>
+          <option value="ultralight">ultralight</option>
         </select>
       </div>
       <div class="nav-buttons">
@@ -848,6 +874,8 @@ body {
     <input type="hidden" id="city-id-store">
     
     <div id="out-status"></div> <!-- Mission Status Banner -->
+
+    <div id="out-ground-hazard" class="hidden"></div>
 
     <!-- Weather Dashboard Section -->
     <details class="card" id="weather-card-id">
@@ -1017,7 +1045,7 @@ window.addEventListener('load', function() {
           document.getElementById('tmp-in').value = p.manualTemp; // Use normalized value
           setStartDate(p.startDate || "0");
           setDuration(p.duration || "quick");
-          document.getElementById('sleep-mode-in').value = p.sleepMode || "none";
+          setSleepMode(p.sleepMode || "comfort");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           setDogComing(p.dogComing === undefined ? true : p.dogComing);
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
@@ -1066,7 +1094,7 @@ window.addEventListener('load', function() {
 });
 
 function setActivity(val) {
-  document.querySelectorAll('#step-1 .option-opt').forEach(opt => {
+  document.querySelectorAll('#step-1 .option-grid:first-of-type .option-opt').forEach(opt => {
     opt.classList.toggle('active', opt.getAttribute('data-value') === val);
   });
   document.getElementById('act-in').value = val;
@@ -1090,7 +1118,7 @@ function setStartDate(val) {
 }
 
 function setForecastSource(val) {
-  document.querySelectorAll('#step-2 .option-opt').forEach(opt => {
+  document.querySelectorAll('#forecast-source-options .option-opt').forEach(opt => {
     opt.classList.toggle('active', opt.getAttribute('data-value') === val);
   });
   const sel = document.getElementById('logic-in');
@@ -1109,8 +1137,23 @@ function setDuration(val) {
   const sel = document.getElementById('duration-in');
   sel.value = val;
   
+  // Auto-select a loadout if moving to overnight and nothing is set
+  if (val === 'overnight') {
+    const sleepMode = document.getElementById('sleep-mode-in').value;
+    if (!sleepMode || sleepMode === 'none') {
+      setSleepMode('comfort');
+    }
+  }
+
   // Trigger existing logic
   toggleSleepBox();
+}
+
+function setSleepMode(val) {
+  document.querySelectorAll('#sleep-system-box .option-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  document.getElementById('sleep-mode-in').value = val;
 }
 
 function toggleSleepBox() {
@@ -1360,10 +1403,13 @@ function draw(r) {
 
   isProcessing = false;
   const weatherMode = r.weatherMode || 'live';
-  const isManual = weatherMode === 'manual';
-  const isMock = weatherMode === 'mock';
-  const hasWeather = !!(r && r.weather);
-
+  const isManual = weatherMode === 'manual'; // Manual mode
+  const isMock = weatherMode === 'mock'; // Mock mode
+  const hasWeather = !!(r && r.weather); // Determine if weather data exists
+  const w = hasWeather ? r.weather : null; // Assign weather object or null safely
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  const startIdx = parseInt(r.startDate) || 0; // Ensure startIdx is defined early
+  const isNightNow = (hasWeather && w) ? (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw) : false; // Now safe to use w
   try {
   if (r && r.error) {
     alert("Activity Failed: Server Error: " + r.error);
@@ -1391,6 +1437,33 @@ function draw(r) {
   setUI('out-status', 'innerHTML', r.statusHtml || "");
   const banner = document.querySelector('.status-banner');
   if (banner) {
+    // Ground Hazard Badge Logic
+    const groundHazard = document.getElementById('out-ground-hazard');
+    if (groundHazard) {
+      if (r.recentRain) {
+        const actRaw = (r.activity || "").toLowerCase();
+        const isCycling = actRaw.includes("cycl");
+        const isHighImpact = isCycling || actRaw.includes("hike");
+        
+        const hazardTitle = isCycling ? "ROAD HAZARD: SLIPPERY SURFACES" : "TRAIL HAZARD: MUDDY CONDITIONS";
+        const autoMsg = r.autoDetectedRain ? `<span style="font-size: 11px; opacity: 0.8; background: rgba(74, 222, 128, 0.2); padding: 2px 6px; border-radius: 4px; color: #4ade80; margin-bottom: 5px; display: inline-block;">✨ Automatically detected via weather history</span><br>` : "";
+        
+        groundHazard.innerHTML = `
+          <div class="hazard-alert-badge">
+            <span style="font-size: 22px;">🚨</span>
+            <div>
+              ${autoMsg}
+              <b style="text-transform: uppercase; letter-spacing: 0.5px;">${hazardTitle}</b><br>
+              <span>Recent heavy rain detected. Expect ${isCycling ? 'slippery tarmac' : 'muddy paths'} and slower pace.</span>
+              ${isHighImpact ? `<div style="margin-top: 4px; font-weight: 800; font-size: 12px; color: #fff; background: #e74c3c; display: inline-block; padding: 2px 6px; border-radius: 4px;">CRITICAL FOR ${actRaw.toUpperCase()}</div>` : ''}
+            </div>
+          </div>`;
+        groundHazard.classList.remove('hidden');
+      } else {
+        groundHazard.classList.add('hidden');
+      }
+    }
+
     if (r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
     
     // Smart Nudge: Recommend down jacket for sub-zero missions if missing from gear list
@@ -1405,10 +1478,42 @@ function draw(r) {
     }
   }
   
-  setUI('out-briefing', 'innerHTML', r.briefingHtml || "");
-  setUI('out-advice', 'innerHTML', r.adviceHtml || "");
+  // Situation Report: Inject Mud Alert if detected and not already mentioned
+  let briefing = r.briefingHtml || "";
 
-  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  // Visibility Hazard Check: Fog + Rain
+  let hasFog = false;
+  let hasRain = false;
+  if (hasWeather && r.weather.days && r.weather.days[startIdx]) {
+    const slots = [r.weather.days[startIdx].start, r.weather.days[startIdx].peak, r.weather.days[startIdx].cold];
+    if (isOvernight && r.weather.days[startIdx + 1]) slots.push(...[r.weather.days[startIdx+1].start, r.weather.days[startIdx+1].peak, r.weather.days[startIdx+1].cold]);
+    
+    slots.forEach(s => {
+      if (!s) return;
+      const cond = (s.condition || "").toLowerCase();
+      if (cond.includes("mist") || cond.includes("fog") || cond.includes("haze")) hasFog = true;
+      if (cond.includes("rain") || cond.includes("drizzle") || (parseInt(s.rain) > 25)) hasRain = true;
+    });
+  }
+
+  if (hasFog && hasRain) {
+    briefing = `<div class="situation-sub-card" style="border-left: 4px solid #95a5a6; background: rgba(149, 165, 166, 0.1); margin-bottom: 15px;">
+      <div class="gear-logic-row" style="color: #ecf0f1;">🌫️ SITUATION: LOW VISIBILITY</div>
+      <div class="briefing-row">Dangerous combination of <b>fog and precipitation</b>. Depth perception is compromised and contrast is low. Use active lighting and high-visibility gear.</div>
+    </div>` + briefing;
+  }
+
+  if (r.recentRain && !briefing.toLowerCase().includes("mud") && !briefing.toLowerCase().includes("slippery")) {
+    const isCycling = (r.activity || "").toLowerCase().includes("cycl");
+    const hazardTitle = isCycling ? "SLIPPERY ROADS & MUD" : "MUDDY TRAILS";
+    const hazardDetail = isCycling ? "Wet roads and mud detected. Corner with caution." : "Recent rainfall detected. Expect slippery terrain and slower pace.";
+    briefing = `<div class="situation-sub-card" style="border-left: 4px solid #e74c3c; background: rgba(231, 76, 60, 0.05); margin-bottom: 15px;">
+      <div class="gear-logic-row" style="color: #ff7675;">🚨 SITUATION: ${hazardTitle}</div>
+      <div class="briefing-row">${hazardDetail} <b>Mission score adjusted</b> for safety and projected pace.</div>
+    </div>` + briefing;
+  }
+  setUI('out-briefing', 'innerHTML', briefing);
+  setUI('out-advice', 'innerHTML', r.adviceHtml || "");
 
   // Toggle visibility of tomorrow-specific components based on mission duration
   const coldCard = document.getElementById('card-cold');
@@ -1418,16 +1523,16 @@ function draw(r) {
 
   // Show mock badge if in mock mode
   const mockBadge = document.getElementById('mock-badge');
-  if (mockBadge) mockBadge.classList.toggle('hidden', !isMock);
+  if (mockBadge) {
+    mockBadge.classList.toggle('hidden', !isMock);
+    mockBadge.innerText = "MOCK";
+  }
 
   if (hasWeather) {
-    const w = r.weather;
     const mDay1 = w.days[startIdx];
     const mDay2 = w.days[startIdx + 1];
     setUI('weather-header-dates', 'innerText', isOvernight && mDay2 ? `${mDay1.dateLabel} - ${mDay2.dateLabel}` : "");
     setUI('weather-last-updated', 'innerText', w.lastUpdated ? `Updated: ${w.lastUpdated}` : "");
-
-    const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
     const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
     setUI('weather-snapshot-icon', 'innerText', getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 ? isNightNow : false)));
     applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp, snapshotSlot.thermalIcon);

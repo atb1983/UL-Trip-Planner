@@ -175,7 +175,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
           { dt: todayStart + (21 * 3600), main: { temp: 15, feels_like: 14, humidity: 75 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 2 } },
           
           // Day 1 (Tomorrow)
-          { dt: todayStart + (24 * 3600) + (3 * 3600), main: { temp: 10, feels_like: 8, humidity: 90 }, weather: [{ main: "Rain" }], pop: 0.9, wind: { speed: 15 } },
+          { dt: todayStart + (24 * 3600) + (3 * 3600), main: { temp: 10, feels_like: 8, humidity: 90 }, weather: [{ main: "Mist" }], pop: 0.4, wind: { speed: 5 } },
           { dt: todayStart + (24 * 3600) + (6 * 3600), main: { temp: 12, feels_like: 10, humidity: 85 }, weather: [{ main: "Rain" }], pop: 0.8, wind: { speed: 12 } },
           { dt: todayStart + (24 * 3600) + (9 * 3600), main: { temp: 14, feels_like: 12, humidity: 80 }, weather: [{ main: "Rain" }], pop: 0.7, wind: { speed: 10 } },
           { dt: todayStart + (24 * 3600) + (12 * 3600), main: { temp: 16, feels_like: 15, humidity: 75 }, weather: [{ main: "Clouds" }], pop: 0.5, wind: { speed: 8 } },
@@ -253,7 +253,9 @@ class MockWeatherProvider extends BaseWeatherProvider {
       lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       lastUpdatedRaw: Date.now(),
       days: days,
-      current: this.formatSlot(current, true)
+      current: this.formatSlot(current, true),
+      recentRain: true, // Always true for mock data to simulate muddy conditions
+      autoDetectedRain: true // Indicate it's auto-detected by the mock
     };
   }
 
