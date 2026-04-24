@@ -1025,7 +1025,10 @@ body {
       <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid #333; padding-bottom:10px;">
           <h3 style="margin:0; color:var(--accent); font-size:16px;">🛠️ JSON DEBUG</h3>
-          <button onclick="closeDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#e74c3c; font-size:12px;">CLOSE</button>
+          <div style="display: flex; gap: 8px;">
+            <button onclick="copyDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#2ecc71; font-size:12px;">📋 COPY</button>
+            <button onclick="closeDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#e74c3c; font-size:12px;">CLOSE</button>
+          </div>
         </div>
         <pre id="debug-content" style="background:#000; color:#00ff41; padding:10px; border-radius:8px; font-size:11px; line-height:1.4; white-space:pre-wrap; word-break:break-all; border:1px solid #003b00; font-family: 'Consolas', 'Monaco', monospace; margin: 0;"></pre>
       </div>
@@ -1380,6 +1383,19 @@ function showDebugJson() {
   document.getElementById('debug-overlay').classList.remove('hidden');
   document.getElementById('result-view').style.maxWidth = '1100px';
   google.script.host.setWidth(1000);
+}
+
+/**
+ * Copies the content of the debug JSON to the clipboard.
+ */
+function copyDebugJson() {
+  const debugContent = document.getElementById('debug-content').innerText;
+  navigator.clipboard.writeText(debugContent).then(() => {
+    alert("JSON copied to clipboard!");
+  }).catch(err => {
+    console.error("Failed to copy JSON: ", err);
+    alert("Failed to copy JSON. Please copy manually.");
+  });
 }
 
 /**
@@ -1870,8 +1886,8 @@ function renderWeatherCard(containerId, dayIdx, dayData, currentSlot, isNightNow
       const futureTimeStr = offsetTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const futureDt = Math.floor(offsetTime.getTime() / 1000);
       const isNightAtSlot = (futureDt < fullWeather.sunriseRaw || futureDt > fullWeather.sunsetRaw);
-
-      const deltaLabel = idx === 0 ? "+1 HOUR" : "+2 HOURS";
+      
+      const deltaLabel = `+${h.delta} HOUR${h.delta > 1 ? 'S' : ''}`;
       columns.push({ title: deltaLabel, icon: "⏳", color: "#eee", slot: h.slot, time: futureTimeStr, isNight: isNightAtSlot });
     });
   } else {

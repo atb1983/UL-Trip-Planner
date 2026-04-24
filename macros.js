@@ -510,7 +510,7 @@ function _formatWeatherSlotLine(slot, label, icon, isNight, isHighIntensity) {
   const rainText = nRainNar.desc ? ` (<span style="color:${nRainNar.color}"><b>${nRain}%</b></span> - <i>${nRainNar.desc}</i>)` : "";
   const finalEmoji = nRainNar.icon || WeatherInteractor.getEmoji(slot.condition, isNight);
 
-  let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
+  let line = `<span ${nStyle}>${icon} <b>${label}:</b> <b>${slot.temp}º</b> ${nWarn}${nWarnReason}${nWarnReason.trim() ? '' : ` (<b>${finalEmoji} ${slot.condition}</b>)${rainText}`}</span>`;
   line += `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗ ${windIcon} <span style="color: ${getStatColor(slot.wind, 'wind')}">${slot.wind}</span>${_getGustHtml(slot.wind, slot.gust)} | ${WeatherInteractor.getRainIcon(nRain, slot.condition)} <span style="color: ${getStatColor(nRain, 'rain')}">${nRain}%</span> | 💧 <span style="color: ${getStatColor(slot.humidity, 'hum')}">${slot.humidity}</span>`;
   return { line, hasSeverity: nSev.severity > 0 };
 }
@@ -574,7 +574,18 @@ function _buildWeatherConditionsSection(weatherObj, weatherMode, duration, start
   const pRainNar = WeatherInteractor.getRainNarrative(parseInt(mDay1.peak.rain));
   const pRainText = pRainNar.desc ? ` (<span style="color:${pRainNar.color}"><b>${parseInt(mDay1.peak.rain)}%</b></span> - <i>${pRainNar.desc}</i>)` : "";
   const peakIcon = pRainNar.icon || (parseInt(mDay1.peak.temp) > 28 ? "☀️🔴" : "☀️");
-  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak Temp:</b> <b>${mDay1.peak.temp}</b> (at ${mDay1.peakTime})${pRainText}`;
+  weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${peakIcon} 📈 <b>Peak Temp:</b> <b>${mDay1.peak.temp}º</b> (at ${mDay1.peakTime})${pRainText}`;
+
+  // Add Explicit Hazard Window Line if it's significantly different from Start/Peak
+  const startTimeStr = (startIdx === 0) ? (weatherObj ? weatherObj.lastUpdated : "") : mDay1.startTime;
+  const isRedundantWithStart = hazardTime === startTimeStr;
+  const isRedundantWithPeak = hazardTime === mDay1.peakTime;
+
+  if (currentMaxSev > 0 && !isRedundantWithStart && !isRedundantWithPeak) {
+    const isNightHazard = (hazardTime.startsWith("00:") || hazardTime.startsWith("2") || hazardTime.startsWith("01:"));
+    const hazardLine = _formatWeatherSlotLine(hazardSlot, hazardLabel, "🚨", isNightHazard, isHighIntensity);
+    weatherSection += `<br>&nbsp;&nbsp;&nbsp;┣ ${hazardLine.line}`;
+  }
 
   // Overnight details (Day 2)
   if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
@@ -817,13 +828,34 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   let hazardTime = (startIdx === 0 && duration === 'quick') ? (weatherObj ? weatherObj.lastUpdated : "") : (weatherObj && weatherObj.days && weatherObj.days[startIdx] ? weatherObj.days[startIdx].startTime : "");
   let currentMaxSev = WeatherInteractor.getWeatherSeverity(check, isHighIntensity).severity;
 
-  if (weatherObj && weatherObj.missionSlots) {
-    weatherObj.missionSlots.forEach(slot => {
-      const sev = WeatherInteractor.getWeatherSeverity(slot, isHighIntensity).severity;
-      // Update hazard slot if this window is more dangerous, or equally dangerous but wetter
-      if (sev > currentMaxSev || (sev === currentMaxSev && parseInt(slot.rain) > (parseInt(hazardSlot.rain) || 0))) {
+  // Scan Specifically to preserve metadata (time/label) for hazard reporting
+  if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
+    const scanSlots = [];
+    const d1 = weatherObj.days[startIdx];
+    
+    // Add Peak and Hourly from Day 1
+    scanSlots.push({ slot: d1.peak, label: "Peak Conditions", time: d1.peakTime });
+    if (d1.hourly) {
+      d1.hourly.forEach(h => scanSlots.push({ slot: h.slot, label: `Hazard Window (+${h.delta}h)`, time: h.time }));
+    }
+
+    // If overnight, scan Day 2
+    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+      const d2 = weatherObj.days[startIdx + 1];
+      scanSlots.push({ slot: d2.cold, label: "Day 2 Min", time: d2.coldTime });
+      scanSlots.push({ slot: d2.peak, label: "Day 2 Max", time: d2.peakTime });
+    }
+
+    scanSlots.forEach(item => {
+      const sev = WeatherInteractor.getWeatherSeverity(item.slot, isHighIntensity).severity;
+      const isWorse = sev > currentMaxSev;
+      const isEquallyBadButWetter = (sev === currentMaxSev && parseInt(item.slot.rain) > (parseInt(hazardSlot.rain) || 0));
+      
+      if (isWorse || isEquallyBadButWetter) {
         currentMaxSev = sev;
-        hazardSlot = slot;
+        hazardSlot = item.slot;
+        hazardLabel = item.label;
+        hazardTime = item.time;
       }
     });
   }
@@ -833,13 +865,12 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     weatherObj, weatherMode, duration, startIdx, isHighIntensity, isNight, check, 
     weatherObj ? weatherObj.recentRain : false, act, hazardSlot, hazardLabel, hazardTime, currentMaxSev
   );
-  let conditionBlock = weatherSectionResult.section;
+  briefingLines.push(weatherSectionResult.section);
 
   // 3. VISIBILITY Section
   if (weatherObj && (isNight || isNearSunset || isLowVisibility)) {
-    conditionBlock += _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset);
+    briefingLines.push(_buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset));
   }
-  briefingLines.push(conditionBlock);
 
   // 4. GEAR & LOGISTICS
   briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, targetTemp));
