@@ -154,6 +154,35 @@ class MockWeatherProvider extends BaseWeatherProvider {
     today.setHours(0, 0, 0, 0);
     const todayStart = Math.floor(today.getTime() / 1000);
 
+    const list = [];
+    // Generate 72 hours of hourly data to simulate a true hourly forecast API
+    for (let i = 1; i <= 72; i++) {
+      const dt = now + (i * 3600);
+      const hour = new Date(dt * 1000).getHours();
+      
+      // Default diurnal cycle simulation
+      let temp = 15 + 5 * Math.sin((hour - 6) * Math.PI / 12);
+      let pop = 0.1;
+      let cond = temp > 15 ? "Clear" : "Clouds";
+
+      // Specific Hazard Scenario for testing: Temperature drop and Rain in next 3 hours
+      if (i === 1) { temp = 15; pop = 0.1; cond = "Clear"; }
+      if (i === 2) { temp = 10; pop = 0.4; cond = "Mist"; }
+      if (i === 3) { temp = 8;  pop = 0.8; cond = "Rain"; }
+
+      list.push({
+        dt: dt,
+        main: { 
+          temp: Math.round(temp), 
+          feels_like: Math.round(temp - 2), 
+          humidity: Math.round(60 + 10 * Math.sin(hour * Math.PI / 12)) 
+        },
+        weather: [{ main: cond }],
+        pop: pop,
+        wind: { speed: 5 + (i % 5) }
+      });
+    }
+
     return { 
       current: { 
         main: { temp: 20, feels_like: 19, humidity: 60 }, 
@@ -166,26 +195,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         wind: { speed: 5 } 
       }, 
       forecast: { 
-        list: [
-          // Day 0 (Today) - 3-hour blocks
-          { dt: todayStart + (9 * 3600), main: { temp: 22, feels_like: 21, humidity: 55 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 6 } },
-          { dt: todayStart + (12 * 3600), main: { temp: 25, feels_like: 24, humidity: 50 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 7 } },
-          { dt: todayStart + (15 * 3600), main: { temp: 23, feels_like: 22, humidity: 58 }, weather: [{ main: "Clouds" }], pop: 0.1, wind: { speed: 4 } },
-          { dt: todayStart + (18 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clouds" }], pop: 0.2, wind: { speed: 3 } },
-          { dt: todayStart + (21 * 3600), main: { temp: 15, feels_like: 14, humidity: 75 }, weather: [{ main: "Clear" }], pop: 0, wind: { speed: 2 } },
-          
-          // Day 1 (Tomorrow)
-          { dt: todayStart + (24 * 3600) + (3 * 3600), main: { temp: 10, feels_like: 8, humidity: 90 }, weather: [{ main: "Mist" }], pop: 0.4, wind: { speed: 5 } },
-          { dt: todayStart + (24 * 3600) + (6 * 3600), main: { temp: 12, feels_like: 10, humidity: 85 }, weather: [{ main: "Rain" }], pop: 0.8, wind: { speed: 12 } },
-          { dt: todayStart + (24 * 3600) + (9 * 3600), main: { temp: 14, feels_like: 12, humidity: 80 }, weather: [{ main: "Rain" }], pop: 0.7, wind: { speed: 10 } },
-          { dt: todayStart + (24 * 3600) + (12 * 3600), main: { temp: 16, feels_like: 15, humidity: 75 }, weather: [{ main: "Clouds" }], pop: 0.5, wind: { speed: 8 } },
-          { dt: todayStart + (24 * 3600) + (15 * 3600), main: { temp: 18, feels_like: 17, humidity: 70 }, weather: [{ main: "Clear" }], pop: 0.3, wind: { speed: 6 } },
-
-          // Day 2 (Day After Tomorrow)
-          { dt: todayStart + (48 * 3600) + (6 * 3600), main: { temp: 5, feels_like: 2, humidity: 95 }, weather: [{ main: "Snow" }], pop: 1.0, wind: { speed: 20 } },
-          { dt: todayStart + (48 * 3600) + (12 * 3600), main: { temp: 8, feels_like: 5, humidity: 90 }, weather: [{ main: "Snow" }], pop: 0.9, wind: { speed: 18 } },
-          { dt: todayStart + (48 * 3600) + (18 * 3600), main: { temp: 3, feels_like: 0, humidity: 80 }, weather: [{ main: "Clear" }], pop: 0.2, wind: { speed: 10 } }
-        ], 
+        list: list, 
         city: { timezone: 0, sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) } 
       } 
     }; 
@@ -365,7 +375,7 @@ const WeatherInteractor = {
 
     if (duration === 'quick') {
       if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 6).forEach(h => slots.push(h.slot));
+        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
       }
       if (slots.length === 1 && mDay1.start) slots.push(mDay1.start);
     } else {
