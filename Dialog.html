@@ -200,6 +200,12 @@
       100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
     }
 
+    /* Extra Hazard Row Styles */
+    .extra-hazard-row {
+      background: rgba(255, 118, 117, 0.08) !important;
+      border-left: 4px solid #ff7675 !important;
+    }
+
     /* Clickable Header Pills */
     .header-btn {
       display: inline-flex;
@@ -222,17 +228,34 @@
       transform: translateY(-1px);
     }
 
-    .status-banner { padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.1); transition: all 0.3s ease; }
+    .status-banner { 
+      padding: 18px; 
+      border-radius: 12px; 
+      text-align: center; 
+      margin-bottom: 15px; 
+      border: 1px solid rgba(255,255,255,0.2); 
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
     .status-msg { font-size: 1.2em; font-weight: 800; letter-spacing: 1px; }
-    .status-subtext { color: #888; font-size: 0.8em; margin-top: 4px; }
+    .status-subtext { color: rgba(255,255,255,0.7); font-size: 0.85em; margin-top: 4px; font-weight: 500; }
     
-    /* High-Predominance Status Banners */
-    [data-status="&#128994;"] { background: #27ae60; color: white; border-color: #2ecc71; }
-    [data-status="&#128994;"] .status-subtext { color: rgba(255,255,255,0.8); }
-    [data-status="&#128993;"] { background: var(--sun); color: #000; border-color: #f39c12; }
-    [data-status="&#128993;"] .status-subtext { color: rgba(0,0,0,0.6); }
-    [data-status="&#128308;"] { background: #e74c3c; color: white; border-color: #c0392b; animation: pulse 2s infinite; }
-    [data-status="&#128308;"] .status-subtext { color: rgba(255,255,255,0.8); }
+    /* Duration-Based Themes */
+    .status-banner[data-duration="quick"] { 
+      background: linear-gradient(135deg, #1e3a8a, #3b82f6); 
+      border-color: #60a5fa; 
+    }
+    .status-banner[data-duration="day"] { 
+      background: linear-gradient(135deg, #92400e, #f59e0b); 
+      border-color: #fbbf24; 
+    }
+    .status-banner[data-duration="overnight"] { 
+      background: linear-gradient(135deg, #4c1d95, #8b5cf6); 
+      border-color: #a78bfa; 
+    }
+
+    /* Danger Override: If status is Red, keep the pulse animation */
+    [data-status="&#128308;"] { animation: pulse 2s infinite; border-color: #ff7675 !important; }
 
     /* Situation Sub-Card Logic */
     .situation-sub-card { background: rgba(0,0,0,0.25); border-radius: 8px; margin-top: 12px; padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); }
@@ -592,7 +615,38 @@ body {
     background: rgba(74, 222, 128, 0.1);
     border-color: rgba(74, 222, 128, 0.2);
   }
-  
+
+    /* Option & Duration Grid Styles */
+    .option-grid, .duration-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .option-opt, .duration-opt {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 15px 5px;
+      border-radius: 12px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: #888;
+      transition: all 0.2s ease;
+    }
+    .option-opt.active, .duration-opt.active {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    .option-opt span, .duration-opt span { 
+      display: block; 
+      font-size: 24px; 
+      margin-bottom: 5px; 
+    }
+
   .dog-active input, .dog-active .unit-text {
     color: #4ade80;
   }
@@ -610,11 +664,25 @@ body {
     <div id="step-1" class="setup-step">
       <h3 style="margin-top:0;">1. Mission Profile 🏔️</h3>
       <label>Select Activity</label>
-      <select id="act-in">
+      <div class="option-grid">
+        <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')">
+          <span>🚶</span>Walk
+        </div>
+        <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')">
+          <span>🏔️</span>Hike
+        </div>
+        <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')">
+          <span>🚴</span>Cycle
+        </div>
+        <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')">
+          <span>🏃</span>Run
+        </div>
+      </div>
+      <select id="act-in" class="hidden">
         <option value="Walk 🚶">Walk 🚶</option>
         <option value="Hiking 🏔️">Hiking 🏔️</option>
         <option value="Cycling 🚴">Cycling 🚴</option>
-        <option value="Running 🏃">Running 🏃</option>            
+        <option value="Running 🏃">Running 🏃</option>
       </select>
 
       <label style="margin-top: 25px;">Crew Stats ⚖️</label>
@@ -625,15 +693,19 @@ body {
           <span class="unit-text">kg</span>
         </div>
       </div>
-      <div class="stat-row">
-        <label class="label-text" style="cursor:pointer; margin:0;">
-          <input type="checkbox" id="dog-coming" checked style="width:18px; height:18px; accent-color:#4ade80;">
-          <span>DOG COMING? 🐾</span>
-        </label>
+      <div class="option-grid" style="grid-template-columns: 1fr 1fr; margin: 20px 0;">
+        <div class="option-opt" id="dog-no-btn" onclick="setDogComing(false)">
+          <span>👤</span> Solo Mission
+        </div>
+        <div class="option-opt" id="dog-yes-btn" onclick="setDogComing(true)">
+          <span>🐾</span> Dog Coming
+        </div>
       </div>
+      <input type="checkbox" id="dog-coming" class="hidden" checked>
+
       <div id="dog-subgroup">
-        <div class="stat-row dog-active">
-          <span class="label-text">Dog Weight</span>
+        <div class="stat-row dog-active" style="border-style: dashed;">
+          <span class="label-text">Dog's Weight</span>
           <div class="input-badge">
             <input type="number" id="dog-weight-in" value="8.7" step="0.1">
             <span class="unit-text">kg</span>
@@ -661,10 +733,21 @@ body {
       </div>
       
       <label>Forecast Source</label>
-      <select id="logic-in">
-        <option value="live">Live Weather Forecast 📡 </option>
-        <option value="manual">Manual (No Internet) 🐾 </option>
-        <option value="mock" style="color: #666;">Mock Weather (Debug) 🧪 </option>
+      <div class="option-grid">
+        <div class="option-opt active" data-value="live" onclick="setForecastSource('live')">
+          <span>📡</span>Live
+        </div>
+        <div class="option-opt" data-value="manual" onclick="setForecastSource('manual')">
+          <span>🐾</span>Manual
+        </div>
+        <div class="option-opt" data-value="mock" onclick="setForecastSource('mock')">
+          <span>🧪</span>Mock
+        </div>
+      </div>
+      <select id="logic-in" class="hidden">
+        <option value="live">live</option>
+        <option value="manual">manual</option>
+        <option value="mock">mock</option>
       </select>
       
       <div id="manual-temp-box" class="hidden">
@@ -690,16 +773,38 @@ body {
     <div id="step-3" class="setup-step hidden">
       <h3 style="margin-top:0;">3. Duration 🕒</h3>
       <label>Mission Start Date</label>
-      <select id="start-date-in">
-        <option value="0">Today 🗓️</option>
-        <option value="1">Tomorrow ⏭️</option>
-        <option value="2">Day After Tomorrow 📅</option>
+      <div class="option-grid">
+        <div class="option-opt active" data-value="0" onclick="setStartDate('0')">
+          <span>🗓️</span>Today
+        </div>
+        <div class="option-opt" data-value="1" onclick="setStartDate('1')">
+          <span>⏭️</span>Tomorrow
+        </div>
+        <div class="option-opt" data-value="2" onclick="setStartDate('2')">
+          <span>📅</span>Day After
+        </div>
+      </div>
+      <select id="start-date-in" class="hidden">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
       </select>
-      <label>How long is the mission?</label>
-      <select id="duration-in" onchange="toggleSleepBox()">
-        <option value="quick">Quick Out (2-3 hrs) ⚡</option>
-        <option value="day">Full Day (Until Sunset) ☀️</option>
-        <option value="overnight">Overnight Trip ⛺</option>
+      <label>Mission Duration</label>
+      <div class="duration-grid">
+        <div class="duration-opt active" data-value="quick" onclick="setDuration('quick')">
+          <span>⚡</span>Quick
+        </div>
+        <div class="duration-opt" data-value="day" onclick="setDuration('day')">
+          <span>☀️</span>Full Day
+        </div>
+        <div class="duration-opt" data-value="overnight" onclick="setDuration('overnight')">
+          <span>⛺</span>Overnight
+        </div>
+      </div>
+      <select id="duration-in" class="hidden">
+        <option value="quick">quick</option>
+        <option value="day">day</option>
+        <option value="overnight">overnight</option>
       </select>
       <div id="sleep-system-box" class="hidden" style="margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); pt: 10px;">
         <label>Sleep Loadout</label>
@@ -876,6 +981,8 @@ body {
 /**
  * Initialization and Event Listeners
  */
+let isProcessing = false;
+
 window.addEventListener('load', function() {
   console.log("Window loaded. Attempting to restore last mission state.");
 
@@ -900,22 +1007,20 @@ window.addEventListener('load', function() {
         if (state.params) {
           console.log("Restoring form parameters:", state.params);
           const p = state.params; // p.weatherMode will be 'live', 'mock', or 'manual'
-          document.getElementById('act-in').value = p.activity || "Hiking 🏔️";
+          setActivity(p.activity || "Hiking 🏔️");
           document.getElementById('loc-in').value = p.cityInput || "";
           toggleClearBtn();
-          document.getElementById('logic-in').value = p.weatherMode || "live";
+          setForecastSource(p.weatherMode || "live");
           document.getElementById('tmp-in').value = p.manualTemp; // Use normalized value
-          document.getElementById('start-date-in').value = p.startDate || "0";
-          document.getElementById('duration-in').value = p.duration || "quick";
+          setStartDate(p.startDate || "0");
+          setDuration(p.duration || "quick");
           document.getElementById('sleep-mode-in').value = p.sleepMode || "none";
           document.getElementById('user-weight-in').value = p.userWeight || 68;
-          document.getElementById('dog-coming').checked = p.dogComing;
+          setDogComing(p.dogComing === undefined ? true : p.dogComing);
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
           
           // Trigger UI updates based on restored values
-          document.getElementById('logic-in').dispatchEvent(new Event('change')); // This will toggle manual-temp-box
           toggleSleepBox();
-          document.getElementById('dog-coming').dispatchEvent(new Event('change'));
         }
 
         // If a result exists, skip the wizard and show the results
@@ -945,20 +1050,6 @@ window.addEventListener('load', function() {
           }
         }
       }
-      // Attach Dropdown Listeners (always attach after elements are present)
-      document.getElementById('logic-in').onchange = function() {
-        const isManual = this.value === 'manual';
-        document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
-        // Also update the weather card visibility if changing to/from manual
-        const resultView = document.getElementById('result-view');
-        const weatherCard = document.getElementById('weather-card-id');
-        if (resultView && weatherCard) weatherCard.classList.toggle('hidden', isManual);
-      };
-
-      document.getElementById('dog-coming').onchange = function() {
-        this.closest('.stat-row').classList.toggle('dog-active', this.checked);
-        document.getElementById('dog-subgroup').classList.toggle('hidden', !this.checked);
-      };
     })
     .withFailureHandler(function(err) {
       console.error("Failed to retrieve last mission state:", err);
@@ -970,6 +1061,54 @@ window.addEventListener('load', function() {
     })
     .getLastMissionState();
 });
+
+function setActivity(val) {
+  document.querySelectorAll('#step-1 .option-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  document.getElementById('act-in').value = val;
+}
+
+function setDogComing(coming) {
+  const cb = document.getElementById('dog-coming');
+  if (cb) cb.checked = coming;
+  
+  document.getElementById('dog-no-btn').classList.toggle('active', !coming);
+  document.getElementById('dog-yes-btn').classList.toggle('active', coming);
+  
+  document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
+}
+
+function setStartDate(val) {
+  document.querySelectorAll('#step-3 .option-grid:first-of-type .option-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  document.getElementById('start-date-in').value = val;
+}
+
+function setForecastSource(val) {
+  document.querySelectorAll('#step-2 .option-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  const sel = document.getElementById('logic-in');
+  sel.value = val;
+
+  const isManual = val === 'manual';
+  document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
+  const weatherCard = document.getElementById('weather-card-id');
+  if (weatherCard) weatherCard.classList.toggle('hidden', isManual);
+}
+
+function setDuration(val) {
+  document.querySelectorAll('.duration-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  const sel = document.getElementById('duration-in');
+  sel.value = val;
+  
+  // Trigger existing logic
+  toggleSleepBox();
+}
 
 function toggleSleepBox() {
   const duration = document.getElementById('duration-in').value;
@@ -1196,7 +1335,6 @@ function process(forceRefresh = false) {
 }
 
 function draw(r) {
-  isProcessing = false;
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
   const headerSpinner = document.getElementById('weather-refresh-spinner');
@@ -1209,6 +1347,7 @@ function draw(r) {
     return el;
   };
 
+  isProcessing = false;
   const weatherMode = r.weatherMode || 'live';
   const isManual = weatherMode === 'manual';
   const isMock = weatherMode === 'mock';
@@ -1239,10 +1378,26 @@ function draw(r) {
   if (dogCard) dogCard.classList.toggle('hidden', !r.dogComing);
   
   setUI('out-status', 'innerHTML', r.statusHtml || "");
+  const banner = document.querySelector('.status-banner');
+  if (banner) {
+    if (r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
+    
+    // Smart Nudge: Recommend down jacket for sub-zero missions if missing from gear list
+    if (r.tempUsed < 0 && r.clothing) {
+      const gearText = ((r.clothing.static || "") + " " + (r.clothing.active || "")).toLowerCase();
+      if (!gearText.includes('down')) {
+        const subtext = banner.querySelector('.status-subtext');
+        if (subtext) {
+          subtext.innerHTML += " <br>💡 <b>Nudge:</b> Consider wearing a down jacket for static periods.";
+        }
+      }
+    }
+  }
+  
   setUI('out-briefing', 'innerHTML', r.briefingHtml || "");
   setUI('out-advice', 'innerHTML', r.adviceHtml || "");
 
-  const isOvernight = (r.duration.toLowerCase() === 'overnight');
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
 
   // Toggle visibility of tomorrow-specific components based on mission duration
   const coldCard = document.getElementById('card-cold');
@@ -1276,6 +1431,25 @@ function draw(r) {
   }
   
   const c = r.clothing;
+
+  // Tactical Hazard Injection: Cold Weather Safety Item Check
+  if (r.tempUsed < 5) {
+    const currentExtra = (c.extra || "").toLowerCase();
+    if (!currentExtra.includes('space blanket') && !currentExtra.includes('bivvy')) {
+      if (c.extra === "-" || !c.extra) c.extra = "Emergency Bivvy/Space Blanket (Safety 🚨)";
+      else c.extra += ", Emergency Bivvy/Space Blanket 🚨";
+    }
+  }
+
+  // Tactical Hazard Injection: Freezing Check
+  if (r.tempUsed < 0) {
+    const currentInsulation = ((c.static || "") + " " + (c.active || "")).toLowerCase();
+    if (!currentInsulation.includes('down')) {
+      if (c.extra === "-" || !c.extra) c.extra = "Insulated Down Jacket (Critical 🧊)";
+      else if (!c.extra.toLowerCase().includes('down')) c.extra += ", Insulated Down Jacket 🧊";
+    }
+  }
+
   setUI('out-cloth', 'innerHTML', 
     createGearRow("👕 Active", c.active) +
     createGearRow("🧥 Static", c.static) +
@@ -1283,7 +1457,7 @@ function draw(r) {
     createGearRow("👖 Bottom", c.bottoms) +
     createGearRow("🧤 Gloves", c.gloves) +
     createGearRow("🧢 Accessories", c.acc) +
-    (c.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${c.extra}</b></span>`) : ""));
+    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${c.extra}</b></span>`) : ""));
   
   const sleepCard = document.getElementById('out-sleep-card');
   if (!isOvernight) {
@@ -1301,7 +1475,7 @@ function draw(r) {
 
   setUI('out-dog', 'innerHTML', 
     createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static/Sleep", r.dog.sleep) +
-    (r.dog.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${r.dog.extra}</b></span>`) : ""));
+    (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", `<span style="color:#ff7675"><b>${r.dog.extra}</b></span>`) : ""));
 
   setUI('out-weight', 'innerText', r.weight + " kg");
 
