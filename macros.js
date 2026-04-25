@@ -1,4 +1,41 @@
 /**
+ * GLOBAL ERROR HANDLER
+ * Centralizes error parsing for consistent UI reporting across the application.
+ */
+const ErrorHandler = {
+  format(e) {
+    const stack = e.stack || "";
+    // Extracts filename and line number from GAS stack trace string
+    // Format example: "at getHazardAdvice (macros:1055:27)"
+    const match = stack.match(/at\s+(?:[^\s]+\s+)?\(?([^:\s]+):(\d+)/);
+    let fileName = e.fileName || (match ? match[1] : "macros");
+    const lineNumber = e.lineNumber || (match ? match[2] : "Unknown");
+    
+    if (fileName && !fileName.includes('.')) fileName += ".gs";
+
+    // Attempt to extract the failing function's source for the UI "Snippet" view
+    let snippet = "";
+    try {
+      const fnMatch = stack.match(/at\s+([^\s\(\:]+)/);
+      if (fnMatch && fnMatch[1]) {
+        const fnName = fnMatch[1].split('.').pop();
+        // Global functions are accessible via the global scope (this)
+        const fn = (typeof this[fnName] === 'function') ? this[fnName] : null;
+        if (fn) snippet = `// Source of: ${fnName}\n${fn.toString()}`;
+      }
+    } catch (err) { snippet = "// Code snippet lookup unavailable."; }
+
+    return { 
+      error: e.message || e.toString(),
+      stack: stack, 
+      fileName: fileName, 
+      lineNumber: lineNumber,
+      snippet: snippet
+    }; 
+  }
+};
+
+/**
  * @typedef {Object} WeatherSlot
  * @property {number} temp - Actual temperature in Celsius
  * @property {number} feel - Perceived temperature in Celsius
@@ -48,11 +85,10 @@ function verifyOpenWeatherKey() {
       return "Valid Key";
     } else {
       console.error("❌ API ERROR (" + code + "): " + (data.message || "Unknown error"));
-      return "Invalid Key: " + (data.message || code);
+      throw new Error(data.message || "Invalid Key");
     }
   } catch (e) {
-    console.error("❌ FETCH FAILED: " + e.toString());
-    return "Connection Error";
+    return ErrorHandler.format(e);
   }
 }
 
@@ -266,7 +302,19 @@ const SituationReportPresenter = {
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
 
-    const advice = getHazardAdvice({ ...check, weatherObj, isHighIntensity, dogComing, duration, isNight, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp });
+    // SOLID: Pass a structured mission context to the advice engine
+    const advice = getHazardAdvice({ 
+      check, 
+      weatherObj, 
+      isHighIntensity, 
+      dogComing, 
+      duration, 
+      isNight, 
+      missionScore: score.missionScore, 
+      startIdx, 
+      targetTemp, 
+      hasHeadlamp 
+    });
 
     return {
       briefing: { score, severityColor: maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"), sections },
@@ -331,6 +379,7 @@ const SituationReportPresenter = {
       }
 
       scanSlots.forEach(item => {
+        if (!item.slot) return; // Skip undefined slots to prevent logic crashes
         filteredSlots.push(item.slot);
         const sevObj = SituationReportView.getWeatherSeverity(item.slot, isHighIntensity);
         const sev = sevObj.severity;
@@ -436,9 +485,9 @@ function importPackWizardCSV(csvInput) {
     sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
     sheet.autoResizeColumns(1, outputHeaders[0].length);
 
-    return `Successfully imported ${rows.length} items into 'Master Gear'. Units normalized to KG.`;
+    return { status: `Successfully imported ${rows.length} items into 'Master Gear'. Units normalized to KG.` };
   } catch (e) {
-    return "Error: " + e.toString();
+    return ErrorHandler.format(e);
   }
 }
 
@@ -476,9 +525,9 @@ function importFullPackWizardLibrary(jsonInput) {
       sheet.autoResizeColumns(1, headers[0].length);
     }
 
-    return `Successfully loaded ${rows.length} items into 'Master Gear'.`;
+    return { status: `Successfully loaded ${rows.length} items into 'Master Gear'.` };
   } catch (e) {
-    return "Error: " + e.toString();
+    return ErrorHandler.format(e);
   }
 }
 
@@ -540,7 +589,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     SessionService.saveResult(result);
     return result;
-  } catch(e) { return { error: e.toString() }; }
+  } catch(e) {
+    return ErrorHandler.format(e);
+  }
 }
 
 /**
@@ -1577,3 +1628,86 @@ function _compileFinalGearList(result, nutrition, weather, duration) {
 
   return uniqueList;
 }
+
+/**
+ * GLOBAL ADVICE ORCHESTRATOR (SOLID: Open/Closed Principle)
+ * You can add new advice modules to 'AdviceModules' without changing this function.
+ */
+function getHazardAdvice(p) {
+  let advice = [];
+  const add = (text, type, title) => advice.push({ text, type, title });
+  
+  // Flatten hierarchy defensively: prioritize flattened params, fall back to check object
+  const ctx = { ...(p.check || {}), ...p, add };
+
+  Object.values(AdviceModules).forEach(module => {
+    try {
+      module.check(ctx);
+    } catch (e) {
+      console.error(`Advice Module Error: ${e.message}`);
+    }
+  });
+
+  return advice;
+}
+
+/**
+ * MODULAR ADVICE LOGIC (SOLID: Single Responsibility)
+ */
+const AdviceModules = {
+  ThermalAdvice: {
+    check(ctx) {
+      const t = ctx.temp || 0, f = ctx.feel || 0;
+      if (t <= 11 && t >= 7) {
+        ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING');
+      }
+      if (t >= 30 && (ctx.humidity || 0) >= 70) {
+        ctx.add("High humidity prevents sweat evaporation. Extreme heat stroke risk.", "warning", "🌡️ HEAT STROKE RISK");
+      }
+      if (f < 7) {
+        ctx.add(`RealFeel is ${f}°C. Your body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT');
+      }
+      if (t < 10) {
+        if (f < 4) ctx.add("Fleece-lined neck seal is critical.", "clothing", "🧣 THERMAL BUFF");
+        else ctx.add("Blocks the chill without overheating.", "clothing", "🧣 LIGHT BUFF");
+      }
+    }
+  },
+
+  DogAdvice: {
+    check(ctx) {
+      if (!ctx.dogComing) return;
+      const t = ctx.temp || 0;
+      if (t > 30) {
+        ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY");
+      }
+    }
+  },
+
+  SafetyAdvice: {
+    check(ctx) {
+      if (ctx.missionScore < 40 && ((ctx.feel || 0) < 10 || (ctx.rain || 0) > 30)) {
+        ctx.add("Critical risk of hypothermia. Prioritize staying dry.", "warning", "🌡️ HYPOTHERMIA RISK");
+      }
+      if (ctx.duration === 'quick' && ctx.isNight) {
+        ctx.add("Mission starting after dark. Navigation is difficult; verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
+      }
+      if ((ctx.wind || 0) > 40) {
+        ctx.add("Winds >40 km/h. High risk for trailers or loaded bikes.", "warning", "⚠️ GALE WARNING");
+      }
+    }
+  },
+
+  EnvironmentalAdvice: {
+    check(ctx) {
+      const uvi = ctx.uvi || 0;
+      if (uvi >= 3 && !ctx.isNight) {
+        const risk = uvi >= 11 ? "EXTREME" : (uvi >= 8 ? "VERY HIGH" : (uvi >= 6 ? "HIGH" : "MODERATE"));
+        ctx.add(`Actual UV Index is ${uvi} (${risk}). Apply SPF protection.`, "warning", "☀️ UV RADIATION ALERT");
+      }
+      if ((ctx.rain || 0) > 40) {
+        ctx.add(`${ctx.rain}% chance of rain. Flash storms possible.`, "weather", "🌧️ RAIN ALERT");
+      }
+    }
+  }
+};

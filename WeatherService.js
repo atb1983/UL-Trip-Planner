@@ -45,7 +45,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       uvi: match.uvi || 0, // UVI is not always present in forecast blocks
-      humidity: match.main.humidity,
+      humidity: match.main?.humidity ?? 0,
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || ""
     };
     // Decoupled: Severity and Icons are UI/Analysis concerns, handled during normalization or by the Interactor
@@ -132,19 +132,18 @@ class MockWeatherProvider extends BaseWeatherProvider {
     };
     const data = match || defaultSlot;
     
-    const feel = Math.round(data.main.feels_like);
-    const speed = Math.round((data.wind?.speed || 0) * 3.6);
-    const gust = data.wind?.gust ? Math.round(data.wind.gust * 3.6) : null;
-    
+    const feel = Math.round(data.main?.feels_like ?? data.main?.temp ?? 0);
+    const speed = Math.round((data.wind?.speed ?? 0));
+    const gust = Math.round((data.wind?.gust ?? 0));
     const slot = {
-      temp: Math.round(data.main.temp), // Store as number for logic
+      temp: Math.round(data.main?.temp ?? 0),
       feel: feel + "°C",
       wind: speed,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
       uvi: data.uvi || 0,
-      humidity: data.main.humidity,
-      condition: data.weather[0]?.main || "Stable"
+      humidity: data.main?.humidity ?? 0,
+      condition: data.weather?.[0]?.main || "Stable"
     };
     return slot;
   }
