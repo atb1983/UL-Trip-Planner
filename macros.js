@@ -130,15 +130,11 @@ const SituationReportView = {
   },
 
   renderDashboardHeader(weatherObj, weatherMode, cityInput) {
-    let modeLabel = "🛠️ Manual Mode";
-    if (weatherObj && !weatherObj.isManual) {
-      modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
-    }
     const updatedText = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
     const refreshIcon = (weatherObj && !weatherObj.isManual) ? 
       ` <span onclick="event.stopPropagation(); process(true)" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Refresh Forecast">🔄</span>` : "";
     
-    return `<div style="display: flex; justify-content: space-between; align-items: center;"><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updatedText}${refreshIcon}</small><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()">${modeLabel}</small></div>`;
+    return `<div><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updatedText}${refreshIcon}</small></div>`;
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
@@ -149,9 +145,12 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   },
 
-  renderPulse(current, nextChangeText, isNight) {
+  renderPulse(current, nextChangeText, isNight, modeLabel) {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
-    return `<b>📡 NOWCASTING</b><br>` +
+    return `<div style="display: flex; justify-content: space-between; align-items: center;">` +
+      `<b>📡 NOWCASTING</b>` +
+      `<small style="opacity: 0.6; cursor: pointer;" onclick="showDebugJson()">${modeLabel}</small>` +
+      `</div>` +
       `&nbsp;&nbsp;&nbsp;<b>${current.temp}º</b> • ${emoji} ${current.condition}<br>` +
       `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⏳ Next Change: ${nextChangeText}</small>`;
   },
@@ -299,7 +298,7 @@ const SituationReportPresenter = {
     const sections = [
       SituationReportView.renderDashboardHeader(weatherObj, weatherMode, cityInput),
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, startDayInfo, isHighIntensity ? "🏃" : "🥾"),
-      this._preparePulse(weatherObj, isNight),
+      this._preparePulse(weatherObj, isNight, weatherMode),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, terrainInfo),
       this._prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp),
       SituationReportView.renderGearLogistics(gearLogistics)
@@ -325,8 +324,18 @@ const SituationReportPresenter = {
     };
   },
 
-  _preparePulse(weatherObj, isNight) {
-    if (!weatherObj || weatherObj.isManual) return "";
+  _preparePulse(weatherObj, isNight, weatherMode) {
+    if (!weatherObj) return "";
+    
+    let modeLabel = "🛠️ Manual Entry";
+    if (!weatherObj.isManual) {
+      modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
+    }
+
+    if (weatherObj.isManual) {
+      return `<div style="display: flex; justify-content: space-between; align-items: center;"><b>📡 NOWCASTING</b><small style="opacity: 0.6;">${modeLabel}</small></div>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.5;">Dynamic updates disabled.</small>`;
+    }
+
     const current = weatherObj.current;
     let nextChangeText = "Conditions stable.";
     if (weatherObj.days?.[0]?.hourly) {
@@ -336,7 +345,7 @@ const SituationReportPresenter = {
         nextChangeText = `${SituationReportView.getWeatherEmoji(next.slot.condition)} ${next.slot.condition} in ${mins}m (@${next.time})`;
       }
     }
-    return SituationReportView.renderPulse(current, nextChangeText, isNight);
+    return SituationReportView.renderPulse(current, nextChangeText, isNight, modeLabel);
   },
 
   _prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp) {
