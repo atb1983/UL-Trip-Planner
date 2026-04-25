@@ -119,7 +119,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const feel = Math.round(match.main.feels_like);
     const speed = Math.round(match.wind.speed * 3.6);
     const gust = match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
-    return {
+    const slot = {
       temp: Math.round(match.main.temp),
       feel: feel + "°C",
       wind: speed,
@@ -130,6 +130,8 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: WeatherInteractor.getThermalIcon(feel)
     };
+    slot.severity = WeatherInteractor.getWeatherSeverity(slot);
+    return slot;
   }
 
   reverseGeocode(lat, lon) {
@@ -225,7 +227,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const speed = Math.round((data.wind?.speed || 0) * 3.6);
     const gust = data.wind?.gust ? Math.round(data.wind.gust * 3.6) : null;
     
-    return {
+    const slot = {
       temp: Math.round(data.main.temp), // Store as number for logic
       feel: feel + "°C",
       wind: speed,
@@ -236,6 +238,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
       condition: data.weather[0]?.main || "Stable",
       thermalIcon: WeatherInteractor.getThermalIcon(feel)
     };
+    slot.severity = WeatherInteractor.getWeatherSeverity(slot);
+    return slot;
   }
 
   reverseGeocode(lat, lon) { return "Mock City, MC"; }
@@ -267,7 +271,7 @@ const WeatherInteractor = {
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18") {
     const provider = this.getProvider(weatherMode);
-    const locKey = location || "Ciudad Real, ES";
+    const locKey = location || "Mock City, World";
     const cacheKey = CONFIG.WEATHER.CACHE_VERSION + locKey;
     const cache = CacheService.getScriptCache();
     
