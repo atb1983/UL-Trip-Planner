@@ -4,9 +4,89 @@
  */
 class BaseWeatherProvider {
   fetch(location) { throw new Error("Method 'fetch()' must be implemented."); }
-  normalize(data) { throw new Error("Method 'normalize()' must be implemented."); }
   formatSlot(match, isRealTime) { throw new Error("Method 'formatSlot()' must be implemented."); }
   reverseGeocode(lat, lon) { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
+
+  /**
+   * Shared normalization logic for all weather providers.
+   */
+  normalize(data) {
+    const { current, forecast } = data;
+    const list = forecast.list || [];
+    const tzOffset = forecast.city?.timezone || 0;
+    const nowSecs = Math.floor(Date.now() / 1000);
+
+    const dateList = [0, 1, 2, 3, 4].map(offset => this._getLocalDate(current.dt + offset * 86400, tzOffset));
+
+    const days = dateList.map((dateStr, idx) => {
+      const blocks = list.filter(item => this._getLocalDate(item.dt, tzOffset) === dateStr);
+      if (blocks.length === 0 && idx > 0) return null;
+
+      let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
+      let maxFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
+      let minFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
+
+      blocks.forEach(b => {
+        if (b.main.feels_like > maxFeel) { maxFeel = b.main.feels_like; peakBlock = b; } 
+        if (b.main.feels_like < minFeel) { minFeel = b.main.feels_like; coldBlock = b; }
+        if (idx > 0) {
+          const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
+          const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
+          if (Math.abs(bHour - 12) < Math.abs(mHour - 12)) middayBlock = b;
+        }
+      });
+
+      const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
+      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
+      
+      const hourly = hourlySource.slice(0, 4).map(b => ({
+        slot: this.formatSlot(b),
+        time: this._getTime(b.dt, tzOffset),
+        dt: b.dt,
+        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
+      }));
+
+      return {
+        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
+        peak: this.formatSlot(peakBlock || current),
+        peakTime: peakBlock ? this._getTime(peakBlock.dt, tzOffset) : "Now",
+        cold: this.formatSlot(coldBlock || current),
+        coldTime: coldBlock ? this._getTime(coldBlock.dt, tzOffset) : "Now",
+        start: this.formatSlot(startSlot || current),
+        startTime: startSlot ? this._getTime(startSlot.dt, tzOffset) : "Now",
+        hourly: hourly
+      };
+    }).filter(d => d !== null);
+    
+    const sunset = current.sys?.sunset || forecast.city?.sunset || 0;
+    const sunrise = current.sys?.sunrise || forecast.city?.sunrise || 0;
+    const daylightSecs = sunset - sunrise;
+
+    return {
+      location: current.name,
+      cityId: current.id,
+      sunset: this._getTime(sunset, tzOffset),
+      sunrise: this._getTime(sunrise, tzOffset),
+      sunriseRaw: sunrise,
+      sunsetRaw: sunset,
+      dt: current.dt,
+      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
+      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      lastUpdatedRaw: Date.now(),
+      days: days,
+      current: this.formatSlot(current, true)
+    };
+  }
+
+  _getLocalDate(dt, tzOffset) {
+    const d = new Date((dt + tzOffset) * 1000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+
+  _getTime(dt, tzOffset) {
+    const d = new Date((dt + tzOffset) * 1000);
+    return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
+  }
 }
 
 /**
@@ -28,93 +108,12 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const current = JSON.parse(currentRes.getContentText());
     if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message}`);
 
-    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`);
+    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&cnt=40&appid=${this.apiKey}&units=metric`);
     const forecast = JSON.parse(forecastRes.getContentText());
     if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
 
     return { current, forecast };
   }
-
-  normalize(data) {
-    const { current, forecast } = data;
-    const list = forecast.list || [];
-    const tzOffset = forecast.city.timezone || 0;
-
-    const getLocalDate = (dt) => { // Helper function for date formatting
-      const d = new Date((dt + tzOffset) * 1000);
-      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-    };
-    const getTime = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
-    };
-
-    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
-
-    const days = dateList.map((dateStr, idx) => {
-      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr); // Filter forecast blocks for this specific day
-      if (blocks.length === 0 && idx > 0) return null;
-
-      let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
-      let maxFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
-      let minFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
-
-      blocks.forEach(b => {
-        if (b.main.feels_like > maxFeel) { maxFeel = b.main.feels_like; peakBlock = b; } 
-        if (b.main.feels_like < minFeel) { minFeel = b.main.feels_like; coldBlock = b; }
-        if (idx > 0) {
-          const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
-          const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
-          if (Math.abs(bHour - 12) < Math.abs(mHour - 12)) middayBlock = b;
-        }
-      });
-
-      const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
-      
-      // Extract next forecast slots for "Quick Out" hourly pivot
-      // Filter against actual real-time to ensure we only show future blocks
-      const nowSecs = Math.floor(Date.now() / 1000);
-      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
-      
-      const hourly = hourlySource.slice(0, 4).map(b => ({
-        slot: this.formatSlot(b),
-        time: getTime(b.dt),
-        dt: b.dt,
-        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
-      }));
-
-      return {
-        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
-        peak: this.formatSlot(peakBlock || current),
-        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
-        cold: this.formatSlot(coldBlock || current),
-        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
-        start: this.formatSlot(startSlot || current),
-        startTime: startSlot ? getTime(startSlot.dt) : "Now",
-        hourly: hourly
-      };
-    }).filter(d => d !== null);
-    
-    const sunset = (current.sys?.sunset) || (forecast.city?.sunset);
-    const sunrise = (current.sys?.sunrise) || (forecast.city?.sunrise);
-    const daylightSecs = sunset - sunrise;
-
-    return {
-      location: current.name,
-      cityId: current.id,
-      sunset: getTime(sunset), // Formatted sunset time
-      sunrise: getTime(sunrise), // Formatted sunrise time
-      sunriseRaw: sunrise,
-      sunsetRaw: sunset,
-      dt: current.dt,
-      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      lastUpdatedRaw: Date.now(),
-      days: days,
-      current: this.formatSlot(current, true)
-    };
-  }
-
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
     const feel = Math.round(match.main.feels_like);
@@ -155,8 +154,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const todayStart = Math.floor(today.getTime() / 1000);
 
     const list = [];
-    // Generate 72 hours of hourly data to simulate a true hourly forecast API
-    for (let i = 1; i <= 72; i++) {
+    // Generate 120 hours (5 days) of hourly data to simulate a true hourly forecast API
+    for (let i = 1; i <= 120; i++) {
       const dt = now + (i * 3600);
       const hour = new Date(dt * 1000).getHours();
       
@@ -187,6 +186,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
       current: { 
         main: { temp: 20, feels_like: 19, humidity: 60 }, 
         coord: { lat: 40.41, lon: -3.70 }, 
+        id: 9999,
         name: "Mock City", 
         sys: { sunrise: todayStart + (6 * 3600), sunset: todayStart + (20 * 3600) }, // Mock sunrise 6am, sunset 8pm
         weather: [{ main: "Clouds" }], 
@@ -202,70 +202,11 @@ class MockWeatherProvider extends BaseWeatherProvider {
   }
 
   normalize(data) {
-    const { current, forecast } = data;
-    const list = forecast.list || [];
-    const tzOffset = forecast.city?.timezone || 0;
-
-    const getLocalDate = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-    };
-    const getTime = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
-    };
-
-    const dateList = [0, 1, 2, 3].map(offset => getLocalDate(current.dt + offset * 86400));
-
-    const days = dateList.map((dateStr, idx) => {
-      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
-      
-      const peak = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp > curr.main.temp) ? prev : curr) : current;
-      const cold = blocks.length > 0 ? blocks.reduce((prev, curr) => (prev.main.temp < curr.main.temp) ? prev : curr) : current;
-      const start = blocks.length > 0 ? blocks[0] : current;
-
-      // Standardize filtering against current time for mock data as well
-      const nowSecs = Math.floor(Date.now() / 1000);
-      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
-      
-      const hourly = hourlySource.slice(0, 4).map(b => ({
-        slot: this.formatSlot(b),
-        time: getTime(b.dt),
-        dt: b.dt,
-        delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
-      }));
-
-      return {
-        dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
-        peak: this.formatSlot(peak),
-        peakTime: blocks.length > 0 ? getTime(peak.dt) : "Now",
-        cold: this.formatSlot(cold),
-        coldTime: blocks.length > 0 ? getTime(cold.dt) : "Now",
-        start: this.formatSlot(start),
-        startTime: blocks.length > 0 ? getTime(start.dt) : "Now",
-        hourly: hourly
-      };
-    });
-
-    const sunset = current.sys?.sunset || 0;
-    const sunrise = current.sys?.sunrise || 0;
-    const daylightSecs = sunset - sunrise;
-    
+    const baseResult = super.normalize(data);
     return {
-      location: current.name || "Mock City",
-      cityId: 9999, 
-      sunset: getTime(sunset),
-      sunrise: getTime(sunrise),
-      sunriseRaw: sunrise,
-      sunsetRaw: sunset,
-      dt: current.dt,
-      daylight: `${Math.floor(daylightSecs / 3600)}h ${Math.floor((daylightSecs % 3600) / 60)}m`,
-      lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      lastUpdatedRaw: Date.now(),
-      days: days,
-      current: this.formatSlot(current, true),
-      recentRain: true, // Always true for mock data to simulate muddy conditions
-      autoDetectedRain: true // Indicate it's auto-detected by the mock
+      ...baseResult,
+      recentRain: true,
+      autoDetectedRain: true
     };
   }
 
