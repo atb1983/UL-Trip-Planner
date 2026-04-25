@@ -61,13 +61,288 @@ function getLocationLabel(cityInput) {
   return "Manual Location";
 }
 
-/**
- * Helper to wrap advice in a UI-friendly card with an optional header.
+/** 
+ * VIEW: Responsibility is purely HTML generation.
  */
-function wrapAdv(text, type = 'info', title = '') {
-  const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
-  return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
-}
+const SituationReportView = {
+  renderCard(text, type = 'info', title = '') {
+    const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
+    return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
+  },
+
+  renderBriefing(data) {
+    const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
+    const title = `<div class="briefing-header">
+      <span>📋 SITUATION REPORT</span>
+      <span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color}; margin-left: auto;">
+        ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
+        <div class="score-tooltip">${data.score.explanation}</div>
+      </span>
+    </div>`;
+
+    return this.renderCard(data.sections.join(hr), `briefing briefing-${data.severityColor}`, title);
+  },
+
+  getThermalIcon(feel) {
+    if (isNaN(feel)) return "";
+    let icon = "", tip = "", sevClass = "";
+    if (feel < 0) { icon = "🧊"; tip = `Freezing (${feel}°C)`; sevClass = "tooltip-red"; }
+    else if (feel < 10) { icon = "❄️"; tip = `Cold (${feel}°C)`; sevClass = "tooltip-yellow"; }
+    else if (feel >= 35) { icon = "🥵"; tip = `Extreme Heat (${feel}°C)`; sevClass = "tooltip-red"; }
+    else if (feel >= 30) { icon = "🔥"; tip = `High Heat (${feel}°C)`; sevClass = "tooltip-yellow"; }
+    return icon ? `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)">${icon}<div class="custom-tooltip ${sevClass}">${tip}</div></span>` : "";
+  },
+
+  renderDashboardHeader(weatherObj, weatherMode, cityInput) {
+    let modeLabel = "🛠️ Manual Mode";
+    if (weatherObj && !weatherObj.isManual) {
+      modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
+    }
+    const updated = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated} • ` : "";
+    return `<div><small style="opacity: 0.7;">${updated}${modeLabel}</small></div>`;
+  },
+
+  renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
+    const capitalizedDur = durationLabel.charAt(0).toUpperCase() + durationLabel.slice(1);
+    return `<b>📋 MISSION PLAN</b><br>` +
+      `&nbsp;&nbsp;&nbsp;${startDayInfo.icon} <b>Start:</b> ${startDayInfo.name}<br>` +
+      `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
+      `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+  },
+
+  renderPulse(current, nextChangeText, isNight) {
+    const emoji = this.getWeatherEmoji(current.condition, isNight);
+    return `<b>📡 NOWCASTING</b><br>` +
+      `&nbsp;&nbsp;&nbsp;<b>${current.temp}º</b> • ${emoji} ${current.condition}<br>` +
+      `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⏳ Next Change: ${nextChangeText}</small>`;
+  },
+
+  getWeatherEmoji(c, isNight = false) {
+    if (!c) return isNight ? '🌙' : '🌡️';
+    const cond = c.toLowerCase();
+    if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
+    if (cond.includes('cloud')) return '☁️';
+    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+    if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+    return isNight ? '🌙' : '🌡️';
+  },
+
+  getUVNarrative(uvi) {
+    const val = parseInt(uvi) || 0;
+    const risk = val >= 11 ? "extreme" : (val >= 8 ? "very high" : (val >= 6 ? "high" : (val >= 3 ? "moderate" : "low")));
+    const icon = val >= 6 ? "⚠️ ☀️" : "☀️";
+    const color = val >= 8 ? "#ff4d4d" : (val >= 6 ? "#e67e22" : (val >= 3 ? "#f1c40f" : "#4ade80"));
+    const spf = val >= 11 ? "50+" : (val >= 8 ? "50" : (val >= 6 ? "30-50" : "30"));
+    const line = val >= 3 ? `, with <b>${risk} UV exposure</b> ${icon}` : "";
+    return { val, risk, icon, color, spf, line };
+  },
+
+  renderTimeline(hazardsByDate, dateLabels, terrainInfo) {
+    let timeline = "<b>⚠️ HAZARD TIMELINE (Trip Windows)</b>";
+
+    dateLabels.forEach((date, i) => {
+      const hazards = hazardsByDate[date] || [];
+      const rangeTxt = terrainInfo.ranges[date] || "";
+      
+      timeline += (i === 0 ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; opacity:0.7; font-weight:bold;">${date.toUpperCase()}</span>${rangeTxt}`;
+      
+      hazards.forEach(ev => {
+        const isTechnical = ev.label.includes("Peak") || (ev.label.includes("Window") && ev.label !== "Night Window");
+        const labelSuffix = isTechnical ? "" : ` — <i style="opacity:0.8;">${ev.label}</i>`;
+        timeline += `<br>&nbsp;&nbsp;&nbsp;<b style="color: ${ev.sev.color}">${ev.time}</b>: ${ev.sev.reason}${labelSuffix}`;
+      });
+      
+      if (i === 0 && terrainInfo.hasHazard) {
+        timeline += `<br>&nbsp;&nbsp;&nbsp;Terrain: <span style="color: ${terrainInfo.color}">${terrainInfo.icon} <b>${terrainInfo.label}</b> (${terrainInfo.reason})</span>`;
+      }
+
+      if (hazards.length === 0 && !(i === 0 && terrainInfo.hasHazard)) {
+        timeline += `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
+      }
+    });
+    return timeline;
+  },
+
+  getWeatherSeverity(slot, isHighIntensity) {
+    if (!slot) return { severity: 0, reason: "", color: "" };
+    const t = parseInt(slot.temp);
+    const f = parseInt(slot.feel);
+    const w = parseInt(slot.wind);
+    const g = slot.gust ? parseInt(slot.gust) : 0;
+    const r = parseInt(slot.rain);
+
+    if (w >= 30 || g >= 40 || r >= 40 || t >= 35 || t < 0 || f < -2) {
+      let reason = (r >= 40 ? `(⛈️ Heavy Rain (${r}%))` : (g >= 40 ? `🚩 Gusts (${g} km/h)` : (w >= 30 ? `🚩 Wind (${w} km/h)` : (t >= 35 ? `🥵 Heat (${t}º)` : (t < 0 ? `🧊 Freezing (${t}º)` : `🥶 Wind Chill (${f}º)`)))));
+      return { severity: 2, reason, color: '#ff7675' };
+    }
+    if (w >= 15 || r >= 20 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
+      let reason = (r >= 20 ? `(🌧️ Rain (${r}%))` : (w >= 15 ? `💨 Breezy (${w} km/h)` : (f < 7 ? `🥶 Wind Chill (${f}º)` : (t < 10 ? `❄️ Cold (${t}º)` : `🔥 Heat (${t}º)`))));
+      return { severity: 1, reason, color: '#f1c40f' };
+    }
+    return { severity: 0, reason: "", color: "" };
+  },
+
+  renderVisibility(data) {
+    const { icon, title, color, detail } = data;
+    let html = `👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${color}">${icon} ${title}</b>`;
+    html += `<br>&nbsp;&nbsp;&nbsp;┗ <span style="color: ${color}; opacity: 0.9; font-style: italic;">${detail}</span>`;
+    return html;
+  },
+
+  renderGearLogistics(data) {
+    const { clothing, advice, gearRange, minTemp, sleepTxt } = data;
+    return `<b>🛡️ GEAR & TACTICS</b><br>` +
+      `&nbsp;&nbsp;&nbsp;🧥 <b>Clothing:</b> ${clothing}<br>` +
+      `&nbsp;&nbsp;&nbsp;⚡ <b>Advice:</b> ${advice}<br>` +
+      `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${minTemp}º</b> min. chill)</i>${sleepTxt}<br>` +
+      `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
+  }
+};
+
+/**
+ * PRESENTER: Responsibility is coordinating data logic.
+ */
+const SituationReportPresenter = {
+  prepare(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, clothingObj) {
+    const startIdx = parseInt(startDate) || 0;
+    const check = _getWeatherCheckSlot(weatherObj, duration, startIdx);
+    const act = activity.toLowerCase();
+    const isHighIntensity = act.includes("running") || act.includes("cycling");
+
+    // 1. Data Processing
+    const { hazardSlot, hazardEvents, maxWeatherSeverity, filteredSlots } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
+    
+    const isLowVisibility = (check.condition || "").toLowerCase().includes("fog");
+    const currentTime = (weatherObj && weatherObj.dt) || (Date.now() / 1000);
+    const sunsetTime = (weatherObj && weatherObj.sunsetRaw) || 0;
+    const isNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (currentTime > sunsetTime || currentTime < (weatherObj.sunriseRaw || 0));
+
+    const score = calculateMissionScore({
+       isHighIntensity, weatherObj, duration, startDate, check, isNight, hasHeadlamp, isLowVisibility, filteredSlots 
+    });
+    
+    const startDayInfo = getMissionDayLabel(startIdx);
+
+    // 2. Prep Timeline Data
+    const dateLabels = [weatherObj.days[startIdx].dateLabel];
+    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) dateLabels.push(weatherObj.days[startIdx + 1].dateLabel);
+    
+    const hazardsByDate = {};
+    hazardEvents.forEach(ev => {
+      if (!hazardsByDate[ev.dateLabel]) hazardsByDate[ev.dateLabel] = [];
+      hazardsByDate[ev.dateLabel].push(ev);
+    });
+
+    const terrainInfo = {
+      hasHazard: weatherObj?.recentRain || (parseInt(hazardSlot.rain) > 40),
+      label: act.includes("cycl") ? "Slippery Tarmac" : "Muddy Trails",
+      icon: weatherObj?.recentRain ? "🪵" : "🌧️",
+      reason: weatherObj?.recentRain ? "Recent rain detected" : "High probability rain",
+      color: weatherObj?.recentRain ? "#ff7675" : "#f1c40f",
+      ranges: dateLabels.reduce((acc, label) => {
+        const day = weatherObj.days.find(d => d.dateLabel === label);
+        acc[label] = day ? ` — <span style="font-weight:normal; opacity:0.8;">📈 ${day.peak.temp}º / 📉 ${day.cold.temp}º</span>` : "";
+        return acc;
+      }, {})
+    };
+
+    // 3. Prep Gear Tactics Data
+    const rainProb = Math.max(parseInt(hazardSlot.rain || 0), parseInt(check.rain || 0));
+    const gearLogistics = {
+      clothing: rainProb > 40 ? "<b>Full Waterproof Shell</b> required." : (targetTemp > 30 ? "<b>Sun Hoodie + Light Breathable</b> layers." : "Standard layers."),
+      advice: rainProb > 70 ? "High intensity rain cells. Ensure dry storage." : (rainProb > 40 ? "Consistent rain likely. Monitor for heavy bursts." : "No immediate tactical adjustments needed."),
+      gearRange,
+      minTemp: targetTemp,
+      sleepTxt: duration === 'overnight' ? ` with <b>${sleepMode}</b> sleep loadout` : ""
+    };
+
+    // 4. Assemble View sections
+    const sections = [
+      SituationReportView.renderDashboardHeader(weatherObj, weatherMode, cityInput),
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, startDayInfo, isHighIntensity ? "🏃" : "🥾"),
+      this._preparePulse(weatherObj, isNight),
+      SituationReportView.renderTimeline(hazardsByDate, dateLabels, terrainInfo),
+      this._prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp),
+      SituationReportView.renderGearLogistics(gearLogistics)
+    ].filter(s => !!s);
+
+    const advice = getHazardAdvice({ ...check, weatherObj, isHighIntensity, dogComing, duration, isNight, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp });
+
+    return {
+      briefing: { score, severityColor: maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"), sections },
+      advice: advice
+    };
+  },
+
+  _preparePulse(weatherObj, isNight) {
+    if (!weatherObj || weatherObj.isManual) return "";
+    const current = weatherObj.current;
+    let nextChangeText = "Conditions stable.";
+    if (weatherObj.days?.[0]?.hourly) {
+      const next = weatherObj.days[0].hourly.find(h => parseInt(h.slot.rain || 0) >= 40 || h.slot.condition !== current.condition);
+      if (next) {
+        const mins = Math.round((next.dt - (Date.now()/1000)) / 60);
+        nextChangeText = `${SituationReportView.getWeatherEmoji(next.slot.condition)} ${next.slot.condition} in ${mins}m (@${next.time})`;
+      }
+    }
+    return SituationReportView.renderPulse(current, nextChangeText, isNight);
+  },
+
+  _prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp) {
+    if (!weatherObj || weatherObj.isManual) return "";
+    const currentTime = (weatherObj.dt) || (Date.now() / 1000);
+    const sunsetTime = (weatherObj.sunsetRaw) || 0;
+    const minsToSunset = Math.round((sunsetTime - currentTime) / 60);
+    const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < 90;
+
+    if (!isNight && !isNearSunset && !isLowVisibility) return "";
+
+    const data = {
+      icon: isLowVisibility ? "🌫️" : (isNight ? "🌙" : "🌇"),
+      title: isLowVisibility ? "VISIBILITY HAZARD" : (isNight ? "NIGHT MISSION" : "SUNSET ALERT"),
+      color: isNight ? "#9b59b6" : (isNearSunset ? "#f39c12" : "#a29bfe"),
+      detail: isNight ? "Ambient light is zero. High-lumen output required." : 
+              (isNearSunset ? `Sunset in ${minsToSunset}m. Light dropping rapidly.` : "Fog reduces contrast. Keep crew in sight.")
+    };
+    return SituationReportView.renderVisibility(data);
+  },
+
+  _scanHazards(weatherObj, check, duration, startIdx, isHighIntensity) {
+    let hazardSlot = check;
+    let hazardEvents = [];
+    let maxWeatherSeverity = SituationReportView.getWeatherSeverity(check, isHighIntensity).severity;
+    let filteredSlots = [check];
+    
+    if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
+      const scanSlots = [];
+      const d1 = weatherObj.days[startIdx];
+      
+      if (duration !== 'quick') scanSlots.push({ slot: d1.peak, label: "Day 1 Peak", time: d1.peakTime, dateLabel: d1.dateLabel });
+      
+      if (d1.hourly) {
+        const hourlyLimit = (duration === 'quick') ? 3 : 99;
+        d1.hourly.filter(h => h.delta <= hourlyLimit).forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time, dt: h.dt, dateLabel: d1.dateLabel }));
+      }
+
+      if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+        const d2 = weatherObj.days[startIdx + 1];
+        scanSlots.push({ slot: d2.cold, label: "Night Window", time: d2.coldTime, dateLabel: d2.dateLabel });
+        scanSlots.push({ slot: d2.peak, label: "Day 2 Peak", time: d2.peakTime, dateLabel: d2.dateLabel });
+      }
+
+      scanSlots.forEach(item => {
+        filteredSlots.push(item.slot);
+        const sevObj = SituationReportView.getWeatherSeverity(item.slot, isHighIntensity);
+        const sev = sevObj.severity;
+        if (sev > 0 && !hazardEvents.some(e => e.time === item.time)) {
+          hazardEvents.push({ time: item.time, label: item.label, sev: sevObj, slot: item.slot, dateLabel: item.dateLabel });
+        }
+        if (sev > maxWeatherSeverity) maxWeatherSeverity = sev;
+      });
+    }
+    return { hazardSlot, hazardEvents, maxWeatherSeverity, filteredSlots };
+  }
+};
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
@@ -207,278 +482,135 @@ function importFullPackWizardLibrary(jsonInput) {
   }
 }
 
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", weatherProvider = "owm") {
-  try {
-    console.log(`🚀 Starting gear calculation for ${activity} at ${cityInput || 'Manual'}`);
-    
-    // NEXT button validation: Verify required inputs based on mode
-    if (weatherMode === 'live' && (!cityInput || cityInput.trim() === "")) {
-      throw new Error("Please enter a location for Live Forecast.");
-    }
-    if (weatherMode === 'manual' && (!manualTemp || manualTemp === "")) {
-      throw new Error("Please select a temperature range for Manual Mode.");
-    }
+/**
+ * REPOSITORY: Handles all Spreadsheet data access.
+ * Decouples business logic from the Google SpreadsheetApp global service.
+ */
+class GearRepository {
+  constructor(spreadsheet = SpreadsheetApp.getActiveSpreadsheet()) {
+    this.ss = spreadsheet;
+  }
 
-    // Save parameters for persistence across refreshes
-    const missionParams = {
-      activity, manualTemp, cityInput, 
-      sleepMode: sleepMode || "none",
-      duration, dogComing, userWeight, dogWeight, startDate, weatherMode, weatherProvider
-    };
+  getClothingValues() {
+    return this._getValues(CONFIG.SHEETS.CLOTHING);
+  }
 
+  getSleepValues() {
+    return this._getValues(CONFIG.SHEETS.SLEEP);
+  }
+
+  _getValues(sheetName) {
+    const sheet = this.ss.getSheetByName(sheetName);
+    if (!sheet) throw new Error(`Sheet "${sheetName}" not found. Please check CONFIG.`);
+    return sheet.getDataRange().getValues();
+  }
+}
+
+/**
+ * SERVICE: Handles mission state persistence.
+ */
+const SessionService = {
+  saveParams(params) {
     try {
-      PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(missionParams));
-    } catch (err) {
-      console.error("Failed to save mission state:", err);
-    }
-
-    // Helper to safely get sheets
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    const getSheet = (name) => {
-      const sheet = ss.getSheetByName(name);
-      if (!sheet) throw new Error(`Sheet "${name}" not found. Please check CONFIG.`);
-      return sheet;
-    };
-
-    const startIdx = parseInt(startDate) || 0;
-
-    // Ensure manualTemp has a safe default if the UI dropdown value is missing
-    var weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
-
-    var tempUsedText = "";
-    // CRITICAL: Initialize gearRange with manual selection if in manual mode to prevent resets
-    var gearRange = (weatherMode === 'manual' && manualTemp) ? manualTemp : ">18º";
-    
-    var targetTemp = 0;
-    var context = "Manual";
-
-    const actLower = activity.toLowerCase();
-    const isHighIntensity = actLower.includes("running") || actLower.includes("cycling");
-    const intensityTxt = isHighIntensity ? "High Intensity" : "Standard Intensity";
-
-    // Determine representative temp purely from the mission window
-    if (weather && weather.missionSlots && weather.missionSlots.length > 0) {
-      const feelTemps = weather.missionSlots.map(s => parseInt(s.feel));
-      targetTemp = Math.min(...feelTemps); 
-      context = weather.isManual ? "Manual" : (startIdx === 0 ? "Today's Min" : "Mission Min");
-
-      // 2. Map the temperature to Gear Tier (Only for Live Mode)
-      // In Manual Mode, we trust the manualTemp string passed from the UI selection.
-      if (weatherMode !== 'manual') {
-        const tempVal = parseFloat(targetTemp);
-        let match = CONFIG.THRESHOLDS.find(t => tempVal <= t.max);
-        gearRange = match ? match.label : ">18º";
-      }
-
-      // 3. UI Label: Use Actual Temperature for reporting clarity
-      // Example: "Standard Intensity | 26°C (Current temp)"
-      tempUsedText = `${intensityTxt} | ${targetTemp}°C (${context})`;
-    }
-
-    var result = {
-      activity: activity,
-      tempUsed: targetTemp || 0,
-      tempUsedText: tempUsedText,
-      context: context || "Manual",
-      recentRain: weather ? weather.recentRain : false,
-      autoDetectedRain: weather ? weather.autoDetectedRain : false,
-      weather: weather,
-      statusHtml: "", // Will be filled below
-      adviceHtml: "", // Will be filled below
-      clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-" },
-      dog: { active: "-", sleep: "-" },
-      sleep: { pad: "-", bag: "-", base: "-", tent: "-" }, 
-      totalList: [],
-      sleepMode: sleepMode,
-      duration: duration,
-      dogComing: dogComing,
-      userWeight: userWeight,
-      dogWeight: dogWeight,
-      weatherMode: weatherMode, // Store the weather mode in the result
-      startDate: startDate,
-      locationLabel: weather ? "" : getLocationLabel(cityInput),
-      timestamp: Date.now(),
-      weight: "0.00",
-      weightType: "actual"
-    };
-
-    var totalWeight = 0;
-
-    var searchAct = activity.toLowerCase().trim();
-    var searchTmp = gearRange.replace(/\s+/g, '').toLowerCase(); // Remove all spaces
-
-    // 2. FETCH CLOTHING
-    var clothData = getSheet(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
-    if (clothData.length === 0) throw new Error(`The '${CONFIG.SHEETS.CLOTHING}' sheet is empty.`);
-
-    // Map headers to indices to be resilient against column order changes
-    const clothHeaders = clothData[0].map(h => h.toString().toLowerCase().trim());
-    const findIdx = (keys) => clothHeaders.findIndex(h => keys.some(k => h.includes(k)));
-
-    const cIdx = {
-      act: findIdx(["activity"]),
-      temp: findIdx(["temp", "min expected"]),
-      active: findIdx(["active"]),
-      static: findIdx(["static", "carry"]),
-      shell: findIdx(["shell"]),
-      bottom: findIdx(["bottom"]),
-      shoes: findIdx(["shoes"]),
-      gloves: findIdx(["gloves"]),
-      acc: findIdx(["accessories"]),
-      dog: findIdx(["dog"]),
-      weight: findIdx(["weight"])
-    };
-
-    // Validation check: Ensure all required columns exist
-    // Exclude 'weight' from the strict validation check if it's not yet in the spreadsheet.
-    const missingCols = Object.keys(cIdx).filter(key => key !== 'weight' && cIdx[key] === -1);
-    if (missingCols.length > 0) {
-      throw new Error(`The '${CONFIG.SHEETS.CLOTHING}' sheet is missing required columns: ${missingCols.join(", ")}`);
-    }
-
-    const clothingRow = clothData.slice(1).find(row => 
-      (row[cIdx.act] || "").toString().toLowerCase().includes(searchAct) && 
-      (row[cIdx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
-    );
-
-    if (clothingRow) {
-      result.clothing = {
-        active: clothingRow[cIdx.active] || "-", static: clothingRow[cIdx.static] || "-",
-        shell: clothingRow[cIdx.shell] || "-", bottom: clothingRow[cIdx.bottom] || "-",
-        shoes: clothingRow[cIdx.shoes] || "-", gloves: clothingRow[cIdx.gloves] || "-",
-        accessories: clothingRow[cIdx.acc] || "-"
-      };
-      result.dog.active = clothingRow[cIdx.dog] || "-";
-      if (!isNaN(parseFloat(clothingRow[cIdx.weight]))) totalWeight += parseFloat(clothingRow[cIdx.weight]);
-    }
-
-    // 3. FETCH SLEEP SYSTEM (Sheet: Sleep System)
-    if (sleepMode !== "none") {
-      var sleepData = getSheet(CONFIG.SHEETS.SLEEP).getDataRange().getValues();
-      var tableStart = 1;
-      
-      if (sleepMode === "ultralight") {
-        // Find second table start
-        const headerIndices = sleepData.reduce((acc, row, idx) => 
-          row[0].toString().includes("Min Temp") ? [...acc, idx] : acc, []);
-        if (headerIndices.length >= 2) tableStart = headerIndices[1] + 1;
-      }
-
-      const sleepRow = sleepData.slice(tableStart).find(row => 
-        (row[0] || "").toString().toLowerCase().trim() === searchTmp
-      );
-
-      if (sleepRow) {
-        result.sleep = {
-          pad: sleepRow[1] || "-", tent: sleepRow[2] || "-",
-          bag: sleepRow[3] || "-", acc: sleepRow[6] || "-",
-          base: (sleepRow[4] || "-") + " + " + (sleepRow[5] || "-")
-        };
-        result.dog.sleep = sleepRow[7] || "-";
-        if (!isNaN(parseFloat(sleepRow[8]))) totalWeight += parseFloat(sleepRow[8]);
-      }
-    }
-
-    // --- DYNAMIC EXTRA GEAR SCAN ---
-    let extraC = [];
-    let extraD = [];
-    
-    const baseGearString = [
-      ...Object.values(result.clothing),
-      ...Object.values(result.sleep),
-      result.dog.active,
-      result.dog.sleep
-    ].join(" ").toLowerCase();
-
-    // Extract numeric values for hazard checking, respecting mission duration
-    let peakRain = 0;
-    let peakWind = 0;
-    if (weather && weather.missionSlots) {
-      weather.missionSlots.forEach(s => {
-        if (!s) return;
-        peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
-        peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
-      });
-    }
-
-    if (peakRain > 40) { extraC.push("Waterproof shell"); extraD.push("Rain cape"); }
-    if (peakWind >= 15) {
-      if (!baseGearString.includes("windbreaker") && !baseGearString.includes("windstopper")) extraC.push("Windbreaker");
-      if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
-    }
-    
-    const peakFeel = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.feel))) : targetTemp;
-    if (peakFeel > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
-    
-    // Highlight extras to make them stand out as weather-driven additions
-    const highlightExtras = (list) => list.length > 0 ? `<b style="color: #e67e22;">${list.join(" + ")}</b>` : "-";
-    result.clothing.extra = highlightExtras(extraC);
-    result.dog.extra = highlightExtras(extraD);
-
-    const hasHeadlamp = baseGearString.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); 
-    const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
-
-    // Now call getAdvice with headlamp status
-    var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, result.clothing);
-    result.statusHtml = adviceObj.status;
-    result.briefingHtml = adviceObj.briefing;
-    result.adviceHtml = adviceObj.advice;
-
-    // 3. LIST & WEIGHT CALCULATION
-    var items = [
-      result.clothing.active, result.clothing.static, result.clothing.shell, 
-      result.clothing.bottom, result.clothing.shoes, result.clothing.gloves, result.clothing.accessories, 
-      result.sleep.pad, result.sleep.bag, result.sleep.base, result.sleep.tent,
-      result.dog.active, result.dog.sleep
-    ];
-    
-    // Base gear for every mission
-    // Initialize with a shallow copy of base gear to keep the global config immutable
-    var uniqueList = [...CONFIG.BASE_GEAR];
-
-    // --- HYDRATION & NUTRITION CHECKLIST ---
-    const nutrition = _calculateRequirements({
-      searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing
-    });
-    
-    uniqueList.push(...nutrition.checklist);
-
-    // Dynamic Sun Protection: Triggers when UV Index is High (>= 6)
-    const currentUvi = (weather && weather.current) ? (weather.current.uvi || 0) : 0;
-    const peakUvi = (weather && weather.peak) ? (weather.peak.uvi || 0) : 0;
-    const activeUvi = (duration === 'quick') ? currentUvi : peakUvi;
-
-    if (activeUvi >= 6) {
-      uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
-      uniqueList.push({ name: "Lip Balm (SPF) 💄", weight: 0.01 });
-    }
-
-    items.forEach(function(val) {
-      if (!val || val === "-" || val === "None" || val === "No gear found" || val.trim() === "") return;
-      val.toString().split("+").forEach(function(item) {
-        var clean = item.trim();
-        if (clean && !uniqueList.some(i => i.name === clean)) {
-          uniqueList.push({ name: clean, weight: CONFIG.AVG_ITEM_WEIGHT });
-        }
-      });
-    });
-
-    result.totalList = uniqueList;
-    
-    // Use actual weight if found, otherwise use a smarter estimate
-    const calcWeight = uniqueList.reduce((acc, item) => acc + item.weight, 0);
-    result.weight = calcWeight.toFixed(2);
-    result.weightType = totalWeight > 0 ? "measured" : "estimated";
-
-    // Save the successful result for instant restoration on refresh
+      PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(params));
+    } catch (e) { console.error("Session save params failed", e); }
+  },
+  saveResult(result) {
     try {
       PropertiesService.getUserProperties().setProperty('LAST_RESULT', JSON.stringify(result));
-    } catch (err) {
-      console.error("Failed to save result state:", err);
-    }
+    } catch (e) { console.error("Session save result failed", e); }
+  },
+  clear() {
+    PropertiesService.getUserProperties().deleteProperty('LAST_MISSION_STATE');
+    PropertiesService.getUserProperties().deleteProperty('LAST_RESULT');
+  }
+};
 
+/**
+ * ORCHESTRATOR: Main entry point for gear calculation.
+ */
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0") {
+  try {
+    const params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode };
+    SessionService.saveParams(params);
+
+    const repo = new GearRepository();
+    const planner = new MissionPlanner(repo);
+    const result = planner.plan(params, forceRefresh);
+
+    SessionService.saveResult(result);
     return result;
   } catch(e) { return { error: e.toString() }; }
+}
+
+/**
+ * CORE DOMAIN SERVICE: Handles the logic of planning a mission.
+ */
+class MissionPlanner {
+  constructor(repo) {
+    this.repo = repo;
+  }
+
+  plan(params, forceRefresh) {
+    const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate } = params;
+    const startIdx = parseInt(startDate) || 0;
+    
+    // 1. Weather Logic
+    const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
+    let targetTemp = 0, context = "Manual", gearRange = (weatherMode === 'manual') ? manualTemp : ">18º";
+
+    if (weather?.missionSlots?.length > 0) {
+      targetTemp = Math.min(...weather.missionSlots.map(s => parseInt(s.feel)));
+      context = weather.isManual ? "Manual" : (startIdx === 0 ? "Today's Min" : "Mission Min");
+      if (weatherMode !== 'manual') {
+        const match = CONFIG.THRESHOLDS.find(t => targetTemp <= t.max);
+        gearRange = match ? match.label : ">18º";
+      }
+    }
+
+    // 2. Base Result Structure
+    const actLower = activity.toLowerCase();
+    const isHighIntensity = actLower.includes("running") || actLower.includes("cycling");
+    const result = {
+      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: {}, sleep: {},
+      recentRain: weather?.recentRain ?? false, autoDetectedRain: weather?.autoDetectedRain ?? false,
+      timestamp: Date.now(), locationLabel: weather ? "" : getLocationLabel(cityInput)
+    };
+
+    // 3. Gear Calculation
+    const searchTmp = gearRange.replace(/\s+/g, '').toLowerCase();
+    const clothRes = _fetchClothingGear(this.repo, actLower, searchTmp);
+    result.clothing = clothRes.clothing;
+    result.dog.active = clothRes.dogActive;
+
+    if (sleepMode !== "none" && duration === 'overnight') {
+      const sleepRes = _fetchSleepGear(this.repo, sleepMode, searchTmp);
+      result.sleep = sleepRes.sleep;
+      result.dog.sleep = sleepRes.dogSleep;
+    }
+
+    const baseGearString = JSON.stringify(result).toLowerCase();
+    const extras = _determineWeatherBasedExtras(weather, targetTemp, baseGearString);
+    result.clothing.extra = extras.clothing;
+    result.dog.extra = extras.dog;
+
+    // 4. View Preparation
+    const hasHeadlamp = baseGearString.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp"));
+    const reportData = SituationReportPresenter.prepare(weather, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, result.clothing);
+
+    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
+    result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
+
+    // 5. Checklist & Weight
+    const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
+    const nutrition = _calculateRequirements({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
+    
+    const uniqueList = _compileFinalGearList(result, nutrition, weather, duration);
+    result.totalList = uniqueList;
+    result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
+    
+    return result;
+  }
 }
 
 // --- NEW HELPER FUNCTIONS FOR REFACTORING ---
@@ -760,19 +892,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const isNearSunset = startIdx === 0 && duration !== 'overnight' && minsToSunset > 0 && minsToSunset < sunsetThreshold;
   const isNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (currentTime > sunsetTime || currentTime < sunriseTime);
 
-  // 3. Calculate Mission Score
-  const scoreData = calculateMissionScore({
-    isHighIntensity, weatherObj, duration, startDate,
-    statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
-  });
-  const { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity } = scoreData;
-  const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
-  const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
-
   // 4. Determine Briefing Color and Status Emoji
-  const briefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
-  const statusEmoji = maxWeatherSeverity === 2 ? "🔴" : (maxWeatherSeverity === 1 ? "🟡" : "🟢"); // This is not used directly in the briefing, but kept for consistency.
-
   // 5. Prepare common briefing variables
   const intensityIcon = act.includes("running") ? "🏃" : (act.includes("cycling") ? "🚴" : "🥾");
   const durationTxt = duration === 'quick' ? 'Quick Out' : (duration === 'day' ? 'Full Day' : 'Overnight');
@@ -802,20 +922,6 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const hotness = _getHotnessDescriptor(feelNow);
   const windiness = _getWindinessDescriptor(windNow);
 
-  // 9. Generate Detailed Hazard Advice
-  const isDropping = (weatherObj && weatherObj.current && weatherObj.days[startIdx] && weatherObj.days[startIdx].cold) ? (parseInt(weatherObj.current.temp) > parseInt(weatherObj.days[startIdx].cold.temp)) : false;
-  adv = getHazardAdvice({
-    check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore,
-    conditionLower, isStaticDog, act, isLowVisibility, humidity: check.humidity,
-    isDropping, minsToSunset, hasHeadlamp, sunsetTime, sunriseTime, currentTime, startIdx,
-    targetTemp, userWeight, dogWeight, sleepMode, gearRange, tempUsedText, uv
-  });
-
-  let briefingLines = [];
-
-  // 1. MISSION PLAN & CREW
-  briefingLines.push(_buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeight, startIdx, intensityIcon, durLabel));
-
   // 1. DYNAMIC HAZARD SCANNING (Pre-calculating to inform the Status area)
   let hazardSlot = check;
   let hazardLabel = (startIdx === 0 && duration === 'quick') ? "Now" : "Start";
@@ -827,6 +933,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     hazardEvents.push({ time: hazardTime, label: hazardLabel, sev: startSev, slot: check, dateLabel: (weatherObj && weatherObj.days[startIdx] ? weatherObj.days[startIdx].dateLabel : "Today") });
   }
   
+  const filteredSlots = [check];
   let predictsRain = parseInt(check.rain) > 40;
   let currentMaxSev = startSev.severity;
 
@@ -834,7 +941,11 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     const scanSlots = [];
     const d1 = weatherObj.days[startIdx];
     
-    scanSlots.push({ slot: d1.peak, label: "Day 1 Peak", time: d1.peakTime, dateLabel: d1.dateLabel });
+    // Only evaluate whole-day Peak/Cold if the mission is not a "Quick Out"
+    if (duration !== 'quick') {
+      scanSlots.push({ slot: d1.peak, label: "Day 1 Peak", time: d1.peakTime, dateLabel: d1.dateLabel });
+    }
+    
     if (d1.hourly) {
       const hourlyLimit = (duration === 'quick') ? 3 : 99;
       d1.hourly
@@ -849,6 +960,7 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     }
 
     scanSlots.forEach(item => {
+      filteredSlots.push(item.slot);
       const sevObj = WeatherInteractor.getWeatherSeverity(item.slot, isHighIntensity);
       const sev = sevObj.severity;
       if (parseInt(item.slot.rain) > 40) predictsRain = true;
@@ -869,8 +981,28 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
     });
   }
 
+  // 2. CALCULATE MISSION SCORE (Using filtered slots from scan)
+  const scoreData = calculateMissionScore({
+    isHighIntensity, weatherObj, duration, startDate,
+    statusEmoji: "🟢", check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility,
+    filteredSlots: filteredSlots
+  });
+  const { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity } = scoreData;
+  const scoreAlertIcon = missionScore < 40 ? "⚠️ " : "";
+  const scorePulseClass = missionScore < 40 ? "vis-alert-pulse" : "";
+  const briefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
+
+  // 3. GENERATE HAZARD ADVICE (Using calculated missionScore)
+  const isDropping = (weatherObj && weatherObj.current && weatherObj.days[startIdx] && weatherObj.days[startIdx].cold) ? (parseInt(weatherObj.current.temp) > parseInt(weatherObj.days[startIdx].cold.temp)) : false;
+  const hazardAdvice = getHazardAdvice({
+    check, weatherObj, isSunny, isHighIntensity, dogComing, duration, isNight, missionScore,
+    conditionLower, isStaticDog, act, isLowVisibility, humidity: check.humidity,
+    isDropping, minsToSunset, hasHeadlamp, sunsetTime, sunriseTime, currentTime, startIdx,
+    targetTemp, userWeight, dogWeight, sleepMode, gearRange, tempUsedText, uv
+  });
+
   // DASHBOARD ASSEMBLY
-  briefingLines = [];
+  let briefingLines = [];
   const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
 
   briefingLines.push(_buildDashboardHeader(weatherObj, weatherMode, cityInput));
@@ -889,55 +1021,14 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   const briefingTitle = `<div class="briefing-header"><span>📋 SITUATION REPORT</span><span class="mission-score-badge ${scorePulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${scoreColor}; color: ${scoreColor}; margin-left: auto;">${scoreAlertIcon}🛡️ <b>Mission Score: ${missionScore}/100</b><div class="score-tooltip">${scoreExplanation}</div></span></div>`;
 
   // Add the Tip at the end of the advice container
-  adv.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
+  hazardAdvice.push(wrapAdv(getRandomULTip().replace('🚀 **UL TIP**: ', ''), 'tip', '🚀 ROCKET TIP'));
 
   return {
     status: "", // Content integrated into briefing
     briefing: wrapAdv(missionBriefing, `briefing briefing-${finalBriefingColor}`, briefingTitle),
-    advice: `<div class="advice-container">${adv.join("")}</div>`
+    advice: `<div class="advice-container">${hazardAdvice.join("")}</div>`
   };
 }
-
-/**
- * @deprecated This helper is no longer used directly in getAdvice after refactoring.
- */
-function getActiveWeatherSlot(weatherObj, duration, startIdx, targetTemp) {
-  const check = { source: "Manual mode", label: "Data Unavailable", condition: "Stable", temp: NaN, humidity: 0 };
-  
-  if (!weatherObj) {
-    const mTemp = parseInt(targetTemp);
-    check.temp = mTemp; check.feel = mTemp;
-    check.label = duration === 'quick' ? "Current Temp" : (duration === 'day' ? "Peak Temp" : "Min Temp");
-    return check;
-  }
-
-  const mDay = weatherObj.days[startIdx];
-  if (!mDay) return check;
-
-  let slot;
-  if (duration === 'quick') {
-    slot = (startIdx === 0) ? weatherObj.current : mDay.start;
-    check.label = (startIdx === 0 ? "Now" : "Start");
-  } else if (duration === 'overnight') {
-    slot = mDay.cold;
-    check.label = "Minimum";
-  } else {
-    slot = mDay.peak;
-    check.label = "Peak Temp";
-  }
-
-  check.temp = parseInt(slot.temp);
-  check.feel = parseInt(slot.feel);
-  check.wind = parseInt(slot.wind);
-  check.rain = parseInt(slot.rain);
-  check.humidity = parseInt(slot.humidity);
-  check.uvi = slot.uvi || 0;
-  check.condition = slot.condition;
-  check.source = "Live Forecast";
-  
-  return check;
-}
-
 
 /**
  * Generates all weather-related hazard advice based on current mission parameters.
@@ -1098,7 +1189,7 @@ function getHazardAdvice(p) {
 function calculateMissionScore(params) {
   const {
     isHighIntensity, weatherObj, duration, startDate,
-    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility
+    statusEmoji, check, isSunny, isNight, isNearSunset, hasHeadlamp, isLowVisibility, filteredSlots
   } = params;
 
   let missionScore = 100;
@@ -1120,8 +1211,10 @@ function calculateMissionScore(params) {
   let maxTempOverall = -Infinity;
   let maxUviOverall = 0;
 
-  if (weatherObj && weatherObj.missionSlots && weatherObj.missionSlots.length > 0) {
-    weatherObj.missionSlots.forEach(slot => {
+  const slotsToScan = filteredSlots || (weatherObj ? weatherObj.missionSlots : []) || [];
+
+  if (slotsToScan.length > 0) {
+    slotsToScan.forEach(slot => {
       if (!slot) return;
       const t = parseInt(slot.temp);
       const f = parseInt(slot.feel);
@@ -1129,14 +1222,18 @@ function calculateMissionScore(params) {
       const r = parseInt(slot.rain);
       const u = parseInt(slot.uvi || 0);
 
-      const slotSeverity = WeatherInteractor.getWeatherSeverity(slot, isHighIntensity);
+      const slotSeverity = SituationReportView.getWeatherSeverity(slot, isHighIntensity);
 
       maxWindOverall = Math.max(maxWindOverall, w); // Update the overall max wind
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
       maxUviOverall = Math.max(maxUviOverall, u);
       minTempOverall = Math.min(minTempOverall, t); // Update min temp
       maxTempOverall = Math.max(maxTempOverall, t); // Update max temp
-      maxWeatherSeverity = Math.max(maxWeatherSeverity, slotSeverity.severity);
+      
+      let effectiveSev = slotSeverity.severity;
+      // Sanity check: Ensure low rain/wind doesn't trigger a Red (2) severity penalty
+      if (effectiveSev === 2 && r < 70 && w < 30 && t < 35 && t >= 0 && f >= -2) effectiveSev = (r >= 40 || w >= 15) ? 1 : 0;
+      maxWeatherSeverity = Math.max(maxWeatherSeverity, effectiveSev);
     });
     
     // Penalty for recent rain / Muddy conditions
@@ -1307,9 +1404,7 @@ function getLastMissionState() {
  * Clears the saved mission state.
  */
 function clearMissionState() {
-  const props = PropertiesService.getUserProperties();
-  props.deleteProperty('LAST_MISSION_STATE');
-  props.deleteProperty('LAST_RESULT');
+  SessionService.clear();
 }
 
 /**
@@ -1363,4 +1458,122 @@ function _calculateRequirements(p) {
   }
 
   return { checklist };
+}
+
+/**
+ * Refactored Gear Fetching Helpers (SRP)
+ */
+function _fetchClothingGear(repo, searchAct, searchTmp) {
+  const data = repo.getClothingValues();
+  if (data.length === 0) return { clothing: {}, dogActive: "-" };
+
+  const headers = data[0].map(h => h.toString().toLowerCase().trim());
+  const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+  
+  const idx = {
+    act: findIdx(["activity"]), temp: findIdx(["temp", "min expected"]),
+    active: findIdx(["active"]), static: findIdx(["static", "carry"]),
+    shell: findIdx(["shell"]), bottom: findIdx(["bottom"]),
+    shoes: findIdx(["shoes"]), gloves: findIdx(["gloves"]),
+    acc: findIdx(["accessories"]), dog: findIdx(["dog"])
+  };
+
+  const row = data.slice(1).find(r => 
+    (r[idx.act] || "").toString().toLowerCase().includes(searchAct) && 
+    (r[idx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
+  );
+
+  if (!row) return { clothing: {}, dogActive: "-" };
+
+  return {
+    clothing: {
+      active: row[idx.active] || "-", static: row[idx.static] || "-",
+      shell: row[idx.shell] || "-", bottom: row[idx.bottom] || "-",
+      shoes: row[idx.shoes] || "-", gloves: row[idx.gloves] || "-",
+      accessories: row[idx.acc] || "-"
+    },
+    dogActive: row[idx.dog] || "-"
+  };
+}
+
+function _fetchSleepGear(repo, mode, searchTmp) {
+  const data = repo.getSleepValues();
+  let tableStart = 1;
+  if (mode === "ultralight") {
+    const hIndices = data.reduce((acc, row, i) => row[0].toString().includes("Min Temp") ? [...acc, i] : acc, []);
+    if (hIndices.length >= 2) tableStart = hIndices[1] + 1;
+  }
+
+  const row = data.slice(tableStart).find(r => (r[0] || "").toString().toLowerCase().trim() === searchTmp);
+  if (!row) return { sleep: {}, dogSleep: "-" };
+
+  return {
+    sleep: {
+      pad: row[1] || "-", tent: row[2] || "-", bag: row[3] || "-", 
+      base: (row[4] || "-") + " + " + (row[5] || "-"), acc: row[6] || "-"
+    },
+    dogSleep: row[7] || "-"
+  };
+}
+
+function _determineWeatherBasedExtras(weather, targetTemp, baseGearString) {
+  let extraC = [], extraD = [];
+  let peakRain = 0, peakWind = 0;
+
+  if (weather && weather.missionSlots) {
+    weather.missionSlots.forEach(s => {
+      if (s) { // Ensure s is not undefined before accessing its properties
+        peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
+        peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
+      }
+    });
+  }
+
+  if (peakRain > 40) { extraC.push("Waterproof shell"); extraD.push("Rain cape"); }
+  if (peakWind >= 15) {
+    if (!baseGearString.includes("windbreaker") && !baseGearString.includes("windstopper")) extraC.push("Windbreaker");
+    if (peakWind > 25) { extraC.push("Hard-shell layer"); extraD.push("Wind blocker"); }
+  }
+  
+  const peakFeel = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.feel))) : targetTemp;
+  if (peakFeel > 30) { extraC.push("Sun hoodie"); extraD.push("Cooling bandana"); }
+  
+  const highlight = (list) => list.length > 0 ? `<b style="color: #e67e22;">${list.join(" + ")}</b>` : "-";
+  return { clothing: highlight(extraC), dog: highlight(extraD) };
+}
+
+function _compileFinalGearList(result, nutrition, weather, duration) {
+  const uniqueList = [...CONFIG.BASE_GEAR, ...nutrition.checklist];
+  
+  // UV Protection
+  const currentUvi = (weather && weather.current) ? (weather.current.uvi || 0) : 0;
+  const peakUvi = (weather && weather.peak) ? (weather.peak.uvi || 0) : 0;
+  const activeUvi = (duration === 'quick') ? currentUvi : peakUvi;
+
+  if (activeUvi >= 6) {
+    uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 }, { name: "Lip Balm (SPF) 💄", weight: 0.01 });
+  }
+
+  // Merge Clothing & Sleep
+  const rawItems = [
+    ...Object.values(result.clothing),
+    ...Object.values(result.sleep),
+    result.dog.active,
+    result.dog.sleep
+  ];
+
+  rawItems.forEach(val => {
+    if (!val || ["-", "None", "No gear found"].includes(val) || val.trim() === "") return;
+    
+    // Handle "Item + Item" strings
+    const items = val.toString().split("+");
+    items.forEach(item => {
+      const clean = item.replace(/<[^>]*>?/gm, '').trim(); // Remove HTML tags from 'extra' highlights
+      if (clean && !uniqueList.some(i => i.name === clean)) {
+        uniqueList.push({ name: clean, weight: CONFIG.AVG_ITEM_WEIGHT });
+      }
+    });
+  });
+
+  return uniqueList;
 }
