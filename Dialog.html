@@ -490,6 +490,25 @@
 
   .hidden { display: none; }
 
+    /* Selectable Error Overlay */
+    #error-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9); z-index: 10000;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      user-select: text; -webkit-user-select: text;
+    }
+    .error-box {
+      background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
+      width: 100%; max-width: 600px; padding: 20px; color: #eee;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    }
+    .error-box pre {
+      background: #000; color: #ff7675; padding: 10px; border-radius: 6px;
+      font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+      user-select: text; -webkit-user-select: text; margin: 15px 0;
+      border: 1px solid #333; font-family: 'Consolas', monospace;
+    }
+
   /* Navigation Buttons */
   .nav-buttons {
     display: flex;
@@ -686,6 +705,21 @@ body {
   </style>
 </head>
 <body>
+  <div id="error-overlay" class="hidden">
+    <div class="error-box">
+      <h3 style="margin-top:0; color:#ff7675;">🚨 SERVER ERROR</h3>
+      <div id="error-msg" style="font-weight:bold; margin-bottom:10px;"></div>
+      <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;"></span></div>
+      <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
+      <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;"></pre>
+      <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
+      <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;"></pre>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <button onclick="copyToClipboard('Error: ' + document.getElementById('error-msg').innerText + '\nLoc: ' + document.getElementById('error-loc').innerText + '\nStack: ' + document.getElementById('error-stack').innerText, 'Error copied!')" style="background:#444; margin:0;">📋 COPY ERROR</button>
+        <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
+      </div>
+    </div>
+  </div>
   <div id="setup-view" class="hidden">
     <div class="stepper">
       <div id="dot-1" class="dot active"></div>
@@ -1348,9 +1382,46 @@ function handleGlobalError(err) {
   document.getElementById('loader').classList.add('hidden');
   const headerSpinner = document.getElementById('weather-refresh-spinner');
   if (headerSpinner) headerSpinner.classList.add('hidden');
-  console.error("Full error details:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
-  alert("Mission Failed: " + (err.message || err));
-  document.getElementById('setup-view').classList.remove('hidden');
+  
+  // Show generic communication error in the selectable overlay
+  showErrorOverlay({
+    error: "Communication Failure",
+    fileName: "Google Infrastructure",
+    lineNumber: "N/A",
+    snippet: "// This error occurred before reaching the planner logic (timeout or connection drop).",
+    stack: err.message || err
+  });
+}
+
+/**
+ * Centralized Server Response Handler
+ * Manages both Gear Data results and Sync Status objects.
+ */
+function handleServerResponse(r, successCallback) {
+  if (r && r.error) {
+    showErrorOverlay(r);
+    return;
+  }
+  
+  if (r && r.status) {
+    alert("✅ SUCCESS\n\n" + r.status);
+    return;
+  }
+
+  if (successCallback) successCallback(r);
+}
+
+/**
+ * Populates and displays the selectable rich error overlay.
+ */
+function showErrorOverlay(r) {
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  document.getElementById('error-loc').innerText = `${r.fileName || 'macros.gs'} : Line ${r.lineNumber || '???'}`;
+  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  document.getElementById('error-overlay').classList.remove('hidden');
+  document.getElementById('loader').classList.add('hidden');
+  console.error("Server-side Error Details:", r);
 }
 
 /**
@@ -1389,12 +1460,7 @@ function showDebugJson() {
  */
 function copyDebugJson() {
   const debugContent = document.getElementById('debug-content').innerText;
-  navigator.clipboard.writeText(debugContent).then(() => {
-    alert("JSON copied to clipboard!");
-  }).catch(err => {
-    console.error("Failed to copy JSON: ", err);
-    alert("Failed to copy JSON. Please copy manually.");
-  });
+  copyToClipboard(debugContent, "JSON copied to clipboard!");
 }
 
 /**
@@ -1486,12 +1552,9 @@ function draw(r) {
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   const isNightNow = (hasWeather && w) ? (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw) : false;
 
+  if (r && r.error) return showErrorOverlay(r);
+
   try {
-  if (r && r.error) {
-    alert("Activity Failed: Server Error: " + r.error);
-    backToWizard();
-    return;
-  }
   if (!isManual && !hasWeather && !isMock) { // Only show this if live API failed
     alert("Weather API connection failed or returned no data. Check your location name or try again later. If using Mock, ensure it's configured.");
     backToWizard();
@@ -2000,7 +2063,42 @@ function getMissionDayLabel(idx) {
 
 function copyGearList() {
   const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
-  navigator.clipboard.writeText(items).then(() => alert("Copied!"));
+  copyToClipboard(items, "List copied to clipboard!");
+}
+
+/**
+ * Robust Copy to Clipboard with fallback for restricted environments (iframes/sandboxes)
+ */
+function copyToClipboard(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (successMsg) alert(successMsg);
+    }).catch(err => {
+      console.warn("Async copy failed, trying fallback...", err);
+      fallbackCopy(text, successMsg);
+    });
+  } else {
+    fallbackCopy(text, successMsg);
+  }
+}
+
+function fallbackCopy(text, successMsg) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  textArea.style.position = "fixed"; // Avoid scrolling to bottom
+  textArea.style.left = "-9999px";
+  textArea.style.top = "0";
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+  try {
+    if (document.execCommand('copy')) {
+      if (successMsg) alert(successMsg);
+    } else { throw new Error(); }
+  } catch (err) {
+    alert("Unable to auto-copy. Please select the text and copy manually.");
+  }
+  document.body.removeChild(textArea);
 }
 
 function applyWeatherStyles(id, type, value) {
