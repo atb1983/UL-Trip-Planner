@@ -355,12 +355,12 @@ const WeatherInteractor = {
     const g = slot.gust ? parseInt(slot.gust) : 0;
     const r = parseInt(slot.rain);
 
-    if (w >= 30 || g >= 40 || r > 70 || t >= 35 || t < 0 || f < -2) {
-      let reason = (r > 70 ? `⛈️ Heavy Rain (${r}%)` : (g >= 40 ? `🚩 Gusts (${g} km/h)` : (w >= 30 ? `🚩 Wind (${w} km/h)` : (t >= 35 ? `🥵 Heat (${t}º)` : (t < 0 ? `🧊 Freezing (${t}º)` : `🥶 Wind Chill (${f}º)`)))));
+    if (w >= 30 || g >= 40 || r >= 40 || t >= 35 || t < 0 || f < -2) {
+      let reason = (r >= 40 ? `(⛈️ Heavy Rain (${r}%))` : (g >= 40 ? `🚩 Gusts (${g} km/h)` : (w >= 30 ? `🚩 Wind (${w} km/h)` : (t >= 35 ? `🥵 Heat (${t}º)` : (t < 0 ? `🧊 Freezing (${t}º)` : `🥶 Wind Chill (${f}º)`)))));
       return { severity: 2, reason, color: '#ff7675' };
     }
-    if (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
-      let reason = (r > 40 ? `🌧️ Rain (${r}%)` : (w >= 15 ? `💨 Breezy (${w} km/h)` : (f < 7 ? `🥶 Wind Chill (${f}º)` : (t < 10 ? `❄️ Cold (${t}º)` : `🔥 Heat (${t}º)`))));
+    if (w >= 15 || r >= 20 || t < 10 || f < 7 || (isHighIntensity ? t >= 25 : t >= 30)) {
+      let reason = (r >= 20 ? `(🌧️ Rain (${r}%))` : (w >= 15 ? `💨 Breezy (${w} km/h)` : (f < 7 ? `🥶 Wind Chill (${f}º)` : (t < 10 ? `❄️ Cold (${t}º)` : `🔥 Heat (${t}º)`))));
       return { severity: 1, reason, color: '#f1c40f' };
     }
     return { severity: 0, reason: "", color: "" };
