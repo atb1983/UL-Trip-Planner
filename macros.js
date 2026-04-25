@@ -246,7 +246,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     var weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp);
 
     var tempUsedText = "";
-    var gearRange = ">18º"; // Default to warmest tier to prevent empty selection bugs
+    // CRITICAL: Initialize gearRange with manual selection if in manual mode to prevent resets
+    var gearRange = (weatherMode === 'manual' && manualTemp) ? manualTemp : ">18º";
+    
     var targetTemp = 0;
     var context = "Manual";
 
@@ -257,13 +259,16 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     // Determine representative temp purely from the mission window
     if (weather && weather.missionSlots && weather.missionSlots.length > 0) {
       const feelTemps = weather.missionSlots.map(s => parseInt(s.feel));
-      targetTemp = Math.min(...feelTemps); // Safety first: select gear tier for the coldest window encountered
+      targetTemp = Math.min(...feelTemps); 
       context = weather.isManual ? "Manual" : (startIdx === 0 ? "Today's Min" : "Mission Min");
 
-      // 2. Map the temperature to Gear Tier
-      const tempVal = parseFloat(targetTemp);
-      let match = CONFIG.THRESHOLDS.find(t => tempVal <= t.max);
-      gearRange = match ? match.label : ">18º";
+      // 2. Map the temperature to Gear Tier (Only for Live Mode)
+      // In Manual Mode, we trust the manualTemp string passed from the UI selection.
+      if (weatherMode !== 'manual') {
+        const tempVal = parseFloat(targetTemp);
+        let match = CONFIG.THRESHOLDS.find(t => tempVal <= t.max);
+        gearRange = match ? match.label : ">18º";
+      }
 
       // 3. UI Label: Use Actual Temperature for reporting clarity
       // Example: "Standard Intensity | 26°C (Current temp)"
@@ -280,7 +285,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
       weather: weather,
       statusHtml: "", // Will be filled below
       adviceHtml: "", // Will be filled below
-      clothing: { active: "-", static: "-", shell: "-", bottoms: "-", gloves: "-", acc: "-" },
+      clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-" },
       dog: { active: "-", sleep: "-" },
       sleep: { pad: "-", bag: "-", base: "-", tent: "-" }, 
       totalList: [],
@@ -304,19 +309,47 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     // 2. FETCH CLOTHING
     var clothData = getSheet(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
+    if (clothData.length === 0) throw new Error(`The '${CONFIG.SHEETS.CLOTHING}' sheet is empty.`);
+
+    // Map headers to indices to be resilient against column order changes
+    const clothHeaders = clothData[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys) => clothHeaders.findIndex(h => keys.some(k => h.includes(k)));
+
+    const cIdx = {
+      act: findIdx(["activity"]),
+      temp: findIdx(["temp", "min expected"]),
+      active: findIdx(["active"]),
+      static: findIdx(["static", "carry"]),
+      shell: findIdx(["shell"]),
+      bottom: findIdx(["bottom"]),
+      shoes: findIdx(["shoes"]),
+      gloves: findIdx(["gloves"]),
+      acc: findIdx(["accessories"]),
+      dog: findIdx(["dog"]),
+      weight: findIdx(["weight"])
+    };
+
+    // Validation check: Ensure all required columns exist
+    // Exclude 'weight' from the strict validation check if it's not yet in the spreadsheet.
+    const missingCols = Object.keys(cIdx).filter(key => key !== 'weight' && cIdx[key] === -1);
+    if (missingCols.length > 0) {
+      throw new Error(`The '${CONFIG.SHEETS.CLOTHING}' sheet is missing required columns: ${missingCols.join(", ")}`);
+    }
+
     const clothingRow = clothData.slice(1).find(row => 
-      (row[0] || "").toString().toLowerCase().includes(searchAct) && 
-      (row[1] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
+      (row[cIdx.act] || "").toString().toLowerCase().includes(searchAct) && 
+      (row[cIdx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
     );
 
     if (clothingRow) {
       result.clothing = {
-        active: clothingRow[2] || "-", static: clothingRow[3] || "-",
-        shell: clothingRow[4] || "-", bottoms: clothingRow[5] || "-",
-        gloves: clothingRow[6] || "-", acc: clothingRow[7] || "-"
+        active: clothingRow[cIdx.active] || "-", static: clothingRow[cIdx.static] || "-",
+        shell: clothingRow[cIdx.shell] || "-", bottom: clothingRow[cIdx.bottom] || "-",
+        shoes: clothingRow[cIdx.shoes] || "-", gloves: clothingRow[cIdx.gloves] || "-",
+        accessories: clothingRow[cIdx.acc] || "-"
       };
-      result.dog.active = clothingRow[8] || "-";
-      if (!isNaN(parseFloat(clothingRow[10]))) totalWeight += parseFloat(clothingRow[10]);
+      result.dog.active = clothingRow[cIdx.dog] || "-";
+      if (!isNaN(parseFloat(clothingRow[cIdx.weight]))) totalWeight += parseFloat(clothingRow[cIdx.weight]);
     }
 
     // 3. FETCH SLEEP SYSTEM (Sheet: Sleep System)
@@ -386,7 +419,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     const nutritionTemp = weather && weather.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
 
     // Now call getAdvice with headlamp status
-    var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput);
+    var adviceObj = getAdvice(weather, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, result.clothing);
     result.statusHtml = adviceObj.status;
     result.briefingHtml = adviceObj.briefing;
     result.adviceHtml = adviceObj.advice;
@@ -394,7 +427,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     // 3. LIST & WEIGHT CALCULATION
     var items = [
       result.clothing.active, result.clothing.static, result.clothing.shell, 
-      result.clothing.bottoms, result.clothing.gloves, result.clothing.acc, 
+      result.clothing.bottom, result.clothing.shoes, result.clothing.gloves, result.clothing.accessories, 
       result.sleep.pad, result.sleep.bag, result.sleep.base, result.sleep.tent,
       result.dog.active, result.dog.sleep
     ];
@@ -490,9 +523,9 @@ function _buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeigh
   const capitalizedDurLabel = durLabel.charAt(0).toUpperCase() + durLabel.slice(1);
   const missionStartDayInfo = getMissionDayLabel(startIdx);
   return `<b>📋 MISSION PLAN</b><br>` +
-    `&nbsp;&nbsp;&nbsp;┣ ${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
-    `&nbsp;&nbsp;&nbsp;┣ ${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
-    `&nbsp;&nbsp;&nbsp;┗ 👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
+    `&nbsp;&nbsp;&nbsp;${missionStartDayInfo.icon} <b>Start:</b> ${missionStartDayInfo.name}<br>` +
+    `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDurLabel})<br>` +
+    `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 }
 
 /**
@@ -504,11 +537,9 @@ function _buildDashboardHeader(weatherObj, weatherMode, cityInput) {
   if (weatherObj && !weatherObj.isManual) {
     modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
   }
-  const location = cityInput ? cityInput.toUpperCase() : "MANUAL LOCATION";
   const updated = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated} • ` : "";
   
   return `<div>` +
-    `<span style="font-size: 1.1em; font-weight: bold;">🌍 ${location}</span><br>` +
     `<small style="opacity: 0.7;">${updated}${modeLabel}</small>` +
     `</div>`;
 }
@@ -534,34 +565,40 @@ function _buildPulseSection(weatherObj, isNight) {
     }
   }
 
-  return `<b>📡 1. NOWCASTING</b><br>` +
+  return `<b>📡 NOWCASTING</b><br>` +
     `&nbsp;&nbsp;&nbsp;<b>${current.temp}º</b> • ${emoji} ${current.condition}<br>` +
     `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⏳ Next Change: ${nextChangeText}</small>`;
 }
 
-function _buildTimelineSection(weatherObj, hazardEvents, recentRain, predictsRain, activity, startIdx) {
+function _buildTimelineSection(weatherObj, hazardEvents, recentRain, predictsRain, activity, startIdx, duration) {
   if (!weatherObj || weatherObj.isManual) return "";
-  let timeline = "<b>⚠️ 2. HAZARD TIMELINE (Trip Windows)</b>";
-  const days = {};
+  let timeline = "<b>⚠️ HAZARD TIMELINE (Trip Windows)</b>";
+
+  // Identify dates to show based on mission duration
+  const dateLabels = [weatherObj.days[startIdx].dateLabel];
+  if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+    dateLabels.push(weatherObj.days[startIdx + 1].dateLabel);
+  }
+
+  const hazardsByDate = {};
   hazardEvents.forEach(ev => {
     const date = ev.dateLabel || "Window";
-    if (!days[date]) days[date] = [];
-    days[date].push(ev);
+    if (!hazardsByDate[date]) hazardsByDate[date] = [];
+    hazardsByDate[date].push(ev);
   });
-
-  if (hazardEvents.length === 0 && !recentRain && !predictsRain) {
-    return timeline + `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.7;">🌬️ No significant weather hazards detected.</small>`;
-  }
 
   const isCycling = activity.toLowerCase().includes("cycl");
   const terrainIcon = recentRain ? "🪵" : "🌧️";
   const terrainLabel = isCycling ? "Slippery Tarmac" : "Muddy Trails";
 
-  let isFirstDay = true;
-  for (const date in days) {
-    timeline += (isFirstDay ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; opacity:0.7; font-weight:bold;">${date.toUpperCase()}</span>`;
-    isFirstDay = false;
-    days[date].forEach(ev => {
+  dateLabels.forEach((date, i) => {
+    const dayData = weatherObj.days.find(d => d.dateLabel === date);
+    const rangeTxt = dayData ? ` — <span style="font-weight:normal; opacity:0.8;">📈 ${dayData.peak.temp}º / 📉 ${dayData.cold.temp}º</span>` : "";
+    
+    timeline += (i === 0 ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; opacity:0.7; font-weight:bold;">${date.toUpperCase()}</span>${rangeTxt}`;
+    
+    const dayHazards = hazardsByDate[date] || [];
+    dayHazards.forEach(ev => {
       // Suppress technical labels like "Day 1 Peak" or generic windows as they are redundant 
       // given the date header and specific timestamp.
       const isTechnical = ev.label.includes("Peak") || (ev.label.includes("Window") && ev.label !== "Night Window");
@@ -569,12 +606,18 @@ function _buildTimelineSection(weatherObj, hazardEvents, recentRain, predictsRai
       timeline += `<br>&nbsp;&nbsp;&nbsp;<b style="color: ${ev.sev.color}">${ev.time}</b>: ${ev.sev.reason}${labelSuffix}`;
     });
     
-    const currentDayLabel = weatherObj.days[startIdx] ? weatherObj.days[startIdx].dateLabel : null;
+    const currentDayLabel = weatherObj.days[startIdx].dateLabel;
     if (date === currentDayLabel && (recentRain || predictsRain)) {
+       const terrainColor = recentRain ? "#ff7675" : "#f1c40f"; // Red for confirmed hazard, Yellow for predicted risk
        const reason = recentRain ? "Recent rain detected" : "High probability rain";
-       timeline += `<br>&nbsp;&nbsp;&nbsp;Terrain: ${terrainIcon} <b>${terrainLabel}</b> (${reason})`;
+       timeline += `<br>&nbsp;&nbsp;&nbsp;Terrain: <span style="color: ${terrainColor}">${terrainIcon} <b>${terrainLabel}</b> (${reason})</span>`;
     }
-  }
+
+    if (dayHazards.length === 0 && !(date === currentDayLabel && (recentRain || predictsRain))) {
+       timeline += `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
+    }
+  });
+
   return timeline;
 }
 
@@ -604,7 +647,7 @@ function _buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToS
  * Helper to build the "Gear & Logistics" section of the briefing.
  * Now includes integrated Tactical Prep logic.
  */
-function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp, hazardSlot, check) {
+function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp, hazardSlot, check, clothingObj) {
   let clothing = "Standard layers recommended.";
   let advice = "No immediate tactical adjustments needed.";
   const rain = Math.max(parseInt(hazardSlot.rain || 0), parseInt(check.rain || 0));
@@ -612,7 +655,7 @@ function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp, hazardSlot,
   const wind = parseInt(hazardSlot.wind || 0);
 
   if (rain > 40) {
-    clothing = "<b>Waterproof Shell + Waterproof Shoes</b> required.";
+    clothing = "<b>Full Waterproof Shell</b> required.";
     advice = rain > 70 ? "High intensity rain cells. Ensure dry storage." : "Consistent rain likely. Monitor for heavy bursts.";
   } else if (temp > 30) {
     clothing = "<b>Sun Hoodie + Light Breathable</b> layers.";
@@ -628,7 +671,7 @@ function _buildGearAndLogisticsSection(gearRange, sleepTxt, minTemp, hazardSlot,
     advice += " High resistance and gust risk.";
   }
 
-  return `<b>🛡️ 3. GEAR & TACTICS</b><br>` +
+  return `<b>🛡️ GEAR & TACTICS</b><br>` +
     `&nbsp;&nbsp;&nbsp;🧥 <b>Clothing:</b> ${clothing}<br>` +
     `&nbsp;&nbsp;&nbsp;⚡ <b>Advice:</b> ${advice}<br>` +
     `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${minTemp}º</b> min. chill)</i>${sleepTxt}<br>` +
@@ -691,7 +734,7 @@ function _getWindinessDescriptor(windSpeed) {
 
 // --- END NEW HELPER FUNCTIONS ---
 
-function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0", cityInput) {
+function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, tempUsedText, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate = "0", cityInput, clothingObj) {
   var adv = [];
   var act = activity.toLowerCase();
   const startIdx = parseInt(startDate) || 0;
@@ -833,13 +876,13 @@ function getAdvice(weatherObj, duration, targetTemp, weatherMode, activity, dogC
   briefingLines.push(_buildDashboardHeader(weatherObj, weatherMode, cityInput));
   briefingLines.push(_buildMissionPlanSection(act, duration, userWeight, dogComing, dogWeight, startIdx, intensityIcon, durLabel));
   briefingLines.push(_buildPulseSection(weatherObj, isNight));
-  briefingLines.push(_buildTimelineSection(weatherObj, hazardEvents, weatherObj ? weatherObj.recentRain : false, predictsRain, act, startIdx));
+  briefingLines.push(_buildTimelineSection(weatherObj, hazardEvents, weatherObj ? weatherObj.recentRain : false, predictsRain, act, startIdx, duration));
 
   if (weatherObj && (isNight || isNearSunset || isLowVisibility)) {
     briefingLines.push(_buildVisibilitySection(isNight, isNearSunset, isLowVisibility, minsToSunset));
   }
 
-  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, targetTemp, hazardSlot, check));
+  briefingLines.push(_buildGearAndLogisticsSection(gearRange, sleepTxt, targetTemp, hazardSlot, check, clothingObj));
 
   const missionBriefing = briefingLines.filter(line => line !== "").join(hr);
   const finalBriefingColor = maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green");
@@ -1086,17 +1129,14 @@ function calculateMissionScore(params) {
       const r = parseInt(slot.rain);
       const u = parseInt(slot.uvi || 0);
 
+      const slotSeverity = WeatherInteractor.getWeatherSeverity(slot, isHighIntensity);
+
       maxWindOverall = Math.max(maxWindOverall, w); // Update the overall max wind
       maxRainOverall = Math.max(maxRainOverall, r); // Update the overall max rain
       maxUviOverall = Math.max(maxUviOverall, u);
       minTempOverall = Math.min(minTempOverall, t); // Update min temp
       maxTempOverall = Math.max(maxTempOverall, t); // Update max temp
-
-      // Red if: wind >= 30, rain > 70, freezing, extreme heat (>= 35), or extreme wind chill (feel < -2)
-      if (w >= 30 || r > 70 || t >= CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_HIGH || t < CONFIG.SCORE_THRESHOLDS.THERMAL_SEVERE_LOW || f < -2) maxWeatherSeverity = 2;
-      // Yellow if: wind >= 15, rain > 40, chilly (<10), wind chill (<7), UV >= 8, or heat vs intensity
-      else if (maxWeatherSeverity < 1 && 
-              (w >= 15 || r > 40 || t < 10 || f < 7 || (isHighIntensity ? t >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH_INTENSITY_TEMP : t >= CONFIG.SCORE_THRESHOLDS.THERMAL_MARGINAL_HIGH))) maxWeatherSeverity = 1;
+      maxWeatherSeverity = Math.max(maxWeatherSeverity, slotSeverity.severity);
     });
     
     // Penalty for recent rain / Muddy conditions
@@ -1107,15 +1147,12 @@ function calculateMissionScore(params) {
 
     // Penalties based on overall worst conditions
     if (maxWindOverall >= 25) {
-      const windPenalty = Math.round((maxWindOverall - 25) * (maxWindOverall > 45 ? 1.5 : 1));
-      // Ensure penalty doesn't exceed 100
-      if (windPenalty > 100) windPenalty = 100;
       const finalWindPenalty = Math.round((maxWindOverall - CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_START) * (maxWindOverall > 45 ? CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_FACTOR_HIGH : CONFIG.SCORE_THRESHOLDS.WIND_PENALTY_FACTOR_NORMAL));
       missionScore -= finalWindPenalty;
       scoreExplanation += `• -${finalWindPenalty}: High wind impact (${maxWindOverall} km/h overall)\n`;
     }
-    if (maxRainOverall > 30) {
-      const rainPenalty = Math.round(maxRainOverall / 3.5);
+    if (maxRainOverall >= 40) {
+      const rainPenalty = Math.round(maxRainOverall / 4);
       missionScore -= rainPenalty;
       scoreExplanation += `• -${rainPenalty}: Precipitation hazard (${maxRainOverall}% overall)\n`;
     }
