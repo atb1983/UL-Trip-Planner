@@ -52,12 +52,16 @@ const CONFIG = {
     NO_HEADLAMP_PENALTY: 25,
   },
   HYDRATION_RATES: {
-    aerobic:  { hWR: 10, dWR: 8, hCR: 9, dCR: 12 },   // Run/Cycle
-    standard: { hWR: 7,  dWR: 5, hCR: 5.5, dCR: 7 }, // Hike
-    low:      { hWR: 5,  dWR: 2.5, hCR: 3.5, dCR: 3 } // Walk/Default
+    aerobic:  { hWR: 10, dWR: 15, hCR: 9, dCR: 12 },  // Run/Cycle (Dogs pant heavily)
+    standard: { hWR: 7,  dWR: 10, hCR: 5.5, dCR: 7 }, // Hike
+    low:      { hWR: 1.8, dWR: 3.5, hCR: 3.5, dCR: 3 } // Lean Profile (1.8ml/kg/hr for walking)
   },
   DOG: {
     WATER_BASE: 40, // ml per kg per day (base)
+    REST_WATER: 0.6, // Significant reduction for resting dog
+    REST_CAL: 1.2,   // kcal/kg/hr during rest
+    ACTIVE_HRS_OVERNIGHT: 10, // 10h movement, 14h rest/camp
+    REST_HRS_OVERNIGHT: 14
   },
   WEATHER: {
     CACHE_VERSION: "weather_v4",
@@ -66,6 +70,12 @@ const CONFIG = {
   SHEETS: {
     CLOTHING: "Clothing & Activities",
     SLEEP: "Sleep System"
+  },
+  HUMAN: {
+    REST_WATER: 0.3, // Baseline resting hydration
+    REST_CAL: 1.1,   // kcal/kg/hr
+    ACTIVE_HRS_OVERNIGHT: 10,
+    REST_HRS_OVERNIGHT: 14
   },
   BASE_GEAR: [
     { name: "Backpack 🎒", weight: 0.85 }, 
