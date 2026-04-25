@@ -908,11 +908,6 @@ body {
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <div onclick="openExternal('maps')" class="header-btn" title="View on Maps">🗺️ MAP</div>
         <h2 id="out-head" style="flex-grow: 1; text-align: center;"></h2>
-        <div style="display: flex; align-items: center; gap: 8px; margin-left: auto;">
-          <small id="weather-last-updated" onclick="showDebugJson()" style="font-weight:normal; opacity:0.35; font-size:10px; text-transform: uppercase; white-space: nowrap; cursor: pointer;" title="View Raw JSON Data"></small>
-          <div onclick="event.stopPropagation(); process(true)" class="header-btn" style="padding: 4px 8px; font-size: 11px;" title="Refresh Weather">🔄</div>
-          <span id="weather-refresh-spinner" class="header-spinner hidden"></span>
-        </div>
         <div onclick="backToWizard()" class="header-btn" title="Edit Mission">✏️ EDIT</div>
       </div>
     </div>
@@ -1640,7 +1635,6 @@ function draw(r) {
     const mDay1 = w.days[startIdx];
     const mDay2 = w.days[startIdx + 1];
     setUI('weather-header-dates', 'innerText', isOvernight && mDay2 ? `${mDay1.dateLabel} - ${mDay2.dateLabel}` : "");
-    setUI('weather-last-updated', 'innerText', w.lastUpdated ? `Updated: ${w.lastUpdated}` : "");
     const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
     setUI('weather-snapshot-icon', 'innerText', getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 ? isNightNow : false)));
     applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp, snapshotSlot.thermalIcon);
@@ -1821,15 +1815,15 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
   const actLower = activity.toLowerCase();
 
   // Intensity-based multipliers (per kg per hour)
-  let hWaterRate = 5, hCalRate = 3.5;   // Human defaults
-  let dWaterRate = 2.5, dCalRate = 3;   // Dog defaults (Walking)
+  let hWaterRate = 6, hCalRate = 3.5;   // Human defaults (Walk)
+  let dWaterRate = 6, dCalRate = 3;     // Dog defaults (Walk - safer margin)
 
   if (actLower.includes("run") || actLower.includes("cycl")) {
-    hWaterRate = 10; hCalRate = 9;
-    dWaterRate = 8; dCalRate = 12;
+    hWaterRate = 10; hCalRate = 9; 
+    dWaterRate = 15; dCalRate = 12; // Dogs have high water loss via panting when running
   } else if (actLower.includes("hike")) {
-    hWaterRate = 7; hCalRate = 5.5;
-    dWaterRate = 5; dCalRate = 7;
+    hWaterRate = 7; hCalRate = 5.5; 
+    dWaterRate = 10; dCalRate = 7;
   }
 
   // Environmental & Terrain adjustments
@@ -1848,7 +1842,8 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
   
   // Trip Totals based on duration
   const durHours = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 24);
-  const myTotalWater = (myWater * durHours / 1000).toFixed(1);
+  const myTotalWaterMl = myWater * durHours;
+  const myTotalWater = myTotalWaterMl < 1000 ? `${myTotalWaterMl}ml` : `${(myTotalWaterMl / 1000).toFixed(1)}L`;
   const myTotalCals = (myCalories * durHours).toLocaleString();
 
   // Electrolyte Calculations (Standard Enduro Profile: ~700mg Na+ per Liter)
@@ -1870,7 +1865,7 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
         <div style="flex: 1;">⚡ <span style="${valStyle}">${myCalories}</span><small style="${unitStyle}">kcal/hr</small></div>
       </div>
       <div style="display: flex; gap: 20px; font-size: 13px; color: #aaa; margin-bottom: 4px;">
-        <div style="flex: 1;">📦 Mission: <b>${myTotalWater}L</b></div>
+        <div style="flex: 1;">📦 Mission: <b>${myTotalWater}</b></div>
         <div style="flex: 1;">🍎 Mission: <b>${myTotalCals}kcal</b></div>
       </div>
       <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
@@ -1890,7 +1885,8 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
   if (dogComing && dWeight > 0) {
     const dogWater = Math.round(dWaterRate * dWeight);
     const dogCal = Math.round(dCalRate * dWeight);
-    const dogTotalWater = (dogWater * durHours / 1000).toFixed(1);
+    const dogTotalWaterMl = dogWater * durHours;
+    const dogTotalWater = dogTotalWaterMl < 1000 ? `${dogTotalWaterMl}ml` : `${(dogTotalWaterMl / 1000).toFixed(1)}L`;
     const dogTotalCals = (dogCal * durHours).toLocaleString();
 
     html += `
@@ -1901,7 +1897,7 @@ function updateNutrition(activity, targetTemp, dogComing, duration, userW, dogW)
           <div style="flex: 1;">⚡ <span style="${valStyle}">${dogCal}</span><small style="${unitStyle} color: #4ade80;">kcal/hr</small></div>
         </div>
         <div style="display: flex; gap: 20px; font-size: 13px; opacity: 0.8;">
-          <div style="flex: 1;">📦 Mission: <b>${dogTotalWater}L</b></div>
+          <div style="flex: 1;">📦 Mission: <b>${dogTotalWater}</b></div>
           <div style="flex: 1;">🍎 Mission: <b>${dogTotalCals}kcal</b></div>
         </div>
       </div>`;

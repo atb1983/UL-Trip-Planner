@@ -134,8 +134,11 @@ const SituationReportView = {
     if (weatherObj && !weatherObj.isManual) {
       modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
     }
-    const updated = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated} • ` : "";
-    return `<div><small style="opacity: 0.7;">${updated}${modeLabel}</small></div>`;
+    const updatedText = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
+    const refreshIcon = (weatherObj && !weatherObj.isManual) ? 
+      ` <span onclick="event.stopPropagation(); process(true)" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Refresh Forecast">🔄</span>` : "";
+    
+    return `<div style="display: flex; justify-content: space-between; align-items: center;"><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updatedText}${refreshIcon}</small><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()">${modeLabel}</small></div>`;
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
@@ -623,7 +626,7 @@ class MissionPlanner {
     const actLower = activity.toLowerCase();
     const isHighIntensity = actLower.includes("running") || actLower.includes("cycling");
     const result = {
-      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: {}, sleep: {},
+      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: { active: "-", sleep: "-" }, sleep: {},
       recentRain: weather?.recentRain ?? false, autoDetectedRain: weather?.autoDetectedRain ?? false,
       timestamp: Date.now(), locationLabel: weather ? "" : getLocationLabel(cityInput)
     };
@@ -1385,7 +1388,18 @@ function calculateMissionScore(params) {
   const scoreColor = missionScore > 80 ? "#2ecc71" : (missionScore > 50 ? "#f1c40f" : "#e74c3c");
   scoreExplanation += `\nFinal Score: ${missionScore}/100`;
 
-  return { missionScore, scoreExplanation, scoreColor, maxWeatherSeverity };
+  return { 
+    missionScore, 
+    scoreExplanation, 
+    scoreColor, 
+    maxWeatherSeverity,
+    // Map fields for SituationReportView
+    value: missionScore,
+    explanation: scoreExplanation,
+    color: scoreColor,
+    pulseClass: missionScore < 40 ? "vis-alert-pulse" : "",
+    alertIcon: missionScore < 40 ? "⚠️ " : ""
+  };
 }
 
 function getRandomULTip() {
@@ -1476,7 +1490,10 @@ function getMissionDayLabel(idx) {
  */
 function _calculateRequirements(p) {
   const { searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing } = p;
-  const durHours = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 24);
+  
+  const activeHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : CONFIG.HUMAN.ACTIVE_HRS_OVERNIGHT);
+  const restHrs = duration === 'overnight' ? CONFIG.HUMAN.REST_HRS_OVERNIGHT : 0;
+
   const checklist = [];
 
   // Determine base rates from CONFIG
@@ -1487,6 +1504,9 @@ function _calculateRequirements(p) {
   let { hWR, dWR, hCR, dCR } = CONFIG.HYDRATION_RATES[type];
 
   // Environmental multipliers
+  const envMult = nutritionTemp >= 28 ? 1.6 : (nutritionTemp > 25 ? 1.3 : 1.0);
+  const dogEnvMult = nutritionTemp >= 28 ? 1.8 : (nutritionTemp > 25 ? 1.5 : 1.0);
+
   if (nutritionTemp >= 28) { 
     hWR *= 1.6; 
     dWR *= 1.8; 
@@ -1495,15 +1515,17 @@ function _calculateRequirements(p) {
     dWR *= 1.5; 
   }
 
-  const humanWater = (hWR * userWeight * durHours) / 1000;
-  const humanCals = Math.round(hCR * userWeight * durHours);
+  // Calculate Totals (Active + Resting metabolism)
+  const humanWater = ((hWR * userWeight * activeHrs) + (CONFIG.HUMAN.REST_WATER * envMult * userWeight * restHrs)) / 1000;
+  const humanCals = Math.round((hCR * userWeight * activeHrs) + (CONFIG.HUMAN.REST_CAL * userWeight * restHrs));
   
   checklist.push({ name: `💧 Water (Human): ${humanWater.toFixed(1)}L`, weight: humanWater, consumable: true });
   checklist.push({ name: `🍎 Food (Human): ${humanCals.toLocaleString()} kcal`, weight: parseFloat((humanCals / 4000).toFixed(2)), consumable: true });
 
   if (dogComing && dogWeight > 0) {
-    const dogWater = (dWR * dogWeight * durHours) / 1000;
-    const dogCals = Math.round(dCR * dogWeight * durHours);
+    const dogWater = ((dWR * dogWeight * activeHrs) + (CONFIG.DOG.REST_WATER * dogEnvMult * dogWeight * restHrs)) / 1000;
+    const dogCals = Math.round((dCR * dogWeight * activeHrs) + (CONFIG.DOG.REST_CAL * dogWeight * restHrs));
+    
     checklist.push({ name: `🐾 Water (Dog): ${dogWater.toFixed(1)}L`, weight: dogWater, consumable: true });
     checklist.push({ name: `🦴 Food (Dog): ${dogCals.toLocaleString()} kcal`, weight: parseFloat((dogCals / 3500).toFixed(2)), consumable: true });
   }
