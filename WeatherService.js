@@ -130,6 +130,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         pop = 0.35;
         cond = "Rain";
         windSpeed = 20 + (i % 8); // Breezy: 20-28 km/h
+        humidity = 90; // Force high humidity for condensation test
       }
 
       // "EXTREME" scenario: survival conditions (Red warnings: Freezing, Gale, Heavy Rain)
@@ -160,7 +161,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         dt: dt,
         main: { 
           temp: Math.round(temp), 
-          feels_like: Math.round(temp - (windSpeed * 0.2)), 
+          feels_like: Math.round(temp - (windSpeed * 0.2)),
           humidity: scenario === 'heat' ? 72 : Math.round(60 + 10 * Math.sin(hour * Math.PI / 12)) 
         },
         weather: [{ main: cond }],
@@ -179,7 +180,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         main: { 
           temp: isHeat ? 36 : (isExtreme ? -2 : (isBad ? 9 : (isNight ? 5 : 20))), 
           feels_like: isHeat ? 35 : (isExtreme ? -12 : (isBad ? 6 : (isNight ? 3 : 19))), 
-          humidity: isHeat ? 75 : (isBad ? 70 : 60) 
+          humidity: isHeat ? 75 : (isBad ? 90 : 60) // Set humidity to 90 for 'bad' scenario
         }, 
         coord: { lat: 40.41, lon: -3.70 }, 
         id: 9999,
@@ -383,16 +384,16 @@ const WeatherInteractor = {
     const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
 
     // Get moonrise/moonset (mocked for OWM 2.5)
-    let moonrise, moonset;
-    if (data.moonrise !== undefined && data.moonset !== undefined) {
+    let moonrise, moonset; // Declare moonrise and moonset here
+    if (data.moonrise !== undefined && data.moonset !== undefined) { // Check if already provided by raw data
         // Moonrise/moonset already provided by the raw data (e.g., MockWeatherProvider)
         moonrise = data.moonrise;
         moonset = data.moonset;
-    } else if (typeof provider.getMoonTimes === 'function') {
+    } else if (typeof provider.getMoonTimes === 'function') { // Otherwise, try to get from provider
         const moonTimes = provider.getMoonTimes(sunrise, sunset);
         moonrise = moonTimes.moonrise;
         moonset = moonTimes.moonset;
-    } else {
+    } else { // Default if no moon times are available
         moonrise = "N/A";
         moonset = "N/A";
     }

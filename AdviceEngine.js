@@ -97,6 +97,15 @@ const AdviceModules = {
       }
     }
   },
+  TickAdvice: {
+    check(ctx) {
+      const month = new Date().getMonth();
+      // Ticks are active March (2) to October (9) when temps are above 7°C
+      if (month >= 2 && month <= 9 && (ctx.temp || 0) > 7) {
+        ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT");
+      }
+    }
+  },
   NutritionAdvice: {
     check(ctx) {
       if (ctx.targetTemp >= 30) {

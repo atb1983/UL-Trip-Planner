@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.2.7-2024.04.26"; // Bumping to verify Web App Deployment
+const APP_VERSION = "v1.3.33-2024.04.26"; // Shelter logic: detailed Pyramid/Storm Tent explanation
 
 /**
  * Includes a file's content into the template.
