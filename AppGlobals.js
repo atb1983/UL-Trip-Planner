@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.44-2024.04.26"; // UI/UX: Reverted to vertical list for technical specs
+const APP_VERSION = "v1.3.71-2024.04.26"; // UI: Standardized weather icons and fixed wind consistency
 
 /**
  * Includes a file's content into the template.

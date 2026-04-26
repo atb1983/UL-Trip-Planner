@@ -29,8 +29,8 @@ const AdviceModules = {
     check(ctx) {
       const w = ctx.maxWind || 0;
       if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND HAZARD');
-      else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '💨 WIND ALERT');
-      else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '💨 BREEZY');
+      else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '🚩 WIND ALERT');
+      else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '🚩 BREEZY');
     }
   },
   DogAdvice: {
