@@ -1,0 +1,469 @@
+ <script>
+/**
+ * Initialization and Event Listeners
+ */
+let isProcessing = false;
+let lastApiResult = null; 
+
+window.addEventListener('load', function() {
+  document.getElementById('setup-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+
+  google.script.run
+    .withSuccessHandler(function(state) {
+      const loader = document.getElementById('loader');
+      const setupView = document.getElementById('setup-view');
+
+      if (!state || (!state.params && !state.result)) {
+        if (loader) loader.classList.add('hidden');
+        if (setupView) setupView.classList.remove('hidden');
+        changeStep(1);
+      } else {
+        if (state.params) {
+          const p = state.params;
+          setActivity(p.activity || "Hiking 🏔️");
+          document.getElementById('loc-in').value = p.cityInput || "";
+          toggleClearBtn();
+          setForecastSource(p.weatherMode || "live");
+          document.getElementById('tmp-in').value = p.manualTemp;
+          setStartDate(p.startDate || "0");
+          setDuration(p.duration || "quick");
+          setSleepMode(p.sleepMode || "comfort");
+          document.getElementById('user-weight-in').value = p.userWeight || 68;
+          setDogComing(p.dogComing === undefined ? true : p.dogComing);
+          document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
+          toggleSleepBox();
+        }
+
+        if (state.result) {
+          const ageMs = Date.now() - (state.result.timestamp || 0);
+          if (ageMs > 60000 || state.result.startDate === undefined) {
+            process(true);
+          } else {
+            draw(state.result);
+          }
+        } else {
+          if (loader) loader.classList.add('hidden');
+          if (setupView) setupView.classList.remove('hidden');
+          if (state.params && state.params.startDate !== undefined) changeStep(3);
+          else changeStep(1);
+        }
+      }
+    })
+    .withFailureHandler(handleGlobalError)
+    .getLastMissionState();
+});
+
+/**
+ * UI Selection Helpers (SOLID: DRY)
+ */
+function _updateSelection(containerSelector, val, inputId) {
+  document.querySelectorAll(`${containerSelector} .option-opt, ${containerSelector} .duration-opt`).forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  const input = document.getElementById(inputId);
+  if (input) input.value = val;
+}
+
+function setActivity(val) { _updateSelection('#step-1', val, 'act-in'); }
+function setStartDate(val) { _updateSelection('#step-3', val, 'start-date-in'); }
+function setSleepMode(val) { _updateSelection('#sleep-system-box', val, 'sleep-mode-in'); }
+
+function setDogComing(coming) {
+  const cb = document.getElementById('dog-coming');
+  if (cb) cb.checked = coming;
+  document.getElementById('dog-no-btn').classList.toggle('active', !coming);
+  document.getElementById('dog-yes-btn').classList.toggle('active', coming);
+  document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
+}
+
+function setForecastSource(val) {
+  _updateSelection('#step-2', val, 'logic-in');
+  const isManual = val === 'manual';
+  document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
+  const weatherCard = document.getElementById('weather-card-id');
+  if (weatherCard) weatherCard.classList.toggle('hidden', isManual);
+}
+
+function setDuration(val) {
+  _updateSelection('#step-3', val, 'duration-in');
+  if (val === 'overnight') {
+    const sleepMode = document.getElementById('sleep-mode-in').value;
+    if (!sleepMode || sleepMode === 'none') setSleepMode('comfort');
+  }
+  toggleSleepBox();
+}
+function toggleSleepBox() {
+  const duration = document.getElementById('duration-in').value;
+  const sleepBox = document.getElementById('sleep-system-box');
+  if (sleepBox) sleepBox.classList.toggle('hidden', duration !== 'overnight');
+}
+
+/**
+ * Shared Tooltip Logic (SOLID: Dry & SRP)
+ */
+function _handleTooltipToggle(event, el, groupClass) {
+  event.stopPropagation();
+  const isActive = el.classList.contains('active');
+  document.querySelectorAll(`.${groupClass}.active`).forEach(b => b.classList.remove('active'));
+  if (!isActive) {
+    el.classList.add('active');
+    const close = () => { el.classList.remove('active'); document.removeEventListener('click', close); };
+    document.addEventListener('click', close, { once: true });
+  }
+}
+
+function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
+function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
+
+function clearLocation() {
+  const locIn = document.getElementById('loc-in');
+  locIn.value = '';
+  toggleClearBtn();
+  locIn.focus();
+}
+
+function toggleClearBtn() {
+  const locIn = document.getElementById('loc-in');
+  const clearBtn = document.getElementById('clear-loc-btn');
+  if (clearBtn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
+}
+
+function highlightLocationField() {
+  const locIn = document.getElementById('loc-in');
+  const badge = locIn.closest('.input-badge');
+  if (badge) {
+    badge.classList.add('badge-highlight');
+    setTimeout(() => badge.classList.remove('badge-highlight'), 2000);
+  }
+}
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation is not supported by your browser.");
+    return;
+  }
+  const loader = document.getElementById('step-2-loader');
+  const locIn = document.getElementById('loc-in');
+  const gpsBtn = document.getElementById('gps-btn');
+  loader.classList.remove('hidden');
+  gpsBtn.classList.add('pulsing-gps');
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const lat = position.coords.latitude, lon = position.coords.longitude;
+      google.script.run
+        .withSuccessHandler((cityName) => {
+          locIn.value = cityName;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .withFailureHandler((err) => {
+          locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .reverseGeocode(lat, lon);
+    },
+    (error) => {
+      loader.classList.add('hidden');
+      gpsBtn.classList.remove('pulsing-gps');
+      alert("Location error: " + error.message);
+    }
+  );
+}
+
+function changeStep(stepNumber) {
+  const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
+  const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
+  if (stepNumber > currentStep) {
+    if (currentStep === 2) {
+      const loc = document.getElementById('loc-in').value.trim();
+      if (!loc) {
+        alert("Please provide a location.");
+        highlightLocationField();
+        return;
+      }
+    }
+  }
+  document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
+  document.getElementById('step-' + stepNumber).classList.remove('hidden');
+  document.querySelectorAll('.dot').forEach((dot, idx) => {
+    dot.classList.toggle('active', idx === (stepNumber - 1));
+  });
+}
+
+function createGearRow(label, value, additionalClass = "") {
+  let finalClass = "gear-row";
+  if (additionalClass) finalClass += ` ${additionalClass}`;
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('💨'))) {
+    finalClass += " extra-hazard-row";
+  }
+  return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
+}
+
+function handleGlobalError(err) {
+  isProcessing = false;
+  document.getElementById('loader').classList.add('hidden');
+  showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+}
+
+function showErrorOverlay(r) {
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  document.getElementById('error-overlay').classList.remove('hidden');
+  document.getElementById('loader').classList.add('hidden');
+}
+
+function backToWizard() {
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  changeStep(1);
+  window.scrollTo(0, 0);
+}
+
+function showDebugJson() {
+  if (!lastApiResult) return;
+  let debugOutput = { "Weather Data": lastApiResult.weather };
+  document.getElementById('debug-content').innerText = JSON.stringify(debugOutput, null, 2);
+  document.getElementById('debug-overlay').classList.remove('hidden');
+  document.getElementById('result-view').style.maxWidth = '1100px';
+  google.script.host.setWidth(1000);
+}
+
+function closeDebugJson() {
+  document.getElementById('debug-overlay').classList.add('hidden');
+  document.getElementById('result-view').style.maxWidth = '600px';
+  google.script.host.setWidth(700);
+}
+
+/**
+ * Global Navigation & Session Logic
+ */
+function openGearSheet() {
+  google.script.run.withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
+}
+
+function clearCache() {
+  if (!confirm("Clear all data and results?")) return;
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  google.script.run
+    .withSuccessHandler(() => { localStorage.clear(); location.reload(); })
+    .withFailureHandler(handleGlobalError)
+    .clearMissionState();
+}
+
+function process(forceRefresh = false) {  
+  document.getElementById('setup-view').classList.add('hidden');
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  const activity = document.getElementById('act-in').value;  
+  const location = document.getElementById('loc-in').value.trim();
+  const temp = document.getElementById('tmp-in').value;
+  const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
+  const dogComing = document.getElementById('dog-coming').checked;
+  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
+  const duration = document.getElementById('duration-in').value;
+  const sleepMode = document.getElementById('sleep-mode-in').value;
+  const weatherMode = document.getElementById('logic-in').value;
+  const startDate = document.getElementById('start-date-in').value;
+
+  google.script.run
+    .withSuccessHandler(draw)
+    .withFailureHandler(handleGlobalError)
+    .getGearData(activity, temp, location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate);
+}
+
+/**
+ * UI Rendering Orchestrator (SOLID: SRP)
+ */
+function draw(r) {
+  lastApiResult = r;
+  const loader = document.getElementById('loader');
+  if (loader) loader.classList.add('hidden');
+  if (r && r.error) return showErrorOverlay(r);
+
+  document.getElementById('result-view').classList.remove('hidden');
+
+  _updateBasicUI(r);
+  _updateHazards(r);
+  _updateWeather(r);
+  _updateGearSections(r);
+  _updateNutrition(r);
+  renderChecklist(r.totalList);
+}
+
+function _updateBasicUI(r) {
+  const hasW = !!r.weather, w = r.weather;
+  document.getElementById('city-id-store').value = hasW ? w.cityId : "";
+  document.getElementById('out-head').innerText = hasW ? w.location : (r.locationLabel || "Manual Location");
+  document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
+  document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
+  document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
+  document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+}
+
+function _updateHazards(r) {
+  const banner = document.querySelector('.status-banner');
+  if (banner && r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
+}
+
+function _updateWeather(r) {
+  if (!r.weather) return;
+  const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
+  const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+
+  document.getElementById('weather-header-dates').innerText = (isOvernight && w.days[startIdx+1]) ? `${mDay1.dateLabel} - ${w.days[startIdx+1].dateLabel}` : "";
+  
+  const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
+  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 && isNightNow));
+  applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
+
+  // Daylight Progress
+  const progressWrapper = document.getElementById('daylight-progress-wrapper');
+  if (progressWrapper && w.sunriseRaw && w.sunsetRaw && startIdx === 0) {
+    const now = Math.floor(Date.now() / 1000);
+    let percent = 0;
+    if (now > w.sunsetRaw) percent = 100;
+    else if (now > w.sunriseRaw) percent = Math.round(((now - w.sunriseRaw) / (w.sunsetRaw - w.sunriseRaw)) * 100);
+    document.getElementById('daylight-progress-fill').style.width = percent + '%';
+    document.getElementById('daylight-percent-text').innerText = percent + '%';
+    progressWrapper.classList.remove('hidden');
+  } else if (progressWrapper) progressWrapper.classList.add('hidden');
+
+  renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow);
+  if (isOvernight && w.days[startIdx + 1]) renderWeatherCard('card-cold', startIdx + 1, w.days[startIdx + 1], null, false);
+}
+
+function renderWeatherCard(containerId, dayIdx, dayData, current, isNight) {
+  const isToday = containerId === 'card-today-split';
+  const updateSlot = (prefix, slot, time) => {
+    applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
+    const iconEl = document.getElementById(`${prefix}-icon`);
+    if (iconEl) iconEl.innerText = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
+    document.getElementById(`${prefix}-feel`).innerText = `🌡️ Feels ${slot.feel}`;
+    document.getElementById(`${prefix}-wind`).innerText = `${slot.wind}km/h`;
+    document.getElementById(`${prefix}-rain`).innerText = `${slot.rain}%`;
+    document.getElementById(`${prefix}-hum`).innerText = `${slot.humidity}%`;
+    const headerId = prefix === 't2' ? 'w-today-min-time-header' : (prefix === 't1' ? 'w-peak-time-header' : (prefix === 't3' ? 'w-cold-time-header' : 'w-tom-peak-time-header'));
+    const headerEl = document.getElementById(headerId);
+    if (headerEl && time) headerEl.innerText = `@${time}`;
+  };
+
+  if (isToday) {
+    document.getElementById('d1-label-main').innerText = `🗓️ ${dayData.dateLabel} (TODAY)`;
+    if (current) updateSlot('w-now', current, null);
+    updateSlot('t2', dayData.cold, dayData.coldTime);
+    updateSlot('t1', dayData.peak, dayData.peakTime);
+  } else {
+    document.getElementById('d2-label').innerText = `🗓️ ${dayData.dateLabel} (TOMORROW)`;
+    updateSlot('t3', dayData.cold, dayData.coldTime);
+    updateSlot('t4', dayData.peak, dayData.peakTime);
+  }
+}
+
+function getWeatherEmoji(condition, isNight) {
+  const c = (condition || "").toLowerCase();
+  if (c.includes("thunderstorm")) return "⛈️";
+  if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
+  if (c.includes("snow")) return "❄️";
+  if (c.includes("clear")) return isNight ? "🌙" : "☀️";
+  if (c.includes("cloud")) return "☁️";
+  if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+  return isNight ? "🌙" : "🌡️";
+}
+
+function _updateGearSections(r) {
+  const c = r.clothing, isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  document.getElementById('out-cloth').innerHTML = 
+    createGearRow("👕 Active", c.active) + createGearRow("🧥 Static", c.static) +
+    createGearRow("🌧️ Shell", c.shell) + createGearRow("👖 Bottom", c.bottom) +
+    createGearRow("👟 Shoes", c.shoes) + createGearRow("🧤 Gloves", c.gloves) +
+    createGearRow("👓 Accessories", c.accessories) + (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
+  
+  const sleepCard = document.getElementById('out-sleep-card');
+  if (sleepCard) {
+    sleepCard.classList.toggle('hidden', !isOvernight);
+    if (isOvernight) {
+      const s = r.sleep, modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
+      document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+      document.getElementById('out-sleep').innerHTML = createGearRow("⛺ Shelter", s.tent) + createGearRow("📏 Pad", s.pad) + createGearRow("🛌 Bag", s.bag) + createGearRow("👕 Base", s.base) + createGearRow("🧣 Accessories", s.acc);
+    }
+  }
+  document.getElementById('out-dog').innerHTML = createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static", r.dog.sleep) + (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
+}
+
+function _updateNutrition(r) {
+  const cont = document.getElementById('out-nutrition');
+  if (!cont || !r.totalList) return;
+  const consumables = r.totalList.filter(i => i.consumable);
+  cont.innerHTML = consumables.map(c => createGearRow(c.name.split(':')[0], c.name.split(':')[1] || "Included")).join('');
+}
+
+function renderChecklist(list) {
+  const cont = document.getElementById('checklist-container');
+  cont.innerHTML = "";
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
+  list.forEach(item => {
+    const isChecked = savedState[item.name] === true;
+    let div = document.createElement('div');
+    div.className = "todo-item" + (isChecked ? " checked" : "") + (item.consumable ? " consumable" : "");
+    div.innerHTML = `<input type="checkbox" ${isChecked ? 'checked' : ''}> <span>${item.name}</span>`;
+    div.setAttribute('data-weight', item.weight);
+    div.onclick = function() { 
+      let c = this.querySelector('input'); 
+      c.checked = !c.checked; 
+      this.classList.toggle('checked', c.checked); 
+      savedState[item.name] = c.checked;
+      localStorage.setItem('gear_checklist_state', JSON.stringify(savedState));
+      updateProgressBar();
+    };
+    cont.appendChild(div);
+  });
+  updateProgressBar();
+}
+
+function updateProgressBar() {
+  const items = document.querySelectorAll('.todo-item'), checked = document.querySelectorAll('.todo-item.checked');
+  let packedWeight = 0, totalWeight = 0;
+  items.forEach(el => {
+    const w = parseFloat(el.getAttribute('data-weight') || 0);
+    totalWeight += w;
+    if (el.classList.contains('checked')) packedWeight += w;
+  });
+  const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
+  document.getElementById('progress-bar').style.width = percent + '%';
+  document.getElementById('out-weight').innerText = packedWeight.toFixed(2) + "kg / " + totalWeight.toFixed(2) + "kg";
+}
+
+function copyGearList() {
+  const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
+  copyToClipboard(items, "List copied!");
+}
+
+function copyToClipboard(text, msg) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  document.body.appendChild(textArea);
+  textArea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textArea);
+  if (msg) alert(msg);
+}
+
+function applyWeatherStyles(id, type, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let val = parseInt(value);
+  el.style.color = val < 5 ? "#3498db" : (val > 25 ? "#f1c40f" : "#fff");
+  el.innerText = isNaN(val) ? "--" : val + "°C";
+}
+</script>

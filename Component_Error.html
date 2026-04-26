@@ -1,0 +1,15 @@
+<div id="error-overlay" class="hidden">
+  <div class="error-box">
+    <h3 style="margin-top:0; color:#ff7675;">🚨 SERVER ERROR</h3>
+    <div id="error-msg" style="font-weight:bold; margin-bottom:10px;"></div>
+    <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;"></span></div>
+    <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
+    <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;"></pre>
+    <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
+    <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;"></pre>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <button onclick="copyToClipboard('Error: ' + document.getElementById('error-msg').innerText + '\nLoc: ' + document.getElementById('error-loc').innerText + '\nStack: ' + document.getElementById('error-stack').innerText, 'Error copied!')" style="background:#444; margin:0;">📋 COPY ERROR</button>
+      <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
+    </div>
+  </div>
+</div>

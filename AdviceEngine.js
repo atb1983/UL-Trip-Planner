@@ -35,6 +35,15 @@ const AdviceModules = {
       if (ctx.missionScore < 40) ctx.add("Critical safety margin. Prioritize staying dry.", "warning", "🌡️ HYPOTHERMIA RISK");
       if (ctx.duration === 'quick' && ctx.isNight) ctx.add("Mission starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
     }
+  },
+  TerrainAdvice: {
+    check(ctx) {
+      if (ctx.weatherObj && ctx.weatherObj.recentRain) {
+        const isCycling = (ctx.activity || "").toLowerCase().includes("cycl");
+        const hazard = isCycling ? "Slippery tarmac" : "Muddy trails";
+        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust footwork/tactics accordingly.`, 'warning', '⚙️ GEAR & TACTICS');
+      }
+    }
   }
 };
 
