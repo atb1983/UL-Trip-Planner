@@ -134,11 +134,11 @@ const SituationReportView = {
     else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
 
     const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
-    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}</small><br>` : "";
+    const moonLine = isOvernight ? `<div style="margin-bottom: 10px;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.6;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small></div>` : "";
 
     const hazardColor = "#ff7675"; // Warning Red
     const advisoryColor = "#f1c40f"; // Advisory Yellow
-    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<small style="color: ${advisoryColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</small><br>` : "";
+    const pollutionLine = (isOvernight && isFullMoon) ? `<div style="margin-bottom: 10px;"><small style="color: ${advisoryColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b> High ambient light.</small></div>` : "";
 
     // Tactical Shelter Logic
     let sType = "Standard Tent (3-Season)";
@@ -148,11 +148,11 @@ const SituationReportView = {
     else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
     const isDynamic = sType !== "Standard Tent (3-Season)";
-    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><br>` : "";
+    const shelterLine = isOvernight ? `<div style="margin-bottom: 10px;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small></div>` : "";
 
     // Ground Stakes Logic
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
-    const stakeLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b> <span style="color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><br>` : "";
+    const stakeLine = isOvernight ? `<div style="margin-bottom: 10px;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
     const isCondensationRisk = humidity >= 85 && temp < 10;
@@ -288,18 +288,20 @@ const SituationReportView = {
       return stormStyles + 
              `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
              `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
-             `<div style="font-size: 14px; opacity: 0.7; text-align: left; margin-bottom: 10px; line-height: 1.4; padding: 0 15px;">The Wind Rose visualizes predicted wind direction relative to your shelter. Secondary icons indicate specific environmental hazards detected for this mission site.</div>` +
              `<div style="text-align: center; margin-top: 5px; font-size: 11px;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
              `<div style="display: grid; grid-template-columns: repeat(5, 30px); grid-template-rows: repeat(5, 30px); gap: 4px; text-align: center; font-family: monospace; font-size: 10px; margin: 10px auto; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 8px; ${gridBorderStyle}">` +
                roseItems.join('') + 
              `</div>` +
-             `<div style="margin-top: 15px; line-height: 1.5;">` +
-               moonLine + pollutionLine + shelterLine + stakeLine + envAdvice +
+             `<div style="background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px; padding: 12px; margin: 15px 0;">` +
+               `<small style="display: block; color: var(--accent); margin-bottom: 4px; text-transform: uppercase; font-size: 9px; letter-spacing: 1px;">Tactical Directive</small>` +
+               `<div style="font-size: 12px; line-height: 1.5;">` +
+                 `💡 <b>Pitch:</b> Orient tent rear towards ${compass}. ${tarpTip} Anchor windward corners first to prevent kiting.</small>` +
+               `</div>` +
              `</div>` +
-             `<div style="margin-top: 5px; line-height: 1.5;">` +
-               `&nbsp;&nbsp;&nbsp;💡 <small style="opacity:0.8;">` +
-               `<b>Tactics:</b> Orient tent rear towards ${compass}. ${tarpTip} Anchor windward corners first to prevent "kiting" (flying away) during setup.</small>` +
+             `<div style="margin-top: 10px;">` +
+               moonLine + shelterLine + stakeLine + pollutionLine + 
              `</div>` +
+             `<div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 10px;">${envAdvice}</div>` +
              `<details class="tactical-dive" style="margin: 10px 0 10px 15px;">` +
                `<summary>🧠 TACTICAL DEEP DIVE (Expand)</summary>` +
                `<div style="margin-top: 8px; font-size: 16px; font-family: sans-serif; line-height: 1.6; border-left: 2px solid var(--accent); padding-left: 12px; opacity: 0.9;">` +
