@@ -23,12 +23,13 @@ const SituationReportView = {
     return ""; // Metadata moved to Briefing Header
   },
 
-  renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
+  renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon, elevation) {
     const capitalizedDur = durationLabel.charAt(0).toUpperCase() + durationLabel.slice(1);
     return `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
       `<b>📋 MISSION PLAN</b><br>` +
       `&nbsp;&nbsp;&nbsp;${startDayInfo.icon} <b>Start:</b> ${startDayInfo.name}<br>` +
       `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
+      (elevation ? `&nbsp;&nbsp;&nbsp;⛰️ <b>Elevation:</b> ${elevation}m<br>` : '') +
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   },
 

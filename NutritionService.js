@@ -22,6 +22,7 @@ const NutritionService = {
     const hWaterRate = (hWR * envMult * userWeight) / 1000;
     const hCalsRate = Math.round((hCR * userWeight) * (envMult > 1.3 ? 1.15 : 1.0));
     const dWaterRate = dogComing ? (dWR * envMult * dogWeight) / 1000 : 0;
+    const dCalsRate = dogComing ? Math.round((dCR * dogWeight) * (envMult > 1.3 ? 1.15 : 1.0)) : 0;
 
     // Electrolyte Calculation (Standard UL: ~1.5 tabs per 1L, higher in heat)
     const tabsPerLiter = envMult >= 1.6 ? 2 : 1.5;
@@ -37,17 +38,20 @@ const NutritionService = {
     }
 
     let totalDogWater = 0;
+    let totalDogCals = 0;
     if (dogComing && dogWeight > 0) {
       // Include dog resting hydration and heat scaling
       totalDogWater = ((dWR * envMult * dogWeight * activeHrs) + (CONFIG.DOG.REST_WATER * envMult * dogWeight * restHrs)) / 1000;
+      totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (CONFIG.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
       checklist.push({ name: `🐾 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true });
+      checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true });
     }
 
     return { 
       checklist, 
       activeHrs, restHrs, totalHrs: (activeHrs + restHrs),
-      hWaterRate, hCalsRate, dWaterRate, tabsPerLiter,
-      humanWater, humanCals, electrolyteTabs, totalDogWater
+      hWaterRate, hCalsRate, dWaterRate, dCalsRate, tabsPerLiter,
+      humanWater, humanCals, electrolyteTabs, totalDogWater, totalDogCals
     };
   }
 };

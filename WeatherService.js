@@ -4,6 +4,7 @@
  */
 class BaseWeatherProvider {
   fetch(location) { throw new Error("Method 'fetch()' must be implemented."); }
+  getElevation(lat, lon) { throw new Error("Method 'getElevation()' must be implemented."); }
   formatSlot(match, isRealTime) { throw new Error("Method 'formatSlot()' must be implemented."); }
   reverseGeocode(lat, lon) { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
 }
@@ -31,7 +32,10 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const forecast = JSON.parse(forecastRes.getContentText());
     if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
 
-    return { current, forecast };
+    // Fetch elevation separately (real implementation would use a dedicated Elevation API)
+    const elevation = this.getElevation(current.coord.lat, current.coord.lon);
+
+    return { current, forecast, elevation };
   }
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
@@ -53,6 +57,11 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     // Decoupled: Severity and Icons are UI/Analysis concerns, handled during normalization or by the Interactor
     return slot;
   }
+  
+  getElevation(lat, lon) {
+    // Placeholder: A real implementation would call a dedicated Elevation API (e.g., Google Maps Elevation API)
+    return Math.floor(Math.random() * 300) + 500; // Narrower mock range (500m-800m) for testing
+  }
 
   reverseGeocode(lat, lon) {
     try {
@@ -67,6 +76,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
 class MockWeatherProvider extends BaseWeatherProvider {
   constructor() {
     super();
+    this.mockElevation = 648; // Realistic plateau elevation for consistent testing (e.g., near Ciudad Real)
   }
 
   fetch(loc, scenario = "clear") {
@@ -166,8 +176,13 @@ class MockWeatherProvider extends BaseWeatherProvider {
       forecast: { 
         list: list, 
         city: { timezone: 0, sunrise: mockSunrise, sunset: mockSunset } 
-      } 
+      },
+      elevation: this.mockElevation // Add mock elevation
     }; 
+  }
+
+  getElevation(lat, lon) {
+    return this.mockElevation; // Return consistent mock elevation
   }
 
   formatSlot(match, isRealTime = false) {
@@ -348,7 +363,8 @@ const WeatherInteractor = {
       recentRain: hasRecentPrecipitation,
       sunset: getTime(sunset), sunrise: getTime(sunrise), sunriseRaw: sunrise, sunsetRaw: sunset,
       lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
-      days, current: provider.formatSlot(current, true)
+      days, current: provider.formatSlot(current, true),
+      elevation: data.elevation // Pass elevation from rawData
     };
   },
 

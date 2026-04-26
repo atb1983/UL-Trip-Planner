@@ -55,8 +55,9 @@ class MissionPlanner {
     result.nutritionMeta = { 
       activeHrs: nutrition.activeHrs, restHrs: nutrition.restHrs, totalHrs: nutrition.totalHrs,
       hWaterRate: nutrition.hWaterRate, hCalsRate: nutrition.hCalsRate, 
-      dWaterRate: nutrition.dWaterRate, tabsPerLiter: nutrition.tabsPerLiter,
-      totalWater: nutrition.humanWater, totalCals: nutrition.humanCals, totalDogWater: nutrition.totalDogWater
+      dWaterRate: nutrition.dWaterRate, dCalsRate: nutrition.dCalsRate, tabsPerLiter: nutrition.tabsPerLiter,
+      totalWater: nutrition.humanWater, totalCals: nutrition.humanCals, 
+      totalDogWater: nutrition.totalDogWater, totalDogCals: nutrition.totalDogCals
     };
 
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration);
