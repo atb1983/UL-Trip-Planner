@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.42-2024.04.26"; // Added Ventilation advice for condensation
+const APP_VERSION = "v1.3.44-2024.04.26"; // UI/UX: Reverted to vertical list for technical specs
 
 /**
  * Includes a file's content into the template.
