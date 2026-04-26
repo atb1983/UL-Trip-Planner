@@ -58,7 +58,7 @@ const SituationReportPresenter = {
 
     const sections = [
       SituationReportView.renderDashboardHeader(weatherObj, weatherMode, cityInput),
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾"),
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾", weatherObj.elevation),
       this._preparePulse(weatherObj, isNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj),
       this._prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp),
