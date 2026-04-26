@@ -55,14 +55,14 @@ const CONFIG = {
     NO_HEADLAMP_PENALTY: 25,
   },
   HYDRATION_RATES: {
-    aerobic:  { hWR: 10, dWR: 15, hCR: 9, dCR: 12 },  // Run/Cycle (Dogs pant heavily)
-    standard: { hWR: 7,  dWR: 10, hCR: 5.5, dCR: 7 }, // Hike
-    low:      { hWR: 1.8, dWR: 3.5, hCR: 3.5, dCR: 3 } // Lean Profile (1.8ml/kg/hr for walking)
+    aerobic:  { hWR: 14, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output)
+    standard: { hWR: 9,  dWR: 14, hCR: 7.5, dCR: 9.5 }, // Hike
+    low:      { hWR: 4.5, dWR: 7.5, hCR: 5.5, dCR: 5.5 } // Walk (Revised for safer minimums)
   },
   DOG: {
     WATER_BASE: 40, // ml per kg per day (base)
-    REST_WATER: 0.6, // Significant reduction for resting dog
-    REST_CAL: 1.2,   // kcal/kg/hr during rest
+    REST_WATER: 1.2, // Improved baseline for canine recovery
+    REST_CAL: 1.6,   // Revised resting metabolic rate
     ACTIVE_HRS_OVERNIGHT: 10, // 10h movement, 14h rest/camp
     REST_HRS_OVERNIGHT: 14
   },
@@ -75,8 +75,8 @@ const CONFIG = {
     SLEEP: "Sleep System"
   },
   HUMAN: {
-    REST_WATER: 0.3, // Baseline resting hydration
-    REST_CAL: 1.1,   // kcal/kg/hr
+    REST_WATER: 1.4, // Targeted ~1.5L daily baseline at rest for 70kg
+    REST_CAL: 1.4,   // Revised resting metabolic rate
     ACTIVE_HRS_OVERNIGHT: 10,
     REST_HRS_OVERNIGHT: 14
   },
