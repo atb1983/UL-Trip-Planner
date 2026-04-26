@@ -2,4 +2,7 @@
 <div style="text-align: center; margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-bottom: 30px;">
   <a href="javascript:void(0)" onclick="openGearSheet()" style="color: var(--accent); font-size: 14px; text-decoration: none; border: 1px solid var(--accent); padding: 8px 15px; border-radius: 20px; width: fit-content;">🔗 OPEN PACKWIZARD</a>
   <a href="javascript:void(0)" onclick="clearCache()" style="color: #666; font-size: 11px; text-decoration: none;">🗑️ REMOVE CACHE & RESET</a>
+  <div style="color: #444; font-size: 9px; margin-top: 5px; opacity: 0.5; font-family: monospace;">
+    Build: <?!= APP_VERSION ?> | Last Sync: <?!= getLastUpdatedTimestamp() ?>
+  </div>
 </div>
