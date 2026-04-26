@@ -1,5 +1,13 @@
+/**
+ * Includes a file's content into the template.
+ * Using createTemplateFromFile ensures nested includes are also evaluated.
+ */
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  try {
+    return HtmlService.createTemplateFromFile(filename).evaluate().getContent();
+  } catch (e) {
+    return `<!-- Error including ${filename}: ${e.message} -->`;
+  }
 }
 
 /**
@@ -37,6 +45,10 @@ function onOpen() {
     .addToUi();
 }
 
+/**
+ * Web App Entry Point.
+ * Serves the UI from Dialog.html.
+ */
 function doGet() {
   return HtmlService.createTemplateFromFile('Dialog')
     .evaluate().setTitle('Trip Planner & Gear Calc')
@@ -45,12 +57,22 @@ function doGet() {
 }
 
 function showGearDialog() {
-  const html = HtmlService.createHtmlOutputFromFile('Dialog').setWidth(700).setHeight(850); 
+  // We MUST call .evaluate() to process scriptlets like <?!= include(...) ?>
+  const template = HtmlService.createTemplateFromFile('Dialog');
+  const html = template.evaluate()
+      .setWidth(700)
+      .setHeight(850)
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+      
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
 }
 
 function showSyncDialog() {
-  const html = HtmlService.createHtmlOutputFromFile('SyncDialog').setWidth(500).setHeight(450);
+  const template = HtmlService.createTemplateFromFile('SyncDialog');
+  const html = template.evaluate()
+      .setWidth(500)
+      .setHeight(450);
+      
   SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library');
 }
 
@@ -59,6 +81,11 @@ function showSyncDialog() {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
   try {
+    // Validation: Ensure location is provided for Live/Mock modes
+    if (weatherMode !== 'manual' && (!cityInput || cityInput.trim() === "")) {
+      throw new Error("Please enter a destination to fetch the forecast.");
+    }
+
     const params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
     SessionService.saveParams(params);
 
@@ -75,13 +102,40 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
+  const storedState = props.getProperty('LAST_MISSION_STATE');
+  
+  // Default configuration for a fresh start (Solo Mission)
+  const defaults = {
+    activity: "hiking",
+    manualTemp: "gt18",
+    cityInput: "",
+    weatherMode: "live",
+    sleepMode: "none",
+    duration: "day",
+    dogComing: false, // Ensures "Solo" is selected
+    userWeight: 75,
+    dogWeight: 0,
+    startDate: "0",
+    mockScenario: "clear"
+  };
+
   return {
-    params: JSON.parse(props.getProperty('LAST_MISSION_STATE') || 'null'),
+    params: storedState ? JSON.parse(storedState) : defaults,
     result: JSON.parse(props.getProperty('LAST_RESULT') || 'null')
   };
 }
 
 function clearMissionState() { SessionService.clear(); }
+
+function clearLastResult() { PropertiesService.getUserProperties().deleteProperty('LAST_RESULT'); }
+
+/**
+ * Clears session state and re-opens the main gear dialog.
+ */
+function resetAppAndReloadDialog() {
+  clearMissionState();
+  showGearDialog();
+}
 
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
@@ -96,6 +150,10 @@ function verifyOpenWeatherKey() {
     const response = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?q=London&appid=${key}`, { muteHttpExceptions: true });
     return response.getResponseCode() === 200 ? "Valid Key" : "Invalid Key";
   } catch (e) { return ErrorHandler.format(e); }
+}
+
+function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset) {
+  return SituationReportView.renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset);
 }
 
 function getSheetUrl() {

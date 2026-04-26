@@ -37,7 +37,7 @@ window.addEventListener('load', function() {
 
         if (state.result) {
           const ageMs = Date.now() - (state.result.timestamp || 0);
-          if (ageMs > 60000 || state.result.startDate === undefined) {
+          if (ageMs > 2000 || state.result.startDate === undefined) {
             process(true);
           } else {
             draw(state.result);
@@ -272,6 +272,14 @@ function clearCache() {
     .withSuccessHandler(() => { localStorage.clear(); location.reload(); })
     .withFailureHandler(handleGlobalError)
     .clearMissionState();
+}
+
+function refreshApp() {
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  google.script.run
+    .withSuccessHandler(() => { location.reload(); })
+    .clearLastResult(); // New server function to clear just the result, not params
 }
 
 function process(forceRefresh = false) {  
@@ -516,6 +524,23 @@ function _updateGearSections(r) {
     }
   }
   document.getElementById('out-dog').innerHTML = createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static", r.dog.sleep) + (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
+
+  const envCont = document.getElementById('out-env-tactics');
+  if (envCont && r.weather) {
+    const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+    const startIdx = parseInt(r.startDate || 0);
+    const targetDay = r.weather.days[startIdx];
+    
+    // Logic: Use night data if overnight, otherwise use current/peak
+    const wind = isOvernight ? targetDay.cold.wind : r.weather.current.wind;
+    const feel = isOvernight ? parseInt(targetDay.cold.feel.replace('°C', '')) : parseInt(r.weather.current.feel.replace('°C', ''));
+    const hum = isOvernight ? targetDay.cold.humidity : r.weather.current.humidity;
+    const month = new Date().getMonth(); // 0-11
+    
+    google.script.run
+      .withSuccessHandler(html => envCont.innerHTML = html)
+      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset);
+  }
 }
 
 function _updateNutrition(r) {

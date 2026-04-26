@@ -61,9 +61,35 @@ const SituationReportView = {
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
       timeline += (i === 0 ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; font-weight:bold; ${headerStyle}">${date.toUpperCase()}</span>${rangeTxt}`;
-      hazards.forEach(ev => {
-        timeline += `<br>&nbsp;&nbsp;&nbsp;<span style="color: ${ev.sev.color}"><b>${ev.time}</b>: ${ev.sev.reason}</span>`;
+
+      const groups = [];
+      hazards.forEach(h => {
+        // Strip the temperature in parentheses to identify the core hazard type
+        const type = h.sev.reason.replace(/\(-?\d+º\)/g, '').trim();
+        const tMatch = h.sev.reason.match(/\((-?\d+)º\)/);
+        const temp = tMatch ? parseInt(tMatch[1]) : null;
+
+        if (groups.length > 0) {
+          const last = groups[groups.length - 1];
+          // Group if the hazard type and severity level (color) match the previous window
+          if (last.type === type && last.color === h.sev.color) {
+            last.end = h.time;
+            if (temp !== null) {
+              last.min = Math.min(last.min, temp);
+              last.max = Math.max(last.max, temp);
+            }
+            return;
+          }
+        }
+        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, min: temp, max: temp });
       });
+
+      groups.forEach(g => {
+        const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
+        const tStr = g.min !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
+        timeline += `<br>&nbsp;&nbsp;&nbsp;<span style="color: ${g.color}"><b>${time}</b>: ${g.type}${tStr}</span>`;
+      });
+
       if (hazards.length === 0) {
         timeline += `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
       }
@@ -85,10 +111,97 @@ const SituationReportView = {
           : `We suggest ${data.clothing} due to ${data.advice}`);
 
     return `<b>🛡️ GEAR & TACTICS</b><br>` +
-      `&nbsp;&nbsp;&nbsp;⚡ <b>Clothing:</b> ${tactics}<br>` +
+      `&nbsp;&nbsp;&nbsp;⚡ <b>Tactics:</b> ${tactics}<br>` +
       `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${data.gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> minimum temperature)</i>${data.sleepTxt}<br>` +
       `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
       `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
+  },
+
+  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const idx = Math.round(windDeg / 45) % 8;
+    const compass = directions[idx];
+    
+    // Granular Moon Phase mapping
+    const p = moonPhase;
+    let mE = "🌑", mN = "New Moon";
+    if (p > 0.05 && p <= 0.2) { mE = "🌒"; mN = "Waxing Crescent"; }
+    else if (p > 0.2 && p <= 0.3) { mE = "🌓"; mN = "First Quarter"; }
+    else if (p > 0.3 && p <= 0.45) { mE = "🌔"; mN = "Waxing Gibbous"; }
+    else if (p > 0.45 && p <= 0.55) { mE = "🌕"; mN = "Full Moon"; }
+    else if (p > 0.55 && p <= 0.7) { mE = "🌖"; mN = "Waning Gibbous"; }
+    else if (p > 0.7 && p <= 0.8) { mE = "🌗"; mN = "Last Quarter"; }
+    else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
+
+    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;${mE} <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}<br>` : "";
+    
+    const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
+    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<span style="color: #f1c40f;">⚠️ <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</span><br>` : "";
+
+    // Tactical Shelter Logic
+    let sType = "Standard loadout.";
+    if (temp >= 28) sType = "Net Tent / Tarp (Maximum airflow)";
+    else if (windSpeed >= 30) sType = "Pyramid / Tunnel (Stability)";
+    else if (windSpeed >= 15) sType = "Semi-solid Inner (Block drafts)";
+    else if (temp >= 20 && windSpeed < 10) sType = "Tarp / Flat Tarp (Minimalist)";
+
+    const isDynamic = sType !== "Standard loadout.";
+    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;⛺ <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span><br>` : "";
+
+    // Ground Stakes Logic
+    let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
+    const stakeLine = isOvernight ? `&nbsp;&nbsp;&nbsp;📍 <b>Stakes:</b> <span style="color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span><br>` : "";
+
+    // Environmental Advice (SRP: Specific Site selection)
+    let envAdvice = "";
+    if (humidity >= 85 && temp < 10) envAdvice += `&nbsp;&nbsp;&nbsp;💧 <b>Condensation:</b> High risk. Avoid riverbeds/depressions.<br>`;
+    if (month >= 3 && month <= 8 && temp > 15) envAdvice += `&nbsp;&nbsp;&nbsp;🦟 <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.<br>`;
+
+    // 3x3 Wind Rose Grid Mapping: [NW, N, NE, W, center, E, SW, S, SE]
+    const gridOrder = [7, 0, 1, 6, -1, 2, 5, 4, 3];
+    const roseItems = gridOrder.map(i => {
+      if (i === -1) {
+        // Center: The Shelter Site. Rotate ⛺ icon to face AWAY from wind direction.
+        return `<div style="transform: rotate(${windDeg}deg); font-size: 20px; display: flex; align-items: center; justify-content: center;" title="Tent Orientation">⛺</div>`;
+      }
+      const isWind = i === idx;
+      const isMoonPos = isOvernight && (i === 1); // Mock moon position at NE for visual reference
+      
+      let content = directions[i];
+      let style = "opacity:0.3;";
+      
+      if (isWind) {
+        content = "🌬️";
+        style = "color:var(--accent); font-weight:bold; font-size: 16px; filter: drop-shadow(0 0 3px var(--accent));";
+      } else if (isMoonPos) {
+        content = mE;
+        style = "opacity:1; filter: drop-shadow(0 0 5px #a29bfe); font-size: 16px;";
+      }
+      
+      return `<div style="display:flex; align-items:center; justify-content:center; ${style}">${content}</div>`;
+    });
+
+    // Tarp Orientation Tips based on compass direction
+    const orientationTips = {
+      'N': 'Orient ridgeline N-S; pitch the windward edge lower.',
+      'NE': 'Orient ridgeline NE-SW; anchor windward corners first.',
+      'E': 'Orient ridgeline E-W; keep the windward edge flush to ground.',
+      'SE': 'Orient ridgeline SE-NW; use a low-profile storm pitch.',
+      'S': 'Orient ridgeline S-N; angle stakes 45° against the pull.',
+      'SW': 'Orient ridgeline SW-NE; use a lean-to if wind is stable.',
+      'W': 'Orient ridgeline W-E; face the open side away from gusts.',
+      'NW': 'Orient ridgeline NW-SE; double-stake primary guylines.'
+    };
+    const tarpTip = orientationTips[compass] || "Minimize surface area exposed to wind.";
+
+    return `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
+           `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
+           moonLine + pollutionLine + shelterLine + stakeLine + envAdvice +
+           `&nbsp;&nbsp;&nbsp;🧭 <b>Primary Wind:</b> Coming from <b>${compass}</b> at <b>${windSpeed}km/h</b><br>` +
+           `<div style="display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 8px; text-align: center; font-family: monospace; font-size: 11px; margin: 15px 0 15px 25px; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);">` +
+           roseItems.join('') + `</div>` +
+           `&nbsp;&nbsp;&nbsp;<small style="opacity:0.7; font-style: italic; line-height: 1.2; display: block; margin-top: 5px;">` +
+           `Orient your tent's rear towards <b>${compass}</b>. ${tarpTip}</small>`;
   },
 
   getWeatherEmoji(c, isNight = false) {
