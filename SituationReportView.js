@@ -135,34 +135,49 @@ const SituationReportView = {
     else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
 
     const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
-    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;${mE} <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}<br>` : "";
-    
-    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<span style="color: #f1c40f;">⚠️ <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</span><br>` : "";
+    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">${mE} <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}</small><br>` : "";
+
+    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="color: #f1c40f;"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</span></small><br>` : "";
 
     // Tactical Shelter Logic
-    let sType = "Standard loadout.";
-    if (temp >= 28) sType = "Net Tent / Tarp (Maximum airflow)";
-    else if (windSpeed >= 30) sType = "Pyramid / Tunnel (Stability)";
-    else if (windSpeed >= 15) sType = "Semi-solid Inner (Block drafts)";
-    else if (temp >= 20 && windSpeed < 10) sType = "Tarp / Flat Tarp (Minimalist)";
+    let sType = "Standard Tent (3-Season)";
+    if (windSpeed >= 30) sType = "Pyramid Tarp or Storm Tent (Stability)";
+    else if (temp >= 28) sType = "Net Tent or Mesh Inner (Max Airflow)";
+    else if (windSpeed >= 15 || temp < 10) sType = "Solid Inner Tent (Draft Protection)";
+    else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
-    const isDynamic = sType !== "Standard loadout.";
-    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;⛺ <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span><br>` : "";
+    const isDynamic = sType !== "Standard Tent (3-Season)";
+    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⛺ <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><br>` : "";
 
     // Ground Stakes Logic
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
-    const stakeLine = isOvernight ? `&nbsp;&nbsp;&nbsp;📍 <b>Stakes:</b> <span style="color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span><br>` : "";
+    const stakeLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b> <span style="color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><br>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
+    const isCondensationRisk = humidity >= 85 && temp < 10;
+    const isBugsSeason = month >= 3 && month <= 8 && temp > 15;
+    const isTickSeason = month >= 2 && month <= 9 && temp > 7;
+
     let envAdvice = "";
-    if (humidity >= 85 && temp < 10) envAdvice += `&nbsp;&nbsp;&nbsp;💧 <b>Condensation:</b> High risk. Avoid riverbeds/depressions.<br>`;
-    if (month >= 3 && month <= 8 && temp > 15) envAdvice += `&nbsp;&nbsp;&nbsp;🦟 <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.<br>`;
+    if (isCondensationRisk) {
+      if (sType === "Net Tent / Tarp (Maximum airflow)") {
+        envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">💧 <b>Condensation:</b> High risk, but shelter choice helps. Still, avoid depressions.</small><br>`;
+      } else {
+        envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">💧 <b>Condensation:</b> High risk. Avoid riverbeds/depressions, especially with current shelter.</small><br>`;
+      }
+      envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⛰️ <b>Site Elevation:</b> Pitch on a slight rise or "bench" to stay above the dew point and cold air sinks.</small><br>`;
+    }
+    if (isBugsSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🦟 <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.</small><br>`;
+    if (isTickSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🕷️ <b>Ticks:</b> Tick activity detected. Avoid tall grass and check gear for hitchhikers.</small><br>`;
+    if (humidity >= 90) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🧶 <b>Tarp Tip:</b> Extreme humidity. Add "drip lines" (knotted string) to guylines to divert water before it hits the canopy.</small><br>`;
 
     const isStorm = windSpeed >= 40;
     const stormStyles = `
       <style>
-        @keyframes wind-float { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.2); } }
+        @keyframes info-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
         @keyframes storm-glow { 0%, 100% { border-color: #ff7675; box-shadow: 0 0 5px rgba(255,118,117,0.3); } 50% { border-color: #ff4757; box-shadow: 0 0 15px rgba(255,118,117,0.6); } }
+        details.tactical-dive summary { outline: none; cursor: pointer; color: var(--accent); font-weight: bold; font-size: 11px; font-family: sans-serif; list-style: none; display: flex; align-items: center; gap: 5px; }
+        details.tactical-dive summary::-webkit-details-marker { display: none; }
       </style>
     `;
 
@@ -185,7 +200,13 @@ const SituationReportView = {
       const isMoonPos = isOvernight && (gridIdx === 3);
       if (val === -2) {
         const moonGlow = isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);';
-        return isMoonPos ? `<div style="display:flex; align-items:center; justify-content:center; opacity:1; ${moonGlow} font-size: 18px;">${mE}</div>` : `<div></div>`;
+        
+        if (isMoonPos) return `<div style="display:flex; align-items:center; justify-content:center; opacity:1; ${moonGlow} font-size: 18px;">${mE}</div>`;
+        if (gridIdx === 11 && isBugsSeason) return `<div style="display:flex; align-items:center; justify-content:center; font-size: 16px; filter: drop-shadow(0 0 5px #f1c40f);" title="Mosquito Hazard">🦟</div>`;
+        if (gridIdx === 13 && isCondensationRisk) return `<div style="display:flex; align-items:center; justify-content:center; font-size: 16px; filter: drop-shadow(0 0 5px #ff7675);" title="Avoid Riverbeds/Depressions">🚫💧</div>`;
+        if (gridIdx === 1 && isCondensationRisk) return `<div style="display:flex; align-items:center; justify-content:center; font-size: 16px; filter: drop-shadow(0 0 5px #3498db);" title="Condensation Risk">💧</div>`;
+        if (gridIdx === 23 && isTickSeason) return `<div style="display:flex; align-items:center; justify-content:center; font-size: 16px; filter: drop-shadow(0 0 5px #f39c12);" title="Tick Activity Area">🕷️</div>`;
+        return `<div></div>`;
       }
 
       const isWind = val === idx;
@@ -218,18 +239,44 @@ const SituationReportView = {
       : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);";
 
     if (isOvernight) {
+      // Context-aware Shelter Logic
+      let sExplanation = "";
+      if (sType.includes("Standard")) sExplanation = `A standard 3-season <b>tent</b> is recommended. Conditions are moderate with low wind (${windSpeed}km/h), providing a safe balance of protection and comfort.`;
+      else if (sType.includes("Pyramid")) sExplanation = `Refers to a <b>tarp</b> or <b>tent pitch geometry</b>. Enclosed, steep-walled shapes (like Pyramids or Tunnel tents) are highly aerodynamic and provide superior stability in high-wind gale conditions.`;
+      else if (sType.includes("Net")) sExplanation = `A <b>net</b>-based strategy focusing on maximum airflow. Best for hot nights (${temp}ºC) to prevent condensation while keeping insects out.`;
+      else if (sType.includes("Solid Inner")) sExplanation = `A <b>tent</b> with solid fabric walls is recommended to block drafts. This traps a pocket of warm air, protecting you from cold winds or low temperatures.`;
+      else if (sType.includes("Bivy")) sExplanation = `A <b>bivy</b> or flat tarp is a minimalist strategy. Sufficient for these stable, warm conditions to minimize pack weight while maintaining protection.`;
+
+      // Context-aware Moon Logic
+      let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>. `;
+      if (p <= 0.1 || p >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
+      else if (isFullMoon) mExplanation += `As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
+      else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
+      else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
+
       return stormStyles + 
              `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
              `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
-             `<div style="text-align: center; margin-top: 5px; font-size: 11px;">🧭 <b>Wind Rose (${compass})</b></div>` +
+             `<div style="text-align: center; margin-top: 5px; font-size: 11px;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
              `<div style="display: grid; grid-template-columns: repeat(5, 30px); grid-template-rows: repeat(5, 30px); gap: 4px; text-align: center; font-family: monospace; font-size: 10px; margin: 10px auto; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 8px; ${gridBorderStyle}">` +
                roseItems.join('') + 
              `</div>` +
-             `<div style="margin-top: 10px; line-height: 1.5;">` +
+             `<div style="margin-top: 15px; line-height: 1.5;">` +
                moonLine + pollutionLine + shelterLine + stakeLine + envAdvice +
-               `&nbsp;&nbsp;&nbsp;💡 <small style="opacity:0.8; font-style: italic;">` +
-               `<b>Tactics:</b> Orient tent rear towards ${compass}. ${tarpTip}</small>` +
-             `</div>`;
+             `</div>` +
+             `<div style="margin-top: 5px; line-height: 1.5;">` +
+               `&nbsp;&nbsp;&nbsp;💡 <small style="opacity:0.8;">` +
+               `<b>Tactics:</b> Orient tent rear towards ${compass}. ${tarpTip} Anchor windward corners first to prevent "kiting" (flying away) during setup.</small>` +
+             `</div>` +
+             `<details class="tactical-dive" style="margin: 10px 0 10px 15px;">` +
+               `<summary>🧠 TACTICAL DEEP DIVE (Expand)</summary>` +
+               `<div style="margin-top: 8px; font-size: 16px; font-family: sans-serif; line-height: 1.6; border-left: 2px solid var(--accent); padding-left: 12px; opacity: 0.9;">` +
+                 `🌙 <b>Moon visibility:</b> ${mExplanation}<br><br>` +
+                 `⛺ <b>Shelter Strategy:</b> ${sExplanation}<br><br>` +
+                 `📍 <b>Windward Anchors:</b> 🚨 <b>Critical!</b> Pin corners facing the wind first to prevent the shelter from "kiting" (flying away) during setup.<br><br>` +
+                 `📐 <b>Ridgeline:</b> Align ridgeline parallel to the wind vector (e.g., NE-SW for a NE wind) to minimize structural pressure.` +
+               `</div>` +
+             `</details>`;
     } else {
       return ""; // Hide the section if not overnight
     }

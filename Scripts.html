@@ -538,7 +538,10 @@ function _updateGearSections(r) {
     const month = new Date().getMonth(); // 0-11
     
     google.script.run
-      .withSuccessHandler(html => envCont.innerHTML = html)
+      .withSuccessHandler(html => {
+        envCont.innerHTML = html;
+        envCont.classList.toggle('hidden', !html);
+      })
       .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset);
   }
 }
