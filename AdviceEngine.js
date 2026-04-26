@@ -67,10 +67,62 @@ const AdviceModules = {
         ctx.add("Thicker thermal socks can increase foot volume and friction. Monitor hotspots and consider using liners or anti-chafe balm to prevent blisters.", "clothing", "🧦 FOOT CARE");
       }
     }
+  },
+  UVAdvice: {
+    check(ctx) {
+      const uvi = ctx.uvi || 0;
+      if (uvi >= 8) ctx.add("High UV levels detected. Protective clothing (hoodies/hats) and SPF 50+ are critical to prevent exhaustion.", "weather", "☀️ UV PROTECTION");
+      else if (uvi >= 5) ctx.add("Moderate UV exposure. Eye protection and sunscreen recommended.", "weather", "🕶️ SUN SAFETY");
+    }
+  },
+  TacticalAdvice: {
+    check(ctx) {
+      const isAero = (ctx.activity || "").toLowerCase().match(/run|cycl/);
+      if (isAero && ctx.maxRain >= 20) {
+        ctx.add("Aerobic effort in rain increases chafe risk. Apply anti-chafe balm to high-friction areas before starting.", "warning", "🏃 CHAFE ALERT");
+      }
+      if ((ctx.activity || "").toLowerCase().includes("cycl") && ctx.maxWind >= 30) {
+        ctx.add("High winds create instability on bikes. Maintain a firm grip and reduce speed on exposed descents.", "warning", "🚴 CYCLING STABILITY");
+      }
+    }
+  },
+  CampingAdvice: {
+    check(ctx) {
+      if (ctx.duration !== 'overnight') return;
+      if (ctx.maxRain >= 40) {
+        ctx.add("Heavy rain predicted. Avoid camping in depressions or near river banks to prevent flooding/drainage issues.", "warning", "⛺ SITE SELECTION");
+      }
+      if (ctx.targetTemp < 5) {
+        ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION");
+      }
+    }
+  },
+  NutritionAdvice: {
+    check(ctx) {
+      if (ctx.targetTemp >= 30) {
+        ctx.add("Heat increases electrolyte loss. Sip consistently rather than gulping, and ensure salt intake matches water volume.", "nutrition", "💧 HYDRATION TACTICS");
+      }
+      if (ctx.targetTemp < 5 && ctx.duration === 'overnight') {
+        ctx.add("Your body burns extra fuel to maintain core temp while sleeping. Eat a high-fat snack right before bed.", "nutrition", "🍎 COLD METABOLISM");
+      }
+    }
   }
 };
 
 function getRandomULTip() {
-  const tips = ["Smartwater bottles are the UL standard.", "Ditch heavy dry bags for Ziplocs.", "Cut your toothbrush handle.", "Digitalize your maps."];
+  const tips = [
+    "Smartwater bottles are the UL standard for weight and durability.",
+    "Ditch heavy dry bags for Ziploc freezer bags or Nylofume liners.",
+    "Cutting your toothbrush handle saves weight and pack space.",
+    "Digitalize your maps and guidebooks to save significant weight.",
+    "Cold soaking food saves the weight of a stove and fuel.",
+    "Use a buff as a pillow case, a towel, or extra neck warmth.",
+    "Wear your 'static' insulation while setting up camp to trap heat early.",
+    "Trail runners dry much faster than waterproof boots after water crossings.",
+    "The 'Big Three' (Pack, Shelter, Sleep) are your best weight-saving targets.",
+    "Shake your quilt before bed to maximize loft and warmth.",
+    "Keep your rain shell in an outside pocket for instant deployment.",
+    "Tape hotspots immediately—don't wait for a blister to form."
+  ];
   return `🚀 **UL TIP**: ${tips[Math.floor(Math.random() * tips.length)]}`;
 }
