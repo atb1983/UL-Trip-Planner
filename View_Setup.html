@@ -7,7 +7,7 @@
 <div id="step-1" class="setup-step">
   <h3 style="margin-top:0;">1. Mission Profile 🏔️</h3>
   <label>Select Activity</label>
-  <div class="option-grid">
+  <div id="activity-opts" class="option-grid">
     <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk</div>
     <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike</div>
     <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle</div>
@@ -54,28 +54,24 @@
     <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
   </div>
   <label>Forecast Source</label>
-  <div class="option-grid">
+  <div id="forecast-opts" class="option-grid">
     <div class="option-opt active" data-value="live" onclick="setForecastSource('live')"><span>📡</span>Live</div>
-    <div class="option-opt" data-value="manual" onclick="setForecastSource('manual')"><span>🐾</span>Manual</div>
     <div class="option-opt" data-value="mock" onclick="setForecastSource('mock')"><span>🧪</span>Mock</div>
   </div>
   <select id="logic-in" class="hidden">
     <option value="live">live</option>
-    <option value="manual">manual</option>
     <option value="mock">mock</option>
   </select>
-  <div id="manual-temp-box" class="hidden">
-    <label>Manual Min Temp</label>
-    <select id="tmp-in">
-      <option value="gt18">>18º (Warm Night ☀️)</option>
-      <option value="range15_18">15–18°C (Mild / Fresh 🍃)</option>
-      <option value="range12_15">12–15°C (Cool Night ☁️)</option>
-      <option value="range8_12">8–12°C (Chilly 🧣)</option>
-      <option value="range5_8">5–8°C (Cold ❄️)</option>
-      <option value="range2_5">2–5°C (Very Cold 🧊)</option>
-      <option value="range0_2">0–2°C (Freezing ⛄)</option>
-      <option value="lt0">&lt;0°C (Sub-Zero 🏔️)</option>
-    </select>
+  <div id="mock-scenario-box" class="hidden" style="margin-top: 15px;">
+    <label>Mock Scenario</label>
+    <div id="mock-scenario-opts" class="option-grid">
+      <div class="option-opt active" data-value="clear" onclick="setMockScenario('clear')"><span>☀️</span>Clear</div>
+      <div class="option-opt" data-value="bad" onclick="setMockScenario('bad')"><span>🚨</span>Bad</div>
+      <div class="option-opt" data-value="extreme" onclick="setMockScenario('extreme')"><span>⛈️</span>Extreme</div>
+      <div class="option-opt" data-value="heat" onclick="setMockScenario('heat')"><span>🔥</span>Heat</div>
+      <div class="option-opt" data-value="night" onclick="setMockScenario('night')"><span>🌙</span>Night</div>
+    </div>
+    <input type="hidden" id="mock-scenario-in" value="clear">
   </div>
   <div class="nav-buttons">
     <button class="btn-secondary" onclick="changeStep(1)">← Back</button>
@@ -86,7 +82,7 @@
 <div id="step-3" class="setup-step hidden">
   <h3 style="margin-top:0;">3. Duration 🕒</h3>
   <label>Mission Start Date</label>
-  <div class="option-grid">
+  <div id="start-date-opts" class="option-grid">
     <div class="option-opt active" data-value="0" onclick="setStartDate('0')"><span>🗓️</span>Today</div>
     <div class="option-opt" data-value="1" onclick="setStartDate('1')"><span>⏭️</span>Tomorrow</div>
     <div class="option-opt" data-value="2" onclick="setStartDate('2')"><span>📅</span>Day After</div>
@@ -95,8 +91,8 @@
     <option value="0">0</option><option value="1">1</option><option value="2">2</option>
   </select>
   <label>Mission Duration</label>
-  <div class="duration-grid">
-    <div class="duration-opt active" data-value="quick" onclick="setDuration('quick')"><span>⚡</span>Quick</div>
+  <div id="duration-opts" class="duration-grid">
+    <div class="duration-opt active" data-value="quick" onclick="setDuration('quick')"><span>⚡</span>Quick (1-3hours)</div>
     <div class="duration-opt" data-value="day" onclick="setDuration('day')"><span>☀️</span>Full Day</div>
     <div class="duration-opt" data-value="overnight" onclick="setDuration('overnight')"><span>⛺</span>Overnight</div>
   </div>

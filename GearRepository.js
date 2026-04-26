@@ -26,6 +26,7 @@ class GearRepository {
       active: findIdx(["active"]), static: findIdx(["static", "carry"]),
       shell: findIdx(["shell"]), bottom: findIdx(["bottom"]),
       shoes: findIdx(["shoes"]), gloves: findIdx(["gloves"]),
+      socks: findIdx(["socks"]),
       acc: findIdx(["accessories"]), dog: findIdx(["dog"])
     };
 
@@ -40,7 +41,8 @@ class GearRepository {
         active: row[idx.active] || "-", static: row[idx.static] || "-",
         shell: row[idx.shell] || "-", bottom: row[idx.bottom] || "-",
         shoes: row[idx.shoes] || "-", gloves: row[idx.gloves] || "-",
-        accessories: row[idx.acc] || "-"
+        accessories: row[idx.acc] || "-",
+        socks: row[idx.socks] || "-"
       },
       dogActive: row[idx.dog] || "-"
     };
