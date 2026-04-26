@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.33-2024.04.26"; // Shelter logic: detailed Pyramid/Storm Tent explanation
+const APP_VERSION = "v1.3.36-2024.04.26"; // Timeline: Added wind direction and speed to alerts
 
 /**
  * Includes a file's content into the template.

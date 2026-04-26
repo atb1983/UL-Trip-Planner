@@ -135,9 +135,11 @@ const SituationReportView = {
     else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
 
     const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
-    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">${mE} <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}</small><br>` : "";
+    const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}</small><br>` : "";
 
-    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="color: #f1c40f;"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</span></small><br>` : "";
+    const hazardColor = "#ff7675"; // Warning Red
+    const advisoryColor = "#f1c40f"; // Advisory Yellow
+    const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<small style="color: ${advisoryColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</small><br>` : "";
 
     // Tactical Shelter Logic
     let sType = "Standard Tent (3-Season)";
@@ -147,7 +149,7 @@ const SituationReportView = {
     else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
     const isDynamic = sType !== "Standard Tent (3-Season)";
-    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⛺ <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><br>` : "";
+    const shelterLine = isOvernight ? `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b> <span style="color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><br>` : "";
 
     // Ground Stakes Logic
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
@@ -157,19 +159,20 @@ const SituationReportView = {
     const isCondensationRisk = humidity >= 85 && temp < 10;
     const isBugsSeason = month >= 3 && month <= 8 && temp > 15;
     const isTickSeason = month >= 2 && month <= 9 && temp > 7;
+    const isHeatStress = temp >= 30;
+    const isColdExposure = temp <= 4;
 
     let envAdvice = "";
     if (isCondensationRisk) {
-      if (sType === "Net Tent / Tarp (Maximum airflow)") {
-        envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">💧 <b>Condensation:</b> High risk, but shelter choice helps. Still, avoid depressions.</small><br>`;
-      } else {
-        envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">💧 <b>Condensation:</b> High risk. Avoid riverbeds/depressions, especially with current shelter.</small><br>`;
-      }
-      envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⛰️ <b>Site Elevation:</b> Pitch on a slight rise or "bench" to stay above the dew point and cold air sinks.</small><br>`;
+      const msg = sType.includes("Net") ? "High risk, but shelter helps. Avoid depressions." : "High risk. Avoid riverbeds/depressions with current shelter.";
+      envAdvice += `&nbsp;&nbsp;&nbsp;<small style="color: ${advisoryColor};"><span style="font-size: 14px;">💧</span> <b>Condensation:</b> ${msg}</small><br>`;
+      envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">⛰️</span> <b>Site Elevation:</b> Pitch on a rise to stay above the dew point and cold air sinks.</small><br>`;
     }
-    if (isBugsSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🦟 <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.</small><br>`;
-    if (isTickSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🕷️ <b>Ticks:</b> Tick activity detected. Avoid tall grass and check gear for hitchhikers.</small><br>`;
-    if (humidity >= 90) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">🧶 <b>Tarp Tip:</b> Extreme humidity. Add "drip lines" (knotted string) to guylines to divert water before it hits the canopy.</small><br>`;
+    if (isBugsSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="color: ${hazardColor};"><span style="font-size: 14px;">🦟</span> <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.</small><br>`;
+    if (isTickSeason) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="color: ${hazardColor};"><span style="font-size: 14px;">🕷️</span> <b>Ticks:</b> Tick activity detected. Avoid brush and check gear carefully.</small><br>`;
+    if (isHeatStress) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="color: ${hazardColor};"><span style="font-size: 14px;">🥵</span> <b>Heat Stress:</b> Stay hydrated. Pitch in deep shade if possible.</small><br>`;
+    if (isColdExposure) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="color: ${advisoryColor};"><span style="font-size: 14px;">🧊</span> <b>Cold Exposure:</b> Eat fat before bed. Keep filters/powerbanks in quilt.</small><br>`;
+    if (humidity >= 90) envAdvice += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;"><span style="font-size: 14px;">🧶</span> <b>Tarp Tip:</b> Extreme humidity. Add "drip lines" to guylines to divert runoff.</small><br>`;
 
     const isStorm = windSpeed >= 40;
     const stormStyles = `
@@ -257,6 +260,8 @@ const SituationReportView = {
       return stormStyles + 
              `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
              `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
+             `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 15px 0 10px 0;"></div>` +
+             `<div style="font-size: 10px; opacity: 0.7; text-align: center; margin-bottom: 10px; line-height: 1.3; padding: 0 20px;">The Wind Rose visualizes predicted wind direction relative to your shelter. Secondary icons indicate specific environmental hazards detected for this mission site.</div>` +
              `<div style="text-align: center; margin-top: 5px; font-size: 11px;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
              `<div style="display: grid; grid-template-columns: repeat(5, 30px); grid-template-rows: repeat(5, 30px); gap: 4px; text-align: center; font-family: monospace; font-size: 10px; margin: 10px auto; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 8px; ${gridBorderStyle}">` +
                roseItems.join('') + 
@@ -296,14 +301,18 @@ const SituationReportView = {
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
     const T = CONFIG.SCORE_THRESHOLDS;
     let severity = 0, reasons = [], color = "";
+    
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const compass = directions[Math.round((slot.windDeg || 0) / 45) % 8];
+    const windLabel = `(${compass} @${w}km/h)`;
 
     if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
       severity = 2;
       color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
 
       if (r >= T.RAIN_CRITICAL) reasons.push(`⛈️ Heavy Rain (${f}º)`);
-      if (w >= T.WIND_CRITICAL) reasons.push(`🚩 Wind (${w}km/h)`);
-      else if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy`);
+      if (w >= T.WIND_CRITICAL) reasons.push(`🚩 Wind ${windLabel}`);
+      else if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy ${windLabel}`);
       if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(`🥵 Heat (${f}º)`);
       if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(`🧊 Freezing (${f}º)`);
     } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
@@ -313,7 +322,7 @@ const SituationReportView = {
       else color = '#f1c40f';
 
       if (r >= T.RAIN_ADVISORY) reasons.push(`🌧️ Rain (${f}º)`);
-      if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy`);
+      if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy ${windLabel}`);
       if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push(`❄️ Chill (${f}º)`);
       if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push(`🌡️ Warm (${f}º)`);
     }
