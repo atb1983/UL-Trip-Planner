@@ -86,6 +86,7 @@ function importPackWizardCSV(csvInput) {
 
     sheet.getRange(1, 1, 1, 3).setValues([["Name", "Category", "Weight (kg)"]]).setFontWeight("bold");
     sheet.getRange(2, 1, rows.length, 3).setValues(rows);
+    setSyncTimestamp();
     return { status: `Imported ${rows.length} items.` };
   } catch (e) {
     return ErrorHandler.format(e);
@@ -116,6 +117,7 @@ function importFullPackWizardLibrary(jsonInput) {
     ]);
 
     if (rows.length > 0) sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+    setSyncTimestamp();
     return { status: `Successfully loaded ${rows.length} items.` };
   } catch (e) { return ErrorHandler.format(e); }
 }

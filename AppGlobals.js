@@ -1,4 +1,9 @@
 /**
+ * Application Versioning
+ */
+const APP_VERSION = "v1.2.7-2024.04.26"; // Bumping to verify Web App Deployment
+
+/**
  * Includes a file's content into the template.
  * Using createTemplateFromFile ensures nested includes are also evaluated.
  */
@@ -57,12 +62,11 @@ function doGet() {
 }
 
 function showGearDialog() {
-  // We MUST call .evaluate() to process scriptlets like <?!= include(...) ?>
-  const template = HtmlService.createTemplateFromFile('Dialog');
-  const html = template.evaluate()
+  // Using the exact casing 'Dialog' is critical.
+  const html = HtmlService.createTemplateFromFile('Dialog')
+      .evaluate()
       .setWidth(700)
-      .setHeight(850)
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+      .setHeight(850);
       
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
 }
@@ -165,4 +169,20 @@ function getSheetUrl() {
 function getLocationLabel(cityInput) {
   if (typeof cityInput === "string") return cityInput || "Manual Location";
   return "Manual Location";
+}
+
+/**
+ * Returns the last successful sync timestamp stored in Script Properties.
+ */
+function getLastUpdatedTimestamp() {
+  return PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "Never";
+}
+
+/**
+ * Updates the sync timestamp property with the current time.
+ */
+function setSyncTimestamp() {
+  const now = new Date();
+  const formatted = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+  PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", formatted);
 }

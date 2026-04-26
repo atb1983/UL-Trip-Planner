@@ -117,7 +117,8 @@ const SituationReportView = {
       `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
   },
 
-  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month) {
+  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset) {
+
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const idx = Math.round(windDeg / 45) % 8;
     const compass = directions[idx];
@@ -133,9 +134,9 @@ const SituationReportView = {
     else if (p > 0.7 && p <= 0.8) { mE = "🌗"; mN = "Last Quarter"; }
     else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
 
+    const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
     const moonLine = isOvernight ? `&nbsp;&nbsp;&nbsp;${mE} <b>Moon:</b> ${mN} (${Math.round(p * 100)}% cycle) ⬆️ ${moonrise} ⬇️ ${moonset}<br>` : "";
     
-    const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
     const pollutionLine = (isOvernight && isFullMoon) ? `&nbsp;&nbsp;&nbsp;<span style="color: #f1c40f;">⚠️ <b>Light Pollution:</b> High ambient light. Seek topographical shade or use an eye mask/buff.</span><br>` : "";
 
     // Tactical Shelter Logic
@@ -157,27 +158,45 @@ const SituationReportView = {
     if (humidity >= 85 && temp < 10) envAdvice += `&nbsp;&nbsp;&nbsp;💧 <b>Condensation:</b> High risk. Avoid riverbeds/depressions.<br>`;
     if (month >= 3 && month <= 8 && temp > 15) envAdvice += `&nbsp;&nbsp;&nbsp;🦟 <b>Bugs:</b> Mosquito season. Avoid standing water/high grass.<br>`;
 
-    // 3x3 Wind Rose Grid Mapping: [NW, N, NE, W, center, E, SW, S, SE]
-    const gridOrder = [7, 0, 1, 6, -1, 2, 5, 4, 3];
-    const roseItems = gridOrder.map(i => {
-      if (i === -1) {
+    const isStorm = windSpeed >= 40;
+    const stormStyles = `
+      <style>
+        @keyframes wind-float { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.2); } }
+        @keyframes storm-glow { 0%, 100% { border-color: #ff7675; box-shadow: 0 0 5px rgba(255,118,117,0.3); } 50% { border-color: #ff4757; box-shadow: 0 0 15px rgba(255,118,117,0.6); } }
+      </style>
+    `;
+
+    // 5x5 Wind Rose Grid Mapping: [0-24 indices]
+    // Mapping cardinal directions and center (-1) to specific grid slots
+    const gridOrder = [
+      7, -2,  0, -2,  1, // Row 0: NW, _, N, _, NE
+     -2, -2, -2, -2, -2, // Row 1: _, _, _, _, _ (Moon at index 3)
+      6, -2, -1, -2,  2, // Row 2: W, _, Shelter, _, E
+     -2, -2, -2, -2, -2, // Row 3: _, _, _, _, _
+      5, -2,  4, -2,  3  // Row 4: SW, _, S, _, SE
+    ];
+
+    const roseItems = gridOrder.map((val, gridIdx) => {
+      if (val === -1) {
         // Center: The Shelter Site. Rotate ⛺ icon to face AWAY from wind direction.
         return `<div style="transform: rotate(${windDeg}deg); font-size: 20px; display: flex; align-items: center; justify-content: center;" title="Tent Orientation">⛺</div>`;
       }
-      const isWind = i === idx;
-      const isMoonPos = isOvernight && (i === 1); // Mock moon position at NE for visual reference
-      
-      let content = directions[i];
+
+      const isMoonPos = isOvernight && (gridIdx === 3);
+      if (val === -2) {
+        const moonGlow = isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);';
+        return isMoonPos ? `<div style="display:flex; align-items:center; justify-content:center; opacity:1; ${moonGlow} font-size: 18px;">${mE}</div>` : `<div></div>`;
+      }
+
+      const isWind = val === idx;
+      let content = directions[val];
       let style = "opacity:0.3;";
-      
+
       if (isWind) {
         content = "🌬️";
-        style = "color:var(--accent); font-weight:bold; font-size: 16px; filter: drop-shadow(0 0 3px var(--accent));";
-      } else if (isMoonPos) {
-        content = mE;
-        style = "opacity:1; filter: drop-shadow(0 0 5px #a29bfe); font-size: 16px;";
+        style = "color:var(--accent); font-weight:bold; font-size: 22px; filter: drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 2px white); animation: wind-float 2s ease-in-out infinite; z-index: 2;";
       }
-      
+
       return `<div style="display:flex; align-items:center; justify-content:center; ${style}">${content}</div>`;
     });
 
@@ -194,22 +213,33 @@ const SituationReportView = {
     };
     const tarpTip = orientationTips[compass] || "Minimize surface area exposed to wind.";
 
-    return `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
-           `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
-           moonLine + pollutionLine + shelterLine + stakeLine + envAdvice +
-           `&nbsp;&nbsp;&nbsp;🧭 <b>Primary Wind:</b> Coming from <b>${compass}</b> at <b>${windSpeed}km/h</b><br>` +
-           `<div style="display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 8px; text-align: center; font-family: monospace; font-size: 11px; margin: 15px 0 15px 25px; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);">` +
-           roseItems.join('') + `</div>` +
-           `&nbsp;&nbsp;&nbsp;<small style="opacity:0.7; font-style: italic; line-height: 1.2; display: block; margin-top: 5px;">` +
-           `Orient your tent's rear towards <b>${compass}</b>. ${tarpTip}</small>`;
-  },
+    const gridBorderStyle = isStorm 
+      ? "border: 2px solid #ff7675; animation: storm-glow 1.5s infinite;" 
+      : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);";
 
+    if (isOvernight) {
+      return stormStyles + 
+             `<b style="color: var(--accent);">🏕️ CAMPING & WIND TACTICS</b>` +
+             `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 8px 0 12px 0;"></div>` +
+             `<div style="text-align: center; margin-top: 5px; font-size: 11px;">🧭 <b>Wind Rose (${compass})</b></div>` +
+             `<div style="display: grid; grid-template-columns: repeat(5, 30px); grid-template-rows: repeat(5, 30px); gap: 4px; text-align: center; font-family: monospace; font-size: 10px; margin: 10px auto; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 8px; ${gridBorderStyle}">` +
+               roseItems.join('') + 
+             `</div>` +
+             `<div style="margin-top: 10px; line-height: 1.5;">` +
+               moonLine + pollutionLine + shelterLine + stakeLine + envAdvice +
+               `&nbsp;&nbsp;&nbsp;💡 <small style="opacity:0.8; font-style: italic;">` +
+               `<b>Tactics:</b> Orient tent rear towards ${compass}. ${tarpTip}</small>` +
+             `</div>`;
+    } else {
+      return ""; // Hide the section if not overnight
+    }
+  },
   getWeatherEmoji(c, isNight = false) {
     if (!c) return isNight ? '🌙' : '🌡️';
     const cond = c.toLowerCase();
     if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
     if (cond.includes('cloud')) return '☁️';
-    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️'; // Moon icon for clear night
     if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
     return isNight ? '🌙' : '🌡️';
   },

@@ -20,6 +20,8 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   fetch(locationParams) {
+    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
       ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
       : `q=${encodeURIComponent(locationParams)}`;
@@ -95,6 +97,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const today = new Date(now * 1000);
     today.setHours(0, 0, 0, 0);
     const todayStart = Math.floor(today.getTime() / 1000);
+
+    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     // For Night scenario, we offset the start time to 10 PM
     // For Night scenario, we offset the start time to midnight (00:00 of the next day)
@@ -195,9 +199,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
       moonrise: mockMoonrise,
       moonset: mockMoonset,
       sys: { sunrise: mockSunrise, sunset: mockSunset }, // For _normalize to pick up
-      moonPhase: Math.random() // Random moon phase for mocks
-    },
-    elevation: this.mockElevation // Add mock elevation
+      moonPhase: Math.random(), // Random moon phase for mocks
+      elevation: this.mockElevation // Add mock elevation
     }; 
   }
 
@@ -380,7 +383,19 @@ const WeatherInteractor = {
     const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
 
     // Get moonrise/moonset (mocked for OWM 2.5)
-    const { moonrise, moonset } = provider.getMoonTimes(sunrise, sunset);
+    let moonrise, moonset;
+    if (data.moonrise !== undefined && data.moonset !== undefined) {
+        // Moonrise/moonset already provided by the raw data (e.g., MockWeatherProvider)
+        moonrise = data.moonrise;
+        moonset = data.moonset;
+    } else if (typeof provider.getMoonTimes === 'function') {
+        const moonTimes = provider.getMoonTimes(sunrise, sunset);
+        moonrise = moonTimes.moonrise;
+        moonset = moonTimes.moonset;
+    } else {
+        moonrise = "N/A";
+        moonset = "N/A";
+    }
 
     // Mock Moon Phase (0-1): Standard OWM scale where 0.5 is Full Moon
     // For Mock mode, we use the scenario to vary it, for Live we use a date-based estimator
