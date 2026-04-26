@@ -153,7 +153,7 @@ const SituationReportPresenter = {
     }
 
     const updatedText = weatherObj.lastUpdated ? `Updated: ${weatherObj.lastUpdated}` : "";
-    const refreshIcon = ` <span onclick="event.stopPropagation(); process(true)" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Refresh Forecast">🔄</span>`;
+    const refreshIcon = ` <span onclick="event.stopPropagation(); refreshApp()" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Recalculate & Reload App">🔄</span>`;
     
     return SituationReportView.renderPulse(weatherObj.current, nextChangeText, isNight, `${updatedText}${refreshIcon}`);
   },

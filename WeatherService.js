@@ -32,6 +32,10 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const forecast = JSON.parse(forecastRes.getContentText());
     if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
 
+    // Mock moonrise/moonset as OWM 2.5 doesn't provide it directly
+    const moonrise = getTime(current.sys.sunrise - (2 * 3600)); // Mock 2 hours before sunrise
+    const moonset = getTime(current.sys.sunset + (2 * 3600));   // Mock 2 hours after sunset
+
     // Fetch elevation separately (real implementation would use a dedicated Elevation API)
     const elevation = this.getElevation(current.coord.lat, current.coord.lon);
 
@@ -47,6 +51,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
+      windDeg: match.wind?.deg ?? 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       uvi: match.uvi || 0, // UVI is not always present in forecast blocks
@@ -61,6 +66,11 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   getElevation(lat, lon) {
     // Placeholder: A real implementation would call a dedicated Elevation API (e.g., Google Maps Elevation API)
     return Math.floor(Math.random() * 300) + 500; // Narrower mock range (500m-800m) for testing
+  }
+
+  getMoonTimes(sunriseRaw, sunsetRaw) {
+    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return { moonrise: getTime(sunriseRaw - (2 * 3600)), moonset: getTime(sunsetRaw + (2 * 3600)) };
   }
 
   reverseGeocode(lat, lon) {
@@ -94,6 +104,9 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const mockDayStart = todayStart + (isNightScenario ? (24 * 3600) : 0);
     const mockSunrise = mockDayStart + (6 * 3600); // 6 AM
     const mockSunset = mockDayStart + (20 * 3600); // 8 PM
+
+    const mockMoonrise = getTime(mockSunrise - (2 * 3600));
+    const mockMoonset = getTime(mockSunset + (2 * 3600));
 
     const list = [];
     // Generate 120 hours (5 days) of hourly data to simulate a true hourly forecast API
@@ -148,7 +161,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         },
         weather: [{ main: cond }],
         pop: pop,
-        wind: { speed: windSpeed }
+        wind: { speed: windSpeed, deg: Math.floor(Math.random() * 360) }
       });
     }
 
@@ -168,16 +181,23 @@ class MockWeatherProvider extends BaseWeatherProvider {
         id: 9999,
         name: "Mock City", 
         sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
+        moonrise: mockMoonrise, moonset: mockMoonset,
         weather: [{ main: isNight ? "Clear" : "Clouds" }], 
         dt: mockNow, 
         uvi: 5, 
-        wind: { speed: 5 } 
+        wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 
       }, 
       forecast: { 
         list: list, 
         city: { timezone: 0, sunrise: mockSunrise, sunset: mockSunset } 
       },
-      elevation: this.mockElevation // Add mock elevation
+      // Ensure moonrise/moonset are also in the top-level data for _normalize
+      moonrise: mockMoonrise,
+      moonset: mockMoonset,
+      sys: { sunrise: mockSunrise, sunset: mockSunset }, // For _normalize to pick up
+      moonPhase: Math.random() // Random moon phase for mocks
+    },
+    elevation: this.mockElevation // Add mock elevation
     }; 
   }
 
@@ -204,6 +224,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
+      windDeg: data.wind?.deg ?? 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
       uvi: data.uvi || 0,
@@ -358,9 +379,19 @@ const WeatherInteractor = {
     const snow1h = current.snow ? (current.snow['1h'] || 0) : 0;
     const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
 
+    // Get moonrise/moonset (mocked for OWM 2.5)
+    const { moonrise, moonset } = provider.getMoonTimes(sunrise, sunset);
+
+    // Mock Moon Phase (0-1): Standard OWM scale where 0.5 is Full Moon
+    // For Mock mode, we use the scenario to vary it, for Live we use a date-based estimator
+    const moonPhase = (data.moonPhase !== undefined) ? data.moonPhase : (data.current.dt % 2551443) / 2551443; 
+
     return {
       location: current.name, cityId: current.id, dt: current.dt,
       recentRain: hasRecentPrecipitation,
+      moonPhase: moonPhase,
+      moonrise: moonrise,
+      moonset: moonset,
       sunset: getTime(sunset), sunrise: getTime(sunrise), sunriseRaw: sunrise, sunsetRaw: sunset,
       lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
       days, current: provider.formatSlot(current, true),
