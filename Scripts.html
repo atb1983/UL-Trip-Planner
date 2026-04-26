@@ -200,7 +200,7 @@ function changeStep(stepNumber) {
 function createGearRow(label, value, additionalClass = "") {
   let finalClass = "gear-row";
   if (additionalClass) finalClass += ` ${additionalClass}`;
-  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('💨'))) {
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes(''))) {
     finalClass += " extra-hazard-row";
   }
   return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
@@ -429,6 +429,12 @@ function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHig
     applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
     const iconEl = document.getElementById(`${prefix}-icon`);
     if (iconEl) {
+      // Ensure consistent vertical footprint regardless of hazard state
+      iconEl.style.minHeight = "28px";
+      iconEl.style.display = "flex";
+      iconEl.style.alignItems = "center";
+      iconEl.style.justifyContent = "center";
+      
       const emoji = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
       const sev = _getSlotSeverity(slot, isHighIntensity);
       if (sev) {
@@ -439,15 +445,21 @@ function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHig
           ${emoji}<span class="${warningClass}" style="font-size: 14px; position: absolute; top: -10px; right: -10px; ${warningStyle}">⚠️</span>
           <div class="custom-tooltip ${isRed ? 'tooltip-red' : 'tooltip-yellow'}">${sev.reason}</div>
         </div>`;
-      } else { iconEl.innerText = emoji; }
+      } else { 
+        iconEl.innerHTML = `<div style="display: inline-block; position: relative;">${emoji}</div>`; 
+      }
     }
-    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel, slot.thermalIcon);
+    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel);
     applyWeatherStyles(`${prefix}-wind`, 'wind', slot.wind);
     applyWeatherStyles(`${prefix}-rain`, 'rain', slot.rain);
     applyWeatherStyles(`${prefix}-hum`, 'hum', slot.humidity);
     const headerId = prefix === 't2' ? 'w-today-min-time-header' : (prefix === 't1' ? 'w-peak-time-header' : (prefix === 't3' ? 'w-cold-time-header' : 'w-tom-peak-time-header'));
     const headerEl = document.getElementById(headerId);
-    if (headerEl && time) headerEl.innerText = `@${time}`;
+    if (headerEl) {
+      // Force consistent height for the time header row so slots don't drift
+      headerEl.style.minHeight = "1.2em";
+      headerEl.innerText = time ? `@${time}` : "";
+    }
   };
 
   if (isStartDay) {
@@ -653,10 +665,11 @@ function applyWeatherStyles(id, type, value, icon) {
 
   el.style.color = color;
   if (type === 'feel') {
-    el.innerText = `${icon || "🌡️"} Feels ${val}°C`;
+    el.innerText = `🌡️ Feels ${val}°C`;
   } else {
+    const iconPrefix = (type === 'wind') ? "🚩 " : "";
     const unit = (type === 'temp') ? "°C" : (type === 'wind' ? "km/h" : "%");
-    el.innerText = val + unit;
+    el.innerText = iconPrefix + val + unit;
   }
 }
 </script>

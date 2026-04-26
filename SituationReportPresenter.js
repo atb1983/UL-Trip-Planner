@@ -33,7 +33,7 @@ const SituationReportPresenter = {
 
     let tacticalAdvice = (maxRain > 70) ? "High intensity rain cells predicted." : (maxRain >= 40 ? "Heavy rain predicted." : "");
     if (maxWind >= 30) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>High wind impact.</b>`;
-    else if (maxWind >= 15) tacticalAdvice += (tacticalAdvice ? " " : "") + `💨 <b>Breezy conditions.</b>`;
+    else if (maxWind >= 15) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>Breezy conditions.</b>`;
     if (isHot) tacticalAdvice += (tacticalAdvice ? " " : "") + `☀️ <b>High UV & Heat.</b>`;
 
     if (targetTemp <= T.THERMAL_CRITICAL_LOW) tacticalAdvice += (tacticalAdvice ? " " : "") + `🧊 <b>Freezing conditions.</b>`;
