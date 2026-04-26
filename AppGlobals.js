@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.36-2024.04.26"; // Timeline: Added wind direction and speed to alerts
+const APP_VERSION = "v1.3.42-2024.04.26"; // Added Ventilation advice for condensation
 
 /**
  * Includes a file's content into the template.
