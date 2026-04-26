@@ -1,0 +1,120 @@
+<div class="stepper">
+  <div id="dot-1" class="dot active"></div>
+  <div id="dot-2" class="dot"></div>
+  <div id="dot-3" class="dot"></div>
+</div>
+
+<div id="step-1" class="setup-step">
+  <h3 style="margin-top:0;">1. Mission Profile 🏔️</h3>
+  <label>Select Activity</label>
+  <div class="option-grid">
+    <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk</div>
+    <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike</div>
+    <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle</div>
+    <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')"><span>🏃</span>Run</div>
+  </div>
+  <select id="act-in" class="hidden">
+    <option value="Walk 🚶">Walk 🚶</option>
+    <option value="Hiking 🏔️">Hiking 🏔️</option>
+    <option value="Cycling 🚴">Cycling 🚴</option>
+    <option value="Running 🏃">Running 🏃</option>
+  </select>
+
+  <label style="margin-top: 25px;">Crew Stats ⚖️</label>
+  <div class="stat-row">
+    <span class="label-text">Your Weight</span>
+    <div class="input-badge"><input id="user-weight-in" type="number" value="68"><span class="unit-text">kg</span></div>
+  </div>
+  <div class="option-grid" style="grid-template-columns: 1fr 1fr; margin: 20px 0;">
+    <div class="option-opt" id="dog-no-btn" onclick="setDogComing(false)"><span>👤</span> Solo Mission</div>
+    <div class="option-opt" id="dog-yes-btn" onclick="setDogComing(true)"><span>🐾</span> Dog Coming</div>
+  </div>
+  <input type="checkbox" id="dog-coming" class="hidden" checked>
+
+  <div id="dog-subgroup">
+    <div class="stat-row dog-active" style="border-style: dashed;">
+      <span class="label-text">Dog's Weight</span>
+      <div class="input-badge"><input type="number" id="dog-weight-in" value="8.7" step="0.1"><span class="unit-text">kg</span></div>
+    </div>
+  </div>
+  <div class="nav-buttons"><button onclick="changeStep(2)">Next: Location →</button></div>
+</div>
+
+<div id="step-2" class="setup-step hidden">
+  <div id="step-2-loader" class="step-overlay hidden">
+    <div class="spinner-ring" style="width: 40px; height: 40px; margin-bottom: 15px;"></div>
+    <b style="font-size: 16px; letter-spacing: 2px; color: var(--accent);">LOCATING...</b>
+  </div>
+  <h3 style="margin-top:0;">2. Environment 📍</h3>
+  <label style="margin-bottom: 10px;">Location (City, Country)</label>
+  <div class="input-badge" style="width: 100%; height: 48px; display: flex; align-items: center; padding-left: 15px;">
+    <span style="font-size: 16px; opacity: 0.4;">🔍</span>
+    <input type="text" id="loc-in" placeholder="e.g. Madrid, ES" class="location-input" autocomplete="off" oninput="toggleClearBtn()">
+    <span id="clear-loc-btn" onclick="clearLocation()" style="cursor: pointer; padding-right: 10px; font-size: 14px; opacity: 0.4; display: none;" title="Clear Location">✖️</span>
+    <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
+  </div>
+  <label>Forecast Source</label>
+  <div class="option-grid">
+    <div class="option-opt active" data-value="live" onclick="setForecastSource('live')"><span>📡</span>Live</div>
+    <div class="option-opt" data-value="manual" onclick="setForecastSource('manual')"><span>🐾</span>Manual</div>
+    <div class="option-opt" data-value="mock" onclick="setForecastSource('mock')"><span>🧪</span>Mock</div>
+  </div>
+  <select id="logic-in" class="hidden">
+    <option value="live">live</option>
+    <option value="manual">manual</option>
+    <option value="mock">mock</option>
+  </select>
+  <div id="manual-temp-box" class="hidden">
+    <label>Manual Min Temp</label>
+    <select id="tmp-in">
+      <option value="gt18">>18º (Warm Night ☀️)</option>
+      <option value="range15_18">15–18°C (Mild / Fresh 🍃)</option>
+      <option value="range12_15">12–15°C (Cool Night ☁️)</option>
+      <option value="range8_12">8–12°C (Chilly 🧣)</option>
+      <option value="range5_8">5–8°C (Cold ❄️)</option>
+      <option value="range2_5">2–5°C (Very Cold 🧊)</option>
+      <option value="range0_2">0–2°C (Freezing ⛄)</option>
+      <option value="lt0">&lt;0°C (Sub-Zero 🏔️)</option>
+    </select>
+  </div>
+  <div class="nav-buttons">
+    <button class="btn-secondary" onclick="changeStep(1)">← Back</button>
+    <button onclick="changeStep(3)">Next: Timeline →</button>
+  </div>
+</div>
+
+<div id="step-3" class="setup-step hidden">
+  <h3 style="margin-top:0;">3. Duration 🕒</h3>
+  <label>Mission Start Date</label>
+  <div class="option-grid">
+    <div class="option-opt active" data-value="0" onclick="setStartDate('0')"><span>🗓️</span>Today</div>
+    <div class="option-opt" data-value="1" onclick="setStartDate('1')"><span>⏭️</span>Tomorrow</div>
+    <div class="option-opt" data-value="2" onclick="setStartDate('2')"><span>📅</span>Day After</div>
+  </div>
+  <select id="start-date-in" class="hidden">
+    <option value="0">0</option><option value="1">1</option><option value="2">2</option>
+  </select>
+  <label>Mission Duration</label>
+  <div class="duration-grid">
+    <div class="duration-opt active" data-value="quick" onclick="setDuration('quick')"><span>⚡</span>Quick</div>
+    <div class="duration-opt" data-value="day" onclick="setDuration('day')"><span>☀️</span>Full Day</div>
+    <div class="duration-opt" data-value="overnight" onclick="setDuration('overnight')"><span>⛺</span>Overnight</div>
+  </div>
+  <select id="duration-in" class="hidden">
+    <option value="quick">quick</option><option value="day">day</option><option value="overnight">overnight</option>
+  </select>
+  <div id="sleep-system-box" class="hidden" style="margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); pt: 10px;">
+    <label>Sleep Loadout</label>
+    <div class="option-grid">
+      <div class="option-opt active" data-value="comfort" onclick="setSleepMode('comfort')"><span>🛌</span>Comfort</div>
+      <div class="option-opt" data-value="ultralight" onclick="setSleepMode('ultralight')"><span>⚡</span>Ultralight</div>
+    </div>
+    <select id="sleep-mode-in" class="hidden">
+      <option value="comfort">comfort</option><option value="ultralight">ultralight</option>
+    </select>
+  </div>
+  <div class="nav-buttons">
+    <button class="btn-secondary" onclick="changeStep(2)">← Back</button>
+    <button onclick="process(true)" style="background: #27ae60;">🚀 CALCULATE</button>
+  </div>
+</div>

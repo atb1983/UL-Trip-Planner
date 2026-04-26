@@ -1,0 +1,107 @@
+<div class="header">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div onclick="openExternal('maps')" class="header-btn" title="View on Maps">🗺️ MAP</div>
+    <h2 id="out-head" style="flex-grow: 1; text-align: center;"></h2>
+    <div onclick="backToWizard()" class="header-btn" title="Edit Mission">✏️ EDIT</div>
+  </div>
+</div>
+
+<input type="hidden" id="city-id-store">
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start;">
+  <div id="result-main-col" style="flex: 1; min-width: 320px; max-width: 600px;">
+    <div id="out-status"></div>
+
+    <details class="card" id="weather-card-id">
+      <summary>
+        <span>
+          <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
+          <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
+          <span id="mock-badge" class="mock-badge hidden">MOCK DATA</span>
+        </span>
+        <div class="weather-summary-snapshot">
+          <span id="weather-snapshot-icon">☁️</span>
+          <span id="weather-snapshot-temp">--°C</span>
+        </div>
+      </summary>
+      <div class="details-content" style="padding-top: 5px;">
+        <div id="daylight-progress-wrapper" class="hidden" style="margin-bottom: 20px; padding: 0 4px;">
+          <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;">
+            <span>Daylight Remaining</span><span id="daylight-percent-text">--%</span>
+          </div>
+          <div class="progress-container" style="height: 6px; background: rgba(255,255,255,0.05);">
+            <div id="daylight-progress-fill" style="width: 0%; height: 100%; background: var(--sun); transition: width 1s ease-in-out; border-radius: 4px;"></div>
+          </div>
+        </div>
+        <div class="day-card" id="card-today-split">
+          <h4><span id="d1-label-main">🗓️ TODAY (--)</span></h4>
+          <div style="display: flex; gap: 10px;">
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
+              <div style="font-size: 12px; color: #4ade80; margin-bottom: 4px;">🕒 <b>NOW</b></div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="w-now-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="w-now-icon" style="font-size: 26px;"></span></div>
+              <div id="w-now-feel" class="feel-val">🌡️ Feels --°C</div>
+              <div style="color: #888; font-size: 10px; margin-top: 6px;"><span id="w-now-wind">--</span> | 🌧️ <span id="w-now-rain">--</span> | 💧 <span id="w-now-hum">--</span></div>
+            </div>
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
+              <div style="font-size: 12px; color: #3498db; margin-bottom: 4px;">📉 <b>MIN</b> <small id="w-today-min-time-header" style="opacity:0.6;">@--:--</small></div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="t2-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="t2-icon" style="font-size: 26px;"></span></div>
+              <div id="t2-feel" class="feel-val">🌡️ Feels --°C</div>
+              <div style="color: #888; font-size: 10px; margin-top: 6px;">💨 <span id="t2-wind">--</span> | 🌧️ <span id="t2-rain">--</span> | 💧 <span id="t2-hum">--</span></div>
+            </div>
+            <div style="flex: 1;">
+              <div style="font-size: 12px; color: var(--sun); margin-bottom: 4px;">📈 <b>MAX</b> <small id="w-peak-time-header" style="opacity:0.6;">@--:--</small></div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="t1-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="t1-icon" style="font-size: 26px;"></span></div>
+              <div id="t1-feel" class="feel-val">🌡️ Feels --°C</div>
+              <div style="color: #888; font-size: 10px; margin-top: 6px;"><span id="t1-wind">--</span> | 🌧️ <span id="t1-rain">--</span> | 💧 <span id="t1-hum">--</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="day-card" id="card-cold">
+          <h4><span id="d2-label">🗓️ TOMORROW (--)</span></h4>
+          <div style="display: flex; gap: 10px;">
+            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
+              <div style="font-size: 13px; color: #3498db; margin-bottom: 6px;">🌙 <b>MIN</b> <small id="w-cold-time-header" style="opacity:0.6;">@--:--</small></div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="t3-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="t3-icon" style="font-size: 26px;"></span></div>
+              <div id="t3-feel" class="feel-val">🌡️ Feels --°C</div>
+              <div style="color: #888; font-size: 11px; margin-top: 6px;"><span id="t3-wind">--</span> | 🌧️ <span id="t3-rain">--</span> | 💧 <span id="t3-hum">--</span></div>
+            </div>
+            <div style="flex: 1;">
+              <div style="font-size: 13px; color: var(--sun); margin-bottom: 6px;">☀️ <b>MAX</b> <small id="w-tom-peak-time-header" style="opacity:0.6;">@--:--</small></div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="t4-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="t4-icon" style="font-size: 26px;"></span></div>
+              <div id="t4-feel" class="feel-val">🌡️ Feels --°C</div>
+              <div style="color: #888; font-size: 11px; margin-top: 6px;">💨 <span id="t4-wind">--</span> | 🌧️ <span id="t4-rain">--</span> | 💧 <span id="t4-hum">--</span></div>
+            </div>
+          </div>
+        </div>
+        <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:10px;">📊 VIEW FULL FORECAST</button>
+      </div>
+    </details>
+
+    <div id="out-briefing"></div>
+    <div class="card"><h3>🧥 Clothing</h3><div id="out-cloth"></div></div>
+    <div class="card hidden" id="dog-card-section"><h3>🐕 Dog Clothing</h3><div id="out-dog"></div></div>
+    <div class="card hidden" id="out-sleep-card"><h3 id="sleep-card-title">🛌 Sleep</h3><div id="out-sleep"></div></div>
+    <div class="card"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
+    <div id="out-advice"></div>
+
+    <details>
+      <summary>📦 GEAR CHECKLIST <span id="out-weight" class="weight-tag"></span></summary>
+      <div class="details-content">
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="checklist-container"></div>
+        <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
+      </div>
+    </details>
+  </div>
+
+  <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
+      <h3 style="margin:0; color:var(--accent); font-size:16px;">🛠️ JSON DEBUG</h3>
+      <div style="display: flex; gap: 8px;">
+        <button onclick="copyDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#2ecc71; font-size:12px;">📋 COPY</button>
+        <button onclick="closeDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#e74c3c; font-size:12px;">CLOSE</button>
+      </div>
+    </div>
+    <pre id="debug-content" style="background:#000; color:#00ff41; padding:10px; border-radius:8px; font-size:11px; white-space:pre-wrap; font-family: monospace;"></pre>
+  </div>
+</div>

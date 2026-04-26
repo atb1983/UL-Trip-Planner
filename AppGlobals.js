@@ -1,3 +1,7 @@
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
 /**
  * AppGlobals: RPC Entry points, Error Handling, and Session Management
  */

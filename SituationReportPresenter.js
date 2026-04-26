@@ -40,7 +40,7 @@ const SituationReportPresenter = {
 
     return {
       briefing: { score, severityColor: maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"), sections },
-      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp })
+      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity })
     };
   },
 
