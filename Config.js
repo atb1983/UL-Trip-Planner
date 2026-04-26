@@ -13,13 +13,14 @@ const CONFIG = {
     // Intensity
     INTENSITY_PENALTY: 10,
 
-    // Wind Penalties
-    WIND_PENALTY_START: 25, // km/h
+    // Unified Hazard Thresholds (Synced with Severity Logic)
+    WIND_ADVISORY: 15, 
+    WIND_CRITICAL: 30,
     WIND_PENALTY_FACTOR_NORMAL: 1,
-    WIND_PENALTY_FACTOR_HIGH: 1.5, // for winds > 45 km/h
+    WIND_PENALTY_FACTOR_HIGH: 1.5,
 
-    // Rain Penalties
-    RAIN_PENALTY_THRESHOLD: 30, // %
+    RAIN_ADVISORY: 20,
+    RAIN_CRITICAL: 40,
     RAIN_PENALTY_FACTOR: 3.5, // divisor for rain %
 
     // Temperature Shift Penalties (Overnight)
@@ -32,11 +33,13 @@ const CONFIG = {
     SEVERITY_RED_PENALTY: 35,
     SEVERITY_YELLOW_PENALTY: 15,
 
-    // Granular Thermal Penalties (Overall Min/Max)
-    THERMAL_CRITICAL_HIGH: 40, THERMAL_CRITICAL_LOW: -5, THERMAL_CRITICAL_PENALTY: 30,
-    THERMAL_SEVERE_HIGH: 35, THERMAL_SEVERE_LOW: 0, THERMAL_SEVERE_PENALTY: 20,
-    THERMAL_MARGINAL_HIGH: 30, THERMAL_MARGINAL_LOW: 5, THERMAL_MARGINAL_PENALTY: 5,
-    THERMAL_MARGINAL_HIGH_INTENSITY_TEMP: 25, // For high intensity activities
+    // Thermal Thresholds
+    THERMAL_CRITICAL_HIGH: 35, 
+    THERMAL_CRITICAL_LOW: 0, 
+    THERMAL_FEEL_LOW: -2,
+    THERMAL_ADVISORY_LOW: 10,
+    THERMAL_ADVISORY_HIGH_NORMAL: 30,
+    THERMAL_ADVISORY_HIGH_INTENSITY: 25,
 
     // UV Penalties
     UVI_HIGH: 8, UVI_EXTREME: 11, UVI_PENALTY_HIGH: 10, UVI_PENALTY_EXTREME: 20,

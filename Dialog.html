@@ -5,11 +5,15 @@
   <?!= include('Styles'); ?>
 </head>
 <body>
+  <script>
+    // Single Source of Truth: Injected from Config.gs
+    const APP_CONFIG = <?!= JSON.stringify(CONFIG.SCORE_THRESHOLDS) ?>;
+  </script>
+
   <?!= include('Component_Error'); ?>
 
   <div id="setup-view" class="hidden">
     <?!= include('View_Setup'); ?>
-    <?!= include('Component_Footer'); ?>
   </div>
 
   <?!= include('Component_Loader'); ?>

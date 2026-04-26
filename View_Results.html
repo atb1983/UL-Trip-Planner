@@ -26,17 +26,21 @@
       </summary>
       <div class="details-content" style="padding-top: 5px;">
         <div id="daylight-progress-wrapper" class="hidden" style="margin-bottom: 20px; padding: 0 4px;">
-          <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;">
-            <span>Daylight Remaining</span><span id="daylight-percent-text">--%</span>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #666; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+            <span><span id="daylight-label-text">Daylight</span> Remaining: <b id="daylight-percent-text" style="color: var(--sun); margin-left: 4px;">--h --m</b></span>
+            <span id="solar-icons-today" style="color: var(--sun); font-weight: 600; font-size: 11px;">
+              🌅 <span id="sunrise-today">--:--</span> &nbsp;&nbsp; 🌇 <span id="sunset-today">--:--</span>
+            </span>
           </div>
           <div class="progress-container" style="height: 6px; background: rgba(255,255,255,0.05);">
             <div id="daylight-progress-fill" style="width: 0%; height: 100%; background: var(--sun); transition: width 1s ease-in-out; border-radius: 4px;"></div>
           </div>
         </div>
+
         <div class="day-card" id="card-today-split">
           <h4><span id="d1-label-main">🗓️ TODAY (--)</span></h4>
           <div style="display: flex; gap: 10px;">
-            <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
+            <div id="w-now-col" style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
               <div style="font-size: 12px; color: #4ade80; margin-bottom: 4px;">🕒 <b>NOW</b></div>
               <div style="display: flex; align-items: center; justify-content: center; gap: 4px;"><b id="w-now-temp" class="temp-val" style="font-size: 24px;">--°C</b><span id="w-now-icon" style="font-size: 26px;"></span></div>
               <div id="w-now-feel" class="feel-val">🌡️ Feels --°C</div>
@@ -57,7 +61,10 @@
           </div>
         </div>
         <div class="day-card" id="card-cold">
-          <h4><span id="d2-label">🗓️ TOMORROW (--)</span></h4>
+          <h4 style="display: flex; justify-content: space-between; align-items: center;">
+            <span id="d2-label">🗓️ TOMORROW (--)</span>
+            <span id="solar-tomorrow" style="font-size: 0.75em; font-weight: normal; opacity: 0.7; color: var(--sun);"></span>
+          </h4>
           <div style="display: flex; gap: 10px;">
             <div style="flex: 1; border-right: 1px solid rgba(255,255,255,0.1); padding: 0 5px;">
               <div style="font-size: 13px; color: #3498db; margin-bottom: 6px;">🌙 <b>MIN</b> <small id="w-cold-time-header" style="opacity:0.6;">@--:--</small></div>
@@ -73,7 +80,7 @@
             </div>
           </div>
         </div>
-        <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:10px;">📊 VIEW FULL FORECAST</button>
+        <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:10px; font-size: 13px;">📊 VIEW FULL FORECAST</button>
       </div>
     </details>
 

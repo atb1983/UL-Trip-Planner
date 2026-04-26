@@ -25,10 +25,10 @@ window.addEventListener('load', function() {
           document.getElementById('loc-in').value = p.cityInput || "";
           toggleClearBtn();
           setForecastSource(p.weatherMode || "live");
-          document.getElementById('tmp-in').value = p.manualTemp;
           setStartDate(p.startDate || "0");
           setDuration(p.duration || "quick");
           setSleepMode(p.sleepMode || "comfort");
+          setMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           setDogComing(p.dogComing === undefined ? true : p.dogComing);
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
@@ -65,9 +65,10 @@ function _updateSelection(containerSelector, val, inputId) {
   if (input) input.value = val;
 }
 
-function setActivity(val) { _updateSelection('#step-1', val, 'act-in'); }
-function setStartDate(val) { _updateSelection('#step-3', val, 'start-date-in'); }
+function setActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
+function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
 function setSleepMode(val) { _updateSelection('#sleep-system-box', val, 'sleep-mode-in'); }
+function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
 
 function setDogComing(coming) {
   const cb = document.getElementById('dog-coming');
@@ -78,15 +79,15 @@ function setDogComing(coming) {
 }
 
 function setForecastSource(val) {
-  _updateSelection('#step-2', val, 'logic-in');
-  const isManual = val === 'manual';
-  document.getElementById('manual-temp-box').classList.toggle('hidden', !isManual);
+  _updateSelection('#forecast-opts', val, 'logic-in');
+  const isMock = val === 'mock';
+  document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
   const weatherCard = document.getElementById('weather-card-id');
-  if (weatherCard) weatherCard.classList.toggle('hidden', isManual);
+  if (weatherCard) weatherCard.classList.remove('hidden');
 }
 
 function setDuration(val) {
-  _updateSelection('#step-3', val, 'duration-in');
+  _updateSelection('#duration-opts', val, 'duration-in');
   if (val === 'overnight') {
     const sleepMode = document.getElementById('sleep-mode-in').value;
     if (!sleepMode || sleepMode === 'none') setSleepMode('comfort');
@@ -220,6 +221,20 @@ function showErrorOverlay(r) {
   document.getElementById('loader').classList.add('hidden');
 }
 
+function openExternal(type) {
+  if (!lastApiResult || !lastApiResult.weather) return;
+  const w = lastApiResult.weather;
+  const loc = w.location || "Current Location";
+  let url = "";
+  if (type === 'maps') {
+    const coord = w.rawOpenWeatherMapData?.current?.coord;
+    url = coord ? `https://www.google.com/maps/search/?api=1&query=${coord.lat},${coord.lon}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`;
+  } else if (type === 'weather') {
+    url = `https://openweathermap.org/city/${w.cityId}`;
+  }
+  if (url) window.open(url, '_blank');
+}
+
 function backToWizard() {
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
@@ -265,7 +280,6 @@ function process(forceRefresh = false) {
   document.getElementById('loader').classList.remove('hidden');
   const activity = document.getElementById('act-in').value;  
   const location = document.getElementById('loc-in').value.trim();
-  const temp = document.getElementById('tmp-in').value;
   const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
   const dogComing = document.getElementById('dog-coming').checked;
   const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
@@ -273,11 +287,12 @@ function process(forceRefresh = false) {
   const sleepMode = document.getElementById('sleep-mode-in').value;
   const weatherMode = document.getElementById('logic-in').value;
   const startDate = document.getElementById('start-date-in').value;
+  const mockScenario = document.getElementById('mock-scenario-in').value;
 
   google.script.run
     .withSuccessHandler(draw)
     .withFailureHandler(handleGlobalError)
-    .getGearData(activity, temp, location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate);
+    .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
 }
 
 /**
@@ -319,54 +334,156 @@ function _updateWeather(r) {
   const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
   const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  const act = (r.activity || "").toLowerCase();
+  const isHighIntensity = act.includes("running") || act.includes("cycling");
 
   document.getElementById('weather-header-dates').innerText = (isOvernight && w.days[startIdx+1]) ? `${mDay1.dateLabel} - ${w.days[startIdx+1].dateLabel}` : "";
   
   const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
   document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 && isNightNow));
   applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
-
+  
   // Daylight Progress
   const progressWrapper = document.getElementById('daylight-progress-wrapper');
   if (progressWrapper && w.sunriseRaw && w.sunsetRaw && startIdx === 0) {
-    const now = Math.floor(Date.now() / 1000);
-    let percent = 0;
-    if (now > w.sunsetRaw) percent = 100;
-    else if (now > w.sunriseRaw) percent = Math.round(((now - w.sunriseRaw) / (w.sunsetRaw - w.sunriseRaw)) * 100);
-    document.getElementById('daylight-progress-fill').style.width = percent + '%';
-    document.getElementById('daylight-percent-text').innerText = percent + '%';
+    const now = w.dt; // SOLID: Use the data's timestamp to stay synced with mock scenarios
+    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
+    const fillEl = document.getElementById('daylight-progress-fill');
+    const labelEl = document.getElementById('daylight-label-text');
+    const percentEl = document.getElementById('daylight-percent-text');
+    const iconRow = document.getElementById('solar-icons-today');
+    
+    let remainingPercent = 100;
+    let remainingText = "0h 0m";
+
+    if (isDay) {
+      // DAY MODE: Tracking progress until Sunset
+      labelEl.innerText = "Daylight";
+      const themeColor = "var(--sun)";
+      fillEl.style.background = themeColor;
+      iconRow.style.color = themeColor;
+      percentEl.style.color = themeColor;
+      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
+
+      const total = w.sunsetRaw - w.sunriseRaw;
+      const elapsed = now - w.sunriseRaw;
+      remainingPercent = Math.max(0, 100 - Math.round((elapsed / total) * 100));
+      const diff = w.sunsetRaw - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    } else {
+      // NIGHT MODE: Tracking progress until Sunrise
+      labelEl.innerText = "Night Darkness";
+      const themeColor = "#a29bfe"; // Moon Purple
+      fillEl.style.background = themeColor;
+      iconRow.style.color = themeColor;
+      percentEl.style.color = themeColor;
+      
+      // Ensure we find the upcoming sunrise (not one in the past)
+      let nextSunrise = w.sunriseRaw;
+      while (nextSunrise <= now) nextSunrise += 86400;
+      
+      const nightStart = nextSunrise - (86400 - (w.sunsetRaw - w.sunriseRaw));
+      
+      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
+
+      const total = nextSunrise - nightStart;
+      const elapsed = now - nightStart;
+      remainingPercent = Math.max(0, 100 - Math.round((elapsed / total) * 100));
+      const diff = nextSunrise - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    }
+
+    fillEl.style.width = remainingPercent + '%';
+    percentEl.innerText = remainingText;
     progressWrapper.classList.remove('hidden');
   } else if (progressWrapper) progressWrapper.classList.add('hidden');
 
-  renderWeatherCard('card-today-split', startIdx, mDay1, w.current, isNightNow);
-  if (isOvernight && w.days[startIdx + 1]) renderWeatherCard('card-cold', startIdx + 1, w.days[startIdx + 1], null, false);
+  renderWeatherCard('card-today-split', startIdx, mDay1, (startIdx === 0 ? w.current : null), isNightNow, isHighIntensity);
+
+  const coldCard = document.getElementById('card-cold');
+  if (coldCard) {
+    const showCold = isOvernight && w.days[startIdx + 1];
+    coldCard.classList.toggle('hidden', !showCold);
+    if (showCold) {
+      const d2 = w.days[startIdx + 1];
+      renderWeatherCard('card-cold', startIdx + 1, d2, null, false, isHighIntensity);
+      document.getElementById('solar-tomorrow').innerText = `🌅 ${w.sunrise} 🌇 ${w.sunset}`;
+    }
+  }
 }
 
-function renderWeatherCard(containerId, dayIdx, dayData, current, isNight) {
-  const isToday = containerId === 'card-today-split';
+function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) {
+  const isStartDay = containerId === 'card-today-split';
+  const dayNames = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
+  const dayLabel = dayNames[dayIdx] || "FUTURE";
+
   const updateSlot = (prefix, slot, time) => {
     applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
     const iconEl = document.getElementById(`${prefix}-icon`);
-    if (iconEl) iconEl.innerText = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
-    document.getElementById(`${prefix}-feel`).innerText = `🌡️ Feels ${slot.feel}`;
-    document.getElementById(`${prefix}-wind`).innerText = `${slot.wind}km/h`;
-    document.getElementById(`${prefix}-rain`).innerText = `${slot.rain}%`;
-    document.getElementById(`${prefix}-hum`).innerText = `${slot.humidity}%`;
+    if (iconEl) {
+      const emoji = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
+      const sev = _getSlotSeverity(slot, isHighIntensity);
+      if (sev) {
+        const isRed = sev.severity === 2;
+        const warningClass = isRed ? 'vis-alert-pulse' : '';
+        const warningStyle = isRed ? 'filter: drop-shadow(0 0 3px #ff7675);' : '';
+        iconEl.innerHTML = `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="display: inline-block; cursor: help; position: relative;">
+          ${emoji}<span class="${warningClass}" style="font-size: 14px; position: absolute; top: -10px; right: -10px; ${warningStyle}">⚠️</span>
+          <div class="custom-tooltip ${isRed ? 'tooltip-red' : 'tooltip-yellow'}">${sev.reason}</div>
+        </div>`;
+      } else { iconEl.innerText = emoji; }
+    }
+    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel, slot.thermalIcon);
+    applyWeatherStyles(`${prefix}-wind`, 'wind', slot.wind);
+    applyWeatherStyles(`${prefix}-rain`, 'rain', slot.rain);
+    applyWeatherStyles(`${prefix}-hum`, 'hum', slot.humidity);
     const headerId = prefix === 't2' ? 'w-today-min-time-header' : (prefix === 't1' ? 'w-peak-time-header' : (prefix === 't3' ? 'w-cold-time-header' : 'w-tom-peak-time-header'));
     const headerEl = document.getElementById(headerId);
     if (headerEl && time) headerEl.innerText = `@${time}`;
   };
 
-  if (isToday) {
-    document.getElementById('d1-label-main').innerText = `🗓️ ${dayData.dateLabel} (TODAY)`;
-    if (current) updateSlot('w-now', current, null);
+  if (isStartDay) {
+    document.getElementById('d1-label-main').innerText = `🗓️ ${dayData.dateLabel} (${dayLabel})`;
+    const nowCol = document.getElementById('w-now-col');
+    if (current) {
+      if (nowCol) nowCol.style.display = 'block';
+      updateSlot('w-now', current, null);
+    } else {
+      if (nowCol) nowCol.style.display = 'none';
+    }
     updateSlot('t2', dayData.cold, dayData.coldTime);
     updateSlot('t1', dayData.peak, dayData.peakTime);
   } else {
-    document.getElementById('d2-label').innerText = `🗓️ ${dayData.dateLabel} (TOMORROW)`;
+    document.getElementById('d2-label').innerText = `🗓️ ${dayData.dateLabel} (${dayLabel})`;
     updateSlot('t3', dayData.cold, dayData.coldTime);
     updateSlot('t4', dayData.peak, dayData.peakTime);
   }
+}
+
+/**
+ * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
+ */
+function _getSlotSeverity(slot, isHighIntensity) {
+  if (!slot) return null;
+  const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
+  const f = parseInt(slot.feel.toString().replace('°C', ''));
+  const T = APP_CONFIG;
+  let reasons = [], severity = 0;
+
+  if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+    severity = 2;
+    if (r >= T.RAIN_CRITICAL) reasons.push("⛈️ Heavy Rain");
+    if (w >= T.WIND_CRITICAL) reasons.push("🚩 High Wind");
+    if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push("🥵 Extreme Heat");
+    if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push("🧊 Freezing");
+  } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+    severity = 1;
+    if (r >= T.RAIN_ADVISORY) reasons.push("🌧️ Rain");
+    if (w >= T.WIND_ADVISORY) reasons.push("💨 Breezy");
+    if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push("❄️ Chill");
+    if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push("🌡️ Warm");
+  }
+  return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
 }
 
 function getWeatherEmoji(condition, isNight) {
@@ -385,6 +502,7 @@ function _updateGearSections(r) {
   document.getElementById('out-cloth').innerHTML = 
     createGearRow("👕 Active", c.active) + createGearRow("🧥 Static", c.static) +
     createGearRow("🌧️ Shell", c.shell) + createGearRow("👖 Bottom", c.bottom) +
+    createGearRow("🧦 Socks", c.socks) +
     createGearRow("👟 Shoes", c.shoes) + createGearRow("🧤 Gloves", c.gloves) +
     createGearRow("👓 Accessories", c.accessories) + (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
   
@@ -402,9 +520,26 @@ function _updateGearSections(r) {
 
 function _updateNutrition(r) {
   const cont = document.getElementById('out-nutrition');
-  if (!cont || !r.totalList) return;
-  const consumables = r.totalList.filter(i => i.consumable);
-  cont.innerHTML = consumables.map(c => createGearRow(c.name.split(':')[0], c.name.split(':')[1] || "Included")).join('');
+  if (!cont || !r.nutritionMeta) return;
+  const m = r.nutritionMeta;
+
+  let html = createGearRow("💧 Water (Human)", `${m.hWaterRate.toFixed(1)}L / hour (active)`);
+  html += createGearRow("🍎 Food (Human)", `${m.hCalsRate} kcal / hour (active)`);
+  html += createGearRow("⚡ Electrolytes", `${m.tabsPerLiter} tabs / Litre`);
+  if (r.dogComing) {
+    html += createGearRow("🐾 Water (Dog)", `${m.dWaterRate.toFixed(1)}L / hour (active)`);
+  }
+
+  html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
+  
+  let summary = `Total for <b>${m.totalHrs}h mission</b>: You need <b>${m.totalWater.toFixed(1)}L</b> water`;
+  if (r.dogComing && m.totalDogWater > 0) {
+    summary += ` + <b>${m.totalDogWater.toFixed(1)}L</b> (dog)`;
+  }
+  summary += ` and <b>${m.totalCals.toLocaleString()} kcal</b> in total.`;
+
+  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4;">${summary}</div>`;
+  cont.innerHTML = html;
 }
 
 function renderChecklist(list) {
@@ -459,11 +594,36 @@ function copyToClipboard(text, msg) {
   if (msg) alert(msg);
 }
 
-function applyWeatherStyles(id, type, value) {
+function applyWeatherStyles(id, type, value, icon) {
   const el = document.getElementById(id);
   if (!el) return;
-  let val = parseInt(value);
-  el.style.color = val < 5 ? "#3498db" : (val > 25 ? "#f1c40f" : "#fff");
-  el.innerText = isNaN(val) ? "--" : val + "°C";
+  const val = parseInt(value.toString().replace('°C', ''));
+  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; }
+  const T = APP_CONFIG;
+
+  let color = "#fff"; // Default White
+  if (type === 'temp' || type === 'feel') {
+    if (val <= T.THERMAL_CRITICAL_LOW || (type === 'feel' && val <= T.THERMAL_FEEL_LOW)) color = "#1c4595"; // Dark Blue
+    else if (val >= T.THERMAL_CRITICAL_HIGH) color = "#ff7675"; // Red
+    else if (val < T.THERMAL_ADVISORY_LOW) color = "#3498db"; // Blue
+    else if (val >= T.THERMAL_ADVISORY_HIGH_INTENSITY) color = "#e67e22"; // Orange
+  } else if (type === 'wind') {
+    if (val >= T.WIND_CRITICAL) color = "#ff7675"; 
+    else if (val >= T.WIND_ADVISORY) color = "#f1c40f";
+  } else if (type === 'rain') {
+    if (val >= T.RAIN_CRITICAL) color = "#ff7675";
+    else if (val >= T.RAIN_ADVISORY) color = "#f1c40f";
+  } else if (type === 'hum') {
+    if (val >= 85) color = "#ff7675"; // Red: Saturated
+    else if (val >= 60) color = "#f1c40f"; // Yellow: High Humidity
+  }
+
+  el.style.color = color;
+  if (type === 'feel') {
+    el.innerText = `${icon || "🌡️"} Feels ${val}°C`;
+  } else {
+    const unit = (type === 'temp') ? "°C" : (type === 'wind' ? "km/h" : "%");
+    el.innerText = val + unit;
+  }
 }
 </script>

@@ -10,7 +10,7 @@ const SituationReportView = {
   renderBriefing(data) {
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
     const title = `<div class="briefing-header">
-      <span>📋 SITUATION REPORT</span>
+      <span>📋 SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
       <span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color}; margin-left: auto;">
         ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
         <div class="score-tooltip">${data.score.explanation}</div>
@@ -20,40 +20,48 @@ const SituationReportView = {
   },
 
   renderDashboardHeader(weatherObj, weatherMode, cityInput) {
-    const updatedText = (weatherObj && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
-    const refreshIcon = (weatherObj && !weatherObj.isManual) ? 
-      ` <span onclick="event.stopPropagation(); process(true)" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Refresh Forecast">🔄</span>` : "";
-    return `<div><small style="opacity: 0.7; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updatedText}${refreshIcon}</small></div>`;
+    return ""; // Metadata moved to Briefing Header
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
     const capitalizedDur = durationLabel.charAt(0).toUpperCase() + durationLabel.slice(1);
-    return `<b>📋 MISSION PLAN</b><br>` +
+    return `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
+      `<b>📋 MISSION PLAN</b><br>` +
       `&nbsp;&nbsp;&nbsp;${startDayInfo.icon} <b>Start:</b> ${startDayInfo.name}<br>` +
       `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
   },
 
-  renderPulse(current, nextChangeText, isNight, modeLabel) {
+  renderPulse(current, nextChangeText, isNight, updateInfo) {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
+    const hasHazard = nextChangeText.includes('style="color:');
     return `<div style="display: flex; justify-content: space-between; align-items: center;">` +
       `<b>📡 NOWCASTING</b>` +
-      `<small style="opacity: 0.6; cursor: pointer;" onclick="showDebugJson()">${modeLabel}</small>` +
+      `<small style="opacity: 0.6; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updateInfo}</small>` +
       `</div>` +
-      `&nbsp;&nbsp;&nbsp;<b>${current.temp}º</b> • ${emoji} ${current.condition}<br>` +
-      `&nbsp;&nbsp;&nbsp;<small style="opacity:0.8;">⏳ Next Change: ${nextChangeText}</small>`;
+      `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
+      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
   },
 
   renderTimeline(hazardsByDate, dateLabels, weatherObj) {
     let timeline = "<b>⚠️ HAZARD TIMELINE (Trip Windows)</b>";
     dateLabels.forEach((date, i) => {
       const hazards = hazardsByDate[date] || [];
+      let maxSev = 0, headerColor = "";
+      hazards.forEach(h => {
+        if (h.sev.severity > maxSev) {
+          maxSev = h.sev.severity;
+          headerColor = h.sev.color;
+        }
+      });
+
       const dayData = weatherObj.days.find(d => d.dateLabel === date);
-      const rangeTxt = dayData ? ` — <span style="font-weight:normal; opacity:0.8;">📈 ${dayData.peak.temp}º / 📉 ${dayData.cold.temp}º</span>` : "";
+      const rangeTxt = dayData ? ` — <span style="font-weight:normal; opacity:0.8;">📈 ${dayData.peak.feel} / 📉 ${dayData.cold.feel}</span>` : "";
       
-      timeline += (i === 0 ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; opacity:0.7; font-weight:bold;">${date.toUpperCase()}</span>${rangeTxt}`;
+      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
+      timeline += (i === 0 ? "<br>" : "<br><br>") + `<span style="font-size:0.85em; font-weight:bold; ${headerStyle}">${date.toUpperCase()}</span>${rangeTxt}`;
       hazards.forEach(ev => {
-        timeline += `<br>&nbsp;&nbsp;&nbsp;<b style="color: ${ev.sev.color}">${ev.time}</b>: ${ev.sev.reason}`;
+        timeline += `<br>&nbsp;&nbsp;&nbsp;<span style="color: ${ev.sev.color}"><b>${ev.time}</b>: ${ev.sev.reason}</span>`;
       });
       if (hazards.length === 0) {
         timeline += `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
@@ -68,10 +76,17 @@ const SituationReportView = {
   },
 
   renderGearLogistics(data) {
+    const isStandard = data.clothing.includes("Standard layers");
+    const tactics = (data.advice === "No tactical adjustments.")
+      ? `${data.clothing} recommended.`
+      : (isStandard
+          ? `${data.clothing} recommended. Note: ${data.advice}`
+          : `We suggest ${data.clothing} due to ${data.advice}`);
+
     return `<b>🛡️ GEAR & TACTICS</b><br>` +
-      `&nbsp;&nbsp;&nbsp;🧥 <b>Clothing:</b> ${data.clothing}<br>` +
-      `&nbsp;&nbsp;&nbsp;⚡ <b>Advice:</b> ${data.advice}<br>` +
-      `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${data.gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> min. chill)</i>${data.sleepTxt}<br>` +
+      `&nbsp;&nbsp;&nbsp;⚡ <b>Clothing:</b> ${tactics}<br>` +
+      `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${data.gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> minimum temperature)</i>${data.sleepTxt}<br>` +
+      `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
       `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
   },
 
@@ -88,14 +103,31 @@ const SituationReportView = {
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
-    if (w >= 30 || r >= 40 || t >= 35 || t < 0 || f < -2) {
-      let reason = (r >= 40 ? `⛈️ Heavy Rain` : (w >= 30 ? `🚩 Wind (${w}km/h)` : (t >= 35 ? `🥵 Heat` : `🧊 Freezing`)));
-      return { severity: 2, reason, color: '#ff7675' };
+    const T = CONFIG.SCORE_THRESHOLDS;
+    let severity = 0, reasons = [], color = "";
+
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+      severity = 2;
+      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
+
+      if (r >= T.RAIN_CRITICAL) reasons.push(`⛈️ Heavy Rain (${f}º)`);
+      if (w >= T.WIND_CRITICAL) reasons.push(`🚩 Wind (${w}km/h)`);
+      else if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy`);
+      if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(`🥵 Heat (${f}º)`);
+      if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(`🧊 Freezing (${f}º)`);
+    } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+      severity = 1;
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = "#3498db";
+      else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = "#e67e22";
+      else color = '#f1c40f';
+
+      if (r >= T.RAIN_ADVISORY) reasons.push(`🌧️ Rain (${f}º)`);
+      if (w >= T.WIND_ADVISORY) reasons.push(`💨 Breezy`);
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push(`❄️ Chill (${f}º)`);
+      if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push(`🌡️ Warm (${f}º)`);
     }
-    if (w >= 15 || r >= 20 || t < 10 || (isHighIntensity ? t >= 25 : t >= 30)) {
-      let reason = (r >= 20 ? `🌧️ Rain` : (w >= 15 ? `💨 Breezy` : `❄️ Chill`));
-      return { severity: 1, reason, color: '#f1c40f' };
-    }
-    return { severity: 0, reason: "", color: "" };
+
+    if (severity === 0) return { severity: 0, reason: "", color: "" };
+    return { severity, reason: reasons.join(" + "), color };
   }
 };
