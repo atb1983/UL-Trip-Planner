@@ -4,7 +4,6 @@
  */
 class BaseWeatherProvider {
   fetch(location) { throw new Error("Method 'fetch()' must be implemented."); }
-  getElevation(lat, lon) { throw new Error("Method 'getElevation()' must be implemented."); }
   formatSlot(match, isRealTime) { throw new Error("Method 'formatSlot()' must be implemented."); }
   reverseGeocode(lat, lon) { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
 }
@@ -20,66 +19,77 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   fetch(locationParams) {
-    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let lat, lon, name = locationParams;
+    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    
+    if (coordMatch) {
+      [lat, lon] = [coordMatch[1].trim(), coordMatch[2].trim()];
+    } else {
+      // Resolve city name to coordinates first
+      const geoRes = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(locationParams)}&limit=1&appid=${this.apiKey}`);
+      const geoData = JSON.parse(geoRes.getContentText());
+      if (!geoData || geoData.length === 0) throw new Error(`Location "${locationParams}" not found.`);
+      [lat, lon, name] = [geoData[0].lat, geoData[0].lon, geoData[0].name];
+    }
 
-    let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
-      ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
-      : `q=${encodeURIComponent(locationParams)}`;
+    // Single Call to One Call API 3.0
+    const res = UrlFetchApp.fetch(`https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lon}&appid=${this.apiKey}&units=metric&exclude=minutely`);
+    const data = JSON.parse(res.getContentText());
+    if (res.getResponseCode() !== 200) throw new Error(`OWM OneCall Error: ${data.message}`);
 
-    const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`);
-    const current = JSON.parse(currentRes.getContentText());
-    if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message}`);
-
-    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&cnt=40&appid=${this.apiKey}&units=metric`);
-    const forecast = JSON.parse(forecastRes.getContentText());
-    if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message}`);
-
-    // Mock moonrise/moonset as OWM 2.5 doesn't provide it directly
-    const moonrise = getTime(current.sys.sunrise - (2 * 3600)); // Mock 2 hours before sunrise
-    const moonset = getTime(current.sys.sunset + (2 * 3600));   // Mock 2 hours after sunset
-
-    // Fetch elevation separately (real implementation would use a dedicated Elevation API)
-    const elevation = this.getElevation(current.coord.lat, current.coord.lon);
-
-    return { current, forecast, elevation };
+    // Map One Call structure to match our normalization expectations
+    return { 
+      current: { ...data.current, name, coord: { lat, lon } }, 
+      forecast: { list: data.hourly, city: { timezone: data.timezone_offset, sunrise: data.current.sunrise, sunset: data.current.sunset } },
+      daily: data.daily
+    };
   }
+
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
-    const tempVal = Math.round(match.main?.temp ?? 0);
-    const feel = Math.round(match.main?.feels_like ?? tempVal); // Defensive: use temp if feels_like is missing
-    const speed = Math.round((match.wind?.speed || 0) * 3.6);
-    const gust = match.wind?.gust ? Math.round(match.wind.gust * 3.6) : null;
+    
+    // Support One Call 3.0 flattened structure (temp vs main.temp)
+    const tempVal = Math.round(match.temp?.day ?? match.temp ?? 0);
+    const feel = Math.round(match.feels_like?.day ?? match.feels_like ?? match.main?.feels_like ?? tempVal);
+    
+    const speed = Math.round((match.wind_speed || match.wind?.speed || 0) * 3.6);
+    const gust = (match.wind_gust || match.wind?.gust) ? Math.round((match.wind_gust || match.wind.gust) * 3.6) : null;
+    
     const slot = {
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
-      windDeg: match.wind?.deg ?? 0,
+      windDeg: match.wind_deg || match.wind?.deg ?? 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
-      uvi: match.uvi || 0, // UVI is not always present in forecast blocks
-      humidity: match.main?.humidity ?? 0,
+      uvi: match.uvi || 0,
+      humidity: match.humidity ?? match.main?.humidity ?? 0,
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: tempVal > 30 ? "🔥" : (tempVal < 5 ? "🧊" : "🌡️")
     };
     // Decoupled: Severity and Icons are UI/Analysis concerns, handled during normalization or by the Interactor
     return slot;
   }
-  
-  getElevation(lat, lon) {
-    // Placeholder: A real implementation would call a dedicated Elevation API (e.g., Google Maps Elevation API)
-    return Math.floor(Math.random() * 300) + 500; // Narrower mock range (500m-800m) for testing
-  }
 
   getMoonTimes(sunriseRaw, sunsetRaw) {
-    const getTime = (dt) => new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return { moonrise: getTime(sunriseRaw - (2 * 3600)), moonset: getTime(sunsetRaw + (2 * 3600)) };
+    // Legacy support: actual moon times are now handled in _normalize via the 'daily' block
+    return { moonrise: "N/A", moonset: "N/A" };
   }
 
   reverseGeocode(lat, lon) {
+    const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+
     try {
       const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
       const data = JSON.parse(res.getContentText());
-      if (data?.length > 0) return `${data[0].name}, ${data[0].country}`;
+      if (data?.length > 0) {
+        const result = `${data[0].name}, ${data[0].country}`;
+        cache.put(cacheKey, result, 21600); // Cache geocode for 6 hours
+        return result;
+      }
     } catch (e) { console.error("Geocode failed", e); }
     return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   }
@@ -88,7 +98,6 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
 class MockWeatherProvider extends BaseWeatherProvider {
   constructor() {
     super();
-    this.mockElevation = 648; // Realistic plateau elevation for consistent testing (e.g., near Ciudad Real)
   }
 
   fetch(loc, scenario = "clear") {
@@ -202,13 +211,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
       moonrise: mockMoonrise,
       moonset: mockMoonset,
       sys: { sunrise: mockSunrise, sunset: mockSunset }, // For _normalize to pick up
-      moonPhase: Math.random(), // Random moon phase for mocks
-      elevation: this.mockElevation // Add mock elevation
+      moonPhase: Math.random()
     }; 
-  }
-
-  getElevation(lat, lon) {
-    return this.mockElevation; // Return consistent mock elevation
   }
 
   formatSlot(match, isRealTime = false) {
@@ -270,8 +274,18 @@ const WeatherInteractor = {
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
-    const locKey = location || "Mock City, World";
-    const cacheKey = CONFIG.WEATHER.CACHE_VERSION + locKey;
+    
+    // Normalize the location key to prevent duplicate calls for "London" vs "london"
+    // and round coordinates to 3 decimal places to handle GPS drift.
+    let locKey = (location || "Mock City, World").toLowerCase().trim();
+    const coordMatch = locKey.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    if (coordMatch) {
+      const lat = parseFloat(coordMatch[1]).toFixed(3);
+      const lon = parseFloat(coordMatch[2]).toFixed(3);
+      locKey = `${lat},${lon}`;
+    }
+
+    const cacheKey = CONFIG.WEATHER.CACHE_VERSION + "_" + locKey;
     const cache = CacheService.getScriptCache();
     
     let data;
@@ -326,11 +340,11 @@ const WeatherInteractor = {
   _normalize(data, provider) {
     const { current, forecast } = data;
     const list = forecast.list || [];
-    const tzOffset = forecast.city?.timezone || 0;
+    const tzOffset = data.timezone_offset ?? forecast.city?.timezone ?? 0;
     const nowSecs = Math.floor(Date.now() / 1000);
 
-    const getLocalDate = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
+    const getLocalDate = (dt, offset = tzOffset) => {
+      const d = new Date((dt + offset) * 1000);
       return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
     };
 
@@ -339,8 +353,8 @@ const WeatherInteractor = {
       return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
     };
 
-    const sunsetRaw = current.sys?.sunset || forecast.city?.sunset || 0;
-    const sunriseRaw = current.sys?.sunrise || forecast.city?.sunrise || 0;
+    const sunsetRaw = current.sunset || current.sys?.sunset || forecast.city?.sunset || 0; 
+    const sunriseRaw = current.sunrise || current.sys?.sunrise || forecast.city?.sunrise || 0;
 
     const dateList = [0, 1, 2, 3, 4].map(offset => getLocalDate(current.dt + offset * 86400));
 
@@ -349,12 +363,13 @@ const WeatherInteractor = {
       if (blocks.length === 0 && idx > 0) return null;
 
       let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
-      let maxFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
-      let minFeel = blocks[0]?.main.feels_like ?? current.main.feels_like;
+      let maxFeel = blocks[0]?.feels_like?.day ?? blocks[0]?.feels_like ?? blocks[0]?.main?.feels_like ?? current.feels_like ?? current.main?.feels_like;
+      let minFeel = blocks[0]?.feels_like?.day ?? blocks[0]?.feels_like ?? blocks[0]?.main?.feels_like ?? current.feels_like ?? current.main?.feels_like;
 
       blocks.forEach(b => {
-        if (b.main.feels_like > maxFeel) { maxFeel = b.main.feels_like; peakBlock = b; } 
-        if (b.main.feels_like < minFeel) { minFeel = b.main.feels_like; coldBlock = b; }
+        const f = b.feels_like?.day ?? b.feels_like ?? b.main?.feels_like ?? b.temp;
+        if (f > maxFeel) { maxFeel = f; peakBlock = b; } 
+        if (f < minFeel) { minFeel = f; coldBlock = b; }
         if (idx > 0) {
           const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
           const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
@@ -381,35 +396,24 @@ const WeatherInteractor = {
           slot: provider.formatSlot(b), time: getTime(b.dt), dt: b.dt,
           delta: Math.max(1, Math.round((b.dt - baseDt) / 3600))
         })),
-        sunrise: getTime(sunriseRaw),
-        sunset: getTime(sunsetRaw)
+        sunrise: daySunrise,
+        sunset: daySunset,
+        moonrise: dayMoonrise,
+        moonset: dayMoonset,
+        moonPhase: dayMoonPhase
       };
     }).filter(d => d !== null);
 
     // Detect significant rain or snow in the last 1-3 hours from the current payload
     const rain1h = current.rain ? (current.rain['1h'] || 0) : 0;
     const rain3h = current.rain ? (current.rain['3h'] || 0) : 0;
-    const snow1h = current.snow ? (current.snow['1h'] || 0) : 0;
     const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
 
-    // Get moonrise/moonset (mocked for OWM 2.5)
-    let moonrise, moonset; // Declare moonrise and moonset here
-    if (data.moonrise !== undefined && data.moonset !== undefined) { // Check if already provided by raw data
-        // Moonrise/moonset already provided by the raw data (e.g., MockWeatherProvider)
-        moonrise = data.moonrise;
-        moonset = data.moonset;
-    } else if (typeof provider.getMoonTimes === 'function') { // Otherwise, try to get from provider
-        const moonTimes = provider.getMoonTimes(sunriseRaw, sunsetRaw);
-        moonrise = moonTimes.moonrise;
-        moonset = moonTimes.moonset;
-    } else { // Default if no moon times are available
-        moonrise = "N/A";
-        moonset = "N/A";
-    }
-
-    // Mock Moon Phase (0-1): Standard OWM scale where 0.5 is Full Moon
-    // For Mock mode, we use the scenario to vary it, for Live we use a date-based estimator
-    const moonPhase = (data.moonPhase !== undefined) ? data.moonPhase : (data.current.dt % 2551443) / 2551443; 
+    // Use Day 1 moon data for the top-level return
+    const mDay1 = days[0] || {};
+    const moonrise = mDay1.moonrise || "N/A";
+    const moonset = mDay1.moonset || "N/A";
+    const moonPhase = (mDay1.moonPhase !== undefined) ? mDay1.moonPhase : (data.current.dt % 2551443) / 2551443;
 
     return {
       location: current.name, cityId: current.id, dt: current.dt,
@@ -419,8 +423,7 @@ const WeatherInteractor = {
       moonset: moonset,
       sunset: getTime(sunsetRaw), sunrise: getTime(sunriseRaw), sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
       lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
-      days, current: provider.formatSlot(current, true),
-      elevation: data.elevation // Pass elevation from rawData
+      days, current: provider.formatSlot(current, true)
     };
   },
 

@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.73-2024.04.26"; // Feature: 3-hour focus for Quick Missions
+const APP_VERSION = "v1.3.74-2024.04.26"; // Feature: 3-hour focus for Quick Missions
 
 /**
  * Includes a file's content into the template.

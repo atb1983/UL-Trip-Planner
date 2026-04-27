@@ -141,7 +141,57 @@ class MissionPlanner {
   }
 
   _compileFinalGearList(result, nutrition, weather, duration) {
-    const uniqueList = [...CONFIG.BASE_GEAR, ...nutrition.checklist];
+    let filteredBase = [...CONFIG.BASE_GEAR];
+
+    if (duration !== 'overnight') {
+      // Remove items that are strictly for overnight/multi-day hygiene and shelter
+      const overnightItems = ["Stakes", "Ground Sheet", "Microfiber Towel", "Toothbrush", "Backpack"];
+      filteredBase = filteredBase.filter(item => !overnightItems.some(p => item.name.includes(p)));
+
+      // Add a lighter Daypack for non-overnight missions
+      filteredBase.push({ name: "Daypack 🎒", weight: 0.35 });
+    }
+
+    // Water Filter logic: Only needed if the mission duration exceeds 4 hours
+    if (nutrition.totalHrs <= 4) {
+      filteredBase = filteredBase.filter(item => !item.name.includes("Water Filter"));
+    }
+
+    if (duration === 'quick') {
+      // Powerbanks are unnecessary for short 3-hour windows
+      filteredBase = filteredBase.filter(item => !item.name.includes("Powerbank"));
+
+      // Remove Headlamp if the mission occurs entirely during daylight
+      const startIdx = parseInt(result.startDate) || 0;
+      const missionStart = weather?.dt || (Date.now() / 1000);
+      const sunset = weather?.sunsetRaw || 0;
+      const sunrise = weather?.sunriseRaw || 0;
+      const isEntirelyDaylight = startIdx === 0 && missionStart >= sunrise && (missionStart + (3 * 3600)) <= sunset;
+
+      if (isEntirelyDaylight) {
+        filteredBase = filteredBase.filter(item => !item.name.includes("Headlamp"));
+      }
+    }
+
+    // Dynamic First Aid Kit: Add Repellent or Tick Tweezers based on environment
+    const maxTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (result.tempUsed || 0);
+    const month = new Date().getMonth();
+    const isBugs = (month >= 3 && month <= 8 && maxTemp > 10);
+    const isTicks = (month >= 2 && month <= 9 && maxTemp > 4);
+
+    if (isBugs || isTicks) {
+      filteredBase = filteredBase.map(item => {
+        if (item.name.includes("First Aid Kit")) {
+          let additions = [];
+          if (isBugs) additions.push("Repellent");
+          if (isTicks) additions.push("Tick Tweezers");
+          return { ...item, name: `${item.name} (+ ${additions.join(" & ")})` };
+        }
+        return item;
+      });
+    }
+
+    const uniqueList = [...filteredBase, ...nutrition.checklist];
     const currentUvi = weather?.current?.uvi || 0;
     if (currentUvi >= 6) uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
 
@@ -165,7 +215,7 @@ class MissionPlanner {
 function calculateMissionScore(params) {
   let score = 100;
   let explanation = "Base: 100\n";
-  const { isHighIntensity, check, isNight, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
+  const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
   if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
 
@@ -210,9 +260,11 @@ function calculateMissionScore(params) {
   if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
     const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
     score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
-  } else if (minFeel < T.THERMAL_ADVISORY_LOW || minTemp < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+  } else {
     const isWarm = isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL;
-    score -= 15; explanation += `• -15: ${isWarm ? 'Heat' : 'Thermal'} Caution\n`;
+    const isChilly = minFeel < T.THERMAL_ADVISORY_LOW || minTemp < T.THERMAL_ADVISORY_LOW;
+    if (isWarm) { score -= 15; explanation += "• -15: Heat Caution\n"; }
+    else if (isChilly) { score -= 8; explanation += "• -8: Thermal Caution (Chill)\n"; }
   }
 
   // Radiant Heat (Direct Sun impact)
@@ -223,7 +275,15 @@ function calculateMissionScore(params) {
   if (maxUvi >= 8) {
     score -= 10; explanation += "• -10: Dangerous UV levels\n";
   }
-  if (isNight) { score -= 10; explanation += "• -10: Night Ops\n"; }
+  if (isNight) {
+    if (nightMinutes !== undefined && nightMinutes < 15) {
+      explanation += `• 💡 Night Ops negligible (${Math.round(nightMinutes)}m)\n`;
+    } else {
+      const penalty = (nightMinutes !== undefined && nightMinutes < 45) ? 5 : 10;
+      score -= penalty;
+      explanation += `• -${penalty}: Night Ops${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
+    }
+  }
   if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
   if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
   if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; }

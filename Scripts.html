@@ -491,10 +491,13 @@ function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHig
     }
 
     if (isQuick && dayData.hourly && dayData.hourly.length >= 2) {
-      document.getElementById('t2-header-label').innerHTML = '🕒 <b>+1H</b>';
-      document.getElementById('t1-header-label').innerHTML = '🕒 <b>+3H</b>';
-      updateSlot('t2', dayData.hourly[0].slot, dayData.hourly[0].time);
-      updateSlot('t1', dayData.hourly[2] ? dayData.hourly[2].slot : dayData.hourly[dayData.hourly.length-1].slot, dayData.hourly[2] ? dayData.hourly[2].time : dayData.hourly[dayData.hourly.length-1].time);
+      const slot1 = dayData.hourly[0];
+      const slot3 = dayData.hourly[2] || dayData.hourly[dayData.hourly.length - 1]; // Fallback if less than 3 hourly slots
+      
+      document.getElementById('t2-header-label').innerHTML = `🕒 <b>+${slot1.delta}H</b>`;
+      document.getElementById('t1-header-label').innerHTML = `🕒 <b>+${slot3.delta}H</b>`;
+      updateSlot('t2', slot1.slot, slot1.time);
+      updateSlot('t1', slot3.slot, slot3.time);
     } else {
       document.getElementById('t2-header-label').innerHTML = '📉 <b>MIN</b>';
       document.getElementById('t1-header-label').innerHTML = '📈 <b>MAX</b>';
@@ -625,7 +628,7 @@ function renderChecklist(list) {
     const isChecked = savedState[item.name] === true;
     let div = document.createElement('div');
     div.className = "todo-item" + (isChecked ? " checked" : "") + (item.consumable ? " consumable" : "");
-    div.innerHTML = `<input type="checkbox" ${isChecked ? 'checked' : ''}> <span>${item.name}</span>`;
+    div.innerHTML = `<input type="checkbox" ${isChecked ? 'checked' : ''}> <span style="flex: 1;">${item.name}</span> <span style="font-size: 0.75em; opacity: 0.6; margin-left: 10px; white-space: nowrap;">${item.weight.toFixed(2)}kg</span>`;
     div.setAttribute('data-weight', item.weight);
     div.onclick = function() { 
       let c = this.querySelector('input'); 
