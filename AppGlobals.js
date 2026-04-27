@@ -47,6 +47,8 @@ function onOpen() {
     .addItem('🔍 Calculate my gear', 'showGearDialog')
     .addSeparator()
     .addItem('🔄 Sync from PackWizard', 'showSyncDialog')
+    .addSeparator()
+    .addItem('🧹 Clear Cache & Fix Errors', 'clearAllCaches')
     .addToUi();
 }
 
@@ -167,6 +169,7 @@ function verifyOpenWeatherKey() {
   const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
   if (!key) return "Missing Key";
   try {
+    // Reverted to legacy 2.5 check
     const response = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?q=London&appid=${key}`, { muteHttpExceptions: true });
     return response.getResponseCode() === 200 ? "Valid Key" : "Invalid Key";
   } catch (e) { return ErrorHandler.format(e); }
@@ -201,4 +204,19 @@ function setSyncTimestamp() {
   const now = new Date();
   const formatted = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
   PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", formatted);
+}
+
+/**
+ * Emergency Reset: Clears Script Cache and User Properties.
+ * Use this if you see "TypeError" or "Server Error" after code updates.
+ */
+function clearAllCaches() {
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.removeAll(); 
+    SessionService.clear();
+    SpreadsheetApp.getUi().alert('✅ Cache and Session cleared. \n\nIMPORTANT: If the error persists, go to "Deploy > Manage Deployments" and create a NEW VERSION.');
+  } catch (e) {
+    SpreadsheetApp.getUi().alert('❌ Error: ' + e.message);
+  }
 }
