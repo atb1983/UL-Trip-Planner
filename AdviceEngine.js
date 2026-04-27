@@ -36,12 +36,21 @@ const AdviceModules = {
   DogAdvice: {
     check(ctx) {
       if (!ctx.dogComing) return;
-      if (ctx.temp > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY");
+      const t = ctx.temp || 0;
+      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY");
+      if (t >= 32) {
+        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 CANINE HEAT RISK");
+      }
     }
   },
   SafetyAdvice: {
     check(ctx) {
-      if (ctx.missionScore < 40) ctx.add("Critical safety margin. Prioritize staying dry.", "warning", "🌡️ HYPOTHERMIA RISK");
+      if (ctx.missionScore < 40) {
+        const isHot = ctx.targetTemp >= 30;
+        const title = isHot ? "🥵 HEAT EXHAUSTION" : "🌡️ HYPOTHERMIA RISK";
+        const text = isHot ? "Critical safety margin. Prioritize shade and constant hydration." : "Critical safety margin. Prioritize staying dry.";
+        ctx.add(text, "warning", title);
+      }
       if (ctx.duration === 'quick' && ctx.isNight) ctx.add("Mission starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
     }
   },
@@ -100,8 +109,8 @@ const AdviceModules = {
   TickAdvice: {
     check(ctx) {
       const month = new Date().getMonth();
-      // Ticks are active March (2) to October (9) when temps are above 7°C
-      if (month >= 2 && month <= 9 && (ctx.temp || 0) > 7) {
+      // Ticks are active March (2) to October (9) when temps are above 4°C
+      if (month >= 2 && month <= 9 && (ctx.temp || 0) > 4) {
         ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT");
       }
     }

@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.71-2024.04.26"; // UI: Standardized weather icons and fixed wind consistency
+const APP_VERSION = "v1.3.73-2024.04.26"; // Feature: 3-hour focus for Quick Missions
 
 /**
  * Includes a file's content into the template.
@@ -85,12 +85,25 @@ function showSyncDialog() {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
   try {
+    const trimmedLoc = (cityInput || "").trim();
+
     // Validation: Ensure location is provided for Live/Mock modes
-    if (weatherMode !== 'manual' && (!cityInput || cityInput.trim() === "")) {
-      throw new Error("Please enter a destination to fetch the forecast.");
+    if (weatherMode !== 'manual') {
+      if (!trimmedLoc) throw new Error("Please enter a destination to fetch the forecast.");
+      if (trimmedLoc.length < 2) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
     }
 
-    const params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
+    // Validation: Ensure weights are present and valid positive numbers
+    const parsedUserWeight = parseFloat(userWeight);
+    if (isNaN(parsedUserWeight) || parsedUserWeight <= 0) {
+      throw new Error("Please enter a valid weight for the user.");
+    }
+    const parsedDogWeight = parseFloat(dogWeight);
+    if (dogComing && (isNaN(parsedDogWeight) || parsedDogWeight <= 0)) {
+      throw new Error("Please enter a valid weight for your dog.");
+    }
+
+    const params = { activity, manualTemp, cityInput: trimmedLoc, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
     SessionService.saveParams(params);
 
     const repo = new GearRepository();
@@ -108,9 +121,9 @@ function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   const storedState = props.getProperty('LAST_MISSION_STATE');
   
-  // Default configuration for a fresh start (Solo Mission)
+  // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
-    activity: "hiking",
+    activity: "walking",
     manualTemp: "gt18",
     cityInput: "",
     weatherMode: "live",
@@ -125,7 +138,10 @@ function getLastMissionState() {
 
   return {
     params: storedState ? JSON.parse(storedState) : defaults,
-    result: JSON.parse(props.getProperty('LAST_RESULT') || 'null')
+    // Load the last result only if a valid session (params) exists.
+    // If the cache was reset (storedState is null), we force result to null
+    // to ensure the app starts at Step 1.
+    result: storedState ? JSON.parse(props.getProperty('LAST_RESULT') || 'null') : null
   };
 }
 
@@ -143,7 +159,7 @@ function resetAppAndReloadDialog() {
 
 function getMissionDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
-  const names = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
+  const names = ["Today", "Tomorrow", "Day After", "Following"];
   return { icon: icons[idx] || "🗓️", name: names[idx] || "FUTURE", color: "#aaa" };
 }
 
@@ -156,8 +172,8 @@ function verifyOpenWeatherKey() {
   } catch (e) { return ErrorHandler.format(e); }
 }
 
-function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset) {
-  return SituationReportView.renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset);
+function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain) {
+  return SituationReportView.renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain);
 }
 
 function getSheetUrl() {

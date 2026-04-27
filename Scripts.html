@@ -82,6 +82,13 @@ function setForecastSource(val) {
   _updateSelection('#forecast-opts', val, 'logic-in');
   const isMock = val === 'mock';
   document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
+  
+  // If switching to Mock, ensure the sub-options (scenarios) are correctly highlighted
+  if (isMock) {
+    const currentScenario = document.getElementById('mock-scenario-in').value || 'clear';
+    setMockScenario(currentScenario);
+  }
+
   const weatherCard = document.getElementById('weather-card-id');
   if (weatherCard) weatherCard.classList.remove('hidden');
 }
@@ -200,7 +207,7 @@ function changeStep(stepNumber) {
 function createGearRow(label, value, additionalClass = "") {
   let finalClass = "gear-row";
   if (additionalClass) finalClass += ` ${additionalClass}`;
-  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes(''))) {
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
     finalClass += " extra-hazard-row";
   }
   return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
@@ -325,7 +332,8 @@ function draw(r) {
 function _updateBasicUI(r) {
   const hasW = !!r.weather, w = r.weather;
   document.getElementById('city-id-store').value = hasW ? w.cityId : "";
-  document.getElementById('out-head').innerText = hasW ? w.location : (r.locationLabel || "Manual Location");
+  document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
+  document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
@@ -375,7 +383,7 @@ function _updateWeather(r) {
 
       const total = w.sunsetRaw - w.sunriseRaw;
       const elapsed = now - w.sunriseRaw;
-      remainingPercent = Math.max(0, 100 - Math.round((elapsed / total) * 100));
+      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
       const diff = w.sunsetRaw - now;
       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     } else {
@@ -396,7 +404,7 @@ function _updateWeather(r) {
 
       const total = nextSunrise - nightStart;
       const elapsed = now - nightStart;
-      remainingPercent = Math.max(0, 100 - Math.round((elapsed / total) * 100));
+      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
       const diff = nextSunrise - now;
       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     }
@@ -415,15 +423,24 @@ function _updateWeather(r) {
     if (showCold) {
       const d2 = w.days[startIdx + 1];
       renderWeatherCard('card-cold', startIdx + 1, d2, null, false, isHighIntensity);
-      document.getElementById('solar-tomorrow').innerText = `🌅 ${w.sunrise} 🌇 ${w.sunset}`;
     }
   }
 }
 
 function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) {
   const isStartDay = containerId === 'card-today-split';
-  const dayNames = ["TODAY", "TOMORROW", "DAY AFTER", "FOLLOWING"];
+  const dayNames = ["Today", "Tomorrow", "Day After", "Following"];
   const dayLabel = dayNames[dayIdx] || "FUTURE";
+  const isQuick = (lastApiResult.duration === 'quick');
+
+  // Unified Header Style: 🗓️ (LABEL) Weekday Date • 🌅 SR 🌇 SS
+  const solar = `<div style="display: flex; align-items: center; gap: 10px; font-weight: normal; opacity: 0.8; color: var(--sun); font-size: 11px; margin-left: auto;">
+    <span>🌅 ${dayData.sunrise}</span> <span>🌇 ${dayData.sunset}</span>
+  </div>`;
+  const headerHtml = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+    <span>🗓️ ${dayLabel} • ${dayData.weekday} <small style="font-weight:normal;">${dayData.dateLabel}</small>${dayIdx === 0 ? '' : ' |'}</span>
+    ${dayIdx === 0 ? '' : solar}
+  </div>`;
 
   const updateSlot = (prefix, slot, time) => {
     applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
@@ -463,18 +480,29 @@ function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHig
   };
 
   if (isStartDay) {
-    document.getElementById('d1-label-main').innerText = `🗓️ ${dayData.dateLabel} (${dayLabel})`;
+    document.getElementById('d1-label-main').innerHTML = headerHtml;
     const nowCol = document.getElementById('w-now-col');
+    
     if (current) {
       if (nowCol) nowCol.style.display = 'block';
       updateSlot('w-now', current, null);
     } else {
       if (nowCol) nowCol.style.display = 'none';
     }
-    updateSlot('t2', dayData.cold, dayData.coldTime);
-    updateSlot('t1', dayData.peak, dayData.peakTime);
+
+    if (isQuick && dayData.hourly && dayData.hourly.length >= 2) {
+      document.getElementById('t2-header-label').innerHTML = '🕒 <b>+1H</b>';
+      document.getElementById('t1-header-label').innerHTML = '🕒 <b>+3H</b>';
+      updateSlot('t2', dayData.hourly[0].slot, dayData.hourly[0].time);
+      updateSlot('t1', dayData.hourly[2] ? dayData.hourly[2].slot : dayData.hourly[dayData.hourly.length-1].slot, dayData.hourly[2] ? dayData.hourly[2].time : dayData.hourly[dayData.hourly.length-1].time);
+    } else {
+      document.getElementById('t2-header-label').innerHTML = '📉 <b>MIN</b>';
+      document.getElementById('t1-header-label').innerHTML = '📈 <b>MAX</b>';
+      updateSlot('t2', dayData.cold, dayData.coldTime);
+      updateSlot('t1', dayData.peak, dayData.peakTime);
+    }
   } else {
-    document.getElementById('d2-label').innerText = `🗓️ ${dayData.dateLabel} (${dayLabel})`;
+    document.getElementById('d2-label').innerHTML = headerHtml;
     updateSlot('t3', dayData.cold, dayData.coldTime);
     updateSlot('t4', dayData.peak, dayData.peakTime);
   }
@@ -545,6 +573,7 @@ function _updateGearSections(r) {
     
     // Logic: Use night data if overnight, otherwise use current/peak
     const wind = isOvernight ? targetDay.cold.wind : r.weather.current.wind;
+    const rain = isOvernight ? targetDay.peak.rain : r.weather.current.rain;
     const feel = isOvernight ? parseInt(targetDay.cold.feel.replace('°C', '')) : parseInt(r.weather.current.feel.replace('°C', ''));
     const hum = isOvernight ? targetDay.cold.humidity : r.weather.current.humidity;
     const month = new Date().getMonth(); // 0-11
@@ -554,7 +583,7 @@ function _updateGearSections(r) {
         envCont.innerHTML = html;
         envCont.classList.toggle('hidden', !html);
       })
-      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset);
+      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset, rain);
   }
 }
 

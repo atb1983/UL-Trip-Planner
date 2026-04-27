@@ -119,10 +119,11 @@ class MockWeatherProvider extends BaseWeatherProvider {
       const hour = new Date(dt * 1000).getHours();
       
       // Default diurnal cycle simulation
-      let temp = 15 + 5 * Math.sin((hour - 6) * Math.PI / 12);
-      let pop = 0.1;
-      let cond = temp > 15 ? "Clear" : "Clouds";
+      let temp = 18 + 4 * Math.sin((hour - 6) * Math.PI / 12);
+      let pop = 0.0;
+      let cond = "Clear";
       let windSpeed = 5 + (i % 5);
+      let humidity = Math.round(60 + 10 * Math.sin(hour * Math.PI / 12));
 
       // "BAD" scenario: Consistent "Yellow" warnings (Advisory thresholds for Chill, Breezy, and Rain)
       if (scenario === 'bad') {
@@ -155,6 +156,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         pop = 0.0;
         cond = "Clear";
         windSpeed = 8 + (i % 3);
+        humidity = 72;
       }
 
       list.push({
@@ -162,7 +164,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         main: { 
           temp: Math.round(temp), 
           feels_like: Math.round(temp - (windSpeed * 0.2)),
-          humidity: scenario === 'heat' ? 72 : Math.round(60 + 10 * Math.sin(hour * Math.PI / 12)) 
+          humidity: humidity
         },
         weather: [{ main: cond }],
         pop: pop,
@@ -189,7 +191,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         moonrise: mockMoonrise, moonset: mockMoonset,
         weather: [{ main: isNight ? "Clear" : "Clouds" }], 
         dt: mockNow, 
-        uvi: 5, 
+        uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2), 
         wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 
       }, 
       forecast: { 
@@ -297,18 +299,19 @@ const WeatherInteractor = {
     if (!mDay1) return [data.current];
 
     const slots = [];
-    if (startIdx === 0) slots.push(data.current); // Always include real-time conditions if starting today
+    const startSlot = (startIdx === 0) ? data.current : mDay1.start;
+    slots.push(startSlot);
 
     if (duration === 'quick') {
       if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 3).forEach(h => slots.push(h.slot));
+        mDay1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push(h.slot));
       }
-      slots.push(mDay1.start, mDay1.peak, mDay1.cold);
     } else {
-      slots.push(mDay1.start, mDay1.peak, mDay1.cold);
+      slots.push(mDay1.peak);
       if (mDay1.hourly) mDay1.hourly.forEach(h => slots.push(h.slot));
 
       if (duration === 'overnight' && data.days && data.days[startIdx + 1]) {
+        slots.push(mDay1.cold); // Add night low for overnight trips
         const mDay2 = data.days[startIdx + 1];
         slots.push(mDay2.start, mDay2.peak, mDay2.cold);
         if (mDay2.hourly) mDay2.hourly.forEach(h => slots.push(h.slot));
@@ -336,6 +339,9 @@ const WeatherInteractor = {
       return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
     };
 
+    const sunsetRaw = current.sys?.sunset || forecast.city?.sunset || 0;
+    const sunriseRaw = current.sys?.sunrise || forecast.city?.sunrise || 0;
+
     const dateList = [0, 1, 2, 3, 4].map(offset => getLocalDate(current.dt + offset * 86400));
 
     const days = dateList.map((dateStr, idx) => {
@@ -357,10 +363,14 @@ const WeatherInteractor = {
       });
 
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
-      const hourlySource = (idx === 0) ? list.filter(b => b.dt > nowSecs).sort((a, b) => a.dt - b.dt) : blocks;
+      
+      // Hourly source should follow the start point, even across date boundaries
+      const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
+      const hourlySource = list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt);
       
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
+        weekday: new Date((current.dt + (idx * 86400)) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
         peak: provider.formatSlot(peakBlock || current),
         peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
         cold: provider.formatSlot(coldBlock || current),
@@ -369,13 +379,12 @@ const WeatherInteractor = {
         startTime: startSlot ? getTime(startSlot.dt) : "Now",
         hourly: hourlySource.slice(0, 4).map(b => ({
           slot: provider.formatSlot(b), time: getTime(b.dt), dt: b.dt,
-          delta: Math.max(1, Math.round((b.dt - nowSecs) / 3600))
-        }))
+          delta: Math.max(1, Math.round((b.dt - baseDt) / 3600))
+        })),
+        sunrise: getTime(sunriseRaw),
+        sunset: getTime(sunsetRaw)
       };
     }).filter(d => d !== null);
-
-    const sunset = current.sys?.sunset || forecast.city?.sunset || 0;
-    const sunrise = current.sys?.sunrise || forecast.city?.sunrise || 0;
 
     // Detect significant rain or snow in the last 1-3 hours from the current payload
     const rain1h = current.rain ? (current.rain['1h'] || 0) : 0;
@@ -390,7 +399,7 @@ const WeatherInteractor = {
         moonrise = data.moonrise;
         moonset = data.moonset;
     } else if (typeof provider.getMoonTimes === 'function') { // Otherwise, try to get from provider
-        const moonTimes = provider.getMoonTimes(sunrise, sunset);
+        const moonTimes = provider.getMoonTimes(sunriseRaw, sunsetRaw);
         moonrise = moonTimes.moonrise;
         moonset = moonTimes.moonset;
     } else { // Default if no moon times are available
@@ -408,7 +417,7 @@ const WeatherInteractor = {
       moonPhase: moonPhase,
       moonrise: moonrise,
       moonset: moonset,
-      sunset: getTime(sunset), sunrise: getTime(sunrise), sunriseRaw: sunrise, sunsetRaw: sunset,
+      sunset: getTime(sunsetRaw), sunrise: getTime(sunriseRaw), sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
       lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
       days, current: provider.formatSlot(current, true),
       elevation: data.elevation // Pass elevation from rawData
