@@ -9,19 +9,50 @@ const SituationReportPresenter = {
     const isHighIntensity = act.includes("running") || act.includes("cycling");
 
     const modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
-    const { hazardSlot, hazardsByDate, maxWeatherSeverity, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
+    const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
     const isLowVisibility = (check.condition || "").toLowerCase().includes("fog");
-    const currentTime = (weatherObj && weatherObj.dt) || (Date.now() / 1000);
+    const missionStartTime = (check && check.dt) || (weatherObj && weatherObj.dt) || (Date.now() / 1000);
     const sunsetTime = (weatherObj && weatherObj.sunsetRaw) || 0;
-    const isNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (currentTime > sunsetTime || currentTime < (weatherObj.sunriseRaw || 0));
+    
+    // Differentiate between "Currently Dark" (for UI) and "Mission Involves Darkness" (for safety/score)
+    const isCurrentlyNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (missionStartTime > sunsetTime || missionStartTime < (weatherObj.sunriseRaw || 0));
+    const missionDurationHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 14);
+    const crossesIntoNight = sunsetTime > 0 && startIdx === 0 && missionStartTime < sunsetTime && (missionStartTime + missionDurationHrs * 3600) > sunsetTime;
+    const isNightMission = isCurrentlyNight || crossesIntoNight || (duration === 'overnight' && startIdx === 0);
+    const visibilityDetail = crossesIntoNight ? "Mission extends into darkness." : (isCurrentlyNight ? "Ambient light is zero." : "Fog reduces contrast.");
 
     const score = calculateMissionScore({
-       isHighIntensity, weatherObj, duration, startDate, check, isNight, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
+       isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
     
-    const dateLabels = [weatherObj.days[startIdx].dateLabel];
-    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) dateLabels.push(weatherObj.days[startIdx + 1].dateLabel);
+    let d1Info = getMissionDayLabel(startIdx);
+    if (duration === 'quick') {
+      // For Quick missions, always label the primary day as "MISSION WINDOW"
+      // and use a generic icon, regardless of startIdx.
+      d1Info = { name: "MISSION WINDOW", icon: "🗓️", color: d1Info.color };
+    }
+
+    const dateLabels = [{ 
+      date: weatherObj.days[startIdx].dateLabel, 
+      label: d1Info.name, 
+      icon: d1Info.icon,
+      weekday: weatherObj.days[startIdx].weekday,
+      sunrise: weatherObj.days[startIdx].sunrise,
+      sunset: weatherObj.days[startIdx].sunset
+    }];
+    
+    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+      const d2Offset = startIdx + 1;
+      dateLabels.push({ 
+        date: weatherObj.days[d2Offset].dateLabel, 
+        label: getMissionDayLabel(d2Offset).name, 
+        icon: "🌙",
+        weekday: weatherObj.days[d2Offset].weekday,
+        sunrise: weatherObj.days[d2Offset].sunrise,
+        sunset: weatherObj.days[d2Offset].sunset
+      });
+    }
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const terrainMsg = isMuddy ? (act.includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
@@ -50,6 +81,11 @@ const SituationReportPresenter = {
       sleepTxt: duration === 'overnight' ? ` with <b ${isULSleep ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> sleep loadout` : ""
     };
 
+    const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";
+    const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
+    const refreshIcon = (weatherObj && !weatherObj.isManual && startIdx === 0) ? ` <span onclick="event.stopPropagation(); refreshApp()" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Recalculate & Reload App">🔄</span>` : "";
+    const updateInfo = `${updatedText}${refreshIcon}`;
+
     if (targetTemp <= T.THERMAL_CRITICAL_LOW) {
       gearLogistics.clothing += ' + <b style="color: #e67e22;">Heavy Insulation</b> + <b style="color: #e67e22;">Insulated Gloves</b> + <b style="color: #e67e22;">Insulated Socks</b>';
     } else if (isChilly) {
@@ -57,17 +93,20 @@ const SituationReportPresenter = {
     }
 
     const sections = [
-      SituationReportView.renderDashboardHeader(weatherObj, weatherMode, cityInput),
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾", weatherObj.elevation),
-      this._preparePulse(weatherObj, isNight, startIdx, isHighIntensity),
-      SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj),
-      this._prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp),
+      this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
+      SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
+      this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
 
+    // Map severity to a thematic color name for CSS classes, 
+    // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
+    const severityClass = maxWeatherColor === '#1c4595' || maxWeatherColor === '#3498db' ? 'blue' : (maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"));
+
     return {
-      briefing: { score, modeLabel, severityColor: maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"), sections },
-      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode })
+      briefing: { score, modeLabel, location, updateInfo, severityColor: severityClass, sections },
+      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode })
     };
   },
 
@@ -79,24 +118,36 @@ const SituationReportPresenter = {
   },
 
   _scanHazards(weatherObj, check, duration, startIdx, isHighIntensity) {
-    let hazardsByDate = {}, maxWeatherSeverity = SituationReportView.getWeatherSeverity(check, isHighIntensity).severity;
+    let hazardsByDate = {}, maxWeatherSeverity = SituationReportView.getWeatherSeverity(check, isHighIntensity).severity, maxWeatherColor = SituationReportView.getWeatherSeverity(check, isHighIntensity).color;
     let filteredSlots = [check];
     
     if (weatherObj?.days?.[startIdx]) {
       const d1 = weatherObj.days[startIdx];
-      // Ensure we check the base mission slot, the peak, and all hourly windows
+      
+      // Base slots: Always include the start of the mission
       const scanSlots = [
         { 
-          slot: check, 
-          label: (duration === 'overnight' ? "Night Low" : "Base Window"), 
-          time: (duration === 'overnight' ? d1.coldTime : (duration === 'quick' ? (startIdx === 0 ? "Now" : d1.startTime) : d1.peakTime)), 
+          slot: (startIdx === 0 ? weatherObj.current : d1.start), 
+          label: (startIdx === 0 ? "Now" : "Start"), 
+          time: (startIdx === 0 ? "Now" : d1.startTime),
           dateLabel: d1.dateLabel 
-        },
-        { slot: d1.peak, label: "Day 1 Peak", time: d1.peakTime, dateLabel: d1.dateLabel }
+        }
       ];
       
+      // Include thermal extremes for relevant durations
+      if (duration === 'overnight') {
+        scanSlots.push({ slot: d1.cold, label: "Night Low", time: d1.coldTime, dateLabel: d1.dateLabel });
+        scanSlots.push({ slot: d1.peak, label: "Day 1 Peak", time: d1.peakTime, dateLabel: d1.dateLabel });
+      } else if (duration === 'day') {
+        scanSlots.push({ slot: d1.peak, label: "Peak Window", time: d1.peakTime, dateLabel: d1.dateLabel });
+      }
+      
       // Add hourly windows for detail
-      if (d1.hourly) d1.hourly.forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h Window`, time: h.time, dateLabel: d1.dateLabel }));
+      if (d1.hourly) {
+        d1.hourly
+          .filter(h => duration !== 'quick' || h.delta <= 4)
+          .forEach(h => scanSlots.push({ slot: h.slot, label: `+${h.delta}h`, time: h.time, dateLabel: d1.dateLabel }));
+      }
 
       // Comprehensive scan for Day 2 if overnight
       if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
@@ -114,14 +165,27 @@ const SituationReportPresenter = {
         maxW = Math.max(maxW, parseInt(item.slot.wind || 0));
 
         const sevObj = SituationReportView.getWeatherSeverity(item.slot, isHighIntensity);
-        
-        if (sevObj.severity > 0) {
+
+        // For Quick mode, force inclusion of hourly windows to show forecast progression
+        let displaySev = sevObj;
+        if (duration === 'quick' && sevObj.severity === 0 && (item.label.includes("+") || item.label === "Now")) {
+          displaySev = { 
+            severity: 0, 
+            reason: `${item.slot.condition} (${item.slot.temp}º)`, 
+            color: "rgba(255,255,255,0.7)" 
+          };
+        }
+
+        if (displaySev.severity > 0 || (duration === 'quick' && displaySev.reason)) {
           if (!hazardsByDate[item.dateLabel]) hazardsByDate[item.dateLabel] = [];
           if (!hazardsByDate[item.dateLabel].some(e => e.time === item.time)) {
-            hazardsByDate[item.dateLabel].push({ ...item, sev: sevObj });
+            hazardsByDate[item.dateLabel].push({ ...item, sev: displaySev });
           }
         }
-        if (sevObj.severity > maxWeatherSeverity) maxWeatherSeverity = sevObj.severity;
+        if (sevObj.severity > maxWeatherSeverity) {
+          maxWeatherSeverity = sevObj.severity;
+          maxWeatherColor = sevObj.color;
+        }
       });
       
       // Sort hazards chronologically before returning
@@ -133,9 +197,9 @@ const SituationReportPresenter = {
         });
       });
 
-      return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, filteredSlots, maxRain: maxR, maxWind: maxW };
+      return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain: maxR, maxWind: maxW };
     }
-    return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, filteredSlots, maxRain: 0, maxWind: 0 };
+    return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain: 0, maxWind: 0 };
   },
 
   _preparePulse(weatherObj, isNight, startIdx, isHighIntensity) {
@@ -152,19 +216,16 @@ const SituationReportPresenter = {
       }
     }
 
-    const updatedText = weatherObj.lastUpdated ? `Updated: ${weatherObj.lastUpdated}` : "";
-    const refreshIcon = ` <span onclick="event.stopPropagation(); refreshApp()" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Recalculate & Reload App">🔄</span>`;
-    
-    return SituationReportView.renderPulse(weatherObj.current, nextChangeText, isNight, `${updatedText}${refreshIcon}`);
+    return SituationReportView.renderPulse(weatherObj.current, nextChangeText, isNight);
   },
 
-  _prepareVisibility(weatherObj, startIdx, duration, isNight, isLowVisibility, hasHeadlamp) {
-    if (!isNight && !isLowVisibility) return "";
+  _prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail) {
+    if (!isNightMission && !isLowVisibility) return "";
     return SituationReportView.renderVisibility({
       icon: isLowVisibility ? "🌫️" : "🌙",
-      title: isLowVisibility ? "VISIBILITY HAZARD" : "NIGHT MISSION",
-      color: isNight ? "#9b59b6" : "#a29bfe",
-      detail: isNight ? "Ambient light is zero." : "Fog reduces contrast."
+      title: isLowVisibility ? "VISIBILITY HAZARD" : (isNightMission ? "NIGHT MISSION" : "VISIBILITY"),
+      color: isNightMission ? "#9b59b6" : "#a29bfe",
+      detail: visibilityDetail
     });
   }
 };

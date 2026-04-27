@@ -10,13 +10,15 @@ const SituationReportView = {
   renderBriefing(data) {
     const commonStyles = `
       <style>
-        .advice-card { position: relative; } /* Ensure positioning context for absolute children */
+        .advice-card { position: relative; margin-bottom: 20px; } /* Ensure positioning context for absolute children */
         .mission-score-badge {
-          position: absolute; top: 10px; right: 10px;
-          font-size: 11px; padding: 4px 8px;
-          z-index: 10; /* Ensure it's above other elements */
+          position: absolute; top: 12px; right: 12px;
+          font-size: 10px; padding: 3px 6px;
+          white-space: nowrap;
+          z-index: 5;
         }
-        .briefing-header span { color: #3498db; font-size: 18px; font-family: inherit; font-weight: bold; text-transform: uppercase; }
+        .briefing-header { display: flex; flex-direction: column; align-items: flex-start; padding-top: 45px; margin-bottom: 6px; }
+        .briefing-header span { color: #3498db; font-size: 17px; font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
           padding: 6px 0; font-size: 18px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
@@ -35,18 +37,18 @@ const SituationReportView = {
       </style>
     `;
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
-    const title = `<div class="briefing-header">
-      <span>SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>      
-    </div>`;
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
-      ${data.score.alertIcon}🛡️ <b>Score: ${data.score.value}/100</b>
+      ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
       <div class="score-tooltip">${data.score.explanation}</div>
     </span>`;
-    return commonStyles + this.renderCard(missionScoreBadge + title + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
-  },
 
-  renderDashboardHeader(weatherObj, weatherMode, cityInput) {
-    return ""; // Metadata moved to Briefing Header
+    const briefingTitle = `
+      <div class="briefing-header">
+        ${missionScoreBadge}
+        <span>SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
+      </div>`;
+
+    return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon, elevation) {
@@ -61,12 +63,11 @@ const SituationReportView = {
       `</details>`;
   },
 
-  renderPulse(current, nextChangeText, isNight, updateInfo) {
+  renderPulse(current, nextChangeText, isNight) {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
     const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
-      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>` +
-      `<div style="text-align:right; margin-top:5px;"><small style="opacity: 0.6; cursor: pointer;" onclick="showDebugJson()" title="View Raw JSON Data">${updateInfo}</small></div>`;
+      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
     return `<details class="sit-rep-details" open>` +
       `<summary>📡 NOWCASTING <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
@@ -74,13 +75,13 @@ const SituationReportView = {
       `</details>`;
   },
 
-  renderTimeline(hazardsByDate, dateLabels, weatherObj) {
+  renderTimeline(hazardsByDate, dateLabels, weatherObj, duration) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
     let timelineHtml = "";
-    dateLabels.forEach((date, i) => {
-      const hazards = hazardsByDate[date] || [];
+    dateLabels.forEach((dInfo, i) => {
+      const hazards = hazardsByDate[dInfo.date] || [];
       let maxSev = 0, headerColor = "";
       hazards.forEach(h => {
         if (h.sev.severity > maxSev) {
@@ -89,8 +90,8 @@ const SituationReportView = {
         }
       });
 
-      const dayData = weatherObj.days.find(d => d.dateLabel === date);
-      const rangeTxt = dayData ? ` — ` +
+      const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);
+      const rangeTxt = (dayData && duration !== 'quick') ? ` — ` +
         `<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="position:relative; cursor:help; font-weight:normal;">` +
           `📈 ${dayData.peak.feel}` +
           `<div class="custom-tooltip" style="width:140px;"><b>Peak Thermal Window</b><br>Expected high: ${dayData.peak.feel}</div>` +
@@ -102,7 +103,13 @@ const SituationReportView = {
         `</span>` : "";
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
-      timelineHtml += (i === 0 ? "" : "<br><br>") + `<span style="font-weight:bold; ${headerStyle}">${date.toUpperCase()}</span>${rangeTxt}`;
+      const headerTitle = (duration === 'quick' && i === 0)
+        ? `${dInfo.icon} <span style="color:#ffffff;">MISSION WINDOW</span> <small style="font-weight:normal;">• ${dInfo.weekday} ${dInfo.date}</small>`
+        : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:normal;">${dInfo.date}</small>`;
+
+      timelineHtml += (i === 0 ? "" : "<br>") + `<div style="display:flex; align-items:center; font-weight:bold; ${headerStyle}"><span>${headerTitle}${rangeTxt}</span></div>`;
+      const dayMargin = i > 0 ? "margin-top: 14px;" : "";
+      timelineHtml += `<div style="display:flex; align-items:center; font-weight:bold; ${headerStyle} ${dayMargin}"><span>${headerTitle}${rangeTxt}</span></div>`;
 
       const groups = [];
       hazards.forEach(h => {
@@ -113,7 +120,7 @@ const SituationReportView = {
 
         if (groups.length > 0) {
           const last = groups[groups.length - 1];
-          // Group if the hazard type and severity level (color) match the previous window
+          // Group if the hazard type and color match.
           if (last.type === type && last.color === h.sev.color) {
             last.end = h.time;
             if (temp !== null) {
@@ -126,14 +133,15 @@ const SituationReportView = {
         groups.push({ start: h.time, end: h.time, type, color: h.sev.color, min: temp, max: temp });
       });
 
-      groups.forEach(g => {
+      groups.forEach((g, gIdx) => {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
         const tStr = g.min !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
-        timelineHtml += `<br>&nbsp;&nbsp;&nbsp;<small style="color: ${g.color};"><b>${time}</b>: ${g.type}${tStr}</small>`;
+        // Always show temperature (tStr) for neutral/stable slots, especially important for Quick mode
+        timelineHtml += (gIdx === 0 ? "" : "<br>") + `&nbsp;&nbsp;&nbsp;<small style="color: ${g.color};"><b>${time}</b>: ${g.type || "Stable"}${tStr}</small>`;
       });
 
       if (hazards.length === 0) {
-        timelineHtml += `<br>&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
+        timelineHtml += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
       }
     });
 
@@ -144,8 +152,12 @@ const SituationReportView = {
   },
 
   renderVisibility(data) {
-    return `👁️ <b>VISIBILITY:</b> <b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
-           `&nbsp;&nbsp;&nbsp;┗ <span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
+    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
+                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
+    return `<details class="sit-rep-details" open>` +
+           `<summary>👁️ VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
+           `<div style="margin-top:8px;">${content}</div>` +
+           `</details>`;
   },
 
   renderGearLogistics(data) {
@@ -161,13 +173,13 @@ const SituationReportView = {
       `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
       `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
 
-    return `<details class="sit-rep-details" open>` +
+    return `<details class="sit-rep-details">` +
            `<summary>🛡️ GEAR & TACTICS <small style="opacity:0.6;">(${data.gearRange} Setup)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `</details>`;
   },
 
-  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset) {
+  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain) {
 
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const idx = Math.round(windDeg / 45) % 8;
@@ -192,53 +204,55 @@ const SituationReportView = {
     else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
     else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
+    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
 
     const hazardColor = "#ff7675"; // Warning Red
     const advisoryColor = "#f1c40f"; // Advisory Yellow
-    const pollutionLine = (isOvernight && isFullMoon) ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
+    const pollutionLine = (isOvernight && isFullMoon) ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
 
     // Tactical Shelter Logic
     let sType = "Standard Tent (3-Season)";
-    if (windSpeed >= 30) sType = "Pyramid Tarp or Storm Tent (Stability)";
+    if (rain >= 40) sType = "Double-Wall Tent (Rain/Splash)";
+    else if (windSpeed >= 30) sType = "Pyramid Tarp or Storm Tent (Stability)";
     else if (temp >= 28) sType = "Net Tent or Mesh Inner (Max Airflow)";
     else if (windSpeed >= 15 || temp < 10) sType = "Solid Inner Tent (Draft Protection)";
     else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
     // Context-aware Shelter Logic for Tooltip
     let sExplanation = "";
-    if (sType.includes("Standard")) sExplanation = `Standard 3-season <b>tent</b> recommended. Moderate wind (${windSpeed}km/h) and temps don't require specialized aerodynamic shapes.`;
+    if (sType.includes("Double-Wall")) sExplanation = `Heavy rain (${rain}%) predicted. A <b>double-wall tent</b> with a bathtub floor prevents splash-back and flooding.`;
+    else if (sType.includes("Standard")) sExplanation = `Standard 3-season <b>tent</b> recommended. Moderate wind (${windSpeed}km/h) and temps don't require specialized aerodynamic shapes.`;
     else if (sType.includes("Pyramid")) sExplanation = `Enclosed, steep-walled <b>Pyramid</b> or Tunnel shapes are highly aerodynamic. Best for stability in high-wind gale conditions.`;
     else if (sType.includes("Net")) sExplanation = `<b>Net</b> strategy for max airflow. Best for hot nights (${temp}ºC) to prevent condensation while stopping insects.`;
     else if (sType.includes("Solid Inner")) sExplanation = `<b>Solid wall tent</b> traps warm air and blocks drafts, protecting from wind chill or low temps.`;
     else if (sType.includes("Bivy")) sExplanation = `Minimalist <b>bivy/tarp</b> setup. Stable, warm conditions allow for significant weight savings here.`;
 
     const isDynamic = sType !== "Standard Tent (3-Season)";
-    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">${sExplanation}</div></div>` : "";
+    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">${sExplanation}</div></div>` : "";
 
     // Ground Stakes Logic
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
     let stakeExp = windSpeed >= 30 ? "Critical wind force requires maximum surface area (HD Y-Stakes) to prevent the shelter from pulling out." : "Standard Ti-Stakes are sufficient for these low-wind conditions.";
-    const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
+    const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
     const isCondensationRisk = humidity >= 85 && temp < 10;
-    const isBugsSeason = month >= 3 && month <= 8 && temp > 15;
-    const isTickSeason = month >= 2 && month <= 9 && temp > 7;
+    const isBugsSeason = month >= 3 && month <= 8 && temp > 10;
+    const isTickSeason = month >= 2 && month <= 9 && temp > 4;
     const isHeatStress = temp >= 30;
     const isColdExposure = temp <= 4;
 
     let envAdvice = "";
     if (isCondensationRisk) {
       const msg = sType.includes("Net") ? "High risk, but shelter helps. Avoid depressions." : "High risk. Avoid riverbeds/depressions.";
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px;">💧</span> <b>Condensation:</b><br><span style="margin-left: 18px;">${msg}</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create temperature differentials that bead moisture on the fly. Avoid low ground where air stagnates.</div></div>`;
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛰️</span> <b>Site Elevation:</b><br><span style="margin-left: 18px;">Pitch on a rise.</span></small><div class="custom-tooltip" style="width:200px;">Cold air behaves like water, flowing downhill into "sinks." Pitching on a slight rise keeps you in warmer, drier air.</div></div>`;
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Ventilation:</b><br><span style="margin-left: 18px;">Leave doors open.</span></small><div class="custom-tooltip" style="width:200px;">Leaving the vestibule open allows warm, moist breath to escape before it hits the cold fabric and turns into "internal rain."</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">💦</span> <b>Condensation:</b><br><span style="margin-left: 18px;">${msg}</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create temperature differentials that bead moisture on the fly. Avoid low ground where air stagnates.</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">⛰️</span> <b>Site Elevation:</b><br><span style="margin-left: 18px;">Pitch on a rise.</span></small><div class="custom-tooltip" style="width:200px;">Cold air behaves like water, flowing downhill into "sinks." Pitching on a slight rise keeps you in warmer, drier air.</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">⛺</span> <b>Ventilation:</b><br><span style="margin-left: 18px;">Leave doors open.</span></small><div class="custom-tooltip" style="width:200px;"><b>Active Airflow:</b> High humidity (${humidity}%) and cold air create condensation risks. Leaving the vestibule open allows moist breath to escape before it turns into "internal rain."</div></div>`;
     }
-    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px;">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Active biological hazard. Use mesh protection and avoid tall, unventilated grass where swarms gather.</div></div>`;
-    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px;">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Ticks are active above 7ºC. Check gaiters and body for hitchhikers when moving through brush.</div></div>`;
-    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px;">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Direct sun on a tent can increase interior temps by 10ºC+. Deep shade is critical for thermal recovery.</div></div>`;
-    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Tie small strings to your guylines to divert water runoff to the ground before it reaches the bivy or inner tent.</div></div>`;
+    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Active biological hazard. Use mesh protection and avoid tall, unventilated grass where swarms gather.</div></div>`;
+    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Ticks are active above 7ºC. Check gaiters and body for hitchhikers when moving through brush.</div></div>`;
+    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ff7675);">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Direct sun on a tent can increase interior temps by 10ºC+. Deep shade is critical for thermal recovery.</div></div>`;
+    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Tie small strings to your guylines to divert water runoff to the ground before it reaches the bivy or inner tent.</div></div>`;
 
     const isStorm = windSpeed >= 40;
     const stormStyles = `
@@ -251,6 +265,10 @@ const SituationReportView = {
         }
         details.tactical-dive summary::-webkit-details-marker { display: none; }
         details.tactical-dive summary::marker { display: none; content: ""; }
+        .env-tactics-bg {
+          background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.85)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80');
+          background-size: cover; background-position: center; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.1);
+        }
       </style>
     `;
 
@@ -269,44 +287,44 @@ const SituationReportView = {
 
       if (val === -1) {
         content = "⛺";
-        style = `transform: rotate(${windDeg}deg); font-size: 20px;`;
+        style = `transform: rotate(${windDeg}deg); font-size: 28px;`;
         tooltip = `<b>Shelter Site</b><br>Oriented rear-towards-${compass} for stability.`;
         interactive = true;
       } else if (val === -2) {
         const isMoonPos = isOvernight && (gridIdx === 3);
         if (isMoonPos) {
           content = mE;
-          style = (isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);') + ' font-size: 18px;';
+          style = (isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);') + ' font-size: 24px;';
           tooltip = `<b>${mN}</b><br>${Math.round(p * 100)}% cycle<br>⬆️ ${moonrise} ⬇️ ${moonset}`;
           interactive = true;
         } else if (gridIdx === 11 && isBugsSeason) {
           content = "🦟";
-          style = "font-size: 16px; filter: drop-shadow(0 0 5px #f1c40f);";
+          style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #f1c40f);";
           tooltip = "<b>Bugs Hazard</b><br>Active season. Avoid high grass and water.";
           interactive = true;
         } else if (gridIdx === 13 && isCondensationRisk) {
           content = "🚫💧";
-          style = "font-size: 16px; filter: drop-shadow(0 0 5px #ff7675);";
+          style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #ff7675);";
           tooltip = "<b>Terrain Hazard</b><br>Avoid riverbeds (cold air drainage sinks).";
           interactive = true;
         } else if (gridIdx === 1 && isCondensationRisk) {
-          content = "💧";
-          style = "font-size: 16px; filter: drop-shadow(0 0 5px #3498db);";
+          content = "💦";
+          style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #3498db);";
           tooltip = "<b>Condensation Risk</b><br>High saturation risk for this mission.";
           interactive = true;
         } else if (gridIdx === 23 && isTickSeason) {
           content = "🕷️";
-          style = "font-size: 16px; filter: drop-shadow(0 0 5px #f39c12);";
+          style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #f39c12);";
           tooltip = "<b>Tick Alert</b><br>Active season. Check gear and body.";
           interactive = true;
         }
       } else {
         const isWind = val === idx;
-        const arrows = ['⬇️', '↙️', '⬅️', '↖️', '⬆️', '↗️', '➡️', '↘️'];
+        const arrows = ['🚩⬇️', '🚩↙️', '🚩⬅️', '🚩↖️', '🚩⬆️', '🚩↗️', '🚩➡️', '🚩↘️'];
         content = isWind ? arrows[val] : directions[val];
         style = isWind 
-          ? "color:var(--accent); font-weight:bold; font-size: 24px; filter: drop-shadow(0 0 8px var(--accent)); animation: wind-float 2s ease-in-out infinite; z-index: 2; background: rgba(255,255,255,0.12); border-radius: 50%; width: 30px; height: 30px;"
-          : "opacity:0.3;";
+          ? "color:var(--accent); font-weight:bold; font-size: 32px; animation: wind-float 2s ease-in-out infinite; z-index: 2;"
+          : "color: #ffffff; font-weight: 900; font-size: 22px; text-shadow: 0 0 10px rgba(0,0,0,1), 2px 2px 2px rgba(0,0,0,1);";
         tooltip = isWind ? `<b>Primary Wind</b><br>${windSpeed}km/h from ${compass}` : `<b>Direction</b><br>${directions[val]}`;
         interactive = true;
       }
@@ -322,14 +340,14 @@ const SituationReportView = {
 
     // Tarp Orientation Tips based on compass direction
     const orientationTips = {
-      'N': 'Orient ridgeline N-S; pitch the windward edge lower.',
-      'NE': 'Orient ridgeline NE-SW; anchor windward corners first.',
-      'E': 'Orient ridgeline E-W; keep the windward edge flush to ground.',
-      'SE': 'Orient ridgeline SE-NW; use a low-profile storm pitch.',
-      'S': 'Orient ridgeline S-N; angle stakes 45° against the pull.',
-      'SW': 'Orient ridgeline SW-NE; use a lean-to if wind is stable.',
-      'W': 'Orient ridgeline W-E; face the open side away from gusts.',
-      'NW': 'Orient ridgeline NW-SE; double-stake primary guylines.'
+      'N': '📐 Orient ridgeline N-S; pitch the windward edge lower.',
+      'NE': '📐 Orient ridgeline NE-SW; anchor windward corners first.',
+      'E': '📐 Orient ridgeline E-W; keep the windward edge flush to ground.',
+      'SE': '📐 Orient ridgeline SE-NW; use a low-profile storm pitch.',
+      'S': '📐 Orient ridgeline S-N; angle stakes 45° against the pull.',
+      'SW': '📐 Orient ridgeline SW-NE; use a lean-to if wind is stable.',
+      'W': '📐 Orient ridgeline W-E; face the open side away from gusts.',
+      'NW': '📐 Orient ridgeline NW-SE; double-stake primary guylines.'
     };
     const tarpTip = orientationTips[compass] || "Minimize surface area exposed to wind.";
 
@@ -340,7 +358,8 @@ const SituationReportView = {
     if (isOvernight) {
       // Context-aware Shelter Logic
       let sExplanation = "";
-      if (sType.includes("Standard")) sExplanation = `A standard 3-season <b>tent</b> is recommended. Conditions are moderate with low wind (${windSpeed}km/h), providing a safe balance of protection and comfort.`;
+      if (sType.includes("Double-Wall")) sExplanation = `Heavy rain (${rain}%) predicted. A <b>double-wall tent</b> with a bathtub floor prevents splash-back and flooding.`;
+      else if (sType.includes("Standard")) sExplanation = `A standard 3-season <b>tent</b> is recommended. Conditions are moderate with low wind (${windSpeed}km/h), providing a safe balance of protection and comfort.`;
       else if (sType.includes("Pyramid")) sExplanation = `Refers to a <b>tarp</b> or <b>tent pitch geometry</b>. Enclosed, steep-walled shapes (like Pyramids or Tunnel tents) are highly aerodynamic and provide superior stability in high-wind gale conditions.`;
       else if (sType.includes("Net")) sExplanation = `A <b>net</b>-based strategy focusing on maximum airflow. Best for hot nights (${temp}ºC) to prevent condensation while keeping insects out.`;
       else if (sType.includes("Solid Inner")) sExplanation = `A <b>tent</b> with solid fabric walls is recommended to block drafts. This traps a pocket of warm air, protecting you from cold winds or low temperatures.`;
@@ -353,20 +372,19 @@ const SituationReportView = {
       else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
       else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-      let vExplanation = isCondensationRisk ? `<b>Condensation Management:</b> When humidity is high (${humidity}%) and air is cold, temperature differentials cause moisture to bead on the fly. Leaving the door open allows warm, moist air to escape before it hits the cold fabric.` : "<b>Ventilation:</b> Standard venting is sufficient as humidity levels are manageable.";
-
       const summaryHtml = `<div style="flex: 1;">` +
-        `<span style="color: #3498db; vertical-align: middle;">🏕️ CAMPING & WIND TACTICS</span> <small style="opacity:0.9; color: #ffffff; margin-left: 10px; vertical-align: middle; text-transform: none;">(${compass} @ ${windSpeed}km/h)</small>` +
-        `<div style="text-align: center; margin-top: 10px; font-size: 11px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
-        `<div style="display: grid; grid-template-columns: repeat(5, 30px); grid-template-rows: repeat(5, 30px); gap: 4px; text-align: center; font-family: monospace; font-size: 10px; margin: 10px auto; padding: 12px; background: rgba(0,0,0,0.2); width: fit-content; border-radius: 8px; ${gridBorderStyle}">` +
+        `<span style="color: #3498db; vertical-align: middle;">🏕️ CAMPING & WIND TACTICS</span>` +
+        `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
+        `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
+        `<div style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.7) 100%), url('https://images.pexels.com/photos/18949214/pexels-photo-18949214/free-photo-of-green-grassland-and-hill-at-sunset.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1'); background-size: cover; background-position: center; backdrop-filter: blur(2px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;
 
-      const content = `<div style="background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px; padding: 12px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 6px; text-transform: uppercase; font-size: 9px; letter-spacing: 1px;">Tactical Directive</small>` +
-          `<div style="font-size: 12px; line-height: 1.5;">` +
-            `💡 <b>Pitch:</b> Orient tent rear towards ${compass}. ${tarpTip} Anchor windward corners first to prevent kiting.` +
+      const content = `<div style="background: rgba(255,255,255,0.1); border: 1px dashed rgba(255,255,255,0.3); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.2px; font-weight: bold;">Tactical Directive</small>` +
+          `<div style="font-size: 15px; line-height: 1.6; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">` +
+            `💡 <b>Pitch:</b> 🧭 Orient tent rear towards ${compass}. ${tarpTip} ⚓ Anchor windward corners first to prevent kiting. <br>🌡️ <b>Temperature:</b> ${temp}°C` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 10px;">${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}</div>`;
@@ -374,7 +392,7 @@ const SituationReportView = {
       return stormStyles + 
              `<details class="sit-rep-details" ${isStorm ? 'open' : ''}>` +
              `<summary>${summaryHtml}</summary>` +
-             `<div style="margin-top:10px;">${content}</div>` +
+             `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
              `</details>`;
     } else {
       return ""; // Hide the section if not overnight

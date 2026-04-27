@@ -47,6 +47,7 @@ class MissionPlanner {
     const hasHeadlamp = gearStr.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp"));
     const reportData = SituationReportPresenter.prepare(weather, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput);
 
+    result.briefing = reportData.briefing;
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
 
@@ -94,10 +95,10 @@ class MissionPlanner {
       let val = result.clothing[k];
       if (!val || val === "-") return;
       const low = val.toLowerCase();
-      const isRainy = peakRain >= 40 && (low.includes("rain") || low.includes("waterproof") || low.includes("shell"));
-      const isWindy = peakWind >= 15 && (low.includes("wind") || low.includes("shell") || low.includes("jacket"));
-      const isHot = maxTemp >= 30 && (low.includes("hoodie") || low.includes("sun") || low.includes("uv") || low.includes("cap"));
-      const isInsulated = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("thermal") || low.includes("insulated") || low.includes("down") || low.includes("fleece") || low.includes("puffy") || low.includes("layer") || low.includes("socks"));
+      const isRainy = peakRain >= T.RAIN_ADVISORY && (low.includes("rain") || low.includes("waterproof") || low.includes("shell"));
+      const isWindy = peakWind >= T.WIND_ADVISORY && (low.includes("wind") || low.includes("shell") || low.includes("jacket"));
+      const isHot = maxTemp >= T.THERMAL_ADVISORY_HIGH_NORMAL && (low.includes("hoodie") || low.includes("sun") || low.includes("uv") || low.includes("cap"));
+      const isInsulated = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("thermal") || low.includes("insulated") || low.includes("down") || low.includes("fleece") || low.includes("puffy") || low.includes("socks"));
       const isGloves = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("gloves") || low.includes("mittens") || low.includes("liner"));
 
       if ((isRainy || isWindy || isInsulated || isHot || isGloves) && !val.includes("color:")) result.clothing[k] = highlight(val);
