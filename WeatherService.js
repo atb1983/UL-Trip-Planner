@@ -19,51 +19,41 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   fetch(locationParams) {
-    let lat, lon, name = locationParams;
-    const coordMatch = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
+    let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
+      ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
+      : `q=${encodeURIComponent(locationParams)}`;
+
+    const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+    const current = JSON.parse(currentRes.getContentText());
+    if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message || "Unauthorized"}`);
+
+    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+    const forecast = JSON.parse(forecastRes.getContentText());
+    if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message || "Unauthorized"}`);
     
-    if (coordMatch) {
-      [lat, lon] = [coordMatch[1].trim(), coordMatch[2].trim()];
-    } else {
-      // Resolve city name to coordinates first
-      const geoRes = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(locationParams)}&limit=1&appid=${this.apiKey}`);
-      const geoData = JSON.parse(geoRes.getContentText());
-      if (!geoData || geoData.length === 0) throw new Error(`Location "${locationParams}" not found.`);
-      [lat, lon, name] = [geoData[0].lat, geoData[0].lon, geoData[0].name];
-    }
-
-    // Single Call to One Call API 3.0
-    const res = UrlFetchApp.fetch(`https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lon}&appid=${this.apiKey}&units=metric&exclude=minutely`);
-    const data = JSON.parse(res.getContentText());
-    if (res.getResponseCode() !== 200) throw new Error(`OWM OneCall Error: ${data.message}`);
-
-    // Map One Call structure to match our normalization expectations
-    return { 
-      current: { ...data.current, name, coord: { lat, lon } }, 
-      forecast: { list: data.hourly, city: { timezone: data.timezone_offset, sunrise: data.current.sunrise, sunset: data.current.sunset } },
-      daily: data.daily
-    };
+    return { current, forecast };
   }
 
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
     
-    // Support One Call 3.0 flattened structure (temp vs main.temp)
-    const tempVal = Math.round(match.temp?.day ?? match.temp ?? 0);
-    const feel = Math.round(match.feels_like?.day ?? match.feels_like ?? match.main?.feels_like ?? tempVal);
+    // Reverted to 2.5 data structure
+    const tempVal = Math.round(match.main ? match.main.temp : (match.temp || 0));
+    const feelVal = Math.round(match.main ? match.main.feels_like : (match.feels_like || tempVal));
+    const feel = Math.round(feelVal);
     
-    const speed = Math.round((match.wind_speed || match.wind?.speed || 0) * 3.6);
-    const gust = (match.wind_gust || match.wind?.gust) ? Math.round((match.wind_gust || match.wind.gust) * 3.6) : null;
+    const speed = Math.round((match.wind ? match.wind.speed : 0) * 3.6);
+    const gust = match.wind && match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     
     const slot = {
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
-      windDeg: match.wind_deg || match.wind?.deg ?? 0,
+      windDeg: (match.wind && match.wind.deg) || 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
       uvi: match.uvi || 0,
-      humidity: match.humidity ?? match.main?.humidity ?? 0,
+      humidity: (match.main ? match.main.humidity : 0),
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
       thermalIcon: tempVal > 30 ? "🔥" : (tempVal < 5 ? "🧊" : "🌡️")
     };
@@ -340,7 +330,7 @@ const WeatherInteractor = {
   _normalize(data, provider) {
     const { current, forecast } = data;
     const list = forecast.list || [];
-    const tzOffset = data.timezone_offset ?? forecast.city?.timezone ?? 0;
+    const tzOffset = (data.timezone_offset !== undefined) ? data.timezone_offset : (forecast.city && forecast.city.timezone !== undefined ? forecast.city.timezone : 0);
     const nowSecs = Math.floor(Date.now() / 1000);
 
     const getLocalDate = (dt, offset = tzOffset) => {
@@ -353,8 +343,8 @@ const WeatherInteractor = {
       return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
     };
 
-    const sunsetRaw = current.sunset || current.sys?.sunset || forecast.city?.sunset || 0; 
-    const sunriseRaw = current.sunrise || current.sys?.sunrise || forecast.city?.sunrise || 0;
+    const sunsetRaw = current.sys ? current.sys.sunset : (forecast.city ? forecast.city.sunset : 0);
+    const sunriseRaw = current.sys ? current.sys.sunrise : (forecast.city ? forecast.city.sunrise : 0);
 
     const dateList = [0, 1, 2, 3, 4].map(offset => getLocalDate(current.dt + offset * 86400));
 
@@ -362,12 +352,13 @@ const WeatherInteractor = {
       const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
       if (blocks.length === 0 && idx > 0) return null;
 
+      const getFeel = (b) => (b.main ? b.main.feels_like : (b.feels_like || (b.main ? b.main.temp : 0)));
       let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
-      let maxFeel = blocks[0]?.feels_like?.day ?? blocks[0]?.feels_like ?? blocks[0]?.main?.feels_like ?? current.feels_like ?? current.main?.feels_like;
-      let minFeel = blocks[0]?.feels_like?.day ?? blocks[0]?.feels_like ?? blocks[0]?.main?.feels_like ?? current.feels_like ?? current.main?.feels_like;
+      let maxFeel = blocks[0] ? getFeel(blocks[0]) : (current.main ? current.main.feels_like : 0);
+      let minFeel = blocks[0] ? getFeel(blocks[0]) : (current.main ? current.main.feels_like : 0);
 
       blocks.forEach(b => {
-        const f = b.feels_like?.day ?? b.feels_like ?? b.main?.feels_like ?? b.temp;
+        const f = getFeel(b);
         if (f > maxFeel) { maxFeel = f; peakBlock = b; } 
         if (f < minFeel) { minFeel = f; coldBlock = b; }
         if (idx > 0) {
@@ -379,6 +370,13 @@ const WeatherInteractor = {
 
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
       
+      // OWM 2.5 doesn't provide daily sun/moon data. Reusing global Today's values.
+      const daySunrise = getTime(sunriseRaw);
+      const daySunset = getTime(sunsetRaw);
+      const dayMoonrise = "N/A";
+      const dayMoonset = "N/A";
+      const dayMoonPhase = null;
+
       // Hourly source should follow the start point, even across date boundaries
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
       const hourlySource = list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt);
@@ -404,23 +402,21 @@ const WeatherInteractor = {
       };
     }).filter(d => d !== null);
 
-    // Detect significant rain or snow in the last 1-3 hours from the current payload
+    // Detect significant precipitation in the last 1-3 hours
     const rain1h = current.rain ? (current.rain['1h'] || 0) : 0;
     const rain3h = current.rain ? (current.rain['3h'] || 0) : 0;
+    const snow1h = current.snow ? (current.snow['1h'] || current.snow['3h'] || 0) : 0;
     const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
 
-    // Use Day 1 moon data for the top-level return
-    const mDay1 = days[0] || {};
-    const moonrise = mDay1.moonrise || "N/A";
-    const moonset = mDay1.moonset || "N/A";
-    const moonPhase = (mDay1.moonPhase !== undefined) ? mDay1.moonPhase : (data.current.dt % 2551443) / 2551443;
+    // Estimated Moon Phase for 2.5
+    const moonPhase = (current.dt % 2551443) / 2551443;
 
     return {
       location: current.name, cityId: current.id, dt: current.dt,
       recentRain: hasRecentPrecipitation,
       moonPhase: moonPhase,
-      moonrise: moonrise,
-      moonset: moonset,
+      moonrise: "N/A",
+      moonset: "N/A",
       sunset: getTime(sunsetRaw), sunrise: getTime(sunriseRaw), sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
       lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
       days, current: provider.formatSlot(current, true)
