@@ -20,10 +20,26 @@ const SituationReportPresenter = {
     const missionDurationHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 14);
     const crossesIntoNight = sunsetTime > 0 && startIdx === 0 && missionStartTime < sunsetTime && (missionStartTime + missionDurationHrs * 3600) > sunsetTime;
     const isNightMission = isCurrentlyNight || crossesIntoNight || (duration === 'overnight' && startIdx === 0);
+
+    let nightMinutes = 0;
+    if (isCurrentlyNight) {
+      if (missionStartTime < (weatherObj.sunriseRaw || 0)) {
+        // Mission starts before sunrise
+        nightMinutes = Math.min(missionDurationHrs * 60, ((weatherObj.sunriseRaw || 0) - missionStartTime) / 60);
+      } else {
+        // Mission starts after sunset
+        nightMinutes = missionDurationHrs * 60;
+      }
+    } else if (crossesIntoNight) {
+      nightMinutes = Math.max(0, ((missionStartTime + missionDurationHrs * 3600) - sunsetTime) / 60);
+    } else if (duration === 'overnight') {
+      nightMinutes = 480; // Default substantial night block for overnight
+    }
+
     const visibilityDetail = crossesIntoNight ? "Mission extends into darkness." : (isCurrentlyNight ? "Ambient light is zero." : "Fog reduces contrast.");
 
     const score = calculateMissionScore({
-       isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
+       isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
     
     let d1Info = getMissionDayLabel(startIdx);
@@ -93,7 +109,7 @@ const SituationReportPresenter = {
     }
 
     const sections = [
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾", weatherObj.elevation),
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾"),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
