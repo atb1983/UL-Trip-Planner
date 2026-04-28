@@ -5,14 +5,15 @@
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
       <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;" onclick="showDebugJson()"></div>
     </div>
+    <div onclick="toggleTripNotes()" class="header-btn" id="btn-log-toggle" title="Trip Log" style="margin-right: 8px;">📝 LOG</div>
     <div onclick="backToWizard()" class="header-btn" title="Edit Mission">✏️ EDIT</div>
   </div>
 </div>
 
 <input type="hidden" id="city-id-store">
 
-<div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start;">
-  <div id="result-main-col" style="flex: 1; min-width: 320px; max-width: 600px;">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; width: 100%;">
+  <div id="result-main-col" style="flex: 1; min-width: 320px; max-width: 700px;">
     <div id="out-status"></div>
 
     <details class="card" id="weather-card-id" style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid #3498db;">
@@ -92,15 +93,57 @@
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
 
-    <details>
-      <summary>📦 GEAR CHECKLIST <span id="out-weight" class="weight-tag"></span></summary>
+     <details open>
+      <summary>📦 GEAR CHECKLIST</summary>
       <div class="details-content">
-        <div class="progress-container"><div id="progress-bar"></div></div>
-        <div id="checklist-container"></div>
-        <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
+        <!-- Segmented Control -->
+        <div class="segmented-control">
+          <button id="tab-btn-checklist" class="tab-btn active" onclick="switchChecklistTab('checklist')">Checklist</button>
+          <button id="tab-btn-settings" class="tab-btn" onclick="switchChecklistTab('settings')">Settings</button>
+        </div>
+
+        <!-- Weight Stats Dashboard Embedded inside the card -->
+        <div id="view-checklist-content">
+          <div class="checklist-header-summary">
+            <div class="summary-top-row">
+              <span id="out-weight-summary" class="weight-summary-line">
+                <span id="out-weight" class="weight-tag"></span> 
+                <span id="ul-goal-info" class="ul-goal-tag hidden"></span>
+              </span>
+            </div>
+            <div id="weight-dist-container" class="dist-container hidden">
+              <div class="dist-bar">
+                <div id="dist-fill-base" class="dist-fill-base"></div>
+                <div id="dist-fill-cons" class="dist-fill-cons"></div>
+                <div id="dist-fill-worn" class="dist-fill-worn"></div>
+              </div>
+              <div class="dist-labels">
+                <span class="base-label">Base</span>
+                <span class="cons-label">Cons</span>
+                <span class="worn-label">Worn</span>
+              </div>
+            </div>
+          </div>
+          <div class="progress-container"><div id="progress-bar"></div></div>
+          <div id="checklist-container"></div>
+          <div id="weight-breakdown" class="weight-breakdown"></div>
+          <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
+        </div>
+
+        <!-- Embedded Settings View -->
+        <div id="view-settings-content" class="hidden">
+           <!-- Toggle All Categories Button will be injected here by JS -->
+           <div id="embedded-settings-anchor"></div>
+        </div>
       </div>
     </details>
   </div>
+
+  <!-- Backdrop for mobile slide-in panel -->
+  <div id="trip-notes-backdrop" onclick="toggleTripNotes()" class="hidden"></div>
+
+  <!-- Trip Notes Panel (Side Panel) -->
+  <div id="trip-notes-panel"></div>
 
   <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
@@ -111,5 +154,32 @@
       </div>
     </div>
     <pre id="debug-content" style="background:#000; color:#00ff41; padding:10px; border-radius:8px; font-size:11px; white-space:pre-wrap; font-family: monospace;"></pre>
+  </div>
+</div>
+
+<!-- Trip Logs Overlay -->
+<div id="trip-logs-overlay" class="logs-overlay hidden">
+  <div class="logs-box">
+    <div class="logs-header">
+      <h3>📜 PAST TRIP LOGS</h3>
+      <button onclick="closePastLogs()" style="width:auto; margin:0; padding:8px 15px; background:#444;">CLOSE</button>
+    </div>
+    <div class="logs-search-wrapper">
+      <span class="logs-search-icon">🔍</span>
+      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="filterTripLogs(this.value)">
+      <span id="logs-clear-search" class="logs-clear-search" onclick="document.getElementById('logs-search-input').value=''; filterTripLogs('');">&times;</span>
+    </div>
+    <div id="logs-list-container" class="logs-list"></div>
+  </div>
+</div>
+
+<!-- Settings Modal Overlay -->
+<div id="webapp-modal-overlay" class="modal-overlay hidden">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modal-title">Settings</h3>
+      <span class="modal-close" onclick="closeWebAppModal()">&times;</span>
+    </div>
+    <div id="modal-body"></div>
   </div>
 </div>

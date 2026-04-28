@@ -2,14 +2,98 @@
  * MissionPlanner: Core Domain Logic and Score Calculation
  */
 class MissionPlanner {
-  constructor(repo) {
+  constructor(repo, userSettings = {}) {
     this.repo = repo;
+    this.userSettings = userSettings;
+  }
+
+  // Categorized gear weight estimates for better organization in settings
+  static get GEAR_WEIGHT_ESTIMATES() {
+    return {
+      "01. Clothing - Layer 1 (Thermal)": {
+        "merino": { weight: 0.18, icon: "🐑" },
+        "baselayer": { weight: 0.16, icon: "👕" },
+        "sun hoodie": { weight: 0.15, icon: "☀️" },
+        "uv protection shirt": { weight: 0.15, icon: "☀️" },
+      },
+      "02. Clothing - Layer 2 (Insulation)": {
+        "thermal layer": { weight: 0.25, icon: "👔" },
+        "fleece": { weight: 0.3, icon: "🧥" },
+        "down jacket": { weight: 0.4, icon: "🧥" },
+        "puffy jacket": { weight: 0.4, icon: "🧥" },
+      },
+      "03. Clothing - Layer 3 (Outer)": {
+        "ul windbreaker": { weight: 0.09, icon: "🌬️" },
+        "windbreaker": { weight: 0.18, icon: "🌬️" },
+        "hardshell jacket": { weight: 0.48, icon: "🛡️" },
+        "technical shell jacket": { weight: 0.48, icon: "🛡️" },
+        "rain shell": { weight: 0.25, icon: "🧥" },
+      },
+      "04. Clothing - Bottoms": {
+        "shorts": { weight: 0.15, icon: "🩳" },
+        "hiking pants": { weight: 0.35, icon: "👖" },
+        "leggings": { weight: 0.18, icon: "👖" },
+        "rain pants": { weight: 0.2, icon: "☔" },
+      },
+      "05. Clothing - Extremities": {
+        "thick gloves": { weight: 0.12, icon: "🧤" },
+        "thin gloves": { weight: 0.03, icon: "🧤" },
+        "insulated gloves": { weight: 0.1, icon: "🧤" },
+        "gloves": { weight: 0.05, icon: "🧤" },
+        "socks": { weight: 0.03, icon: "🧦" },
+        "liners (gloves/socks)": { weight: 0.05, icon: "🧤" },
+        "insulated socks": { weight: 0.08, icon: "🧦" },
+        "beanie": { weight: 0.06, icon: "🧶" },
+        "cap": { weight: 0.05, icon: "🧢" },
+      },
+      "06. Footwear": {
+        "hiking shoes": { weight: 0.75, icon: "👟" },
+        "trail runners": { weight: 0.6, icon: "👟" },
+        "boots": { weight: 1.2, icon: "🥾" },
+        "camp shoes": { weight: 0.2, icon: "👡" },
+      },
+      "07. Essentials - Safety": {
+        "repellent": { weight: 0.05, icon: "🦟" },
+        "tick tweezers": { weight: 0.01, icon: "🕷️" },
+        "sunscreen": { weight: 0.05, icon: "🧴" },
+        "first aid kit": { weight: 0.12, icon: "🩹" },
+        "emergency bivy": { weight: 0.1, icon: "🆘" },
+      },
+      "08. Essentials - Electronics": {
+        "headlamp": { weight: 0.06, icon: "🔦" },
+        "powerbank": { weight: 0.22, icon: "🔋" },
+        "charging cables": { weight: 0.04, icon: "🔌" },
+        "satellite messenger": { weight: 0.1, icon: "🛰️" },
+      },
+      "09. Shelter & Sleep": {
+        "tent": { weight: 1.5, icon: "⛺" },
+        "tarp": { weight: 0.3, icon: "🏕️" },
+        "sleeping bag": { weight: 0.8, icon: "🛌" },
+        "sleeping pad": { weight: 0.5, icon: "📏" },
+        "pillow": { weight: 0.06, icon: "☁️" },
+      },
+      "10. Packs": {
+        "daypack": { weight: 0.35, icon: "🎒" },
+        "backpack": { weight: 1.2, icon: "🎒" },
+        "pack cover": { weight: 0.08, icon: "☔" },
+      },
+      "11. Hydration & Cooking": {
+        "water filter": { weight: 0.09, icon: "💧" },
+        "stove": { weight: 0.2, icon: "🔥" },
+        "cook pot": { weight: 0.15, icon: "🍳" },
+        "spork": { weight: 0.01, icon: "🥄" },
+        "water bottle": { weight: 0.04, icon: "🍼" },
+      }
+    };
   }
 
   plan(params, forceRefresh) {
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario } = params;
     const startIdx = parseInt(startDate) || 0;
     
+    const userOverrides = JSON.parse(PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES') || '{}');
+    const ulTarget = this.userSettings.ulTarget || CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
+
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
     let targetTemp = 0, gearRange = (weatherMode === 'manual') ? WeatherInteractor.getLabelForRange(manualTemp) : ">18º";
 
@@ -17,13 +101,14 @@ class MissionPlanner {
       targetTemp = Math.min(...weather.missionSlots.map(s => parseInt(s.feel)));
       if (weatherMode !== 'manual') {
         const match = CONFIG.THRESHOLDS.find(t => targetTemp <= t.max);
-        gearRange = match ? match.label : ">18º";
+        gearRange = match ? match.label : ">18º"; 
       }
     }
 
     const actLower = activity.toLowerCase();
+
     const result = {
-      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: { active: "-", sleep: "-" }, sleep: {},
+      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: { active: "-", sleep: "-" }, sleep: {}, ulTarget,
       recentRain: weather?.recentRain ?? false, autoDetectedRain: weather?.autoDetectedRain ?? false,
       timestamp: Date.now()
     };
@@ -61,11 +146,41 @@ class MissionPlanner {
       totalDogWater: nutrition.totalDogWater, totalDogCals: nutrition.totalDogCals
     };
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
     result.totalList = uniqueList;
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
     return result;
+  }
+
+  _getEstimatedWeight(itemName, estimates, overrides = {}) {
+    const lowerName = itemName.toLowerCase();
+    // 1. Check User Overrides First (Prioritize measured weight)
+    for (const key in overrides) {
+      if (lowerName.includes(key.toLowerCase())) {
+        const entry = overrides[key];
+        // Handle legacy numeric overrides or new object overrides
+        if (typeof entry === 'object') {
+          return { 
+            weight: parseFloat(entry.weight), 
+            icon: "⚖️", 
+            isConsumable: entry.isConsumable || false, 
+            isWorn: entry.isWorn || false 
+          };
+        }
+        return { weight: parseFloat(entry), icon: "⚖️", isConsumable: false, isWorn: false };
+      }
+    }
+
+    // 2. Check Default Estimates (now nested by category)
+    for (const category in estimates) {
+      for (const keyword in estimates[category]) {
+        if (lowerName.includes(keyword)) {
+          return estimates[category][keyword];
+        }
+      }
+    }
+    return { weight: CONFIG.AVG_ITEM_WEIGHT, icon: "" };
   }
 
   _determineWeatherBasedExtras(result, weather) {
@@ -140,7 +255,7 @@ class MissionPlanner {
     return { clothing: format(extraC), dog: format(extraD) };
   }
 
-  _compileFinalGearList(result, nutrition, weather, duration) {
+  _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides) {
     let filteredBase = [...CONFIG.BASE_GEAR];
 
     if (duration !== 'overnight') {
@@ -199,9 +314,11 @@ class MissionPlanner {
     rawItems.forEach(val => {
       if (!val || ["-", "None"].includes(val)) return;
       val.toString().split("+").forEach(item => {
-        const clean = item.replace(/<[^>]*>?/gm, '').trim();
-        if (clean && !uniqueList.some(i => i.name === clean)) {
-          uniqueList.push({ name: clean, weight: CONFIG.AVG_ITEM_WEIGHT });
+        const clean = item.replace(/<[^>]*>?/gm, '').trim(); // Remove HTML tags
+        if (clean && !uniqueList.some(i => i.name.includes(clean))) {
+          const est = this._getEstimatedWeight(clean, GEAR_WEIGHT_ESTIMATES, userOverrides);
+          const nameWithIcon = (est.icon && !clean.includes(est.icon)) ? `${clean} ${est.icon}` : clean; 
+          uniqueList.push({ name: nameWithIcon, weight: est.weight, isConsumable: est.isConsumable, isWorn: est.isWorn });
         }
       });
     });
