@@ -167,54 +167,125 @@ function toggleTripNotes() {
 /**
  * Trip Log Rendering and Management
  */
-function renderTripNotesPanel(r) {
+function renderTripNotesPanel(missionResult, logEntry = null) {
   const panel = document.getElementById('trip-notes-panel');
   if (!panel) return;
 
-  const date = new Date(r.timestamp).toLocaleDateString();
+  const r = missionResult;
+  const log = logEntry || {};
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  const dogComing = !!r.dogComing;
+  const date = new Date(r.timestamp);
   const location = r.weather?.location || r.cityInput || "Manual Location";
   const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
+  const season = getSeasonFromMonth(date.getMonth());
+
+  const MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking'];
 
   panel.innerHTML = `
-    <div style="padding-bottom: 20px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <h3 style="margin:0;">📝 TRIP LOG</h3>
-        <button onclick="downloadMissionPdf(event)" style="width:auto; margin:0; padding:6px 12px; background:rgba(52,152,219,0.2); font-size:10px; border:1px solid var(--accent); color:var(--accent);">📄 EXPORT PDF</button>
+    <div class="log-editor-card">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+        <div>
+          <span class="log-section-title">ACTIVE MISSION</span>
+          <h3 style="margin:0; font-size: 22px;">📍 ${location}</h3>
+          <div style="font-size: 12px; color: #666; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
+        </div>
+        <button onclick="downloadMissionPdf(event)" style="width:auto; margin:0; padding:8px 16px; background:rgba(52,152,219,0.1); font-size:11px; border:1px solid var(--accent); color:var(--accent); border-radius: 20px;">📄 EXPORT PDF</button>
       </div>
 
-      <div style="background: rgba(255,255,255,0.03); padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05);">
-        <div style="margin-bottom: 4px;"><b>Date:</b> ${date}</div>
-        <div style="margin-bottom: 4px;"><b>Location:</b> ${location}</div>
-        <div style="margin-bottom: 4px;"><b>Weather:</b> ${weatherSummary}</div>
-        <div><b>Gear Count:</b> ${r.totalList.length} items</div>
+      <div class="slider-group">
+        <label>Actual Dist (km) <span id="log-actual-dist-val" class="slider-value">0.0 km</span></label>
+        <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.1" value="0.0" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'">
       </div>
 
-      <label style="margin-top:0;">Trip Rating</label>
-      <div class="rating-container" id="trip-rating-box" data-value="0">
-        ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('trip', ${v})">⭐</span>`).join('')}
+      <div class="slider-group">
+        <label>Actual Dur (hrs) <span id="log-actual-dur-val" class="slider-value">0.0 hrs</span></label>
+        <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="0.0" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'">
       </div>
 
-      <label>Perceived Cold (1=Warm, 5=Freezing)</label>
-      <div class="rating-container" id="cold-rating-box" data-value="0">
-        ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('cold', ${v})">❄️</span>`).join('')}
+      <div class="log-textarea-group">
+        <label>Mission Tags (max 3)</label>
+        <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this)">
+          ${MISSION_TAGS.map(tag => `<option value="${tag}">${tag}</option>`).join('')}
+        </select>
       </div>
 
-      <label>General Notes</label>
-      <textarea id="trip-notes" placeholder="Highlights and challenges..." rows="4" oninput="updateCharCounter('trip-notes', 500)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
-      <span id="trip-notes-counter" class="char-counter">0/500</span>
+      <div class="rating-row">
+        <label>Overall Experience</label>
+        <div class="rating-container" id="trip-rating-box" data-value="3">
+          ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('trip', ${v})">⭐</span>`).join('')}
+        </div>
+      </div>
 
-      <label>Improvements</label>
-      <textarea id="trip-improvements" placeholder="What gear changes are needed?" rows="3" oninput="updateCharCounter('trip-improvements', 300)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
-      <span id="trip-improvements-counter" class="char-counter">0/300</span>
+      <div class="rating-row">
+        <label>Forecast Accuracy</label>
+        <div class="rating-container" id="weather-accuracy-rating-box" data-value="3">
+          ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('weather-accuracy', ${v})">📡</span>`).join('')}
+        </div>
+      </div>
 
-      <label>Unused Gear</label>
-      <textarea id="trip-unused-items" placeholder="What did you carry but not use?" rows="2" oninput="updateCharCounter('trip-unused-items', 200)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
-      <span id="trip-unused-items-counter" class="char-counter">0/200</span>
+      <div class="rating-row">
+        <label>Perceived Cold (1=Warm, 5=Freeze)</label>
+        <div class="rating-container" id="cold-rating-box" data-value="3">
+          ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('cold', ${v})">❄️</span>`).join('')}
+        </div>
+      </div>
 
-      <button onclick="saveCurrentTripLog()" style="margin-top: 25px; background: #2ecc71;">💾 SAVE LOG</button>
-      <button onclick="showPastLogs()" style="margin-top: 10px; background: #444; font-size: 12px;">📜 VIEW HISTORY</button>
+      <div class="log-condition-row">
+        <div class="cond-item"><label>Water Consumption</label><select id="log-water-status"><option value="ideal">Ideal</option><option value="excess">Too Much</option><option value="critical">Ran Out</option></select></div>
+        <div class="cond-item"><label>Food Supply</label><select id="log-food-status"><option value="ideal">Ideal</option><option value="excess">Leftovers</option><option value="hungry">Hungry</option></select></div>
+      </div>
+
+      <div class="log-textarea-group">
+        <label>General Notes</label>
+        <textarea id="trip-notes" class="log-textarea" placeholder="Highlights..." rows="4" oninput="updateCharCounter('trip-notes', 500)"></textarea>
+        <span id="trip-notes-counter" class="char-counter">0/500</span>
+      </div>
+
+      <div class="log-textarea-group">
+        <label>Unused Gear</label>
+        <div style="display: flex; gap: 8px;">
+          <textarea id="trip-unused-items" class="log-textarea" placeholder="Unchecked items..." rows="2" oninput="updateCharCounter('trip-unused-items', 200)" style="flex: 1;"></textarea>
+          <button onclick="autoFillUnusedGear()" style="width: auto; margin: 0; background: rgba(52,152,219,0.1); border: 1px solid var(--accent); color: var(--accent); font-size: 10px;">🪄 AUTO</button>
+        </div>
+        <span id="trip-unused-items-counter" class="char-counter">0/200</span>
+      </div>
+
+      <div style="display: flex; gap: 12px; margin-top: 10px;">
+        <button onclick="saveCurrentTripLog()" style="margin:0; background: #2ecc71; flex: 2;">💾 SAVE LOG</button>
+        <button onclick="showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; font-size: 13px; flex: 1;">📜 HISTORY</button>
+      </div>
     </div>
   `;
+
+  setRating('trip', 3);
+  setRating('weather-accuracy', 3);
+  setRating('cold', 3);
+}
+
+function limitTags(select) {
+  const selected = Array.from(select.options).filter(o => o.selected);
+  if (selected.length > 3) {
+    alert("Select max 3 tags.");
+    selected[selected.length - 1].selected = false;
+  }
+}
+
+function getSeasonFromMonth(m) {
+  if (m >= 2 && m <= 4) return "Spring 🌸";
+  if (m >= 5 && m <= 7) return "Summer ☀️";
+  if (m >= 8 && m <= 10) return "Autumn 🍂";
+  return "Winter ❄️";
+}
+
+function autoFillUnusedGear() {
+  const items = document.querySelectorAll('.todo-item:not(.checked)');
+  const unusedNames = Array.from(items).map(el => el.querySelector('span').innerText.replace(/\s*\(Worn\)\s*/g, '').trim());
+  const textarea = document.getElementById('trip-unused-items');
+  if (textarea && unusedNames.length > 0) {
+    textarea.value = unusedNames.join(', ');
+    updateCharCounter('trip-unused-items', 200);
+  }
 }
 
 function updateCharCounter(id, max) {
@@ -281,17 +352,23 @@ function downloadMissionPdf(event) {
 function saveCurrentTripLog() {
   if (!lastApiResult) return alert("No mission data to save.");
   
-  const rating = document.getElementById('trip-rating-box').getAttribute('data-value');
-  const cold = document.getElementById('cold-rating-box').getAttribute('data-value');
+  const tagsSelect = document.getElementById('log-mission-tags');
+  const selectedTags = tagsSelect ? Array.from(tagsSelect.selectedOptions).map(o => o.value) : [];
   
   const logEntry = {
     missionParams: lastApiResult,
     timestamp: Date.now(),
-    rating: rating ? parseInt(rating) : null,
+    rating: parseInt(document.getElementById('trip-rating-box').getAttribute('data-value')) || 3,
+    weatherAccuracy: parseInt(document.getElementById('weather-accuracy-rating-box').getAttribute('data-value')) || 3,
+    perceivedCold: parseInt(document.getElementById('cold-rating-box').getAttribute('data-value')) || 3,
+    actualDist: parseFloat(document.getElementById('log-actual-dist').value) || 0,
+    actualDur: parseFloat(document.getElementById('log-actual-dur').value) || 0,
+    waterStatus: document.getElementById('log-water-status').value,
+    foodStatus: document.getElementById('log-food-status').value,
     notes: document.getElementById('trip-notes').value,
-    improvements: document.getElementById('trip-improvements').value,
     unusedItems: document.getElementById('trip-unused-items').value,
-    perceivedCold: cold ? parseInt(cold) : null
+    season: getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()),
+    tags: selectedTags
   };
 
   google.script.run
@@ -1039,29 +1116,30 @@ function renderTripLogs(logs) {
     const score = log.missionParams?.score?.value || "--";
     const scoreColor = log.missionParams?.score?.color || "#888";
     const ratingStars = "⭐".repeat(log.rating || 0);
+    const tagsHtml = log.tags ? log.tags.map(t => `<span class="log-tag">${t}</span>`).join('') : '';
     
     return `
-      <div class="trip-log-item">
-        <div class="log-header">
-          <div class="log-date-loc">
-            <span class="log-date">${date}</span>
-            <span class="log-loc">📍 ${location}</span>
+      <div class="trip-log-history-card">
+        <div class="history-header">
+          <div class="history-meta">
+            <span class="history-date">${date} • <b style="color:var(--accent)">${log.season || 'N/A'}</b></span>
+            <h3 class="history-location">📍 ${location}</h3>
+            <div class="history-tags">${tagsHtml}</div>
           </div>
-          <div class="log-badges">
-            <span class="log-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor};">🛡️ ${score}</span>
-            <button class="log-load-btn" onclick="loadLogEntry(${index}, event)">🔄 LOAD</button>
-            <button class="log-delete-btn" onclick="deleteLogEntry(${log.originalIndex}, event)">🗑️</button>
+          <div class="history-actions">
+            <span class="history-score-badge" style="border:1px solid ${scoreColor}; color: ${scoreColor}; padding:2px 6px; font-size:10px; border-radius:4px;">🛡️ ${score}</span>
+            <button class="history-btn-icon" onclick="loadLogEntry(${index}, event)">🔄</button>
+            <button class="history-btn-icon danger" onclick="deleteLogEntry(${log.originalIndex}, event)">🗑️</button>
           </div>
         </div>
-        
-        <div class="log-body">
-          ${log.rating ? `<div class="log-rating">${ratingStars}</div>` : ''}
-          ${log.notes ? `<p class="log-text"><b>Notes:</b> ${log.notes}</p>` : ''}
-          ${log.improvements ? `<p class="log-text"><b>Improvements:</b> ${log.improvements}</p>` : ''}
-          ${log.unusedItems ? `<p class="log-text"><b>Unused Gear:</b> ${log.unusedItems}</p>` : ''}
-          <div class="log-meta">
-            <span>🌡️ Perceived Cold: ${log.perceivedCold || 'N/A'}/5</span>
-            <span>📦 Gear Count: ${log.missionParams?.totalList?.length || 0}</span>
+        <div class="history-content-grid">
+          ${log.notes ? `<div class="history-text-block"><span>NOTES</span><p>${log.notes}</p></div>` : ''}
+          ${log.unusedItems ? `<div class="history-text-block highlight-unused"><span>UNUSED GEAR</span><p>${log.unusedItems}</p></div>` : ''}
+          <div class="history-footer-stats">
+            <span>🌡️ CHILL: ${log.perceivedCold || 'N/A'}/5</span>
+            <span>📡 FCST: ${log.weatherAccuracy || 'N/A'}/5</span>
+            ${log.actualDist ? `<span>📍 DIST: ${log.actualDist}km</span>` : ''}
+            <span>⚖️ WEIGHT: ${log.missionParams?.weight || '0.00'}kg</span>
           </div>
         </div>
       </div>
