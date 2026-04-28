@@ -53,6 +53,10 @@ const CONFIG = {
     OVERNIGHT_DARK_PENALTY: 5,
     LOW_VISIBILITY_PENALTY: 10,
     NO_HEADLAMP_PENALTY: 25,
+
+    // Pack Weight Limits
+    PACK_WEIGHT_LIMIT: 7.5, // kg - Threshold for the weight warning color
+    UL_TARGET_WEIGHT: 5.0  // kg - The target "Ultralight" goal
   },
   HYDRATION_RATES: {
     aerobic:  { hWR: 14, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output)

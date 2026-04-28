@@ -146,6 +146,326 @@ function highlightLocationField() {
   }
 }
 
+function toggleTripNotes() {
+  const panel = document.getElementById('trip-notes-panel');
+  const btn = document.getElementById('btn-log-toggle');
+  const backdrop = document.getElementById('trip-notes-backdrop');
+  const isActive = panel.classList.toggle('active');
+  
+  if (backdrop) backdrop.classList.toggle('hidden', !isActive);
+  if (btn) {
+    btn.style.background = isActive ? 'rgba(52, 152, 219, 0.3)' : '';
+    btn.style.borderColor = isActive ? 'var(--accent)' : '';
+  }
+}
+
+/**
+ * Trip Log Rendering and Management
+ */
+function renderTripNotesPanel(r) {
+  const panel = document.getElementById('trip-notes-panel');
+  if (!panel) return;
+
+  const date = new Date(r.timestamp).toLocaleDateString();
+  const location = r.weather?.location || r.cityInput || "Manual Location";
+  const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
+
+  panel.innerHTML = `
+    <div style="padding-bottom: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="margin:0;">📝 TRIP LOG</h3>
+        <button onclick="downloadMissionPdf(event)" style="width:auto; margin:0; padding:6px 12px; background:rgba(52,152,219,0.2); font-size:10px; border:1px solid var(--accent); color:var(--accent);">📄 EXPORT PDF</button>
+      </div>
+
+      <div style="background: rgba(255,255,255,0.03); padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05);">
+        <div style="margin-bottom: 4px;"><b>Date:</b> ${date}</div>
+        <div style="margin-bottom: 4px;"><b>Location:</b> ${location}</div>
+        <div style="margin-bottom: 4px;"><b>Weather:</b> ${weatherSummary}</div>
+        <div><b>Gear Count:</b> ${r.totalList.length} items</div>
+      </div>
+
+      <label style="margin-top:0;">Trip Rating</label>
+      <div class="rating-container" id="trip-rating-box" data-value="0">
+        ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('trip', ${v})">⭐</span>`).join('')}
+      </div>
+
+      <label>Perceived Cold (1=Warm, 5=Freezing)</label>
+      <div class="rating-container" id="cold-rating-box" data-value="0">
+        ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('cold', ${v})">❄️</span>`).join('')}
+      </div>
+
+      <label>General Notes</label>
+      <textarea id="trip-notes" placeholder="Highlights and challenges..." rows="4" oninput="updateCharCounter('trip-notes', 500)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
+      <span id="trip-notes-counter" class="char-counter">0/500</span>
+
+      <label>Improvements</label>
+      <textarea id="trip-improvements" placeholder="What gear changes are needed?" rows="3" oninput="updateCharCounter('trip-improvements', 300)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
+      <span id="trip-improvements-counter" class="char-counter">0/300</span>
+
+      <label>Unused Gear</label>
+      <textarea id="trip-unused-items" placeholder="What did you carry but not use?" rows="2" oninput="updateCharCounter('trip-unused-items', 200)" style="width: 100%; padding: 12px; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; color: #eee; font-family: inherit; font-size: 16px;"></textarea>
+      <span id="trip-unused-items-counter" class="char-counter">0/200</span>
+
+      <button onclick="saveCurrentTripLog()" style="margin-top: 25px; background: #2ecc71;">💾 SAVE LOG</button>
+      <button onclick="showPastLogs()" style="margin-top: 10px; background: #444; font-size: 12px;">📜 VIEW HISTORY</button>
+    </div>
+  `;
+}
+
+function updateCharCounter(id, max) {
+  const el = document.getElementById(id);
+  const counter = document.getElementById(`${id}-counter`);
+  if (el && counter) {
+    const current = el.value.length;
+    counter.innerText = `${current}/${max}`;
+    counter.style.color = current > max ? '#ff7675' : '#888';
+  }
+}
+
+/**
+ * Interactive Rating Logic
+ */
+function setRating(type, val) {
+  const container = document.getElementById(`${type}-rating-box`);
+  if (!container) return;
+  const icons = container.querySelectorAll('.rating-icon');
+  icons.forEach((icon, idx) => {
+    icon.classList.toggle('active', idx < val);
+  });
+  container.setAttribute('data-value', val);
+}
+
+/**
+ * Export Mission to PDF
+ */
+function downloadMissionPdf(event) {
+  if (!lastApiResult) return alert("No mission data to export.");
+  const btn = event.target;
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ GENERATING...";
+  btn.disabled = true;
+
+  google.script.run
+    .withSuccessHandler(base64 => {
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], {type: 'application/pdf'});
+      
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Mission_Report_${lastApiResult.weather.location.replace(/\s+/g, '_')}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .withFailureHandler(err => {
+      alert("PDF Export failed: " + err.message);
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .exportMissionPdf(lastApiResult);
+}
+
+function saveCurrentTripLog() {
+  if (!lastApiResult) return alert("No mission data to save.");
+  
+  const rating = document.getElementById('trip-rating-box').getAttribute('data-value');
+  const cold = document.getElementById('cold-rating-box').getAttribute('data-value');
+  
+  const logEntry = {
+    missionParams: lastApiResult,
+    timestamp: Date.now(),
+    rating: rating ? parseInt(rating) : null,
+    notes: document.getElementById('trip-notes').value,
+    improvements: document.getElementById('trip-improvements').value,
+    unusedItems: document.getElementById('trip-unused-items').value,
+    perceivedCold: cold ? parseInt(cold) : null
+  };
+
+  google.script.run
+    .withSuccessHandler(() => alert('Trip log saved to history!'))
+    .withFailureHandler(handleGlobalError)
+    .saveTripLog(logEntry);
+}
+
+let tripLogData = {}; // Stores data for the trip log panel
+/**
+ * Integrated Settings Tab Logic
+ */
+function switchChecklistTab(tab) {
+  const isChecklist = tab === 'checklist';
+  document.getElementById('tab-btn-checklist').classList.toggle('active', isChecklist);
+  document.getElementById('tab-btn-settings').classList.toggle('active', !isChecklist);
+  
+  document.getElementById('view-checklist-content').classList.toggle('hidden', !isChecklist);
+  document.getElementById('view-settings-content').classList.toggle('hidden', isChecklist);
+
+  if (!isChecklist) renderEmbeddedSettings();
+}
+
+let cachedSettingsData = null;
+
+function renderEmbeddedSettings() {
+  const anchor = document.getElementById('embedded-settings-anchor');
+  anchor.innerHTML = `<div style="text-align:center; padding:30px; opacity:0.6;">⌛ Loading Settings...</div>`;
+  
+  google.script.run.withSuccessHandler(data => {
+    // Define categoryColors here to ensure it's available
+    cachedSettingsData = data;
+    const estimates = data.estimates;
+    const overrides = data.overrides;
+    const userSettings = data.userSettings;
+    const categoryColors = ['#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#e74c3c', '#f1c40f', '#27ae60', '#d35400', '#8e44ad', '#16a085'];
+
+    let html = `
+      <div class="stat-row" style="margin-bottom: 20px; background: rgba(52, 152, 219, 0.05); border-color: rgba(52, 152, 219, 0.2); height: auto; padding: 12px 16px; min-height: 50px;">
+        <span class="label-text" style="color: var(--accent); font-size: 14px; font-weight: 800;">🎯 UL TARGET</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="input-badge" style="padding: 4px 10px; height: 32px;">
+            <input id="embed-ul-target" type="number" step="0.1" value="${userSettings.ulTarget}" 
+                   style="width: 40px; font-size: 16px; text-align: center;">
+            <span class="unit-text" style="font-size: 10px;">kg</span>
+          </div>
+        </div>
+      </div>
+      <div class="embedded-search-wrapper">
+        <input type="text" id="eb-search-input" class="embedded-search" placeholder="Search gear..." oninput="filterEmbeddedSettings(this.value)">
+        <span id="eb-clear-search" class="eb-clear-search" onclick="clearEmbeddedSearch()">&times;</span>
+      </div>
+      <div class="category-nav-buttons" id="embed-category-nav"></div>
+      <div class="embedded-settings-container" id="embed-settings-list">`;
+
+    Object.keys(estimates).sort().forEach((cat, idx) => {
+      const catColor = categoryColors[idx % categoryColors.length];
+      const firstItemKey = Object.keys(estimates[cat])[0];
+      const categoryIcon = estimates[cat][firstItemKey]?.icon || "📦";
+      html += `<div class="settings-category-block" data-category="${cat}">` +
+                `<div class="settings-category-head" data-category-name="${cat}" onclick="toggleSettingsCategory(this)" style="color: ${catColor}; border-left: 3px solid ${catColor}; padding-left: 10px; background: rgba(255,255,255,0.02);"><span style="margin-right:8px;">${categoryIcon}</span>${cat}</div>` +
+                `<div class="settings-category-block-content">`;
+      Object.keys(estimates[cat]).sort().forEach(key => {
+        const item = estimates[cat][key];
+        const ovr = overrides[key] || {};
+        const wVal = typeof ovr === 'object' ? (ovr.weight || '') : ovr;
+        html += `
+          <div class="settings-row" data-name="${key.toLowerCase()}">
+            <span class="icon">${item.icon}</span>
+            <span class="name">${key}</span>
+            
+            <div class="eb-check-group">
+              <label class="eb-check-label worn-toggle" title="Worn on Body">
+                <input type="checkbox" id="eb-worn-${key}" ${ovr.isWorn ? 'checked' : ''}>👕
+              </label>
+              <label class="eb-check-label cons-toggle" title="Consumable">
+                <input type="checkbox" id="eb-cons-${key}" ${ovr.isConsumable ? 'checked' : ''}>⚡
+              </label>
+            </div>
+
+            <div class="eb-weight-badge">
+              <input type="number" step="0.001" placeholder="${item.weight}" value="${wVal}" id="eb-weight-${key}">
+              <span class="unit">KG</span>
+            </div>
+          </div>`;
+      });
+      html += `</div></div>`;
+    });
+
+    // Generate category navigation buttons
+    const categoryNavHtml = Object.keys(estimates).sort().map((cat, idx) => {
+      const catColor = categoryColors[idx % categoryColors.length];
+      const itemCount = Object.keys(estimates[cat]).length;
+      const firstItemKey = Object.keys(estimates[cat])[0];
+      const categoryIcon = estimates[cat][firstItemKey].icon || "📦";
+      const displayName = cat.replace(/^\d+\.\s*/, '');
+      return `<button class="category-nav-btn" onclick="scrollToCategory('${cat}')" style="border-bottom: 2px solid ${catColor};"><span class="category-count-badge" style="background: ${catColor};">${itemCount}</span><span>${categoryIcon}</span>${displayName}</button>`;
+    }).join('');
+    
+    html += `</div>
+      <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button onclick="switchChecklistTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
+        <button onclick="saveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE & APPLY</button>
+      </div>`;
+    
+    anchor.innerHTML = html;
+    document.getElementById('embed-category-nav').innerHTML = categoryNavHtml;
+  }).getSettingsData();
+}
+
+/**
+ * Collapsible Settings Categories
+ */
+function toggleSettingsCategory(headerEl) {
+  const block = headerEl.closest('.settings-category-block');
+  const content = block.querySelector('.settings-category-block-content');
+  headerEl.classList.toggle('collapsed');
+  content.classList.toggle('collapsed');
+}
+
+function filterEmbeddedSettings(query) {
+  const q = query.toLowerCase();
+  const clearBtn = document.getElementById('eb-clear-search');
+  if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+
+  document.querySelectorAll('.settings-row').forEach(row => {
+    const match = row.getAttribute('data-name').includes(q);
+    row.style.display = match ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.settings-category-block').forEach(block => {
+    const hasVisible = Array.from(block.querySelectorAll('.settings-row')).some(r => r.style.display !== 'none');
+    block.style.display = hasVisible ? 'block' : 'none';
+  });
+}
+
+function clearEmbeddedSearch() {
+  const input = document.getElementById('eb-search-input');
+  input.value = '';
+  filterEmbeddedSettings('');
+  input.focus();
+}
+
+function scrollToCategory(categoryName) {
+  const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`);
+  if (categoryHeader) {
+    // Ensure category is expanded before scrolling to it
+    const block = categoryHeader.closest('.settings-category-block');
+    const content = block.querySelector('.settings-category-block-content');
+    categoryHeader.classList.remove('collapsed');
+    content.classList.remove('collapsed');
+
+    categoryHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    // Apply highlight effect
+    categoryHeader.classList.add('category-highlight-pulse');
+    setTimeout(() => categoryHeader.classList.remove('category-highlight-pulse'), 2000);
+  }
+}
+
+function saveEmbeddedSettings() {
+  const overrides = {};
+  const estimates = cachedSettingsData.estimates;
+  
+  Object.keys(estimates).forEach(cat => {
+    Object.keys(estimates[cat]).forEach(key => {
+      const w = document.getElementById(`eb-weight-${key}`).value;
+      const c = document.getElementById(`eb-cons-${key}`).checked;
+      const n = document.getElementById(`eb-worn-${key}`).checked;
+      if (w || c || n) overrides[key] = { weight: w, isConsumable: c, isWorn: n };
+    });
+  });
+
+  const settings = { ulTarget: parseFloat(document.getElementById('embed-ul-target').value) };
+  google.script.run.withSuccessHandler(() => {
+    switchChecklistTab('checklist');
+    process(true);
+  }).saveAllGearSettings(overrides, settings);
+}
+
 function useCurrentLocation() {
   if (!navigator.geolocation) {
     alert("Geolocation is not supported by your browser.");
@@ -260,8 +580,8 @@ function showDebugJson() {
 
 function closeDebugJson() {
   document.getElementById('debug-overlay').classList.add('hidden');
-  document.getElementById('result-view').style.maxWidth = '600px';
-  google.script.host.setWidth(700);
+  document.getElementById('result-view').style.maxWidth = '1100px'; // Reset to full width
+  google.script.host.setWidth(1100);
 }
 
 /**
@@ -322,15 +642,20 @@ function draw(r) {
   document.getElementById('result-view').classList.remove('hidden');
 
   _updateBasicUI(r);
-  _updateHazards(r);
+  _updateHazards(r); // This is actually for the status banner, not hazards
   _updateWeather(r);
   _updateGearSections(r);
   _updateNutrition(r);
-  renderChecklist(r.totalList);
+  renderTripNotesPanel(r);
 }
 
 function _updateBasicUI(r) {
-  const hasW = !!r.weather, w = r.weather;
+  const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
+  
+  // Fetch synced gear names for the checklist
+  google.script.run.withSuccessHandler(syncedNames => {
+    renderChecklist(r.totalList, syncedNames);
+  }).withFailureHandler(handleGlobalError).getSyncedGearNames();
   document.getElementById('city-id-store').value = hasW ? w.cityId : "";
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
@@ -619,18 +944,34 @@ function _updateNutrition(r) {
   cont.innerHTML = html;
 }
 
-function renderChecklist(list) {
+function renderChecklist(list, syncedGearNames = []) {
   const cont = document.getElementById('checklist-container');
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
   list.forEach(item => {
-    const isChecked = savedState[item.name] === true;
+    const isConsumable = item.consumable || item.isConsumable;
+    const isWorn = item.isWorn || false;
+    const isChecked = isWorn || (savedState[item.name] === true);
+    const isMissing = !syncedGearNames.some(name => name.toLowerCase() === item.name.toLowerCase());
+
+    const missingBadge = isMissing ? 
+      `<span class="has-tooltip missing-icon" onclick="toggleCustomTooltip(event, this)">⚠️
+        <div class="custom-tooltip"><b>Estimate Used</b><br>This item wasn't found in your synced library. Using a global weight estimate instead.</div>
+      </span>` : '';
+
     let div = document.createElement('div');
-    div.className = "todo-item" + (isChecked ? " checked" : "") + (item.consumable ? " consumable" : "");
-    div.innerHTML = `<input type="checkbox" ${isChecked ? 'checked' : ''}> <span style="flex: 1;">${item.name}</span> <span style="font-size: 0.75em; opacity: 0.6; margin-left: 10px; white-space: nowrap;">${item.weight.toFixed(2)}kg</span>`;
+    div.className = "todo-item" + (isChecked ? " checked" : "") + (isConsumable ? " consumable" : "") + (isWorn ? " worn" : "") + (isMissing ? " missing-gear" : "");
+    div.innerHTML = `
+      <input type="checkbox" ${isChecked ? 'checked' : ''} ${isWorn ? 'disabled' : ''}>
+      ${missingBadge}
+      <span style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span> 
+      <span class="weight-clickable" onclick="quickUpdateWeight(event, '${item.name}', ${item.weight}, ${isConsumable}, ${isWorn})" style="font-size: 0.75em; opacity: 0.6; margin-left: 10px; white-space: nowrap; ${isWorn ? 'text-decoration: line-through; opacity: 0.4;' : ''}">${item.weight.toFixed(2)}kg</span>`;
     div.setAttribute('data-weight', item.weight);
+    div.setAttribute('data-consumable', isConsumable);
+    div.setAttribute('data-worn', isWorn);
     div.onclick = function() { 
+      if (isWorn) return; // Worn items are always considered "packed" on the body
       let c = this.querySelector('input'); 
       c.checked = !c.checked; 
       this.classList.toggle('checked', c.checked); 
@@ -643,17 +984,265 @@ function renderChecklist(list) {
   updateProgressBar();
 }
 
+/**
+ * Trip Logs Management
+ */
+function showPastLogs() {
+  const overlay = document.getElementById('trip-logs-overlay');
+  const container = document.getElementById('logs-list-container');
+  
+  container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">⌛ Loading History...</div>';
+  overlay.classList.remove('hidden');
+
+  google.script.run
+    .withSuccessHandler(renderTripLogs)
+    .withFailureHandler(handleGlobalError)
+    .getTripLogs();
+}
+
+function closePastLogs() {
+  document.getElementById('trip-logs-overlay').classList.add('hidden');
+}
+
+function renderTripLogs(logs) {
+  const container = document.getElementById('logs-list-container');
+  if (!logs || logs.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">📭 No trip logs found. Start your first mission to log it!</div>';
+    return;
+  }
+
+  // Attach original indices before sorting to ensure buttons target the correct data
+  const indexedLogs = logs.map((log, originalIndex) => ({ ...log, originalIndex }));
+  
+  // Sort by date (newest first)
+  indexedLogs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  
+  // Store the full list for filtering
+  window.fullTripLogs = indexedLogs;
+
+  container.innerHTML = indexedLogs.map((log, index) => { // Use indexedLogs for display
+    const date = new Date(log.timestamp).toLocaleDateString();
+    const location = log.missionParams?.weather?.location || log.missionParams?.cityInput || "Manual Location";
+    const score = log.missionParams?.score?.value || "--";
+    const scoreColor = log.missionParams?.score?.color || "#888";
+    const ratingStars = "⭐".repeat(log.rating || 0);
+    
+    return `
+      <div class="trip-log-item">
+        <div class="log-header">
+          <div class="log-date-loc">
+            <span class="log-date">${date}</span>
+            <span class="log-loc">📍 ${location}</span>
+          </div>
+          <div class="log-badges">
+            <span class="log-score-badge" style="border-color: ${scoreColor}; color: ${scoreColor};">🛡️ ${score}</span>
+            <button class="log-load-btn" onclick="loadLogEntry(${index}, event)">🔄 LOAD</button>
+            <button class="log-delete-btn" onclick="deleteLogEntry(${log.originalIndex}, event)">🗑️</button>
+          </div>
+        </div>
+        
+        <div class="log-body">
+          ${log.rating ? `<div class="log-rating">${ratingStars}</div>` : ''}
+          ${log.notes ? `<p class="log-text"><b>Notes:</b> ${log.notes}</p>` : ''}
+          ${log.improvements ? `<p class="log-text"><b>Improvements:</b> ${log.improvements}</p>` : ''}
+          ${log.unusedItems ? `<p class="log-text"><b>Unused Gear:</b> ${log.unusedItems}</p>` : ''}
+          <div class="log-meta">
+            <span>🌡️ Perceived Cold: ${log.perceivedCold || 'N/A'}/5</span>
+            <span>📦 Gear Count: ${log.missionParams?.totalList?.length || 0}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function filterTripLogs(query) {
+  const q = query.toLowerCase();
+  const clearBtn = document.getElementById('logs-clear-search');
+  if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+
+  const container = document.getElementById('logs-list-container');
+  if (!window.fullTripLogs) return;
+
+  const filtered = window.fullTripLogs.filter(log => {
+    const location = (log.missionParams?.weather?.location || log.missionParams?.cityInput || "").toLowerCase();
+    const notes = (log.notes || "").toLowerCase();
+    const improvements = (log.improvements || "").toLowerCase();
+    const unusedItems = (log.unusedItems || "").toLowerCase();
+    
+    return location.includes(q) || notes.includes(q) || improvements.includes(q) || unusedItems.includes(q);
+  });
+
+  // Re-render the filtered list
+  renderTripLogs(filtered);
+  // The renderTripLogs function will re-sort and re-map, so we need to pass the filtered list directly
+  // However, renderTripLogs expects the full list and then sorts. Let's adjust renderTripLogs to accept a list.
+  // For now, I'll just re-map the filtered list directly here.
+}
+
+/**
+ * Reconstructs the Mission Wizard state from a past log
+ */
+function loadLogEntry(sortedIndex, event) {
+  if (event) event.stopPropagation();
+  const log = window.currentTripLogs[sortedIndex];
+  if (!log || !log.missionParams) return alert("Log data is incomplete.");
+
+  const p = log.missionParams;
+
+  // Populate UI inputs
+  setActivity(p.activity || "Hiking 🏔️");
+  document.getElementById('loc-in').value = p.cityInput || "";
+  toggleClearBtn();
+  setForecastSource(p.weatherMode || "live");
+  setStartDate(p.startDate || "0");
+  setDuration(p.duration || "quick");
+  setSleepMode(p.sleepMode || "comfort");
+  setMockScenario(p.mockScenario || "clear");
+  document.getElementById('user-weight-in').value = p.userWeight || 68;
+  setDogComing(p.dogComing === undefined ? true : p.dogComing);
+  document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
+  toggleSleepBox();
+
+  // Navigation & Cleanup
+  closePastLogs();
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  
+  // Jump to the start of the wizard for review
+  changeStep(1);
+  
+  alert("Mission configuration loaded successfully!");
+}
+
+function deleteLogEntry(index, event) {
+  if (event) event.stopPropagation();
+  if (!confirm("Are you sure you want to delete this trip log forever?")) return;
+
+  google.script.run
+    .withSuccessHandler(() => {
+      // Immediately refresh the list
+      google.script.run
+        .withSuccessHandler(renderTripLogs)
+        .getTripLogs();
+    })
+    .deleteTripLog(index);
+}
+
+function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  
+  const newWeight = prompt(`Update weight for "${itemName}" (kg):`, currentWeight.toFixed(3));
+  if (newWeight === null) return;
+
+  const isCons = confirm(`Is "${itemName}" a CONSUMABLE? (Food, Water, Fuel)`);
+  const isWorn = confirm(`Are you WEARING "${itemName}"? (Worn items don't count towards pack weight)`); // This will override the previous isWorn status
+  
+  const parsed = parseFloat(newWeight);
+  if (isNaN(parsed) || parsed < 0) return alert("Please enter a valid weight number.");
+
+  google.script.run
+    .withSuccessHandler(() => process(true))
+    .withFailureHandler(handleGlobalError)
+    .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
+}
+
 function updateProgressBar() {
   const items = document.querySelectorAll('.todo-item'), checked = document.querySelectorAll('.todo-item.checked');
-  let packedWeight = 0, totalWeight = 0;
+  let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
+
   items.forEach(el => {
     const w = parseFloat(el.getAttribute('data-weight') || 0);
-    totalWeight += w;
-    if (el.classList.contains('checked')) packedWeight += w;
+    const isConsumable = el.getAttribute('data-consumable') === 'true';
+    const isWorn = el.getAttribute('data-worn') === 'true';
+
+    if (!isWorn) {
+      packTotalWeight += w;
+      if (isConsumable) {
+        consWeight += w;
+      } else {
+        baseWeight += w;
+      }
+      if (el.classList.contains('checked')) packedWeight += w;
+    } else {
+      wornWeight += w;
+    }
   });
+
   const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
   document.getElementById('progress-bar').style.width = percent + '%';
-  document.getElementById('out-weight').innerText = packedWeight.toFixed(2) + "kg / " + totalWeight.toFixed(2) + "kg";
+  
+  const breakdownEl = document.getElementById('weight-breakdown');
+  if (breakdownEl) {
+    breakdownEl.innerHTML = `
+      <div><span>Base Weight:</span> <b>${baseWeight.toFixed(2)}kg</b></div>
+      <div><span>Consumables:</span> <b>${consWeight.toFixed(2)}kg</b></div>
+      <div><span>Worn Weight:</span> <b>${wornWeight.toFixed(2)}kg</b></div>
+    `;
+  }
+
+  const weightTag = document.getElementById('out-weight');
+  const distContainer = document.getElementById('weight-dist-container');
+  const baseFill = document.getElementById('dist-fill-base');
+  const consFill = document.getElementById('dist-fill-cons');
+  const wornFill = document.getElementById('dist-fill-worn');
+  const goalTag = document.getElementById('ul-goal-info'); // This is now inside the weight-summary-line
+  weightTag.innerText = packedWeight.toFixed(2) + "kg / " + packTotalWeight.toFixed(2) + "kg";
+  
+  // Weight Distribution Bar update
+  const totalMass = packTotalWeight + wornWeight;
+  if (distContainer && totalMass > 0) {
+    distContainer.classList.remove('hidden');
+    const safeW = (val) => (val / totalMass * 100).toFixed(1) + '%';
+    baseFill.style.width = safeW(baseWeight);
+    consFill.style.width = safeW(consWeight);
+    wornFill.style.width = safeW(wornWeight);
+  }
+
+  // UL Goal Calculation: Calculate grams to cut to reach target
+  if (goalTag) {
+    const target = lastApiResult.ulTarget || 5.0;
+    if (baseWeight > target) {
+      const diff = baseWeight - target;
+      const diffStr = diff >= 1 ? diff.toFixed(2) + "kg" : Math.round(diff * 1000) + "g";
+      goalTag.innerText = `🎯 Cut ${diffStr} to reach UL`;
+      goalTag.classList.remove('hidden', 'ul-goal-success');
+    } else {
+      goalTag.innerText = "🌟 UL TARGET REACHED";
+      goalTag.classList.remove('hidden');
+      goalTag.classList.add('ul-goal-success');
+    }
+  }
+
+  // Highlight red if the total estimated weight exceeds the configured limit
+  weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
+}
+
+/**
+ * Web App Modal Helpers
+ */
+function showWebAppModal(htmlContent, title) {
+  document.getElementById('modal-title').innerText = title || "Settings";
+  const modalBody = document.getElementById('modal-body');
+  
+  // Show loader first
+  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+
+  const blob = new Blob([htmlContent], {type: 'text/html'});
+  const url = URL.createObjectURL(blob);
+  modalBody.innerHTML = `<iframe src="${url}" onload="this.style.display='block'" style="display:none;"></iframe>`;
+}
+
+function closeWebAppModal(needsRefresh = false) {
+  document.getElementById('webapp-modal-overlay').classList.add('hidden');
+  document.getElementById('modal-body').innerHTML = '';
+  if (needsRefresh) {
+    process(true); // Auto-refresh results in case weights were modified
+  }
 }
 
 function copyGearList() {

@@ -67,10 +67,23 @@ function showGearDialog() {
   // Using the exact casing 'Dialog' is critical.
   const html = HtmlService.createTemplateFromFile('Dialog')
       .evaluate()
-      .setWidth(700)
+      .setWidth(1100)
       .setHeight(850);
       
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
+}
+
+function showSettingsDialog() {
+  const template = HtmlService.createTemplateFromFile('SettingsDialog');
+  template.initialData = getSettingsData();
+  const html = template.evaluate();
+  try {
+    SpreadsheetApp.getUi().showModalDialog(html.setWidth(850).setHeight(750), 'Gear Weight Settings');
+  } catch (e) {
+    // showModalDialog fails when running as a standalone Web App.
+    // Return evaluated HTML content string for the client-side to render an overlay.
+    return html.getContent();
+  }
 }
 
 function showSyncDialog() {
@@ -108,8 +121,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     const params = { activity, manualTemp, cityInput: trimmedLoc, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
     SessionService.saveParams(params);
 
+    const settings = getUserSettings();
     const repo = new GearRepository();
-    const planner = new MissionPlanner(repo);
+    const planner = new MissionPlanner(repo, settings);
     const result = planner.plan(params, forceRefresh);
 
     SessionService.saveResult(result);
@@ -219,4 +233,161 @@ function clearAllCaches() {
   } catch (e) {
     SpreadsheetApp.getUi().alert('❌ Error: ' + e.message);
   }
+}
+
+/**
+ * Saves a map of item keywords/names to specific weights (kg).
+ * @param {Object} overrides - e.g. { "Socks": 0.045, "Hardshell": 0.520 }
+ */
+function saveWeightOverrides(overrides) {
+  PropertiesService.getUserProperties().setProperty('GEAR_WEIGHT_OVERRIDES', JSON.stringify(overrides));
+}
+
+/**
+ * Retrieves the user's custom weight overrides.
+ */
+function getWeightOverrides() {
+  const stored = PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES');
+  return stored ? JSON.parse(stored) : {};
+}
+
+/**
+ * Deletes all custom weight overrides.
+ */
+function resetWeightOverrides() {
+  PropertiesService.getUserProperties().deleteProperty('GEAR_WEIGHT_OVERRIDES');
+}
+
+/**
+ * Updated to support weight, consumable, and worn status.
+ */
+function updateSingleWeightOverride(name, weight, isConsumable, isWorn) {
+  const overrides = getWeightOverrides();
+  // Clean name to remove icons for consistent mapping in User Properties
+  const cleanKey = name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+  overrides[cleanKey] = { weight, isConsumable, isWorn };
+  saveWeightOverrides(overrides);
+}
+
+/**
+ * Global App Settings (e.g. UL Target)
+ */
+function saveUserSettings(settings) {
+  PropertiesService.getUserProperties().setProperty('USER_APP_SETTINGS', JSON.stringify(settings));
+}
+
+function getUserSettings() {
+  const stored = PropertiesService.getUserProperties().getProperty('USER_APP_SETTINGS');
+  const defaults = { ulTarget: CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT };
+  return stored ? JSON.parse(stored) : defaults;
+}
+
+/**
+ * Combined save function to reduce RPC round-trips.
+ */
+function saveAllGearSettings(overrides, userSettings) {
+  saveWeightOverrides(overrides);
+  saveUserSettings(userSettings);
+  return true;
+}
+
+function getSettingsData() {
+  return {
+    estimates: MissionPlanner.GEAR_WEIGHT_ESTIMATES,
+    overrides: getWeightOverrides(),
+    userSettings: getUserSettings()
+  };
+}
+
+/**
+ * Returns a list of all gear names from the user's repository.
+ * Directly queries the sheets to avoid dependencies on missing class methods.
+ */
+function getSyncedGearNames() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const clothingSheet = ss.getSheetByName(CONFIG.SHEETS.CLOTHING);
+    const sleepSheet = ss.getSheetByName(CONFIG.SHEETS.SLEEP);
+    
+    let names = [];
+    const extractNames = (sheet) => {
+      if (!sheet) return;
+      const data = sheet.getDataRange().getValues();
+      // Skip header (index 0) and take the first column
+      data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); });
+    };
+
+    extractNames(clothingSheet);
+    extractNames(sleepSheet);
+    return [...new Set(names)];
+  } catch (e) {
+    console.error("Failed to fetch synced gear names: " + e.message);
+    return [];
+  }
+}
+
+/**
+ * Saves a trip log entry.
+ * @param {Object} logEntry - The trip log data.
+ */
+function saveTripLog(logEntry) {
+  const logs = getTripLogs();
+  logs.push(logEntry);
+  PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
+}
+
+/**
+ * Retrieves all stored trip logs.
+ */
+function getTripLogs() {
+  const stored = PropertiesService.getUserProperties().getProperty('TRIP_LOGS');
+  return stored ? JSON.parse(stored) : [];
+}
+
+/**
+ * Deletes a specific trip log entry by index.
+ * @param {number} index - The index of the log to delete.
+ */
+function deleteTripLog(index) {
+  const logs = getTripLogs();
+  if (index >= 0 && index < logs.length) {
+    logs.splice(index, 1);
+    PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
+  }
+  return true;
+}
+
+/**
+ * Generates a PDF report for the current mission.
+ * @param {Object} data - The mission result data.
+ * @return {string} - Base64 encoded PDF blob.
+ */
+function exportMissionPdf(data) {
+  const date = new Date(data.timestamp).toLocaleDateString();
+  const location = data.weather?.location || data.cityInput || "Manual Location";
+  
+  let gearHtml = data.totalList.map(item => `
+    <tr style="border-bottom: 1px solid #eee;">
+      <td style="padding: 8px 0; font-size: 12px;">${item.name}</td>
+      <td style="padding: 8px 0; text-align: right; font-size: 12px;">${item.weight.toFixed(2)}kg</td>
+    </tr>`).join('');
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; padding: 30px; color: #2c3e50;">
+      <h1 style="color: #2980b9; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-bottom: 5px;">Mission Report: ${location}</h1>
+      <p style="font-size: 12px; color: #7f8c8d;"><b>Date:</b> ${date} | <b>Safety Score:</b> ${data.briefing.score.value}/100</p>
+      <div style="background: #ecf0f1; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 5px solid #3498db;">
+        <h3 style="margin-top: 0; color: #2980b9; font-size: 14px; text-transform: uppercase;">Tactical Briefing</h3>
+        <p style="line-height: 1.4; font-size: 13px;">${data.briefing.sections.join('<br><br>').replace(/&nbsp;/g, ' ')}</p>
+      </div>
+      <h3 style="color: #2980b9; font-size: 14px; text-transform: uppercase;">Gear Selection</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead><tr style="border-bottom: 2px solid #3498db;"><th style="text-align: left; padding: 8px 0; font-size: 12px;">ITEM</th><th style="text-align: right; padding: 8px 0; font-size: 12px;">WEIGHT</th></tr></thead>
+        <tbody>${gearHtml}</tbody>
+        <tfoot><tr style="border-top: 2px solid #3498db;"><td style="padding: 10px 0; font-weight: bold; font-size: 13px;">TOTAL PACK WEIGHT</td><td style="padding: 10px 0; text-align: right; font-weight: bold; font-size: 13px;">${data.weight}kg</td></tr></tfoot>
+      </table>
+    </div>`;
+
+  const blob = HtmlService.createHtmlOutput(html).getAs('application/pdf');
+  return Utilities.base64Encode(blob.getBytes());
 }
