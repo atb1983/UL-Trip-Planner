@@ -1027,15 +1027,20 @@ body {
 
   /* Trip Notes Panel */
   #trip-notes-panel {
-    flex-shrink: 0;
-    width: 350px; /* Fixed width for the side panel */
+    position: fixed; /* Fixed position for slide-in effect */
+    right: 0;
+    top: 0;
+    height: 100vh;
+    width: 100%; /* Full width on small screens */
+    max-width: 380px;
     background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 15px;
+    border-left: 1px solid var(--border);
+    padding: 25px 20px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     display: none; /* Hidden by default, shown with media query */
-    max-height: 85vh; /* Limit height to prevent overflow */
+    transform: translateX(100%); /* Start off-screen to the right */
+    transition: transform 0.3s ease-out; /* Smooth slide-in/out */
+    z-index: 10000; /* High z-index to be on top */
     overflow-y: auto; /* Enable scrolling for long notes */
   }
 
@@ -1046,7 +1051,8 @@ body {
   .rating-icon:hover { transform: scale(1.1); filter: grayscale(0.5) opacity(0.7); }
 
   #trip-notes-panel.active {
-    display: block !important;
+    display: block; /* Show when active */
+    transform: translateX(0); /* Slide into view */
   }
 
   #trip-notes-panel h3 {
@@ -1063,12 +1069,33 @@ body {
     margin-bottom: 5px;
   }
 
+  /* Backdrop for mobile slide-in panel */
+  #trip-notes-backdrop {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7); z-index: 9999;
+    display: none; /* Hidden by default */
+  }
+  #trip-notes-backdrop.active {
+    display: block; /* Show when panel is active */
+  }
+
   /* Trip Logs Overlay & Items */
   .logs-overlay {
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0,0,0,0.9); z-index: 10005;
     display: flex; align-items: center; justify-content: center; padding: 20px;
   }
+
+  /* Main content wrapper for desktop flex layout */
+  #main-content-wrapper {
+    display: flex;
+    flex-wrap: nowrap; /* Prevent wrapping on desktop to keep side-by-side */
+    gap: 25px;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+  }
+
   .logs-box {
     background: #1a1a1a; border: 1px solid #333; border-radius: 12px;
     width: 100%; max-width: 800px; max-height: 90vh; display: flex; flex-direction: column;
@@ -1137,15 +1164,32 @@ body {
 <style>
   /* Media query to show the trip notes panel on wider screens */
   @media (min-width: 1050px) {
+    #main-content-wrapper {
+      flex-wrap: nowrap; /* Force side-by-side */
+    }
+
     #trip-notes-panel {
-      display: block;
+      position: static; /* Revert to static for desktop layout */
+      transform: none; /* No transform */
+      display: none; /* Hidden by default on desktop, until .active */
+      flex-shrink: 0;
+      width: 350px; /* Fixed width for the side panel */
+      max-width: 350px;
+      height: auto; /* Auto height for content */
+      max-height: 85vh; /* Constrain height */
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 15px; /* Adjust padding for desktop */
     }
+    #trip-notes-panel.active {
+      display: block !important; /* Show when active on desktop */
+    }
+
     #result-main-col {
-      max-width: 700px; /* Keep main content readable */
+      flex: 1 1 700px; /* flex-grow, flex-shrink, flex-basis */
+      max-width: 700px; /* Max width for main content */
+      min-width: 320px;
     }
-    #debug-overlay {
-      /* Adjust debug overlay if it needs to be repositioned when notes panel is active */
-      /* For now, it remains sticky and will flow next to the notes panel */
-    }
+    #trip-notes-backdrop { display: none !important; } /* Hide backdrop on desktop */
   }
 </style>

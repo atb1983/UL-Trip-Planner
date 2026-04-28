@@ -356,38 +356,3 @@ function deleteTripLog(index) {
   }
   return true;
 }
-
-/**
- * Generates a PDF report for the current mission.
- * @param {Object} data - The mission result data.
- * @return {string} - Base64 encoded PDF blob.
- */
-function exportMissionPdf(data) {
-  const date = new Date(data.timestamp).toLocaleDateString();
-  const location = data.weather?.location || data.cityInput || "Manual Location";
-  
-  let gearHtml = data.totalList.map(item => `
-    <tr style="border-bottom: 1px solid #eee;">
-      <td style="padding: 8px 0; font-size: 12px;">${item.name}</td>
-      <td style="padding: 8px 0; text-align: right; font-size: 12px;">${item.weight.toFixed(2)}kg</td>
-    </tr>`).join('');
-
-  const html = `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; padding: 30px; color: #2c3e50;">
-      <h1 style="color: #2980b9; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-bottom: 5px;">Mission Report: ${location}</h1>
-      <p style="font-size: 12px; color: #7f8c8d;"><b>Date:</b> ${date} | <b>Safety Score:</b> ${data.briefing.score.value}/100</p>
-      <div style="background: #ecf0f1; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 5px solid #3498db;">
-        <h3 style="margin-top: 0; color: #2980b9; font-size: 14px; text-transform: uppercase;">Tactical Briefing</h3>
-        <p style="line-height: 1.4; font-size: 13px;">${data.briefing.sections.join('<br><br>').replace(/&nbsp;/g, ' ')}</p>
-      </div>
-      <h3 style="color: #2980b9; font-size: 14px; text-transform: uppercase;">Gear Selection</h3>
-      <table style="width: 100%; border-collapse: collapse;">
-        <thead><tr style="border-bottom: 2px solid #3498db;"><th style="text-align: left; padding: 8px 0; font-size: 12px;">ITEM</th><th style="text-align: right; padding: 8px 0; font-size: 12px;">WEIGHT</th></tr></thead>
-        <tbody>${gearHtml}</tbody>
-        <tfoot><tr style="border-top: 2px solid #3498db;"><td style="padding: 10px 0; font-weight: bold; font-size: 13px;">TOTAL PACK WEIGHT</td><td style="padding: 10px 0; text-align: right; font-weight: bold; font-size: 13px;">${data.weight}kg</td></tr></tfoot>
-      </table>
-    </div>`;
-
-  const blob = HtmlService.createHtmlOutput(html).getAs('application/pdf');
-  return Utilities.base64Encode(blob.getBytes());
-}
