@@ -147,12 +147,15 @@ function highlightLocationField() {
 }
 
 function toggleTripNotes() {
+  if (!lastApiResult) return alert("Please calculate a mission first to use the Trip Log.");
+  
   const panel = document.getElementById('trip-notes-panel');
   const btn = document.getElementById('btn-log-toggle');
   const backdrop = document.getElementById('trip-notes-backdrop');
   const isActive = panel.classList.toggle('active');
   
-  if (backdrop) backdrop.classList.toggle('hidden', !isActive);
+  if (backdrop) backdrop.classList.toggle('active', isActive);
+
   if (btn) {
     btn.style.background = isActive ? 'rgba(52, 152, 219, 0.3)' : '';
     btn.style.borderColor = isActive ? 'var(--accent)' : '';
