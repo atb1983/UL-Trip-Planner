@@ -107,18 +107,20 @@ function toggleSleepBox() {
   if (sleepBox) sleepBox.classList.toggle('hidden', duration !== 'overnight');
 }
 
-/**
- * Shared Tooltip Logic (SOLID: Dry & SRP)
- */
-function _handleTooltipToggle(event, el, groupClass) {
-  event.stopPropagation();
-  const isActive = el.classList.contains('active');
-  document.querySelectorAll(`.${groupClass}.active`).forEach(b => b.classList.remove('active'));
-  if (!isActive) {
-    el.classList.add('active');
-    const close = () => { el.classList.remove('active'); document.removeEventListener('click', close); };
-    document.addEventListener('click', close, { once: true });
+function switchMainTab(tabId) {
+  // Hide all tab content
+  document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
+  // Deactivate all nav items
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+  // Show target tab
+  document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
+  document.getElementById('nav-' + tabId).classList.add('active');
+
+  if (tabId === 'settings') {
+    renderEmbeddedSettings();
   }
+  window.scrollTo(0, 0);
 }
 
 function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
@@ -299,20 +301,6 @@ function saveCurrentTripLog() {
 }
 
 let tripLogData = {}; // Stores data for the trip log panel
-/**
- * Integrated Settings Tab Logic
- */
-function switchChecklistTab(tab) {
-  const isChecklist = tab === 'checklist';
-  document.getElementById('tab-btn-checklist').classList.toggle('active', isChecklist);
-  document.getElementById('tab-btn-settings').classList.toggle('active', !isChecklist);
-  
-  document.getElementById('view-checklist-content').classList.toggle('hidden', !isChecklist);
-  document.getElementById('view-settings-content').classList.toggle('hidden', isChecklist);
-
-  if (!isChecklist) renderEmbeddedSettings();
-}
-
 let cachedSettingsData = null;
 
 function renderEmbeddedSettings() {
@@ -391,8 +379,8 @@ function renderEmbeddedSettings() {
     
     html += `</div>
       <div style="display: flex; gap: 10px; margin-top: 20px;">
-        <button onclick="switchChecklistTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
-        <button onclick="saveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE & APPLY</button>
+        <button onclick="switchMainTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
+        <button onclick="saveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE OVERRIDES</button>
       </div>`;
     
     anchor.innerHTML = html;
@@ -464,7 +452,7 @@ function saveEmbeddedSettings() {
 
   const settings = { ulTarget: parseFloat(document.getElementById('embed-ul-target').value) };
   google.script.run.withSuccessHandler(() => {
-    switchChecklistTab('checklist');
+    switchMainTab('checklist');
     process(true);
   }).saveAllGearSettings(overrides, settings);
 }

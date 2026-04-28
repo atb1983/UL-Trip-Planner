@@ -1,19 +1,36 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
-    <div onclick="openExternal('maps')" class="header-btn" title="View on Maps">🗺️ MAP</div>
+    <div onclick="backToWizard()" class="header-btn" title="Edit Mission">⬅️ REPLAN</div>
     <div style="flex-grow: 1; text-align: center; padding: 0 10px;">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
       <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;" onclick="showDebugJson()"></div>
     </div>
-    <div onclick="toggleTripNotes()" class="header-btn" id="btn-log-toggle" title="Trip Log" style="margin-right: 8px;">📝 LOG</div>
-    <div onclick="backToWizard()" class="header-btn" title="Edit Mission">✏️ EDIT</div>
+    <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
+    <div onclick="toggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
   </div>
 </div>
 
 <input type="hidden" id="city-id-store">
 
-<div id="main-content-wrapper" style="width: 100%;">
-  <div id="result-main-col" style="min-width: 320px;">
+<!-- Mobile Bottom Navigation -->
+<div class="bottom-nav">
+  <div class="nav-item active" id="nav-briefing" onclick="switchMainTab('briefing')">
+    <span>📡</span><small>Briefing</small>
+  </div>
+  <div class="nav-item" id="nav-checklist" onclick="switchMainTab('checklist')">
+    <span>📦</span><small>Checklist</small>
+  </div>
+  <div class="nav-item" id="nav-settings" onclick="switchMainTab('settings')">
+    <span>⚙️</span><small>Setup</small>
+  </div>
+  <div class="nav-item" id="nav-log" onclick="switchMainTab('log')">
+    <span>📝</span><small>Log</small>
+  </div>
+</div>
+
+<div id="main-content-wrapper">
+  <!-- Tab 1: Briefing & Forecast -->
+  <div id="view-briefing-tab" class="result-tab-content">
     <div id="out-status"></div>
 
     <details class="card" id="weather-card-id" style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid #3498db;">
@@ -86,6 +103,7 @@
     </details>
 
     <div id="out-briefing"></div>
+    <button id="btn-pack-all" onclick="packAllRecommendedItems()" style="width: auto; margin: 10px auto 20px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 13px; border-radius: 20px; transition: all 0.2s ease;">✅ PACK ALL RECOMMENDED</button>
     <div class="card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;"><h3>🧥 Clothing</h3><div id="out-cloth"></div></div>
     <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6;"><h3>🐕 Dog Clothing</h3><div id="out-dog"></div></div>
     <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;"><h3 id="sleep-card-title">🛌 Sleep</h3><div id="out-sleep"></div></div>
@@ -93,57 +111,51 @@
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
 
-     <details open>
+  </div>
+
+  <!-- Tab 2: Gear Checklist -->
+  <div id="view-checklist-tab" class="result-tab-content hidden">
+     <details open id="checklist-details-card">
       <summary>📦 GEAR CHECKLIST</summary>
       <div class="details-content">
-        <!-- Segmented Control -->
-        <div class="segmented-control">
-          <button id="tab-btn-checklist" class="tab-btn active" onclick="switchChecklistTab('checklist')">Checklist</button>
-          <button id="tab-btn-settings" class="tab-btn" onclick="switchChecklistTab('settings')">Settings</button>
-        </div>
-
-        <!-- Weight Stats Dashboard Embedded inside the card -->
-        <div id="view-checklist-content">
-          <div class="checklist-header-summary">
-            <div class="summary-top-row">
-              <span id="out-weight-summary" class="weight-summary-line">
-                <span id="out-weight" class="weight-tag"></span> 
-                <span id="ul-goal-info" class="ul-goal-tag hidden"></span>
-              </span>
-            </div>
-            <div id="weight-dist-container" class="dist-container hidden">
-              <div class="dist-bar">
-                <div id="dist-fill-base" class="dist-fill-base"></div>
-                <div id="dist-fill-cons" class="dist-fill-cons"></div>
-                <div id="dist-fill-worn" class="dist-fill-worn"></div>
-              </div>
-              <div class="dist-labels">
-                <span class="base-label">Base</span>
-                <span class="cons-label">Cons</span>
-                <span class="worn-label">Worn</span>
-              </div>
+        <div class="checklist-header-summary">
+          <div class="summary-top-row">
+            <span id="out-weight-summary" class="weight-summary-line">
+              <span id="out-weight" class="weight-tag"></span> 
+              <span id="ul-goal-info" class="ul-goal-tag hidden"></span>
+            </span>
+          </div>
+          <div id="weight-dist-container" class="dist-container hidden">
+            <div class="dist-bar">
+              <div id="dist-fill-base" class="dist-fill-base"></div>
+              <div id="dist-fill-cons" class="dist-fill-cons"></div>
+              <div id="dist-fill-worn" class="dist-fill-worn"></div>
             </div>
           </div>
-          <div class="progress-container"><div id="progress-bar"></div></div>
-          <div id="checklist-container"></div>
-          <div id="weight-breakdown" class="weight-breakdown"></div>
-          <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
         </div>
-
-        <!-- Embedded Settings View -->
-        <div id="view-settings-content" class="hidden">
-           <!-- Toggle All Categories Button will be injected here by JS -->
-           <div id="embedded-settings-anchor"></div>
-        </div>
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="checklist-container"></div>
+        <div id="weight-breakdown" class="weight-breakdown"></div>
+        <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
       </div>
     </details>
   </div>
 
-  <!-- Backdrop for mobile slide-in panel -->
-  <div id="trip-notes-backdrop" onclick="toggleTripNotes()"></div>
+  <!-- Tab 3: Gear Setup & Weight Settings -->
+  <div id="view-settings-tab" class="result-tab-content hidden">
+    <div class="card">
+      <h3>⚖️ GEAR SETUP</h3>
+      <div id="embedded-settings-anchor"></div>
+    </div>
+  </div>
 
-  <!-- Trip Notes Panel (Side Panel) -->
-  <div id="trip-notes-panel"></div>
+  <!-- Tab 3: Trip Log -->
+  <div id="view-log-tab" class="result-tab-content hidden">
+    <div id="trip-notes-panel"></div>
+  </div>
+
+  <!-- Backdrop for mobile slide-in panel -->
+  <div id="trip-notes-backdrop" onclick="switchMainTab('briefing')"></div>
 
   <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
@@ -170,6 +182,25 @@
       <span id="logs-clear-search" class="logs-clear-search" onclick="document.getElementById('logs-search-input').value=''; filterTripLogs('');">&times;</span>
     </div>
     <div id="logs-list-container" class="logs-list"></div>
+  </div>
+</div>
+
+<!-- Global Menu Overlay -->
+<div id="global-menu-overlay" class="modal-overlay hidden" onclick="toggleGlobalMenu()">
+  <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>🛠️ SYSTEM OPTIONS</h3>
+      <span class="modal-close" onclick="toggleGlobalMenu()">&times;</span>
+    </div>
+    <div style="padding: 15px; display: flex; flex-direction: column; gap: 12px;">
+      <button onclick="handleMenuAction('sync')" style="margin-top:0; background:rgba(52,152,219,0.1); border:1px solid rgba(52,152,219,0.2); color:var(--accent); text-align: left; padding: 14px; font-size: 14px; width: 100%;">🔄 Sync PackWizard</button>
+      <button onclick="handleMenuAction('debug')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#eee; text-align: left; padding: 14px; font-size: 14px; width: 100%;">🛠️ Debug JSON</button>
+      <hr style="border:0; border-top:1px solid #333; margin: 5px 0;">
+      <button onclick="handleMenuAction('reset')" style="margin-top:0; background:rgba(231,76,60,0.1); border:1px solid rgba(231,76,60,0.2); color:#ff7675; text-align: left; padding: 14px; font-size: 14px; width: 100%;">🗑️ Clear Cache & Reset</button>
+    </div>
+    <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
+      Build: <?!= APP_VERSION ?>
+    </div>
   </div>
 </div>
 
