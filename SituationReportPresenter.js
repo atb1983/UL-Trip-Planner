@@ -119,8 +119,7 @@ const SituationReportPresenter = {
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
-      SituationReportView.renderGearLogistics(gearLogistics),
-      SituationReportView.renderEssentials(essentials)
+      SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -129,6 +128,7 @@ const SituationReportPresenter = {
 
     return {
       briefing: { score, modeLabel, location, updateInfo, severityColor: severityClass, sections },
+      essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode })
     };
   },

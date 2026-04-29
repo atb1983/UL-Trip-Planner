@@ -163,21 +163,6 @@ const SituationReportView = {
            `</details>`;
   },
 
-  renderEssentials(items) {
-    const rows = items.map(item => {
-      const weightStr = item.weight ? `<small style="opacity:0.5; margin-left:auto;">${item.weight.toFixed(2)}kg</small>` : '';
-      return `<div class="essentials-row">
-        <input type="checkbox" class="essentials-check" data-name="${item.name}" onclick="event.stopPropagation()">
-        <span style="flex:1;">${item.name}</span>
-        ${weightStr}
-      </div>`;
-    }).join('');
-
-    return `<details class="sit-rep-details" open>` +
-           `<summary>📦 ESSENTIALS & EXTRAS <small style="opacity:0.6;">(${items.length} items)</small></summary>` +
-           `<div style="margin-top:8px;">${rows}</div>` +
-           `</details>`;
-  },
 
   renderGearLogistics(data) {
     const isStandard = data.clothing.includes("Standard layers");
