@@ -7,6 +7,13 @@ const SituationReportView = {
     return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22;">${titleHtml}${text}</div>`;
   },
 
+  /**
+   * Renders a "Pack All" toggle icon for section headers.
+   */
+  renderPackAllIcon(sectionId) {
+    return `<span class="pack-icon pack-all" onclick="togglePackAll('${sectionId}')" title="Toggle all items in this section">🎒</span>`;
+  },
+
   renderBriefing(data) {
     const commonStyles = `
       <style>
@@ -53,9 +60,13 @@ const SituationReportView = {
         .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
         .pack-icon.active { opacity: 1; filter: grayscale(0); }
         
+        /* Pack All Icon Styling */
+        .pack-icon.pack-all { float: left; margin-right: 12px; font-size: 28px; opacity: 0.4; margin-top: -2px; }
+        .pack-icon.pack-all.active { opacity: 1; filter: grayscale(0); }
+
         /* Larger icons for section headers */
-        h3 .pack-icon { font-size: 32px; opacity: 0.8; margin-left: 15px; }
-        h3 .pack-icon:hover { opacity: 1; }
+        h3 .pack-icon { font-size: 32px; opacity: 0.8; vertical-align: middle; }
+        h3 .pack-all { float: left; margin-right: 15px; margin-top: -2px; }
         
         /* Animated Strike-through */
         .strike-label { position: relative; display: inline-block; }
@@ -79,6 +90,57 @@ const SituationReportView = {
         .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
       </style>
+      <script>
+        /**
+         * Toggles all packable items within a specific DOM container.
+         */
+        function togglePackAll(sectionId) {
+          const container = document.getElementById(sectionId);
+          if (!container) return;
+          const packAllIcon = container.querySelector('.pack-all');
+          const shouldPack = !packAllIcon.classList.contains('active');
+          
+          const icons = container.querySelectorAll('.pack-icon:not(.pack-all)');
+          const names = [];
+          icons.forEach(icon => {
+            const name = icon.getAttribute('data-name');
+            if (name) {
+              names.push(name);
+              icon.classList.toggle('active', shouldPack);
+              const wrapper = icon.closest('.gear-item-packable');
+              if (wrapper) wrapper.classList.toggle('packed', shouldPack);
+            }
+          });
+          
+          packAllIcon.classList.toggle('active', shouldPack);
+          if (names.length > 0) {
+            google.script.run.toggleMultipleItemsPacked(names, shouldPack);
+          }
+        }
+
+        /**
+         * Toggles the packed status of a single gear item.
+         */
+        function togglePackItem(el, itemName) {
+          const name = itemName || el.getAttribute('data-name');
+          const isPacked = !el.classList.contains('active');
+          el.classList.toggle('active', isPacked);
+          const wrapper = el.closest('.gear-item-packable');
+          if (wrapper) wrapper.classList.toggle('packed', isPacked);
+          google.script.run.toggleItemPacked(name, isPacked);
+
+          // Automatically update the "Pack All" icon in the section header based on current state
+          const section = el.closest('div[id]');
+          if (section) {
+            const packAllIcon = section.querySelector('.pack-all');
+            if (packAllIcon) {
+              const otherIcons = section.querySelectorAll('.pack-icon:not(.pack-all)');
+              const allPacked = Array.from(otherIcons).every(i => i.classList.contains('active'));
+              packAllIcon.classList.toggle('active', allPacked);
+            }
+          }
+        }
+      </script>
     `;
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
@@ -116,7 +178,7 @@ const SituationReportView = {
 
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
              `<span class="strike-label">${displayIcon}${name}</span>` +
-             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-weight="${weight}" title="Pack this item">🎒</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${weight}" title="Pack this item">🎒</span>` +
              `${weightTooltip}` +
            `</span>`;
   },
