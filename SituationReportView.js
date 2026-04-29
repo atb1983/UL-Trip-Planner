@@ -34,8 +34,48 @@ const SituationReportView = {
         details.sit-rep-details summary:hover { opacity: 0.9; }
         details.sit-rep-details summary small { font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { background: transparent; border: none; outline: none; }
-        .essentials-row { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; }
+
+        @keyframes row-entrance {
+          from { opacity: 0; transform: translateX(-12px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+
+        .essentials-row { 
+          display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; 
+          animation: row-entrance 0.4s ease-out backwards;
+        }
         .essentials-row:last-child { border-bottom: none; }
+        .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
+        .pack-icon { 
+          cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
+          user-select: none; filter: grayscale(1); margin-left: 8px; vertical-align: middle;
+        }
+        .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
+        .pack-icon.active { opacity: 1; filter: grayscale(0); }
+        
+        /* Larger icons for section headers */
+        h3 .pack-icon { font-size: 32px; opacity: 0.8; margin-left: 15px; }
+        h3 .pack-icon:hover { opacity: 1; }
+        
+        /* Animated Strike-through */
+        .strike-label { position: relative; display: inline-block; }
+        .strike-label::after {
+          content: "";
+          position: absolute;
+          left: 0;
+          top: 55%;
+          width: 0;
+          height: 2px;
+          background: currentColor;
+          transition: width 0.3s ease-in-out;
+          pointer-events: none;
+        }
+        /* Enable strike-through for both gear tables and checklist items */
+        .gear-item-packable.packed .strike-label::after,
+        .todo-item.checked .strike-label::after { width: 100%; }
+        .gear-item-packable.packed, .todo-item.checked { opacity: 0.5; transition: opacity 0.3s; }
+
+        .gear-item-packable .custom-tooltip { bottom: 125%; left: 50%; transform: translateX(-50%); }
         .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
       </style>
@@ -53,6 +93,32 @@ const SituationReportView = {
       </div>`;
 
     return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
+  },
+
+  /**
+   * Wraps a gear item name with a packable icon for the UI tables.
+   */
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false) {
+    if (!name || name === "-") return name;
+    const activeClass = isPacked ? 'active' : '';
+    const packedClass = isPacked ? 'packed' : '';
+    
+    // Extract clean name for the click handler to avoid HTML breakage
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/'/g, "\\'").trim();
+    const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    
+    let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
+    if (category) tooltipContent += `<br>Category: ${category}`;
+    if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
+    if (isWorn) tooltipContent += `<br>👕 Worn Item`;
+
+    const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
+
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+             `<span class="strike-label">${displayIcon}${name}</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-weight="${weight}" title="Pack this item">🎒</span>` +
+             `${weightTooltip}` +
+           `</span>`;
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {

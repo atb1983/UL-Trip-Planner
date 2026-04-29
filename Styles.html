@@ -357,7 +357,15 @@
     .checklist-header-summary { margin-bottom: 15px; }
     .summary-top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 
-    .todo-item { display: flex; align-items: flex-start; background: rgba(255,255,255,0.05); padding: 16px 22px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-size: 19px; text-align: left; }
+    @keyframes row-entrance {
+      from { opacity: 0; transform: translateX(-12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .todo-item { 
+      display: flex; align-items: flex-start; background: rgba(255,255,255,0.05); padding: 16px 22px; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-size: 19px; text-align: left; 
+      animation: row-entrance 0.4s ease-out backwards;
+    }
     /* Consumable Highlight */
     .todo-item.consumable { background: rgba(52, 152, 219, 0.1); border-left: 4px solid var(--accent); }
     
@@ -366,9 +374,23 @@
     .todo-item.worn span { font-style: italic; color: #bdc3c7; }
 
     .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; }
-    .todo-item span { line-height: 1.3; }
-    .todo-item.checked { opacity: 0.3; text-decoration: line-through; }
-    
+    .todo-item span { line-height: 1.3; position: relative; }
+    .todo-item.checked { opacity: 0.3; transition: opacity 0.3s; }
+
+    /* Animated Strike-through for Checklist */
+    .todo-item span::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 0;
+      height: 2px;
+      background: #aaa;
+      transition: width 0.3s ease-in-out;
+      pointer-events: none;
+    }
+    .todo-item.checked span::after { width: 100%; }
+
     .weight-breakdown {
       margin-top: 15px;
       padding: 12px;

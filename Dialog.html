@@ -24,5 +24,183 @@
   </div>
 
   <?!= include('Scripts'); ?>
+
+  <script>
+    /**
+     * Toggles the 'packed' state of a gear item.
+     * Defined here to ensure it's available in the global scope for onclick handlers.
+     */
+    function togglePackItem(el, itemName) {
+      const container = el.parentElement;
+      const isPacked = !el.classList.contains('active');
+      
+      // Toggle UI immediately for responsiveness
+      el.classList.toggle('active', isPacked);
+      // Toggle both classes to support both briefing tables and checklist rows
+      container.classList.toggle('packed', isPacked);
+      container.classList.toggle('checked', isPacked);
+
+      // Keep checklist in sync
+      if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
+        const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+        const itemInList = lastApiResult.totalList.find(i => {
+          const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+          return iClean === itemName;
+        });
+        const targetName = itemInList ? itemInList.name : itemName;
+        saved[targetName] = isPacked;
+        localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+      }
+
+      // updateProgressBar will handle server persistence via setAllPackedItems and UI updates
+      if (typeof updateProgressBar === 'function') updateProgressBar();
+    }
+  </script>
+
+  <script>
+    // These functions are moved here to be in the global scope for onclick attributes.
+
+    /**
+     * Toggles the packed state of all items in the Essentials checklist with a staggered animation.
+     * @param {HTMLElement} headerIcon - The 'Pack All' icon element in the header.
+     */
+    function toggleAllPackItems(headerIcon) {
+      const allItems = document.querySelectorAll('#checklist-container .todo-item');
+      if (allItems.length === 0) return;
+
+      const allPacked = Array.from(allItems).every(item => item.classList.contains('checked'));
+      const targetPackedState = !allPacked; // If all are packed, unpack; otherwise, pack.
+
+      const itemsToToggle = [];
+
+      allItems.forEach((itemEl, index) => {
+        const packIcon = itemEl.querySelector('.pack-icon');
+        // Extract item name from onclick attribute, handling potential HTML in name
+        const onclickAttr = packIcon.getAttribute('onclick');
+        const match = onclickAttr.match(/togglePackItem\(this,\s*'([^']+)'\)/);
+        const itemName = match ? match[1] : null;
+
+        if (!itemName) {
+          console.warn('Could not extract item name from pack icon:', packIcon);
+          return;
+        }
+
+        const isWorn = itemEl.getAttribute('data-worn') === 'true';
+
+        if (isWorn) { // Worn items are always considered packed and cannot be toggled
+          return;
+        }
+
+        // Only toggle if the current state is different from the target state
+        if (packIcon.classList.contains('active') !== targetPackedState) {
+          itemsToToggle.push({ el: packIcon, name: itemName, index: index });
+        }
+      });
+
+      // Perform toggling with staggered animation
+      itemsToToggle.forEach((item, i) => {
+        setTimeout(() => {
+          togglePackItem(item.el, item.name); // This updates localStorage and UI for single item
+          if (i === itemsToToggle.length - 1) {
+            if (typeof updateProgressBar === 'function') updateProgressBar();
+          }
+        }, i * 50); // Stagger by 50ms
+      });
+
+      // If no items were toggled, but the target state is "packed", ensure updateProgressBar is called
+      if (itemsToToggle.length === 0) {
+        if (typeof updateProgressBar === 'function') updateProgressBar();
+      }
+
+      // Update the "Check All" icon immediately for visual feedback
+      headerIcon.classList.toggle('active', targetPackedState);
+      headerIcon.title = targetPackedState ? "Unpack all items" : "Pack all items";
+      // Add animation for visual feedback
+      if (targetPackedState) { // Only animate when packing all
+        headerIcon.classList.add('packed-success-animation');
+        setTimeout(() => headerIcon.classList.remove('packed-success-animation'), 1500); // Remove after animation
+      }
+    }
+
+    /**
+     * Updates the state of the "Pack All" icon for the Essentials checklist.
+     */
+    function updateToggleAllIconState() {
+      const allItems = document.querySelectorAll('#checklist-container .todo-item');
+      const allPacked = allItems.length > 0 && Array.from(allItems).every(item => item.classList.contains('checked'));
+      const toggleAllIcon = document.getElementById('toggle-all-pack-icon');
+      if (toggleAllIcon) {
+        toggleAllIcon.classList.toggle('active', allPacked);
+        toggleAllIcon.title = allPacked ? "Unpack all items" : "Pack all items";
+      }
+    }
+
+    /**
+     * Packs all items suggested in the briefing sections into the checklist.
+     * This function is for the main "PACK ALL GEAR" button.
+     */
+    function packAllRecommendedItems(btnEl) {
+      if (!lastApiResult) return;
+      
+      const allIcons = document.querySelectorAll('.pack-icon:not(#toggle-all-pack-icon)');
+      const anyUnpacked = Array.from(allIcons).some(i => !i.classList.contains('active'));
+      const target = anyUnpacked;
+
+      allIcons.forEach((icon, idx) => {
+        if (icon.classList.contains('active') !== target) {
+           const match = icon.getAttribute('onclick').match(/'([^']+)'/);
+           if (match) {
+             setTimeout(() => {
+               togglePackItem(icon, match[1]);
+               if (idx === allIcons.length - 1 && typeof updateProgressBar === 'function') updateProgressBar();
+             }, idx * 10);
+           }
+        }
+      });
+
+      // Button feedback
+      const originalText = btnEl.innerHTML;
+      btnEl.innerHTML = "✅ ALL ITEMS PACKED!";
+      btnEl.classList.add('packed-success-animation'); // Add class for animation
+      setTimeout(() => {
+        btnEl.innerHTML = originalText;
+        btnEl.classList.remove('packed-success-animation');
+      }, 2000);
+    }
+
+    /**
+     * Packs all items within a specific category (clothing, dog, sleep).
+     * @param {string} categoryKey - The key for the category (e.g., 'clothing', 'dog', 'sleep').
+     * @param {HTMLElement} btnEl - The 'Pack All' icon element for the category.
+     */
+    function packAllCategoryItems(categoryKey, btnEl) {
+      const cardId = categoryKey === 'clothing' ? 'clothing-card' : 
+                     categoryKey === 'dog' ? 'dog-card-section' : 'out-sleep-card';
+      const container = document.getElementById(cardId);
+      if (!container) return;
+
+      const icons = container.querySelectorAll('.pack-icon:not(#' + btnEl.id + ')');
+      const anyUnpacked = Array.from(icons).some(i => !i.classList.contains('active'));
+      const target = anyUnpacked;
+
+      icons.forEach((icon, idx) => {
+        const match = icon.getAttribute('onclick').match(/'([^']+)'/);
+        if (match && icon.classList.contains('active') !== target) {
+          togglePackItem(icon, match[1]);
+        }
+      });
+      
+      if (typeof updateProgressBar === 'function') updateProgressBar();
+
+      // Button feedback
+      const originalTitle = btnEl.title;
+      btnEl.title = "✅ ALL PACKED!";
+      btnEl.classList.add('packed-success-animation'); // Use the same animation class
+      setTimeout(() => {
+        btnEl.title = originalTitle;
+        btnEl.classList.remove('packed-success-animation');
+      }, 2000);
+    }
+  </script>
 </body>
 </html>

@@ -85,14 +85,14 @@ const CONFIG = {
     REST_HRS_OVERNIGHT: 14
   },
   BASE_GEAR: [
-    { name: "Backpack 🎒", weight: 0.85 }, 
-    { name: "Stakes 📍", weight: 0.08 },
-    { name: "Ground Sheet / Net 🕸️", weight: 0.15 },
-    { name: "Headlamp 🔦", weight: 0.06 }, 
-    { name: "First Aid Kit 🩹", weight: 0.12 }, 
-    { name: "Water Filter 💧", weight: 0.09 },
-    { name: "Powerbank 🔋", weight: 0.22 }, 
-    { name: "Microfiber Towel 🧼", weight: 0.04 },
-    { name: "Toothbrush & Paste 🪥", weight: 0.03 }
+    { name: "🎒 Backpack", weight: 0.85 }, 
+    { name: "📍 Stakes", weight: 0.08 },
+    { name: "🕸️ Ground Sheet / Net", weight: 0.15 },
+    { name: "🔦 Headlamp", weight: 0.06 }, 
+    { name: "🩹 First Aid Kit", weight: 0.12 }, 
+    { name: "💧 Water Filter", weight: 0.09 },
+    { name: "🔋 Powerbank", weight: 0.22 }, 
+    { name: "🧼 Microfiber Towel", weight: 0.04 },
+    { name: "🪥 Toothbrush & Paste", weight: 0.03 }
   ]
 };

@@ -105,28 +105,37 @@
     </details>
 
     <div id="out-briefing"></div>
-    <div class="card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
-      <h3>🧥 Clothing</h3>
-      <div class="category-progress-container"><div id="prog-cloth" class="category-progress-fill" style="background:#e67e22; width:0%"></div></div>
+    <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center;">
+        <span>🧥 Clothing</span>
+        <span class="pack-icon" id="pack-all-clothing-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
+      </h3>
       <div id="out-cloth"></div>
     </div>
     <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6;">
-      <h3>🐕 Dog Clothing</h3>
-      <div class="category-progress-container"><div id="prog-dog" class="category-progress-fill" style="background:#9b59b6; width:0%"></div></div>
+      <h3 style="display: flex; justify-content: space-between; align-items: center;">
+        <span>🐕 Dog Clothing</span>
+        <span class="pack-icon" id="pack-all-dog-icon" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+      </h3>
       <div id="out-dog"></div>
     </div>
     <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
-      <h3 id="sleep-card-title">🛌 Sleep</h3>
-      <div class="category-progress-container"><div id="prog-sleep" class="category-progress-fill" style="background:#8b5cf6; width:0%"></div></div>
+      <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center;">
+        <span>🛌 Sleep</span>
+        <span class="pack-icon" id="pack-all-sleep-icon" onclick="packAllCategoryItems('sleep', this)" title="Pack all sleep items">🎒</span>
+      </h3>
       <div id="out-sleep"></div>
     </div>
-    <button id="btn-pack-all" onclick="packAllRecommendedItems()" style="width: auto; margin: 10px auto 20px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 13px; border-radius: 20px; transition: all 0.2s ease;">✅ PACK ALL GEAR</button>
+    <button id="btn-pack-all" onclick="packAllRecommendedItems(this)" style="width: auto; margin: 10px auto 20px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 13px; border-radius: 20px; transition: all 0.2s ease;">✅ PACK ALL GEAR</button>
     
     <!-- Essentials Card: Integrated Checklist -->
     <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent);">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: none; margin-bottom: 0;">
         <span>📦 ESSENTIALS & EXTRAS</span>
-        <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+        <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
+          <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+          <span id="toggle-all-pack-icon" class="pack-icon" onclick="toggleAllPackItems(this)" title="Toggle all items">🎒</span>
+        </span>
       </h3>
       <div id="checklist-container" style="margin-top: 5px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>

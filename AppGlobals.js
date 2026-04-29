@@ -39,6 +39,17 @@ const SessionService = {
   clear() {
     PropertiesService.getUserProperties().deleteProperty('LAST_MISSION_STATE');
     PropertiesService.getUserProperties().deleteProperty('LAST_RESULT');
+    PropertiesService.getUserProperties().deleteProperty('PACKED_ITEMS');
+  }
+};
+
+const PackingService = {
+  getPackedItems() {
+    const stored = PropertiesService.getUserProperties().getProperty('PACKED_ITEMS');
+    return stored ? JSON.parse(stored) : [];
+  },
+  setPackedItems(items) {
+    PropertiesService.getUserProperties().setProperty('PACKED_ITEMS', JSON.stringify(items));
   }
 };
 
@@ -131,6 +142,19 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
   } catch(e) {
     return ErrorHandler.format(e);
   }
+}
+
+/**
+ * RPC to toggle the packed status of a gear item.
+ */
+function toggleItemPacked(itemName, isPacked) {
+  const packed = PackingService.getPackedItems();
+  const index = packed.indexOf(itemName);
+  if (isPacked && index === -1) packed.push(itemName);
+  else if (!isPacked && index !== -1) packed.splice(index, 1);
+  
+  PackingService.setPackedItems(packed);
+  return true;
 }
 
 function getLastMissionState() {

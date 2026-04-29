@@ -126,6 +126,11 @@ function switchMainTab(tabId) {
 function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
 function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
 
+function _handleTooltipToggle(event, el, className) {
+  if (event) event.stopPropagation();
+  el.classList.toggle('active');
+}
+
 function clearLocation() {
   const locIn = document.getElementById('loc-in');
   locIn.value = '';
@@ -724,7 +729,7 @@ function _updateBasicUI(r) {
   
   // Fetch synced gear names for the checklist
   google.script.run.withSuccessHandler(syncedNames => {
-    renderChecklist(r.totalList, syncedNames);
+    renderChecklist(r.essentialsList, syncedNames);
   }).withFailureHandler(handleGlobalError).getSyncedGearNames();
   document.getElementById('city-id-store').value = hasW ? w.cityId : "";
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
@@ -1041,36 +1046,30 @@ function renderChecklist(list, syncedGearNames = []) {
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
-  list.forEach(item => {
+  list.forEach((item, idx) => {
     const isConsumable = item.consumable || item.isConsumable;
     const isWorn = item.isWorn || false;
     const isChecked = isWorn || (savedState[item.name] === true);
-    const isMissing = !syncedGearNames.some(name => name.toLowerCase() === item.name.toLowerCase());
-
-    const missingBadge = isMissing ? 
-      `<span class="has-tooltip missing-icon" onclick="toggleCustomTooltip(event, this)">⚠️
-        <div class="custom-tooltip"><b>Estimate Used</b><br>This item wasn't found in your synced library. Using a global weight estimate instead.</div>
-      </span>` : '';
 
     let div = document.createElement('div');
-    div.className = "todo-item" + (isChecked ? " checked" : "") + (isConsumable ? " consumable" : "") + (isWorn ? " worn" : "") + (isMissing ? " missing-gear" : "");
+    div.className = "todo-item has-tooltip" + (isChecked ? " checked" : "") + (isConsumable ? " consumable" : "") + (isWorn ? " worn" : "");
+    div.setAttribute('onclick', "toggleCustomTooltip(event, this)");
+    
+    // Staggered animation delay
+    div.style.animationDelay = (idx * 0.04) + "s";
+    
+    const cleanName = item.name.replace(/'/g, "\\'");
     div.innerHTML = `
-      <input type="checkbox" ${isChecked ? 'checked' : ''} ${isWorn ? 'disabled' : ''}>
-      ${missingBadge}
-      <span style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span> 
-      <span class="weight-clickable" onclick="quickUpdateWeight(event, '${item.name}', ${item.weight}, ${isConsumable}, ${isWorn})" style="font-size: 0.75em; opacity: 0.6; margin-left: 10px; white-space: nowrap; ${isWorn ? 'text-decoration: line-through; opacity: 0.4;' : ''}">${item.weight.toFixed(2)}kg</span>`;
+      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span> 
+      <span class="pack-icon ${isChecked ? 'active' : ''}" 
+            onclick="togglePackItem(this, '${cleanName}')" 
+            data-weight="${item.weight}" 
+            title="Pack this item">🎒</span>
+      <div class="custom-tooltip" style="width: 100px; text-align: center;">Est: ${item.weight.toFixed(2)}kg</div>`;
+
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', isConsumable);
     div.setAttribute('data-worn', isWorn);
-    div.onclick = function() { 
-      if (isWorn) return; // Worn items are always considered "packed" on the body
-      let c = this.querySelector('input'); 
-      c.checked = !c.checked; 
-      this.classList.toggle('checked', c.checked); 
-      savedState[item.name] = c.checked;
-      localStorage.setItem('gear_checklist_state', JSON.stringify(savedState));
-      updateProgressBar();
-    };
     cont.appendChild(div);
   });
   updateProgressBar();
@@ -1246,6 +1245,9 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
 function updateProgressBar() {
   const items = document.querySelectorAll('.todo-item'), checked = document.querySelectorAll('.todo-item.checked');
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
+  
+  // Category Tracking for tooltips
+  const catTotals = {};
 
   items.forEach(el => {
     const w = parseFloat(el.getAttribute('data-weight') || 0);
@@ -1264,6 +1266,29 @@ function updateProgressBar() {
       wornWeight += w;
     }
   });
+
+  // Update Tooltips for Pack Icons in the Briefing
+  // Update Tooltips for Pack Icons in the Briefing
+  document.querySelectorAll('.pack-icon').forEach(icon => {
+    const itemWeight = parseFloat(icon.getAttribute('data-weight') || 0);
+    const isActive = icon.classList.contains('active');
+    
+    const parent = icon.parentElement;
+    const container = icon.closest('.card') || icon.closest('#checklist-container');
+    const catName = container ? (container.querySelector('h3 span')?.innerText || "Essentials") : "Gear";
+    
+    let tip = isActive ? `Unpack item` : `Pack item`;
+    const projected = isActive ? (packedWeight - itemWeight) : (packedWeight + itemWeight);
+    
+    tip += `\n⎯⎯⎯⎯\n`;
+    tip += `Projected Pack: ${projected.toFixed(2)}kg\n`;
+    tip += `Current Category: ${catName}`;
+    
+    icon.title = tip;
+  });
+
+  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
+  if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons(); // Update category pack all icons
 
   const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
   document.getElementById('progress-bar').style.width = percent + '%';

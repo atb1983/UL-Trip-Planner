@@ -94,6 +94,9 @@ class MissionPlanner {
     const userOverrides = JSON.parse(PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES') || '{}');
     const ulTarget = this.userSettings.ulTarget || CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
 
+    // Get currently packed items to maintain state across refreshes
+    const packedItems = JSON.parse(PropertiesService.getUserProperties().getProperty('PACKED_ITEMS') || '[]');
+
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
     let targetTemp = 0, gearRange = (weatherMode === 'manual') ? WeatherInteractor.getLabelForRange(manualTemp) : ">18º";
 
@@ -108,19 +111,23 @@ class MissionPlanner {
     const actLower = activity.toLowerCase();
 
     const result = {
-      ...params, tempUsed: targetTemp, weather, clothing: {}, dog: { active: "-", sleep: "-" }, sleep: {}, ulTarget,
+      ...params, tempUsed: targetTemp, weather, 
+      clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-", socks: "-" }, 
+      dog: { active: "-", sleep: "-", extra: "-" }, 
+      sleep: { pad: "-", tent: "-", bag: "-", base: "-", acc: "-" }, 
+      ulTarget,
       recentRain: weather?.recentRain ?? false, autoDetectedRain: weather?.autoDetectedRain ?? false,
       timestamp: Date.now()
     };
 
     const searchTmp = gearRange.replace(/\s+/g, '').toLowerCase();
     const clothRes = this.repo.fetchClothingGear(actLower, searchTmp);
-    result.clothing = clothRes.clothing;
+    Object.assign(result.clothing, clothRes.clothing); // Use assign to preserve default keys
     result.dog.active = clothRes.dogActive;
 
     if (sleepMode !== "none" && duration === 'overnight') {
       const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp);
-      result.sleep = sleepRes.sleep;
+      Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;
     }
 
@@ -158,6 +165,26 @@ class MissionPlanner {
 
     const reportData = SituationReportPresenter.prepare(missionContext);
 
+    // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete
+    const wrapInIcons = (obj) => {
+      for (const key in obj) {
+        let val = obj[key];
+        if (val && val !== "-" && val !== "None" && typeof val === 'string') {
+          // Handle items grouped with '+' (e.g. "Shirt + Fleece")
+          const renderedParts = val.split(" + ").map(part => {
+            const rawName = part.replace(/<[^>]*>?/gm, '').trim();
+            const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
+            const isPacked = packedItems.includes(rawName);
+            return SituationReportView.renderPackableItem(part, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn);
+          });
+          obj[key] = renderedParts.join(" + ");
+        }
+      }
+    };
+    wrapInIcons(result.clothing);
+    wrapInIcons(result.sleep);
+    wrapInIcons(result.dog);
+
     result.briefing = reportData.briefing;
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.essentialsList = reportData.essentialsList;
@@ -187,7 +214,8 @@ class MissionPlanner {
           return { 
             weight: parseFloat(entry.weight), 
             icon: "⚖️", 
-            isConsumable: entry.isConsumable || false, 
+            isConsumable: entry.isConsumable || false,
+            category: "Override",
             isWorn: entry.isWorn || false 
           };
         }
@@ -199,11 +227,11 @@ class MissionPlanner {
     for (const category in estimates) {
       for (const keyword in estimates[category]) {
         if (lowerName.includes(keyword)) {
-          return estimates[category][keyword];
+          return { ...estimates[category][keyword], category: category.replace(/^\d+\s*\.\s*/, '') }; // Add category name, remove numbering
         }
       }
     }
-    return { weight: CONFIG.AVG_ITEM_WEIGHT, icon: "" };
+    return { weight: CONFIG.AVG_ITEM_WEIGHT, icon: "", category: "General" };
   }
 
   _determineWeatherBasedExtras(result, weather) {
@@ -333,12 +361,20 @@ class MissionPlanner {
     const currentUvi = weather?.current?.uvi || 0;
     if (currentUvi >= 6) uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
 
-    const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), result.dog.active, result.dog.sleep];
+    const normalize = (s) => s.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '')
+                              .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '')
+                              .replace(/\s+/g, ' ').trim().toLowerCase();
+
+    const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), ...Object.values(result.dog || {})];
     rawItems.forEach(val => {
       if (!val || ["-", "None"].includes(val)) return;
       val.toString().split("+").forEach(item => {
         const clean = item.replace(/<[^>]*>?/gm, '').trim(); // Remove HTML tags
-        if (clean && !uniqueList.some(i => i.name.includes(clean))) {
+        const normItem = normalize(clean);
+        if (clean && !uniqueList.some(i => {
+          const normExisting = normalize(i.name);
+          return normExisting && (normExisting.includes(normItem) || normItem.includes(normExisting));
+        })) {
           const est = this._getEstimatedWeight(clean, GEAR_WEIGHT_ESTIMATES, userOverrides);
           const nameWithIcon = (est.icon && !clean.includes(est.icon)) ? `${clean} ${est.icon}` : clean; 
           uniqueList.push({ name: nameWithIcon, weight: est.weight, isConsumable: est.isConsumable, isWorn: est.isWorn });

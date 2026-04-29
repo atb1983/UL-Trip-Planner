@@ -16,35 +16,24 @@ function renderChecklist(list, syncedNames = []) {
     const isChecked = isWorn || saved[item.name] === true;
     
     let div = document.createElement('div');
-    div.className = `todo-item ${isChecked ? 'checked' : ''} ${item.isConsumable ? 'consumable' : ''} ${isWorn ? 'worn' : ''}`;
+    div.className = `todo-item ${isChecked ? 'checked' : ''} ${item.isConsumable ? 'consumable' : ''} ${isWorn ? 'worn' : ''} has-tooltip`; // Ensure 'checked' class is applied
+    div.setAttribute('onclick', "toggleCustomTooltip(event, this)");
+    
+    const cleanName = item.name.replace(/'/g, "\\'");
     div.innerHTML = `
-      <input type="checkbox" ${isChecked ? 'checked' : ''} ${isWorn ? 'disabled' : ''}>
-      <span style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>
-      <span class="weight-clickable" onclick="quickUpdateWeight(event, '${item.name}', ${item.weight}, ${item.isConsumable}, ${isWorn})">
-        ${item.weight.toFixed(2)}kg
-      </span>`;
+      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>
+      <span class="pack-icon ${isChecked ? 'active' : ''}" 
+            onclick="togglePackItem(this, '${cleanName}')" 
+            data-weight="${item.weight}" 
+            title="Pack this item">🎒</span>
+      <div class="custom-tooltip" style="width: 100px; text-align: center;">
+        Est: ${item.weight.toFixed(2)}kg
+        <div style="font-size: 9px; opacity: 0.6; margin-top: 4px;" onclick="quickUpdateWeight(event, '${cleanName}', ${item.weight}, ${item.isConsumable}, ${isWorn})">✎ EDIT WEIGHT</div>
+      </div>`;
     
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', !!item.isConsumable);
     div.setAttribute('data-worn', isWorn);
-    
-    div.onclick = function() {
-      if (isWorn) return;
-      let cb = this.querySelector('input');
-      cb.checked = !cb.checked;
-      this.classList.toggle('checked', cb.checked);
-      saved[item.name] = cb.checked;
-      localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
-      
-      // Visual feedback for auto-save
-      const msg = document.getElementById('checklist-autosave-msg');
-      if (msg) {
-        msg.style.opacity = '1';
-        setTimeout(() => msg.style.opacity = '0', 1200);
-      }
-
-      updateProgressBar();
-    };
     cont.appendChild(div);
   });
 
@@ -70,6 +59,20 @@ function updateProgressBar() {
       if (el.classList.contains('checked')) packedWeight += w;
     } else {
       worn += w;
+    }
+  });
+
+  // Update Tooltips for Pack Icons in the Briefing
+  document.querySelectorAll('.pack-icon').forEach(icon => {
+    const itemWeight = parseFloat(icon.getAttribute('data-weight') || 0);
+    const isActive = icon.classList.contains('active');
+    
+    if (isActive) {
+      const projected = packedWeight - itemWeight;
+      icon.title = `Unpack this item: Total weight will be ${Math.max(0, projected).toFixed(2)}kg`;
+    } else {
+      const projected = packedWeight + itemWeight;
+      icon.title = `Pack this item: Total weight will be ${projected.toFixed(2)}kg`;
     }
   });
 
