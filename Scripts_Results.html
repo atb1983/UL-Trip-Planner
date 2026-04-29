@@ -381,44 +381,68 @@ function packAllRecommendedItems() {
   }
 
   localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
-  _updateGearSections(lastApiResult);
   
-  google.script.run.withSuccessHandler(names => {
-    renderChecklist(lastApiResult.totalList, names);
-  }).getSyncedGearNames();
+  // Force a full re-calculation and re-render to update all UI elements and server state
+  process(true); 
 
   // Button feedback
   const btn = document.getElementById('btn-pack-all');
   const originalText = btn.innerHTML;
   btn.innerHTML = "✅ ALL ITEMS PACKED!";
-  btn.style.background = "rgba(46, 204, 113, 0.3)";
+  btn.classList.add('packed-success-animation'); // Add class for animation
   setTimeout(() => {
     btn.innerHTML = originalText;
-    btn.style.background = "rgba(46, 204, 113, 0.1)";
+    btn.classList.remove('packed-success-animation');
+  }, 2000);
+}
+
+/**
+ * Packs all items within a specific category (clothing, dog, sleep).
+ */
+function packAllCategoryItems(categoryKey, btnEl) {
+  if (!lastApiResult || !lastApiResult[categoryKey]) return;
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+
+  const markAsPacked = (str) => {
+    if (!str || str === "-") return;
+    str.split(" + ").map(part => part.replace(/<[^>]*>?/gm, '').trim()).filter(Boolean).forEach(cleanName => {
+      const itemInTotalList = lastApiResult.totalList.find(item => {
+        const normalizedItemName = item.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+        return normalizedItemName === cleanName;
+      });
+      if (itemInTotalList) {
+        saved[itemInTotalList.name] = true;
+      } else {
+        saved[cleanName] = true;
+      }
+    });
+  };
+
+  const categoryItems = lastApiResult[categoryKey];
+  if (categoryKey === 'clothing' || categoryKey === 'sleep') {
+    Object.values(categoryItems).forEach(markAsPacked);
+  } else if (categoryKey === 'dog') {
+    [categoryItems.active, categoryItems.sleep, categoryItems.extra].forEach(markAsPacked);
+  }
+
+  localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+  process(true); // Force a full re-calculation and re-render
+
+  // Button feedback
+  const originalTitle = btnEl.title;
+  btnEl.title = "✅ ALL PACKED!";
+  btnEl.classList.add('packed-success-animation'); // Use the same animation class
+  setTimeout(() => {
+    btnEl.title = originalTitle;
+    btnEl.classList.remove('packed-success-animation');
   }, 2000);
 }
 
 function createGearRow(label, value) {
-  if (!value || value === "-") return `<div class="gear-row"><span class="label">${label}:</span><b>-</b></div>`;
-
-  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const parts = value.split(" + ");
-  
-  const processedValue = parts.map(part => {
-    const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
-    // Find if the checklist version of this name is checked or worn
-    const isPacked = lastApiResult.totalList.some(i => {
-      const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-      return iClean === cleanName && (i.isWorn || saved[i.name] === true);
-    });
-
-    const icon = isPacked ? '✅' : '📦';
-    const action = `onclick="toggleBriefingItem(event, '${cleanName.replace(/'/g, "\\'")}')"`;
-    
-    return `<span class="gear-item-inline">${part}<span class="pack-status-icon" ${action} title="${isPacked ? 'Unpack' : 'Pack'}">${icon}</span></span>`;
-  }).join(" + ");
-
-  return `<div class="gear-row"><span class="label">${label}:</span><b>${processedValue}</b></div>`;
+  // Simplified: Since the server now provides the full HTML with icons and tooltips, 
+  // we just return the value directly.
+  const finalVal = (value === undefined || value === null || value === "") ? "-" : value;
+  return `<div class="gear-row"><span class="label">${label}:</span><b>${finalVal}</b></div>`;
 }
 
 function highlightLocationField() {

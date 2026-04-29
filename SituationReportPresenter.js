@@ -112,43 +112,25 @@ const SituationReportPresenter = {
       }
     }
 
-    // From Dog Gear
-    if (result.dog.active && result.dog.active !== "-") {
-      result.dog.active.split('+').forEach(part => {
-        const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
-        if (cleanName) renderedItemNames.add(cleanName);
-      });
-    }
-    if (result.dog.sleep && result.dog.sleep !== "-") {
-      result.dog.sleep.split('+').forEach(part => {
-        const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
-        if (cleanName) renderedItemNames.add(cleanName);
-      });
-    }
+    // Helper to normalize strings for comparison (remove icons and common gear modifiers)
+    const normalize = (s) => s.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '')
+                              .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '')
+                              .replace(/\s+/g, ' ').trim().toLowerCase();
 
-    // From Sleep System
-    for (const key in result.sleep) {
-      const itemValue = result.sleep[key];
-      if (itemValue && itemValue !== "-") {
-        itemValue.split('+').forEach(part => {
-          const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
-          if (cleanName) renderedItemNames.add(cleanName);
-        });
-      }
-    }
-
-    // Filter totalList to get essentials: items not explicitly rendered elsewhere
+    // Strict Filter for Checklist: Only include Nutrition, Base Gear, and core Safety items.
+    // This removes clothing/sleep gear from the checklist as they are already in dedicated tables.
     const essentials = totalList.filter(item => {
-      const n = item.name.toLowerCase();
-      for (const renderedName of renderedItemNames) {
-        // Check if the item's name contains any of the names already rendered in other sections.
-        // This handles cases where an item in totalList might be "First Aid Kit (+ Repellent)"
-        // and the renderedName is "first aid kit".
-        if (n.includes(renderedName)) {
-          return false; // Exclude if already rendered elsewhere
-        }
-      }
-      return true; // Keep if not found in other rendered sections
+      const n = normalize(item.name);
+      if (!n) return false;
+
+      const isNutrition = ["water", "food", "electrolytes"].some(k => n.includes(k));
+      const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
+        const bn = normalize(bg.name);
+        return n.includes(bn) || bn.includes(n);
+      });
+      const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
+
+      return isNutrition || isBaseGear || isSafetyExtra;
     });
 
     const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";
