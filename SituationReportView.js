@@ -336,7 +336,7 @@ const SituationReportView = {
     else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
     else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
+      const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
 
     const hazardColor = "#ff7675"; // Warning Red
     const advisoryColor = "#f1c40f"; // Advisory Yellow
@@ -368,7 +368,7 @@ const SituationReportView = {
     const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
-    const isCondensationRisk = humidity >= 85 && temp < 10;
+    const isCondensationRisk = humidity >= 85 && temp < 10; // Use 'temp' from arguments
     const isBugsSeason = month >= 3 && month <= 8 && temp > 10;
     const isTickSeason = month >= 2 && month <= 9 && temp > 4;
     const isHeatStress = temp >= 30;
@@ -390,6 +390,8 @@ const SituationReportView = {
     if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ff7675);">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Direct sun on a tent can increase interior temps by 10ºC+. Deep shade is critical for thermal recovery.</div></div>`;
     if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Tie small strings to your guylines to divert water runoff to the ground before it reaches the bivy or inner tent.</div></div>`;
 
+    if (recentRain && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.</div></div>`;
+
     const isStorm = windSpeed >= 40;
     const stormStyles = `
       <style>
@@ -401,9 +403,9 @@ const SituationReportView = {
         }
         details.tactical-dive summary::-webkit-details-marker { display: none; }
         details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
-        .env-tactics-bg {
-          background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.85)), url('https://images.unsplash.com/photo-1533227268428-f9ed0900fb3b?auto=format&fit=crop&w=800&q=80'); /* More dynamic mountain/wind image */
-          background-size: cover; background-position: center; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.1);
+        .env-tactics-bg { /* This is the expanded content background */
+          background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg');
+          background-size: cover; background-position: center; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
       </style>
     `;
@@ -452,6 +454,16 @@ const SituationReportView = {
           content = "🕷️";
           style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #f39c12);";
           tooltip = "<b>Tick Alert</b><br>Active season. Check gear and body.";
+          interactive = true;
+        } else if (gridIdx === 17) {
+          content = "🌲";
+          style = "font-size: 22px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 10px #2ecc71);";
+          let siteTips = [];
+          if (windSpeed >= 30) siteTips.push("<b>Wind-Break:</b> Seek topographic lee side or dense tree cover.");
+          if (rain >= 40) siteTips.push("<b>High Ground:</b> Avoid drainage basins and potential flash-flood zones.");
+          if (humidity >= 85) siteTips.push("<b>Ridge Pitch:</b> Stay on elevated ground to avoid cold air drainage sinks.");
+          if (siteTips.length === 0) siteTips.push("<b>LNT:</b> Pitch on durable, flat surfaces. Minimize impact.");
+          tooltip = `<b>Site Selection</b><br>${siteTips.join('<br>')}`;
           interactive = true;
         }
       } else {
@@ -509,10 +521,11 @@ const SituationReportView = {
       else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
       const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
-        `<span style="color: #3498db; vertical-align: middle;">🏕️ PITCH ASSISTENT</span>` + // Renamed title
+        `<span style="color: #3498db; vertical-align: middle;">🏕️ PITCH ASSISTANT</span>` +
+        `<div style="font-size: 11px; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
         `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
         `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
-        `<div style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.7) 100%), url('https://images.pexels.com/photos/18949214/pexels-photo-18949214/free-photo-of-green-grassland-and-hill-at-sunset.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1'); background-size: cover; background-position: center; backdrop-filter: blur(2px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
+        `<div style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.8) 100%), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); background-size: cover; background-position: center; backdrop-filter: blur(1px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;

@@ -104,6 +104,9 @@ const AdviceModules = {
       if (ctx.targetTemp < 5) {
         ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION");
       }
+      if (ctx.recentRain) {
+        ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION");
+      }
     }
   },
   TickAdvice: {
