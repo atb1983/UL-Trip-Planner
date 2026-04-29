@@ -68,6 +68,17 @@ function updateProgressBar() {
 
   const percent = items.length ? (document.querySelectorAll('.todo-item.checked').length / items.length) * 100 : 0;
   document.getElementById('progress-bar').style.width = percent + '%';
+
+  // Visual indicator for "All Packed" in the mission progress bar
+  const checklistStep = document.getElementById('mstep-checklist');
+  if (checklistStep) {
+    if (percent === 100 && items.length > 0) {
+      checklistStep.classList.add('step-all-packed');
+    } else {
+      checklistStep.classList.remove('step-all-packed');
+    }
+  }
+
   document.getElementById('out-weight').innerText = `${packedWeight.toFixed(2)}kg / ${totalPack.toFixed(2)}kg`;
   
   const breakdown = document.getElementById('weight-breakdown');
