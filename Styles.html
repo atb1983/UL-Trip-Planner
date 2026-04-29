@@ -1545,6 +1545,28 @@ body {
 </style>
 
 <style>
+  /* Filter button colors for Essentials */
+  .filter-btn[data-filter="all"] { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: #888; }
+  .filter-btn[data-filter="all"].active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  .filter-btn[data-filter="nutrition"] { background: rgba(46, 204, 113, 0.05); border-color: rgba(46, 204, 113, 0.1); color: #2ecc71; }
+  .filter-btn[data-filter="nutrition"].active { background: #2ecc71; border-color: #2ecc71; color: white; }
+
+  .filter-btn[data-filter="safety"] { background: rgba(230, 126, 34, 0.05); border-color: rgba(230, 126, 34, 0.1); color: #e67e22; }
+  .filter-btn[data-filter="safety"].active { background: #e67e22; border-color: #e67e22; color: white; }
+
+  .filter-btn[data-filter="base"] { background: rgba(155, 89, 182, 0.05); border-color: rgba(155, 89, 182, 0.1); color: #9b59b6; }
+  .filter-btn[data-filter="base"].active { background: #9b59b6; border-color: #9b59b6; color: white; }
+
+  /* Essentials item styling to match gear-item-packable */
+  .essentials-item {
+    display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px;
+    animation: row-entrance 0.4s ease-out backwards;
+  }
+  .essentials-item:last-child { border-bottom: none; }
+</style>
+
+<style>
   .filter-btn {
     padding: 4px 10px;
     font-size: 11px;

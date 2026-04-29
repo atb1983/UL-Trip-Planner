@@ -35,21 +35,23 @@ function renderChecklist(list, syncedNames = []) {
     const isWorn = !!item.isWorn;
     const isChecked = isWorn || saved[item.name] === true;
     
-    let div = document.createElement('div');
-    div.className = `todo-item ${isChecked ? 'checked' : ''} ${item.isConsumable ? 'consumable' : ''} ${isWorn ? 'worn' : ''} has-tooltip`; // Ensure 'checked' class is applied
-    div.setAttribute('onclick', "toggleCustomTooltip(event, this)");
+    const activeClass = isChecked ? 'active' : '';
+    const packedClass = isChecked ? 'packed' : '';
+    const cleanNameForJs = item.name.replace(/<[^>]*>?/gm, '').replace(/'/g, "\\'").trim();
+    const displayIcon = (item.icon && !item.name.includes(item.icon)) ? `${item.icon} ` : "";
+
+    let tooltipContent = `<b>Est: ${item.weight.toFixed(2)}kg</b>`;
+    if (item.categoryType) tooltipContent += `<br>Category: ${item.categoryType}`;
+    if (item.isConsumable) tooltipContent += `<br>⚡ Consumable`;
+    if (item.isWorn) tooltipContent += `<br>👕 Worn Item`;
+    const weightTooltip = item.weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
     
-    const cleanName = item.name.replace(/'/g, "\\'");
-    div.innerHTML = `
-      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>
-      <span class="pack-icon ${isChecked ? 'active' : ''}" 
-            onclick="togglePackItem(this, '${cleanName}')" 
-            data-weight="${item.weight}" 
-            title="Pack this item">🎒</span>
-      <div class="custom-tooltip" style="width: 100px; text-align: center;">
-        Est: ${item.weight.toFixed(2)}kg
-        <div style="font-size: 9px; opacity: 0.6; margin-top: 4px;" onclick="quickUpdateWeight(event, '${cleanName}', ${item.weight}, ${item.isConsumable}, ${isWorn})">✎ EDIT WEIGHT</div>
-      </div>`;
+    const div = document.createElement('div');
+    div.className = `gear-item-packable essentials-item ${packedClass} has-tooltip`;
+    div.setAttribute('onclick', "toggleCustomTooltip(event, this)"); // For the custom tooltip
+    div.innerHTML = `<span class="strike-label">${displayIcon}${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>` +
+                    `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${item.weight}" title="Pack this item">🎒</span>` +
+                    `${weightTooltip}`;
     
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', !!item.isConsumable);
@@ -60,7 +62,7 @@ function renderChecklist(list, syncedNames = []) {
 
   // Update header count
   const countEl = document.getElementById('essentials-count');
-  if (countEl) countEl.innerText = `(${list.length} items)`;
+  if (countEl) countEl.innerText = `(${list.filter(item => item.categoryType !== 'other').length} items)`; // Count only categorized items
 
   filterEssentials(); // Maintain filter across renders
 
@@ -128,6 +130,14 @@ function updateProgressBar() {
     const fCons = document.getElementById('dist-fill-cons');
     const fWorn = document.getElementById('dist-fill-worn');
     if (fBase) { fBase.style.width = (base / totalAll * 100) + '%'; fBase.title = `Base Weight: ${base.toFixed(2)}kg`; }
+    
+    // Update breakdown for essentials card
+    const breakdownEssentials = document.getElementById('weight-breakdown-essentials');
+    if (breakdownEssentials) {
+      breakdownEssentials.innerHTML = `<div><span>Base:</span><b>${base.toFixed(2)}kg</b></div>
+                                       <div><span>Consumables:</span><b>${cons.toFixed(2)}kg</b></div>
+                                       <div><span>Worn:</span><b>${worn.toFixed(2)}kg</b></div>`;
+    }
     if (fCons) { fCons.style.width = (cons / totalAll * 100) + '%'; fCons.title = `Consumables: ${cons.toFixed(2)}kg`; }
     if (fWorn) { fWorn.style.width = (worn / totalAll * 100) + '%'; fWorn.title = `Worn Weight: ${worn.toFixed(2)}kg`; }
   }
