@@ -1,0 +1,292 @@
+/**
+ * RESULTS: Orchestration and rendering of the dashboard.
+ */
+
+function draw(r) {
+  lastApiResult = r;
+  document.getElementById('loader').classList.add('hidden');
+  if (r && r.error) return showErrorOverlay(r);
+
+  document.getElementById('result-view').classList.remove('hidden');
+  document.getElementById('nav-log').classList.add('disabled'); // Lock log for new trip
+  
+  // Reset Checklist nav state for a fresh mission
+  const checklistNav = document.getElementById('nav-checklist');
+  if (checklistNav) {
+    checklistNav.classList.remove('step-done');
+    const icon = checklistNav.querySelector('span');
+    if (icon) icon.innerText = '📦';
+  }
+
+  _updateMissionProgress('briefing');
+
+  _updateBasicUI(r);
+  _updateWeather(r);
+  _updateGearSections(r);
+  _updateNutrition(r);
+  
+  // Check if Trip Log module is loaded before calling
+  if (typeof renderTripNotesPanel === 'function') renderTripNotesPanel(r);
+}
+
+function _updateBasicUI(r) {
+  const hasW = !!r.weather, w = r.weather;
+  google.script.run.withSuccessHandler(names => {
+    renderChecklist(r.totalList, names);
+  }).getSyncedGearNames();
+
+  document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.cityInput || "Manual Location"));
+  document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+  document.getElementById('dog-card-section').classList.toggle('hidden', !r.dogComing);
+  document.getElementById('mock-badge').classList.toggle('hidden', r.weatherMode !== 'mock');
+  document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
+  document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+}
+
+function _updateWeather(r) {
+  if (!r.weather) return;
+  const w = r.weather, startIdx = parseInt(r.startDate) || 0;
+  const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
+  const snapshot = (startIdx === 0) ? w.current : w.days[startIdx].start;
+
+  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshot.condition, (startIdx === 0 && isNightNow));
+  applyWeatherStyles('weather-snapshot-temp', 'temp', snapshot.temp);
+  
+  renderWeatherCard('card-today-split', startIdx, w.days[startIdx], (startIdx === 0 ? w.current : null), isNightNow);
+  
+  const coldCard = document.getElementById('card-cold');
+  const showDay2 = r.duration === 'overnight' && w.days[startIdx + 1];
+  coldCard.classList.toggle('hidden', !showDay2);
+  if (showDay2) renderWeatherCard('card-cold', startIdx + 1, w.days[startIdx + 1], null, false);
+}
+
+function _updateGearSections(r) {
+  const c = r.clothing;
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  
+  document.getElementById('out-cloth').innerHTML = 
+    createGearRow("👕 Active", c.active) + 
+    createGearRow("🧥 Static", c.static) +
+    createGearRow("🌧️ Shell", c.shell) + 
+    createGearRow("👖 Bottom", c.bottom) +
+    createGearRow("🧦 Socks", c.socks) +
+    createGearRow("👟 Shoes", c.shoes) + 
+    createGearRow("🧤 Gloves", c.gloves) +
+    createGearRow("👓 Accessories", c.accessories) + 
+    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
+  
+  const sleepCard = document.getElementById('out-sleep-card');
+  if (sleepCard) {
+    sleepCard.classList.toggle('hidden', !isOvernight);
+    if (isOvernight && r.sleep) {
+      const s = r.sleep;
+      const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
+      document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+      document.getElementById('out-sleep').innerHTML = 
+        createGearRow("⛺ Shelter", s.tent) + 
+        createGearRow("📏 Pad", s.pad) + 
+        createGearRow("🛌 Bag", s.bag) + 
+        createGearRow("👕 Base", s.base) + 
+        createGearRow("🧣 Accessories", s.acc);
+    }
+  }
+  
+  const dogBox = document.getElementById('out-dog');
+  if (dogBox && r.dog) {
+    dogBox.innerHTML = 
+      createGearRow("🐕 Active", r.dog.active) + 
+      createGearRow("💤 Static", r.dog.sleep) + 
+      (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
+  }
+}
+
+function _updateNutrition(r) {
+  const cont = document.getElementById('out-nutrition');
+  if (!cont || !r.nutritionMeta) return;
+  const m = r.nutritionMeta;
+
+  let html = createGearRow("💧 Water (Human)", `${m.hWaterRate.toFixed(2)}L / hr`);
+  html += createGearRow("🍎 Food (Human)", `${m.hCalsRate} kcal / hr`);
+  
+  if (r.dogComing) {
+    html += createGearRow("🐾 Water (Dog)", `${m.dWaterRate.toFixed(2)}L / hr`);
+    html += createGearRow("🦴 Food (Dog)", `${m.dCalsRate} kcal / hr`);
+  }
+
+  html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
+  
+  let summary = `Total for <b>${m.totalHrs}h mission</b>: <b>${m.totalWater.toFixed(1)}L</b> water`;
+  if (r.dogComing && m.totalDogWater > 0) summary += ` (+<b>${m.totalDogWater.toFixed(1)}L</b> dog)`;
+  
+  summary += ` and <b>${m.totalCals.toLocaleString()} kcal</b>`;
+  if (r.dogComing && m.totalDogCals > 0) summary += ` (+<b>${m.totalDogCals.toLocaleString()} kcal</b> dog)`;
+
+  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4;">${summary} total.</div>`;
+  cont.innerHTML = html;
+}
+
+function renderWeatherCard(containerId, dayIdx, dayData, current, isNight) {
+  const updateSlot = (prefix, slot, time) => {
+    const tempEl = document.getElementById(`${prefix}-temp`);
+    if (tempEl) applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
+    
+    const iconEl = document.getElementById(`${prefix}-icon`);
+    if (iconEl) iconEl.innerText = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
+    
+    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel);
+    applyWeatherStyles(`${prefix}-wind`, 'wind', slot.wind);
+    applyWeatherStyles(`${prefix}-rain`, 'rain', slot.rain);
+    applyWeatherStyles(`${prefix}-hum`, 'hum', slot.humidity);
+  };
+
+  if (containerId === 'card-today-split') {
+    if (current) updateSlot('w-now', current, null);
+    updateSlot('t2', dayData.cold, dayData.coldTime);
+    updateSlot('t1', dayData.peak, dayData.peakTime);
+  } else {
+    updateSlot('t3', dayData.cold, dayData.coldTime);
+    updateSlot('t4', dayData.peak, dayData.peakTime);
+  }
+}
+
+function applyWeatherStyles(id, type, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const val = parseInt(value.toString().replace('°C', ''));
+  if (isNaN(val)) { el.innerText = "--"; return; }
+
+  // APP_CONFIG is injected into Dialog.html from Config.gs
+  const T = APP_CONFIG; 
+  let color = "#fff"; 
+
+  if (type === 'temp' || type === 'feel') {
+    if (val <= T.THERMAL_CRITICAL_LOW) color = "#3498db";
+    else if (val >= T.THERMAL_CRITICAL_HIGH) color = "#ff7675";
+    else if (val < T.THERMAL_ADVISORY_LOW) color = "#3498db";
+  } else if (type === 'wind' && val >= T.WIND_ADVISORY) {
+    color = val >= T.WIND_CRITICAL ? "#ff7675" : "#f1c40f";
+  } else if (type === 'rain' && val >= T.RAIN_ADVISORY) {
+    color = val >= T.RAIN_CRITICAL ? "#ff7675" : "#f1c40f";
+  }
+
+  el.style.color = color;
+  if (type === 'feel') {
+    el.innerText = `Feels ${val}°C`;
+  } else {
+    el.innerText = `${val}${type === 'temp' ? '°C' : (type === 'wind' ? 'km/h' : '%')}`;
+  }
+}
+
+/**
+ * Global listener to auto-save Trip Log notes as the user types.
+ */
+document.addEventListener('input', function(e) {
+  if (e.target.classList.contains('log-textarea')) {
+    const notes = e.target.value;
+    localStorage.setItem('trip_log_notes_draft', notes);
+
+    // Show visual feedback
+    const msg = document.getElementById('log-autosave-msg');
+    if (msg) {
+      msg.style.opacity = '1';
+      // Hide after a short delay
+      if (window._logMsgTimeout) clearTimeout(window._logMsgTimeout);
+      window._logMsgTimeout = setTimeout(() => msg.style.opacity = '0', 1200);
+    }
+  }
+});
+
+function switchMainTab(tabId) {
+  const navItem = document.getElementById('mstep-' + tabId);
+  if (navItem && navItem.classList.contains('disabled')) {
+    alert("Complete your checklist first to unlock the Trip Log!");
+    return;
+  }
+
+  document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.mission-step').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
+  if (navItem) navItem.classList.add('active');
+
+  _updateMissionProgress(tabId);
+
+  // Restore log notes draft if moving to log tab
+  if (tabId === 'log') {
+    const draft = localStorage.getItem('trip_log_notes_draft');
+    const textarea = document.querySelector('.log-textarea');
+    if (draft && textarea && !textarea.value) textarea.value = draft;
+  }
+  
+  if (tabId === 'settings') renderEmbeddedSettings();
+  window.scrollTo(0, 0);
+}
+
+/**
+ * Updates the visual state of the mission progress stepper.
+ */
+function _updateMissionProgress(tabId) {
+  const stepper = document.getElementById('mission-progress-bar');
+  if (!stepper) return;
+
+  const steps = ['briefing', 'checklist', 'settings', 'log'];
+  const currentIdx = steps.indexOf(tabId);
+  
+  if (currentIdx === -1) return;
+
+  steps.forEach((step, i) => {
+    const stepEl = document.getElementById('mstep-' + step);
+    if (!stepEl) return;
+    
+    stepEl.classList.toggle('active', i === currentIdx);
+    stepEl.classList.toggle('completed', i < currentIdx);
+    
+    const circle = stepEl.querySelector('.step-circle');
+    if (i < currentIdx) circle.innerHTML = '✓';
+    else circle.innerHTML = i + 1;
+  });
+
+  // Update connecting lines
+  const l1 = document.getElementById('mline-1');
+  const l2 = document.getElementById('mline-2');
+  const l3 = document.getElementById('mline-3');
+  if (l1) l1.classList.toggle('active', currentIdx >= 1);
+  if (l2) l2.classList.toggle('active', currentIdx >= 2);
+  if (l3) l3.classList.toggle('active', currentIdx >= 3);
+}
+
+function backToWizard() {
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  changeStep(1);
+}
+
+function toggleGlobalMenu() {
+  document.getElementById('global-menu-overlay').classList.toggle('hidden');
+}
+
+function handleMenuAction(action) {
+  toggleGlobalMenu();
+  if (action === 'reset') {
+    if (confirm("Reset everything?")) google.script.run.withSuccessHandler(() => location.reload()).clearMissionState();
+  } else if (action === 'packwizard') {
+    google.script.run.withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
+  }
+}
+
+function getWeatherEmoji(condition, isNight) {
+  const c = (condition || "").toLowerCase();
+  if (c.includes("rain")) return "🌧️";
+  if (c.includes("snow")) return "❄️";
+  if (c.includes("clear")) return isNight ? "🌙" : "☀️";
+  if (c.includes("cloud")) return "☁️";
+  return "🌡️";
+}
+
+function createGearRow(label, value) {
+  return `<div class="gear-row"><span class="label">${label}:</span><b>${value}</b></div>`;
+}
+
+function highlightLocationField() {
+  const badge = document.getElementById('loc-in').closest('.input-badge');
+  if (badge) { badge.classList.add('badge-highlight'); setTimeout(() => badge.classList.remove('badge-highlight'), 2000); }
+}

@@ -12,23 +12,30 @@
 
 <input type="hidden" id="city-id-store">
 
-<!-- Mobile Bottom Navigation -->
-<div class="bottom-nav">
-  <div class="nav-item active" id="nav-briefing" onclick="switchMainTab('briefing')">
-    <span>📡</span><small>Briefing</small>
-  </div>
-  <div class="nav-item" id="nav-checklist" onclick="switchMainTab('checklist')">
-    <span>📦</span><small>Checklist</small>
-  </div>
-  <div class="nav-item" id="nav-settings" onclick="switchMainTab('settings')">
-    <span>⚙️</span><small>Setup</small>
-  </div>
-  <div class="nav-item" id="nav-log" onclick="switchMainTab('log')">
-    <span>📝</span><small>Log</small>
-  </div>
-</div>
-
 <div id="main-content-wrapper">
+  <!-- Mission Progress Stepper -->
+  <div class="mission-stepper" id="mission-progress-bar">
+    <div class="mission-step active" id="mstep-briefing" onclick="switchMainTab('briefing')">
+      <div class="step-circle">1</div>
+      <span class="step-label">Briefing</span>
+    </div>
+    <div class="mission-step-line" id="mline-1"></div>
+    <div class="mission-step" id="mstep-checklist" onclick="switchMainTab('checklist')">
+      <div class="step-circle">2</div>
+      <span class="step-label">Checklist</span>
+    </div>
+    <div class="mission-step-line" id="mline-2"></div>
+    <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
+      <div class="step-circle">3</div>
+      <span class="step-label">Setup</span>
+    </div>
+    <div class="mission-step-line" id="mline-3"></div>
+    <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
+      <div class="step-circle">4</div>
+      <span class="step-label">Log</span>
+    </div>
+  </div>
+
   <!-- Tab 1: Briefing & Forecast -->
   <div id="view-briefing-tab" class="result-tab-content">
     <div id="out-status"></div>
@@ -117,7 +124,10 @@
   <!-- Tab 2: Gear Checklist -->
   <div id="view-checklist-tab" class="result-tab-content hidden">
      <details open id="checklist-details-card">
-      <summary>📦 GEAR CHECKLIST</summary>
+      <summary>
+        <span>📦 GEAR CHECKLIST</span>
+        <small id="checklist-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; margin-left: 10px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Progress Saved</small>
+      </summary>
       <div class="details-content">
         <div class="checklist-header-summary">
           <div class="summary-top-row">
@@ -152,10 +162,18 @@
       <h3>⚖️ GEAR SETUP</h3>
       <div id="embedded-settings-anchor"></div>
     </div>
+    <div class="nav-buttons" style="margin-top: 20px;">
+      <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
+      <button class="btn-primary" onclick="switchMainTab('log')">NEXT STEP: TRIP LOG →</button>
+    </div>
   </div>
 
   <!-- Tab 3: Trip Log -->
   <div id="view-log-tab" class="result-tab-content hidden">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
+      <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📝 TRIP JOURNAL</h3>
+      <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Draft Saved</small>
+    </div>
     <div id="trip-notes-panel"></div>
     <div class="nav-buttons" style="margin-top: 20px;">
       <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
