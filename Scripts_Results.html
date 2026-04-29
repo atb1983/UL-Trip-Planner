@@ -10,7 +10,7 @@ function draw(r) {
   if (r && r.error) return showErrorOverlay(r);
 
   document.getElementById('result-view').classList.remove('hidden');
-
+  document.getElementById('weather-card-id').setAttribute('open', 'true'); // Expand forecast by default
   // Lock log step for a new trip calculation
   const logStep = document.getElementById('mstep-log');
   if (logStep) logStep.classList.add('disabled');
@@ -20,7 +20,7 @@ function draw(r) {
   _updateGearSections(r);
   _updateNutrition(r);
   
-  // Ensure progress bar reflects the current step and packed state after DOM updates
+  // Ensure progress bar reflects the current step and packed state after DOM updates.
   setTimeout(() => {
     _updateMissionProgress(currentActiveTab);
     if (typeof updateProgressBar === 'function') updateProgressBar();
@@ -275,10 +275,10 @@ function _updateMissionProgress(tabId) {
     const stepEl = document.getElementById('mstep-' + step);
     if (!stepEl) return;
     
-    stepEl.classList.toggle('active', i === currentIdx);
-    stepEl.classList.toggle('completed', i < currentIdx);
-    
     const circle = stepEl.querySelector('.step-circle');
+    stepEl.classList.toggle('active', i === currentIdx); // Only current step is active
+    stepEl.classList.toggle('completed', i < currentIdx); // Steps before current are completed
+
     if (i < currentIdx) circle.innerHTML = '✓';
     else circle.innerHTML = i + 1;
   });
@@ -410,7 +410,7 @@ function packAllCategoryItems(categoryKey, btnEl) {
         const normalizedItemName = item.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
         return normalizedItemName === cleanName;
       });
-      if (itemInTotalList) {
+      if (itemInTotalList && !itemInTotalList.isWorn) { // Don't pack worn items
         saved[itemInTotalList.name] = true;
       } else {
         saved[cleanName] = true;

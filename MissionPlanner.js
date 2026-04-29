@@ -171,7 +171,7 @@ class MissionPlanner {
         let val = obj[key];
         if (val && val !== "-" && val !== "None" && typeof val === 'string') {
           // Handle items grouped with '+' (e.g. "Shirt + Fleece")
-          const renderedParts = val.split(" + ").map(part => {
+          const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => { // Filter empty parts
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
             const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
             const isPacked = packedItems.includes(rawName);
@@ -467,7 +467,7 @@ function calculateMissionScore(params) {
   score = Math.max(0, Math.min(100, score));
   
   // Color Synchronization (SOLID: High-level policy depends on severity classifications)
-  let color = "#2ecc71"; // Green
+  let color = "#2ecc71"; // Green (default for good score)
   if (maxSeverity === 2 || score <= 50) color = "#e74c3c"; // Red
   else if (maxSeverity === 1 || score <= 80) color = "#f1c40f"; // Yellow
 

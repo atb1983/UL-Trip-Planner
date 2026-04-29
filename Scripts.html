@@ -1288,7 +1288,7 @@ function updateProgressBar() {
   });
 
   if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
-  if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons(); // Update category pack all icons
+  updateCategoryPackAllIcons(); // Update category pack all icons
 
   const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
   document.getElementById('progress-bar').style.width = percent + '%';

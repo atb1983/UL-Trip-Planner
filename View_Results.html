@@ -110,7 +110,7 @@
     </details>
 
     <div id="out-briefing"></div>
-    <div class="card" id="out-env-tactics"></div>
+    <div class="card" id="out-env-tactics" style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1533227268428-f9ed0900fb3b?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid #3498db;"></div>
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
     <button class="btn-primary" onclick="switchMainTab('gear')" style="margin-top: 20px;">NEXT STEP: REVIEW GEAR →</button>
@@ -118,24 +118,46 @@
 
   <!-- Tab 2: Gear & Packing -->
   <div id="view-gear-tab" class="result-tab-content hidden">
+    <!-- Sticky Weight Summary Card -->
+    <div class="card" id="sticky-weight-summary" style="position: sticky; top: 10px; z-index: 10; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.9)); border-left: 4px solid var(--accent); padding: 10px 15px; margin-bottom: 15px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <span style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px;">Estimated Pack Weight</span>
+        <span id="out-weight" style="font-size: 20px; font-weight: 900; color: var(--accent);">--</span>
+      </div>
+      <div id="weight-dist-container" class="progress-container" style="height: 6px; margin-top: 8px; background: rgba(255,255,255,0.05);">
+        <div id="dist-fill-base" style="height:100%; background: #3498db; width: 0%; transition: width 0.5s;"></div>
+        <div id="dist-fill-cons" style="height:100%; background: #2ecc71; width: 0%; transition: width 0.5s;"></div>
+        <div id="dist-fill-worn" style="height:100%; background: #9b59b6; width: 0%; transition: width 0.5s;"></div>
+      </div>
+      <div id="progress-container" class="progress-container" style="height: 2px; margin-top: 4px; opacity: 0.4;">
+        <div id="progress-bar" style="height:100%; background: #fff; width: 0%; transition: width 0.3s;"></div>
+      </div>
+      <div id="weight-breakdown" style="margin-top: 10px; display: flex; justify-content: space-around; font-size: 11px; opacity: 0.7;">
+        <div><span>Base:</span><b>0.00kg</b></div>
+        <div><span>Consumables:</span><b>0.00kg</b></div>
+        <div><span>Worn:</span><b>0.00kg</b></div>
+      </div>
+      <div id="ul-goal-info" class="ul-goal-tag" style="margin-top: 10px; text-align: center; display: none;"></div>
+    </div>
+
     <div class="card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
-        <span class="pack-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
+        <span id="pack-all-clothing-icon" class="pack-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
       </h3>
       <div id="out-cloth"></div>
     </div>
     <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🐕 Dog Clothing</span>
-        <span class="pack-icon" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+        <span id="pack-all-dog-icon" class="pack-icon" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
       </h3>
       <div id="out-dog"></div>
     </div>
     <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
       <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🛌 Sleep System</span>
-        <span class="pack-icon" id="pack-all-sleep-icon" onclick="packAllCategoryItems('sleep', this)" title="Pack all sleep items">🎒</span>
+        <span id="pack-all-sleep-icon" class="pack-icon" onclick="packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
       </h3>
       <div id="out-sleep"></div>
     </div>
@@ -150,26 +172,18 @@
         </span>
       </h3>
       <div class="filter-bar" style="display: flex; gap: 5px; margin-top: 10px; margin-bottom: 5px;">
-        <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)">All</button>
-        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)">Nutrition</button>
-        <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)">Safety</button>
-        <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)">Base Gear</button>
+        <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)">📦 All</button>
+        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)">💧 Nutrition</button>
+        <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)">🩹 Safety</button>
+        <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)">⚙️ Base Gear</button>
       </div>
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
-      <div style="padding: 4px 0;">
-         <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px;">Estimated Pack Weight</span>
-            <span id="out-weight" style="font-size: 20px; font-weight: 900; color: var(--accent);">--</span>
-         </div>
-         <div id="weight-dist-container" class="progress-container" style="height: 6px; margin-top: 8px; background: rgba(255,255,255,0.05);">
-            <div id="dist-fill-base" style="height:100%; background: #3498db; width: 0%; transition: width 0.5s;"></div>
-            <div id="dist-fill-cons" style="height:100%; background: #2ecc71; width: 0%; transition: width 0.5s;"></div>
-            <div id="dist-fill-worn" style="height:100%; background: #9b59b6; width: 0%; transition: width 0.5s;"></div>
-         </div>
-         <div id="progress-container" class="progress-container" style="height: 2px; margin-top: 4px; opacity: 0.4;">
-            <div id="progress-bar" style="height:100%; background: #fff; width: 0%; transition: width 0.3s;"></div>
-         </div>
+      <div style="padding: 4px 0;"></div>
+      <div id="weight-breakdown-essentials" style="margin-top: 10px; display: flex; justify-content: space-around; font-size: 11px; opacity: 0.7;">
+        <div><span>Base:</span><b>0.00kg</b></div>
+        <div><span>Consumables:</span><b>0.00kg</b></div>
+        <div><span>Worn:</span><b>0.00kg</b></div>
       </div>
     </div>
 
@@ -196,7 +210,7 @@
     </div>
     <div id="trip-notes-panel"></div>
     <div class="nav-buttons" style="margin-top: 20px;">
-      <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
+      <button class="btn-secondary" onclick="switchMainTab('gear')">← BACK TO GEAR</button>
     </div>
   </div>
 
