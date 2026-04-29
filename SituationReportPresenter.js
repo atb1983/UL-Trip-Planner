@@ -2,8 +2,9 @@
  * SituationReportPresenter: Coordinates data between the Planner and the View.
  */
 const SituationReportPresenter = {
-  prepare(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition) {
-    const startIdx = parseInt(startDate) || 0;
+  prepare(context) {
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
+    const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     const check = this._getWeatherCheckSlot(weatherObj, duration, startIdx);
     const act = activity.toLowerCase();
     const isHighIntensity = act.includes("running") || act.includes("cycling");
@@ -97,10 +98,57 @@ const SituationReportPresenter = {
       sleepTxt: duration === 'overnight' ? ` with <b ${isULSleep ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> sleep loadout` : ""
     };
 
-    // Filter uniqueList for Essentials & Consumables (Exclude items found in specific clothing/sleep maps)
+    // Collect names of items explicitly rendered in Clothing, Dog, and Sleep sections
+    const renderedItemNames = new Set();
+
+    // From Clothing
+    for (const key in result.clothing) {
+      const itemValue = result.clothing[key];
+      if (itemValue && itemValue !== "-" && itemValue !== "Standard layers") {
+        itemValue.split('+').forEach(part => {
+          const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
+          if (cleanName) renderedItemNames.add(cleanName);
+        });
+      }
+    }
+
+    // From Dog Gear
+    if (result.dog.active && result.dog.active !== "-") {
+      result.dog.active.split('+').forEach(part => {
+        const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
+        if (cleanName) renderedItemNames.add(cleanName);
+      });
+    }
+    if (result.dog.sleep && result.dog.sleep !== "-") {
+      result.dog.sleep.split('+').forEach(part => {
+        const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
+        if (cleanName) renderedItemNames.add(cleanName);
+      });
+    }
+
+    // From Sleep System
+    for (const key in result.sleep) {
+      const itemValue = result.sleep[key];
+      if (itemValue && itemValue !== "-") {
+        itemValue.split('+').forEach(part => {
+          const cleanName = part.replace(/<[^>]*>?/gm, '').trim().toLowerCase();
+          if (cleanName) renderedItemNames.add(cleanName);
+        });
+      }
+    }
+
+    // Filter totalList to get essentials: items not explicitly rendered elsewhere
     const essentials = totalList.filter(item => {
       const n = item.name.toLowerCase();
-      return item.consumable || item.name.includes("Pack") || item.name.includes("Filter") || item.name.includes("Aid") || item.name.includes("Stakes") || item.name.includes("Headlamp") || item.name.includes("Powerbank");
+      for (const renderedName of renderedItemNames) {
+        // Check if the item's name contains any of the names already rendered in other sections.
+        // This handles cases where an item in totalList might be "First Aid Kit (+ Repellent)"
+        // and the renderedName is "first aid kit".
+        if (n.includes(renderedName)) {
+          return false; // Exclude if already rendered elsewhere
+        }
+      }
+      return true; // Keep if not found in other rendered sections
     });
 
     const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";

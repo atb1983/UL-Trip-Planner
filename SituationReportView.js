@@ -3,8 +3,8 @@
  */
 const SituationReportView = {
   renderCard(text, type = 'info', title = '') {
-    const titleHtml = title ? `<div class="advice-card-title">${title}</div>` : '';
-    return `<div class="advice-card advice-${type}">${titleHtml}${text}</div>`;
+    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid #e67e22;">${title}</div>` : '';
+    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22;">${titleHtml}${text}</div>`;
   },
 
   renderBriefing(data) {

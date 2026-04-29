@@ -136,7 +136,27 @@ class MissionPlanner {
 
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
 
-    const reportData = SituationReportPresenter.prepare(weather, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, uniqueList, nutrition);
+    // Consolidate all parameters into a single context object for cleaner function signature
+    const missionContext = {
+      weatherObj: weather,
+      duration: duration,
+      targetTemp: targetTemp,
+      weatherMode: weatherMode,
+      activity: activity,
+      dogComing: dogComing,
+      userWeight: userWeight,
+      dogWeight: dogWeight,
+      sleepMode: sleepMode,
+      gearRange: gearRange,
+      hasHeadlamp: hasHeadlamp,
+      startDate: startDate,
+      cityInput: cityInput,
+      totalList: uniqueList, // Renamed from uniqueList to totalList to match SituationReportPresenter's parameter name
+      nutrition: nutrition,
+      result: result
+    };
+
+    const reportData = SituationReportPresenter.prepare(missionContext);
 
     result.briefing = reportData.briefing;
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
