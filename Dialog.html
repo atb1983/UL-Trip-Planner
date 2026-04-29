@@ -162,10 +162,6 @@
       const originalText = btnEl.innerHTML;
       btnEl.innerHTML = "✅ ALL ITEMS PACKED!";
       btnEl.classList.add('packed-success-animation'); // Add class for animation
-      setTimeout(() => {
-        btnEl.innerHTML = originalText;
-        btnEl.classList.remove('packed-success-animation');
-      }, 2000);
     }
 
     /**
@@ -196,10 +192,6 @@
       const originalTitle = btnEl.title;
       btnEl.title = "✅ ALL PACKED!";
       btnEl.classList.add('packed-success-animation'); // Use the same animation class
-      setTimeout(() => {
-        btnEl.title = originalTitle;
-        btnEl.classList.remove('packed-success-animation');
-      }, 2000);
     }
   </script>
 </body>
