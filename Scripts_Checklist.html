@@ -4,6 +4,8 @@
 
 function renderChecklist(list, syncedNames = []) {
   const cont = document.getElementById('checklist-container');
+  if (!cont) return; // Fix: prevent crash if container is missing
+  
   cont.innerHTML = "";
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   
@@ -45,6 +47,11 @@ function renderChecklist(list, syncedNames = []) {
     };
     cont.appendChild(div);
   });
+
+  // Update header count
+  const countEl = document.getElementById('essentials-count');
+  if (countEl) countEl.innerText = `(${list.length} items)`;
+
   updateProgressBar();
 }
 
@@ -70,7 +77,7 @@ function updateProgressBar() {
   document.getElementById('progress-bar').style.width = percent + '%';
 
   // Visual indicator for "All Packed" in the mission progress bar
-  const checklistStep = document.getElementById('mstep-checklist');
+  const checklistStep = document.getElementById('mstep-briefing');
   if (checklistStep) {
     if (percent === 100 && items.length > 0) {
       checklistStep.classList.add('step-all-packed');
@@ -79,7 +86,19 @@ function updateProgressBar() {
     }
   }
 
-  document.getElementById('out-weight').innerText = `${packedWeight.toFixed(2)}kg / ${totalPack.toFixed(2)}kg`;
+  const weightRatio = `${packedWeight.toFixed(2)}kg / ${totalPack.toFixed(2)}kg`;
+  document.getElementById('out-weight').innerText = weightRatio;
+
+  // Update distribution bars
+  const totalAll = totalPack + worn;
+  if (totalAll > 0) {
+    const fBase = document.getElementById('dist-fill-base');
+    const fCons = document.getElementById('dist-fill-cons');
+    const fWorn = document.getElementById('dist-fill-worn');
+    if (fBase) fBase.style.width = (base / totalAll * 100) + '%';
+    if (fCons) fCons.style.width = (cons / totalAll * 100) + '%';
+    if (fWorn) fWorn.style.width = (worn / totalAll * 100) + '%';
+  }
   
   const breakdown = document.getElementById('weight-breakdown');
   if (breakdown) {
