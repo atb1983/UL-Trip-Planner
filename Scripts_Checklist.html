@@ -2,6 +2,26 @@
  * CHECKLIST: Interaction and weight calculation logic.
  */
 
+let currentEssentialsFilter = 'all';
+
+function filterEssentials(category, btn) {
+  if (category) currentEssentialsFilter = category;
+  
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-filter') === currentEssentialsFilter);
+  });
+
+  const items = document.querySelectorAll('#checklist-container .todo-item');
+  items.forEach(el => {
+    const cat = el.getAttribute('data-category');
+    if (currentEssentialsFilter === 'all' || cat === currentEssentialsFilter) {
+      el.style.display = 'flex';
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
 function renderChecklist(list, syncedNames = []) {
   const cont = document.getElementById('checklist-container');
   if (!cont) return; // Fix: prevent crash if container is missing
@@ -34,12 +54,15 @@ function renderChecklist(list, syncedNames = []) {
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', !!item.isConsumable);
     div.setAttribute('data-worn', isWorn);
+    div.setAttribute('data-category', item.categoryType || 'other');
     cont.appendChild(div);
   });
 
   // Update header count
   const countEl = document.getElementById('essentials-count');
   if (countEl) countEl.innerText = `(${list.length} items)`;
+
+  filterEssentials(); // Maintain filter across renders
 
   updateProgressBar();
 }
@@ -78,6 +101,12 @@ function updateProgressBar() {
 
   const percent = items.length ? (document.querySelectorAll('.todo-item.checked').length / items.length) * 100 : 0;
   document.getElementById('progress-bar').style.width = percent + '%';
+
+  // Update Gear Tab Percentage
+  const gearPct = document.getElementById('gear-progress-pct');
+  if (gearPct) {
+    gearPct.innerText = items.length > 0 ? `(${Math.round(percent)}%)` : "";
+  }
 
   // Visual indicator for "All Packed" in the mission progress bar
   const checklistStep = document.getElementById('mstep-briefing');

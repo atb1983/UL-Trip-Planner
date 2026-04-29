@@ -22,7 +22,7 @@
     <div class="mission-step-line" id="mline-1"></div>
     <div class="mission-step" id="mstep-gear" onclick="switchMainTab('gear')">
       <div class="step-circle">2</div>
-      <span class="step-label">Gear</span>
+      <span class="step-label">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
@@ -149,6 +149,12 @@
           <span id="toggle-all-pack-icon" class="pack-icon" onclick="toggleAllPackItems(this)" title="Toggle all items">🎒</span>
         </span>
       </h3>
+      <div class="filter-bar" style="display: flex; gap: 5px; margin-top: 10px; margin-bottom: 5px;">
+        <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)">All</button>
+        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)">Nutrition</button>
+        <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)">Safety</button>
+        <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)">Base Gear</button>
+      </div>
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
       <div style="padding: 4px 0;">

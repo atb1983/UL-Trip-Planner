@@ -130,6 +130,9 @@ const SituationReportPresenter = {
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
 
+      // Attach category for client-side filtering
+      item.categoryType = isNutrition ? 'nutrition' : (isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other'));
+
       return isNutrition || isBaseGear || isSafetyExtra;
     });
 
