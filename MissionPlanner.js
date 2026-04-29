@@ -171,7 +171,7 @@ class MissionPlanner {
         let val = obj[key];
         if (val && val !== "-" && val !== "None" && typeof val === 'string') {
           // Handle items grouped with '+' (e.g. "Shirt + Fleece")
-          const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => { // Filter empty parts
+          const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
             const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
             const isPacked = packedItems.includes(rawName);

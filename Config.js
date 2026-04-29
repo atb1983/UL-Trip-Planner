@@ -71,7 +71,7 @@ const CONFIG = {
     REST_HRS_OVERNIGHT: 14
   },
   WEATHER: {
-    CACHE_VERSION: "weather_v8", // Fixed moonrise/moonset ReferenceError
+    CACHE_VERSION: "weather_v9", // Added recentRain to SituationReportView.renderEnvTactics
     CACHE_TTL: 900 // 15 mins
   },
   SHEETS: {

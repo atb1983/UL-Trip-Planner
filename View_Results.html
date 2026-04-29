@@ -40,8 +40,8 @@
   <div id="view-briefing-tab" class="result-tab-content">
     <div id="out-status"></div>
 
-    <details class="card" id="weather-card-id" open style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid #3498db;">
-      <summary>
+    <details class="card" id="weather-card-id" open style="background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid #3498db; background-attachment: scroll;">
+      <summary style="background-attachment: scroll;">
         <span>
           <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
           <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
@@ -110,7 +110,7 @@
     </details>
 
     <div id="out-briefing"></div>
-    <div class="card" id="out-env-tactics" style="background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.9)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); background-size: cover; background-position: center; border-left: 4px solid #3498db;"></div>
+    <div class="card" id="out-env-tactics" style="background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.9)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); background-size: cover; background-position: center; border-left: 4px solid #3498db; background-attachment: scroll;"></div>
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
     <button class="btn-primary" onclick="switchMainTab('gear')" style="margin-top: 20px;">NEXT STEP: REVIEW GEAR →</button>
@@ -146,7 +146,10 @@
     <div class="card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
-        <span id="pack-all-clothing-icon" class="pack-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
+        <span style="display: flex; align-items: center; gap: 8px;">
+          <span id="clothing-weather-icon" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+          <span id="pack-all-clothing-icon" class="pack-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
+        </span>
       </h3>
       <div id="out-cloth"></div>
     </div>
@@ -174,10 +177,10 @@
         </span>
       </h3>
       <div class="filter-bar" style="display: flex; gap: 5px; margin-top: 10px; margin-bottom: 5px;">
-        <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)">📦 All</button>
-        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)">💧 Nutrition</button>
-        <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)">🩹 Safety</button>
-        <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)">⚙️ Base Gear</button>
+        <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)"><span>📦</span> All</button>
+        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)"><span>💧</span> Nutrition</button>
+        <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)"><span>🩹</span> Safety</button>
+        <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)"><span>⚙️</span> Base Gear</button>
       </div>
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
@@ -194,7 +197,7 @@
 
   <!-- Tab 3: Gear Setup (Previously Setup) -->
   <div id="view-settings-tab" class="result-tab-content hidden">
-    <div class="card" style="background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1517646331032-9e8563c520a1?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid var(--accent);">
+    <div class="card" style="background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1517646331032-9e8563c520a1?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid var(--accent); background-attachment: scroll;">
       <h3>⚖️ GEAR SETUP</h3>
       <div id="embedded-settings-anchor"></div>
     </div>

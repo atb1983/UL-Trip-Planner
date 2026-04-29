@@ -98,6 +98,19 @@ const SituationReportPresenter = {
       sleepTxt: duration === 'overnight' ? ` with <b ${isULSleep ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> sleep loadout` : ""
     };
 
+    // Determine a primary weather condition for clothing icon
+    let clothingWeatherIcon = "";
+    let clothingWeatherTooltip = "";
+    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; }
+    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; }
+    else if (isHot) { clothingWeatherIcon = "🥵"; clothingWeatherTooltip = "High UV & Heat"; }
+    else if (targetTemp <= T.THERMAL_CRITICAL_LOW) { clothingWeatherIcon = "🧊"; clothingWeatherTooltip = "Freezing Conditions"; }
+    else if (isChilly) { clothingWeatherIcon = "❄️"; clothingWeatherTooltip = "Chilly Windows"; }
+    else { clothingWeatherIcon = "👕"; clothingWeatherTooltip = "Standard Clothing Conditions"; }
+
+    gearLogistics.weatherIcon = clothingWeatherIcon;
+    gearLogistics.weatherTooltip = clothingWeatherTooltip;
+
     // Collect names of items explicitly rendered in Clothing, Dog, and Sleep sections
     const renderedItemNames = new Set();
 
