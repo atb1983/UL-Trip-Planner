@@ -2,7 +2,7 @@
  * SituationReportPresenter: Coordinates data between the Planner and the View.
  */
 const SituationReportPresenter = {
-  prepare(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput) {
+  prepare(weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition) {
     const startIdx = parseInt(startDate) || 0;
     const check = this._getWeatherCheckSlot(weatherObj, duration, startIdx);
     const act = activity.toLowerCase();
@@ -97,6 +97,12 @@ const SituationReportPresenter = {
       sleepTxt: duration === 'overnight' ? ` with <b ${isULSleep ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> sleep loadout` : ""
     };
 
+    // Filter uniqueList for Essentials & Consumables (Exclude items found in specific clothing/sleep maps)
+    const essentials = totalList.filter(item => {
+      const n = item.name.toLowerCase();
+      return item.consumable || item.name.includes("Pack") || item.name.includes("Filter") || item.name.includes("Aid") || item.name.includes("Stakes") || item.name.includes("Headlamp") || item.name.includes("Powerbank");
+    });
+
     const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";
     const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
     const refreshIcon = (weatherObj && !weatherObj.isManual && startIdx === 0) ? ` <span onclick="event.stopPropagation(); refreshApp()" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Recalculate & Reload App">🔄</span>` : "";
@@ -113,7 +119,8 @@ const SituationReportPresenter = {
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
-      SituationReportView.renderGearLogistics(gearLogistics)
+      SituationReportView.renderGearLogistics(gearLogistics),
+      SituationReportView.renderEssentials(essentials)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 

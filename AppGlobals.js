@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.3.74-2024.04.26"; // Feature: 3-hour focus for Quick Missions
+const APP_VERSION = "v1.4.0-2024.04.28"; // UI: Integrated Checklist into Briefing
 
 /**
  * Includes a file's content into the template.

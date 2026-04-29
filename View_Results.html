@@ -20,18 +20,13 @@
       <span class="step-label">Briefing</span>
     </div>
     <div class="mission-step-line" id="mline-1"></div>
-    <div class="mission-step" id="mstep-checklist" onclick="switchMainTab('checklist')">
-      <div class="step-circle">2</div>
-      <span class="step-label">Checklist</span>
-    </div>
-    <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
-      <div class="step-circle">3</div>
+      <div class="step-circle">2</div>
       <span class="step-label">Setup</span>
     </div>
-    <div class="mission-step-line" id="mline-3"></div>
+    <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
-      <div class="step-circle">4</div>
+      <div class="step-circle">3</div>
       <span class="step-label">Log</span>
     </div>
   </div>
@@ -129,43 +124,7 @@
     <div class="card" id="out-env-tactics"></div>
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
-    <button class="btn-primary" onclick="switchMainTab('checklist')" style="margin-top: 20px;">NEXT STEP: GEAR CHECKLIST →</button>
-
-  </div>
-
-  <!-- Tab 2: Gear Checklist -->
-  <div id="view-checklist-tab" class="result-tab-content hidden">
-     <details open id="checklist-details-card">
-      <summary>
-        <span>📦 GEAR CHECKLIST</span>
-        <small id="checklist-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; margin-left: 10px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Progress Saved</small>
-      </summary>
-      <div class="details-content">
-        <div class="checklist-header-summary">
-          <div class="summary-top-row">
-            <span id="out-weight-summary" class="weight-summary-line">
-              <span id="out-weight" class="weight-tag"></span> 
-              <span id="ul-goal-info" class="ul-goal-tag hidden"></span>
-            </span>
-          </div>
-          <div id="weight-dist-container" class="dist-container hidden">
-            <div class="dist-bar">
-              <div id="dist-fill-base" class="dist-fill-base"></div>
-              <div id="dist-fill-cons" class="dist-fill-cons"></div>
-              <div id="dist-fill-worn" class="dist-fill-worn"></div>
-            </div>
-          </div>
-        </div>
-        <div class="progress-container"><div id="progress-bar"></div></div>
-        <div id="checklist-container"></div>
-        <div id="weight-breakdown" class="weight-breakdown"></div>
-        <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
-        <div class="nav-buttons" style="margin-top: 20px;">
-          <button class="btn-secondary" onclick="switchMainTab('briefing')">← BACK TO BRIEFING</button>
-          <button class="btn-primary" onclick="switchMainTab('settings')">NEXT STEP: GEAR SETUP →</button>
-        </div>
-      </div>
-    </details>
+    <button class="btn-primary" onclick="switchMainTab('settings')" style="margin-top: 20px;">NEXT STEP: GEAR SETUP →</button>
   </div>
 
   <!-- Tab 3: Gear Setup -->

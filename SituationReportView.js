@@ -34,6 +34,10 @@ const SituationReportView = {
         details.sit-rep-details summary:hover { opacity: 0.9; }
         details.sit-rep-details summary small { font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { background: transparent; border: none; outline: none; }
+        .essentials-row { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; }
+        .essentials-row:last-child { border-bottom: none; }
+        .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
+        .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
       </style>
     `;
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
@@ -156,6 +160,22 @@ const SituationReportView = {
     return `<details class="sit-rep-details" open>` +
            `<summary>👁️ VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
+           `</details>`;
+  },
+
+  renderEssentials(items) {
+    const rows = items.map(item => {
+      const weightStr = item.weight ? `<small style="opacity:0.5; margin-left:auto;">${item.weight.toFixed(2)}kg</small>` : '';
+      return `<div class="essentials-row">
+        <input type="checkbox" class="essentials-check" data-name="${item.name}" onclick="event.stopPropagation()">
+        <span style="flex:1;">${item.name}</span>
+        ${weightStr}
+      </div>`;
+    }).join('');
+
+    return `<details class="sit-rep-details" open>` +
+           `<summary>📦 ESSENTIALS & EXTRAS <small style="opacity:0.6;">(${items.length} items)</small></summary>` +
+           `<div style="margin-top:8px;">${rows}</div>` +
            `</details>`;
   },
 

@@ -130,14 +130,17 @@ class MissionPlanner {
 
     const gearStr = JSON.stringify(result).toLowerCase();
     const hasHeadlamp = gearStr.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp"));
-    const reportData = SituationReportPresenter.prepare(weather, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput);
+    
+    const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
+    const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
+
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
+
+    const reportData = SituationReportPresenter.prepare(weather, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, uniqueList, nutrition);
 
     result.briefing = reportData.briefing;
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
-
-    const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
-    const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
     result.nutritionMeta = { 
       activeHrs: nutrition.activeHrs, restHrs: nutrition.restHrs, totalHrs: nutrition.totalHrs,
       hWaterRate: nutrition.hWaterRate, hCalsRate: nutrition.hCalsRate, 
@@ -146,7 +149,6 @@ class MissionPlanner {
       totalDogWater: nutrition.totalDogWater, totalDogCals: nutrition.totalDogCals
     };
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
     result.totalList = uniqueList;
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
