@@ -162,13 +162,13 @@
         <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
         <div class="nav-buttons" style="margin-top: 20px;">
           <button class="btn-secondary" onclick="switchMainTab('briefing')">← BACK TO BRIEFING</button>
-          <button class="btn-primary" onclick="saveCurrentTripAsLog()">SAVE TRIP & VIEW LOG →</button>
+          <button class="btn-primary" onclick="switchMainTab('settings')">NEXT STEP: GEAR SETUP →</button>
         </div>
       </div>
     </details>
   </div>
 
-  <!-- Tab 3: Gear Setup & Weight Settings -->
+  <!-- Tab 3: Gear Setup -->
   <div id="view-settings-tab" class="result-tab-content hidden">
     <div class="card" style="background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1517646331032-9e8563c520a1?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid var(--accent);">
       <h3>⚖️ GEAR SETUP</h3>
@@ -176,11 +176,11 @@
     </div>
     <div class="nav-buttons" style="margin-top: 20px;">
       <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
-      <button class="btn-primary" onclick="switchMainTab('log')">NEXT STEP: TRIP LOG →</button>
+      <button class="btn-primary" onclick="saveCurrentTripAsLog()">SAVE TRIP & VIEW LOG →</button>
     </div>
   </div>
 
-  <!-- Tab 3: Trip Log -->
+  <!-- Tab 4: Trip Log -->
   <div id="view-log-tab" class="result-tab-content hidden">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
       <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📝 TRIP JOURNAL</h3>
