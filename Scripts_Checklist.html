@@ -95,9 +95,9 @@ function updateProgressBar() {
     const fBase = document.getElementById('dist-fill-base');
     const fCons = document.getElementById('dist-fill-cons');
     const fWorn = document.getElementById('dist-fill-worn');
-    if (fBase) fBase.style.width = (base / totalAll * 100) + '%';
-    if (fCons) fCons.style.width = (cons / totalAll * 100) + '%';
-    if (fWorn) fWorn.style.width = (worn / totalAll * 100) + '%';
+    if (fBase) { fBase.style.width = (base / totalAll * 100) + '%'; fBase.title = `Base Weight: ${base.toFixed(2)}kg`; }
+    if (fCons) { fCons.style.width = (cons / totalAll * 100) + '%'; fCons.title = `Consumables: ${cons.toFixed(2)}kg`; }
+    if (fWorn) { fWorn.style.width = (worn / totalAll * 100) + '%'; fWorn.title = `Worn Weight: ${worn.toFixed(2)}kg`; }
   }
   
   const breakdown = document.getElementById('weight-breakdown');
