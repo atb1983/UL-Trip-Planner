@@ -10,7 +10,7 @@ function draw(r) {
   if (r && r.error) return showErrorOverlay(r);
 
   document.getElementById('result-view').classList.remove('hidden');
-  document.getElementById('weather-card-id').setAttribute('open', 'true'); // Expand forecast by default
+  document.getElementById('weather-card-id').setAttribute('open', 'true'); // Ensure forecast is expanded by default
   // Lock log step for a new trip calculation
   const logStep = document.getElementById('mstep-log');
   if (logStep) logStep.classList.add('disabled');
@@ -74,7 +74,10 @@ function _updateGearSections(r) {
     createGearRow("👟 Shoes", c.shoes) + 
     createGearRow("🧤 Gloves", c.gloves) +
     createGearRow("👓 Accessories", c.accessories) + 
-    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
+    (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : ""); // No progress bar for clothing
+
+  const clothingWeatherIconEl = document.getElementById('clothing-weather-icon');
+  if (clothingWeatherIconEl) clothingWeatherIconEl.innerHTML = `<div class="custom-tooltip" style="width:150px;">${r.clothing.weatherTooltip}</div>${r.clothing.weatherIcon}`;
   
   _updateCategoryProgress('prog-cloth', [c.active, c.static, c.shell, c.bottom, c.socks, c.shoes, c.gloves, c.accessories, c.extra]);
 
@@ -386,14 +389,22 @@ function packAllRecommendedItems() {
   process(true); 
 
   // Button feedback
-  const btn = document.getElementById('btn-pack-all');
-  const originalText = btn.innerHTML;
-  btn.innerHTML = "✅ ALL ITEMS PACKED!";
-  btn.classList.add('packed-success-animation'); // Add class for animation
-  setTimeout(() => {
-    btn.innerHTML = originalText;
-    btn.classList.remove('packed-success-animation');
-  }, 2000);
+  const packAllBtn = document.getElementById('btn-pack-all');
+  if (packAllBtn) {
+    // Check if all items are actually packed
+    const allItems = document.querySelectorAll('.gear-item-packable, .essentials-item');
+    const allPacked = Array.from(allItems).every(item => item.classList.contains('packed'));
+
+    if (allPacked) {
+      packAllBtn.innerHTML = "✅ ALL GEAR PACKED";
+      packAllBtn.disabled = true;
+      packAllBtn.classList.add('packed-success-animation'); // Keep animation for initial feedback
+    } else {
+      // If not all packed (e.g., some were already packed), still provide temporary feedback
+      packAllBtn.classList.add('packed-success-animation');
+      setTimeout(() => packAllBtn.classList.remove('packed-success-animation'), 2000);
+    }
+  }
 }
 
 /**
@@ -429,13 +440,15 @@ function packAllCategoryItems(categoryKey, btnEl) {
   process(true); // Force a full re-calculation and re-render
 
   // Button feedback
-  const originalTitle = btnEl.title;
-  btnEl.title = "✅ ALL PACKED!";
-  btnEl.classList.add('packed-success-animation'); // Use the same animation class
-  setTimeout(() => {
-    btnEl.title = originalTitle;
-    btnEl.classList.remove('packed-success-animation');
-  }, 2000);
+  if (btnEl) {
+    const originalTitle = btnEl.title;
+    btnEl.title = "✅ ALL PACKED!";
+    btnEl.classList.add('packed-success-animation'); // Use the same animation class
+    setTimeout(() => {
+      btnEl.title = originalTitle;
+      btnEl.classList.remove('packed-success-animation');
+    }, 2000);
+  }
 }
 
 function createGearRow(label, value) {

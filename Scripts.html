@@ -108,6 +108,9 @@ function toggleSleepBox() {
 }
 
 function switchMainTab(tabId) {
+  // Close all tooltips when switching tabs
+  document.querySelectorAll('.has-tooltip.active').forEach(el => el.classList.remove('active'));
+
   // Hide all tab content
   document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
   // Deactivate all nav items
@@ -119,6 +122,10 @@ function switchMainTab(tabId) {
 
   if (tabId === 'settings') {
     renderEmbeddedSettings();
+  } else if (tabId === 'gear') {
+    // Ensure progress bar and weight calculations are up-to-date when entering the gear tab
+    if (typeof updateProgressBar === 'function') updateProgressBar();
+    if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
   }
   window.scrollTo(0, 0);
 }
@@ -127,7 +134,12 @@ function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'missio
 function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
 
 function _handleTooltipToggle(event, el, className) {
-  if (event) event.stopPropagation();
+  if (event) event.stopPropagation(); // Prevent event from bubbling up and closing immediately
+  
+  // Close all other active tooltips
+  document.querySelectorAll(`.${className}.active`).forEach(activeEl => {
+    if (activeEl !== el) activeEl.classList.remove('active');
+  });
   el.classList.toggle('active');
 }
 
@@ -986,7 +998,7 @@ function _updateGearSections(r) {
         envCont.innerHTML = html;
         envCont.classList.toggle('hidden', !html);
       })
-      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset, rain, r.weather.recentRain);
+      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset, rain);
   }
 }
 
@@ -1288,6 +1300,55 @@ function updateProgressBar() {
   });
 
   if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
+  updateCategoryPackAllIcons(); // Update category pack all icons
+
+  const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
+  document.getElementById('progress-bar').style.width = percent + '%';
+  
+  const breakdownEl = document.getElementById('weight-breakdown');
+  if (breakdownEl) {
+    breakdownEl.innerHTML = `
+      <div><span>Base Weight:</span> <b>${baseWeight.toFixed(2)}kg</b></div>
+      <div><span>Consumables:</span> <b>${consWeight.toFixed(2)}kg</b></div>
+      <div><span>Worn Weight:</span> <b>${wornWeight.toFixed(2)}kg</b></div>
+    `;
+  }
+
+  const weightTag = document.getElementById('out-weight');
+  const distContainer = document.getElementById('weight-dist-container');
+  const baseFill = document.getElementById('dist-fill-base');
+  const consFill = document.getElementById('dist-fill-cons');
+  const wornFill = document.getElementById('dist-fill-worn');
+  const goalTag = document.getElementById('ul-goal-info'); // This is now inside the weight-summary-line
+  weightTag.innerText = packedWeight.toFixed(2) + "kg / " + packTotalWeight.toFixed(2) + "kg";
+  
+  // Weight Distribution Bar update
+  const totalMass = packTotalWeight + wornWeight;
+  if (distContainer && totalMass > 0) {
+    distContainer.classList.remove('hidden');
+    const safeW = (val) => (val / totalMass * 100).toFixed(1) + '%';
+    baseFill.style.width = safeW(baseWeight);
+    consFill.style.width = safeW(consWeight);
+    wornFill.style.width = safeW(wornWeight);
+  }
+
+  // UL Goal Calculation: Calculate grams to cut to reach target
+  if (goalTag) {
+    const target = lastApiResult.ulTarget || 5.0;
+    if (baseWeight > target) {
+      const diff = baseWeight - target;
+      const diffStr = diff >= 1 ? diff.toFixed(2) + "kg" : Math.round(diff * 1000) + "g";
+      goalTag.innerText = `🎯 Cut ${diffStr} to reach UL`;
+      goalTag.classList.remove('hidden', 'ul-goal-success');
+    } else {
+      goalTag.innerText = "🌟 UL TARGET REACHED";
+      goalTag.classList.remove('hidden');
+      goalTag.classList.add('ul-goal-success');
+    }
+  }
+
+  // Highlight red if the total estimated weight exceeds the configured limit
+  weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
 }
 
 /**

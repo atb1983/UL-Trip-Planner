@@ -35,23 +35,13 @@ function renderChecklist(list, syncedNames = []) {
     const isWorn = !!item.isWorn;
     const isChecked = isWorn || saved[item.name] === true;
     
-    const activeClass = isChecked ? 'active' : '';
-    const packedClass = isChecked ? 'packed' : '';
-    const cleanNameForJs = item.name.replace(/<[^>]*>?/gm, '').replace(/'/g, "\\'").trim();
-    const displayIcon = (item.icon && !item.name.includes(item.icon)) ? `${item.icon} ` : "";
-
-    let tooltipContent = `<b>Est: ${item.weight.toFixed(2)}kg</b>`;
-    if (item.categoryType) tooltipContent += `<br>Category: ${item.categoryType}`;
-    if (item.isConsumable) tooltipContent += `<br>⚡ Consumable`;
-    if (item.isWorn) tooltipContent += `<br>👕 Worn Item`;
-    const weightTooltip = item.weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
-    
-    const div = document.createElement('div');
-    div.className = `gear-item-packable essentials-item ${packedClass} has-tooltip`;
-    div.setAttribute('onclick', "toggleCustomTooltip(event, this)"); // For the custom tooltip
-    div.innerHTML = `<span class="strike-label">${displayIcon}${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>` +
-                    `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${item.weight}" title="Pack this item">🎒</span>` +
-                    `${weightTooltip}`;
+    // Use the common renderPackableItem function for consistency
+    const itemHtml = SituationReportView.renderPackableItem(
+      item.name, isChecked, item.weight, item.icon, item.categoryType, item.isConsumable, isWorn
+    );
+    const div = document.createElement('div'); // Create a div to hold the item HTML
+    div.className = `essentials-item`; // Apply essentials-item class for specific styling
+    div.innerHTML = itemHtml; // Insert the rendered HTML
     
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', !!item.isConsumable);
@@ -138,6 +128,28 @@ function updateProgressBar() {
                                        <div><span>Consumables:</span><b>${cons.toFixed(2)}kg</b></div>
                                        <div><span>Worn:</span><b>${worn.toFixed(2)}kg</b></div>`;
     }
+
+    // UL Goal Calculation: Calculate grams to cut to reach target
+    const ulGoalInfo = document.getElementById('ul-goal-info');
+    if (ulGoalInfo && lastApiResult) {
+      const target = lastApiResult.ulTarget || CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
+      if (base > target) {
+        const diff = base - target;
+        const diffStr = diff >= 1 ? diff.toFixed(2) + "kg" : Math.round(diff * 1000) + "g";
+        ulGoalInfo.innerHTML = `🎯 Cut ${diffStr} to reach UL`;
+        ulGoalInfo.classList.remove('hidden', 'ul-goal-success');
+      } else {
+        ulGoalInfo.innerHTML = "🌟 UL TARGET REACHED";
+        ulGoalInfo.classList.remove('hidden');
+        ulGoalInfo.classList.add('ul-goal-success');
+      }
+      ulGoalInfo.style.display = 'block'; // Ensure it's visible
+    } else if (ulGoalInfo) {
+      ulGoalInfo.style.display = 'none';
+    }
+
+    // Highlight red if the total estimated weight exceeds the configured limit
+    document.getElementById('out-weight').classList.toggle('over-limit', totalPack > (CONFIG.SCORE_THRESHOLDS.PACK_WEIGHT_LIMIT || 7.5));
     if (fCons) { fCons.style.width = (cons / totalAll * 100) + '%'; fCons.title = `Consumables: ${cons.toFixed(2)}kg`; }
     if (fWorn) { fWorn.style.width = (worn / totalAll * 100) + '%'; fWorn.title = `Worn Weight: ${worn.toFixed(2)}kg`; }
   }

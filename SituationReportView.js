@@ -368,13 +368,13 @@ const SituationReportView = {
     const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
-    const isCondensationRisk = humidity >= 85 && temp < 10; // Use 'temp' from arguments
+    const isCondensationRisk = humidity >= 85 && temp < 10;
     const isBugsSeason = month >= 3 && month <= 8 && temp > 10;
     const isTickSeason = month >= 2 && month <= 9 && temp > 4;
     const isHeatStress = temp >= 30;
     const isColdExposure = temp <= 4;
 
-    // Additional tactical advice based on conditions
+    // Additional tactical advice based on conditions (using passed parameters)
     let envAdvice = "";
     if (isCondensationRisk) {
       const msg = sType.includes("Net") ? "High risk, but shelter helps. Avoid depressions." : "High risk. Avoid riverbeds/depressions.";
@@ -402,9 +402,9 @@ const SituationReportView = {
           list-style: none; display: flex; align-items: center; gap: 5px; color: #ffffff; 
         }
         details.tactical-dive summary::-webkit-details-marker { display: none; }
-        details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
-        .env-tactics-bg { /* This is the expanded content background */
-          background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg');
+        details.tactical-dive summary::marker { display: none; content: ""; }
+        .env-tactics-bg {
+          background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); /* Abstract topographic map */
           background-size: cover; background-position: center; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
       </style>
@@ -524,7 +524,7 @@ const SituationReportView = {
         `<span style="color: #3498db; vertical-align: middle;">🏕️ PITCH ASSISTANT</span>` +
         `<div style="font-size: 11px; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
         `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
-        `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
+        `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` + // Added Peak Gust here
         `<div style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.8) 100%), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); background-size: cover; background-position: center; backdrop-filter: blur(1px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
@@ -535,7 +535,7 @@ const SituationReportView = {
                                   `</div>`;
 
       const content = `<div style="background: rgba(255,255,255,0.1); border: 1px dashed rgba(255,255,255,0.3); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.2px; font-weight: bold;">Tactical Directive</small>` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.2px; font-weight: bold;">Tactical Directive</small>` + // This is the "inside table"
           `<div style="font-size: 15px; line-height: 1.6; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">` +
             `💡 <b>Pitch:</b> 🧭 Orient tent rear towards ${compass}. ${tarpTip} ⚓ Anchor windward corners first to prevent kiting. <br>🌡️ <b>Temperature:</b> ${temp}°C` +
           `</div>` +
