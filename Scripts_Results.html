@@ -15,17 +15,17 @@ function draw(r) {
   const logStep = document.getElementById('mstep-log');
   if (logStep) logStep.classList.add('disabled');
 
-  // Clear All Packed indicator for new trip
-  const checklistStep = document.getElementById('mstep-checklist');
-  if (checklistStep) checklistStep.classList.remove('step-all-packed');
-
-  _updateMissionProgress(currentActiveTab);
-
   _updateBasicUI(r);
   _updateWeather(r);
   _updateGearSections(r);
   _updateNutrition(r);
   
+  // Ensure progress bar reflects the current step and packed state after DOM updates
+  setTimeout(() => {
+    _updateMissionProgress(currentActiveTab);
+    if (typeof updateProgressBar === 'function') updateProgressBar();
+  }, 50);
+
   // Check if Trip Log module is loaded before calling
   if (typeof renderTripNotesPanel === 'function') renderTripNotesPanel(r);
 }
@@ -234,17 +234,14 @@ document.addEventListener('input', function(e) {
 });
 
 function switchMainTab(tabId) {
+  if (!tabId) return;
   currentActiveTab = tabId;
 
   const navItem = document.getElementById('mstep-' + tabId);
   if (navItem && navItem.classList.contains('disabled')) {
-    alert("Complete your checklist first to unlock the Trip Log!");
+    alert("Complete your mission preparation steps to unlock the Trip Log!");
     return;
   }
-
-  // Ensure current step is highlighted
-  document.querySelectorAll('.mission-step').forEach(el => el.classList.remove('active'));
-  if (navItem) navItem.classList.add('active');
 
   document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
   document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
