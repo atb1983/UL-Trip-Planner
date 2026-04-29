@@ -680,9 +680,6 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     padding: 0 20px;
     transition: opacity 0.3s ease;
   }
-  .mission-stepper {
-    position: sticky; top: 0; z-index: 1000;
-  }
   .mission-step {
     display: flex;
     flex-direction: column;
@@ -691,9 +688,15 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     position: relative;
     z-index: 1;
     opacity: 0.4;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.3s ease;
+    padding: 10px 15px;
+    border-radius: 12px;
+    cursor: pointer;
   }
-  .mission-step.active { opacity: 1; }
+  .mission-step.active { 
+    opacity: 1;
+    background: rgba(52, 152, 219, 0.15);
+  }
   .mission-step.completed { opacity: 0.8; }
   .step-circle {
     width: 28px;
@@ -718,11 +721,12 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
   .mission-step.completed .step-circle { background: #27ae60; border-color: #27ae60; }
   .step-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #666; }
   .mission-step.active .step-label { color: var(--accent); }
+  .mission-step.active .step-label { text-shadow: 0 0 8px rgba(52, 152, 219, 0.6); }
   .mission-step-line {
     flex: 0 1 50px;
     height: 2px;
     background: #333;
-    margin-top: 13px;
+    margin-top: 24px;
     transition: background 0.3s ease;
   }
   .mission-step-line.active { background: var(--accent); }
@@ -741,6 +745,21 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     height: 100%; 
     background: var(--accent); 
     transition: width 0.3s ease; 
+  }
+
+  /* Category Progress Bars in Briefing */
+  .category-progress-container {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    height: 4px;
+    border-radius: 2px;
+    margin: -5px 0 12px 0;
+    overflow: hidden;
+  }
+  .category-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   #loader b {
@@ -1190,6 +1209,19 @@ body {
 
   .pack-status-icon { transition: opacity 0.2s ease, transform 0.2s ease; display: inline-block; }
   .pack-status-icon:active { transform: scale(1.2); }
+
+  /* Inline Gear Items in Briefing */
+  .gear-item-inline {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .pack-status-icon {
+    font-size: 0.85em;
+    margin-left: 5px;
+    filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
 
   /* Tab Transition */
   .result-tab-content {
