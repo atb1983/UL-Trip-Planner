@@ -129,16 +129,12 @@ function saveCurrentTripAsLog() {
   google.script.run.withSuccessHandler(() => {
     localStorage.removeItem('gear_checklist_state'); // Clear checklist state after saving
     localStorage.removeItem('trip_log_notes_draft'); // Clear log draft after final save
-    const logStep = document.getElementById('mstep-log');
-    if (logStep) logStep.classList.remove('disabled'); // Unlock the log step
     
-    // Mark Checklist step as completed in bottom nav
-    const checklistNav = document.getElementById('nav-checklist');
-    if (checklistNav) {
-      checklistNav.classList.add('step-done');
-      const icon = checklistNav.querySelector('span');
-      if (icon) icon.innerText = '✅';
-    }
+    // Unlock and transition to Log
+    const logStep = document.getElementById('mstep-log');
+    if (logStep) logStep.classList.remove('disabled');
+    
+    // Logic in switchMainTab will handle the checkmarks for Checklist and Setup
 
     switchMainTab('log');
   }).saveTripLog(logEntry);

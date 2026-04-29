@@ -8,15 +8,19 @@ function draw(r) {
   if (r && r.error) return showErrorOverlay(r);
 
   document.getElementById('result-view').classList.remove('hidden');
-  document.getElementById('nav-log').classList.add('disabled'); // Lock log for new trip
-  
-  // Reset Checklist nav state for a fresh mission
-  const checklistNav = document.getElementById('nav-checklist');
-  if (checklistNav) {
-    checklistNav.classList.remove('step-done');
-    const icon = checklistNav.querySelector('span');
-    if (icon) icon.innerText = '📦';
-  }
+
+  // Lock log step for a new trip calculation
+  const logStep = document.getElementById('mstep-log');
+  if (logStep) logStep.classList.add('disabled');
+
+  // Reset step icons and classes
+  document.querySelectorAll('.mission-step').forEach(step => {
+    step.classList.remove('completed');
+    const circle = step.querySelector('.step-circle');
+    if (circle) circle.innerText = circle.parentElement.id === 'mstep-briefing' ? '1' : 
+                                  (circle.parentElement.id === 'mstep-checklist' ? '2' : 
+                                  (circle.parentElement.id === 'mstep-settings' ? '3' : '4'));
+  });
 
   _updateMissionProgress('briefing');
 
@@ -75,6 +79,8 @@ function _updateGearSections(r) {
     createGearRow("👓 Accessories", c.accessories) + 
     (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
   
+  _updateCategoryProgress('prog-cloth', [c.active, c.static, c.shell, c.bottom, c.socks, c.shoes, c.gloves, c.accessories, c.extra]);
+
   const sleepCard = document.getElementById('out-sleep-card');
   if (sleepCard) {
     sleepCard.classList.toggle('hidden', !isOvernight);
@@ -88,6 +94,8 @@ function _updateGearSections(r) {
         createGearRow("🛌 Bag", s.bag) + 
         createGearRow("👕 Base", s.base) + 
         createGearRow("🧣 Accessories", s.acc);
+      
+      _updateCategoryProgress('prog-sleep', [s.tent, s.pad, s.bag, s.base, s.acc]);
     }
   }
   
@@ -97,7 +105,39 @@ function _updateGearSections(r) {
       createGearRow("🐕 Active", r.dog.active) + 
       createGearRow("💤 Static", r.dog.sleep) + 
       (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
+    
+    _updateCategoryProgress('prog-dog', [r.dog.active, r.dog.sleep, r.dog.extra]);
   }
+}
+
+/**
+ * Calculates and updates the progress bar for a specific gear category card.
+ */
+function _updateCategoryProgress(barId, values) {
+  if (!lastApiResult) return;
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  let total = 0;
+  let packed = 0;
+
+  values.forEach(val => {
+    if (!val || val === "-") return;
+    const parts = val.toString().split(" + ");
+    parts.forEach(part => {
+      const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+      if (!cleanName) return;
+      total++;
+      
+      const isPacked = lastApiResult.totalList.some(i => {
+        const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+        return iClean === cleanName && (i.isWorn || saved[i.name] === true);
+      });
+      if (isPacked) packed++;
+    });
+  });
+
+  const percent = total > 0 ? (packed / total) * 100 : 0;
+  const bar = document.getElementById(barId);
+  if (bar) bar.style.width = percent + '%';
 }
 
 function _updateNutrition(r) {
@@ -203,10 +243,12 @@ function switchMainTab(tabId) {
     return;
   }
 
-  document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
+  // Ensure current step is highlighted
   document.querySelectorAll('.mission-step').forEach(el => el.classList.remove('active'));
-  document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
   if (navItem) navItem.classList.add('active');
+
+  document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
+  document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
 
   _updateMissionProgress(tabId);
 
@@ -282,8 +324,104 @@ function getWeatherEmoji(condition, isNight) {
   return "🌡️";
 }
 
+/**
+ * Toggles an item in the checklist directly from the briefing view.
+ */
+function toggleBriefingItem(e, cleanName) {
+  if (e) e.stopPropagation();
+  if (!lastApiResult) return;
+  
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  // Find the actual name used in the checklist (which may have emojis)
+  const itemInList = lastApiResult.totalList.find(i => {
+    const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+    return iClean === cleanName;
+  });
+  
+  const targetName = itemInList ? itemInList.name : cleanName;
+  saved[targetName] = !saved[targetName];
+  localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+  
+  // Refresh both views
+  _updateGearSections(lastApiResult);
+  google.script.run.withSuccessHandler(names => {
+    renderChecklist(lastApiResult.totalList, names);
+  }).getSyncedGearNames();
+}
+
+/**
+ * Packs all items suggested in the briefing sections into the checklist.
+ */
+function packAllRecommendedItems() {
+  if (!lastApiResult) return;
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  const markAsPacked = (str) => {
+    if (!str || str === "-") return;
+    str.split(" + ").forEach(item => {
+      const clean = item.replace(/<[^>]*>?/gm, '').trim();
+      // Find full name in totalList (matching icons if necessary)
+      const match = lastApiResult.totalList.find(i => {
+        const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+        return iClean === clean;
+      });
+      if (match) saved[match.name] = true;
+      else if (clean) saved[clean] = true;
+    });
+  };
+
+  const c = lastApiResult.clothing;
+  [c.active, c.static, c.shell, c.bottom, c.socks, c.shoes, c.gloves, c.accessories, c.extra].forEach(markAsPacked);
+  
+  if (lastApiResult.sleep) {
+    const s = lastApiResult.sleep;
+    [s.tent, s.pad, s.bag, s.base, s.acc].forEach(markAsPacked);
+  }
+  
+  if (lastApiResult.dog) {
+    [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra].forEach(markAsPacked);
+  }
+
+  localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+  _updateGearSections(lastApiResult);
+  
+  google.script.run.withSuccessHandler(names => {
+    renderChecklist(lastApiResult.totalList, names);
+  }).getSyncedGearNames();
+
+  // Button feedback
+  const btn = document.getElementById('btn-pack-all');
+  const originalText = btn.innerHTML;
+  btn.innerHTML = "✅ ALL ITEMS PACKED!";
+  btn.style.background = "rgba(46, 204, 113, 0.3)";
+  setTimeout(() => {
+    btn.innerHTML = originalText;
+    btn.style.background = "rgba(46, 204, 113, 0.1)";
+  }, 2000);
+}
+
 function createGearRow(label, value) {
-  return `<div class="gear-row"><span class="label">${label}:</span><b>${value}</b></div>`;
+  if (!value || value === "-") return `<div class="gear-row"><span class="label">${label}:</span><b>-</b></div>`;
+
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const parts = value.split(" + ");
+  
+  const processedValue = parts.map(part => {
+    const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+    // Find if the checklist version of this name is checked or worn
+    const isPacked = lastApiResult.totalList.some(i => {
+      const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+      return iClean === cleanName && (i.isWorn || saved[i.name] === true);
+    });
+
+    const icon = isPacked ? '✅' : '📦';
+    const action = `onclick="toggleBriefingItem(event, '${cleanName.replace(/'/g, "\\'")}')"`;
+    
+    return `<span class="gear-item-inline">${part}<span class="pack-status-icon" ${action} title="${isPacked ? 'Unpack' : 'Pack'}">${icon}</span></span>`;
+  }).join(" + ");
+
+  return `<div class="gear-row"><span class="label">${label}:</span><b>${processedValue}</b></div>`;
 }
 
 function highlightLocationField() {
