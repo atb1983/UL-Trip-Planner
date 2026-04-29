@@ -1,7 +1,7 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
     <div onclick="backToWizard()" class="header-btn" title="Edit Mission">⬅️ REPLAN</div>
-    <div style="flex-grow: 1; text-align: center; padding: 0 10px;">
+    <div onclick="openExternal('maps')" style="flex-grow: 1; text-align: center; padding: 0 10px; cursor: pointer;" title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
       <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;" onclick="showDebugJson()"></div>
     </div>
@@ -20,13 +20,18 @@
       <span class="step-label">Briefing</span>
     </div>
     <div class="mission-step-line" id="mline-1"></div>
-    <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
+    <div class="mission-step" id="mstep-gear" onclick="switchMainTab('gear')">
       <div class="step-circle">2</div>
-      <span class="step-label">Setup</span>
+      <span class="step-label">Gear</span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
-    <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
+    <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
       <div class="step-circle">3</div>
+      <span class="step-label">Setup</span>
+    </div>
+    <div class="mission-step-line" id="mline-3"></div>
+    <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
+      <div class="step-circle">4</div>
       <span class="step-label">Log</span>
     </div>
   </div>
@@ -105,12 +110,26 @@
     </details>
 
     <div id="out-briefing"></div>
+    <div class="card" id="out-env-tactics"></div>
+    <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
+    <div id="out-advice"></div>
+    <button class="btn-primary" onclick="switchMainTab('gear')" style="margin-top: 20px;">NEXT STEP: REVIEW GEAR →</button>
+  </div>
+
+  <!-- Tab 2: Gear & Packing -->
+  <div id="view-gear-tab" class="result-tab-content hidden">
     <div class="card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
-      <h3>🧥 Clothing</h3>
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🧥 Clothing</span>
+        <span class="pack-icon" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items">🎒</span>
+      </h3>
       <div id="out-cloth"></div>
     </div>
     <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6;">
-      <h3>🐕 Dog Clothing</h3>
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🐕 Dog Clothing</span>
+        <span class="pack-icon" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+      </h3>
       <div id="out-dog"></div>
     </div>
     <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
@@ -122,18 +141,16 @@
     </div>
     <button id="btn-pack-all" onclick="packAllRecommendedItems()" style="width: auto; margin: 10px auto 20px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 18px; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 13px; border-radius: 20px; transition: all 0.2s ease;">✅ PACK ALL GEAR</button>
     
-    <!-- Essentials Card: Integrated Checklist -->
     <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent);">
-      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: none; margin-bottom: 0;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>📦 ESSENTIALS & EXTRAS</span>
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
           <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
           <span id="toggle-all-pack-icon" class="pack-icon" onclick="toggleAllPackItems(this)" title="Toggle all items">🎒</span>
         </span>
       </h3>
-      <div id="checklist-container" style="margin-top: 5px;"></div>
+      <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
-      <!-- Integrated Weight Summary (Restored IDs for legacy JS compatibility) -->
       <div style="padding: 4px 0;">
          <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px;">Estimated Pack Weight</span>
@@ -150,20 +167,17 @@
       </div>
     </div>
 
-    <div class="card" id="out-env-tactics"></div>
-    <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
-    <div id="out-advice"></div>
     <button class="btn-primary" onclick="switchMainTab('settings')" style="margin-top: 20px;">NEXT STEP: GEAR SETUP →</button>
   </div>
 
-  <!-- Tab 3: Gear Setup -->
+  <!-- Tab 3: Gear Setup (Previously Setup) -->
   <div id="view-settings-tab" class="result-tab-content hidden">
     <div class="card" style="background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1517646331032-9e8563c520a1?auto=format&fit=crop&w=1200&q=80'); background-size: cover; background-position: center; border-left: 4px solid var(--accent);">
       <h3>⚖️ GEAR SETUP</h3>
       <div id="embedded-settings-anchor"></div>
     </div>
     <div class="nav-buttons" style="margin-top: 20px;">
-      <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
+      <button class="btn-secondary" onclick="switchMainTab('gear')">← BACK TO GEAR</button>
       <button class="btn-primary" onclick="saveCurrentTripAsLog()">SAVE TRIP & VIEW LOG →</button>
     </div>
   </div>
