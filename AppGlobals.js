@@ -157,6 +157,20 @@ function toggleItemPacked(itemName, isPacked) {
   return true;
 }
 
+/**
+ * RPC to toggle the packed status of multiple gear items at once.
+ */
+function toggleMultipleItemsPacked(itemNames, isPacked) {
+  const packed = PackingService.getPackedItems();
+  itemNames.forEach(name => {
+    const index = packed.indexOf(name);
+    if (isPacked && index === -1) packed.push(name);
+    else if (!isPacked && index !== -1) packed.splice(index, 1);
+  });
+  PackingService.setPackedItems(packed);
+  return true;
+}
+
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   const storedState = props.getProperty('LAST_MISSION_STATE');
