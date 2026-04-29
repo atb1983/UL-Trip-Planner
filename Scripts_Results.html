@@ -266,7 +266,7 @@ function _updateMissionProgress(tabId) {
   const stepper = document.getElementById('mission-progress-bar');
   if (!stepper) return;
 
-  const steps = ['briefing', 'checklist', 'settings', 'log'];
+  const steps = ['briefing', 'gear', 'settings', 'log'];
   const currentIdx = steps.indexOf(tabId);
   
   if (currentIdx === -1) return;
