@@ -1,0 +1,125 @@
+/**
+ * CHECKLIST: Interaction and weight calculation logic.
+ */
+
+function renderChecklist(list, syncedNames = []) {
+  const cont = document.getElementById('checklist-container');
+  cont.innerHTML = "";
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
+  
+  list.forEach(item => {
+    const isWorn = !!item.isWorn;
+    const isChecked = isWorn || saved[item.name] === true;
+    
+    let div = document.createElement('div');
+    div.className = `todo-item ${isChecked ? 'checked' : ''} ${item.isConsumable ? 'consumable' : ''} ${isWorn ? 'worn' : ''}`;
+    div.innerHTML = `
+      <input type="checkbox" ${isChecked ? 'checked' : ''} ${isWorn ? 'disabled' : ''}>
+      <span style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span>
+      <span class="weight-clickable" onclick="quickUpdateWeight(event, '${item.name}', ${item.weight}, ${item.isConsumable}, ${isWorn})">
+        ${item.weight.toFixed(2)}kg
+      </span>`;
+    
+    div.setAttribute('data-weight', item.weight);
+    div.setAttribute('data-consumable', !!item.isConsumable);
+    div.setAttribute('data-worn', isWorn);
+    
+    div.onclick = function() {
+      if (isWorn) return;
+      let cb = this.querySelector('input');
+      cb.checked = !cb.checked;
+      this.classList.toggle('checked', cb.checked);
+      saved[item.name] = cb.checked;
+      localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+      updateProgressBar();
+    };
+    cont.appendChild(div);
+  });
+  updateProgressBar();
+}
+
+function updateProgressBar() {
+  const items = document.querySelectorAll('.todo-item');
+  let packedWeight = 0, totalPack = 0, base = 0, cons = 0, worn = 0;
+
+  items.forEach(el => {
+    const w = parseFloat(el.getAttribute('data-weight') || 0);
+    const isWorn = el.getAttribute('data-worn') === 'true';
+    const isCons = el.getAttribute('data-consumable') === 'true';
+
+    if (!isWorn) {
+      totalPack += w;
+      if (isCons) cons += w; else base += w;
+      if (el.classList.contains('checked')) packedWeight += w;
+    } else {
+      worn += w;
+    }
+  });
+
+  const percent = items.length ? (document.querySelectorAll('.todo-item.checked').length / items.length) * 100 : 0;
+  document.getElementById('progress-bar').style.width = percent + '%';
+  document.getElementById('out-weight').innerText = `${packedWeight.toFixed(2)}kg / ${totalPack.toFixed(2)}kg`;
+  
+  const breakdown = document.getElementById('weight-breakdown');
+  if (breakdown) {
+    breakdown.innerHTML = `<div><span>Base:</span><b>${base.toFixed(2)}kg</b></div>
+                           <div><span>Consumables:</span><b>${cons.toFixed(2)}kg</b></div>
+                           <div><span>Worn:</span><b>${worn.toFixed(2)}kg</b></div>`;
+  }
+}
+
+function quickUpdateWeight(e, name, weight, isCons, isWorn) {
+  e.stopPropagation();
+  const newW = prompt(`Update weight for "${name}" (kg):`, weight.toFixed(3));
+  if (newW === null) return;
+  const parsed = parseFloat(newW);
+  if (isNaN(parsed)) return alert("Invalid weight.");
+  
+  google.script.run.withSuccessHandler(() => process(true)).updateSingleWeightOverride(name, parsed, isCons, isWorn);
+}
+
+/**
+ * Saves the current mission and checklist as a trip log entry.
+ */
+function saveCurrentTripAsLog() {
+  if (!lastApiResult) {
+    alert("No mission data to save. Please calculate a trip first.");
+    return;
+  }
+
+  const checkedItems = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const gearUsed = [];
+  const gearUnused = [];
+
+  // Iterate through all items in the totalList from lastApiResult
+  lastApiResult.totalList.forEach(item => {
+    const isWorn = !!item.isWorn;
+    const isChecked = isWorn || checkedItems[item.name] === true;
+
+    if (isChecked) {
+      gearUsed.push({ name: item.name, weight: item.weight, isConsumable: item.isConsumable, isWorn: item.isWorn });
+    } else {
+      gearUnused.push({ name: item.name, weight: item.weight, isConsumable: item.isConsumable, isWorn: item.isWorn });
+    }
+  });
+
+  const logEntry = {
+    timestamp: Date.now(),
+    location: lastApiResult.cityInput || (lastApiResult.weather ? lastApiResult.weather.location : "Unknown Location"),
+    activity: lastApiResult.activity,
+    duration: lastApiResult.duration,
+    weatherSummary: lastApiResult.weather ? lastApiResult.weather.current.condition + " " + lastApiResult.weather.current.temp + "°C" : "N/A",
+    missionScore: lastApiResult.briefing ? lastApiResult.briefing.score.value : 0,
+    gearUsed: gearUsed,
+    gearUnused: gearUnused,
+    notes: "", // User can add notes later in the log tab
+    rating: 0 // User can add rating later
+  };
+
+  google.script.run.withSuccessHandler(() => {
+    localStorage.removeItem('gear_checklist_state'); // Clear checklist state after saving
+    switchMainTab('log');
+  }).saveTripLog(logEntry);
+}

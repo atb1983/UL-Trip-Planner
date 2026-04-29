@@ -110,6 +110,7 @@
     <div class="card" id="out-env-tactics"></div>
     <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
+    <button class="btn-primary" onclick="switchMainTab('checklist')" style="margin-top: 20px;">NEXT STEP: GEAR CHECKLIST →</button>
 
   </div>
 
@@ -137,6 +138,10 @@
         <div id="checklist-container"></div>
         <div id="weight-breakdown" class="weight-breakdown"></div>
         <button onclick="copyGearList()" style="background:#444; font-size:14px; margin-top:10px;">📋 COPY LIST</button>
+        <div class="nav-buttons" style="margin-top: 20px;">
+          <button class="btn-secondary" onclick="switchMainTab('briefing')">← BACK TO BRIEFING</button>
+          <button class="btn-primary" onclick="saveCurrentTripAsLog()">SAVE TRIP & VIEW LOG →</button>
+        </div>
       </div>
     </details>
   </div>
@@ -152,6 +157,9 @@
   <!-- Tab 3: Trip Log -->
   <div id="view-log-tab" class="result-tab-content hidden">
     <div id="trip-notes-panel"></div>
+    <div class="nav-buttons" style="margin-top: 20px;">
+      <button class="btn-secondary" onclick="switchMainTab('checklist')">← BACK TO CHECKLIST</button>
+    </div>
   </div>
 
   <!-- Backdrop for mobile slide-in panel -->
