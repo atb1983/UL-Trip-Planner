@@ -2,6 +2,8 @@
  * RESULTS: Orchestration and rendering of the dashboard.
  */
 
+let currentActiveTab = 'briefing';
+
 function draw(r) {
   lastApiResult = r;
   document.getElementById('loader').classList.add('hidden');
@@ -13,16 +15,11 @@ function draw(r) {
   const logStep = document.getElementById('mstep-log');
   if (logStep) logStep.classList.add('disabled');
 
-  // Reset step icons and classes
-  document.querySelectorAll('.mission-step').forEach(step => {
-    step.classList.remove('completed');
-    const circle = step.querySelector('.step-circle');
-    if (circle) circle.innerText = circle.parentElement.id === 'mstep-briefing' ? '1' : 
-                                  (circle.parentElement.id === 'mstep-checklist' ? '2' : 
-                                  (circle.parentElement.id === 'mstep-settings' ? '3' : '4'));
-  });
+  // Clear All Packed indicator for new trip
+  const checklistStep = document.getElementById('mstep-checklist');
+  if (checklistStep) checklistStep.classList.remove('step-all-packed');
 
-  _updateMissionProgress('briefing');
+  _updateMissionProgress(currentActiveTab);
 
   _updateBasicUI(r);
   _updateWeather(r);
@@ -237,6 +234,8 @@ document.addEventListener('input', function(e) {
 });
 
 function switchMainTab(tabId) {
+  currentActiveTab = tabId;
+
   const navItem = document.getElementById('mstep-' + tabId);
   if (navItem && navItem.classList.contains('disabled')) {
     alert("Complete your checklist first to unlock the Trip Log!");
@@ -297,6 +296,7 @@ function _updateMissionProgress(tabId) {
 }
 
 function backToWizard() {
+  currentActiveTab = 'briefing';
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   changeStep(1);
