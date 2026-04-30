@@ -15,6 +15,9 @@ function draw(r) {
   const logStep = document.getElementById('mstep-log');
   if (logStep) logStep.classList.add('disabled');
 
+  // Reset to briefing tab
+  if (typeof switchMainTab === 'function') switchMainTab('briefing');
+
   _updateBasicUI(r);
   _updateWeather(r);
   _updateGearSections(r);
@@ -248,23 +251,49 @@ function switchMainTab(tabId) {
   currentActiveTab = tabId;
 
   // 1. Validation: Prevent navigation to disabled steps (e.g., Log before completion)
-  const stepEl = document.getElementById('mstep-' + tabId);
-  if (stepEl && stepEl.classList.contains('disabled')) {
+  const targetStepEl = document.getElementById('mstep-' + tabId);
+  if (targetStepEl && targetStepEl.classList.contains('disabled')) {
     alert("Complete your mission preparation steps to unlock the Trip Log!");
     return;
   }
 
-  // 2. Tab & Nav Visibility
+  // 2. Reset UI State
   document.querySelectorAll('.has-tooltip.active').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
-  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
 
+  // 3. Toggle Tab Visibility
   document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
-  const navBtn = document.getElementById('nav-' + tabId);
-  if (navBtn) navBtn.classList.add('active');
 
-  _updateMissionProgress(tabId);
-  if (typeof updateProgressBar === 'function') updateProgressBar();
+  // 4. Explicitly handle Gear sticky elements visibility
+  // This ensures they are hidden when switching to Log or Briefing
+  const stickySummary = document.getElementById('sticky-weight-summary');
+  const packAllBtn = document.getElementById('btn-pack-all');
+  const isGearTab = (tabId === 'gear');
+  
+  if (stickySummary) stickySummary.classList.toggle('hidden', !isGearTab);
+  if (packAllBtn) packAllBtn.classList.toggle('hidden', !isGearTab);
+
+  // 5. Synchronize Stepper & Connector Lines
+  const steps = ['briefing', 'gear', 'settings', 'log'];
+  const currentIdx = steps.indexOf(tabId);
+
+  steps.forEach((step, idx) => {
+    const stepEl = document.getElementById('mstep-' + step);
+    if (!stepEl) return;
+
+    stepEl.classList.remove('active', 'completed');
+    if (idx < currentIdx) {
+      stepEl.classList.add('completed');
+    } else if (idx === currentIdx) {
+      stepEl.classList.add('active');
+    }
+  });
+
+  // Update Connector Lines
+  for (let i = 1; i <= 3; i++) {
+    const line = document.getElementById('mline-' + i);
+    if (line) line.classList.toggle('active', i <= currentIdx);
+  }
 
   // Restore log notes draft if moving to log tab
   if (tabId === 'log') {
@@ -274,6 +303,9 @@ function switchMainTab(tabId) {
   }
   
   if (tabId === 'settings') renderEmbeddedSettings();
+  
+  // Final UI sync
+  if (typeof updateProgressBar === 'function') updateProgressBar();
   window.scrollTo(0, 0);
 }
 
@@ -317,7 +349,7 @@ function _updateMissionProgress(tabId) {
 }
 
 function backToWizard() {
-  currentActiveTab = 'briefing';
+  if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   changeStep(1);
