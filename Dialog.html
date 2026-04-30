@@ -40,6 +40,10 @@
       container.classList.toggle('packed', isPacked);
       container.classList.toggle('checked', isPacked);
 
+      // Ensure other tooltips are closed
+      document.querySelectorAll('.has-tooltip.active').forEach(item => {
+        if (item !== container.parentElement) item.classList.remove('active');
+      });
       // Keep checklist in sync
       if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
         const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
@@ -176,23 +180,32 @@
      * @param {HTMLElement} btnEl - The 'Pack All' icon element for the category.
      */
     function packAllCategoryItems(categoryKey, btnEl) {
-      const cardId = categoryKey === 'clothing' ? 'clothing-card' : 
+      const cardId = categoryKey === 'clothing' ? 'clothing-card' :
                      categoryKey === 'dog' ? 'dog-card-section' : 'out-sleep-card';
       const container = document.getElementById(cardId);
       if (!container) return;
 
-      const icons = container.querySelectorAll('.pack-icon:not(#' + btnEl.id + ')');
+      const icons = container.querySelectorAll('.pack-icon:not(#' + btnEl.id + '):not(.pack-all)');
       const anyUnpacked = Array.from(icons).some(i => !i.classList.contains('active'));
       const target = anyUnpacked;
+      const toProcess = Array.from(icons).filter(icon => icon.classList.contains('active') !== target);
 
-      icons.forEach((icon, idx) => {
+      if (toProcess.length === 0) return;
+
+      btnEl.classList.add('packed-success-animation');
+
+      toProcess.forEach((icon, idx) => {
         const match = icon.getAttribute('onclick').match(/'([^']+)'/);
-        if (match && icon.classList.contains('active') !== target) {
-          togglePackItem(icon, match[1]);
+        if (match) {
+          setTimeout(() => {
+            togglePackItem(icon, match[1]);
+            if (idx === toProcess.length - 1) {
+              if (typeof updateProgressBar === 'function') updateProgressBar();
+              btnEl.classList.remove('packed-success-animation');
+            }
+          }, idx * 15);
         }
       });
-      
-      if (typeof updateProgressBar === 'function') updateProgressBar();
 
       // Button feedback
       const originalTitle = btnEl.title;
