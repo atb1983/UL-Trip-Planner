@@ -732,6 +732,12 @@ function _updateBasicUI(r) { // Global function
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
   document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+
+  const gearSummaryEl = document.getElementById('out-gear-summary');
+  if (gearSummaryEl) {
+    gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
+    gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
+  }
 }
 
 function _updateHazards(r) { // Global function

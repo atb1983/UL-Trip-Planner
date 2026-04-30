@@ -45,6 +45,12 @@ function _updateBasicUI(r) {
   document.getElementById('mock-badge').classList.toggle('hidden', r.weatherMode !== 'mock');
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
   document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+
+  const gearSummaryEl = document.getElementById('out-gear-summary');
+  if (gearSummaryEl) {
+    gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
+    gearSummaryEl.classList.toggle('hidden', !r.gearSummaryHtml);
+  }
 }
 
 function _updateWeather(r) {

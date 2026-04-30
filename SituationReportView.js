@@ -260,15 +260,53 @@ const SituationReportView = {
           ? `${data.clothing} recommended. Note: ${data.advice}`
           : `We suggest ${data.clothing} due to ${data.advice}`);
 
-    const content = `&nbsp;&nbsp;&nbsp;⚡ <b>Tactics:</b> ${tactics}<br>` +
-      `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${data.gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> minimum temperature)</i>${data.sleepTxt}<br>` +
-      `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
-      `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear, mutirtion and hydration are dynamically calculated for this mission.</div>`;
+    const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
+      `<div style="margin-bottom: 8px;">⚡ <b>Tactics:</b> ${tactics}</div>` +
+      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> profile <i style="opacity: 0.7; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
+      `<div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; opacity: 0.5; font-size: 12px; font-style: italic;">` +
+        `Weights, nutrition, and hydration volumes are dynamically computed for this mission window.` +
+      `</div></div>`;
 
     return `<details class="sit-rep-details">` +
-           `<summary>🛡️ GEAR & TACTICS <small style="opacity:0.6;">(${data.gearRange} Setup)</small></summary>` +
+           `<summary>🛡️ MISSION LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `</details>`;
+  },
+
+  renderGearLogisticsSummary(data) {
+    const isStandard = data.clothing.includes("Standard layers");
+    const tacticsLine = (data.advice === "No tactical adjustments.")
+      ? `Operational profile: Standard layers.`
+      : `Prioritizing ${data.clothing} due to ${data.advice}`;
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">🛡️</span> MISSION LOGIC <span style="opacity: 0.4; font-weight: 400;">— ${data.gearRange} SETUP</span>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 14px; line-height: 1.4;">
+          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="color: #e67e22; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">📡 Context</div>
+            System optimized for <b>${data.minTemp}º</b> minimum feel.
+          </div>
+
+          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="color: #3498db; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Tactics</div>
+            ${tacticsLine}
+          </div>
+
+          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
+            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
+          </div>
+        </div>
+
+        <div style="margin-top:10px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
+          Base weights, nutrition, and hydration volumes are dynamically computed for this mission.
+        </div>
+      </div>
+    `;
   },
 
   renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
