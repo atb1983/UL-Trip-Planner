@@ -47,11 +47,12 @@ const SituationReportView = {
           to { opacity: 1; transform: translateX(0); }
         }
 
-        .essentials-row { 
-          display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.08); 
-          font-size: 18px; animation: row-entrance 0.4s ease-out backwards;
+        .todo-item.essentials-item {
+          display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); 
+          font-size: 14px; animation: row-entrance 0.4s ease-out backwards;
+          background: transparent;
         }
-        .essentials-row:last-child { border-bottom: none; }
+        .todo-item.essentials-item:last-child { border-bottom: none; }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
@@ -96,6 +97,18 @@ const SituationReportView = {
 
         .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
+
+        .category-footer {
+          margin-top: 12px;
+          padding-top: 10px;
+          border-top: 1px solid rgba(255,255,255,0.1);
+          display: flex;
+          justify-content: space-between;
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          opacity: 0.6;
+        }
       </style>
     `;
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';

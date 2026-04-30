@@ -196,7 +196,8 @@
      */
     function packAllCategoryItems(categoryKey, btnEl) {
       const cardId = categoryKey === 'clothing' ? 'clothing-card' :
-                     categoryKey === 'dog' ? 'dog-card-section' : 'out-sleep-card';
+                     categoryKey === 'dog' ? 'dog-card-section' : 
+                     categoryKey === 'essentials' ? 'essentials-card' : 'out-sleep-card';
       const container = document.getElementById(cardId);
       if (!container) return;
 

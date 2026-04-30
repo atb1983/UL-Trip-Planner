@@ -1041,6 +1041,63 @@ function _updateNutrition(r) { // Global function
   cont.innerHTML = html;
 }
 
+function _getCategoryStats(values) {
+  if (!lastApiResult) return { packed: 0, total: 0, weight: 0 };
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  let totalCount = 0;
+  let packedCount = 0;
+  let totalWeight = 0;
+
+  const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+
+  values.forEach(val => {
+    if (!val || val === "-") return;
+    const parts = val.toString().split(" + ");
+    parts.forEach(part => {
+      // Strip HTML and Emojis to get a clean search string
+      const textContent = part.replace(/<[^>]*>?/gm, '').trim();
+      const searchName = textContent.replace(emojiRegex, '').trim().toLowerCase();
+      
+      if (!searchName) return;
+      totalCount++;
+
+      const item = lastApiResult.totalList.find(i => {
+        const iClean = i.name.replace(emojiRegex, '').trim().toLowerCase();
+        return iClean === searchName || searchName.includes(iClean);
+      });
+
+      if (item) {
+        const isPacked = item.isWorn || saved[item.name] === true || saved[searchName] === true;
+        if (isPacked) packedCount++;
+        totalWeight += item.weight;
+      }
+    });
+  });
+  return { packed: packedCount, total: totalCount, weight: totalWeight };
+}
+
+function _renderCategoryFooter(stats, categoryKey) {
+  const remaining = stats.total - stats.packed;
+  const weightDisplay = stats.weight < 1 
+    ? Math.round(stats.weight * 1000) + "g" 
+    : stats.weight.toFixed(2) + "kg";
+
+  const isAllPacked = stats.total > 0 && remaining === 0;
+  const actionBtn = stats.total > 0 ? 
+    `<span class="pack-icon pack-all ${isAllPacked ? 'active' : ''}" onclick="event.stopPropagation(); packAllCategoryItems('${categoryKey}', this)" style="font-size: 16px; margin-left: 10px; filter: grayscale(${isAllPacked ? 0 : 1}); opacity: ${isAllPacked ? 1 : 0.6};" title="${isAllPacked ? 'Unpack Category' : 'Pack Category'}">🎒</span>` : "";
+
+  return `
+    <div class="category-footer" style="align-items: center;">
+      <div style="display: flex; gap: 10px; flex: 1;">
+        <span>✅ ${stats.packed} Packed</span>
+        <span>🎒 ${remaining} Left</span>
+        <span style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
+      </div>
+      ${actionBtn}
+    </div>
+  `;
+}
+
 /**
  * Essentials Checklist Filtering Logic
  */
@@ -1103,6 +1160,13 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
     cont.appendChild(div);
   });
   filterEssentials(); // Apply current filter after full list is rendered
+  
+  // Add footer to Essentials
+  const essStats = _getCategoryStats(list.map(i => i.name));
+  const footerDiv = document.createElement('div');
+  footerDiv.innerHTML = _renderCategoryFooter(essStats, 'essentials');
+  cont.appendChild(footerDiv);
+
   updateProgressBar();
 }
 

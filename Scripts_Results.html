@@ -74,10 +74,8 @@ function _updateGearSections(r) {
   const c = r.clothing;
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   
-  const weatherSummary = SituationReportView.renderWeatherSummaryForGear(r.weather);
-
   document.getElementById('out-cloth').innerHTML = 
-    weatherSummary +
+    (r.weather?.current?.condition ? `<div style="margin-bottom:10px; opacity:0.6; font-size:12px;">📊 Optimized for ${r.weather.current.condition} conditions.</div>` : "") +
     createGearRow("👕 Active", c.active) + 
     createGearRow("🧥 Static", c.static) +
     createGearRow("🌧️ Shell", c.shell) + 
@@ -92,6 +90,9 @@ function _updateGearSections(r) {
   if (clothingWeatherIconEl) clothingWeatherIconEl.innerHTML = `<div class="custom-tooltip" style="width:150px;">${r.clothing.weatherTooltip}</div>${r.clothing.weatherIcon}`;
   
   _updateCategoryProgress('prog-cloth', [c.active, c.static, c.shell, c.bottom, c.socks, c.shoes, c.gloves, c.accessories, c.extra]);
+
+  const clothStats = _getCategoryStats([c.active, c.static, c.shell, c.bottom, c.socks, c.shoes, c.gloves, c.accessories, c.extra]);
+  document.getElementById('out-cloth').innerHTML += _renderCategoryFooter(clothStats, 'clothing'); // Now globally available
 
   const sleepCard = document.getElementById('out-sleep-card');
   if (sleepCard) {
@@ -112,6 +113,9 @@ function _updateGearSections(r) {
         createGearRow("🧣 Accessories", s.acc);
       
       _updateCategoryProgress('prog-sleep', [s.tent, s.pad, s.bag, s.base, s.acc]);
+      
+      const sleepStats = _getCategoryStats([s.tent, s.pad, s.bag, s.base, s.acc]);
+      document.getElementById('out-sleep').innerHTML += _renderCategoryFooter(sleepStats, 'sleep'); // Now globally available
     }
   }
   
@@ -123,6 +127,9 @@ function _updateGearSections(r) {
       (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
     
     _updateCategoryProgress('prog-dog', [r.dog.active, r.dog.sleep, r.dog.extra]);
+
+    const dogStats = _getCategoryStats([r.dog.active, r.dog.sleep, r.dog.extra]);
+    document.getElementById('out-dog').innerHTML += _renderCategoryFooter(dogStats, 'dog'); // Now globally available
   }
 }
 
