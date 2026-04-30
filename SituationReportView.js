@@ -87,6 +87,13 @@ const SituationReportView = {
         .gear-item-packable.packed, .todo-item.checked { opacity: 0.5; transition: opacity 0.3s; }
 
         .gear-item-packable .custom-tooltip { bottom: 125%; left: 50%; transform: translateX(-50%); }
+
+        /* Glow Effects for Wind Rose */
+        @keyframes grid-glow-night { 0%, 100% { box-shadow: 0 0 5px rgba(162, 155, 254, 0.2); } 50% { box-shadow: 0 0 15px rgba(162, 155, 254, 0.5); } }
+        @keyframes grid-glow-storm { 0%, 100% { box-shadow: 0 0 5px rgba(255, 118, 117, 0.3); } 50% { box-shadow: 0 0 20px rgba(255, 118, 117, 0.6); } }
+        .rose-glow-night { animation: grid-glow-night 3s infinite ease-in-out; border: 1px solid rgba(162, 155, 254, 0.3) !important; }
+        .rose-glow-storm { animation: grid-glow-storm 1.5s infinite ease-in-out; border: 1px solid rgba(255, 118, 117, 0.5) !important; }
+
         .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
       </style>
@@ -404,7 +411,7 @@ const SituationReportView = {
         details.tactical-dive summary::-webkit-details-marker { display: none; }
         details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
         .env-tactics-bg {
-          background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg');
+          background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8));
           background-size: cover; background-position: center; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
       </style>
@@ -499,8 +506,12 @@ const SituationReportView = {
     };
     const tarpTip = orientationTips[compass] || "Minimize surface area exposed to wind.";
 
+    let gridClass = "";
+    if (isStorm) gridClass = "rose-glow-storm";
+    else if (isOvernight) gridClass = "rose-glow-night";
+
     const gridBorderStyle = isStorm 
-      ? "border: 2px solid #ff7675; animation: storm-glow 1.5s infinite;" 
+      ? "border: 2px solid #ff7675;" 
       : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);";
 
     if (isOvernight) {
@@ -525,7 +536,7 @@ const SituationReportView = {
         `<div style="height: 1px; background: rgba(64,62,55,0.1); margin: 10px 0;"></div>` +
         `<div style="font-size: ; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
         `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
-        `<div style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.8) 100%), url('https://i.pinimg.com/736x/b3/56/05/b35605af97fde35a89004b089500755b.jpg'); background-size: cover; background-position: center; backdrop-filter: blur(1px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
+        `<div class="${gridClass}" style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.8) 100%), url('https://wallpaperinspo.com/wp-content/uploads/2025/11/black-minimal-wallpapers-minimal-pine-needle-bottom-phone-768x1371.webp'); background-size: cover; background-position: bottom; backdrop-filter: blur(1px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;

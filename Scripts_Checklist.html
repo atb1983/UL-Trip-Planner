@@ -35,13 +35,16 @@ function renderChecklist(list, syncedNames = []) {
     const isWorn = !!item.isWorn;
     const isChecked = isWorn || saved[item.name] === true;
     
-    // Use the common renderPackableItem function for consistency
+    const div = document.createElement('div');
+    div.className = "gear-row essentials-item"; // Use gear-row for layout, essentials-item for specific logic
+    div.style.animationDelay = (idx * 0.04) + "s";
+    
     const itemHtml = SituationReportView.renderPackableItem(
       item.name, isChecked, item.weight, item.icon, item.categoryType, item.isConsumable, isWorn
     );
-    const div = document.createElement('div'); // Create a div to hold the item HTML
-    div.className = `essentials-item`; // Apply essentials-item class for specific styling
-    div.innerHTML = itemHtml; // Insert the rendered HTML
+
+    div.innerHTML = `<span class="label" style="display:none"></span>` + // Dummy span to satisfy potential CSS dependencies
+                    `<div style="width:100%; display:flex; justify-content:space-between; align-items:center;">${itemHtml}</div>`;
     
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', !!item.isConsumable);
