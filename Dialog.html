@@ -163,7 +163,8 @@
       }
 
       btnEl.disabled = true;
-      btnEl.classList.add('packed-success-animation');
+      const actionText = target ? "PACKING" : "UNPACKING";
+      btnEl.classList.add('processing-animation');
 
       toProcess.forEach((icon, idx) => {
         const match = icon.getAttribute('onclick').match(/'([^']+)'/);
@@ -173,14 +174,14 @@
             togglePackItem(icon, match[1]);
           }
           
-          btnEl.innerHTML = `⌛ PACKING ${idx + 1}/${toProcess.length}...`;
+          btnEl.innerHTML = `⌛ ${actionText} ${idx + 1}/${toProcess.length}...`;
           
           // Run completion logic once the last timer in the sequence fires
           if (idx === toProcess.length - 1) {
             setTimeout(() => {
-              if (typeof updateProgressBar === 'function') updateProgressBar();
               btnEl.disabled = false;
-              btnEl.classList.remove('packed-success-animation');
+              btnEl.classList.remove('processing-animation');
+              if (typeof updateProgressBar === 'function') updateProgressBar();
             }, 200);
           }
         }, idx * 15);

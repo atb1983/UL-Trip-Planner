@@ -455,20 +455,26 @@ function packAllRecommendedItems() {
 function _checkPackAllState() {
   const packAllBtn = document.getElementById('btn-pack-all');
   if (!packAllBtn) return;
-  
-  const totalItems = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)').length;
-  const checkedItems = document.querySelectorAll('.pack-icon.active:not(.pack-all):not(#toggle-all-pack-icon)').length;
-  
-  const remaining = totalItems - checkedItems;
 
-  if (totalItems > 0 && remaining === 0) {
-    packAllBtn.innerHTML = "🏆 ALL GEAR PACKED";
+  const icons = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)');
+  const remainingIcons = Array.from(icons).filter(i => !i.classList.contains('active'));
+  const remaining = remainingIcons.length;
+
+  if (icons.length > 0 && remaining === 0) {
+    packAllBtn.innerHTML = "✨ ALL GEAR PACKED";
+    packAllBtn.title = "Operational readiness: 100%. Click to unpack all.";
     packAllBtn.classList.add('packed-success');
-    packAllBtn.disabled = true;
   } else {
-    packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${remaining} REMAINING)`;
+    // Collect names of remaining items for the tooltip
+    const names = remainingIcons.map(i => i.getAttribute('data-name')).filter(Boolean);
+    const nameList = names.length > 6 ? names.slice(0, 6).join(', ') + '...' : names.join(', ');
+    
+    const anyPacked = icons.length > remaining;
+    const label = anyPacked ? 'PACK REMAINING' : 'PACK ALL GEAR';
+    
+    packAllBtn.innerHTML = `🎒 ${label} (${remaining} LEFT)`;
+    packAllBtn.title = names.length > 0 ? `Remaining: ${nameList}` : "Pack suggested items";
     packAllBtn.classList.remove('packed-success');
-    packAllBtn.disabled = false;
   }
 }
 
