@@ -36,7 +36,7 @@ function draw(r) {
 function _updateBasicUI(r) {
   const hasW = !!r.weather, w = r.weather;
   google.script.run.withSuccessHandler(names => {
-    renderChecklist(r.totalList, names);
+    renderChecklist(r.essentialsList, names);
   }).getSyncedGearNames();
 
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.cityInput || "Manual Location"));
