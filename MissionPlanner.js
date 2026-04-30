@@ -170,12 +170,12 @@ class MissionPlanner {
       for (const key in obj) {
         let val = obj[key];
         if (val && val !== "-" && val !== "None" && typeof val === 'string') {
-          // Handle items grouped with '+' (e.g. "Shirt + Fleece")
           const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
+            const isRecommended = part.includes('style="color: #e67e22;"'); 
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
             const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
             const isPacked = packedItems.includes(rawName);
-            return SituationReportView.renderPackableItem(part, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn);
+            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended);
           });
           obj[key] = renderedParts.join(" + ");
         }

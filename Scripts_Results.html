@@ -65,7 +65,10 @@ function _updateGearSections(r) {
   const c = r.clothing;
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   
+  const weatherSummary = SituationReportView.renderWeatherSummaryForGear(r.weather);
+
   document.getElementById('out-cloth').innerHTML = 
+    weatherSummary +
     createGearRow("👕 Active", c.active) + 
     createGearRow("🧥 Static", c.static) +
     createGearRow("🌧️ Shell", c.shell) + 
@@ -389,22 +392,26 @@ function packAllRecommendedItems() {
   // Force a full re-calculation and re-render to update all UI elements and server state
   process(true); 
 
-  // Button feedback
+  // Permanent Button feedback
   const packAllBtn = document.getElementById('btn-pack-all');
-  if (packAllBtn) {
-    // Check if all items are actually packed
-    const allItems = document.querySelectorAll('.gear-item-packable, .essentials-item');
-    const allPacked = Array.from(allItems).every(item => item.classList.contains('packed'));
+  if (packAllBtn) _checkPackAllState();
+}
 
-    if (allPacked) {
-      packAllBtn.innerHTML = "✅ ALL GEAR PACKED";
-      packAllBtn.disabled = true;
-      packAllBtn.classList.add('packed-success-animation'); // Keep animation for initial feedback
-    } else {
-      // If not all packed (e.g., some were already packed), still provide temporary feedback
-      packAllBtn.classList.add('packed-success-animation');
-      setTimeout(() => packAllBtn.classList.remove('packed-success-animation'), 2000);
-    }
+function _checkPackAllState() {
+  const packAllBtn = document.getElementById('btn-pack-all');
+  if (!packAllBtn) return;
+  
+  const totalItems = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)').length;
+  const checkedItems = document.querySelectorAll('.pack-icon.active:not(.pack-all):not(#toggle-all-pack-icon)').length;
+  
+  if (totalItems > 0 && totalItems === checkedItems) {
+    packAllBtn.innerHTML = "✅ ALL GEAR PACKED";
+    packAllBtn.style.opacity = "0.7";
+    packAllBtn.disabled = true;
+  } else {
+    packAllBtn.innerHTML = "🎒 PACK ALL GEAR";
+    packAllBtn.style.opacity = "1";
+    packAllBtn.disabled = false;
   }
 }
 

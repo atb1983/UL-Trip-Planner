@@ -11,7 +11,7 @@ function filterEssentials(category, btn) {
     b.classList.toggle('active', b.getAttribute('data-filter') === currentEssentialsFilter);
   });
 
-  const items = document.querySelectorAll('#checklist-container .todo-item');
+  const items = document.querySelectorAll('#checklist-container .essentials-item');
   items.forEach(el => {
     const cat = el.getAttribute('data-category');
     if (currentEssentialsFilter === 'all' || cat === currentEssentialsFilter) {
@@ -31,7 +31,7 @@ function renderChecklist(list, syncedNames = []) {
   
   list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
   
-  list.forEach(item => {
+  list.forEach((item, idx) => {
     const isWorn = !!item.isWorn;
     const isChecked = isWorn || saved[item.name] === true;
     

@@ -167,7 +167,7 @@ const SituationReportView = {
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false) {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
     if (!name || name === "-") return name;
     const activeClass = isPacked ? 'active' : '';
     const packedClass = isPacked ? 'packed' : '';
@@ -180,11 +180,13 @@ const SituationReportView = {
     if (category) tooltipContent += `<br>Category: ${category}`;
     if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
+    if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
     const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
+    const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
 
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
-             `<span class="strike-label">${displayIcon}${name}</span>` +
+             `<span class="strike-label">${displayIcon}${name}</span>${recommendedTag}` +
              `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${weight}" title="Pack this item">🎒</span>` +
              `${weightTooltip}` +
            `</span>`;
@@ -536,7 +538,7 @@ const SituationReportView = {
         `<div style="height: 1px; background: rgba(64,62,55,0.1); margin: 10px 0;"></div>` +
         `<div style="font-size: ; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
         `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
-        `<div class="${gridClass}" style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.7) 100%), url('https://www.transparenttextures.com/patterns/topography.png'), url('https://wallpaperinspo.com/wp-content/uploads/2025/11/black-minimal-wallpapers-minimal-pine-needle-bottom-phone-768x1371.webp'); background-size: auto, auto, cover; background-position: center, center, bottom; backdrop-filter: blur(1px); width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
+        `<div class="${gridClass}" style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, #1a1a1a 0%, #0a0a0a 100%), url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;
@@ -545,7 +547,7 @@ const SituationReportView = {
                                   `The wind rose indicates optimal tent orientation. The ⛺ icon shows your tent's suggested rear-facing position relative to the prevailing wind (🚩).` +
                                   `</div>`;
 
-      const content = `<div style="background: #111 url('https://www.transparenttextures.com/patterns/topography.png'); background-size: auto; background-position: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
+      const content = `<div style="background: #111 url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.2px; font-weight: bold;">Tactical Directive</small>` +
           `<div style="font-size: 15px; line-height: 1.6; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">` +
             `💡 <b>Pitch:</b> 🧭 Orient tent rear towards ${compass}. ${tarpTip} ⚓ Anchor windward corners first to prevent kiting. <br>🌡️ <b>Temperature:</b> ${temp}°C` +
