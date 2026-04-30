@@ -413,9 +413,7 @@ const SituationReportView = {
         details.tactical-dive summary::-webkit-details-marker { display: none; }
         details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
         .env-tactics-bg {
-          background: radial-gradient(circle at top right, rgba(46, 204, 113, 0.05) 0%, transparent 70%), 
-                      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 100 100'%3E%3Cpath d='M0 100 L30 40 L60 100 M40 100 L70 50 L100 100' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='0.5'/%3E%3C/svg%3E"), 
-                      #080808;
+          background: radial-gradient(circle at top right, rgba(46, 204, 113, 0.05) 0%, transparent 70%), #080808;
           border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
         
