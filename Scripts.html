@@ -1325,6 +1325,13 @@ function updateProgressBar() {
     }
   }
 
+  // Position UL Limit Marker dynamically based on total mass scale
+  const ulMarker = document.querySelector('.ul-limit-marker');
+  if (ulMarker && totalMass > 0) {
+    const target = lastApiResult.ulTarget || 5.0;
+    ulMarker.style.left = (target / totalMass * 100) + '%';
+  }
+
   // Highlight red if the total estimated weight exceeds the configured limit
   weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
 }
