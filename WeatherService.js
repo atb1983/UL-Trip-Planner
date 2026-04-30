@@ -370,11 +370,11 @@ const WeatherInteractor = {
 
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
       
-      // OWM 2.5 doesn't provide daily sun/moon data. Reusing global Today's values.
-      const daySunrise = getTime(sunriseRaw);
-      const daySunset = getTime(sunsetRaw);
-      const dayMoonrise = "N/A";
-      const dayMoonset = "N/A";
+      // Extract sun/moon data from top-level (useful for Mock scenarios) or default to OWM 2.5 globals
+      const daySunrise = (data.sys && data.sys.sunrise) ? getTime(data.sys.sunrise) : getTime(sunriseRaw);
+      const daySunset = (data.sys && data.sys.sunset) ? getTime(data.sys.sunset) : getTime(sunsetRaw);
+      const dayMoonrise = data.moonrise || "N/A";
+      const dayMoonset = data.moonset || "N/A";
       const dayMoonPhase = null;
 
       // Hourly source should follow the start point, even across date boundaries
