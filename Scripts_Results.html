@@ -417,13 +417,15 @@ function _checkPackAllState() {
   const totalItems = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)').length;
   const checkedItems = document.querySelectorAll('.pack-icon.active:not(.pack-all):not(#toggle-all-pack-icon)').length;
   
-  if (totalItems > 0 && totalItems === checkedItems) {
-    packAllBtn.innerHTML = "✅ ALL GEAR PACKED";
-    packAllBtn.style.opacity = "0.7";
+  const remaining = totalItems - checkedItems;
+
+  if (totalItems > 0 && remaining === 0) {
+    packAllBtn.innerHTML = "🏆 ALL GEAR PACKED";
+    packAllBtn.classList.add('packed-success');
     packAllBtn.disabled = true;
   } else {
-    packAllBtn.innerHTML = "🎒 PACK ALL GEAR";
-    packAllBtn.style.opacity = "1";
+    packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${remaining} REMAINING)`;
+    packAllBtn.classList.remove('packed-success');
     packAllBtn.disabled = false;
   }
 }

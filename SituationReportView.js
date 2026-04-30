@@ -11,7 +11,7 @@ const SituationReportView = {
    * Renders a "Pack All" toggle icon for section headers.
    */
   renderPackAllIcon(sectionId) {
-    return `<span class="pack-icon pack-all" onclick="togglePackAll('${sectionId}')" title="Toggle all items in this section">🎒</span>`;
+    return `<span class="pack-icon pack-all" onclick="togglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
   },
 
   renderBriefing(data) {
@@ -48,8 +48,8 @@ const SituationReportView = {
         }
 
         .essentials-row { 
-          display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; 
-          animation: row-entrance 0.4s ease-out backwards;
+          display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.08); 
+          font-size: 15px; animation: row-entrance 0.4s ease-out backwards;
         }
         .essentials-row:last-child { border-bottom: none; }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
@@ -99,10 +99,76 @@ const SituationReportView = {
       </style>
       <script>
         /**
+         * Updates the mission status and weight gauge.
+         */
+        function checkGlobalPackingProgress() {
+          const progressBar = document.getElementById('progress-bar');
+          const statusMsg = document.querySelector('.status-msg');
+          const statusBanner = document.querySelector('.status-banner');
+          const weightTag = document.querySelector('.weight-tag');
+          const ulTarget = parseFloat(document.getElementById('ul-target-val')?.value || 5.5);
+
+          // Weight Gauge Logic
+          let totalBase = 0, totalCons = 0, totalWorn = 0;
+          const activeIcons = document.querySelectorAll('.pack-icon.active');
+          
+          activeIcons.forEach(icon => {
+            const w = parseFloat(icon.getAttribute('data-weight') || 0);
+            const isCons = icon.getAttribute('data-cons') === 'true';
+            const isWorn = icon.getAttribute('data-worn') === 'true';
+            
+            if (isWorn) totalWorn += w;
+            else if (isCons) totalCons += w;
+            else totalBase += w;
+          });
+
+          const totalWeight = totalBase + totalCons;
+          
+          // Update Distribution Bar (Scaling relative to 10kg max for visual clarity)
+          const scale = 10; 
+          const baseFill = document.querySelector('.dist-fill-base');
+          const consFill = document.querySelector('.dist-fill-cons');
+          const wornFill = document.querySelector('.dist-fill-worn');
+          
+          if (baseFill) baseFill.style.width = (totalBase / scale * 100) + '%';
+          if (consFill) consFill.style.width = (totalCons / scale * 100) + '%';
+          if (wornFill) wornFill.style.width = (totalWorn / scale * 100) + '%';
+
+          // Update Weight Text
+          const weightDisplay = document.getElementById('current-weight-display');
+          if (weightDisplay) weightDisplay.innerText = totalWeight.toFixed(2) + 'kg';
+
+          // UL Target Achievement
+          if (weightTag) {
+            const isUL = totalBase <= ulTarget;
+            weightTag.classList.toggle('ul-goal-success', isUL);
+            if (isUL) {
+               weightTag.innerHTML = '⚖️ ' + totalBase.toFixed(2) + 'kg <small>(UL ACHIEVED)</small>';
+            } else {
+               weightTag.innerHTML = '⚖️ ' + totalBase.toFixed(2) + 'kg';
+            }
+          }
+          
+          if (progressBar && progressBar.style.width === '100%') {
+            if (statusMsg) statusMsg.innerHTML = "🏆 ALL GEAR PACKED";
+            if (statusBanner) statusBanner.setAttribute('data-status', 'packed');
+          } else if (statusMsg) {
+            statusMsg.innerHTML = "📋 MISSION PREP";
+            if (statusBanner) statusBanner.removeAttribute('data-status');
+          }
+        }
+
+        /**
          * Toggles all packable items within a specific DOM container.
          */
         function togglePackAll(sectionId) {
-          const container = document.getElementById(sectionId);
+          let container = document.getElementById(sectionId);
+          
+          // Fallback if the ID was assigned to a wrapper instead of the list
+          if (!container) {
+             container = document.querySelector('[data-section="' + sectionId + '"]');
+          }
+          
           if (!container) return;
           const packAllIcon = container.querySelector('.pack-all');
           const shouldPack = !packAllIcon.classList.contains('active');
@@ -123,6 +189,10 @@ const SituationReportView = {
           if (names.length > 0) {
             google.script.run.toggleMultipleItemsPacked(names, shouldPack);
           }
+
+          // Trigger progress update
+          if (typeof updateProgress === 'function') updateProgress();
+          setTimeout(checkGlobalPackingProgress, 400);
         }
 
         /**
@@ -146,6 +216,10 @@ const SituationReportView = {
               packAllIcon.classList.toggle('active', allPacked);
             }
           }
+
+          // Trigger progress update
+          if (typeof updateProgress === 'function') updateProgress();
+          setTimeout(checkGlobalPackingProgress, 400);
         }
       </script>
     `;
@@ -182,12 +256,14 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
+    const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
     const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
+    const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
-             `<span class="strike-label">${displayIcon}${name}</span>${recommendedTag}` +
-             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${weight}" title="Pack this item">🎒</span>` +
+             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
              `${weightTooltip}` +
            `</span>`;
   },

@@ -272,6 +272,18 @@
       border-color: #a78bfa; 
     }
 
+    /* Mission Success Theme */
+    .status-banner[data-status="packed"] {
+      background: linear-gradient(135deg, #16a085, #2ecc71) !important;
+      border-color: #27ae60 !important;
+      animation: pulse-success 2s infinite;
+    }
+    @keyframes pulse-success {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.4); }
+      70% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(46, 204, 113, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+    }
+
     /* Danger Override: If status is Red, keep the pulse animation */
     [data-status="&#128308;"] { animation: pulse 2s infinite; border-color: #ff7675 !important; }
 
@@ -1050,12 +1062,55 @@ body {
     }
     /* Distribution Bar */
     .dist-container { margin-top: 10px; }
-    .dist-bar { 
-      height: 8px; 
+    .dist-bar {
+      position: relative;
+      height: 12px; 
       background: rgba(255,255,255,0.05); 
-      border-radius: 4px; 
+      border-radius: 6px; 
       overflow: hidden; 
       display: flex;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    #btn-pack-all {
+      width: 100%;
+      margin: 15px 0 25px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--accent), #2980b9);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      border-radius: 12px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+    }
+    #btn-pack-all:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+    }
+    #btn-pack-all.packed-success {
+      background: linear-gradient(135deg, #16a085, #2ecc71);
+      border-color: #27ae60;
+      box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+      opacity: 0.9;
+    }
+
+    .ul-limit-marker {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 100%;
+      background: #f1c40f;
+      z-index: 5;
+      box-shadow: 0 0 5px rgba(241, 196, 15, 0.5);
     }
     .dist-fill-base { 
       height: 100%; 
