@@ -250,6 +250,7 @@ function switchMainTab(tabId) {
   document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
 
   _updateMissionProgress(tabId);
+  if (typeof updateProgressBar === 'function') updateProgressBar();
 
   // Restore log notes draft if moving to log tab
   if (tabId === 'log') {

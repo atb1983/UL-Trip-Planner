@@ -1577,9 +1577,22 @@ body {
     border-radius: 6px;
     transition: all 0.2s;
   }
-  .filter-btn.active {
-    background: var(--accent);
-    color: white;
-    border-color: var(--accent);
+
+  /* Prettier Next Step Buttons */
+  .next-step-btn {
+    margin-top: 30px !important;
+    background: linear-gradient(135deg, var(--accent), #2980b9) !important;
+    padding: 18px !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    letter-spacing: 1.5px !important;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+    transition: all 0.3s ease !important;
+    border: 1px solid rgba(255,255,255,0.1) !important;
+  }
+  .next-step-btn:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 25px rgba(52, 152, 219, 0.5);
+    filter: brightness(1.1);
   }
 </style>
