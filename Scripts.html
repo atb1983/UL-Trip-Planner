@@ -120,7 +120,7 @@ function _handleTooltipToggle(event, el, className) {
   el.classList.toggle('active');
 }
 
-function clearLocation() {
+function clearLocation() { // Global function
   const locIn = document.getElementById('loc-in');
   locIn.value = '';
   toggleClearBtn();
@@ -128,7 +128,7 @@ function clearLocation() {
 }
 
 function toggleClearBtn() {
-  const locIn = document.getElementById('loc-in');
+  const locIn = document.getElementById('loc-in'); // Global function
   const clearBtn = document.getElementById('clear-loc-btn');
   if (clearBtn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
 }
@@ -142,7 +142,7 @@ function highlightLocationField() {
   }
 }
 
-function toggleTripNotes() {
+function toggleTripNotes() { // Global function
   if (!lastApiResult) return alert("Please calculate a mission first to use the Trip Log.");
   
   const panel = document.getElementById('trip-notes-panel');
@@ -161,7 +161,7 @@ function toggleTripNotes() {
 /**
  * Trip Log Rendering and Management
  */
-function renderTripNotesPanel(missionResult, logEntry = null) {
+function renderTripNotesPanel(missionResult, logEntry = null) { // Global function
   const panel = document.getElementById('trip-notes-panel');
   if (!panel) return;
 
@@ -259,7 +259,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   setRating('cold', 3);
 }
 
-function limitTags(select) {
+function limitTags(select) { // Global function
   const selected = Array.from(select.options).filter(o => o.selected);
   if (selected.length > 3) {
     alert("Select max 3 tags.");
@@ -267,14 +267,14 @@ function limitTags(select) {
   }
 }
 
-function getSeasonFromMonth(m) {
+function getSeasonFromMonth(m) { // Global function
   if (m >= 2 && m <= 4) return "Spring 🌸";
   if (m >= 5 && m <= 7) return "Summer ☀️";
   if (m >= 8 && m <= 10) return "Autumn 🍂";
   return "Winter ❄️";
 }
 
-function autoFillUnusedGear() {
+function autoFillUnusedGear() { // Global function
   const items = document.querySelectorAll('.todo-item:not(.checked)');
   const unusedNames = Array.from(items).map(el => el.querySelector('span').innerText.replace(/\s*\(Worn\)\s*/g, '').trim());
   const textarea = document.getElementById('trip-unused-items');
@@ -284,7 +284,7 @@ function autoFillUnusedGear() {
   }
 }
 
-function updateCharCounter(id, max) {
+function updateCharCounter(id, max) { // Global function
   const el = document.getElementById(id);
   const counter = document.getElementById(`${id}-counter`);
   if (el && counter) {
@@ -297,7 +297,7 @@ function updateCharCounter(id, max) {
 /**
  * Interactive Rating Logic
  */
-function setRating(type, val) {
+function setRating(type, val) { // Global function
   const container = document.getElementById(`${type}-rating-box`);
   if (!container) return;
   const icons = container.querySelectorAll('.rating-icon');
@@ -310,7 +310,7 @@ function setRating(type, val) {
 /**
  * Export Mission to PDF
  */
-function downloadMissionPdf(event) {
+function downloadMissionPdf(event) { // Global function
   if (!lastApiResult) return alert("No mission data to export.");
   const btn = event.target;
   const originalText = btn.innerText;
@@ -345,7 +345,7 @@ function downloadMissionPdf(event) {
     .exportMissionPdf(lastApiResult);
 }
 
-function saveCurrentTripLog() {
+function saveCurrentTripLog() { // Global function
   if (!lastApiResult) return alert("No mission data to save.");
   
   const tagsSelect = document.getElementById('log-mission-tags');
@@ -376,7 +376,7 @@ function saveCurrentTripLog() {
 let tripLogData = {}; // Stores data for the trip log panel
 let cachedSettingsData = null;
 
-function renderEmbeddedSettings() {
+function renderEmbeddedSettings() { // Global function
   const anchor = document.getElementById('embedded-settings-anchor');
   anchor.innerHTML = `<div style="text-align:center; padding:30px; opacity:0.6;">⌛ Loading Settings...</div>`;
   
@@ -464,7 +464,7 @@ function renderEmbeddedSettings() {
 /**
  * Collapsible Settings Categories
  */
-function toggleSettingsCategory(headerEl) {
+function toggleSettingsCategory(headerEl) { // Global function
   const block = headerEl.closest('.settings-category-block');
   const content = block.querySelector('.settings-category-block-content');
   headerEl.classList.toggle('collapsed');
@@ -472,7 +472,7 @@ function toggleSettingsCategory(headerEl) {
 }
 
 function filterEmbeddedSettings(query) {
-  const q = query.toLowerCase();
+  const q = query.toLowerCase(); // Global function
   const clearBtn = document.getElementById('eb-clear-search');
   if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
 
@@ -486,7 +486,7 @@ function filterEmbeddedSettings(query) {
   });
 }
 
-function clearEmbeddedSearch() {
+function clearEmbeddedSearch() { // Global function
   const input = document.getElementById('eb-search-input');
   input.value = '';
   filterEmbeddedSettings('');
@@ -494,7 +494,7 @@ function clearEmbeddedSearch() {
 }
 
 function scrollToCategory(categoryName) {
-  const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`);
+  const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`); // Global function
   if (categoryHeader) {
     // Ensure category is expanded before scrolling to it
     const block = categoryHeader.closest('.settings-category-block');
@@ -510,7 +510,7 @@ function scrollToCategory(categoryName) {
   }
 }
 
-function saveEmbeddedSettings() {
+function saveEmbeddedSettings() { // Global function
   const overrides = {};
   const estimates = cachedSettingsData.estimates;
   
@@ -530,7 +530,7 @@ function saveEmbeddedSettings() {
   }).saveAllGearSettings(overrides, settings);
 }
 
-function useCurrentLocation() {
+function useCurrentLocation() { // Global function
   if (!navigator.geolocation) {
     alert("Geolocation is not supported by your browser.");
     return;
@@ -568,7 +568,7 @@ function useCurrentLocation() {
   );
 }
 
-function changeStep(stepNumber) {
+function changeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
   const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
   if (stepNumber > currentStep) {
@@ -588,7 +588,7 @@ function changeStep(stepNumber) {
   });
 }
 
-function createGearRow(label, value, additionalClass = "") {
+function createGearRow(label, value, additionalClass = "") { // Global function
   let finalClass = "gear-row";
   if (additionalClass) finalClass += ` ${additionalClass}`;
   if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
@@ -597,7 +597,7 @@ function createGearRow(label, value, additionalClass = "") {
   return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
 }
 
-function handleGlobalError(err) {
+function handleGlobalError(err) { // Global function
   isProcessing = false;
   document.getElementById('loader').classList.add('hidden');
   showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
@@ -612,7 +612,7 @@ function showErrorOverlay(r) {
   document.getElementById('loader').classList.add('hidden');
 }
 
-function openExternal(type) {
+function openExternal(type) { // Global function
   if (!lastApiResult || !lastApiResult.weather) return;
   const w = lastApiResult.weather;
   const loc = w.location || "Current Location";
@@ -626,23 +626,23 @@ function openExternal(type) {
   if (url) window.open(url, '_blank');
 }
 
-function backToWizard() {
+function backToWizard() { // Global function
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   changeStep(1);
   window.scrollTo(0, 0);
 }
 
-function showDebugJson() {
+function showDebugJson() { // Global function
   if (!lastApiResult) return;
   let debugOutput = { "Weather Data": lastApiResult.weather };
   document.getElementById('debug-content').innerText = JSON.stringify(debugOutput, null, 2);
   document.getElementById('debug-overlay').classList.remove('hidden');
   document.getElementById('result-view').style.maxWidth = '1100px';
-  google.script.host.setWidth(1000);
+  google.script.host.setWidth(1000); // This is for the modal dialog, not the main app
 }
 
-function closeDebugJson() {
+function closeDebugJson() { // Global function
   document.getElementById('debug-overlay').classList.add('hidden');
   document.getElementById('result-view').style.maxWidth = '1100px'; // Reset to full width
   google.script.host.setWidth(1100);
@@ -651,11 +651,11 @@ function closeDebugJson() {
 /**
  * Global Navigation & Session Logic
  */
-function openGearSheet() {
+function openGearSheet() { // Global function
   google.script.run.withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
 }
 
-function clearCache() {
+function clearCache() { // Global function
   if (!confirm("Clear all data and results?")) return;
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
@@ -665,7 +665,7 @@ function clearCache() {
     .clearMissionState();
 }
 
-function refreshApp() {
+function refreshApp() { // Global function
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
   google.script.run
@@ -673,7 +673,7 @@ function refreshApp() {
     .clearLastResult(); // New server function to clear just the result, not params
 }
 
-function process(forceRefresh = false) {  
+function process(forceRefresh = false) { // Global function 
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
@@ -697,7 +697,7 @@ function process(forceRefresh = false) {
 /**
  * UI Rendering Orchestrator (SOLID: SRP)
  */
-function draw(r) {
+function draw(r) { // Global function
   lastApiResult = r;
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
@@ -713,14 +713,14 @@ function draw(r) {
   renderTripNotesPanel(r);
 }
 
-function _updateBasicUI(r) {
+function _updateBasicUI(r) { // Global function
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
   
   // Fetch synced gear names for the checklist
   google.script.run.withSuccessHandler(syncedNames => {
     renderChecklist(r.essentialsList, syncedNames);
   }).withFailureHandler(handleGlobalError).getSyncedGearNames();
-  document.getElementById('city-id-store').value = hasW ? w.cityId : "";
+  // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
@@ -729,12 +729,12 @@ function _updateBasicUI(r) {
   document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
 }
 
-function _updateHazards(r) {
+function _updateHazards(r) { // Global function
   const banner = document.querySelector('.status-banner');
   if (banner && r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
 }
 
-function _updateWeather(r) {
+function _updateWeather(r) { // Global function
   if (!r.weather) return;
   const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
   const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
@@ -816,7 +816,7 @@ function _updateWeather(r) {
   }
 }
 
-function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) {
+function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) { // Global function
   const isStartDay = containerId === 'card-today-split';
   const dayNames = ["Today", "Tomorrow", "Day After", "Following"];
   const dayLabel = dayNames[dayIdx] || "FUTURE";
@@ -903,7 +903,7 @@ function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHig
 /**
  * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
  */
-function _getSlotSeverity(slot, isHighIntensity) {
+function _getSlotSeverity(slot, isHighIntensity) { // Global function
   if (!slot) return null;
   const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
   const f = parseInt(slot.feel.toString().replace('°C', ''));
@@ -926,7 +926,7 @@ function _getSlotSeverity(slot, isHighIntensity) {
   return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
 }
 
-function getWeatherEmoji(condition, isNight) {
+function getWeatherEmoji(condition, isNight) { // Global function
   const c = (condition || "").toLowerCase();
   if (c.includes("thunderstorm")) return "⛈️";
   if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
@@ -937,7 +937,7 @@ function getWeatherEmoji(condition, isNight) {
   return isNight ? "🌙" : "🌡️";
 }
 
-function _updateGearSections(r) {
+function _updateGearSections(r) { // Global function
   const c = r.clothing, isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   document.getElementById('out-cloth').innerHTML = 
     createGearRow("👕 Active", c.active) + createGearRow("🧥 Static", c.static) +
@@ -1001,7 +1001,7 @@ function handleMenuAction(action) {
   }
 }
 
-function _updateNutrition(r) {
+function _updateNutrition(r) { // Global function
   const cont = document.getElementById('out-nutrition');
   if (!cont || !r.nutritionMeta) return;
   const m = r.nutritionMeta;
@@ -1030,28 +1030,35 @@ function _updateNutrition(r) {
   cont.innerHTML = html;
 }
 
-function renderChecklist(list, syncedGearNames = []) {
+function renderChecklist(list, syncedGearNames = []) { // Global function
   const cont = document.getElementById('checklist-container');
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
   list.forEach((item, idx) => {
     const isConsumable = item.consumable || item.isConsumable;
-    const isWorn = item.isWorn || false;
+    const isWorn = item.isWorn || false; // Worn items are always considered packed
     const isChecked = isWorn || (savedState[item.name] === true);
 
     let div = document.createElement('div');
-    div.className = "todo-item has-tooltip" + (isChecked ? " checked" : "") + (isConsumable ? " consumable" : "") + (isWorn ? " worn" : "");
-    div.setAttribute('onclick', "toggleCustomTooltip(event, this)");
+    div.className = `todo-item essentials-item has-tooltip ${isChecked ? "checked" : ""} ${isConsumable ? "consumable" : ""} ${isWorn ? "worn" : ""} ${item.categoryType || 'other'}`;
+    div.setAttribute('onclick', "toggleCustomTooltip(event, this)"); // Tooltip for the whole item
     
     // Staggered animation delay
     div.style.animationDelay = (idx * 0.04) + "s";
     
-    const cleanName = item.name.replace(/'/g, "\\'");
+    // Clean name for JS function call, but keep original for display
+    const cleanNameForJs = item.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim().replace(/'/g, "\\'");
+    
+    // The pack-icon's onclick handler should point to the global togglePackItem
+    // The item.name in the strike-label should be the original name, potentially with emoji
     div.innerHTML = `
-      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small>(Worn)</small>' : ''}</span> 
+      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small style="opacity:0.6;">(Worn)</small>' : ''}</span> 
       <span class="pack-icon ${isChecked ? 'active' : ''}" 
-            onclick="togglePackItem(this, '${cleanName}')" 
+            onclick="event.stopPropagation(); togglePackItem(this, '${cleanNameForJs}')" 
+            data-name="${cleanNameForJs}"
+            data-cons="${isConsumable}"
+            data-worn="${isWorn}"
             data-weight="${item.weight}" 
             title="Pack this item">🎒</span>
       <div class="custom-tooltip" style="width: 100px; text-align: center;">Est: ${item.weight.toFixed(2)}kg</div>`;
@@ -1059,7 +1066,9 @@ function renderChecklist(list, syncedGearNames = []) {
     div.setAttribute('data-weight', item.weight);
     div.setAttribute('data-consumable', isConsumable);
     div.setAttribute('data-worn', isWorn);
+    div.setAttribute('data-category', item.categoryType || 'other');
     cont.appendChild(div);
+    filterEssentials(); // Apply current filter after rendering
   });
   updateProgressBar();
 }
@@ -1067,7 +1076,7 @@ function renderChecklist(list, syncedGearNames = []) {
 /**
  * Trip Logs Management
  */
-function showPastLogs() {
+function showPastLogs() { // Global function
   const overlay = document.getElementById('trip-logs-overlay');
   const container = document.getElementById('logs-list-container');
   
@@ -1080,7 +1089,7 @@ function showPastLogs() {
     .getTripLogs();
 }
 
-function closePastLogs() {
+function closePastLogs() { // Global function
   document.getElementById('trip-logs-overlay').classList.add('hidden');
 }
 
@@ -1137,7 +1146,7 @@ function renderTripLogs(logs) {
   }).join('');
 }
 
-function filterTripLogs(query) {
+function filterTripLogs(query) { // Global function
   const q = query.toLowerCase();
   const clearBtn = document.getElementById('logs-clear-search');
   if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
@@ -1164,7 +1173,7 @@ function filterTripLogs(query) {
 /**
  * Reconstructs the Mission Wizard state from a past log
  */
-function loadLogEntry(sortedIndex, event) {
+function loadLogEntry(sortedIndex, event) { // Global function
   if (event) event.stopPropagation();
   const log = window.currentTripLogs[sortedIndex];
   if (!log || !log.missionParams) return alert("Log data is incomplete.");
@@ -1196,7 +1205,7 @@ function loadLogEntry(sortedIndex, event) {
   alert("Mission configuration loaded successfully!");
 }
 
-function deleteLogEntry(index, event) {
+function deleteLogEntry(index, event) { // Global function
   if (event) event.stopPropagation();
   if (!confirm("Are you sure you want to delete this trip log forever?")) return;
 
@@ -1210,7 +1219,7 @@ function deleteLogEntry(index, event) {
     .deleteTripLog(index);
 }
 
-function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) {
+function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function
   if (event) {
     event.preventDefault();
     event.stopPropagation();
@@ -1231,7 +1240,7 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
     .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
 }
 
-function updateProgressBar() {
+function updateProgressBar() { // Global function
   const items = document.querySelectorAll('.todo-item'), checked = document.querySelectorAll('.todo-item.checked');
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
   
@@ -1276,7 +1285,7 @@ function updateProgressBar() {
     icon.title = tip;
   });
 
-  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
+  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState(); // For Essentials "Pack All"
   if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
   if (typeof _checkPackAllState === 'function') _checkPackAllState();
 
@@ -1375,7 +1384,7 @@ function copyToClipboard(text, msg) {
   if (msg) alert(msg);
 }
 
-function applyWeatherStyles(id, type, value, icon) {
+function applyWeatherStyles(id, type, value, icon) { // Global function
   const el = document.getElementById(id);
   if (!el) return;
   const val = parseInt(value.toString().replace('°C', ''));
