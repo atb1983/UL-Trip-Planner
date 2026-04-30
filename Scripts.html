@@ -113,7 +113,7 @@ function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-t
 function _handleTooltipToggle(event, el, className) {
   if (event) event.stopPropagation();
   
-  // Close EVERYTHING active across any class to ensure 1 max tooltip
+  // Ensure only ONE tooltip is active globally
   document.querySelectorAll('.active').forEach(activeEl => {
     if (activeEl !== el) activeEl.classList.remove('active');
   });

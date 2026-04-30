@@ -1072,6 +1072,13 @@ body {
       border: 1px solid rgba(255,255,255,0.1);
     }
 
+    #btn-pack-all.packed-success {
+      background: linear-gradient(135deg, #16a085, #2ecc71);
+      border-color: #27ae60;
+      box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+      opacity: 0.9;
+    }
+
     #btn-pack-all {
       width: 100%;
       margin: 15px 0 25px 0;
@@ -1089,23 +1096,12 @@ body {
       letter-spacing: 1.5px;
       border-radius: 12px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
-    }
-    #btn-pack-all:hover:not(:disabled) {
-      transform: translateY(-2px);
-      filter: brightness(1.1);
-      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
-    }
-    #btn-pack-all.packed-success {
-      background: linear-gradient(135deg, #16a085, #2ecc71);
-      border-color: #27ae60;
-      box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
-      opacity: 0.9;
     }
 
     .ul-limit-marker {
       position: absolute;
       top: 0;
+      left: 55%; /* Represents 5.5kg on a 10kg scale */
       width: 2px;
       height: 100%;
       background: #f1c40f;
