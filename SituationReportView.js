@@ -413,8 +413,10 @@ const SituationReportView = {
         details.tactical-dive summary::-webkit-details-marker { display: none; }
         details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
         .env-tactics-bg {
-          background: #0f0f0f;
-          border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);
+          background: radial-gradient(circle at top right, rgba(46, 204, 113, 0.05) 0%, transparent 70%), 
+                      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 100 100'%3E%3Cpath d='M0 100 L30 40 L60 100 M40 100 L70 50 L100 100' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='0.5'/%3E%3C/svg%3E"), 
+                      #080808;
+          border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
         
         .wind-rose-instrument {
@@ -443,7 +445,7 @@ const SituationReportView = {
         }
         @keyframes cardinal-reveal { 0% { transform: scale(0.8) rotate(-15deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
         .cardinal-label {
-           font-family: 'Inter', sans-serif; font-weight: 900; font-size: 18px; 
+           font-family: inherit; font-weight: 800; font-size: 20px; 
            text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
            animation: cardinal-reveal 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
         }
@@ -568,20 +570,25 @@ const SituationReportView = {
       const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
         `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">🏕️ PITCH ASSISTANT</span>` +        
         `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>` +
-        `<div style="text-align: center; margin-top: 10px; font-size: 12px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase;">Compass Alignment: ${compass}</div>` +
+        `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
+          `Compass Alignment: ${compass}` +
+          `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">` +
+            `<b>Primary Wind Vector:</b> This indicates the direction the wind is traveling FROM. Your shelter ridgeline should align with this vector to minimize drag.` +
+          `</div>` +
+        `</div>` +
         `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;
 
       const content = `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.5px; font-weight: bold;">Mission Strategy</small>` +
-          `<div style="font-size: 14px; line-height: 1.6; color: #fff;">` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
+          `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
             `💡 Wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the <b>rear facing ${compass}</b> for maximum stability. <br><br>${tarpTip}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 10px;">` +
-          `<div style="font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; margin-bottom: 12px; letter-spacing: 1px;">Environmental Details</div>` +
+          `<div style="font-size: 13px; color: #666; text-transform: uppercase; font-weight: bold; margin-bottom: 12px; letter-spacing: 0.5px;">Environmental Details</div>` +
           `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
         `</div>`;
       
