@@ -182,6 +182,7 @@
               btnEl.disabled = false;
               btnEl.classList.remove('processing-animation');
               if (typeof updateProgressBar === 'function') updateProgressBar();
+              if (typeof _checkPackAllState === 'function') _checkPackAllState();
             }, 200);
           }
         }, idx * 15);
