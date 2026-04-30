@@ -539,9 +539,9 @@ const SituationReportView = {
         `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">🏕️ PITCH ASSISTANT</span>` +        
         `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>` +
         `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
-          `Compass Alignment: ${compass}` +
+          `Sunset Alignment: ${compass}` +
           `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">` +
-            `<b>Primary Wind Vector:</b> This indicates the direction the wind is traveling FROM. Your shelter ridgeline should align with this vector to minimize drag.` +
+            `<b>Primary Wind Vector:</b> This indicates the predicted wind direction around sunset. Your shelter ridgeline should align with this vector to minimize drag.` +
           `</div>` +
         `</div>` +
         `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
@@ -552,7 +552,7 @@ const SituationReportView = {
       const content = `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
-            `💡 Wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the <b>rear facing ${compass}</b> for maximum stability. <br><br>${tarpTip}` +
+            `💡 Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 25px;">` +

@@ -1035,6 +1035,28 @@ function _updateNutrition(r) { // Global function
   cont.innerHTML = html;
 }
 
+/**
+ * Essentials Checklist Filtering Logic
+ */
+let currentEssentialsFilter = 'all';
+function filterEssentials(category, btn) {
+  if (category) currentEssentialsFilter = category;
+  
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-filter') === currentEssentialsFilter);
+  });
+
+  const items = document.querySelectorAll('#checklist-container .todo-item');
+  items.forEach(el => {
+    const cat = el.getAttribute('data-category');
+    if (currentEssentialsFilter === 'all' || cat === currentEssentialsFilter) {
+      el.style.display = 'flex';
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
 function renderChecklist(list, syncedGearNames = []) { // Global function
   const cont = document.getElementById('checklist-container');
   cont.innerHTML = "";
@@ -1073,8 +1095,8 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
     div.setAttribute('data-worn', isWorn);
     div.setAttribute('data-category', item.categoryType || 'other');
     cont.appendChild(div);
-    filterEssentials(); // Apply current filter after rendering
   });
+  filterEssentials(); // Apply current filter after full list is rendered
   updateProgressBar();
 }
 
