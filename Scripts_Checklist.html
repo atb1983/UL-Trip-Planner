@@ -36,7 +36,7 @@ function renderChecklist(list, syncedNames = []) {
     const isChecked = isWorn || saved[item.name] === true;
     
     const div = document.createElement('div');
-    div.className = "gear-row essentials-item"; // Use gear-row for layout, essentials-item for specific logic
+    div.className = "todo-item essentials-item"; 
     div.style.animationDelay = (idx * 0.04) + "s";
     
     const itemHtml = SituationReportView.renderPackableItem(

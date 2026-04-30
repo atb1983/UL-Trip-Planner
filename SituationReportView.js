@@ -49,7 +49,7 @@ const SituationReportView = {
 
         .essentials-row { 
           display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.08); 
-          font-size: 15px; animation: row-entrance 0.4s ease-out backwards;
+          font-size: 18px; animation: row-entrance 0.4s ease-out backwards;
         }
         .essentials-row:last-child { border-bottom: none; }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }

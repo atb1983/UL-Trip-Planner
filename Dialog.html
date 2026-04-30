@@ -65,7 +65,7 @@
      * @param {HTMLElement} headerIcon - The 'Pack All' icon element in the header.
      */
     function toggleAllPackItems(headerIcon) {
-      const allItems = document.querySelectorAll('#checklist-container .todo-item');
+      const allItems = document.querySelectorAll('.todo-item');
       if (allItems.length === 0) return;
 
       const allPacked = Array.from(allItems).every(item => item.classList.contains('checked'));
@@ -145,22 +145,29 @@
       const allIcons = document.querySelectorAll('.pack-icon:not(#toggle-all-pack-icon)');
       const anyUnpacked = Array.from(allIcons).some(i => !i.classList.contains('active'));
       const target = anyUnpacked;
+      const toProcess = Array.from(allIcons).filter(icon => icon.classList.contains('active') !== target);
+      
+      if (toProcess.length === 0) return;
 
-      allIcons.forEach((icon, idx) => {
-        if (icon.classList.contains('active') !== target) {
-           const match = icon.getAttribute('onclick').match(/'([^']+)'/);
-           if (match) {
-             setTimeout(() => {
-               togglePackItem(icon, match[1]);
-               if (idx === allIcons.length - 1 && typeof updateProgressBar === 'function') updateProgressBar();
-             }, idx * 10);
-           }
+      btnEl.disabled = true;
+      btnEl.classList.add('packed-success-animation');
+
+      toProcess.forEach((icon, idx) => {
+        const match = icon.getAttribute('onclick').match(/'([^']+)'/);
+        if (match) {
+          setTimeout(() => {
+            togglePackItem(icon, match[1]);
+            btnEl.innerHTML = `⌛ PACKING ${idx + 1}/${toProcess.length}...`;
+            
+            if (idx === toProcess.length - 1) {
+              setTimeout(() => {
+                if (typeof updateProgressBar === 'function') updateProgressBar();
+                btnEl.disabled = false;
+              }, 200);
+            }
+          }, idx * 15);
         }
       });
-
-      // Button feedback
-      btnEl.innerHTML = "⌛ PACKING GEAR...";
-      btnEl.classList.add('packed-success-animation');
     }
 
     /**

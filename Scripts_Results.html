@@ -90,7 +90,11 @@ function _updateGearSections(r) {
     if (isOvernight && r.sleep) {
       const s = r.sleep;
       const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
-      document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+      const titleSpan = document.querySelector('#sleep-card-title span:first-child');
+      if (titleSpan) {
+         titleSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
+      }
+
       document.getElementById('out-sleep').innerHTML = 
         createGearRow("⛺ Shelter", s.tent) + 
         createGearRow("📏 Pad", s.pad) + 
