@@ -107,29 +107,6 @@ function toggleSleepBox() {
   if (sleepBox) sleepBox.classList.toggle('hidden', duration !== 'overnight');
 }
 
-function switchMainTab(tabId) {
-  // Close all tooltips when switching tabs
-  document.querySelectorAll('.has-tooltip.active').forEach(el => el.classList.remove('active'));
-
-  // Hide all tab content
-  document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
-  // Deactivate all nav items
-  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-
-  // Show target tab
-  document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
-  document.getElementById('nav-' + tabId).classList.add('active');
-
-  if (tabId === 'settings') {
-    renderEmbeddedSettings();
-  } else if (tabId === 'gear') {
-    // Ensure progress bar and weight calculations are up-to-date when entering the gear tab
-    if (typeof updateProgressBar === 'function') updateProgressBar();
-    if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
-  }
-  window.scrollTo(0, 0);
-}
-
 function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
 function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
 
