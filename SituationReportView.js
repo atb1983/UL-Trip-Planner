@@ -407,7 +407,7 @@ const SituationReportView = {
         @keyframes info-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
         @keyframes storm-glow { 0%, 100% { border-color: #ff7675; box-shadow: 0 0 5px rgba(255,118,117,0.3); } 50% { border-color: #ff4757; box-shadow: 0 0 15px rgba(255,118,117,0.6); } }
         details.tactical-dive summary { 
-          outline: none; cursor: pointer; font-weight: bold; font-size: 11px; font-family: sans-serif; 
+          outline: none; cursor: pointer; font-weight: bold; font-size: 11px;
           list-style: none; display: flex; align-items: center; gap: 5px; color: #ffffff; 
         }
         details.tactical-dive summary::-webkit-details-marker { display: none; }
@@ -416,6 +416,37 @@ const SituationReportView = {
           background: #0f0f0f;
           border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);
         } /* Background for the expanded tactics section */
+        
+        .wind-rose-instrument {
+          display: grid; 
+          grid-template-columns: repeat(5, 45px); 
+          grid-template-rows: repeat(5, 45px); 
+          gap: 6px; 
+          justify-content: center;
+          align-content: center;
+          text-align: center; 
+          margin: 15px auto; 
+          padding: 30px; 
+          position: relative;
+          background: radial-gradient(circle, transparent 60%, rgba(52, 152, 219, 0.05) 61%, transparent 65%),
+                      radial-gradient(circle, #151515 0%, #050505 100%);
+          border-radius: 50%;
+          width: 300px;
+          max-width: 100%;
+          aspect-ratio: 1 / 1;
+        }
+        .wind-rose-instrument > div { transition: transform 0.2s ease, color 0.2s ease; }
+        .wind-rose-instrument > div:hover {
+          color: var(--accent) !important; 
+          transform: scale(1.2); 
+          z-index: 10; 
+        }
+        @keyframes cardinal-reveal { 0% { transform: scale(0.8) rotate(-15deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+        .cardinal-label {
+           font-family: 'Inter', sans-serif; font-weight: 900; font-size: 18px; 
+           text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
+           animation: cardinal-reveal 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+        }
       </style>
     `;
 
@@ -434,7 +465,7 @@ const SituationReportView = {
 
       if (val === -1) {
         content = "⛺";
-        style = `transform: rotate(${windDeg}deg); font-size: 28px;`;
+        style = `transform: rotate(${windDeg}deg); font-size: 32px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));`;
         tooltip = `<b>Shelter Site</b><br>Oriented rear-towards-${compass} for stability.`;
         interactive = true;
       } else if (val === -2) {
@@ -478,11 +509,12 @@ const SituationReportView = {
       } else {
         const isWind = val === idx;
         const arrows = ['🚩⬇️', '🚩↙️', '🚩⬅️', '🚩↖️', '🚩⬆️', '🚩↗️', '🚩➡️', '🚩↘️'];
-        content = isWind ? arrows[val] : directions[val];
-        style = isWind 
-          ? "color:var(--accent); font-weight:bold; font-size: 32px; animation: wind-float 2s ease-in-out infinite; z-index: 2;"
-          : "color: #ffffff; font-weight: 900; font-size: 22px; text-shadow: 0 0 10px rgba(0,0,0,1), 2px 2px 2px rgba(0,0,0,1);";
-        tooltip = isWind ? `<b>Primary Wind</b><br>${windSpeed}km/h from ${compass}` : `<b>Direction</b><br>${directions[val]}`;
+        const isCardinal = [0, 2, 4, 6].includes(val);
+        content = isWind ? `<span style="display:inline-block; transform: scale(1.2) rotate(${windDeg}deg)">🚩</span>` : directions[val];
+        style = isWind ? "color: #ff7675; font-size: 32px; z-index: 5; animation: info-pulse 2s infinite;" : 
+                (isCardinal ? "color: rgba(255,255,255,0.8); font-weight: 900; font-size: 20px;" : "color: rgba(255,255,255,0.3); font-size: 14px;");
+        
+        tooltip = isWind ? `<b>Wind Inflow</b><br>${windSpeed}km/h from ${compass}` : `<b>${directions[val]}</b>`;
         interactive = true;
       }
 
@@ -534,26 +566,24 @@ const SituationReportView = {
       else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
       const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
-        `<span style="color: #3498db; vertical-align: middle;">🏕️ PITCH ASSISTANT</span>` +        
-        `<div style="height: 1px; background: rgba(64,62,55,0.1); margin: 10px 0;"></div>` +
-        `<div style="font-size: 11px; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
-        `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
-        `<div class="${gridClass}" style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, #1a1a1a 0%, #0a0a0a 100%), url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
+        `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">🏕️ PITCH ASSISTANT</span>` +        
+        `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>` +
+        `<div style="text-align: center; margin-top: 10px; font-size: 12px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase;">Compass Alignment: ${compass}</div>` +
+        `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
       `</div>`;
 
-      const windRoseExplanation = `<div style="margin-top: 10px; margin-bottom: 15px; font-size: 13px; opacity: 0.8; line-height: 1.4; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">` +
-                                  `The wind rose indicates optimal tent orientation. The ⛺ icon shows your tent's suggested rear-facing position relative to the prevailing wind (🚩).` +
-                                  `</div>`;
-
-      const content = `<div style="background: #111 url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.2px; font-weight: bold;">Tactical Directive</small>` +
-          `<div style="font-size: 15px; line-height: 1.6; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">` +
-            `💡 <b>Pitch:</b> 🧭 Orient tent rear towards ${compass}. ${tarpTip} ⚓ Anchor windward corners first to prevent kiting. <br>🌡️ <b>Temperature:</b> ${temp}°C` +
+      const content = `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.5px; font-weight: bold;">Mission Strategy</small>` +
+          `<div style="font-size: 14px; line-height: 1.6; color: #fff;">` +
+            `💡 Wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the <b>rear facing ${compass}</b> for maximum stability. <br><br>${tarpTip}` +
           `</div>` +
         `</div>` +
-        `<div style="margin-top: 10px;">${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}</div>`;
+        `<div style="margin-top: 10px;">` +
+          `<div style="font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; margin-bottom: 12px; letter-spacing: 1px;">Environmental Details</div>` +
+          `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
+        `</div>`;
       
       return stormStyles + 
              `<details class="sit-rep-details" ${isStorm ? 'open' : ''}>` +
