@@ -454,13 +454,18 @@ function packAllRecommendedItems() {
 
 function _checkPackAllState() {
   const packAllBtn = document.getElementById('btn-pack-all');
-  if (!packAllBtn) return;
+  if (!packAllBtn || packAllBtn.classList.contains('processing-animation')) return;
 
   const icons = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)');
-  const remainingIcons = Array.from(icons).filter(i => !i.classList.contains('active'));
+  // We only care about icons that aren't 'Worn' (since worn is pre-packed)
+  const packableIcons = Array.from(icons).filter(i => i.getAttribute('data-worn') !== 'true');
+  const remainingIcons = packableIcons.filter(i => !i.classList.contains('active'));
   const remaining = remainingIcons.length;
 
-  if (icons.length > 0 && remaining === 0) {
+  // If we have packable items and 0 are left, or if everything (including worn) is active
+  const isMissionReady = (packableIcons.length > 0 && remaining === 0) || (icons.length > 0 && Array.from(icons).every(i => i.classList.contains('active')));
+
+  if (isMissionReady) {
     packAllBtn.innerHTML = "✨ ALL GEAR PACKED";
     packAllBtn.title = "Operational readiness: 100%. Click to unpack all.";
     packAllBtn.classList.add('packed-success');
@@ -472,7 +477,7 @@ function _checkPackAllState() {
     const anyPacked = icons.length > remaining;
     const label = anyPacked ? 'PACK REMAINING' : 'PACK ALL GEAR';
     
-    packAllBtn.innerHTML = `🎒 ${label} (${remaining} LEFT)`;
+    packAllBtn.innerHTML = `🎒 ${label} (${remaining} REMAINING)`;
     packAllBtn.title = names.length > 0 ? `Remaining: ${nameList}` : "Pack suggested items";
     packAllBtn.classList.remove('packed-success');
   }
