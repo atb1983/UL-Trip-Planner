@@ -627,6 +627,8 @@ function openExternal(type) { // Global function
 }
 
 function backToWizard() { // Global function
+  // Reset tab state to Briefing for next mission
+  if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   changeStep(1);
@@ -702,6 +704,9 @@ function draw(r) { // Global function
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
   if (r && r.error) return showErrorOverlay(r);
+
+  // Always start results on the Briefing tab
+  if (typeof switchMainTab === 'function') switchMainTab('briefing');
 
   document.getElementById('result-view').classList.remove('hidden');
 

@@ -34,11 +34,15 @@
       const container = el.parentElement;
       const isPacked = !el.classList.contains('active');
       
-      // Toggle UI immediately for responsiveness
+      // Update icon and container (briefing tables)
       el.classList.toggle('active', isPacked);
-      // Toggle both classes to support both briefing tables and checklist rows
       container.classList.toggle('packed', isPacked);
-      container.classList.toggle('checked', isPacked);
+
+      // Update checklist todo-item container if present
+      const todoItem = el.closest('.todo-item');
+      if (todoItem) {
+        todoItem.classList.toggle('checked', isPacked);
+      }
 
       // Ensure other tooltips are closed
       document.querySelectorAll('.has-tooltip.active').forEach(item => {
@@ -146,31 +150,39 @@
     function packAllRecommendedItems(btnEl) {
       if (!lastApiResult) return;
       
-      const allIcons = document.querySelectorAll('.pack-icon:not(#toggle-all-pack-icon)');
+      // Target only actual item icons, excluding section headers
+      const allIcons = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)');
       const anyUnpacked = Array.from(allIcons).some(i => !i.classList.contains('active'));
       const target = anyUnpacked;
       const toProcess = Array.from(allIcons).filter(icon => icon.classList.contains('active') !== target);
       
-      if (toProcess.length === 0) return;
+      if (toProcess.length === 0) {
+        if (typeof updateProgressBar === 'function') updateProgressBar();
+        return;
+      }
 
       btnEl.disabled = true;
       btnEl.classList.add('packed-success-animation');
 
       toProcess.forEach((icon, idx) => {
         const match = icon.getAttribute('onclick').match(/'([^']+)'/);
-        if (match) {
-          setTimeout(() => {
+        
+        setTimeout(() => {
+          if (match) {
             togglePackItem(icon, match[1]);
-            btnEl.innerHTML = `⌛ PACKING ${idx + 1}/${toProcess.length}...`;
-            
-            if (idx === toProcess.length - 1) {
-              setTimeout(() => {
-                if (typeof updateProgressBar === 'function') updateProgressBar();
-                btnEl.disabled = false;
-              }, 200);
-            }
-          }, idx * 15);
-        }
+          }
+          
+          btnEl.innerHTML = `⌛ PACKING ${idx + 1}/${toProcess.length}...`;
+          
+          // Run completion logic once the last timer in the sequence fires
+          if (idx === toProcess.length - 1) {
+            setTimeout(() => {
+              if (typeof updateProgressBar === 'function') updateProgressBar();
+              btnEl.disabled = false;
+              btnEl.classList.remove('packed-success-animation');
+            }, 200);
+          }
+        }, idx * 15);
       });
     }
 
