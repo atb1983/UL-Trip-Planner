@@ -243,14 +243,21 @@ function switchMainTab(tabId) {
   if (!tabId) return;
   currentActiveTab = tabId;
 
-  const navItem = document.getElementById('mstep-' + tabId);
-  if (navItem && navItem.classList.contains('disabled')) {
+  // 1. Validation: Prevent navigation to disabled steps (e.g., Log before completion)
+  const stepEl = document.getElementById('mstep-' + tabId);
+  if (stepEl && stepEl.classList.contains('disabled')) {
     alert("Complete your mission preparation steps to unlock the Trip Log!");
     return;
   }
 
+  // 2. Tab & Nav Visibility
+  document.querySelectorAll('.has-tooltip.active').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.result-tab-content').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
   document.getElementById('view-' + tabId + '-tab').classList.remove('hidden');
+  const navBtn = document.getElementById('nav-' + tabId);
+  if (navBtn) navBtn.classList.add('active');
 
   _updateMissionProgress(tabId);
   if (typeof updateProgressBar === 'function') updateProgressBar();
@@ -282,12 +289,18 @@ function _updateMissionProgress(tabId) {
     const stepEl = document.getElementById('mstep-' + step);
     if (!stepEl) return;
     
+    stepEl.classList.remove('active', 'completed');
     const circle = stepEl.querySelector('.step-circle');
-    stepEl.classList.toggle('active', i === currentIdx); // Only current step is active
-    stepEl.classList.toggle('completed', i < currentIdx); // Steps before current are completed
 
-    if (i < currentIdx) circle.innerHTML = '✓';
-    else circle.innerHTML = i + 1;
+    if (i < currentIdx) {
+      stepEl.classList.add('completed');
+      if (circle) circle.innerHTML = '✓';
+    } else if (i === currentIdx) {
+      stepEl.classList.add('active');
+      if (circle) circle.innerHTML = i + 1;
+    } else if (circle) {
+      circle.innerHTML = i + 1;
+    }
   });
 
   // Update connecting lines

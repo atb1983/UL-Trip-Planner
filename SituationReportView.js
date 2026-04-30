@@ -312,7 +312,7 @@ const SituationReportView = {
     const content = `&nbsp;&nbsp;&nbsp;⚡ <b>Tactics:</b> ${tactics}<br>` +
       `&nbsp;&nbsp;&nbsp;🚀 <b>Setup:</b> <b>${data.gearRange}</b> gear <i style="opacity: 0.75; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> minimum temperature)</i>${data.sleepTxt}<br>` +
       `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>` +
-      `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear and hydration below are dynamically calculated for this mission.</div>`;
+      `<div style="margin-top:6px; opacity:0.6; font-size:0.85em; font-style: italic;">Gear, mutirtion and hydration are dynamically calculated for this mission.</div>`;
 
     return `<details class="sit-rep-details">` +
            `<summary>🛡️ GEAR & TACTICS <small style="opacity:0.6;">(${data.gearRange} Setup)</small></summary>` +
@@ -536,7 +536,7 @@ const SituationReportView = {
       const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
         `<span style="color: #3498db; vertical-align: middle;">🏕️ PITCH ASSISTANT</span>` +        
         `<div style="height: 1px; background: rgba(64,62,55,0.1); margin: 10px 0;"></div>` +
-        `<div style="font-size: ; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
+        `<div style="font-size: 11px; opacity: 0.6; margin-top: 4px; font-weight: normal; text-transform: none;">Orient the ⛺ rear into the wind (🚩) for maximum aerodynamic stability.</div>` +
         `<div style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: normal; color: #fff;">🧭 <b>Wind Rose (${compass} <span style="color: ${isStorm ? '#ff7675' : 'inherit'};">@ ${windSpeed}km/h</span>)</b></div>` +
         `<div class="${gridClass}" style="display: grid; grid-template-columns: repeat(5, 45px); grid-template-rows: repeat(5, 45px); gap: 6px; text-align: center; font-family: monospace; font-size: 13px; margin: 15px auto; padding: 25px; background: radial-gradient(circle, #1a1a1a 0%, #0a0a0a 100%), url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; width: fit-content; border-radius: 15px; ${gridBorderStyle}">` +
           roseItems.join('') + 
