@@ -610,7 +610,7 @@ const SituationReportView = {
              `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
              `</details>`;
     } else {
-      return ""; // Hide the section if not overnight
+      return ""; // Return empty string if not overnight, so it doesn't render
     }
   },
   getWeatherEmoji(c, isNight = false) {
