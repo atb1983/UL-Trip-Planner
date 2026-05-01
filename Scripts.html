@@ -1673,64 +1673,64 @@ function updateProgressBar() {
   const gearProgressPct = document.getElementById('gear-progress-pct');
   if (gearProgressPct) gearProgressPct.innerText = packableItemsCount > 0 ? `(${Math.round(percent)}%)` : "";
 
-  // Update Floating Tracker Elements
+  // Update Mission Control Dashboard Elements
+  const dashboard = document.getElementById('gear-packing-dashboard');
   const ftPct = document.getElementById('ft-pack-pct');
   const ftWeight = document.getElementById('ft-current-weight');
-  const ftBar = document.getElementById('ft-progress-bar');
-  const ftWBar = document.getElementById('ft-weight-bar');
-  const ftMarker = document.getElementById('ft-ul-marker');
-  const ftUlLimit = document.getElementById('ft-ul-limit');
-  const ftUlStatus = document.getElementById('ft-ul-status');
+  const ftCountBar = document.getElementById('ft-progress-bar');
+  const ftWeightBar = document.getElementById('ft-weight-bar');
+  const ftUlMarker = document.getElementById('ft-ul-marker');
+  const ftLimitMarker = document.getElementById('ft-limit-marker');
+  const ftLegend = document.getElementById('ft-legend');
+  const ftWornCount = document.getElementById('ft-worn-count');
+  const ftWornWeight = document.getElementById('ft-worn-weight');
   const ftPackAllBtn = document.getElementById('ft-pack-all-btn');
+  const ftPackAllText = document.getElementById('ft-pack-all-text');
+  const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
+
+  const remaining = Math.max(0, packableItemsCount - packedItemCount);
+  const isAllPacked = percent >= 100 && packableItemsCount > 0;
+  const ulTarget = lastApiResult.ulTarget || 5.0;
+  const missionLimit = 8.0;
 
   if (ftPct) ftPct.innerText = Math.round(percent) + '%';
   if (ftWeight) ftWeight.innerText = packedWeight.toFixed(2);
-  if (ftBar) ftBar.style.width = percent + '%';
-  if (ftPackAllBtn) ftPackAllBtn.classList.toggle('active', percent >= 100);
-  
-  const ulTarget = lastApiResult.ulTarget || 5.0;
-  const absoluteLimit = 8.0; // Starting mission limit
+  if (ftCountBar) ftCountBar.style.width = percent + '%';
+  if (ftWornCount) ftWornCount.innerText = items.filter(i => i.isWorn).length;
+  if (ftWornWeight) ftWornWeight.innerText = wornWeight.toFixed(2);
 
-  if (ftUlLimit) ftUlLimit.innerText = ulTarget.toFixed(1);
-
-  // Weight Bar Logic: Max scale is 10kg unless exceeded
-  const maxScale = Math.max(10, baseWeight * 1.1); // Use baseWeight for scale
-  if (ftWBar) ftWBar.style.width = (packedWeight / maxScale * 100) + '%';
-  if (ftMarker) ftMarker.style.left = (ulTarget / maxScale * 100) + '%';
-
-  if (ftUlStatus) {
-    // Tri-State Logic
-    let activeColor = '#2ecc71'; // Green (Safe/UL)
-    let legendText = "● OPTIMAL WEIGHT";
-
-    if (baseWeight >= absoluteLimit) {
-      activeColor = '#e74c3c'; // Red (Critical)
-      legendText = "● CRITICAL: MISSION LIMIT EXCEEDED";
-    } else if (baseWeight > ulTarget) {
-      activeColor = '#e67e22'; // Orange (Over UL, Under Limit)
-      legendText = "● ADVISORY: OVER ULTRALIGHT TARGET";
+  if (ftPackAllBtn) {
+    ftPackAllBtn.classList.toggle('active', isAllPacked);
+    if (ftPackAllText) {
+      ftPackAllText.innerText = isAllPacked ? "UNPACK ALL" : `PACK ALL (${remaining})`;
     }
-
-    if (ftWBar) ftWBar.style.backgroundColor = activeColor;
-    if (ftWeight) ftWeight.style.color = activeColor;
-    ftUlStatus.style.color = activeColor;
-    if (ftLegend) {
-      ftLegend.innerText = legendText;
-      ftLegend.style.color = activeColor;
-    }
-    
-    // Pulse effect if over limit
-    const tracker = document.getElementById('gear-floating-tracker');
-    if (tracker) {
-      tracker.style.borderColor = (baseWeight > ulTarget) ? activeColor : 'var(--accent)';
+    if (ftPackAllIcon) {
+      ftPackAllIcon.innerText = isAllPacked ? "🔄" : "🎒";
     }
   }
 
-  // Remove the floating tracker visibility toggle
-  // The tracker is now part of the normal document flow and its visibility
-  // is implicitly controlled by the parent tab's visibility.
-  // const tracker = document.getElementById('gear-floating-tracker');
-  // if (tracker) tracker.classList.toggle('hidden', tabId !== 'gear');
+  // Weight Bar Logic
+  const maxScale = Math.max(12, baseWeight * 1.2, packedWeight * 1.2);
+  if (ftWeightBar) ftWeightBar.style.width = (packedWeight / maxScale * 100) + '%';
+  if (ftUlMarker) ftUlMarker.style.left = (ulTarget / maxScale * 100) + '%';
+  if (ftLimitMarker) ftLimitMarker.style.left = (missionLimit / maxScale * 100) + '%';
+
+  // Professional Color Transitions
+  let statusColor = '#2ecc71'; // Optimal
+  let statusText = "● MISSION STATUS: OPTIMAL";
+  
+  if (packedWeight > missionLimit) {
+    statusColor = '#e74c3c'; // Red
+    statusText = "● STATUS: CRITICAL (OVER MISSION LIMIT)";
+  } else if (packedWeight > ulTarget) {
+    statusColor = '#e67e22'; // Orange
+    statusText = "● STATUS: CAUTION (OVER ULTRALIGHT)";
+  }
+
+  if (ftLegend) { ftLegend.innerText = statusText; ftLegend.style.color = statusColor; }
+  if (ftWeightBar) ftWeightBar.style.backgroundColor = statusColor;
+  if (ftWeight) ftWeight.style.color = statusColor;
+  if (dashboard) dashboard.style.borderColor = (packedWeight > ulTarget) ? statusColor : 'var(--accent)';
 
   // Update Main Pack All Button Label with live progress
   const packAllBtn = document.getElementById('btn-pack-all');
