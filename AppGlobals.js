@@ -60,12 +60,30 @@ const SessionService = {
 };
 
 const PackingService = {
-  getPackedItems() {
+  getPackedMap() {
     const stored = PropertiesService.getUserProperties().getProperty('PACKED_ITEMS');
-    return stored ? JSON.parse(stored) : [];
+    if (!stored) return {};
+    let parsed;
+    try { parsed = JSON.parse(stored); } catch (e) { return {}; }
+    
+    if (Array.isArray(parsed)) {
+      // Migration: Convert legacy array to map for O(1) performance
+      const map = {};
+      parsed.forEach(item => { if (item) map[item] = true; });
+      return map;
+    }
+    return parsed || {};
+  },
+  setPackedMap(map) {
+    PropertiesService.getUserProperties().setProperty('PACKED_ITEMS', JSON.stringify(map));
+  },
+  getPackedItems() {
+    return Object.keys(this.getPackedMap());
   },
   setPackedItems(items) {
-    PropertiesService.getUserProperties().setProperty('PACKED_ITEMS', JSON.stringify(items));
+    const map = {};
+    items.forEach(item => { if (item) map[item] = true; });
+    this.setPackedMap(map);
   }
 };
 
@@ -164,12 +182,10 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
  * RPC to toggle the packed status of a gear item.
  */
 function toggleItemPacked(itemName, isPacked) {
-  const packed = PackingService.getPackedItems();
-  const index = packed.indexOf(itemName);
-  if (isPacked && index === -1) packed.push(itemName);
-  else if (!isPacked && index !== -1) packed.splice(index, 1);
-  
-  PackingService.setPackedItems(packed);
+  const packedMap = PackingService.getPackedMap();
+  if (isPacked) packedMap[itemName] = true;
+  else delete packedMap[itemName];
+  PackingService.setPackedMap(packedMap);
   return true;
 }
 
@@ -177,19 +193,47 @@ function toggleItemPacked(itemName, isPacked) {
  * RPC to toggle the packed status of multiple gear items at once.
  */
 function toggleMultipleItemsPacked(itemNames, isPacked) {
-  const packed = PackingService.getPackedItems();
+  const packedMap = PackingService.getPackedMap();
   itemNames.forEach(name => {
-    const index = packed.indexOf(name);
-    if (isPacked && index === -1) packed.push(name);
-    else if (!isPacked && index !== -1) packed.splice(index, 1);
+    if (isPacked) packedMap[name] = true;
+    else delete packedMap[name];
   });
-  PackingService.setPackedItems(packed);
+  PackingService.setPackedMap(packedMap);
   return true;
+}
+
+/**
+ * Sanity Check: Removes items from the packed list that no longer exist 
+ * in the user's library, base gear, or valid dynamic categories (nutrition/safety).
+ */
+function runPackingSanityCheck() {
+  try {
+    const libraryNames = getSyncedGearNames();
+    const baseNames = (typeof CONFIG !== 'undefined' && CONFIG.BASE_GEAR) ? CONFIG.BASE_GEAR.map(g => g.name) : [];
+    const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
+    
+    const validNormNames = [...libraryNames, ...baseNames].map(n => GearUtils.normalize(n));
+    const packed = PackingService.getPackedItems();
+    
+    const cleaned = packed.filter(itemName => {
+      const norm = GearUtils.normalize(itemName);
+      if (validNormNames.includes(norm)) return true;
+      // Keep items that match dynamic mission keywords
+      return dynamicKeywords.some(k => norm.includes(k));
+    });
+
+    if (packed.length !== cleaned.length) {
+      PackingService.setPackedItems(cleaned);
+    }
+  } catch (e) { console.error("Sanity check failed: " + e.message); }
 }
 
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   const storedState = props.getProperty('LAST_MISSION_STATE');
+  
+  // Clean up any orphaned items from the server's packed list on startup
+  runPackingSanityCheck();
   
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
