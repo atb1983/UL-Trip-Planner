@@ -136,14 +136,14 @@
      * @param {HTMLElement} headerIcon - The 'Pack All' icon element in the header.
      */
     function toggleAllPackItems(headerIcon) {
-      const allItems = document.querySelectorAll('.todo-item');
+      // Filter for items that are currently visible (not hidden by category filters)
+      const allItems = Array.from(document.querySelectorAll('.todo-item')).filter(el => el.style.display !== 'none');
       if (allItems.length === 0) return;
 
       const allPacked = Array.from(allItems).every(item => item.classList.contains('checked'));
       const targetPackedState = !allPacked; // If all are packed, unpack; otherwise, pack.
 
       const itemsToToggle = [];
-
       allItems.forEach(itemEl => {
         const packIcon = itemEl.querySelector('.pack-icon');
         const itemName = packIcon.getAttribute('data-name');
@@ -182,11 +182,21 @@
     function packAllRecommendedItems(btnEl) {
       if (!lastApiResult) return;
       
-      // Target only actual item icons, excluding section headers
-      const allIcons = document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)');
-      const anyUnpacked = Array.from(allIcons).some(i => !i.classList.contains('active'));
+      // Target individual gear icons, but only those in VISIBLE mission sections
+      // This ensures we don't pack items for a dog that isn't coming, or sleep gear for day trips
+      const allIcons = Array.from(document.querySelectorAll('.pack-icon:not(.pack-all):not(#toggle-all-pack-icon)'));
+      const relevantIcons = allIcons.filter(icon => {
+        const card = icon.closest('.card, .advice-card');
+        const todoItem = icon.closest('.todo-item');
+        // Exclude if card is hidden OR if it's an essentials item filtered out by CSS
+        if (card && card.classList.contains('hidden')) return false;
+        if (todoItem && todoItem.style.display === 'none') return false;
+        return true;
+      });
+
+      const anyUnpacked = relevantIcons.some(i => !i.classList.contains('active'));
       const target = anyUnpacked;
-      const toProcess = Array.from(allIcons).filter(icon => icon.classList.contains('active') !== target);
+      const toProcess = relevantIcons.filter(icon => icon.classList.contains('active') !== target);
       
       if (toProcess.length === 0) {
         if (typeof updateProgressBar === 'function') updateProgressBar();
