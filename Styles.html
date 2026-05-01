@@ -551,9 +551,9 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
       min-height: 40px; /* Taller rows */
       transition: background 0.2s ease;
     }
-    .settings-row:last-child { border-bottom: none; }
-    .settings-row:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
-    .settings-row:hover { background: rgba(255,255,255,0.05); } /* Hover effect for rows */
+    .settings-row:last-child { border-bottom: none; } /* Keep last child border-bottom */
+    .settings-row:nth-child(even) { background: rgba(255, 255, 255, 0.02); } /* Keep alternating background */
+    /* Removed: .settings-row:hover { background: rgba(255,255,255,0.05); } */
     
     .settings-row input[type="number"] { 
       width: 50px; /* Wider input */
@@ -589,9 +589,7 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
       border-bottom: 1px solid rgba(255,255,255,0.1); /* Separator */
       transition: background 0.2s ease;
     }
-    .settings-category-head:hover {
-      background: rgba(255,255,255,0.08); /* Hover effect */
-    }
+    /* Removed: .settings-category-head:hover { background: rgba(255,255,255,0.08); } */
     .settings-category-head::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.05); }
     .settings-category-head::before { 
       content: '▾'; 
