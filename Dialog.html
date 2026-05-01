@@ -52,18 +52,8 @@
       // Keep checklist in sync
       if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
         const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-        const normalize = (s) => {
-          if (!s) return "";
-          return s.toString()
-            .replace(/<[^>]*>?/gm, '')
-            .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '')
-            .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .toLowerCase();
-        };
         const itemInList = lastApiResult.totalList.find(i => {
-          return normalize(i.name) === normalize(itemName);
+          return GearUtils.normalize(i.name) === GearUtils.normalize(itemName);
         });
         const targetName = itemInList ? itemInList.name : itemName;
         saved[targetName] = isPacked;

@@ -2,6 +2,23 @@
 /**
  * Initialization and Event Listeners
  */
+
+/**
+ * GearUtils: Shared utility methods for gear processing.
+ */
+const GearUtils = {
+  normalize(s) {
+    if (!s) return "";
+    return s.toString()
+      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+      .replace(/\s+/g, ' ') // Collapse extra whitespace
+      .trim()
+      .toLowerCase();
+  }
+};
+
 let isProcessing = false;
 let lastApiResult = null; 
 
@@ -1100,18 +1117,6 @@ function _getCategoryStats(values) {
   let totalWeight = 0;
   const packedItems = [], leftItems = [];
 
-  // Standardized normalization to handle icons and whitespace consistently
-  const normalize = (s) => {
-    if (!s) return "";
-    return s.toString()
-      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
-      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
-      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
-      .replace(/\s+/g, ' ') // Collapse extra whitespace
-      .trim()
-      .toLowerCase();
-  };
-
   values.forEach(val => {
     if (!val || val === "-" || val === "None" || val === "Standard layers") return;
     const parts = val.toString().split(" + ");
@@ -1127,46 +1132,47 @@ function _getCategoryStats(values) {
         cleanName = part.replace(/<[^>]*>?/gm, '').trim();
       }
       
-      const normalizedSearch = normalize(cleanName);
+      const normalizedSearch = GearUtils.normalize(cleanName);
       if (!normalizedSearch) return;
 
       totalCount++;
 
       const item = lastApiResult.totalList.find(i => {
-        const iClean = normalize(i.name);
+        const iClean = GearUtils.normalize(i.name);
         return iClean === normalizedSearch || i.name === cleanName;
       });
 
-      if (item) {
-        const isPacked = item.isWorn || saved[item.name] === true || saved[cleanName] === true;
-        const wStr = item.weight < 1 ? Math.round(item.weight * 1000) + "g" : item.weight.toFixed(2) + "kg";
-        const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
-                        `<span>${item.name}</span>` +
-                        `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
-                      `</div>`;
-        
-        if (isPacked) {
-          packedCount++;
-          packedItems.push(entry); // Corrected from packedNames to packedItems
-        } else {
-          leftItems.push(entry); // Corrected from leftNames to leftItems
-        }
-        totalWeight += item.weight;
+      // Robust fallback: If item lookup in totalList fails, extract weight and status from HTML attributes
+      const weight = item ? item.weight : (parseFloat(part.match(/data-weight="([^"]+)"/)?.[1]) || 0);
+      const isWorn = item ? !!item.isWorn : (part.includes('data-worn="true"'));
+      const isPacked = isWorn || (item ? saved[item.name] === true : false) || saved[cleanName] === true;
+      
+      const displayName = item ? item.name : cleanName;
+      const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
+      const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
+                      `<span>${displayName}</span>` +
+                      `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
+                    `</div>`;
+      
+      if (isPacked) {
+        packedCount++;
+        packedItems.push(entry);
+      } else {
+        leftItems.push(entry);
       }
+      totalWeight += weight;
     });
   });
-  return { packed: packedCount, total: totalCount, weight: totalWeight, packedItems, leftItems };
+  return { packed: packedCount, total: totalCount, weight: totalWeight, packedItems, leftItems, remaining: (totalCount - packedCount) };
 }
 
 function _renderCategoryFooter(stats, categoryKey) {
-  const remaining = stats.total - stats.packed;
+  const remaining = stats.remaining;
   const weightDisplay = stats.weight < 1 
     ? Math.round(stats.weight * 1000) + "g" 
     : stats.weight.toFixed(2) + "kg";
 
-  const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
-  const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
-  const tooltip = (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
+  const tooltip = _renderTooltipContent(stats);
 
   return `
     <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative;">
@@ -1178,6 +1184,15 @@ function _renderCategoryFooter(stats, categoryKey) {
       </div>
     </div>
   `;
+}
+
+/**
+ * Generates the HTML content for the packed/left gear breakdown tooltip.
+ */
+function _renderTooltipContent(stats) {
+  const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
+  const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
+  return (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
 }
 
 /**
@@ -1258,13 +1273,15 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
  */
 function updateAllFooters() {
   if (!lastApiResult) return;
+  const r = lastApiResult;
   
-  const categories = [
-    { key: 'clothing', values: Object.values(lastApiResult.clothing || {}) },
-    { key: 'sleep', values: Object.values(lastApiResult.sleep || {}) },
-    { key: 'dog', values: [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra] },
-    { key: 'essentials', values: lastApiResult.essentialsList.map(i => i.name) }
-  ];
+  const gearConfig = _getGearSectionsConfig(r);
+  const categories = gearConfig.filter(s => s.visible).map(sec => ({
+    key: sec.key,
+    values: _getStatsValuesFromSection(sec)
+  }));
+
+  categories.push({ key: 'essentials', values: r.essentialsList.map(i => i.name) });
 
   categories.forEach(cat => {
     const wrapper = document.getElementById(`footer-wrapper-${cat.key}`);
@@ -1284,11 +1301,8 @@ function updateAllFooters() {
       packedEl.innerText = `✅ ${stats.packed} Packed`;
       leftEl.innerText = `🎒 ${remaining} Left`;
       weightEl.innerText = `⚖️ ${weightDisplay}`;
-      
-      const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
-      const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
-      const newTooltipHtml = (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
-      
+
+      const newTooltipHtml = _renderTooltipContent(stats);
       if (tooltipCont.innerHTML !== newTooltipHtml) tooltipCont.innerHTML = newTooltipHtml;
     } else {
       wrapper.innerHTML = _renderCategoryFooter(stats, cat.key);
