@@ -9,10 +9,48 @@ const CATEGORY_COLORS = {
   'other': '#9b59b6'      // Purple
 };
 
+const CATEGORY_BG_COLORS = {
+  'nutrition': 'rgba(46, 204, 113, 0.05)',
+  'safety': 'rgba(231, 76, 60, 0.05)',
+  'base': 'rgba(52, 152, 219, 0.05)',
+  'other': 'rgba(155, 89, 182, 0.05)'
+};
+
 /**
  * SituationReportView: Client-side UI helpers.
  */
 const SituationReportView = {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
+    if (!name || name === "-") return name;
+    const activeClass = (isPacked || isWorn) ? 'active' : '';
+    const packedClass = (isPacked || isWorn) ? 'packed' : '';
+    
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
+    const escapedName = cleanNameForJs.replace(/'/g, "\\'");
+    const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    
+    let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
+    if (category) tooltipContent += `<br>Category: ${category}`;
+    if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
+    if (isWorn) tooltipContent += `<br>👕 Worn Item`;
+    if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
+
+    const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other'];
+    const categoryBg = CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other'];
+    const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 4px 8px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
+    const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
+    const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+
+    const normName = GearUtils.normalize(cleanNameForJs);
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
+             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
+             `${weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : ""}` +
+           `</span>`;
+  }
+};
+
 let currentEssentialsFilter = 'all';
 
 function filterEssentials(category, btn) {
@@ -40,31 +78,49 @@ function renderChecklist(list, syncedNames = []) {
   cont.innerHTML = "";
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   
-  list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
-  
-  list.forEach((item, idx) => {
-    const isWorn = !!item.isWorn;
-    const isChecked = isWorn || saved[item.name] === true;
-    
-    const div = document.createElement('div');
-    div.className = `todo-item essentials-item ${item.categoryType || 'other'}`; // Add category as class for filtering
-    div.style.animationDelay = (idx * 0.04) + "s";
+  const categoryOrder = ['nutrition', 'safety', 'base', 'other'];
+  const labelMap = { 'nutrition': '💧 Supply', 'safety': '🩹 Safety', 'base': '⚙️ Base', 'other': '📦 Extra' };
 
-    const itemHtml = SituationReportView.renderPackableItem(
-      item.name, isChecked, item.weight, item.icon, item.categoryType, item.isConsumable, isWorn
-    );
-
-    div.innerHTML = `<span class="label" style="display:none"></span>` + // Dummy span to satisfy potential CSS dependencies
-                    `<div style="width:100%; display:flex; justify-content:space-between; align-items:center;">${itemHtml}</div>`;
-    
-    div.setAttribute('data-weight', item.weight);
-    div.setAttribute('data-consumable', !!item.isConsumable);
-    div.setAttribute('data-worn', isWorn);
-    div.setAttribute('data-category', item.categoryType || 'other');
-    cont.appendChild(div);
+  const grouped = {};
+  list.forEach(item => {
+    const cat = item.categoryType || 'other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(item);
   });
 
-  // Update header count
+  let globalIdx = 0;
+  categoryOrder.forEach(catKey => {
+    const items = grouped[catKey];
+    if (!items || items.length === 0) return;
+
+    items.sort((a, b) => (b.isConsumable ? 1 : 0) - (a.isConsumable ? 1 : 0));
+
+    // Add Header
+    const header = document.createElement('div');
+    const color = CATEGORY_COLORS[catKey] || CATEGORY_COLORS['other'];
+    header.style = `color: ${color}; font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; margin: 18px 0 8px 5px; opacity: 0.8; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;`;
+    header.innerHTML = labelMap[catKey];
+    cont.appendChild(header);
+
+    items.forEach(item => {
+      const isWorn = !!item.isWorn;
+      const isChecked = isWorn || saved[item.name] === true;
+      
+      const div = document.createElement('div');
+      div.className = `todo-item essentials-item ${catKey} ${isChecked ? 'checked' : ''}`;
+      div.style.animationDelay = (globalIdx * 0.04) + "s";
+      div.setAttribute('data-category', catKey);
+
+      const itemHtml = SituationReportView.renderPackableItem(
+        item.name, isChecked, item.weight, item.icon, item.categoryType, item.isConsumable, isWorn
+      );
+
+      div.innerHTML = itemHtml;
+      cont.appendChild(div);
+      globalIdx++;
+    });
+  });
+
   const countEl = document.getElementById('essentials-count');
   if (countEl) countEl.innerText = `(${list.filter(item => item.categoryType !== 'other').length} items)`; // Count only categorized items
 
