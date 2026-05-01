@@ -70,7 +70,7 @@ const SituationReportView = {
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
-          user-select: none; filter: grayscale(1); margin-left: 8px; vertical-align: middle;
+          user-select: none; filter: grayscale(1); margin-left: 8px;
         }
         .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
         .pack-icon.active { opacity: 1; filter: grayscale(0); }
@@ -141,10 +141,12 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
-    const categoryColor = this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other'];
-    const categoryBg = this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other'];
+    const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
+    const categoryColor = isEssentialsCategory ? (this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other']) : 'transparent';
+    const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
+    
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 16px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px 12px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`; // Apply both border and background
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
