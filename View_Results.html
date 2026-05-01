@@ -130,7 +130,7 @@
     <input type="hidden" id="sleep-mode-in" value="comfort">
 
     <!-- Mission Anchor: Logic + Weight Distribution -->
-    <div class="card" id="gear-anchor-card" style="background: rgba(0,0,0,0.6); border-top: 2px solid var(--accent); margin-bottom: 15px;">
+    <div class="card" id="gear-anchor-card" style="background: rgba(0,0,0,0.6); border-top: 2px solid var(--accent); margin-bottom: 15px; position: relative;">
       <div id="out-gear-summary"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 15px 0;"></div>
       
@@ -159,7 +159,7 @@
       <div id="out-sleep"></div>
     </div>
     
-    <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
+    <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
         <span style="display: flex; align-items: center; gap: 8px;">
@@ -169,7 +169,7 @@
       </h3>
       <div id="out-cloth"></div>
     </div>
-    <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6;">
+    <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🐕 Dog Clothing</span>
         <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
@@ -177,7 +177,7 @@
       <div id="out-dog"></div>
     </div>
     
-    <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent);">
+    <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>📦 ESSENTIALS & EXTRAS</span>
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
@@ -194,13 +194,43 @@
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
       <div style="padding: 4px 0;"></div>
+    </div>
 
-    <button id="btn-pack-all" onclick="packAllRecommendedItems(this)" style="margin-top: 10px;">🎒 PACK ALL GEAR</button>
+    <!-- Packing Dashboard for Gear Tab (Flow-based) -->
+    <div id="gear-floating-tracker" class="floating-tracker hidden">
+      <div id="ft-legend" class="tracker-legend" style="color: #2ecc71;">● OPTIMAL WEIGHT</div>
+      <div class="tracker-row">
+        <div class="tracker-btn-group">
+          <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)" title="Toggle Pack All">
+            <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK ALL</span>
+          </button>
+          <div class="tracker-stat" style="color: #ccc; margin-left: 4px;"><span id="ft-pack-pct">0%</span></div>
+        </div>
+        
+        <div class="tracker-weight" style="text-align: center; flex: 1;">
+          <span id="ft-current-weight">0.00</span><small style="opacity:0.5; font-size: 0.7em; margin-left: 2px;">kg</small>
+        </div>
 
-    <button class="btn-primary next-step-btn" onclick="switchMainTab('settings')">⚖️ FINE-TUNE GEAR WEIGHTS →</button>
+        <div class="tracker-btn-group">
+          <button class="tracker-review-btn" onclick="openQuickReview()">🔍 REVIEW</button>
+          <div class="tracker-stat" id="ft-ul-status" style="color: #2ecc71;"><span id="ft-ul-limit">5.0</span></div>
+        </div>
+      </div>
+      <div class="tracker-bars">
+        <!-- Packing Count Bar (Thin) -->
+        <div id="ft-progress-bar" style="width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.3s ease;"></div>
+        <!-- Weight Load Bar (Thick) with UL Segment Marker -->
+        <div class="weight-bar-container">
+          <div id="ft-weight-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
+          <div id="ft-ul-marker" style="position: absolute; top: 0; width: 2px; height: 100%; background: #f1c40f; z-index: 5; box-shadow: 0 0 5px #f1c40f; overflow: visible;" title="UL Limit Segment">
+            <div class="ul-marker-text">Ultralight</div>
+          </div>
+        </div>
+      </div>
+    </div>
 
   <!-- Tab 3: Gear Setup (Previously Setup) -->
-  <div id="view-settings-tab" class="result-tab-content hidden">
+  <div id="view-settings-tab" class="result-tab-content hidden" style="position: relative;">
     <div class="card" style="background: radial-gradient(circle, #1a1a1a 0%, #0a0a0a 100%), url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; border-left: 4px solid var(--accent);">
       <h3>⚖️ GEAR SETUP</h3>
       <div id="embedded-settings-anchor"></div>
@@ -212,7 +242,7 @@
   </div>
 
   <!-- Tab 4: Trip Log -->
-  <div id="view-log-tab" class="result-tab-content hidden">
+  <div id="view-log-tab" class="result-tab-content hidden" style="position: relative;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
       <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📝 TRIP JOURNAL</h3>
       <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Draft Saved</small>
@@ -226,35 +256,7 @@
   <!-- Backdrop for mobile slide-in panel -->
   <div id="trip-notes-backdrop" onclick="switchMainTab('briefing')"></div>
 
-  <!-- Floating Tracker for Gear Tab -->
-  <div id="gear-floating-tracker" class="floating-tracker hidden">
-    <div class="tracker-row">
-      <div class="tracker-btn-group">
-        <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)" title="Toggle Pack All">🎒</button>
-        <div class="tracker-stat" style="color: #ccc; margin-left: 4px;"><span id="ft-pack-pct">0%</span></div>
-      </div>
-      
-      <div class="tracker-weight" style="text-align: center; flex: 1;">
-        <span id="ft-current-weight">0.00</span><small style="opacity:0.5; font-size: 0.7em; margin-left: 2px;">kg</small>
-      </div>
-
-      <div class="tracker-btn-group">
-        <button class="tracker-review-btn" onclick="openQuickReview()">🔍 REVIEW</button>
-        <div class="tracker-stat" id="ft-ul-status" style="color: #2ecc71;">UL <span id="ft-ul-limit">5.0</span></div>
-      </div>
-    </div>
-    <div class="tracker-bars">
-      <!-- Packing Count Bar (Thin) -->
-      <div id="ft-progress-bar" style="width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.3s ease;"></div>
-      <!-- Weight Load Bar (Thick) with UL Segment Marker -->
-      <div class="weight-bar-container" style="overflow: hidden;">
-        <div id="ft-weight-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
-        <div id="ft-ul-marker" style="position: absolute; top: 0; width: 2px; height: 100%; background: #f1c40f; z-index: 5; box-shadow: 0 0 5px #f1c40f; overflow: visible;" title="UL Limit Segment">
-          <div class="ul-marker-text" style="top: -16px;">UL</div>
-        </div>
-      </div>
-    </div>
-  </div>
+  
 
   <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
