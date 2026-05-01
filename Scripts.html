@@ -21,6 +21,7 @@ const GearUtils = {
 
 let isProcessing = false;
 let lastApiResult = null; 
+let missionReadyToastFired = false;
 
 window.addEventListener('load', function() {
   document.getElementById('setup-view').classList.add('hidden');
@@ -1489,7 +1490,7 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
 }
 
 function updateProgressBar() {
-  if (!lastApiResult || !lastApiResult.totalList) return;
+  if (!lastApiResult || !lastApiResult.totalList) return null;
   
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   const items = lastApiResult.totalList;
@@ -1543,6 +1544,18 @@ function updateProgressBar() {
   const gearProgressPct = document.getElementById('gear-progress-pct');
   if (gearProgressPct) gearProgressPct.innerText = packableItemsCount > 0 ? `(${Math.round(percent)}%)` : "";
 
+  // Update Main Pack All Button Label with live progress
+  const packAllBtn = document.getElementById('btn-pack-all');
+  if (packAllBtn) {
+    if (percent >= 100 && packableItemsCount > 0) {
+      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+      packAllBtn.classList.add('packed-success');
+    } else {
+      packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+      packAllBtn.classList.remove('packed-success');
+    }
+  }
+
   // Show "Mission Ready" banner if at 100%
   _updateMissionStatus(percent);
 
@@ -1552,6 +1565,73 @@ function updateProgressBar() {
   
   // Reactive update for category footers and their detailed tooltips
   if (typeof updateAllFooters === 'function') updateAllFooters();
+
+  // Return detailed diagnostic summary for use in console debugging or automated tests
+  return {
+    weights: {
+      packed: parseFloat(packedWeight.toFixed(3)),
+      totalPackable: parseFloat(packTotalWeight.toFixed(3)),
+      base: parseFloat(baseWeight.toFixed(3)),
+      consumable: parseFloat(consWeight.toFixed(3)),
+      worn: parseFloat(wornWeight.toFixed(3))
+    },
+    counts: {
+      packed: packedItemCount,
+      totalPackable: packableItemsCount,
+      worn: items.filter(i => i.isWorn).length
+    },
+    readiness: {
+      percent: Math.round(percent),
+      isMissionReady: percent >= 100
+    },
+    timestamp: new Date().toISOString()
+  };
+}
+
+/**
+ * Generates a text file report of the current pack state and downloads it.
+ */
+function downloadPackReport() {
+  const report = updateProgressBar(); // Get the latest diagnostic summary
+  if (!report) {
+    alert("No mission data available to generate a report.");
+    return;
+  }
+
+  let reportContent = `--- UL Trip Planner Pack Report ---\n`;
+  reportContent += `Generated: ${report.timestamp}\n\n`;
+
+  reportContent += `Mission Readiness: ${report.readiness.percent}% ${report.readiness.isMissionReady ? '(MISSION READY)' : ''}\n\n`;
+
+  reportContent += `--- Weights (kg) ---\n`;
+  reportContent += `Packed Weight: ${report.weights.packed.toFixed(2)} kg\n`;
+  reportContent += `Total Packable Weight: ${report.weights.totalPackable.toFixed(2)} kg\n`;
+  reportContent += `Base Weight: ${report.weights.base.toFixed(2)} kg\n`;
+  reportContent += `Consumable Weight: ${report.weights.consumable.toFixed(2)} kg\n`;
+  reportContent += `Worn Weight: ${report.weights.worn.toFixed(2)} kg\n\n`;
+
+  reportContent += `--- Item Counts ---\n`;
+  reportContent += `Packed Items: ${report.counts.packed}\n`;
+  reportContent += `Total Packable Items: ${report.counts.totalPackable}\n`;
+  reportContent += `Worn Items: ${report.counts.worn}\n\n`;
+
+  reportContent += `--- Packed Items ---\n`;
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const packedItems = lastApiResult.totalList.filter(item => saved[item.name] === true || item.isWorn);
+  packedItems.forEach(item => {
+    reportContent += `- ${item.name} (${item.weight.toFixed(2)} kg)${item.isWorn ? ' (Worn)' : ''}\n`;
+  });
+
+  const filename = `UL_Pack_Report_${new Date().toISOString().slice(0, 10)}.txt`;
+  const blob = new Blob([reportContent], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url); // Clean up the object URL
 }
 
 /**
@@ -1596,10 +1676,28 @@ function _drawWeightBreakdown(packedWeight, packTotalWeight, baseWeight, consWei
   if (weightTag) weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
 }
 
+function showToast(message, duration = 3500) {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    toast.className = 'toast-notification';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `🚀 ${message}`;
+  toast.classList.add('show');
+  // Auto-hide after duration
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+
 function _updateMissionStatus(percent) {
   const statusDiv = document.getElementById('out-status');
   if (!statusDiv) return;
   if (percent >= 100) {
+    if (!missionReadyToastFired) {
+      showToast("Mission Ready: 100% Packed!");
+      missionReadyToastFired = true;
+    }
     statusDiv.innerHTML = `
       <div class="status-banner" data-status="packed" style="margin-bottom: 20px;">
         <div class="status-msg">🚀 MISSION READY</div>
@@ -1608,6 +1706,7 @@ function _updateMissionStatus(percent) {
     `;
   } else {
     statusDiv.innerHTML = "";
+    missionReadyToastFired = false; // Reset so it can fire again if re-packed
   }
 }
 

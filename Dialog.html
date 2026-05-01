@@ -176,7 +176,7 @@
         .withSuccessHandler(() => {
           btnEl.disabled = false;
           btnEl.classList.remove('processing-animation');
-          btnEl.innerHTML = target ? "✅ MISSION READY" : "🎒 PACK ALL GEAR";
+          if (typeof updateProgressBar === 'function') updateProgressBar();
         })
         .toggleMultipleItemsPacked(namesToSync, target);
     }
