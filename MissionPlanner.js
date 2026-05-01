@@ -175,7 +175,7 @@ class MissionPlanner {
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
             // Resolve official name from totalList for accurate packed status check
             const itemInTotalList = uniqueList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(rawName));
-            const officialName = itemInTotalList ? itemInTotalList.name : rawName;
+            const officialName = itemInTotalList ? itemInTotalList.name : rawName; // Use official name for packing status
             const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);

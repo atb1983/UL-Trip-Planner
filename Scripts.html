@@ -53,10 +53,12 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
-    const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other']; // Keep the border color
-    const categoryBgColor = CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']; // New subtle background color
+    const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
+    const categoryColor = isEssentialsCategory ? (CATEGORY_COLORS[category] || CATEGORY_COLORS['other']) : 'transparent';
+    const categoryBgColor = isEssentialsCategory ? (CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']) : 'transparent';
+    
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBgColor}; padding: 10px 16px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBgColor}; padding: 10px 0 10px 12px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
@@ -1131,7 +1133,7 @@ function _updateGearSections(r) { // Global function
     });
 
     const statsValues = _getStatsValuesFromSection(sec);
-    el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(_getCategoryStats(statsValues), sec.key)}</div>`;
+    el.innerHTML = htmlContent; // Remove footer for Clothing, Dog, and Sleep sections
   });
 }
 
@@ -1653,14 +1655,9 @@ function updateProgressBar() {
   if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
 
   if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
-  
-  _drawWeightBreakdown(packedWeight, packTotalWeight, baseWeight, consWeight, wornWeight);
-  
+
   // Reactive update for category footers and their detailed tooltips
   if (typeof updateAllFooters === 'function') updateAllFooters();
-
-  // Update the visual weight shedding curve
-  _drawPackingChart();
 
   // Return detailed diagnostic summary for use in console debugging or automated tests
   return {
