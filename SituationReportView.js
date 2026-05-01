@@ -21,6 +21,13 @@ const SituationReportView = {
     'other': '#9b59b6'      // Purple
   },
 
+  CATEGORY_BG_COLORS: {
+    'nutrition': 'rgba(46, 204, 113, 0.05)',
+    'safety': 'rgba(231, 76, 60, 0.05)',
+    'base': 'rgba(52, 152, 219, 0.05)',
+    'other': 'rgba(155, 89, 182, 0.05)'
+  },
+
   renderBriefing(data) {
     const commonStyles = `
       <style>
@@ -135,13 +142,14 @@ const SituationReportView = {
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
     const categoryColor = this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other'];
+    const categoryBg = this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other'];
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; padding-left: 8px;`; // Subtle border
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 4px 8px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
-    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` + // Added itemStyle here
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;

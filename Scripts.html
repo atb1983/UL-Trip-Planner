@@ -26,6 +26,13 @@ const CATEGORY_COLORS = {
   'other': '#9b59b6'      // Purple
 };
 
+const CATEGORY_BG_COLORS = {
+  'nutrition': 'rgba(46, 204, 113, 0.05)',
+  'safety': 'rgba(231, 76, 60, 0.05)',
+  'base': 'rgba(52, 152, 219, 0.05)',
+  'other': 'rgba(155, 89, 182, 0.05)'
+};
+
 /**
  * SituationReportView: Client-side UI helpers.
  * Matches server-side logic for consistency.
@@ -46,9 +53,10 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
-    const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other'];
+    const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other']; // Keep the border color
+    const categoryBgColor = CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']; // New subtle background color
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; padding-left: 8px;`; // Subtle border
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBgColor}; padding-left: 8px;`; // Apply both border and background
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
@@ -810,12 +818,6 @@ function _updateBasicUI(r) { // Global function
   if (gearSummaryEl) {
     gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
     gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
-  }
-
-  const envTacticsEl = document.getElementById('out-env-tactics');
-  if (envTacticsEl) {
-    envTacticsEl.innerHTML = r.envTacticsHtml || "";
-    envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
   }
 }
 
@@ -1637,6 +1639,9 @@ function updateProgressBar() {
   // Reactive update for category footers and their detailed tooltips
   if (typeof updateAllFooters === 'function') updateAllFooters();
 
+  // Update the visual weight shedding curve
+  _drawPackingChart();
+
   // Return detailed diagnostic summary for use in console debugging or automated tests
   return {
     weights: {
@@ -1716,6 +1721,85 @@ function downloadPackReport() {
     console.error("Download failed:", e);
     alert("Could not generate download. Please check your browser permissions.");
   }
+}
+
+/**
+ * Renders a SVG line chart showing weight decrease as items are packed.
+ * Visualizes the "Shedding Curve" based on item weights.
+ */
+function _drawPackingChart() {
+  const container = document.getElementById('packing-chart-container');
+  const card = document.getElementById('packing-chart-card');
+  if (!container || !lastApiResult) return;
+
+  const items = _getVisibleMissionItems(lastApiResult).filter(i => !i.isWorn);
+  if (items.length < 2) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  // Sort items by weight to create a smooth weight-shedding curve
+  const sortedItems = [...items].sort((a, b) => b.weight - a.weight);
+  const totalWeight = sortedItems.reduce((acc, i) => acc + i.weight, 0);
+  
+  const width = 300;
+  const height = 100;
+  const padding = 20;
+  const chartW = width - (padding * 2);
+  const chartH = height - (padding * 2);
+
+  let cumulative = totalWeight;
+  const points = [[0, totalWeight]]; 
+  
+  sortedItems.forEach((item, idx) => {
+    cumulative -= item.weight;
+    points.push([(idx + 1) / sortedItems.length * 100, Math.max(0, cumulative)]);
+  });
+
+  // Calculate current progress
+  const packedItems = sortedItems.filter(i => saved[i.name] === true);
+  const packedWeight = packedItems.reduce((acc, i) => acc + i.weight, 0);
+  const remainingWeight = Math.max(0, totalWeight - packedWeight);
+  const progressX = (packedItems.length / sortedItems.length) * 100;
+
+  // Coordinate mapping
+  const getX = (p) => padding + (p / 100 * chartW);
+  const getY = (w) => padding + chartH - (w / totalWeight * chartH);
+
+  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(p[0])} ${getY(p[1])}`).join(' ');
+  const isReady = packedItems.length >= sortedItems.length;
+
+  container.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div>
+        <div style="font-size: 10px; font-weight: 900; color: #2ecc71; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8;">⚖️ Mass Shedding Curve</div>
+        <div style="font-size: 15px; font-weight: 900; color: #fff;">${remainingWeight.toFixed(2)}kg <small style="opacity:0.4; font-weight:400; font-size: 0.7em;">LEFT TO PACK</small></div>
+      </div>
+      <div style="text-align: right; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+        <div style="font-size: 9px; opacity: 0.4; font-weight: 800; text-transform: uppercase;">Readiness</div>
+        <div style="font-size: 14px; font-weight: 900; color: ${isReady ? '#2ecc71' : 'var(--accent)'};">${Math.round((packedItems.length / items.length) * 100)}%</div>
+      </div>
+    </div>
+    <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="overflow: visible;">
+      <line x1="${padding}" y1="${padding + chartH}" x2="${padding + chartW}" y2="${padding + chartH}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+      <path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2" stroke-dasharray="3 3" />
+      
+      <!-- Progress Path -->
+      <path d="${points.filter(p => p[0] <= progressX).map((p, i) => `${i === 0 ? 'M' : 'L'} ${getX(p[0])} ${getY(p[1])}`).join(' ')}" 
+            fill="none" stroke="#2ecc71" stroke-width="3" stroke-linecap="round" style="filter: drop-shadow(0 0 3px rgba(46, 204, 113, 0.3));" />
+            
+      <!-- Pulse Dot -->
+      <circle cx="${getX(progressX)}" cy="${getY(remainingWeight)}" r="5" fill="${isReady ? '#2ecc71' : '#fff'}" style="filter: drop-shadow(0 0 8px ${isReady ? '#2ecc71' : 'rgba(255,255,255,0.5)'});">
+        <animate attributeName="r" values="4;6;4" dur="2s" repeatCount="indefinite" />
+      </circle>
+
+      <text x="${padding}" y="${padding + chartH + 12}" fill="rgba(255,255,255,0.2)" font-size="8" font-weight="800" text-anchor="middle">TOTAL</text>
+      <text x="${padding + chartW}" y="${padding + chartH + 12}" fill="rgba(255,255,255,0.2)" font-size="8" font-weight="800" text-anchor="middle">PACKED</text>
+    </svg>
+  `;
 }
 
 /**
