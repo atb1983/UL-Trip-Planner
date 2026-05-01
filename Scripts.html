@@ -1047,7 +1047,10 @@ function _getVisibleMissionItems(r) {
     _getStatsValuesFromSection(sec).forEach(val => {
       if (!val) return;
       val.toString().split(" + ").forEach(part => {
-        visibleNormNames.add(GearUtils.normalize(part));
+        // Robust extraction: prefer data-name attribute to avoid polluting normalized name with tooltip text
+        const nameMatch = part.match(/data-name="([^"]+)"/);
+        const cleanPart = nameMatch ? nameMatch[1] : part;
+        visibleNormNames.add(GearUtils.normalize(cleanPart));
       });
     });
   });
@@ -1599,10 +1602,10 @@ function updateProgressBar() {
   const packAllBtn = document.getElementById('btn-pack-all');
   if (packAllBtn) {
     if (percent >= 100 && packableItemsCount > 0) {
-      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount})`;
+      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
       packAllBtn.classList.add('packed-success');
     } else {
-      packAllBtn.innerHTML = `🎒 PACK ALL REMAINING GEAR (${packableItemsCount})`;
+      packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
       packAllBtn.classList.remove('packed-success');
     }
   }

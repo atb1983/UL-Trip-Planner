@@ -166,8 +166,9 @@
      * Updates the state of the "Pack All" icon for the Essentials checklist.
      */
     function updateToggleAllIconState() {
-      const allItems = document.querySelectorAll('#checklist-container .todo-item');
-      const allPacked = allItems.length > 0 && Array.from(allItems).every(item => item.classList.contains('checked'));
+      const essentials = Array.from(document.querySelectorAll('#checklist-container .todo-item'));
+      if (essentials.length === 0) return;
+      const allPacked = essentials.every(item => item.classList.contains('checked'));
       const toggleAllIcon = document.getElementById('toggle-all-pack-icon');
       if (toggleAllIcon) {
         toggleAllIcon.classList.toggle('active', allPacked);
