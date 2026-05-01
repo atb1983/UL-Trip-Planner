@@ -367,7 +367,7 @@ class MissionPlanner {
 
     const uniqueList = [...filteredBase, ...nutrition.checklist];
     const currentUvi = weather?.current?.uvi || 0;
-    if (currentUvi >= 6) uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
+    if (currentUvi >= 6) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05 });
 
     const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), ...Object.values(result.dog || {})];
     rawItems.forEach(val => {
