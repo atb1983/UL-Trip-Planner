@@ -89,6 +89,13 @@ const SituationReportPresenter = {
 
     if (isMuddy) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>${terrainMsg}</b>`;
     if (isULloadout) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>Minimalist loadout system.</b>`;
+
+    // Suggest Ultralight if conditions are ideal
+    const condition = (check.condition || "").toLowerCase();
+    if (condition.includes("clear") && check.temp > 15 && !isULloadout) {
+      tacticalAdvice += (tacticalAdvice ? " " : "") + `💡 <b>Ultralight loadout suggested for these clear, warm conditions.</b>`;
+    }
+
     if (!tacticalAdvice) tacticalAdvice = "No tactical adjustments.";
 
     const gearLogistics = {
