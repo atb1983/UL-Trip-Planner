@@ -15,7 +15,7 @@ class GearRepository {
     return sheet.getDataRange().getValues();
   }
 
-  fetchClothingGear(searchAct, searchTmp) {
+  fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort") {
     const data = this.getClothingValues();
     if (data.length === 0) return { clothing: {}, dogActive: "-" };
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -23,6 +23,7 @@ class GearRepository {
     
     const idx = {
       act: findIdx(["activity"]), temp: findIdx(["temp", "min expected"]),
+      loadout: findIdx(["loadout", "mode", "system"]),
       active: findIdx(["active"]), static: findIdx(["static", "carry"]),
       shell: findIdx(["shell"]), bottom: findIdx(["bottom"]),
       shoes: findIdx(["shoes"]), gloves: findIdx(["gloves"]),
@@ -30,10 +31,16 @@ class GearRepository {
       acc: findIdx(["accessories"]), dog: findIdx(["dog"])
     };
 
-    const row = data.slice(1).find(r => 
-      (r[idx.act] || "").toString().toLowerCase().includes(searchAct) && 
-      (r[idx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp
-    );
+    const row = data.slice(1).find(r => {
+      const matchAct = (r[idx.act] || "").toString().toLowerCase().includes(searchAct);
+      const matchTemp = (r[idx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp;
+      
+      // If a loadout column exists, filter by mode. Otherwise, default to matching act/temp.
+      const matchLoadout = idx.loadout === -1 || 
+        (r[idx.loadout] || "comfort").toString().toLowerCase().includes(loadoutMode.toLowerCase());
+        
+      return matchAct && matchTemp && matchLoadout;
+    });
 
     if (!row) return { clothing: {}, dogActive: "-" };
     return {

@@ -118,6 +118,16 @@
 
   <!-- Tab 2: Gear & Packing -->
   <div id="view-gear-tab" class="result-tab-content hidden">
+    <!-- Loadout System Toggle -->
+    <div class="card" style="margin-bottom: 15px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); padding: 12px;">
+      <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">Mission Loadout System</div>
+      <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
+        <div class="option-opt" data-value="comfort" onclick="setSleepMode('comfort', true)"><span>🛌</span>Comfort</div>
+        <div class="option-opt" data-value="ultralight" onclick="setSleepMode('ultralight', true)"><span>⚡</span>Ultralight</div>
+      </div>
+    </div>
+    <input type="hidden" id="sleep-mode-in" value="comfort">
+
     <!-- Sticky Weight Summary Card -->
     <div class="card" id="sticky-weight-summary" style="position: sticky; top: 10px; z-index: 10; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.9)); border-left: 4px solid var(--accent); padding: 10px 15px; margin-bottom: 15px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">

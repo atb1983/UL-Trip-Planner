@@ -73,7 +73,7 @@ const SituationReportPresenter = {
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const terrainMsg = isMuddy ? (act.includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
-    const isULSleep = duration === 'overnight' && sleepMode === 'ultralight';
+    const isULloadout = sleepMode === 'ultralight';
     const T = CONFIG.SCORE_THRESHOLDS;
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
@@ -88,14 +88,14 @@ const SituationReportPresenter = {
     else if (isChilly) tacticalAdvice += (tacticalAdvice ? " " : "") + `❄️ <b>Chilly windows.</b>`;
 
     if (isMuddy) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>${terrainMsg}</b>`;
-    if (isULSleep) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>Minimalist sleep system.</b>`;
+    if (isULloadout) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>Minimalist loadout system.</b>`;
     if (!tacticalAdvice) tacticalAdvice = "No tactical adjustments.";
 
     const gearLogistics = {
       clothing: (maxRain >= 40 || maxWind >= 30) ? '<b style="color: #e67e22;">Full Technical Shell</b>' : (maxWind >= 15 ? '<b style="color: #e67e22;">Windbreaker / Shell</b>' : (isHot ? '<b style="color: #e67e22;">Sun Hoodie & Suncream</b>' : "Standard layers")),
       advice: tacticalAdvice,
       gearRange, minTemp: targetTemp,
-      sleepTxt: duration === 'overnight' ? ` with <b ${isULSleep ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> sleep loadout` : ""
+      sleepTxt: ` using <b ${isULloadout ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> loadout system`
     };
 
     // Determine a primary weather condition for clothing icon
