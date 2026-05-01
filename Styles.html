@@ -875,53 +875,105 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     transition: width 0.3s ease; 
   }
 
-  /* Floating Packing Tracker */
-  .floating-tracker {
-    width: 100%;
+  /* Mission Control Dashboard */
+  .packing-dashboard {
+    width: 100%; 
     max-width: 660px;
-    background: rgba(20, 20, 20, 0.9);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: #111;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-top: 2px solid var(--accent);
+    border-top: 3px solid var(--accent);
     border-radius: 12px;
-    padding: 12px 16px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    padding: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin: 25px auto 10px auto;
+    gap: 12px;
+    margin: 30px auto 10px auto;
     position: relative;
+    transition: border-color 0.4s ease;
   }
+
+  .tracker-legend {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 2px;
+  }
+
+  .tracker-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .tracker-btn-group { display: flex; align-items: center; gap: 8px; }
+
+  .tracker-weight-display { text-align: center; flex: 1; }
+  .tracker-weight-display small { display: block; font-size: 9px; opacity: 0.4; font-weight: 800; letter-spacing: 1px; margin-bottom: -2px; }
+  .tracker-weight-display .weight-value { font-size: 24px; font-weight: 900; color: #fff; line-height: 1; }
+  .tracker-weight-display .unit { font-size: 12px; opacity: 0.4; margin-left: 2px; }
+
+  .worn-items-row {
+    display: flex;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.03);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #95a5a6;
+    border: 1px solid rgba(255,255,255,0.02);
+  }
+
+  .tracker-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+  .packing-count-bar { width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.4s ease; }
 
   .weight-bar-container {
-    height: 8px; 
+    height: 10px; 
     background: rgba(255,255,255,0.05); 
-    border-radius: 4px; 
+    border-radius: 5px; 
     position: relative; 
     overflow: visible; 
-    border: 1px solid rgba(255,255,255,0.05); /* Keep this for visual consistency */
+    border: 1px solid rgba(255,255,255,0.05);
   }
+  .weight-fill-bar { height: 100%; width: 0%; background: #2ecc71; border-radius: 5px; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.4s ease; }
 
-  .ul-marker-text {
+  .bar-marker {
     position: absolute;
-    top: -14px;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    z-index: 10;
+  }
+  .marker-ul { background: #2ecc71; box-shadow: 0 0 8px rgba(46, 204, 113, 0.6); }
+  .marker-limit { background: #e67e22; box-shadow: 0 0 8px rgba(230, 126, 34, 0.6); }
+  
+  .marker-label {
+    position: absolute;
+    top: -15px;
     transform: translateX(-50%);
     font-size: 8px;
     font-weight: 900;
-    color: #f1c40f;
-    letter-spacing: 0.5px;
-    pointer-events: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.8;
   }
-  
-  /* New: Tracker Bars container */
-  .tracker-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 10px; /* Space for the UL label */
-    position: relative;
+  .marker-ul .marker-label { color: #2ecc71; }
+  .marker-limit .marker-label { color: #e67e22; }
+
+  .tracker-pack-all-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: rgba(255,255,255,0.05) !important; border: 1px solid rgba(255,255,255,0.1) !important;
+    border-radius: 8px !important; color: #fff !important; font-size: 11px !important; font-weight: 800 !important;
+    display: flex !important; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;
   }
+  .tracker-pack-all-btn:hover { background: rgba(255,255,255,0.1) !important; }
+  .tracker-pack-all-btn.active { background: var(--accent) !important; border-color: var(--accent) !important; }
+
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: transparent !important; border: 1px solid rgba(255,255,255,0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+  }
+  .tracker-review-btn:hover { border-color: var(--accent); }
 
   /* New: Tracker Row for main stats */
   .tracker-row {
