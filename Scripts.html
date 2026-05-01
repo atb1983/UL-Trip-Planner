@@ -1694,22 +1694,30 @@ function updateProgressBar() {
   if (ftUlLimit) ftUlLimit.innerText = ulTarget.toFixed(1);
 
   // Weight Bar Logic: Max scale is 10kg unless exceeded
-  const maxScale = Math.max(10, packedWeight * 1.1);
+  const maxScale = Math.max(10, baseWeight * 1.1); // Use baseWeight for scale
   if (ftWBar) ftWBar.style.width = (packedWeight / maxScale * 100) + '%';
   if (ftMarker) ftMarker.style.left = (ulTarget / maxScale * 100) + '%';
 
   if (ftUlStatus) {
     // Tri-State Logic
     let activeColor = '#2ecc71'; // Green (Safe/UL)
+    let legendText = "● OPTIMAL WEIGHT";
+
     if (baseWeight >= absoluteLimit) {
       activeColor = '#e74c3c'; // Red (Critical)
+      legendText = "● CRITICAL: MISSION LIMIT EXCEEDED";
     } else if (baseWeight > ulTarget) {
       activeColor = '#e67e22'; // Orange (Over UL, Under Limit)
+      legendText = "● ADVISORY: OVER ULTRALIGHT TARGET";
     }
 
     if (ftWBar) ftWBar.style.backgroundColor = activeColor;
     if (ftWeight) ftWeight.style.color = activeColor;
     ftUlStatus.style.color = activeColor;
+    if (ftLegend) {
+      ftLegend.innerText = legendText;
+      ftLegend.style.color = activeColor;
+    }
     
     // Pulse effect if over limit
     const tracker = document.getElementById('gear-floating-tracker');
@@ -1717,6 +1725,12 @@ function updateProgressBar() {
       tracker.style.borderColor = (baseWeight > ulTarget) ? activeColor : 'var(--accent)';
     }
   }
+
+  // Remove the floating tracker visibility toggle
+  // The tracker is now part of the normal document flow and its visibility
+  // is implicitly controlled by the parent tab's visibility.
+  // const tracker = document.getElementById('gear-floating-tracker');
+  // if (tracker) tracker.classList.toggle('hidden', tabId !== 'gear');
 
   // Update Main Pack All Button Label with live progress
   const packAllBtn = document.getElementById('btn-pack-all');
