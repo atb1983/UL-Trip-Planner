@@ -69,7 +69,7 @@ function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-da
 function setSleepMode(val, triggerRefresh = false) { 
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
   if (triggerRefresh) {
-    process(true);
+    process(false, true); // Use silent update: no force refresh, no full-screen loader
   }
 }
 function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
@@ -673,11 +673,18 @@ function refreshApp() { // Global function
     .clearLastResult(); // New server function to clear just the result, not params
 }
 
-function process(forceRefresh = false) { // Global function 
-  document.getElementById('setup-view').classList.add('hidden');
-  document.getElementById('result-view').classList.add('hidden');
-  document.getElementById('loader').classList.remove('hidden');
-  const activity = document.getElementById('act-in').value;  
+function process(forceRefresh = false, isSilent = false) { // Global function 
+  if (!isSilent) {
+    document.getElementById('setup-view').classList.add('hidden');
+    document.getElementById('result-view').classList.add('hidden');
+    document.getElementById('loader').classList.remove('hidden');
+  } else {
+    // Subtle UI feedback for loadout change
+    const gearTab = document.getElementById('view-gear-tab');
+    if (gearTab) gearTab.classList.add('updating-loadout');
+  }
+
+  const activity = document.getElementById('act-in').value;
   const location = document.getElementById('loc-in').value.trim();
   const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
   const dogComing = document.getElementById('dog-coming').checked;
@@ -699,8 +706,13 @@ function process(forceRefresh = false) { // Global function
  */
 function draw(r) { // Global function
   lastApiResult = r;
+  
   const loader = document.getElementById('loader');
   if (loader) loader.classList.add('hidden');
+  
+  const gearTab = document.getElementById('view-gear-tab');
+  if (gearTab) gearTab.classList.remove('updating-loadout');
+
   if (r && r.error) return showErrorOverlay(r);
 
   // Always start results on the Briefing tab
@@ -1046,26 +1058,44 @@ function _getCategoryStats(values) {
   let packedCount = 0;
   let totalWeight = 0;
 
-  const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+  // Standardized normalization to handle icons and whitespace consistently
+  const normalize = (s) => {
+    if (!s) return "";
+    return s.toString()
+      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\s+/g, ' ') // Collapse extra whitespace
+      .trim()
+      .toLowerCase();
+  };
 
   values.forEach(val => {
-    if (!val || val === "-") return;
+    if (!val || val === "-" || val === "None" || val === "Standard layers") return;
     const parts = val.toString().split(" + ");
+    
     parts.forEach(part => {
-      // Strip HTML and Emojis to get a clean search string
-      const textContent = part.replace(/<[^>]*>?/gm, '').trim();
-      const searchName = textContent.replace(emojiRegex, '').trim().toLowerCase();
+      // Attempt to extract the clean name from the data-name attribute (most reliable)
+      let cleanName = "";
+      const nameAttrMatch = part.match(/data-name="([^"]+)"/);
+      if (nameAttrMatch) {
+        cleanName = nameAttrMatch[1];
+      } else {
+        // Fallback: strip tags and emojis from the whole segment
+        cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+      }
       
-      if (!searchName) return;
+      const normalizedSearch = normalize(cleanName);
+      if (!normalizedSearch) return;
+
       totalCount++;
 
       const item = lastApiResult.totalList.find(i => {
-        const iClean = i.name.replace(emojiRegex, '').trim().toLowerCase();
-        return iClean === searchName || searchName.includes(iClean);
+        const iClean = normalize(i.name);
+        return iClean === normalizedSearch || i.name === cleanName;
       });
 
       if (item) {
-        const isPacked = item.isWorn || saved[item.name] === true || saved[searchName] === true;
+        const isPacked = item.isWorn || saved[item.name] === true || saved[cleanName] === true;
         if (isPacked) packedCount++;
         totalWeight += item.weight;
       }
@@ -1380,8 +1410,8 @@ function updateProgressBar() { // Global function
     icon.title = tip;
   });
 
-  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState(); // For Essentials "Pack All"
   if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
+  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState(); // For Essentials "Pack All"
   if (typeof _checkPackAllState === 'function') _checkPackAllState();
 
   const percent = items.length > 0 ? (checked.length / items.length) * 100 : 0;
@@ -1438,6 +1468,34 @@ function updateProgressBar() { // Global function
 
   // Highlight red if the total estimated weight exceeds the configured limit
   weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
+}
+
+/**
+ * Synchronizes the 'Pack All' icons in the category headers (Clothing, Dog, Sleep)
+ * with the actual packed state of the items inside those categories.
+ */
+function updateCategoryPackAllIcons() {
+  if (!lastApiResult) return;
+  
+  const categoryMap = {
+    'clothing': Object.values(lastApiResult.clothing || {}),
+    'sleep': Object.values(lastApiResult.sleep || {}),
+    'dog': [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra]
+  };
+
+  for (const key in categoryMap) {
+    const stats = _getCategoryStats(categoryMap[key]);
+    const icon = document.getElementById(`pack-all-${key}-icon`);
+    
+    if (icon) {
+      const isAllPacked = stats.total > 0 && stats.total === stats.packed;
+      icon.classList.toggle('active', isAllPacked);
+      // Update visual feedback for the header icons
+      icon.style.filter = isAllPacked ? 'grayscale(0)' : 'grayscale(1)';
+      icon.style.opacity = isAllPacked ? '1' : '0.4';
+      icon.title = isAllPacked ? `Unpack all ${key} items` : `Pack all ${key} items`;
+    }
+  }
 }
 
 /**
