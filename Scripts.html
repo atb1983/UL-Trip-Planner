@@ -1019,10 +1019,7 @@ function _getGearSectionsConfig(r) {
   ];
 }
 
-/**
- * Extracts clean item values from a section configuration for stat calculation.
- */
-function _getStatsValuesFromSection(sec) {
+window._getStatsValuesFromSection = function(sec) {
   const statsValues = [];
   sec.rows.forEach(row => {
     const showRow = row.cond ? row.cond(row.v) : true;
@@ -1270,45 +1267,35 @@ function filterEssentials(category, btn) {
 
 function renderChecklist(list, syncedGearNames = []) { // Global function
   const cont = document.getElementById('checklist-container');
+  if (!cont) return;
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  list.sort((a, b) => (b.consumable ? 1 : 0) - (a.consumable ? 1 : 0));
-  list.forEach((item, idx) => {
-    const isConsumable = item.consumable || item.isConsumable;
-    const isWorn = item.isWorn || false; // Worn items are always considered packed
+
+  list.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0));
+
+  let html = "";
+  const labelMap = { 'nutrition': '💧 Supply', 'safety': '🩹 Safety', 'base': '⚙️ Base' };
+
+  list.forEach((item) => {
+    const isCons = !!(item.consumable || item.isConsumable);
+    const isWorn = !!item.isWorn;
     const isChecked = isWorn || (savedState[item.name] === true);
 
-    let div = document.createElement('div');
-    div.className = `todo-item essentials-item has-tooltip ${isChecked ? "checked" : ""} ${isConsumable ? "consumable" : ""} ${isWorn ? "worn" : ""} ${item.categoryType || 'other'}`;
-    div.setAttribute('onclick', "toggleCustomTooltip(event, this)"); // Tooltip for the whole item
-    
-    // Staggered animation delay
-    div.style.animationDelay = (idx * 0.04) + "s";
-    
-    // Clean name for JS function call, but keep original for display
-    const cleanNameForJs = item.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim().replace(/'/g, "\\'");
-    const normName = GearUtils.normalize(item.name);
-    
-    // The pack-icon's onclick handler should point to the global togglePackItem
-    // The item.name in the strike-label should be the original name, potentially with emoji
-    div.innerHTML = `
-      <span class="strike-label" style="flex: 1;">${item.name}${isWorn ? ' <small style="opacity:0.6;">(Worn)</small>' : ''}</span> 
-      <span class="pack-icon ${isChecked ? 'active' : ''}" 
-            onclick="event.stopPropagation(); togglePackItem(this, '${cleanNameForJs}')" 
-            data-name="${cleanNameForJs}"
-            data-norm-name="${normName}"
-            data-cons="${isConsumable}"
-            data-worn="${isWorn}"
-            data-weight="${item.weight}" 
-            title="Pack this item">🎒</span>
-      <div class="custom-tooltip" style="width: 100px; text-align: center;">Est: ${item.weight.toFixed(2)}kg</div>`;
+    const itemHtml = SituationReportView.renderPackableItem(
+      item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn
+    );
 
-    div.setAttribute('data-weight', item.weight);
-    div.setAttribute('data-consumable', isConsumable);
-    div.setAttribute('data-worn', isWorn);
-    div.setAttribute('data-category', item.categoryType || 'other');
-    cont.appendChild(div);
+    const label = labelMap[item.categoryType] || '📦 Extra';
+    html += createGearRow(label, itemHtml, `todo-item essentials-item ${item.categoryType || 'other'} ${isChecked ? 'checked' : ''}`);
   });
+  cont.innerHTML = html;
+
+  // Apply entrance animations and re-attach filter attributes
+  cont.querySelectorAll('.essentials-item').forEach((row, i) => {
+    row.style.animationDelay = (i * 0.04) + "s";
+    row.setAttribute('data-category', list[i].categoryType || 'other');
+  });
+
   filterEssentials(); // Apply current filter after full list is rendered
   
   // Add footer to Essentials
