@@ -1677,13 +1677,13 @@ function updateProgressBar() {
   const dashboard = document.getElementById('gear-packing-dashboard');
   const ftPct = document.getElementById('ft-pack-pct');
   const ftWeight = document.getElementById('ft-current-weight');
-  const ftCountBar = document.getElementById('ft-progress-bar');
   const ftWeightBar = document.getElementById('ft-weight-bar');
-  const ftUlMarker = document.getElementById('ft-ul-marker');
   const ftLimitMarker = document.getElementById('ft-limit-marker');
   const ftLegend = document.getElementById('ft-legend');
   const ftWornCount = document.getElementById('ft-worn-count');
   const ftWornWeight = document.getElementById('ft-worn-weight');
+  const ftConsCount = document.getElementById('ft-cons-count');
+  const ftConsWeight = document.getElementById('ft-cons-weight');
   const ftPackAllBtn = document.getElementById('ft-pack-all-btn');
   const ftPackAllText = document.getElementById('ft-pack-all-text');
   const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
@@ -1695,9 +1695,10 @@ function updateProgressBar() {
 
   if (ftPct) ftPct.innerText = Math.round(percent) + '%';
   if (ftWeight) ftWeight.innerText = packedWeight.toFixed(2);
-  if (ftCountBar) ftCountBar.style.width = percent + '%';
   if (ftWornCount) ftWornCount.innerText = items.filter(i => i.isWorn).length;
   if (ftWornWeight) ftWornWeight.innerText = wornWeight.toFixed(2);
+  if (ftConsCount) ftConsCount.innerText = items.filter(i => !i.isWorn && (i.isConsumable || i.consumable)).length;
+  if (ftConsWeight) ftConsWeight.innerText = consWeight.toFixed(2);
 
   if (ftPackAllBtn) {
     ftPackAllBtn.classList.toggle('active', isAllPacked);
@@ -1712,7 +1713,6 @@ function updateProgressBar() {
   // Weight Bar Logic
   const maxScale = Math.max(12, baseWeight * 1.2, packedWeight * 1.2);
   if (ftWeightBar) ftWeightBar.style.width = (packedWeight / maxScale * 100) + '%';
-  if (ftUlMarker) ftUlMarker.style.left = (ulTarget / maxScale * 100) + '%';
   if (ftLimitMarker) ftLimitMarker.style.left = (missionLimit / maxScale * 100) + '%';
 
   // Professional Color Transitions
