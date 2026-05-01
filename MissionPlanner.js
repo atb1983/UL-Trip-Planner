@@ -121,11 +121,11 @@ class MissionPlanner {
     };
 
     const searchTmp = gearRange.replace(/\s+/g, '').toLowerCase();
-    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp);
+    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode);
     Object.assign(result.clothing, clothRes.clothing); // Use assign to preserve default keys
     result.dog.active = clothRes.dogActive;
 
-    if (sleepMode !== "none" && duration === 'overnight') {
+    if (duration === 'overnight') {
       const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp);
       Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;

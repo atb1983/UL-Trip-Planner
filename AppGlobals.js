@@ -181,7 +181,7 @@ function getLastMissionState() {
     manualTemp: "gt18",
     cityInput: "",
     weatherMode: "live",
-    sleepMode: "none",
+    sleepMode: "comfort",
     duration: "day",
     dogComing: false, // Ensures "Solo" is selected
     userWeight: 75,

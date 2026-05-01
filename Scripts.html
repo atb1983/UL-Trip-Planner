@@ -27,12 +27,11 @@ window.addEventListener('load', function() {
           setForecastSource(p.weatherMode || "live");
           setStartDate(p.startDate || "0");
           setDuration(p.duration || "quick");
-          setSleepMode(p.sleepMode || "comfort");
+          setSleepMode(p.sleepMode || "comfort", false);
           setMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           setDogComing(p.dogComing === undefined ? true : p.dogComing);
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
-          toggleSleepBox();
         }
 
         if (state.result) {
@@ -67,7 +66,12 @@ function _updateSelection(containerSelector, val, inputId) {
 
 function setActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
 function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
-function setSleepMode(val) { _updateSelection('#sleep-system-box', val, 'sleep-mode-in'); }
+function setSleepMode(val, triggerRefresh = false) { 
+  _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
+  if (triggerRefresh) {
+    process(true);
+  }
+}
 function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
 
 function setDogComing(coming) {
@@ -97,14 +101,8 @@ function setDuration(val) {
   _updateSelection('#duration-opts', val, 'duration-in');
   if (val === 'overnight') {
     const sleepMode = document.getElementById('sleep-mode-in').value;
-    if (!sleepMode || sleepMode === 'none') setSleepMode('comfort');
+    if (!sleepMode || sleepMode === 'none') setSleepMode('comfort', false);
   }
-  toggleSleepBox();
-}
-function toggleSleepBox() {
-  const duration = document.getElementById('duration-in').value;
-  const sleepBox = document.getElementById('sleep-system-box');
-  if (sleepBox) sleepBox.classList.toggle('hidden', duration !== 'overnight');
 }
 
 function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
