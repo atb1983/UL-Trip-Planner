@@ -206,9 +206,12 @@ class MissionPlanner {
 
   _getEstimatedWeight(itemName, estimates, overrides = {}) {
     const lowerName = itemName.toLowerCase();
+    const nameWords = lowerName.split(/[\s,._/-]+/);
+
     // 1. Check User Overrides First (Prioritize measured weight)
     for (const key in overrides) {
-      if (lowerName.includes(key.toLowerCase())) {
+      const lowerKey = key.toLowerCase();
+      if (lowerName === lowerKey || nameWords.includes(lowerKey)) {
         const entry = overrides[key];
         // Handle legacy numeric overrides or new object overrides
         if (typeof entry === 'object') {
@@ -227,7 +230,7 @@ class MissionPlanner {
     // 2. Check Default Estimates (now nested by category)
     for (const category in estimates) {
       for (const keyword in estimates[category]) {
-        if (lowerName.includes(keyword)) {
+        if (lowerName === keyword || nameWords.includes(keyword)) {
           return { ...estimates[category][keyword], category: category.replace(/^\d+\s*\.\s*/, '') }; // Add category name, remove numbering
         }
       }
@@ -362,26 +365,15 @@ class MissionPlanner {
     const currentUvi = weather?.current?.uvi || 0;
     if (currentUvi >= 6) uniqueList.push({ name: "Sunscreen 🧴", weight: 0.05 });
 
-    const normalize = (s) => {
-      if (!s) return "";
-      return s.toString()
-        .replace(/<[^>]*>?/gm, '') // Strip HTML tags
-        .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
-        .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
-        .replace(/\s+/g, ' ') // Collapse extra whitespace
-        .trim()
-        .toLowerCase();
-    };
-
     const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), ...Object.values(result.dog || {})];
     rawItems.forEach(val => {
       if (!val || ["-", "None"].includes(val)) return;
       val.toString().split("+").forEach(item => {
         const clean = item.replace(/<[^>]*>?/gm, '').trim(); // Remove HTML tags
-        const normItem = normalize(clean);
+        const normItem = GearUtils.normalize(clean);
         if (clean && !uniqueList.some(i => {
-          const normExisting = normalize(i.name);
-          return normExisting && (normExisting.includes(normItem) || normItem.includes(normExisting));
+          const normExisting = GearUtils.normalize(i.name);
+          return normExisting === normItem;
         })) {
           const est = this._getEstimatedWeight(clean, GEAR_WEIGHT_ESTIMATES, userOverrides);
           const nameWithIcon = (est.icon && !clean.includes(est.icon)) ? `${clean} ${est.icon}` : clean; 

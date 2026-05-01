@@ -4,6 +4,22 @@
 const APP_VERSION = "v1.4.0-2024.04.28"; // UI: Integrated Checklist into Briefing
 
 /**
+ * GearUtils: Shared utility methods for gear processing.
+ */
+const GearUtils = {
+  normalize(s) {
+    if (!s) return "";
+    return s.toString()
+      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+      .replace(/\s+/g, ' ') // Collapse extra whitespace
+      .trim()
+      .toLowerCase();
+  }
+};
+
+/**
  * Includes a file's content into the template.
  * Using createTemplateFromFile ensures nested includes are also evaluated.
  */

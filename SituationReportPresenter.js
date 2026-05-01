@@ -125,27 +125,15 @@ const SituationReportPresenter = {
       }
     }
 
-    // Helper to normalize strings for comparison (remove icons and common gear modifiers)
-    const normalize = (s) => {
-      if (!s) return "";
-      return s.toString()
-        .replace(/<[^>]*>?/gm, '') // Strip HTML tags
-        .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
-        .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
-        .replace(/\s+/g, ' ') // Collapse extra whitespace
-        .trim()
-        .toLowerCase();
-    };
-
     // Strict Filter for Checklist: Only include Nutrition, Base Gear, and core Safety items.
     // This removes clothing/sleep gear from the checklist as they are already in dedicated tables.
     const essentials = totalList.filter(item => {
-      const n = normalize(item.name);
+      const n = GearUtils.normalize(item.name);
       if (!n) return false;
 
       const isNutrition = ["water", "food", "electrolytes"].some(k => n.includes(k));
       const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
-        const bn = normalize(bg.name);
+        const bn = GearUtils.normalize(bg.name);
         return n.includes(bn) || bn.includes(n);
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));

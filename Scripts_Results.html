@@ -148,8 +148,8 @@ function _updateCategoryProgress(barId, values) {
       total++;
       
       const isPacked = lastApiResult.totalList.some(i => {
-        const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-        return iClean === cleanName && (i.isWorn || saved[i.name] === true);
+        const iClean = GearUtils.normalize(i.name);
+        return iClean === GearUtils.normalize(cleanName) && (i.isWorn || saved[i.name] === true);
       });
       if (isPacked) packed++;
     });
@@ -398,18 +398,19 @@ function toggleBriefingItem(e, cleanName) {
   
   // Find the actual name used in the checklist (which may have emojis)
   const itemInList = lastApiResult.totalList.find(i => {
-    const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-    return iClean === cleanName;
+    const iClean = GearUtils.normalize(i.name);
+    return iClean === GearUtils.normalize(cleanName);
   });
   
   const targetName = itemInList ? itemInList.name : cleanName;
   saved[targetName] = !saved[targetName];
   localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
-  
+
   // Refresh both views
   _updateGearSections(lastApiResult);
   google.script.run.withSuccessHandler(names => {
     renderChecklist(lastApiResult.totalList, names);
+    if (typeof updateProgressBar === 'function') updateProgressBar();
   }).getSyncedGearNames();
 }
 
@@ -428,8 +429,8 @@ function packAllRecommendedItems() { // Logic fallback for parameterless calls
       namesToSync.push(clean);
       // Find full name in totalList (matching icons if necessary)
       const match = lastApiResult.totalList.find(i => {
-        const iClean = i.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-        return iClean === clean;
+        const iClean = GearUtils.normalize(i.name);
+        return iClean === GearUtils.normalize(clean);
       });
       if (match) saved[match.name] = true;
       else if (clean) saved[clean] = true;
@@ -506,8 +507,8 @@ function packAllCategoryItems(categoryKey, btnEl) {
     if (!str || str === "-") return;
     str.split(" + ").map(part => part.replace(/<[^>]*>?/gm, '').trim()).filter(Boolean).forEach(cleanName => {
       const itemInTotalList = lastApiResult.totalList.find(item => {
-        const normalizedItemName = item.name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-        return normalizedItemName === cleanName;
+        const normalizedItemName = GearUtils.normalize(item.name);
+        return normalizedItemName === GearUtils.normalize(cleanName);
       });
       const targetName = (itemInTotalList && !itemInTotalList.isWorn) ? itemInTotalList.name : cleanName;
       saved[targetName] = true;
