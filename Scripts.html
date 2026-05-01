@@ -979,18 +979,21 @@ function getWeatherEmoji(condition, isNight) { // Global function
   return isNight ? "🌙" : "🌡️";
 }
 
-function _updateGearSections(r) { // Global function
+/**
+ * Returns a shared configuration for gear sections, used by both rendering
+ * and background footer updates.
+ */
+function _getGearSectionsConfig(r) {
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
-
-  const gearConfig = [
+  return [
     {
       id: 'out-cloth', cardId: 'clothing-card', key: 'clothing', visible: true,
       rows: [
-        { l: "👕 Active", v: r.clothing.active }, { l: "🧥 Static", v: r.clothing.static },
-        { l: "🌧️ Shell", v: r.clothing.shell }, { l: "👖 Bottom", v: r.clothing.bottom },
-        { l: "🧦 Socks", v: r.clothing.socks }, { l: "👟 Shoes", v: r.clothing.shoes },
-        { l: "🧤 Gloves", v: r.clothing.gloves }, { l: "👓 Accessories", v: r.clothing.accessories },
-        { l: "➕ EXTRA", v: r.clothing.extra, cond: (v) => v && v !== "-" }
+        { l: "👕 Active", v: r.clothing?.active }, { l: "🧥 Static", v: r.clothing?.static },
+        { l: "🌧️ Shell", v: r.clothing?.shell }, { l: "👖 Bottom", v: r.clothing?.bottom },
+        { l: "🧦 Socks", v: r.clothing?.socks }, { l: "👟 Shoes", v: r.clothing?.shoes },
+        { l: "🧤 Gloves", v: r.clothing?.gloves }, { l: "👓 Accessories", v: r.clothing?.accessories },
+        { l: "➕ EXTRA", v: r.clothing?.extra, cond: (v) => v && v !== "-" }
       ]
     },
     {
@@ -1001,19 +1004,63 @@ function _updateGearSections(r) { // Global function
         { l: "🧣 Accessories", v: r.sleep?.acc }
       ],
       onRender: () => {
-        const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
-        const titleSpan = document.querySelector('#sleep-card-title span');
+        const modeLabel = (r.sleepMode === 'ultralight') ? 'Ultralight' : 'Comfort';
+        const titleSpan = document.querySelector('#sleep-card-title span:first-child');
         if (titleSpan) titleSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
       }
     },
     {
       id: 'out-dog', cardId: 'dog-card-section', key: 'dog', visible: r.dogComing,
       rows: [
-        { l: "🐕 Active", v: r.dog.active }, { l: "💤 Static", v: r.dog.sleep },
-        { l: "➕ EXTRA", v: r.dog.extra, cond: (v) => v && v !== "-" }
+        { l: "🐕 Active", v: r.dog?.active }, { l: "💤 Static", v: r.dog?.sleep },
+        { l: "➕ EXTRA", v: r.dog?.extra, cond: (v) => v && v !== "-" }
       ]
     }
   ];
+}
+
+/**
+ * Extracts clean item values from a section configuration for stat calculation.
+ */
+function _getStatsValuesFromSection(sec) {
+  const statsValues = [];
+  sec.rows.forEach(row => {
+    const showRow = row.cond ? row.cond(row.v) : true;
+    if (showRow && row.v && row.v !== "-" && row.v !== "None" && row.v !== "Standard layers") {
+      statsValues.push(row.v);
+    }
+  });
+  return statsValues;
+}
+
+/**
+ * Returns the list of items from totalList that are actually displayed in the UI sections.
+ * Ensures data parity between the tables, weight summary, and reports.
+ */
+function _getVisibleMissionItems(r) {
+  if (!r || !r.totalList) return [];
+  const gearConfig = _getGearSectionsConfig(r);
+  const visibleNormNames = new Set();
+  
+  gearConfig.forEach(sec => {
+    if (!sec.visible) return;
+    _getStatsValuesFromSection(sec).forEach(val => {
+      if (!val) return;
+      val.toString().split(" + ").forEach(part => {
+        visibleNormNames.add(GearUtils.normalize(part));
+      });
+    });
+  });
+  
+  if (r.essentialsList) {
+    r.essentialsList.forEach(item => visibleNormNames.add(GearUtils.normalize(item.name)));
+  }
+
+  return r.totalList.filter(item => visibleNormNames.has(GearUtils.normalize(item.name)));
+}
+
+function _updateGearSections(r) { // Global function
+  const gearConfig = _getGearSectionsConfig(r);
 
   gearConfig.forEach(sec => {
     const el = document.getElementById(sec.id);
@@ -1026,15 +1073,12 @@ function _updateGearSections(r) { // Global function
     if (sec.onRender) sec.onRender();
 
     let htmlContent = "";
-    const statsValues = [];
     sec.rows.forEach(row => {
       const showRow = row.cond ? row.cond(row.v) : true;
-      if (showRow) {
-        htmlContent += createGearRow(row.l, row.v || "-");
-        if (row.v && row.v !== "-" && row.v !== "None") statsValues.push(row.v);
-      }
+      if (showRow) htmlContent += createGearRow(row.l, (row.v && row.v !== "None") ? row.v : "-");
     });
 
+    const statsValues = _getStatsValuesFromSection(sec);
     el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(_getCategoryStats(statsValues), sec.key)}</div>`;
   });
 
@@ -1307,8 +1351,11 @@ function updateAllFooters() {
       weightEl.innerText = `⚖️ ${weightDisplay}`;
       
       // Visual feedback for complete sections
-      wrapper.closest('.category-footer').style.color = isComplete ? '#2ecc71' : 'inherit';
-      wrapper.closest('.category-footer').style.opacity = isComplete ? '1' : '0.6';
+      const footerEl = wrapper.querySelector('.category-footer');
+      if (footerEl) {
+        footerEl.style.color = isComplete ? '#2ecc71' : 'inherit';
+        footerEl.style.opacity = isComplete ? '1' : '0.6';
+      }
 
       const newTooltipHtml = _renderTooltipContent(stats);
       if (tooltipCont.innerHTML !== newTooltipHtml) tooltipCont.innerHTML = newTooltipHtml;
@@ -1317,7 +1364,8 @@ function updateAllFooters() {
       const isComplete = remaining === 0 && stats.total > 0;
       const footerHtml = _renderCategoryFooter(stats, cat.key);
       wrapper.innerHTML = footerHtml;
-      wrapper.querySelector('.category-footer').style.color = isComplete ? '#2ecc71' : 'inherit';
+      const newFooterEl = wrapper.querySelector('.category-footer');
+      if (newFooterEl) newFooterEl.style.color = isComplete ? '#2ecc71' : 'inherit';
     }
   });
 }
@@ -1493,7 +1541,7 @@ function updateProgressBar() {
   if (!lastApiResult || !lastApiResult.totalList) return null;
   
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const items = lastApiResult.totalList;
+  const items = _getVisibleMissionItems(lastApiResult);
   
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
   let packedItemCount = 0;
@@ -1548,10 +1596,10 @@ function updateProgressBar() {
   const packAllBtn = document.getElementById('btn-pack-all');
   if (packAllBtn) {
     if (percent >= 100 && packableItemsCount > 0) {
-      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount})`;
       packAllBtn.classList.add('packed-success');
     } else {
-      packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+      packAllBtn.innerHTML = `🎒 PACK ALL REMAINING GEAR (${packableItemsCount})`;
       packAllBtn.classList.remove('packed-success');
     }
   }
@@ -1617,21 +1665,34 @@ function downloadPackReport() {
 
   reportContent += `--- Packed Items ---\n`;
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const packedItems = lastApiResult.totalList.filter(item => saved[item.name] === true || item.isWorn);
+  const items = _getVisibleMissionItems(lastApiResult);
+  const packedItems = items.filter(item => saved[item.name] === true || item.isWorn);
+
+  const missingWeights = packedItems.filter(i => !i.weight || i.weight <= 0);
+  if (missingWeights.length > 0) {
+    alert(`⚠️ DATA INTEGRITY ALERT\n\nThe following items have missing or zero weight:\n- ${missingWeights.map(it => it.name).slice(0, 5).join('\n- ')}${missingWeights.length > 5 ? '\n...and others' : ''}\n\nTotal weights in this report will be inaccurate.`);
+  }
+
   packedItems.forEach(item => {
     reportContent += `- ${item.name} (${item.weight.toFixed(2)} kg)${item.isWorn ? ' (Worn)' : ''}\n`;
   });
 
   const filename = `UL_Pack_Report_${new Date().toISOString().slice(0, 10)}.txt`;
-  const blob = new Blob([reportContent], { type: 'text/plain' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url); // Clean up the object URL
+  
+  try {
+    const a = document.createElement('a');
+    // Use Data URI with Base64 encoding for maximum compatibility in GAS sandbox
+    const base64Data = window.btoa(unescape(encodeURIComponent(reportContent)));
+    a.href = 'data:text/plain;base64,' + base64Data;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (e) {
+    console.error("Download failed:", e);
+    alert("Could not generate download. Please check your browser permissions.");
+  }
 }
 
 /**
