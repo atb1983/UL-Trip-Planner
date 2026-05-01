@@ -125,23 +125,32 @@ const SituationReportPresenter = {
       }
     }
 
-    // Strict Filter for Checklist: Only include Nutrition, Base Gear, and core Safety items.
-    // This removes clothing/sleep gear from the checklist as they are already in dedicated tables.
+    // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
     const essentials = totalList.filter(item => {
       const n = GearUtils.normalize(item.name);
       if (!n) return false;
 
-      const isNutrition = ["water", "food", "electrolytes"].some(k => n.includes(k));
+      // Remove specific hydration/food rows to rely on Briefing tab details
+      const isSpecificNutrition = ["water", "food", "electrolytes"].some(k => n.includes(k));
+      if (isSpecificNutrition) return false;
+
       const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
         const bn = GearUtils.normalize(bg.name);
         return n.includes(bn) || bn.includes(n);
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
 
-      // Attach category for client-side filtering
-      item.categoryType = isNutrition ? 'nutrition' : (isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other'));
+      item.categoryType = isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other');
+      return isBaseGear || isSafetyExtra;
+    });
 
-      return isNutrition || isBaseGear || isSafetyExtra;
+    // Add single consolidated Nutrition Verification row
+    essentials.unshift({
+      name: "Hydration & Nutrition Verified",
+      weight: 0,
+      icon: "💧",
+      categoryType: 'nutrition',
+      isConsumable: true
     });
 
     const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";

@@ -129,11 +129,36 @@
     </div>
     <input type="hidden" id="sleep-mode-in" value="comfort">
 
-    <div id="out-gear-summary" class="card" style="background: rgba(0, 0, 0, 0.4); border-left: 4px solid #e67e22; border-bottom: 1px solid rgba(230, 126, 34, 0.2); margin-bottom: 15px;"></div>
+    <!-- Mission Anchor: Logic + Weight Distribution -->
+    <div class="card" id="gear-anchor-card" style="background: rgba(0,0,0,0.6); border-top: 2px solid var(--accent); margin-bottom: 15px;">
+      <div id="out-gear-summary"></div>
+      <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 15px 0;"></div>
+      
+      <div id="weight-breakdown" class="weight-breakdown" style="margin-bottom: 10px;"></div>
+      <div class="dist-container" id="weight-dist-container">
+        <div class="dist-bar">
+          <div id="dist-fill-base" class="dist-fill-base"></div>
+          <div id="dist-fill-cons" class="dist-fill-cons"></div>
+          <div id="dist-fill-worn" class="dist-fill-worn"></div>
+        </div>
+        <div class="dist-labels">
+          <span class="base-label">Base</span>
+          <span class="cons-label">Consumables</span>
+          <span class="worn-label">Worn</span>
+        </div>
+      </div>
+      <div id="ul-goal-info" class="ul-goal-tag" style="display:none; margin-top:12px; text-align:center;"></div>
+    </div>
 
-    <button id="btn-pack-all" onclick="packAllRecommendedItems(this)">🎒 PACK ALL GEAR</button>
-
-
+    <!-- Reordered Gear Cards: Sleep System prioritized over Clothing -->
+    <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
+      <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🛌 Sleep System</span>
+        <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+      </h3>
+      <div id="out-sleep"></div>
+    </div>
+    
     <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
@@ -150,13 +175,6 @@
         <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
       </h3>
       <div id="out-dog"></div>
-    </div>
-    <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
-      <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-        <span>🛌 Sleep System</span>
-        <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
-      </h3>
-      <div id="out-sleep"></div>
     </div>
     
     <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent);">
@@ -176,6 +194,8 @@
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
       <div style="padding: 4px 0;"></div>
+
+    <button id="btn-pack-all" onclick="packAllRecommendedItems(this)" style="margin-top: 10px;">🎒 PACK ALL GEAR</button>
 
     <button class="btn-primary next-step-btn" onclick="switchMainTab('settings')">⚖️ FINE-TUNE GEAR WEIGHTS →</button>
 
@@ -205,6 +225,36 @@
 
   <!-- Backdrop for mobile slide-in panel -->
   <div id="trip-notes-backdrop" onclick="switchMainTab('briefing')"></div>
+
+  <!-- Floating Tracker for Gear Tab -->
+  <div id="gear-floating-tracker" class="floating-tracker hidden">
+    <div class="tracker-row">
+      <div class="tracker-btn-group">
+        <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)" title="Toggle Pack All">🎒</button>
+        <div class="tracker-stat" style="color: #ccc; margin-left: 4px;"><span id="ft-pack-pct">0%</span></div>
+      </div>
+      
+      <div class="tracker-weight" style="text-align: center; flex: 1;">
+        <span id="ft-current-weight">0.00</span><small style="opacity:0.5; font-size: 0.7em; margin-left: 2px;">kg</small>
+      </div>
+
+      <div class="tracker-btn-group">
+        <button class="tracker-review-btn" onclick="openQuickReview()">🔍 REVIEW</button>
+        <div class="tracker-stat" id="ft-ul-status" style="color: #2ecc71;">UL <span id="ft-ul-limit">5.0</span></div>
+      </div>
+    </div>
+    <div class="tracker-bars">
+      <!-- Packing Count Bar (Thin) -->
+      <div id="ft-progress-bar" style="width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.3s ease;"></div>
+      <!-- Weight Load Bar (Thick) with UL Segment Marker -->
+      <div class="weight-bar-container" style="overflow: hidden;">
+        <div id="ft-weight-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
+        <div id="ft-ul-marker" style="position: absolute; top: 0; width: 2px; height: 100%; background: #f1c40f; z-index: 5; box-shadow: 0 0 5px #f1c40f; overflow: visible;" title="UL Limit Segment">
+          <div class="ul-marker-text" style="top: -16px;">UL</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
@@ -297,6 +347,12 @@ function switchMainTab(tabId) {
       stepEl.classList.add('active');
     }
   });
+
+  // 2.5 Show/Hide Floating Tracker (only on Gear Tab)
+  const tracker = document.getElementById('gear-floating-tracker');
+  if (tracker) {
+    tracker.classList.toggle('hidden', tabId !== 'gear');
+  }
 
   // Update Connector Lines (mline-1 connects Step 1 & 2, etc.)
   for (let i = 1; i <= 3; i++) {
