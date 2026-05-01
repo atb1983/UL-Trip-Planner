@@ -46,7 +46,7 @@ const SituationReportView = {
 
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
-             `<div style="display:flex; align-items:center; gap:4px; flex:1;">` +
+             `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
