@@ -811,6 +811,12 @@ function _updateBasicUI(r) { // Global function
     gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
     gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
   }
+
+  const envTacticsEl = document.getElementById('out-env-tactics');
+  if (envTacticsEl) {
+    envTacticsEl.innerHTML = r.envTacticsHtml || "";
+    envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
+  }
 }
 
 function _updateHazards(r) { // Global function

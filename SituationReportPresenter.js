@@ -175,7 +175,6 @@ const SituationReportPresenter = {
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
-      envTacticsHtml,
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
 
@@ -187,7 +186,8 @@ const SituationReportPresenter = {
       briefing: { score: { ...score, generalAdvice: this._getGeneralMissionAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
-      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode })
+      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
+      envTacticsHtml: envTacticsHtml // Return envTacticsHtml separately
     };
   },
 
