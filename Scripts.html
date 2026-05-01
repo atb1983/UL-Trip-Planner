@@ -229,6 +229,41 @@ function toggleTripNotes() { // Global function
 }
 
 /**
+ * Opens a modal showing only the items left to pack.
+ */
+function openQuickReview() {
+  if (!lastApiResult) return;
+  
+  const items = _getVisibleMissionItems(lastApiResult);
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const leftToPack = items.filter(i => !i.isWorn && saved[i.name] !== true);
+
+  let html = '<div style="padding: 20px;">';
+  if (leftToPack.length === 0) {
+    html += '<div style="text-align:center; padding: 20px;"><span style="font-size:40px;">✨</span><p style="color:#2ecc71; font-weight:bold; margin-top:10px;">ALL GEAR IS PACKED!</p></div>';
+  } else {
+    html += `<h4 style="margin-top:0; color:var(--accent); font-size:12px; text-transform:uppercase; letter-spacing:1px;">REMAINING ITEMS (${leftToPack.length})</h4>`;
+    html += '<div style="max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid #333;">';
+    leftToPack.forEach(item => {
+      html += `<div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size:14px; color:#eee;">${item.name}</span>
+                <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${item.weight.toFixed(2)}kg</b>
+               </div>`;
+    });
+    html += '</div>';
+  }
+  html += '<button onclick="closeWebAppModal()" style="margin-top:20px; background:#444; font-size:14px;">CLOSE REVIEW</button></div>';
+
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (modalTitle && modalBody) {
+    modalTitle.innerText = "📋 PACKING REVIEW";
+    modalBody.innerHTML = html;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+}
+
+/**
  * Trip Log Rendering and Management
  */
 function renderTripNotesPanel(missionResult, logEntry = null) { // Global function
@@ -1637,6 +1672,51 @@ function updateProgressBar() {
   
   const gearProgressPct = document.getElementById('gear-progress-pct');
   if (gearProgressPct) gearProgressPct.innerText = packableItemsCount > 0 ? `(${Math.round(percent)}%)` : "";
+
+  // Update Floating Tracker Elements
+  const ftPct = document.getElementById('ft-pack-pct');
+  const ftWeight = document.getElementById('ft-current-weight');
+  const ftBar = document.getElementById('ft-progress-bar');
+  const ftWBar = document.getElementById('ft-weight-bar');
+  const ftMarker = document.getElementById('ft-ul-marker');
+  const ftUlLimit = document.getElementById('ft-ul-limit');
+  const ftUlStatus = document.getElementById('ft-ul-status');
+  const ftPackAllBtn = document.getElementById('ft-pack-all-btn');
+
+  if (ftPct) ftPct.innerText = Math.round(percent) + '%';
+  if (ftWeight) ftWeight.innerText = packedWeight.toFixed(2);
+  if (ftBar) ftBar.style.width = percent + '%';
+  if (ftPackAllBtn) ftPackAllBtn.classList.toggle('active', percent >= 100);
+  
+  const ulTarget = lastApiResult.ulTarget || 5.0;
+  const absoluteLimit = 8.0; // Starting mission limit
+
+  if (ftUlLimit) ftUlLimit.innerText = ulTarget.toFixed(1);
+
+  // Weight Bar Logic: Max scale is 10kg unless exceeded
+  const maxScale = Math.max(10, packedWeight * 1.1);
+  if (ftWBar) ftWBar.style.width = (packedWeight / maxScale * 100) + '%';
+  if (ftMarker) ftMarker.style.left = (ulTarget / maxScale * 100) + '%';
+
+  if (ftUlStatus) {
+    // Tri-State Logic
+    let activeColor = '#2ecc71'; // Green (Safe/UL)
+    if (baseWeight >= absoluteLimit) {
+      activeColor = '#e74c3c'; // Red (Critical)
+    } else if (baseWeight > ulTarget) {
+      activeColor = '#e67e22'; // Orange (Over UL, Under Limit)
+    }
+
+    if (ftWBar) ftWBar.style.backgroundColor = activeColor;
+    if (ftWeight) ftWeight.style.color = activeColor;
+    ftUlStatus.style.color = activeColor;
+    
+    // Pulse effect if over limit
+    const tracker = document.getElementById('gear-floating-tracker');
+    if (tracker) {
+      tracker.style.borderColor = (baseWeight > ulTarget) ? activeColor : 'var(--accent)';
+    }
+  }
 
   // Update Main Pack All Button Label with live progress
   const packAllBtn = document.getElementById('btn-pack-all');
