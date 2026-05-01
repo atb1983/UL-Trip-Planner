@@ -972,7 +972,11 @@ function _updateGearSections(r) { // Global function
     sleepCard.classList.toggle('hidden', !isOvernight);
     if (isOvernight) {
       const s = r.sleep, modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
-      document.getElementById('sleep-card-title').innerHTML = `🛌 Sleep System (${modeLabel})`;
+      const sleepTitle = document.getElementById('sleep-card-title');
+      if (sleepTitle) {
+        const textSpan = sleepTitle.querySelector('span:first-child');
+        if (textSpan) textSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
+      }
       document.getElementById('out-sleep').innerHTML = createGearRow("⛺ Shelter", s.tent) + createGearRow("📏 Pad", s.pad) + createGearRow("🛌 Bag", s.bag) + createGearRow("👕 Base", s.base) + createGearRow("🧣 Accessories", s.acc);
     }
   }

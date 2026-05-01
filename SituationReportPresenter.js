@@ -126,9 +126,16 @@ const SituationReportPresenter = {
     }
 
     // Helper to normalize strings for comparison (remove icons and common gear modifiers)
-    const normalize = (s) => s.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '')
-                              .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '')
-                              .replace(/\s+/g, ' ').trim().toLowerCase();
+    const normalize = (s) => {
+      if (!s) return "";
+      return s.toString()
+        .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+        .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+        .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+        .replace(/\s+/g, ' ') // Collapse extra whitespace
+        .trim()
+        .toLowerCase();
+    };
 
     // Strict Filter for Checklist: Only include Nutrition, Base Gear, and core Safety items.
     // This removes clothing/sleep gear from the checklist as they are already in dedicated tables.
