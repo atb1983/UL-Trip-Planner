@@ -66,6 +66,7 @@ const SituationReportView = {
           font-size: inherit; animation: row-entrance 0.4s ease-out backwards;
           background: transparent; margin-bottom: 0;
         }
+        .todo-item.essentials-item .gear-item-packable { flex: 1; }
         .todo-item.essentials-item:last-child { border-bottom: 1px solid rgba(255,255,255,0.05); }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
@@ -146,13 +147,13 @@ const SituationReportView = {
     const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
     
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px 12px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`; // Apply both border and background
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply both border and background
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
-             `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end;">` +
+             `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
