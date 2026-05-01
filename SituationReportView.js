@@ -49,7 +49,7 @@ const SituationReportView = {
 
         .todo-item.essentials-item {
           display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); 
-          font-size: 14px; animation: row-entrance 0.4s ease-out backwards;
+          font-size: inherit; animation: row-entrance 0.4s ease-out backwards;
           background: transparent;
         }
         .todo-item.essentials-item:last-child { border-bottom: none; }
