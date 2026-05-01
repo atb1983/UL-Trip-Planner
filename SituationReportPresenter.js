@@ -155,11 +155,27 @@ const SituationReportPresenter = {
       gearLogistics.clothing += ' + <b style="color: #e67e22;">Thermal Layer</b> + <b style="color: #e67e22;">Light Gloves</b> + <b style="color: #e67e22;">Thermal Socks</b>';
     }
 
+    const isOvernightTrip = duration === 'overnight';
+    const envTacticsHtml = SituationReportView.renderEnvTactics(
+      weatherObj.moonPhase,
+      check.windDeg,
+      isOvernightTrip,
+      check.wind,
+      check.temp,
+      check.humidity,
+      new Date(weatherObj.dt * 1000).getUTCMonth(),
+      weatherObj.moonrise,
+      weatherObj.moonset,
+      check.rain,
+      weatherObj.recentRain
+    );
+
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾"),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
+      envTacticsHtml,
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
 

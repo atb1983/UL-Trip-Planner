@@ -19,6 +19,40 @@ const GearUtils = {
   }
 };
 
+/**
+ * SituationReportView: Client-side UI helpers.
+ * Matches server-side logic for consistency.
+ */
+const SituationReportView = {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
+    if (!name || name === "-") return name;
+    const activeClass = (isPacked || isWorn) ? 'active' : '';
+    const packedClass = (isPacked || isWorn) ? 'packed' : '';
+    
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
+    const escapedName = cleanNameForJs.replace(/'/g, "\\'");
+    const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    
+    let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
+    if (category) tooltipContent += `<br>Category: ${category}`;
+    if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
+    if (isWorn) tooltipContent += `<br>👕 Worn Item`;
+    if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
+
+    const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
+    const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
+    const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
+    const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+
+    const normName = GearUtils.normalize(cleanNameForJs);
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
+             `${weightTooltip}` +
+           `</span>`;
+  }
+};
+
 let isProcessing = false;
 let lastApiResult = null; 
 let missionReadyToastFired = false;
@@ -1081,26 +1115,6 @@ function _updateGearSections(r) { // Global function
     const statsValues = _getStatsValuesFromSection(sec);
     el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(_getCategoryStats(statsValues), sec.key)}</div>`;
   });
-
-  const envCont = document.getElementById('out-env-tactics');
-  if (envCont && r.weather) {
-    const startIdx = parseInt(r.startDate || 0);
-    const targetDay = r.weather.days[startIdx];
-    
-    // Logic: Use night data if overnight, otherwise use current/peak
-    const wind = isOvernight ? targetDay.cold.wind : r.weather.current.wind;
-    const rain = isOvernight ? targetDay.peak.rain : r.weather.current.rain;
-    const feel = isOvernight ? parseInt(targetDay.cold.feel.replace('°C', '')) : parseInt(r.weather.current.feel.replace('°C', ''));
-    const hum = isOvernight ? targetDay.cold.humidity : r.weather.current.humidity;
-    const month = new Date().getMonth(); // 0-11
-    
-    google.script.run
-      .withSuccessHandler(html => {
-        envCont.innerHTML = html;
-        envCont.classList.toggle('hidden', !html);
-      })
-      .renderEnvTactics(r.weather.moonPhase, r.weather.current.windDeg, isOvernight, wind, feel, hum, month, r.weather.moonrise, r.weather.moonset, rain);
-  }
 }
 
 /**
