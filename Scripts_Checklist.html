@@ -83,7 +83,7 @@ function renderChecklist(list, syncedNames = []) {
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   
   const categoryOrder = ['nutrition', 'safety', 'base', 'other'];
-  const labelMap = { 'nutrition': '💧 Nutrition', 'safety': '🩹 Safety', 'base': '⚙️ Base', 'other': '📦 Extra' };
+  const labelMap = { 'nutrition': '💧 Nutrition', 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
 
   const grouped = {};
   list.forEach(item => {
