@@ -124,31 +124,11 @@
       <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
         <div class="option-opt" data-value="comfort" onclick="setSleepMode('comfort', true)"><span>🛌</span>Comfort</div>
         <div class="option-opt" data-value="ultralight" onclick="setSleepMode('ultralight', true)"><span>⚡</span>Ultralight</div>
+        <div id="loadout-mini-loader" class="mini-spinner hidden"></div>
       </div>
     </div>
     <input type="hidden" id="sleep-mode-in" value="comfort">
 
-    <!-- Sticky Weight Summary Card -->
-    <div class="card" id="sticky-weight-summary" style="position: sticky; top: 10px; z-index: 10; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.9)); border-left: 4px solid var(--accent); padding: 10px 15px; margin-bottom: 15px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-        <span style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px;">Estimated Pack Weight</span>
-        <span id="out-weight" style="font-size: 20px; font-weight: 900; color: var(--accent);">--</span>
-      </div>
-      <div id="weight-dist-container" class="progress-container" style="height: 6px; margin-top: 8px; background: rgba(255,255,255,0.05);">
-        <div id="dist-fill-base" style="height:100%; background: #3498db; width: 0%; transition: width 0.5s;"></div>
-        <div id="dist-fill-cons" style="height:100%; background: #2ecc71; width: 0%; transition: width 0.5s;"></div>
-        <div id="dist-fill-worn" style="height:100%; background: #9b59b6; width: 0%; transition: width 0.5s;"></div>
-      </div>
-      <div id="progress-container" class="progress-container" style="height: 2px; margin-top: 4px; opacity: 0.4;">
-        <div id="progress-bar" style="height:100%; background: #fff; width: 0%; transition: width 0.3s;"></div>
-      </div>
-      <div id="weight-breakdown" style="margin-top: 10px; display: flex; justify-content: space-around; font-size: 11px; opacity: 0.7;">
-        <div><span>Base:</span><b>0.00kg</b></div>
-        <div><span>Consumables:</span><b>0.00kg</b></div>
-        <div><span>Worn:</span><b>0.00kg</b></div>
-      </div>
-      <div id="ul-goal-info" class="ul-goal-tag" style="margin-top: 10px; text-align: center; display: none;"></div>
-    </div>
     <div id="out-gear-summary" class="card" style="background: rgba(0, 0, 0, 0.4); border-left: 4px solid #e67e22; border-bottom: 1px solid rgba(230, 126, 34, 0.2); margin-bottom: 15px;"></div>
 
     <button id="btn-pack-all" onclick="packAllRecommendedItems(this)">🎒 PACK ALL GEAR</button>
@@ -174,7 +154,7 @@
     <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
       <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🛌 Sleep System</span>
-        <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+        <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
       </h3>
       <div id="out-sleep"></div>
     </div>
@@ -196,6 +176,29 @@
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
       <div style="padding: 4px 0;"></div>
+
+    <!-- Weight Summary Card (Moved to bottom) -->
+    <div class="card" id="sticky-weight-summary" style="background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.9)); border-left: 4px solid var(--accent); padding: 10px 15px; margin-bottom: 15px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <span style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px;">Estimated Pack Weight</span>
+        <span id="out-weight" style="font-size: 20px; font-weight: 900; color: var(--accent);">--</span>
+      </div>
+      <div id="weight-dist-container" class="progress-container" style="height: 6px; margin-top: 8px; background: rgba(255,255,255,0.05);">
+        <div id="dist-fill-base" style="height:100%; background: #3498db; width: 0%; transition: width 0.5s;"></div>
+        <div id="dist-fill-cons" style="height:100%; background: #2ecc71; width: 0%; transition: width 0.5s;"></div>
+        <div id="dist-fill-worn" style="height:100%; background: #9b59b6; width: 0%; transition: width 0.5s;"></div>
+      </div>
+      <div id="progress-container" class="progress-container" style="height: 2px; margin-top: 4px; opacity: 0.4;">
+        <div id="progress-bar" style="height:100%; background: #fff; width: 0%; transition: width 0.3s;"></div>
+      </div>
+      <div id="weight-breakdown" style="margin-top: 10px; display: flex; justify-content: space-around; font-size: 11px; opacity: 0.7;">
+        <div><span>Base:</span><b>0.00kg</b></div>
+        <div><span>Consumables:</span><b>0.00kg</b></div>
+        <div><span>Worn:</span><b>0.00kg</b></div>
+      </div>
+      <div id="ul-goal-info" class="ul-goal-tag" style="margin-top: 10px; text-align: center; display: none;"></div>
+    </div>
+
       <div id="weight-breakdown-essentials" style="margin-top: 10px; display: flex; justify-content: space-around; font-size: 11px; opacity: 0.7;">
         <div><span>Base:</span><b>0.00kg</b></div>
         <div><span>Consumables:</span><b>0.00kg</b></div>
@@ -335,3 +338,23 @@ function switchMainTab(tabId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 </script>
+
+<style>
+  /* Smooth transition for Loadout changes */
+  #view-gear-tab { transition: opacity 0.3s ease, filter 0.3s ease; }
+  #view-gear-tab.updating-loadout { 
+    opacity: 0.6; 
+    filter: grayscale(0.5); 
+    pointer-events: none; 
+  }
+  #view-gear-tab.updating-loadout #loadout-mini-loader { display: block; }
+
+  .mini-spinner {
+    position: absolute; right: 15px; top: 15px;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+</style>
