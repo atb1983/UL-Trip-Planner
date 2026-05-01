@@ -117,7 +117,8 @@ const SituationReportView = {
     const packedClass = (isPacked || isWorn) ? 'packed' : '';
     
     // Extract clean name for the click handler to avoid HTML breakage
-    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/'/g, "\\'").trim();
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
+    const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
     
     let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
@@ -131,9 +132,10 @@ const SituationReportView = {
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
+    const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
-             `<span class="pack-icon ${activeClass}" onclick="togglePackItem(this, '${cleanNameForJs}')" data-name="${cleanNameForJs}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
              `${weightTooltip}` +
            `</span>`;
   },

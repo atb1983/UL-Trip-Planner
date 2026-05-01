@@ -94,8 +94,8 @@ class MissionPlanner {
     const userOverrides = JSON.parse(PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES') || '{}');
     const ulTarget = this.userSettings.ulTarget || CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
 
-    // Get currently packed items to maintain state across refreshes
-    const packedItems = JSON.parse(PropertiesService.getUserProperties().getProperty('PACKED_ITEMS') || '[]');
+    // Get currently packed items via service (handles map structure internally)
+    const packedItems = PackingService.getPackedItems();
 
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
     let targetTemp = 0, gearRange = (weatherMode === 'manual') ? WeatherInteractor.getLabelForRange(manualTemp) : ">18º";
