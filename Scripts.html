@@ -592,6 +592,9 @@ function createGearRow(label, value, additionalClass = "") { // Global function
   if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
     finalClass += " extra-hazard-row";
   }
+  if (label && label.includes('➕ EXTRA')) {
+    finalClass += " gear-row-extra";
+  }
   return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
 }
 
@@ -959,32 +962,66 @@ function getWeatherEmoji(condition, isNight) { // Global function
 }
 
 function _updateGearSections(r) { // Global function
-  const c = r.clothing, isOvernight = (r.duration || "").toLowerCase() === 'overnight';
-  document.getElementById('out-cloth').innerHTML = 
-    createGearRow("👕 Active", c.active) + createGearRow("🧥 Static", c.static) +
-    createGearRow("🌧️ Shell", c.shell) + createGearRow("👖 Bottom", c.bottom) +
-    createGearRow("🧦 Socks", c.socks) +
-    createGearRow("👟 Shoes", c.shoes) + createGearRow("🧤 Gloves", c.gloves) +
-    createGearRow("👓 Accessories", c.accessories) + (c.extra && c.extra !== "-" ? createGearRow("➕ EXTRA", c.extra) : "");
-  
-  const sleepCard = document.getElementById('out-sleep-card');
-  if (sleepCard) {
-    sleepCard.classList.toggle('hidden', !isOvernight);
-    if (isOvernight) {
-      const s = r.sleep, modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
-      const sleepTitle = document.getElementById('sleep-card-title');
-      if (sleepTitle) {
-        const textSpan = sleepTitle.querySelector('span:first-child');
-        if (textSpan) textSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+
+  const gearConfig = [
+    {
+      id: 'out-cloth', cardId: 'clothing-card', key: 'clothing', visible: true,
+      rows: [
+        { l: "👕 Active", v: r.clothing.active }, { l: "🧥 Static", v: r.clothing.static },
+        { l: "🌧️ Shell", v: r.clothing.shell }, { l: "👖 Bottom", v: r.clothing.bottom },
+        { l: "🧦 Socks", v: r.clothing.socks }, { l: "👟 Shoes", v: r.clothing.shoes },
+        { l: "🧤 Gloves", v: r.clothing.gloves }, { l: "👓 Accessories", v: r.clothing.accessories },
+        { l: "➕ EXTRA", v: r.clothing.extra, cond: (v) => v && v !== "-" }
+      ]
+    },
+    {
+      id: 'out-sleep', cardId: 'out-sleep-card', key: 'sleep', visible: isOvernight,
+      rows: [
+        { l: "⛺ Shelter", v: r.sleep?.tent }, { l: "📏 Pad", v: r.sleep?.pad },
+        { l: "🛌 Bag", v: r.sleep?.bag }, { l: "👕 Base", v: r.sleep?.base },
+        { l: "🧣 Accessories", v: r.sleep?.acc }
+      ],
+      onRender: () => {
+        const modeLabel = r.sleepMode === 'ultralight' ? 'Ultralight' : 'Comfort';
+        const titleSpan = document.querySelector('#sleep-card-title span');
+        if (titleSpan) titleSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
       }
-      document.getElementById('out-sleep').innerHTML = createGearRow("⛺ Shelter", s.tent) + createGearRow("📏 Pad", s.pad) + createGearRow("🛌 Bag", s.bag) + createGearRow("👕 Base", s.base) + createGearRow("🧣 Accessories", s.acc);
+    },
+    {
+      id: 'out-dog', cardId: 'dog-card-section', key: 'dog', visible: r.dogComing,
+      rows: [
+        { l: "🐕 Active", v: r.dog.active }, { l: "💤 Static", v: r.dog.sleep },
+        { l: "➕ EXTRA", v: r.dog.extra, cond: (v) => v && v !== "-" }
+      ]
     }
-  }
-  document.getElementById('out-dog').innerHTML = createGearRow("🐕 Active", r.dog.active) + createGearRow("💤 Static", r.dog.sleep) + (r.dog.extra && r.dog.extra !== "-" ? createGearRow("➕ EXTRA", r.dog.extra) : "");
+  ];
+
+  gearConfig.forEach(sec => {
+    const el = document.getElementById(sec.id);
+    const card = document.getElementById(sec.cardId);
+    if (!el || !card) return;
+
+    card.classList.toggle('hidden', !sec.visible);
+    if (!sec.visible) return;
+
+    if (sec.onRender) sec.onRender();
+
+    let htmlContent = "";
+    const statsValues = [];
+    sec.rows.forEach(row => {
+      const showRow = row.cond ? row.cond(row.v) : true;
+      if (showRow) {
+        htmlContent += createGearRow(row.l, row.v || "-");
+        if (row.v && row.v !== "-" && row.v !== "None") statsValues.push(row.v);
+      }
+    });
+
+    el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(_getCategoryStats(statsValues), sec.key)}</div>`;
+  });
 
   const envCont = document.getElementById('out-env-tactics');
   if (envCont && r.weather) {
-    const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
     const startIdx = parseInt(r.startDate || 0);
     const targetDay = r.weather.days[startIdx];
     
@@ -1056,11 +1093,12 @@ function _updateNutrition(r) { // Global function
 }
 
 function _getCategoryStats(values) {
-  if (!lastApiResult) return { packed: 0, total: 0, weight: 0 };
+  if (!lastApiResult) return { packed: 0, total: 0, weight: 0, packedItems: [], leftItems: [] };
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   let totalCount = 0;
   let packedCount = 0;
   let totalWeight = 0;
+  const packedItems = [], leftItems = [];
 
   // Standardized normalization to handle icons and whitespace consistently
   const normalize = (s) => {
@@ -1068,6 +1106,7 @@ function _getCategoryStats(values) {
     return s.toString()
       .replace(/<[^>]*>?/gm, '') // Strip HTML tags
       .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
       .replace(/\s+/g, ' ') // Collapse extra whitespace
       .trim()
       .toLowerCase();
@@ -1100,12 +1139,23 @@ function _getCategoryStats(values) {
 
       if (item) {
         const isPacked = item.isWorn || saved[item.name] === true || saved[cleanName] === true;
-        if (isPacked) packedCount++;
+        const wStr = item.weight < 1 ? Math.round(item.weight * 1000) + "g" : item.weight.toFixed(2) + "kg";
+        const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
+                        `<span>${item.name}</span>` +
+                        `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
+                      `</div>`;
+        
+        if (isPacked) {
+          packedCount++;
+          packedItems.push(entry); // Corrected from packedNames to packedItems
+        } else {
+          leftItems.push(entry); // Corrected from leftNames to leftItems
+        }
         totalWeight += item.weight;
       }
     });
   });
-  return { packed: packedCount, total: totalCount, weight: totalWeight };
+  return { packed: packedCount, total: totalCount, weight: totalWeight, packedItems, leftItems };
 }
 
 function _renderCategoryFooter(stats, categoryKey) {
@@ -1114,18 +1164,18 @@ function _renderCategoryFooter(stats, categoryKey) {
     ? Math.round(stats.weight * 1000) + "g" 
     : stats.weight.toFixed(2) + "kg";
 
-  const isAllPacked = stats.total > 0 && remaining === 0;
-  const actionBtn = stats.total > 0 ? 
-    `<span class="pack-icon pack-all ${isAllPacked ? 'active' : ''}" onclick="event.stopPropagation(); packAllCategoryItems('${categoryKey}', this)" style="font-size: 16px; margin-left: 10px; filter: grayscale(${isAllPacked ? 0 : 1}); opacity: ${isAllPacked ? 1 : 0.6};" title="${isAllPacked ? 'Unpack Category' : 'Pack Category'}">🎒</span>` : "";
+  const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
+  const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
+  const tooltip = (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
 
   return `
-    <div class="category-footer" style="align-items: center;">
-      <div style="display: flex; gap: 10px; flex: 1;">
-        <span>✅ ${stats.packed} Packed</span>
-        <span>🎒 ${remaining} Left</span>
-        <span style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
+    <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative;">
+      <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative;">
+        <span class="footer-packed">✅ ${stats.packed} Packed</span>
+        <span class="footer-left">🎒 ${remaining} Left</span>
+        <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
+        <div class="footer-tooltip-container">${tooltip}</div>
       </div>
-      ${actionBtn}
     </div>
   `;
 }
@@ -1196,10 +1246,54 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   // Add footer to Essentials
   const essStats = _getCategoryStats(list.map(i => i.name));
   const footerDiv = document.createElement('div');
+  footerDiv.id = 'footer-wrapper-essentials';
   footerDiv.innerHTML = _renderCategoryFooter(essStats, 'essentials');
   cont.appendChild(footerDiv);
 
   updateProgressBar();
+}
+
+/**
+ * Refreshes only the footer statistics and tooltips for all gear categories.
+ */
+function updateAllFooters() {
+  if (!lastApiResult) return;
+  
+  const categories = [
+    { key: 'clothing', values: Object.values(lastApiResult.clothing || {}) },
+    { key: 'sleep', values: Object.values(lastApiResult.sleep || {}) },
+    { key: 'dog', values: [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra] },
+    { key: 'essentials', values: lastApiResult.essentialsList.map(i => i.name) }
+  ];
+
+  categories.forEach(cat => {
+    const wrapper = document.getElementById(`footer-wrapper-${cat.key}`);
+    if (!wrapper) return;
+    
+    const stats = _getCategoryStats(cat.values);
+    const remaining = stats.total - stats.packed;
+    const weightDisplay = stats.weight < 1 ? Math.round(stats.weight * 1000) + "g" : stats.weight.toFixed(2) + "kg";
+
+    const packedEl = wrapper.querySelector('.footer-packed');
+    const leftEl = wrapper.querySelector('.footer-left');
+    const weightEl = wrapper.querySelector('.footer-weight');
+    const tooltipCont = wrapper.querySelector('.footer-tooltip-container');
+
+    if (packedEl && leftEl && weightEl && tooltipCont) {
+      // Precise text updates to avoid flickering
+      packedEl.innerText = `✅ ${stats.packed} Packed`;
+      leftEl.innerText = `🎒 ${remaining} Left`;
+      weightEl.innerText = `⚖️ ${weightDisplay}`;
+      
+      const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
+      const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
+      const newTooltipHtml = (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
+      
+      if (tooltipCont.innerHTML !== newTooltipHtml) tooltipCont.innerHTML = newTooltipHtml;
+    } else {
+      wrapper.innerHTML = _renderCategoryFooter(stats, cat.key);
+    }
+  });
 }
 
 /**
@@ -1472,6 +1566,9 @@ function updateProgressBar() { // Global function
 
   // Highlight red if the total estimated weight exceeds the configured limit
   weightTag.classList.toggle('over-limit', packTotalWeight > (APP_CONFIG.PACK_WEIGHT_LIMIT || 7.5));
+
+  // Reactive update for category footers
+  if (typeof updateAllFooters === 'function') updateAllFooters();
 }
 
 /**

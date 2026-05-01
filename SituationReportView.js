@@ -69,24 +69,6 @@ const SituationReportView = {
         h3 .pack-icon { font-size: 32px; opacity: 0.8; vertical-align: middle; }
         h3 .pack-all { float: left; margin-right: 15px; margin-top: -2px; }
         
-        /* Animated Strike-through */
-        .strike-label { position: relative; display: inline-block; }
-        .strike-label::after {
-          content: "";
-          position: absolute;
-          left: 0;
-          top: 55%;
-          width: 0;
-          height: 2px;
-          background: currentColor;
-          transition: width 0.3s ease-in-out;
-          pointer-events: none;
-        }
-        /* Enable strike-through for both gear tables and checklist items */
-        .gear-item-packable.packed .strike-label::after,
-        .todo-item.checked .strike-label::after { width: 100%; }
-        .gear-item-packable.packed, .todo-item.checked { opacity: 0.5; transition: opacity 0.3s; }
-
         .gear-item-packable .custom-tooltip { bottom: 125%; left: 50%; transform: translateX(-50%); }
 
         /* Glow Effects for Wind Rose */
