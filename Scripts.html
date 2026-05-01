@@ -141,7 +141,7 @@ function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-da
 function setSleepMode(val, triggerRefresh = false) { 
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
   if (triggerRefresh) {
-    process(false, true); // Use silent update: no force refresh, no full-screen loader
+    process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
 }
 function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
@@ -596,7 +596,7 @@ function saveEmbeddedSettings() { // Global function
   const settings = { ulTarget: parseFloat(document.getElementById('embed-ul-target').value) };
   google.script.run.withSuccessHandler(() => {
     switchMainTab('checklist');
-    process(true);
+    process(true, false, 'gear'); // Refresh data and ensure we stay on the 'gear' tab
   }).saveAllGearSettings(overrides, settings);
 }
 
