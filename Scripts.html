@@ -56,13 +56,15 @@ const SituationReportView = {
     const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other']; // Keep the border color
     const categoryBgColor = CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']; // New subtle background color
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBgColor}; padding-left: 8px;`; // Apply both border and background
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBgColor}; padding: 10px 16px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` + // Added itemStyle here
-             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `<div style="display:flex; align-items:center; gap:4px; flex:1;">` +
+               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
              `${weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : ""}` +
            `</span>`;
@@ -744,7 +746,7 @@ function refreshApp() { // Global function
     .clearLastResult(); // New server function to clear just the result, not params
 }
 
-function process(forceRefresh = false, isSilent = false) { // Global function 
+function process(forceRefresh = false, isSilent = false, targetTab = 'briefing') { // Global function
   if (!isSilent) {
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
@@ -767,7 +769,7 @@ function process(forceRefresh = false, isSilent = false) { // Global function
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
   google.script.run
-    .withSuccessHandler(draw)
+    .withSuccessHandler(r => draw(r, targetTab))
     .withFailureHandler(handleGlobalError)
     .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
 }
@@ -775,7 +777,7 @@ function process(forceRefresh = false, isSilent = false) { // Global function
 /**
  * UI Rendering Orchestrator (SOLID: SRP)
  */
-function draw(r) { // Global function
+function draw(r, targetTab = 'briefing') { // Global function
   lastApiResult = r;
   
   const loader = document.getElementById('loader');
@@ -787,7 +789,7 @@ function draw(r) { // Global function
   if (r && r.error) return showErrorOverlay(r);
 
   // Always start results on the Briefing tab
-  if (typeof switchMainTab === 'function') switchMainTab('briefing');
+  if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
   document.getElementById('result-view').classList.remove('hidden');
 

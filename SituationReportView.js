@@ -62,11 +62,11 @@ const SituationReportView = {
         }
 
         .todo-item.essentials-item {
-          display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); 
+          display: flex; align-items: stretch; padding: 0; border-bottom: 1px solid rgba(255,255,255,0.05); 
           font-size: inherit; animation: row-entrance 0.4s ease-out backwards;
-          background: transparent;
+          background: transparent; margin-bottom: 0;
         }
-        .todo-item.essentials-item:last-child { border-bottom: none; }
+        .todo-item.essentials-item:last-child { border-bottom: 1px solid rgba(255,255,255,0.05); }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
@@ -144,13 +144,15 @@ const SituationReportView = {
     const categoryColor = this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other'];
     const categoryBg = this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other'];
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 4px 8px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 16px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;`;
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
-             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `<div style="display:flex; align-items:center; gap:4px; flex:1;">` +
+               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+             `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;
   },
