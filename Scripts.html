@@ -99,7 +99,8 @@ window.addEventListener('load', function() {
           setForecastSource(p.weatherMode || "live");
           setStartDate(p.startDate || "0");
           setDuration(p.duration || "quick");
-          setSleepMode(p.sleepMode || "comfort", false);
+          const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
+          setSleepMode(preferredSleep, false);
           setMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           setDogComing(p.dogComing === undefined ? true : p.dogComing);
@@ -140,6 +141,7 @@ function setActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
 function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
 function setSleepMode(val, triggerRefresh = false) { 
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
+  localStorage.setItem('preferred_sleep_mode', val);
   if (triggerRefresh) {
     process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
@@ -1717,14 +1719,14 @@ function updateProgressBar() {
 
   // Professional Color Transitions
   let statusColor = '#2ecc71'; // Optimal
-  let statusText = "● MISSION STATUS: OPTIMAL";
+  let statusText = "● MISSION STATUS: ULTRALIGHT";
   
   if (packedWeight > missionLimit) {
     statusColor = '#e74c3c'; // Red
     statusText = "● STATUS: CRITICAL (OVER MISSION LIMIT)";
   } else if (packedWeight > ulTarget) {
     statusColor = '#e67e22'; // Orange
-    statusText = "● STATUS: CAUTION (OVER ULTRALIGHT)";
+    statusText = "● STATUS: CAUTION (ABOVE TARGET)";
   }
 
   if (ftLegend) { ftLegend.innerText = statusText; ftLegend.style.color = statusColor; }
