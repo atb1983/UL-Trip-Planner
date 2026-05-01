@@ -13,6 +13,13 @@ const SituationReportView = {
   renderPackAllIcon(sectionId) {
     return `<span class="pack-icon pack-all" onclick="togglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
   },
+  
+  CATEGORY_COLORS: {
+    'nutrition': '#2ecc71', // Green
+    'safety': '#e74c3c',    // Red
+    'base': '#3498db',      // Blue
+    'other': '#9b59b6'      // Purple
+  },
 
   renderBriefing(data) {
     const commonStyles = `
@@ -127,16 +134,16 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
+    const categoryColor = this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other'];
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
+    const itemStyle = `border-left: 3px solid ${categoryColor}; padding-left: 8px;`; // Subtle border
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
-    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` + // Added itemStyle here
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
-             `${weightTooltip}` +
            `</span>`;
   },
 

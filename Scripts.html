@@ -19,6 +19,13 @@ const GearUtils = {
   }
 };
 
+const CATEGORY_COLORS = {
+  'nutrition': '#2ecc71', // Green
+  'safety': '#e74c3c',    // Red
+  'base': '#3498db',      // Blue
+  'other': '#9b59b6'      // Purple
+};
+
 /**
  * SituationReportView: Client-side UI helpers.
  * Matches server-side logic for consistency.
@@ -39,16 +46,17 @@ const SituationReportView = {
     if (isWorn) tooltipContent += `<br>👕 Worn Item`;
     if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
+    const categoryColor = CATEGORY_COLORS[category] || CATEGORY_COLORS['other'];
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const weightTooltip = weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : "";
+    const itemStyle = `border-left: 3px solid ${categoryColor}; padding-left: 8px;`; // Subtle border
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
-    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` + // Added itemStyle here
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
-             `${weightTooltip}` +
+             `${weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : ""}` +
            `</span>`;
   }
 };
@@ -1285,10 +1293,10 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
-  list.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0));
+  list.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0)); // Consumables last
 
   let html = "";
-  const labelMap = { 'nutrition': '💧 Supply', 'safety': '🩹 Safety', 'base': '⚙️ Base' };
+  const labelMap = { 'nutrition': '💧 Supply', 'safety': '🩹 Safety', 'base': '⚙️ Base', 'other': '📦 Other' };
 
   list.forEach((item) => {
     const isCons = !!(item.consumable || item.isConsumable);
