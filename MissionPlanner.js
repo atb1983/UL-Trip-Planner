@@ -173,8 +173,12 @@ class MissionPlanner {
           const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
             const isRecommended = part.includes('style="color: #e67e22;"'); 
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
+            // Resolve official name from totalList for accurate packed status check
+            const itemInTotalList = uniqueList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(rawName));
+            const officialName = itemInTotalList ? itemInTotalList.name : rawName;
             const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
-            const isPacked = packedItems.includes(rawName);
+            // Check packed status using the official name
+            const isPacked = packedItems.includes(officialName);
             return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended);
           });
           obj[key] = renderedParts.join(" + ");
