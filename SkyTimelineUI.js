@@ -103,9 +103,12 @@ const SkyTimelineUI = {
 
       const cond = (slot.condition || "").toLowerCase();
       const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
+      const isRainy = cond.includes("rain") || cond.includes("drizzle");
       const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
       const isCloudy = (slot.clouds || 0) > 30;
       const isHumid = (slot.humidity || 0) >= 85;
+      const isHot = (slot.temp || 0) >= 30;
+      const isCold = (slot.temp || 0) <= 5;
       
       let starOpacity = 0;
       if (isNight) {
@@ -140,11 +143,16 @@ const SkyTimelineUI = {
       if (isSunset) stateClass += ' sunset';
       if (isStormy) stateClass += ' stormy';
       if (isNow) stateClass += ' is-now';
+      else if (isRainy || isStormy) stateClass += ' rainy';
       else if (isFoggy) stateClass += ' foggy';
       else if (isCloudy) stateClass += ' cloudy';
       if (isHumid) stateClass += ' humid';
+      if (isHot) stateClass += ' hot';
+      if (isCold) stateClass += ' cold';
       
       let icon = emojiProvider(slot.condition, isNight);
+      if (isHot && !isNight) icon = "☀️"; // Force sun icon for hot daytime slots
+      if (isCold) icon = "❄️"; // Force snowflake for cold slots
       if (isNight && (1 - (slot.clouds / 100)) > 0.5) icon = this._getMoonEmoji(moonPhase);
       if (isStormy) icon = "⛈️"; // Add thunder icon if stormy
 
@@ -242,7 +250,8 @@ const SkyTimelineUI = {
         .sky-node .time { font-size: 10px; font-weight: 900; color: #fff; z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
         .sky-node .icon { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)); font-size: 20px; z-index: 4; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6)); transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
         .sky-node.humid { filter: saturate(2) contrast(1.1); }
-        .sky-node.cloudy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.1); mix-blend-mode: soft-light; pointer-events: none; z-index: 1; }
+        .sky-node.cloudy::before { content: ''; position: absolute; inset: 0; background: rgba(100, 100, 100, 0.2); pointer-events: none; z-index: 1; }
+        .sky-node.rainy::before { content: ''; position: absolute; inset: 0; background: rgba(60, 60, 60, 0.4); pointer-events: none; z-index: 1; }
         .sky-node.foggy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); mix-blend-mode: overlay; pointer-events: none; z-index: 1; }
         .sky-node.night.foggy::before { background: rgba(100, 149, 237, 0.1); }
         .sky-node .stars-layer { 
@@ -263,8 +272,12 @@ const SkyTimelineUI = {
         .sky-node.night:nth-child(6n) .shooting-star { animation: shooting-star-anim 15s infinite 5s; }
         .sky-node.golden .icon { animation: golden-sun-glow 4s infinite ease-in-out; }
         .sky-node.night .icon { animation: celestial-moon-glow 4.5s infinite ease-in-out; }
+        .sky-node.hot .icon { animation: hot-sun-glow 3s infinite ease-in-out; }
+        .sky-node.cold .icon { animation: cold-frost-glow 3s infinite ease-in-out; }
         @keyframes golden-sun-glow { 0%, 100% { filter: drop-shadow(0 0 4px #f39c12) drop-shadow(0 0 8px rgba(250, 112, 154, 0.4)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1); } 50% { filter: drop-shadow(0 0 6px #f39c12) drop-shadow(0 0 10px rgba(250, 112, 154, 0.5)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1.03); } }
         @keyframes celestial-moon-glow { 0%, 100% { filter: drop-shadow(0 0 4px #a29bfe) drop-shadow(0 0 8px rgba(255, 255, 255, 0.2)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1); } 50% { filter: drop-shadow(0 0 6px #a29bfe) drop-shadow(0 0 10px rgba(255, 255, 255, 0.3)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1.03); } }
+        @keyframes hot-sun-glow { 0%, 100% { filter: drop-shadow(0 0 6px #ff4757) drop-shadow(0 0 12px rgba(255, 71, 87, 0.4)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1); } 50% { filter: drop-shadow(0 0 10px #ff4757) drop-shadow(0 0 18px rgba(255, 71, 87, 0.6)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1.15); } }
+        @keyframes cold-frost-glow { 0%, 100% { filter: drop-shadow(0 0 6px #3498db) drop-shadow(0 0 12px rgba(52, 152, 219, 0.4)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1); } 50% { filter: drop-shadow(0 0 10px #3498db) drop-shadow(0 0 18px rgba(52, 152, 219, 0.6)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1.1); } }
         @keyframes twinkling { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
         @keyframes star-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         @keyframes lightning-flash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 0.8; } 92% { opacity: 0; } 93% { opacity: 0.5; } 94% { opacity: 0; } }
