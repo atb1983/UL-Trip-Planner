@@ -102,7 +102,6 @@ const SkyTimelineUI = {
       const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
 
       const cond = (slot.condition || "").toLowerCase();
-      const isRainy = cond.includes("rain") || (slot.rain || 0) > 10;
       const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
       const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
       const isCloudy = (slot.clouds || 0) > 30;
@@ -140,7 +139,6 @@ const SkyTimelineUI = {
       if (isSunrise) stateClass += ' sunrise';
       if (isSunset) stateClass += ' sunset';
       if (isStormy) stateClass += ' stormy';
-      if (isRainy) stateClass += ' rainy';
       if (isNow) stateClass += ' is-now';
       else if (isFoggy) stateClass += ' foggy';
       else if (isCloudy) stateClass += ' cloudy';
@@ -165,7 +163,6 @@ const SkyTimelineUI = {
           <div class="node-animation-wrap">
             ${isNight ? '<div class="stars-layer"></div>' : ''}
             ${isNight ? '<div class="shooting-star"></div>' : ''}
-            ${isRainy ? '<div class="rain-layer"></div>' : ''}
             ${isStormy ? '<div class="lightning-layer"></div>' : ''}
             <div class="icon" style="--y-offset: -${yOffset.toFixed(1)}px;">${icon}</div>
           </div>
@@ -221,7 +218,7 @@ const SkyTimelineUI = {
           overscroll-behavior-x: contain; touch-action: pan-x pan-y;
           background: ${trackGradient}; background-attachment: local;
         }
-        .sky-node .stars-layer, .sky-node .rain-layer, .sky-node .icon, .sky-node .shooting-star {
+        .sky-node .stars-layer, .sky-node .icon, .sky-node .shooting-star {
           will-change: transform, opacity;
         }
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
@@ -248,8 +245,6 @@ const SkyTimelineUI = {
         .sky-node.cloudy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.1); mix-blend-mode: soft-light; pointer-events: none; z-index: 1; }
         .sky-node.foggy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); mix-blend-mode: overlay; pointer-events: none; z-index: 1; }
         .sky-node.night.foggy::before { background: rgba(100, 149, 237, 0.1); }
-        .sky-node.rainy::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 30px rgba(0,0,0,0.3); pointer-events: none; z-index: 2; }
-        .sky-node.night.rainy::after { background: rgba(0, 0, 0, 0.5); }
         .sky-node .stars-layer { 
           position: absolute; top: 0; left: 0; width: 200%; height: 100%; 
           background-image: 
@@ -262,7 +257,6 @@ const SkyTimelineUI = {
           animation: twinkling 4s infinite ease-in-out, star-drift 150s linear infinite; 
           pointer-events: none; 
         }
-        .sky-node.rainy .rain-layer { position: absolute; inset: 0; background-image: linear-gradient(105deg, transparent 45%, rgba(255,255,255,0.2) 50%, transparent 55%); background-size: 6px 12px; opacity: 0.6; z-index: 2; animation: rain-fall 0.4s linear infinite; pointer-events: none; }
         .sky-node.stormy .lightning-layer { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 3; pointer-events: none; animation: lightning-flash 7s infinite; }
         .sky-node .humidity-drop { position: absolute; top: 5px; right: 5px; font-size: 8px; opacity: 0.8; z-index: 4; }
         .sky-node .shooting-star { position: absolute; top: 20%; right: -10px; width: 2px; height: 2px; background: #fff; border-radius: 50%; box-shadow: 0 0 4px #fff; opacity: 0; z-index: 3; pointer-events: none; }
@@ -273,7 +267,6 @@ const SkyTimelineUI = {
         @keyframes celestial-moon-glow { 0%, 100% { filter: drop-shadow(0 0 4px #a29bfe) drop-shadow(0 0 8px rgba(255, 255, 255, 0.2)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1); } 50% { filter: drop-shadow(0 0 6px #a29bfe) drop-shadow(0 0 10px rgba(255, 255, 255, 0.3)); transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)) scale(1.03); } }
         @keyframes twinkling { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
         @keyframes star-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-        @keyframes rain-fall { 0% { background-position: 0 0; } 100% { background-position: 12px 24px; } }
         @keyframes lightning-flash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 0.8; } 92% { opacity: 0; } 93% { opacity: 0.5; } 94% { opacity: 0; } }
         @keyframes shooting-star-anim { 0% { transform: translate(0,0) scale(0); opacity: 0; } 2% { transform: translate(-40px, 40px) scale(1); opacity: 1; } 4% { transform: translate(-80px, 80px) scale(0); opacity: 0; } 100% { transform: translate(-80px, 80px) scale(0); opacity: 0; } }
       </style>
