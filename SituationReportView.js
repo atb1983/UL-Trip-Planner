@@ -126,7 +126,7 @@ const SituationReportView = {
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
     if (!name || name === "-") return name;
     const activeClass = (isPacked || isWorn) ? 'active' : '';
     const packedClass = (isPacked || isWorn) ? 'packed' : '';
@@ -135,6 +135,7 @@ const SituationReportView = {
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    const displayText = displayName || name;
     
     let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
     if (category) tooltipContent += `<br>Category: ${category}`;
@@ -154,7 +155,7 @@ const SituationReportView = {
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
-               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;
@@ -305,7 +306,7 @@ const SituationReportView = {
         <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 14px; line-height: 1.4;">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: #e67e22; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">📡 Context</div>
-            System optimized for <b>${data.minTemp}º</b> minimum feel.
+            System optimized for <b>${data.minTemp}º</b> minimum feel temperature.
           </div>
 
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">

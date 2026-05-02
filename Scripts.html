@@ -38,7 +38,7 @@ const CATEGORY_BG_COLORS = {
  * Matches server-side logic for consistency.
  */
 const SituationReportView = {
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
     if (!name || name === "-") return name;
     const activeClass = (isPacked || isWorn) ? 'active' : '';
     const packedClass = (isPacked || isWorn) ? 'packed' : '';
@@ -46,6 +46,7 @@ const SituationReportView = {
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    const displayText = displayName || name;
     
     let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
     if (category) tooltipContent += `<br>Category: ${category}`;
@@ -65,7 +66,7 @@ const SituationReportView = {
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` + // Added itemStyle here
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
-               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
              `${weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : ""}` +
@@ -843,10 +844,7 @@ function draw(r, targetTab = 'briefing') { // Global function
 function _updateBasicUI(r) { // Global function
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
   
-  // Fetch synced gear names for the checklist
-  google.script.run.withSuccessHandler(syncedNames => {
-    renderChecklist(r.essentialsList, syncedNames);
-  }).withFailureHandler(handleGlobalError).getSyncedGearNames();
+  renderChecklist(r.essentialsList);
   // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
@@ -1204,13 +1202,34 @@ function _updateNutrition(r) { // Global function
   const cont = document.getElementById('out-nutrition');
   if (!cont || !r.nutritionMeta) return;
   const m = r.nutritionMeta;
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const nutItems = r.essentialsList.filter(i => i.categoryType === 'nutrition');
 
-  let html = createGearRow("💧 Water (Human)", `${m.hWaterRate.toFixed(2)}L / hour (active)`);
-  html += createGearRow("🍎 Food (Human)", `${m.hCalsRate} kcal / hour (active)`);
-  html += createGearRow("⚡ Electrolytes", `${m.tabsPerLiter} tabs / Litre`);
+  const renderNutRow = (label, keywords, rateText) => {
+    const isDogSearch = keywords.includes('dog');
+    const item = nutItems.find(it => {
+      const n = GearUtils.normalize(it.name);
+      const matchesKws = keywords.every(k => n.includes(k));
+      const matchesDog = n.includes('dog');
+      return matchesKws && (isDogSearch ? matchesDog : !matchesDog);
+    });
+    
+    if (!item) return createGearRow(label, rateText); 
+    
+    const isChecked = savedState[item.name] === true;
+    // Match category card style: use 'Nutrition' (capitalized) to bypass checklist-specific 
+    // styling (extra padding/border) while keeping the correct category in tooltips.
+    const itemHtml = SituationReportView.renderPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, false, rateText);
+    return createGearRow(label, itemHtml);
+  };
+
+  let html = renderNutRow("💧 Water (Human)", ["water"], `${m.hWaterRate.toFixed(2)}L / hr (active)`);
+  html += renderNutRow("🍎 Food (Human)", ["food"], `${m.hCalsRate} kcal / hr (active)`);
+  html += renderNutRow("⚡ Electrolytes", ["electrolyte"], `${m.tabsPerLiter} tabs / L`);
+  
   if (r.dogComing) {
-    html += createGearRow("🐾 Water (Dog)", `${m.dWaterRate.toFixed(2)}L / hour (active)`);
-    html += createGearRow("🦴 Food (Dog)", `${m.dCalsRate} kcal / hour (active)`);
+    html += renderNutRow("🐾 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
+    html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
   }
 
   html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
@@ -1230,15 +1249,6 @@ function _updateNutrition(r) { // Global function
   summary += ` in total.`;
 
   html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
-
-  // Render Packable Verification Items inside this card
-  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const nutItems = r.essentialsList.filter(i => i.categoryType === 'nutrition');
-  nutItems.forEach(item => {
-    const isChecked = savedState[item.name] === true;
-    const itemHtml = SituationReportView.renderPackableItem(item.name, isChecked, item.weight, item.icon, 'nutrition', true, false);
-    html += `<div class="todo-item essentials-item nutrition ${isChecked ? 'checked' : ''}" data-category="nutrition">${itemHtml}</div>`;
-  });
 
   const stats = _getCategoryStats(nutItems.map(i => i.name));
   html += `<div id="footer-wrapper-nutrition">${_renderCategoryFooter(stats, 'nutrition')}</div>`;
@@ -1362,7 +1372,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
-  const labelMap = { 'nutrition': '💧 Nutrition', 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
+  const labelMap = { 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
   const categories = ['safety', 'base', 'other'];
   
   const grouped = {};
@@ -1408,13 +1418,13 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   filterEssentials(); // Apply current filter after full list is rendered
   
   // Add footer to Essentials
-  const essStats = _getCategoryStats(list.map(i => i.name));
+  const essStats = _getCategoryStats(list.filter(i => i.categoryType !== 'nutrition').map(i => i.name));
   const footerDiv = document.createElement('div');
   footerDiv.id = 'footer-wrapper-essentials';
   footerDiv.innerHTML = _renderCategoryFooter(essStats, 'essentials');
   cont.appendChild(footerDiv);
 
-  updateProgressBar();
+  // Handled by main Orchestrator draw()
 }
 
 /**
@@ -1427,11 +1437,13 @@ function updateAllFooters() {
   const gearConfig = _getGearSectionsConfig(r);
   const categories = gearConfig.filter(s => s.visible).map(sec => ({
     key: sec.key,
+    cardId: sec.cardId,
     values: _getStatsValuesFromSection(sec)
   }));
 
-  categories.push({ key: 'nutrition', values: r.essentialsList.filter(i => i.categoryType === 'nutrition').map(i => i.name) });
-  categories.push({ key: 'essentials', values: r.essentialsList.map(i => i.name) });
+  categories.push({ key: 'nutrition', cardId: 'nutrition-card', values: r.essentialsList.filter(i => i.categoryType === 'nutrition').map(i => i.name) });
+  // Filter essentials to exclude nutrition items which are tracked in their own card
+  categories.push({ key: 'essentials', cardId: 'essentials-card', values: r.essentialsList.filter(i => i.categoryType !== 'nutrition').map(i => i.name) });
 
   categories.forEach(cat => {
     const wrapper = document.getElementById(`footer-wrapper-${cat.key}`);
@@ -1439,6 +1451,25 @@ function updateAllFooters() {
     
     const stats = _getCategoryStats(cat.values);
     const remaining = stats.total - stats.packed;
+    const isComplete = remaining === 0 && stats.total > 0;
+
+    // Visually highlight card header if section is complete
+    const card = document.getElementById(cat.cardId);
+    if (card) {
+      const header = card.querySelector('h3');
+      if (header) {
+        header.style.transition = 'color 0.3s ease, border-color 0.3s ease';
+        if (isComplete) {
+          header.style.color = '#2ecc71'; // Technical Green
+          header.style.borderBottomColor = 'rgba(46, 204, 113, 0.4)';
+        } else {
+          // Reset to default card styles
+          header.style.color = '';
+          header.style.borderBottomColor = '';
+        }
+      }
+    }
+
     const fmt = (w) => w < 1 ? Math.round(w * 1000) + "g" : w.toFixed(2) + "kg";
 
     const packedEl = wrapper.querySelector('.footer-packed');
@@ -1447,8 +1478,6 @@ function updateAllFooters() {
     const tooltipCont = wrapper.querySelector('.footer-tooltip-container');
 
     if (packedEl && leftEl && weightEl && tooltipCont) {
-      const isComplete = remaining === 0 && stats.total > 0;
-      
       packedEl.innerText = `✅ ${stats.packed} Packed (${fmt(stats.packedWeight)})`;
       leftEl.innerText = isComplete ? "✨ ALL PACKED" : `🎒 ${remaining} Left (${fmt(stats.leftWeight)})`;
       weightEl.innerText = `⚖️ ${fmt(stats.weight)}`;

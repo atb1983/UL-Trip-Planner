@@ -20,7 +20,7 @@ const CATEGORY_BG_COLORS = {
  * SituationReportView: Client-side UI helpers.
  */
 const SituationReportView = {
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false) {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
     if (!name || name === "-") return name;
     const activeClass = (isPacked || isWorn) ? 'active' : '';
     const packedClass = (isPacked || isWorn) ? 'packed' : '';
@@ -28,6 +28,7 @@ const SituationReportView = {
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+    const displayText = displayName || name;
     
     let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
     if (category) tooltipContent += `<br>Category: ${category}`;
@@ -47,7 +48,7 @@ const SituationReportView = {
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
-               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${name}</span>${recommendedTag}` +
+               `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
              `${weight > 0 ? `<div class="custom-tooltip" style="width: 150px; text-align: center;">${tooltipContent}</div>` : ""}` +
@@ -82,8 +83,8 @@ function renderChecklist(list, syncedNames = []) {
   cont.innerHTML = "";
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   
-  const categoryOrder = ['nutrition', 'safety', 'base', 'other'];
-  const labelMap = { 'nutrition': '💧 Nutrition', 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
+  const categoryOrder = ['safety', 'base', 'other'];
+  const labelMap = { 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
 
   const grouped = {};
   list.forEach(item => {
@@ -126,7 +127,7 @@ function renderChecklist(list, syncedNames = []) {
   });
 
   const countEl = document.getElementById('essentials-count');
-  if (countEl) countEl.innerText = `(${list.filter(item => item.categoryType !== 'other').length} items)`; // Count only categorized items
+  if (countEl) countEl.innerText = `(${list.filter(item => !['other', 'nutrition'].includes(item.categoryType)).length} items)`; // Count items rendered in categorized blocks
 
   filterEssentials(); // Maintain filter across renders
 
