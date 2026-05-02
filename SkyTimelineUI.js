@@ -26,8 +26,7 @@ const SkyTimelineUI = {
     const daySeconds = 86400;
     const declDeg = (declination * 180 / Math.PI).toFixed(1);
     const twilightMins = Math.round(goldenWindow / 60);
-    const solarInsight = `<hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin:8px 0 4px 0;">` +
-                         `<div style="font-size: 9px; line-height: 1.3; opacity: 0.8; font-weight: normal;">` +
+    const solarInsight = `<div style="font-size: 11px; line-height: 1.3; opacity: 0.8; font-weight: normal;">` +
                          `<b>Astro Insight:</b><br>` +
                          `Solar declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.` +
                          `</div>`;
@@ -126,28 +125,36 @@ const SkyTimelineUI = {
     insights.push(`🌡️ <b>Thermal Range:</b> Expected high of ${maxTemp}°C and low of ${minTemp}°C.`);
     
     if (hasNight) {
+      const nightSlots = hours24.filter(h => h.isNight);
+      const avgNightClouds = nightSlots.reduce((sum, h) => sum + (h.slot.clouds || 0), 0) / nightSlots.length;
+      let skySummary = "Overcast";
+      if (avgNightClouds <= 15) skySummary = "Clear sky";
+      else if (avgNightClouds <= 50) skySummary = "Partially clouded";
+      
+      insights.push(`🌌 <b>Night Sky:</b> ${skySummary} predicted for the dark hours.`);
+
       const moonName = this._getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
 
-      // Detect Major Meteor Showers
-      const month = date.getMonth();
-      const day = date.getDate();
-      let meteorShower = null;
-      if (month === 0 && day >= 1 && day <= 5) meteorShower = "Quadrantids";
-      else if (month === 3 && day >= 19 && day <= 24) meteorShower = "Lyrids";
-      else if (month === 4 && day >= 3 && day <= 8) meteorShower = "Eta Aquariids";
-      else if ((month === 6 && day >= 26) || (month === 7 && day <= 2)) meteorShower = "Delta Aquariids";
-      else if (month === 7 && day >= 9 && day <= 15) meteorShower = "Perseids";
-      else if (month === 9 && day >= 18 && day <= 23) meteorShower = "Orionids";
-      else if (month === 10 && day >= 14 && day <= 20) meteorShower = "Leonids";
-      else if (month === 11 && day >= 11 && day <= 16) meteorShower = "Geminids";
-      else if (month === 11 && day >= 20 && day <= 24) meteorShower = "Ursids";
+      // Detect Astro Events (Meteor Showers & Eclipses)
+      const { activeToday, nextEvent } = this._getAstroEvent(date);
 
       insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
+      
+      if (activeToday) {
+        const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
+        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
+      } else if (nextEvent) {
+        const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        insights.push(`📅 <b>Next Main Event:</b> ${nextEvent.name} (${dateStr}).`);
+      }
+
       if (clearNightHours >= 4) {
         insights.push("✨ <b>Celestial Visibility:</b> Excellent clear sky window for stargazing.");
         if (isNewMoon) insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
-        if (meteorShower) insights.push(`🌠 <b>Meteor Shower:</b> Peak activity of the <b>${meteorShower}</b> detected. High frequency of shooting stars.`);
+        if (activeToday && activeToday.type === 'meteor') {
+          insights.push(`🌠 <b>Meteor Alert:</b> High frequency of shooting stars expected during peak activity.`);
+        }
       }
       else if (clearNightHours >= 1) insights.push("🔭 <b>Limited Stargazing:</b> Expect brief clear windows.");
       else insights.push("☁️ <b>Celestial Obstruction:</b> Heavy cloud cover obscures night views.");
@@ -165,7 +172,15 @@ const SkyTimelineUI = {
     }
     if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
 
-    const combinedInsight = insights.length > 0 ? insights.join("<br>") : "Atmospheric conditions are stable for this window.";
+    const formattedInsights = insights.map(text => {
+      return `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">${text}</div>`;
+    }).join("");
+
+    const combinedInsight = insights.length > 0 ? formattedInsights : `<div style="opacity: 0.6; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px;">Atmospheric conditions are stable for this window.</div>`;
+
+    // 6. Generate Short Header Summary (Visible when minimized)
+    const shortSummary = `<span class="sky-header-summary" style="margin-left: 12px; opacity: 0.5; font-weight: normal; font-size: 11px; text-transform: none; color: #fff;">` +
+                         `${minTemp}°/${maxTemp}° &bull; 🌧️ ${maxPop}% &bull; 🚩 ${maxWind}km/h</span>`;
 
     const skyStyles = this._getStyles(trackGradient);
 
@@ -176,22 +191,19 @@ const SkyTimelineUI = {
 
     return skyStyles + 
       `<div class="sky-timeline-card">
-        <details class="sky-info-details">
+        <details class="sit-rep-details" open>
           <summary>
-            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 12px;">
-              <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 24H SKY TIMELINE</span>
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <small style="opacity:0.4; font-size: 10px; font-weight: normal; text-transform: none;">SCROLL →</small>
-                <div class="sky-info-toggle">💡 INSIGHTS</div>
-              </div>
-            </div>
-            <div class="sky-track" onclick="event.stopPropagation()">
-              ${nodesHtml}
-            </div>
+            <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 SKY TIMELINE</span>
+            ${shortSummary}
           </summary>
+          <div class="sky-track" style="margin-top: 15px;">
+            ${nodesHtml}
+          </div>
           <div class="sky-info-content">
-            ${combinedInsight}
-            ${solarInsight}
+            <div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; margin-top: 15px;">
+              ${combinedInsight}
+              ${solarInsight}
+            </div>
           </div>
         </details>
       </div>` + this._getDragScript();
@@ -322,6 +334,42 @@ const SkyTimelineUI = {
     return "New Moon";
   },
 
+  _getAstroEvent(date) {
+    const year = date.getFullYear();
+    const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    
+    // Major Annual Meteor Showers + Notable Eclipses (2024-2026)
+    const events = [
+      { name: "Quadrantids Meteor Shower", m: 0, d: 4, type: "meteor" },
+      { name: "Lyrids Meteor Shower", m: 3, d: 22, type: "meteor" },
+      { name: "Eta Aquariids Meteor Shower", m: 4, d: 6, type: "meteor" },
+      { name: "Perseids Meteor Shower", m: 7, d: 12, type: "meteor" },
+      { name: "Partial Lunar Eclipse", date: new Date(2024, 8, 18), type: "eclipse" },
+      { name: "Annular Solar Eclipse", date: new Date(2024, 9, 2), type: "eclipse" },
+      { name: "Orionids Meteor Shower", m: 9, d: 21, type: "meteor" },
+      { name: "Leonids Meteor Shower", m: 10, d: 17, type: "meteor" },
+      { name: "Geminids Meteor Shower", m: 11, d: 14, type: "meteor" },
+      { name: "Total Lunar Eclipse", date: new Date(2025, 2, 14), type: "eclipse" },
+      { name: "Partial Solar Eclipse", date: new Date(2025, 2, 29), type: "eclipse" },
+      { name: "Total Lunar Eclipse", date: new Date(2025, 8, 7), type: "eclipse" },
+      { name: "Partial Solar Eclipse", date: new Date(2025, 8, 21), type: "eclipse" },
+      { name: "Total Solar Eclipse", date: new Date(2026, 7, 12), type: "eclipse" }
+    ];
+
+    let activeToday = null;
+    let nextEvent = null;
+    for (const e of events) {
+      let eventDate = e.date || new Date(year, e.m, e.d);
+      if (!e.date && eventDate < today) eventDate = new Date(year + 1, e.m, e.d);
+      const diffDays = Math.round((eventDate - today) / 86400000);
+      if (diffDays === 0) activeToday = e;
+      else if (diffDays > 0) {
+        if (!nextEvent || eventDate < nextEvent.date) nextEvent = { ...e, date: eventDate };
+      }
+    }
+    return { activeToday, nextEvent };
+  },
+
   _lerpColor(c1, c2, f) {
     const f1 = Math.max(0, Math.min(1, f));
     const r1 = parseInt(c1.substring(1, 3), 16), g1 = parseInt(c1.substring(3, 5), 16), b1 = parseInt(c1.substring(5, 7), 16);
@@ -349,23 +397,16 @@ const SkyTimelineUI = {
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
         .sky-track::-webkit-scrollbar { height: 4px; }
         .sky-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
-        .sky-info-details { width: 100%; margin-bottom: 12px; }
-        .sky-info-details summary { list-style: none; cursor: pointer; outline: none; }
-        .sky-info-details summary::-webkit-details-marker { display: none; }
-        .sky-info-toggle { 
-          background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); 
-          border-radius: 6px; padding: 4px 8px; font-size: 10px; font-weight: 800; color: #fff;
-          transition: all 0.2s ease;
-        }
-        .sky-info-details[open] .sky-info-toggle { background: #3498db; border-color: #3498db; }
+        .sit-rep-details[open] .sky-header-summary { display: none; }
         .sky-info-content {
-          margin-top: 15px; padding: 20px; border-radius: 12px; font-size: 11px; color: #cbd5e0;
+          padding: 0; border-radius: 12px; font-size: 13px; color: #cbd5e0;
           background: linear-gradient(145deg, rgba(15, 15, 15, 0.9), rgba(5, 5, 5, 0.95));
           backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
           border: 1px solid rgba(255, 255, 255, 0.08);
           box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
           line-height: 1.6;
         }
+        .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
