@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, lat, emojiProvider) {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, lat, emojiProvider, duration = 'day') {
     if (!hourly || hourly.length === 0) return "";
 
     const now = Math.floor(Date.now() / 1000);
@@ -96,27 +96,58 @@ const SkyTimelineUI = {
     let clearNightHours = 0;
     let maxUvi = 0;
     let extremeHeat = false;
-    let hasFog = false;
+    let fogWindow = false, fogLater = false;
+    let minTemp = 99, maxTemp = -99;
+    let maxWind = 0, maxPop = 0;
     const hasNight = hours24.some(h => h.isNight);
 
-    hours24.forEach(h => {
+    // Map mission duration to window hours for targeted insights
+    const windowHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 16);
+
+    hours24.forEach((h, i) => {
+      const s = h.slot;
       const cond = (h.slot.condition || "").toLowerCase();
-      if (h.isNight && (h.slot.clouds || 0) < 25) clearNightHours++;
-      if ((h.slot.uvi || 0) > maxUvi) maxUvi = h.slot.uvi;
-      if (h.slot.temp >= 35) extremeHeat = true;
-      if (cond.includes("fog") || cond.includes("mist") || cond.includes("haze")) hasFog = true;
+      const isFog = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
+
+      if (h.isNight && (s.clouds || 0) < 25 && !isFog) clearNightHours++;
+      if ((s.uvi || 0) > maxUvi) maxUvi = s.uvi;
+      if (s.temp >= 35) extremeHeat = true;
+      
+      if (i < windowHrs) { if (isFog) fogWindow = true; }
+      else { if (isFog) fogLater = true; }
+
+      if (s.temp > maxTemp) maxTemp = s.temp;
+      if (s.temp < minTemp) minTemp = s.temp;
+      if (s.wind > maxWind) maxWind = s.wind;
+      if (s.rain > maxPop) maxPop = s.rain;
     });
 
     let insights = [];
+    insights.push(`🌡️ <b>Thermal Range:</b> Expected high of ${maxTemp}°C and low of ${minTemp}°C.`);
+    
     if (hasNight) {
-      if (clearNightHours >= 4) insights.push("✨ <b>Excellent Stargazing:</b> Deep clear sky window tonight.");
+      const moonName = this._getMoonPhaseName(moonPhase);
+      const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
+      insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
+      if (clearNightHours >= 4) {
+        insights.push("✨ <b>Celestial Visibility:</b> Excellent clear sky window for stargazing.");
+        if (isNewMoon) insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
+      }
       else if (clearNightHours >= 1) insights.push("🔭 <b>Limited Stargazing:</b> Expect brief clear windows.");
       else insights.push("☁️ <b>Celestial Obstruction:</b> Heavy cloud cover obscures night views.");
     }
-    if (hasFog) insights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist may obscure landmarks.");
-    if (maxUvi >= 8) insights.push("⚠️ <b>Extreme UV:</b> High burn risk. Technical sun layers critical.");
-    else if (maxUvi >= 6) insights.push("🕶️ <b>High UV Exposure:</b> Sun protection recommended.");
-    if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Extreme heat detected in the forecast.");
+    
+    if (fogWindow) insights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist predicted during your mission.");
+    else if (fogLater) insights.push("🌫️ <b>Visibility Alert:</b> Potential fog or mist later in the 24h window.");
+
+    if (maxPop >= 40) insights.push(`🌧️ <b>Precipitation Risk:</b> Windows of ${maxPop}% probability detected.`);
+    if (maxWind >= 25) insights.push(`🚩 <b>Wind Force:</b> Sustained peaks up to ${maxWind}km/h expected.`);
+    
+    if (maxUvi >= 6) {
+      const uvLabel = maxUvi >= 8 ? "⚠️ Extreme" : "🕶️ High";
+      insights.push(`${uvLabel} <b>UV Exposure:</b> UVI peaking at ${maxUvi}. Technical layers critical.`);
+    }
+    if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
 
     const combinedInsight = insights.length > 0 ? insights.join("<br>") : "Atmospheric conditions are stable for this window.";
 
@@ -129,19 +160,21 @@ const SkyTimelineUI = {
 
     return skyStyles + 
       `<div class="sky-timeline-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
-            <details class="sky-info-details">
-              <summary title="Sky Insights">💡</summary>
-              <div class="sky-info-content">
-                ${combinedInsight}
-                ${solarInsight}
+        <details class="sky-info-details">
+          <summary>
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+              <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <small style="opacity:0.4; font-size: 10px; font-weight: normal; text-transform: none;">SCROLL →</small>
+                <div class="sky-info-toggle">💡 INSIGHTS</div>
               </div>
-            </details>
+            </div>
+          </summary>
+          <div class="sky-info-content">
+            ${combinedInsight}
+            ${solarInsight}
           </div>
-          <small style="opacity:0.4; font-size: 10px;">SCROLL HORIZONTALLY →</small>
-        </div>
+        </details>
         <div class="sky-track">
           ${nodesHtml}
         </div>
@@ -263,6 +296,16 @@ const SkyTimelineUI = {
     return "🌑";
   },
 
+  _getMoonPhaseName(p) {
+    if (p < 0.05 || p > 0.95) return "New Moon";
+    if (p < 0.25) return "Waxing Crescent";
+    if (p < 0.45) return "First Quarter";
+    if (p < 0.55) return "Full Moon";
+    if (p < 0.75) return "Last Quarter";
+    if (p < 0.95) return "Waning Crescent";
+    return "New Moon";
+  },
+
   _lerpColor(c1, c2, f) {
     const f1 = Math.max(0, Math.min(1, f));
     const r1 = parseInt(c1.substring(1, 3), 16), g1 = parseInt(c1.substring(3, 5), 16), b1 = parseInt(c1.substring(5, 7), 16);
@@ -290,19 +333,19 @@ const SkyTimelineUI = {
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
         .sky-track::-webkit-scrollbar { height: 4px; }
         .sky-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
-        .sky-info-details { display: inline-block; position: relative; }
-        .sky-info-details summary { list-style: none; cursor: pointer; opacity: 0.6; transition: opacity 0.2s; font-size: 14px; outline: none; }
-        .sky-info-details summary:hover { opacity: 1; }
+        .sky-info-details { width: 100%; margin-bottom: 12px; }
+        .sky-info-details summary { list-style: none; cursor: pointer; outline: none; }
         .sky-info-details summary::-webkit-details-marker { display: none; }
-        .sky-info-content {
-          position: absolute; top: 25px; left: 0; width: 220px;
-          background: rgba(15, 15, 15, 0.98); border: 1px solid rgba(255,255,255,0.15);
-          border-radius: 8px; padding: 12px; font-size: 11px; color: #cbd5e0;
-          z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-          line-height: 1.4; pointer-events: none;
+        .sky-info-toggle { 
+          background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); 
+          border-radius: 6px; padding: 4px 8px; font-size: 10px; font-weight: 800; color: #fff;
+          transition: all 0.2s ease;
         }
-        .sky-info-details[open] .sky-info-content { pointer-events: auto; }
+        .sky-info-details[open] .sky-info-toggle { background: #3498db; border-color: #3498db; }
+        .sky-info-content {
+          margin-top: 12px; padding: 12px; border-radius: 8px; font-size: 11px; color: #cbd5e0;
+          background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); line-height: 1.5;
+        }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
