@@ -193,6 +193,7 @@ class MissionPlanner {
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
     result.envTacticsHtml = reportData.envTacticsHtml; // Capture envTacticsHtml separately
+    result.skyTimelineHtml = reportData.skyTimelineHtml; // Inject standalone Sky Timeline
     result.essentialsList = reportData.essentialsList;
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
     result.nutritionMeta = { 

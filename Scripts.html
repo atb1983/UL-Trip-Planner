@@ -2239,10 +2239,14 @@ function _syncUIPackedState() {
 function toggleNightVision(btn) {
   const track = document.querySelector('.sky-track');
   const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
   if (!track || !btn) return;
   
   // Mutually exclusive: Disable sun exposure if active
   if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
 
   const isActive = btn.classList.toggle('active');
   track.classList.toggle('night-vision-active', isActive);
@@ -2258,10 +2262,14 @@ function toggleNightVision(btn) {
 function toggleSunExposure(btn) {
   const track = document.querySelector('.sky-track');
   const nightBtn = document.querySelector('.night-vision-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
   if (!track || !btn) return;
 
   // Mutually exclusive: Disable night vision if active
   if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
 
   const isActive = btn.classList.toggle('active');
   track.classList.toggle('sun-exposure-active', isActive);
@@ -2269,5 +2277,68 @@ function toggleSunExposure(btn) {
   if (isActive) {
     showToast("☀️ High Exposure Windows Highlighted");
   }
+}
+
+/**
+ * Toggles the 'Photo Mode' for the Sky Timeline (Cloud Diffusion).
+ */
+function togglePhotoMode(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('photo-mode-active', isActive);
+
+  if (isActive) {
+    showToast("📷 Photography Windows Highlighted");
+  }
+}
+
+/**
+ * Toggles the 'Milky Way' mode for the Sky Timeline.
+ */
+function toggleMilkyWay(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('mw-active', isActive);
+
+  if (isActive) {
+    showToast("🌌 Milky Way Visibility Windows Highlighted");
+  }
+}
+
+/**
+ * Updates the Sky Timeline intensity based on the UVI of the selected (hovered) hour.
+ */
+function selectSkyHour(node) {
+  const track = node.closest('.sky-track');
+  const uvi = parseFloat(node.getAttribute('data-uvi') || 0);
+  // Dynamically scale saturation and brightness based on UVI (Standard scale is 0-11+)
+  const intensity = 1 + (uvi * 0.12); // Up to ~230% saturation for extreme UVI
+  const brightness = 1 + (uvi * 0.02); // Subtle brightness boost
+  track.style.filter = `saturate(${intensity}) brightness(${brightness})`;
+}
+
+function resetSkyHour(node) {
+  const track = node.closest('.sky-track');
+  track.style.filter = 'saturate(1) brightness(1)';
 }
 </script>

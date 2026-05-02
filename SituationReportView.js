@@ -177,13 +177,21 @@ const SituationReportView = {
 
     const skyStyles = `
       <style>
-        .sky-timeline-card { background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        .sky-timeline-card { 
+          background: #000; 
+          border: 1px solid rgba(255,255,255,0.15); 
+          border-radius: 12px; 
+          padding: 15px; 
+          margin-bottom: 15px; 
+          box-shadow: 0 0 20px rgba(52, 152, 219, 0.1); /* Subtle celestial glow */
+        }
         .sky-track { 
           display: flex; gap: 6px; overflow-x: auto; padding: 15px 10px; scrollbar-width: none; -ms-overflow-style: none; 
           mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
-          background: linear-gradient(to right, #4facfe 0%, #fa709a 50%, #1e3c72 100%); /* Blue to Orange to Indigo */
           border-radius: 10px;
           position: relative;
+          transition: filter 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+          will-change: filter;
         }
         .sky-track::-webkit-scrollbar { display: none; }
         .sky-node { flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; border-radius: 10px; padding: 10px 2px; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.2s; }
@@ -198,6 +206,38 @@ const SituationReportView = {
           z-index: 2;
         }
         .sky-track.night-vision-active .sky-node[data-stargazing="false"] { opacity: 0.25; filter: grayscale(1); }
+
+        /* Milky Way Mode Highlights */
+        .sky-track.mw-active .sky-node[data-celestial="true"] {
+          border-color: #55efc4;
+          box-shadow: 0 0 15px rgba(85, 239, 196, 0.4);
+          background: rgba(85, 239, 196, 0.15);
+          transform: scale(1.05);
+          z-index: 2;
+        }
+        .sky-track.mw-active .sky-node[data-celestial="false"] { opacity: 0.25; filter: grayscale(1); }
+
+        .mw-toggle {
+          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888;
+          border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; font-weight: 800; transition: all 0.2s;
+        }
+        .mw-toggle.active { background: #55efc4; color: #000; border-color: #fff; box-shadow: 0 0 10px #55efc4; }
+
+        /* Cloud Diffusion Mode Highlights (Photography) */
+        .sky-track.photo-mode-active .sky-node[data-cloud-diffusion="true"] {
+          border-color: #fa709a;
+          box-shadow: 0 0 15px rgba(250, 112, 154, 0.6);
+          background: rgba(250, 112, 154, 0.2);
+          transform: scale(1.05);
+          z-index: 2;
+        }
+        .sky-track.photo-mode-active .sky-node[data-cloud-diffusion="false"] { opacity: 0.25; filter: grayscale(1); }
+
+        .photo-mode-toggle {
+          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888;
+          border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; font-weight: 800; transition: all 0.2s;
+        }
+        .photo-mode-toggle.active { background: #fa709a; color: #fff; border-color: #fff; box-shadow: 0 0 10px #fa709a; }
 
         /* Sun Exposure Mode Highlights */
         .sky-track.sun-exposure-active .sky-node[data-sun-hazard="true"] { 
@@ -228,6 +268,16 @@ const SituationReportView = {
         }
         .night-vision-toggle.active { background: #a29bfe; color: #000; border-color: #fff; box-shadow: 0 0 10px #a29bfe; }
 
+        /* Button Row Mobile Handling */
+        .sky-header-actions {
+          display: flex; 
+          align-items: center; 
+          gap: 6px; 
+          overflow-x: auto; 
+          scrollbar-width: none;
+        }
+        .sky-header-actions::-webkit-scrollbar { display: none; }
+
         .sky-node.day { background: rgba(255, 255, 255, 0.08); }
         .sky-node.night { background: rgba(0, 0, 0, 0.25); }
         .sky-node.golden { background: rgba(255, 255, 255, 0.12); }
@@ -250,21 +300,48 @@ const SituationReportView = {
       return "🌑";
     };
 
+    // Generate Dynamic Background Gradient
+    const stops = hourly.map((h, i) => {
+      const pct = (i / (hourly.length - 1)) * 100;
+      const isN = h.dt < sunriseRaw || h.dt > (sunsetRaw + 3600);
+      const isG = !isN && (Math.abs(h.dt - sunsetRaw) < 5400 || Math.abs(h.dt - sunriseRaw) < 5400);
+      const u = h.slot.uvi || 0;
+      
+      let r, g, b;
+      if (isN) { r = 30; g = 60; b = 114; } // Night Base
+      else if (isG) { r = 250; g = 112; b = 154; } // Golden Base
+      else { r = 79; g = 172; b = 254; } // Day Base
+      
+      if (!isN && u > 2) {
+        const factor = Math.min(1, (u - 2) / 10);
+        r = Math.round(r * (1 - factor) + 241 * factor);
+        g = Math.round(g * (1 - factor) + 196 * factor);
+        b = Math.round(b * (1 - factor) + 15 * factor);
+      }
+      return `rgb(${r},${g},${b}) ${pct.toFixed(1)}%`;
+    }).join(', ');
+
     let nodesHtml = "";
-    let hasBadSun = false, hasSkyGazing = false, hasMoonSleepIssue = (moonPhase > 0.45 && moonPhase <= 0.55);
+    let hasBadSun = false, hasSkyGazing = false, hasMoonSleepIssue = (moonPhase > 0.45 && moonPhase <= 0.55), hasCloudDiffusion = false, hasMilkyWay = false;
 
     hourly.forEach(h => {
       const isNight = h.dt < sunriseRaw || h.dt > (sunsetRaw + 3600);
+      const dayLabel = new Date(h.dt * 1000).toLocaleDateString([], {weekday:'short'});
       const isGolden = !isNight && (Math.abs(h.dt - sunsetRaw) < 5400 || Math.abs(h.dt - sunriseRaw) < 5400);
       const cond = (h.slot.condition || "").toLowerCase();
       const isClear = cond.includes("clear") || cond.includes("sun");
       const temp = parseInt(h.slot.temp);
       
-      // Stargazing Logic: Astro Night + Clear + No Moon Interference
-      // (Moon phase 0.25 to 0.75 covers Gibbous and Full moon phases)
       const moonTooBright = moonPhase > 0.25 && moonPhase < 0.75;
+      const moonBrightness = 1 - (2 * Math.abs(0.5 - moonPhase)); // 0 = New, 1 = Full
       const isAstroNight = h.dt < (sunriseRaw - 5400) || h.dt > (sunsetRaw + 5400);
       const isStargazing = isClear && isAstroNight && !moonTooBright;
+
+      // Milky Way Visibility Score Logic (Cloud Cover & Moon Interference)
+      const cloudCover = h.slot.clouds || 0;
+      const mwScore = isAstroNight ? Math.max(0, Math.round(100 - cloudCover - (moonBrightness * 70))) : 0;
+      const isCelestial = mwScore >= 65;
+      if (isCelestial) hasMilkyWay = true;
 
       // Sun Hazard Logic: Day + Clear + High Temp
       const isSunHazard = !isNight && isClear && temp >= 25;
@@ -287,17 +364,30 @@ const SituationReportView = {
 
       const nodeClass = isNight ? 'night' : (isGolden ? 'golden' : 'day');
 
+      let mwTooltip = isAstroNight ? `<br>🌌 Milky Way: ${mwScore}%` : "";
+
+      // Lunar Illumination (approximate, full moon ~0.27 lux)
+      const lunarLux = isNight ? (0.27 * Math.pow(moonBrightness, 2)).toFixed(2) : "0.00";
+      const lunarTooltip = isNight ? `<br>🌕 Lunar Illum: ${lunarLux} lux` : "";
+
       nodesHtml += `
-        <div class="sky-node ${nodeClass}" data-stargazing="${isStargazing}" data-sun-hazard="${isSunHazard}">
+        <div class="sky-node ${nodeClass}" 
+             data-stargazing="${isStargazing}" data-sun-hazard="${isSunHazard}" data-cloud-diffusion="${isCloudDiffused}" data-celestial="${isCelestial}"
+             data-uvi="${u}"
+             onmouseenter="selectSkyHour(this)"
+             onmouseleave="resetSkyHour(this)">
           <div class="time">${h.time}</div>
           <div class="icon">${icon}</div>
           <div class="exposure" style="color: ${expColor}">${exposure}</div>
+          <div class="custom-tooltip" style="width: 140px;"><b>${dayLabel} Outlook</b>${mwTooltip}${lunarTooltip}<br>☁️ Clouds: ${cloudCover}%</div>
         </div>`;
     });
 
     let insights = [];
     if (hasBadSun) insights.push("☀️ <b>Sun Intensity:</b> High direct radiation predicted. Protective layers advised.");
     if (hasSkyGazing) insights.push("✨ <b>Stargazing:</b> Clear windows detected. Ideal for sky gazing.");
+    if (hasMilkyWay) insights.push("🌌 <b>Milky Way:</b> Optimal celestial visibility windows detected.");
+    if (hasCloudDiffusion) insights.push("📸 <b>Cloud Diffusion:</b> Golden hour with partial clouds detected. Ideal for landscape photography.");
     else if (hourly.some(h => (h.dt < sunriseRaw || h.dt > sunsetRaw) && !(h.slot.condition || "").toLowerCase().includes("clear"))) {
       insights.push("🌫️ <b>Night Sky:</b> Cloud cover will likely obscure stellar observation.");
     }
@@ -309,13 +399,15 @@ const SituationReportView = {
       <div class="sky-timeline-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
           <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 SKY EXPOSURE</span>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div class="sky-header-actions">
+            <button class="mw-toggle" onclick="toggleMilkyWay(this)" title="Highlight Milky Way windows">🌌 MILKY WAY</button>
+            <button class="photo-mode-toggle" onclick="togglePhotoMode(this)" title="Highlight Photography windows">📷 PHOTO MODE</button>
             <button class="sun-exposure-toggle" onclick="toggleSunExposure(this)" title="Toggle Sun Warning (High Heat/UV Mode)">☀️ SUN EXPOSURE</button>
             <button class="night-vision-toggle" onclick="toggleNightVision(this)" title="Toggle Night Vision (Stargazing Mode)">🔭 NIGHT VISION</button>
             <small style="opacity:0.4; font-size: 10px;">24H OUTLOOK</small>
           </div>
         </div>
-        <div class="sky-track">
+        <div class="sky-track" style="background: linear-gradient(to right, ${stops});">
           ${nodesHtml}
         </div>
         ${insightHtml}

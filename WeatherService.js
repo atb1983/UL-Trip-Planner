@@ -52,6 +52,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       windDeg: (match.wind && match.wind.deg) || 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
+      clouds: (match.clouds ? match.clouds.all : 0),
       uvi: match.uvi || 0,
       humidity: (match.main ? match.main.humidity : 0),
       condition: (match.weather && match.weather[0] ? match.weather[0].main : "") || "",
@@ -227,6 +228,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
       windDeg: data.wind?.deg ?? 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
+      clouds: (data.clouds?.all ?? 0),
       uvi: data.uvi || 0,
       humidity: data.main?.humidity ?? 0,
       condition: data.weather?.[0]?.main || "Stable",
@@ -235,6 +237,36 @@ class MockWeatherProvider extends BaseWeatherProvider {
     return slot;
   }
 
+  _generateManualHourlyData(manualBaseTemp, startDt, sunriseRaw, sunsetRaw, moonPhase) {
+    const provider = new MockWeatherProvider();
+    // Generate 48 hours instead of 24 to support "Tomorrow" starts in manual mode
+    const hourly48 = [];
+    for(let i=0; i<48; i++) {
+      const hourDt = startDt + (i * 3600);
+      const hourVal = new Date(hourDt * 1000).getHours();
+      const isDay = hourVal >= 6 && hourVal < 20;
+      const temp = manualBaseTemp + 4 * Math.sin((hourVal - 14) * Math.PI / 12);
+      const uvi = isDay ? Math.max(0, Math.round(5 + 5 * Math.sin((hourVal - 12) * Math.PI / 12))) : 0;
+
+      hourly48.push({
+        dt: hourDt,
+        slot: {
+          temp: Math.round(temp),
+          feel: Math.round(temp) + "°C",
+          wind: 5,
+          windDeg: 0,
+          rain: 0,
+          clouds: 10,
+          uvi: uvi,
+          humidity: 70,
+          condition: "Clear"
+        },
+        time: new Date(hourDt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        delta: i
+      });
+    }
+    return hourly48;
+  }
   reverseGeocode(lat, lon) { return "Mock City, MC"; }
 }
 
@@ -259,14 +291,94 @@ const MANUAL_TEMP_BUCKETS = {
 const WeatherInteractor = {
   getProvider(mode) {
     if (mode === 'mock') return new MockWeatherProvider();
+    if (mode === 'manual') return new MockWeatherProvider(); // Use mock provider for manual data generation
     return new OpenWeatherMapProvider();
   },
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
     
-    // Normalize the location key to prevent duplicate calls for "London" vs "london"
-    // and round coordinates to 3 decimal places to handle GPS drift.
+    let data;
+    if (weatherMode === 'manual') {
+      const manualBaseTemp = this.getRepresentativeTempForRange(manualTemp);
+      const now = Math.floor(Date.now() / 1000);
+      const today = new Date(now * 1000);
+      today.setHours(0, 0, 0, 0);
+      const todayStart = Math.floor(today.getTime() / 1000);
+
+      const mockSunriseRaw = todayStart + (6 * 3600); // 6 AM
+      const mockSunsetRaw = todayStart + (20 * 3600); // 8 PM
+      const mockMoonPhase = 0.5; // Full moon for generic manual
+
+      const hourlyList = this._generateManualHourlyData(manualBaseTemp, todayStart, mockSunriseRaw, mockSunsetRaw, mockMoonPhase);
+
+      data = {
+        location: "Manual Location",
+        cityId: 0,
+        dt: now,
+        recentRain: false,
+        moonPhase: mockMoonPhase,
+        moonrise: "N/A",
+        moonset: "N/A",
+        sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sunriseRaw: mockSunriseRaw,
+        sunsetRaw: mockSunsetRaw,
+        lastUpdated: "N/A",
+        lastUpdatedRaw: now * 1000,
+        days: [{
+            dateLabel: new Date(now * 1000).toLocaleDateString(),
+            weekday: new Date(now * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+            peak: hourlyList.find(h => h.slot.temp === Math.max(...hourlyList.map(h => h.slot.temp)))?.slot,
+            cold: hourlyList.find(h => h.slot.temp === Math.min(...hourlyList.map(h => h.slot.temp)))?.slot,
+            start: hourlyList[0].slot,
+            hourly: hourlyList.slice(0, 24),
+            sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            sunriseRaw: mockSunriseRaw,
+            sunsetRaw: mockSunsetRaw,
+            moonrise: "N/A", moonset: "N/A", moonPhase: mockMoonPhase
+        },
+        {
+            dateLabel: new Date((now + 86400) * 1000).toLocaleDateString(),
+            weekday: new Date((now + 86400) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+            peak: hourlyList[14].slot, // Approximation for tomorrow's peak
+            cold: hourlyList[4].slot,
+            start: hourlyList[0].slot,
+            hourly: hourlyList.slice(24, 48), // Correctly slice day 2 hours
+            sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            sunriseRaw: mockSunriseRaw + 86400,
+            sunsetRaw: mockSunsetRaw + 86400
+        }],
+        current: hourlyList[0].slot
+      };
+    } else {
+      const locKey = this._normalizeLocationKey(location);
+      const cacheKey = CONFIG.WEATHER.CACHE_VERSION + "_" + locKey;
+      const cache = CacheService.getScriptCache();
+      
+      if (!forceRefresh && weatherMode !== 'mock' && (data = cache.get(cacheKey))) {
+        data = JSON.parse(data);
+      } else {
+        const rawData = provider.fetch(locKey, mockScenario);
+        data = this._normalize(rawData, provider);
+        data.rawOpenWeatherMapData = rawData; // Store raw data for debugging
+        if (weatherMode === 'mock') {
+          data.recentRain = (mockScenario === 'bad' || mockScenario === 'extreme');
+          data.autoDetectedRain = data.recentRain;
+        }
+        if (weatherMode !== 'mock') {
+          cache.put(cacheKey, JSON.stringify(data), CONFIG.WEATHER.CACHE_TTL);
+        }
+      }
+    }
+
+    data.missionSlots = this._extractMissionSlots(data, duration, startIdx);
+    return data;
+  },
+
+  _normalizeLocationKey(location) {
     let locKey = (location || "Mock City, World").toLowerCase().trim();
     const coordMatch = locKey.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/);
     if (coordMatch) {
@@ -274,28 +386,7 @@ const WeatherInteractor = {
       const lon = parseFloat(coordMatch[2]).toFixed(3);
       locKey = `${lat},${lon}`;
     }
-
-    const cacheKey = CONFIG.WEATHER.CACHE_VERSION + "_" + locKey;
-    const cache = CacheService.getScriptCache();
-    
-    let data;
-    if (!forceRefresh && weatherMode !== 'mock' && (data = cache.get(cacheKey))) {
-      data = JSON.parse(data);
-    } else {
-      const rawData = provider.fetch(locKey, mockScenario);
-      data = this._normalize(rawData, provider);
-      data.rawOpenWeatherMapData = rawData; // Store raw data for debugging
-      if (weatherMode === 'mock') {
-        data.recentRain = (mockScenario === 'bad' || mockScenario === 'extreme');
-        data.autoDetectedRain = data.recentRain;
-      }
-      if (weatherMode !== 'mock') {
-        cache.put(cacheKey, JSON.stringify(data), CONFIG.WEATHER.CACHE_TTL);
-      }
-    }
-
-    data.missionSlots = this._extractMissionSlots(data, duration, startIdx);
-    return data;
+    return locKey;
   },
 
   _extractMissionSlots(data, duration, startIdx) {
@@ -371,8 +462,10 @@ const WeatherInteractor = {
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
       
       // Extract sun/moon data from top-level (useful for Mock scenarios) or default to OWM 2.5 globals
-      const daySunrise = (data.sys && data.sys.sunrise) ? getTime(data.sys.sunrise) : getTime(sunriseRaw);
-      const daySunset = (data.sys && data.sys.sunset) ? getTime(data.sys.sunset) : getTime(sunsetRaw);
+      const rawDaySunrise = sunriseRaw + (idx * 86400);
+      const rawDaySunset = sunsetRaw + (idx * 86400);
+      const daySunrise = getTime(rawDaySunrise);
+      const daySunset = getTime(rawDaySunset);
       const dayMoonrise = data.moonrise || "N/A";
       const dayMoonset = data.moonset || "N/A";
       const dayMoonPhase = null;
@@ -396,6 +489,8 @@ const WeatherInteractor = {
         })),
         sunrise: daySunrise,
         sunset: daySunset,
+        sunriseRaw: rawDaySunrise,
+        sunsetRaw: rawDaySunset,
         moonrise: dayMoonrise,
         moonset: dayMoonset,
         moonPhase: dayMoonPhase
