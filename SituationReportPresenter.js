@@ -12,7 +12,17 @@ const SituationReportPresenter = {
       const d1 = weatherObj.days[startIdx];
       try {
         if (d1.hourly && d1.hourly.length > 0) {
-          skyTimelineHtml = SituationReportView.renderSkyAwareness(d1.hourly, d1.sunsetRaw, d1.sunriseRaw, weatherObj.moonPhase);
+          const lat = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) 
+            ? weatherObj.rawOpenWeatherMapData.current.coord.lat 
+            : 40; // Default fallback for manual/mock modes
+          skyTimelineHtml = SkyTimelineUI.render(
+            d1.hourly, 
+            d1.sunsetRaw, 
+            d1.sunriseRaw, 
+            weatherObj.moonPhase, 
+            lat, 
+            SituationReportView.getWeatherEmoji.bind(SituationReportView)
+          );
         } else {
           skyTimelineHtml = `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">Sky Timeline unavailable: No hourly data for this window.</div>`;
         }
