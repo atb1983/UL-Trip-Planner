@@ -124,13 +124,18 @@ class MockWeatherProvider extends BaseWeatherProvider {
       let cond = "Clear";
       let windSpeed = 5 + (i % 5);
       let humidity = Math.round(60 + 10 * Math.sin(hour * Math.PI / 12));
+      let clouds = 0;
 
       // "CLEAR" scenario: Baseline is clear, but let's add some passing clouds for variety
       if (scenario === 'clear') {
         const cyclePos = i % 12;
         if (cyclePos >= 4 && cyclePos <= 6) {
           cond = "Clouds";
+          clouds = 75; // Heavy clouds/Overcast
           pop = 0.05;
+        } else if (cyclePos >= 9 && cyclePos <= 10) {
+          cond = "Clouds";
+          clouds = 35; // Partly Cloudy
         }
       }
 
@@ -142,12 +147,14 @@ class MockWeatherProvider extends BaseWeatherProvider {
           temp = 7 + 2 * Math.sin((hour - 6) * Math.PI / 12); 
           pop = 0.6;
           cond = "Rain";
+          clouds = 95;
           windSpeed = 24 + (i % 5); 
           humidity = 95;
         } else {
           temp = 13 + 3 * Math.sin((hour - 6) * Math.PI / 12);
           pop = 0.15;
           cond = "Clouds";
+          clouds = 45; // Partly Cloudy clearing
           windSpeed = 12;
           humidity = 75;
         }
@@ -160,12 +167,14 @@ class MockWeatherProvider extends BaseWeatherProvider {
           temp = -8 + 3 * Math.sin((hour - 6) * Math.PI / 12); // -11°C to -5°C
           pop = 1.0;
           cond = "Thunderstorm";
+          clouds = 100;
           windSpeed = 65 + (i % 20); // Storm force: 65-85 km/h
           humidity = 100;
         } else {
           temp = 2 + 2 * Math.sin((hour - 6) * Math.PI / 12); // 0°C to 4°C
           pop = 0.4;
           cond = "Snow";
+          clouds = 40; // Partly Cloudy clearing
           windSpeed = 25;
           humidity = 85;
         }
@@ -196,6 +205,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
           humidity: humidity
         },
         weather: [{ main: cond }],
+        clouds: { all: clouds },
         pop: pop,
         wind: { speed: windSpeed, deg: Math.floor(Math.random() * 360) }
       });
@@ -219,6 +229,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
         moonrise: mockMoonrise, moonset: mockMoonset,
         weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clear")) }], 
+        clouds: { all: (isBad || isExtreme) ? 100 : 0 },
         dt: mockNow, 
         uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2), 
         wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 

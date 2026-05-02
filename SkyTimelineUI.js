@@ -105,14 +105,15 @@ const SkyTimelineUI = {
       const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
       const isRainy = cond.includes("rain") || cond.includes("drizzle");
       const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
-      const isCloudy = (slot.clouds || 0) > 30;
+      const isPartlyCloudy = (slot.clouds || 0) > 15 && (slot.clouds || 0) <= 50;
+      const isCloudy = (slot.clouds || 0) > 50;
       const isHumid = (slot.humidity || 0) >= 85;
       const isHot = (slot.temp || 0) >= 30;
       const isCold = (slot.temp || 0) <= 5;
       
       let starOpacity = 0;
       if (isNight) {
-        // Celestial visibility is reduced by clouds, but zeroed by rain, storm or fog
+        // Celestial visibility is reduced by clouds, but zeroed by rain, storm or fog (Heavy clouds/Overcast also reduce it significantly)
         const absoluteObscure = isRainy || isStormy || isFoggy;
         const cloudFactor = absoluteObscure ? 0 : (1 - (slot.clouds / 100));
         const lunarBrightness = 1 - (2 * Math.abs(0.5 - moonPhase));
@@ -149,22 +150,26 @@ const SkyTimelineUI = {
       if (isRainy || isStormy) stateClass += ' rainy';
       else if (isFoggy) stateClass += ' foggy';
       
+      if (isPartlyCloudy) stateClass += ' partly-cloudy';
       if (isCloudy) stateClass += ' cloudy';
       if (isHumid) stateClass += ' humid';
       if (isHot) stateClass += ' hot';
       if (isCold) stateClass += ' cold';
       
       let icon = emojiProvider(slot.condition, isNight);
+      if (isPartlyCloudy && !isNight) icon = "⛅"; // Sun peaking out for moderate cloud cover
       if (isHot && !isNight) icon = "☀️"; // Force sun icon for hot daytime slots
       if (isCold) icon = "❄️"; // Force snowflake for cold slots
       
-      // Night celestial logic: Show moon on clear nights, or behind clouds on just cloudy nights
+      // Night celestial logic: Show moon on clear nights, or behind clouds on cloudy/partly-cloudy nights
       if (isNight && !isRainy && !isStormy && !isFoggy) {
         const moon = this._getMoonEmoji(moonPhase);
-        if (isCloudy) {
-          // Stack moon behind cloud for "partially obscured" look
+        if (isCloudy || isPartlyCloudy) {
+          // Stack moon behind cloud for "partially obscured" look.
+          // In partly-cloudy conditions, we give the moon more presence (higher opacity).
+          const moonOpacity = isPartlyCloudy ? 0.6 : 0.25;
           icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
-                   `<span style="position:absolute; top:-3px; left:-3px; opacity:0.4; font-size:0.85em; z-index:0;">${moon}</span>` +
+                   `<span style="position:absolute; top:-3px; left:-3px; opacity:${moonOpacity}; font-size:0.85em; z-index:0;">${moon}</span>` +
                    `<span style="position:relative; z-index:1;">☁️</span>` +
                  `</span>`;
         } else if (icon === "🌙" || icon === "🌡️") {
@@ -272,6 +277,7 @@ const SkyTimelineUI = {
         .sky-node.humid { filter: saturate(2) contrast(1.1); }
         .sky-node.cloudy { background: rgba(60, 60, 60, 0.8) !important; }
         .sky-node.night.cloudy { background: rgba(20, 20, 25, 0.95) !important; }
+        .sky-node.partly-cloudy { background: rgba(80, 80, 80, 0.3) !important; }
         .sky-node.rainy::before { content: ''; position: absolute; inset: 0; background: rgba(45, 65, 100, 0.45); pointer-events: none; z-index: 1; }
         .sky-node.foggy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; z-index: 1; }
         .sky-node.night.foggy::before { background: rgba(255, 255, 255, 0.12); }
