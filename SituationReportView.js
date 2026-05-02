@@ -29,14 +29,30 @@ const SituationReportView = {
   },
 
   renderBriefing(data) {
-    const commonStyles = `
+    const commonStyles = this._getBriefingStyles();
+    const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
+    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
+      ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
+      <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
+    </span>`;
+
+    const briefingTitle = `
+      <div class="briefing-header">
+        ${missionScoreBadge}
+        <span>SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
+      </div>`;
+
+    return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
+  },
+
+  _getBriefingStyles() {
+    return `
       <style>
-        .advice-card { position: relative; margin-bottom: 20px; } /* Ensure positioning context for absolute children */
+        .advice-card { position: relative; margin-bottom: 20px; }
         .mission-score-badge {
           position: absolute; top: 12px; right: 12px;
           font-size: 10px; padding: 3px 6px;
-          white-space: nowrap;
-          z-index: 5;
+          white-space: nowrap; z-index: 5;
         }
         .briefing-header { display: flex; flex-direction: column; align-items: flex-start; padding-top: 45px; margin-bottom: 6px; }
         .briefing-header span { color: #3498db; font-size: 17px; font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; }
@@ -45,7 +61,6 @@ const SituationReportView = {
           padding: 6px 0; font-size: 18px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
         }
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
-        details.sit-rep-details summary::marker { display: none; content: ""; }
         details.sit-rep-details summary::after {
           content: '▾'; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
           background: rgba(255,255,255,0.15); width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; 
@@ -67,7 +82,6 @@ const SituationReportView = {
           background: transparent; margin-bottom: 0;
         }
         .todo-item.essentials-item .gear-item-packable { flex: 1; }
-        .todo-item.essentials-item:last-child { border-bottom: 1px solid rgba(255,255,255,0.05); }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
@@ -76,17 +90,14 @@ const SituationReportView = {
         .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
         .pack-icon.active { opacity: 1; filter: grayscale(0); }
         
-        /* Pack All Icon Styling */
         .pack-icon.pack-all { float: left; margin-right: 12px; font-size: 28px; opacity: 0.4; margin-top: -2px; }
         .pack-icon.pack-all.active { opacity: 1; filter: grayscale(0); }
 
-        /* Larger icons for section headers */
         h3 .pack-icon { font-size: 32px; opacity: 0.8; vertical-align: middle; }
         h3 .pack-all { float: left; margin-right: 15px; margin-top: -2px; }
         
         .gear-item-packable .custom-tooltip { bottom: 125%; left: 50%; transform: translateX(-50%); }
 
-        /* Glow Effects for Wind Rose */
         @keyframes grid-glow-night { 0%, 100% { box-shadow: 0 0 5px rgba(162, 155, 254, 0.2); } 50% { box-shadow: 0 0 15px rgba(162, 155, 254, 0.5); } }
         @keyframes grid-glow-storm { 0%, 100% { box-shadow: 0 0 5px rgba(255, 118, 117, 0.3); } 50% { box-shadow: 0 0 20px rgba(255, 118, 117, 0.6); } }
         .rose-glow-night { animation: grid-glow-night 3s infinite ease-in-out; border: 1px solid rgba(162, 155, 254, 0.3) !important; }
@@ -96,18 +107,11 @@ const SituationReportView = {
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
 
         .category-footer {
-          margin-top: 12px;
-          padding-top: 10px;
-          border-top: 1px solid rgba(255,255,255,0.1);
-          display: flex;
-          justify-content: space-between;
-          font-size: 11px;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-          opacity: 0.6;
+          margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1);
+          display: flex; justify-content: space-between; font-size: 11px;
+          text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6;
         }
 
-        /* Sky Awareness Timeline */
         .sky-track { display: flex; gap: 4px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -ms-overflow-style: none; }
         .sky-track::-webkit-scrollbar { display: none; }
         .sky-node { flex: 0 0 42px; display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 6px 2px; border: 1px solid rgba(255,255,255,0.05); }
@@ -119,19 +123,6 @@ const SituationReportView = {
         .sky-insight { font-size: 13px; line-height: 1.4; color: #cbd5e0; margin-top: 8px; font-style: italic; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px; }
       </style>
     `;
-    const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
-    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
-      ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
-      <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
-    </span>`;
-
-    const briefingTitle = `
-      <div class="briefing-header">
-        ${missionScoreBadge}
-        <span>SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
-      </div>`;
-
-    return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
   },
 
   /**

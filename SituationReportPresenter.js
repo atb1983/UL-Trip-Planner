@@ -67,7 +67,7 @@ const SituationReportPresenter = {
 
     const visibilityDetail = crossesIntoNight ? "Mission extends into darkness." : (isCurrentlyNight ? "Ambient light is zero." : "Fog reduces contrast.");
 
-    const score = calculateMissionScore({
+    const score = MissionPlanner.calculateScore({
        isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
     

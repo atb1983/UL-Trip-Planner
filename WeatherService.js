@@ -329,23 +329,27 @@ const MANUAL_TEMP_BUCKETS = {
  * Acts as a Factory and Manager for weather providers.
  */
 const WeatherInteractor = {
+  _providers: {},
+
   getProvider(mode) {
-    if (mode === 'mock') return new MockWeatherProvider();
-    if (mode === 'manual') return new MockWeatherProvider(); // Use mock provider for manual data generation
-    return new OpenWeatherMapProvider();
+    const type = (mode === 'mock' || mode === 'manual') ? 'mock' : 'live';
+    if (!this._providers[type]) {
+      this._providers[type] = (type === 'mock') ? new MockWeatherProvider() : new OpenWeatherMapProvider();
+    }
+    return this._providers[type];
   },
 
   getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
+    const cache = CacheService.getScriptCache();
     
     let data;
     if (weatherMode === 'manual') {
-      const manualBaseTemp = this.getRepresentativeTempForRange(manualTemp);
+      const manualBaseTemp = CONFIG.MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
       const now = Math.floor(Date.now() / 1000);
       const today = new Date(now * 1000);
       today.setHours(0, 0, 0, 0);
       const todayStart = Math.floor(today.getTime() / 1000);
-
       const mockSunriseRaw = todayStart + (6 * 3600); // 6 AM
       const mockSunsetRaw = todayStart + (20 * 3600); // 8 PM
       const mockMoonPhase = 0.5; // Full moon for generic manual
@@ -460,27 +464,39 @@ const WeatherInteractor = {
    */
   _normalize(data, provider) {
     const { current, forecast } = data;
-    const list = forecast.list || [];
     const tzOffset = (data.timezone_offset !== undefined) ? data.timezone_offset : (forecast.city && forecast.city.timezone !== undefined ? forecast.city.timezone : 0);
-    const nowSecs = Math.floor(Date.now() / 1000);
 
-    const getLocalDate = (dt, offset = tzOffset) => {
-      const d = new Date((dt + offset) * 1000);
-      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    const astro = this._calculateAstroData(current, forecast, tzOffset);
+    const days = this._processForecastDays(current, forecast, provider, tzOffset, astro);
+
+    return {
+      location: current.name, cityId: current.id, dt: current.dt,
+      recentRain: this._detectRecentPrecipitation(current),
+      moonPhase: (current.dt % 2551443) / 2551443,
+      moonrise: "N/A",
+      moonset: "N/A",
+      sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,
+      lastUpdated: this._getFormattedTime(current.dt, tzOffset), lastUpdatedRaw: current.dt * 1000,
+      days, current: provider.formatSlot(current, true)
     };
+  },
 
-    const getTime = (dt) => {
-      const d = new Date((dt + tzOffset) * 1000);
-      return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
-    };
-
+  _calculateAstroData(current, forecast, tzOffset) {
     const sunsetRaw = current.sys ? current.sys.sunset : (forecast.city ? forecast.city.sunset : 0);
     const sunriseRaw = current.sys ? current.sys.sunrise : (forecast.city ? forecast.city.sunrise : 0);
+    return {
+      sunriseRaw, sunsetRaw,
+      sunrise: this._getFormattedTime(sunriseRaw, tzOffset),
+      sunset: this._getFormattedTime(sunsetRaw, tzOffset)
+    };
+  },
 
-    const dateList = [0, 1, 2, 3, 4].map(offset => getLocalDate(current.dt + offset * 86400));
+  _processForecastDays(current, forecast, provider, tzOffset, astro) {
+    const list = forecast.list || [];
+    const dateList = [0, 1, 2, 3, 4].map(offset => this._getLocalDateString(current.dt + offset * 86400, tzOffset));
 
-    const days = dateList.map((dateStr, idx) => {
-      const blocks = list.filter(item => getLocalDate(item.dt) === dateStr);
+    return dateList.map((dateStr, idx) => {
+      const blocks = list.filter(item => this._getLocalDateString(item.dt, tzOffset) === dateStr);
       if (blocks.length === 0 && idx > 0) return null;
 
       const getFeel = (b) => (b.main ? b.main.feels_like : (b.feels_like || (b.main ? b.main.temp : 0)));
@@ -500,17 +516,8 @@ const WeatherInteractor = {
       });
 
       const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
-      
-      // Extract sun/moon data from top-level (useful for Mock scenarios) or default to OWM 2.5 globals
-      const rawDaySunrise = sunriseRaw + (idx * 86400);
-      const rawDaySunset = sunsetRaw + (idx * 86400);
-      const daySunrise = getTime(rawDaySunrise);
-      const daySunset = getTime(rawDaySunset);
-      const dayMoonrise = data.moonrise || "N/A";
-      const dayMoonset = data.moonset || "N/A";
-      const dayMoonPhase = null;
-
-      // Hourly source should follow the start point, even across date boundaries
+      const rawDaySunrise = astro.sunriseRaw + (idx * 86400);
+      const rawDaySunset = astro.sunsetRaw + (idx * 86400);
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
       const hourlySource = list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt);
       
@@ -518,44 +525,39 @@ const WeatherInteractor = {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         weekday: new Date((current.dt + (idx * 86400)) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
         peak: provider.formatSlot(peakBlock || current),
-        peakTime: peakBlock ? getTime(peakBlock.dt) : "Now",
+        peakTime: peakBlock ? this._getFormattedTime(peakBlock.dt, tzOffset) : "Now",
         cold: provider.formatSlot(coldBlock || current),
-        coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
+        coldTime: coldBlock ? this._getFormattedTime(coldBlock.dt, tzOffset) : "Now",
         start: provider.formatSlot(startSlot || current),
-        startTime: startSlot ? getTime(startSlot.dt) : "Now",
+        startTime: startSlot ? this._getFormattedTime(startSlot.dt, tzOffset) : "Now",
         hourly: hourlySource.slice(0, 24).map(b => ({
-          slot: provider.formatSlot(b), time: getTime(b.dt), dt: b.dt,
+          slot: provider.formatSlot(b), time: this._getFormattedTime(b.dt, tzOffset), dt: b.dt,
           delta: Math.max(1, Math.round((b.dt - baseDt) / 3600))
         })),
-        sunrise: daySunrise,
-        sunset: daySunset,
+        sunrise: this._getFormattedTime(rawDaySunrise, tzOffset),
+        sunset: this._getFormattedTime(rawDaySunset, tzOffset),
         sunriseRaw: rawDaySunrise,
         sunsetRaw: rawDaySunset,
-        moonrise: dayMoonrise,
-        moonset: dayMoonset,
-        moonPhase: dayMoonPhase
+        moonrise: "N/A", moonset: "N/A", moonPhase: null
       };
     }).filter(d => d !== null);
+  },
 
-    // Detect significant precipitation in the last 1-3 hours
+  _detectRecentPrecipitation(current) {
     const rain1h = current.rain ? (current.rain['1h'] || 0) : 0;
     const rain3h = current.rain ? (current.rain['3h'] || 0) : 0;
     const snow1h = current.snow ? (current.snow['1h'] || current.snow['3h'] || 0) : 0;
-    const hasRecentPrecipitation = (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
+    return (rain1h > 0.5 || rain3h > 1.2 || snow1h > 0.5);
+  },
 
-    // Estimated Moon Phase for 2.5
-    const moonPhase = (current.dt % 2551443) / 2551443;
+  _getLocalDateString(dt, offset) {
+    const d = new Date((dt + offset) * 1000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  },
 
-    return {
-      location: current.name, cityId: current.id, dt: current.dt,
-      recentRain: hasRecentPrecipitation,
-      moonPhase: moonPhase,
-      moonrise: "N/A",
-      moonset: "N/A",
-      sunset: getTime(sunsetRaw), sunrise: getTime(sunriseRaw), sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
-      lastUpdated: getTime(current.dt), lastUpdatedRaw: current.dt * 1000,
-      days, current: provider.formatSlot(current, true)
-    };
+  _getFormattedTime(dt, offset) {
+    const d = new Date((dt + offset) * 1000);
+    return String(d.getUTCHours()).padStart(2, '0') + ":" + String(d.getUTCMinutes()).padStart(2, '0');
   },
 
   getRepresentativeTempForRange(value) {
