@@ -92,6 +92,34 @@ const SkyTimelineUI = {
       });
     }
 
+    // 5. Generate Dynamic Insights Summary
+    let clearNightHours = 0;
+    let maxUvi = 0;
+    let extremeHeat = false;
+    let hasFog = false;
+    const hasNight = hours24.some(h => h.isNight);
+
+    hours24.forEach(h => {
+      const cond = (h.slot.condition || "").toLowerCase();
+      if (h.isNight && (h.slot.clouds || 0) < 25) clearNightHours++;
+      if ((h.slot.uvi || 0) > maxUvi) maxUvi = h.slot.uvi;
+      if (h.slot.temp >= 35) extremeHeat = true;
+      if (cond.includes("fog") || cond.includes("mist") || cond.includes("haze")) hasFog = true;
+    });
+
+    let insights = [];
+    if (hasNight) {
+      if (clearNightHours >= 4) insights.push("✨ <b>Excellent Stargazing:</b> Deep clear sky window tonight.");
+      else if (clearNightHours >= 1) insights.push("🔭 <b>Limited Stargazing:</b> Expect brief clear windows.");
+      else insights.push("☁️ <b>Celestial Obstruction:</b> Heavy cloud cover obscures night views.");
+    }
+    if (hasFog) insights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist may obscure landmarks.");
+    if (maxUvi >= 8) insights.push("⚠️ <b>Extreme UV:</b> High burn risk. Technical sun layers critical.");
+    else if (maxUvi >= 6) insights.push("🕶️ <b>High UV Exposure:</b> Sun protection recommended.");
+    if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Extreme heat detected in the forecast.");
+
+    const combinedInsight = insights.length > 0 ? insights.join("<br>") : "Atmospheric conditions are stable for this window.";
+
     const skyStyles = this._getStyles(trackGradient);
 
     let nodesHtml = "";
@@ -102,7 +130,16 @@ const SkyTimelineUI = {
     return skyStyles + 
       `<div class="sky-timeline-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
+            <details class="sky-info-details">
+              <summary title="Sky Insights">💡</summary>
+              <div class="sky-info-content">
+                ${combinedInsight}
+                ${solarInsight}
+              </div>
+            </details>
+          </div>
           <small style="opacity:0.4; font-size: 10px;">SCROLL HORIZONTALLY →</small>
         </div>
         <div class="sky-track">
@@ -151,7 +188,11 @@ const SkyTimelineUI = {
     if (isSunrise) stateClass += ' sunrise';
     if (isSunset) stateClass += ' sunset';
     if (isStormy) stateClass += ' stormy';
-    if (isNow) stateClass += ' is-now';
+    if (isNow) {
+      stateClass += ' is-now';
+      const isUvWarning = (slot.uvi || 0) >= 6;
+      if (isHot || isUvWarning) stateClass += ' now-warning';
+    }
     if (isRainy || isStormy) stateClass += ' rainy';
     else if (isFoggy) stateClass += ' foggy';
     if (isPartlyCloudy) stateClass += ' partly-cloudy';
@@ -205,7 +246,6 @@ const SkyTimelineUI = {
         ${isNow ? '<div class="current-marker">NOW</div>' : ''}
         ${isHumid ? '<div class="humidity-drop">💧</div>' : ''}
         <div class="time">${h.time}</div>
-        <div style="font-size: 8px; font-weight: 900; color: rgba(255,255,255,0.7); z-index: 5; text-transform: uppercase; margin-top: 2px;">${slot.condition}</div>
       </div>`;
   },
 
@@ -250,8 +290,23 @@ const SkyTimelineUI = {
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
         .sky-track::-webkit-scrollbar { height: 4px; }
         .sky-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
+        .sky-info-details { display: inline-block; position: relative; }
+        .sky-info-details summary { list-style: none; cursor: pointer; opacity: 0.6; transition: opacity 0.2s; font-size: 14px; outline: none; }
+        .sky-info-details summary:hover { opacity: 1; }
+        .sky-info-details summary::-webkit-details-marker { display: none; }
+        .sky-info-content {
+          position: absolute; top: 25px; left: 0; width: 220px;
+          background: rgba(15, 15, 15, 0.98); border: 1px solid rgba(255,255,255,0.15);
+          border-radius: 8px; padding: 12px; font-size: 11px; color: #cbd5e0;
+          z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          line-height: 1.4; pointer-events: none;
+        }
+        .sky-info-details[open] .sky-info-content { pointer-events: auto; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
+        .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
+        @keyframes warning-pulse { 0%, 100% { border-color: #ff7675; } 50% { border-color: #ff4757; } }
         .current-marker { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #3498db; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 4px; border-radius: 0 0 4px 4px; z-index: 10; pointer-events: none; }
         .node-animation-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 1; pointer-events: none; }
         .sky-node { 
@@ -267,6 +322,8 @@ const SkyTimelineUI = {
         }
         .sky-node:hover { z-index: 50; }
         .sky-node .time { font-size: 10px; font-weight: 900; color: #fff; z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
+        .sky-node .time { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.9); z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
+        .sky-node.is-now .time { font-weight: 900; font-size: 11px; color: #fff; }
         .sky-node .icon { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)); font-size: 20px; z-index: 4; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6)); transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
         .sky-node.humid { filter: saturate(2) contrast(1.1); }
         .sky-node.cloudy { background: rgba(60, 60, 60, 0.8) !important; }
