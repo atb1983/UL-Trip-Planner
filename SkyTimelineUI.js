@@ -321,7 +321,6 @@ const SkyTimelineUI = {
           pointer-events: none; z-index: 3;
         }
         .sky-node:hover { z-index: 50; }
-        .sky-node .time { font-size: 10px; font-weight: 900; color: #fff; z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
         .sky-node .time { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.9); z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
         .sky-node.is-now .time { font-weight: 900; font-size: 11px; color: #fff; }
         .sky-node .icon { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)); font-size: 20px; z-index: 4; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6)); transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
