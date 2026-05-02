@@ -1212,9 +1212,13 @@ function _updateNutrition(r) { // Global function
 
   html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
   
-  let summary = `Total for <b>${m.totalHrs}h mission</b>: You need <b>${m.totalWater.toFixed(1)}L</b> water`;
+  const totalMissionWater = m.totalWater + (r.dogComing ? m.totalDogWater : 0);
+  const waterColor = totalMissionWater >= 4.0 ? '#ff7675' : 'inherit';
+  const waterStyle = `color: ${waterColor}; font-weight: 800;`;
+
+  let summary = `Total for <b>${m.totalHrs}h mission</b>: You need <span style="${waterStyle}">${m.totalWater.toFixed(1)}L</span> water`;
   if (r.dogComing && m.totalDogWater > 0) {
-    summary += ` + <b>${m.totalDogWater.toFixed(1)}L</b> (dog)`;
+    summary += ` + <span style="${waterStyle}">${m.totalDogWater.toFixed(1)}L</span> (dog)`;
   }
   summary += ` and <b>${m.totalCals.toLocaleString()} kcal</b>`;
   if (r.dogComing && m.totalDogCals > 0) {
@@ -1222,7 +1226,19 @@ function _updateNutrition(r) { // Global function
   }
   summary += ` in total.`;
 
-  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4;">${summary}</div>`;
+  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
+
+  // Render Packable Verification Items inside this card
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const nutItems = r.essentialsList.filter(i => i.categoryType === 'nutrition');
+  nutItems.forEach(item => {
+    const isChecked = savedState[item.name] === true;
+    const itemHtml = SituationReportView.renderPackableItem(item.name, isChecked, item.weight, item.icon, 'nutrition', true, false);
+    html += `<div class="todo-item essentials-item nutrition ${isChecked ? 'checked' : ''}" data-category="nutrition">${itemHtml}</div>`;
+  });
+
+  const stats = _getCategoryStats(nutItems.map(i => i.name));
+  html += `<div id="footer-wrapper-nutrition">${_renderCategoryFooter(stats, 'nutrition')}</div>`;
   cont.innerHTML = html;
 }
 
@@ -1344,7 +1360,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
   const labelMap = { 'nutrition': '💧 Nutrition', 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
-  const categories = ['nutrition', 'safety', 'base', 'other'];
+  const categories = ['safety', 'base', 'other'];
   
   const grouped = {};
   list.forEach(item => {
@@ -1411,6 +1427,7 @@ function updateAllFooters() {
     values: _getStatsValuesFromSection(sec)
   }));
 
+  categories.push({ key: 'nutrition', values: r.essentialsList.filter(i => i.categoryType === 'nutrition').map(i => i.name) });
   categories.push({ key: 'essentials', values: r.essentialsList.map(i => i.name) });
 
   categories.forEach(cat => {
@@ -2002,7 +2019,8 @@ function updateCategoryPackAllIcons() {
   const categoryMap = {
     'clothing': Object.values(lastApiResult.clothing || {}),
     'sleep': Object.values(lastApiResult.sleep || {}),
-    'dog': [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra]
+    'dog': [lastApiResult.dog.active, lastApiResult.dog.sleep, lastApiResult.dog.extra],
+    'nutrition': lastApiResult.essentialsList.filter(i => i.categoryType === 'nutrition').map(i => i.name)
   };
 
   for (const key in categoryMap) {
