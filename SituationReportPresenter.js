@@ -6,6 +6,22 @@ const SituationReportPresenter = {
     const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
+
+    // Populate Sky Awareness Timeline if forecast data is available
+    if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
+      const d1 = weatherObj.days[startIdx];
+      try {
+        if (d1.hourly && d1.hourly.length > 0) {
+          skyTimelineHtml = SituationReportView.renderSkyAwareness(d1.hourly, d1.sunsetRaw, d1.sunriseRaw, weatherObj.moonPhase);
+        } else {
+          skyTimelineHtml = `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">Sky Timeline unavailable: No hourly data for this window.</div>`;
+        }
+      } catch (e) {
+        console.error("Sky Timeline Error:", e);
+        skyTimelineHtml = `<div style="padding: 10px; background: rgba(255,0,0,0.1); border: 1px solid #ff7675; border-radius: 8px; color: #ff7675; font-size: 12px; margin-bottom: 15px;">⚠️ <b>Sky Timeline Error:</b> ${e.message}</div>`;
+      }
+    }
+
     const check = this._getWeatherCheckSlot(weatherObj, duration, startIdx);
     const act = activity.toLowerCase();
     const isHighIntensity = act.includes("running") || act.includes("cycling");

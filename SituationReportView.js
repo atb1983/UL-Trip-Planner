@@ -325,6 +325,7 @@ const SituationReportView = {
     let hasBadSun = false, hasSkyGazing = false, hasMoonSleepIssue = (moonPhase > 0.45 && moonPhase <= 0.55), hasCloudDiffusion = false, hasMilkyWay = false;
 
     hourly.forEach(h => {
+      const u = h.slot.uvi || 0;
       const isNight = h.dt < sunriseRaw || h.dt > (sunsetRaw + 3600);
       const dayLabel = new Date(h.dt * 1000).toLocaleDateString([], {weekday:'short'});
       const isGolden = !isNight && (Math.abs(h.dt - sunsetRaw) < 5400 || Math.abs(h.dt - sunriseRaw) < 5400);
@@ -345,6 +346,10 @@ const SituationReportView = {
 
       // Sun Hazard Logic: Day + Clear + High Temp
       const isSunHazard = !isNight && isClear && temp >= 25;
+
+      // Fix: define isCloudDiffused for the photography mode logic
+      const isCloudDiffused = !isNight && cloudCover > 20 && cloudCover < 70;
+      if (isCloudDiffused && isGolden) hasCloudDiffusion = true;
 
       let icon = this.getWeatherEmoji(h.slot.condition, isNight);
       if (isNight && isClear) icon = getMoonEmoji(moonPhase);
@@ -372,7 +377,7 @@ const SituationReportView = {
 
       nodesHtml += `
         <div class="sky-node ${nodeClass}" 
-             data-stargazing="${isStargazing}" data-sun-hazard="${isSunHazard}" data-cloud-diffusion="${isCloudDiffused}" data-celestial="${isCelestial}"
+             data-stargazing="${isStargazing}" data-sun-hazard="${isSunHazard}" data-cloud-diffusion="${isCloudDiffused || false}" data-celestial="${isCelestial}"
              data-uvi="${u}"
              onmouseenter="selectSkyHour(this)"
              onmouseleave="resetSkyHour(this)">
