@@ -106,6 +106,17 @@ const SituationReportView = {
           letter-spacing: 0.5px;
           opacity: 0.6;
         }
+
+        /* Sky Awareness Timeline */
+        .sky-track { display: flex; gap: 4px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -ms-overflow-style: none; }
+        .sky-track::-webkit-scrollbar { display: none; }
+        .sky-node { flex: 0 0 42px; display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 6px 2px; border: 1px solid rgba(255,255,255,0.05); }
+        .sky-node.day { background: linear-gradient(to bottom, #1e3a8a22, transparent); }
+        .sky-node.night { background: linear-gradient(to bottom, #00000044, transparent); }
+        .sky-node .time { font-size: 9px; font-weight: 800; margin-bottom: 4px; opacity: 0.5; }
+        .sky-node .icon { font-size: 18px; margin-bottom: 2px; }
+        .sky-node .exposure { font-size: 8px; font-weight: 900; text-transform: uppercase; }
+        .sky-insight { font-size: 13px; line-height: 1.4; color: #cbd5e0; margin-top: 8px; font-style: italic; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px; }
       </style>
     `;
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
@@ -159,6 +170,156 @@ const SituationReportView = {
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;
+  },
+
+  renderSkyAwareness(hourly, sunsetRaw, sunriseRaw, moonPhase) {
+    if (!hourly || hourly.length === 0) return "";
+
+    const skyStyles = `
+      <style>
+        .sky-timeline-card { background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        .sky-track { 
+          display: flex; gap: 6px; overflow-x: auto; padding: 15px 10px; scrollbar-width: none; -ms-overflow-style: none; 
+          mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+          background: linear-gradient(to right, #4facfe 0%, #fa709a 50%, #1e3c72 100%); /* Blue to Orange to Indigo */
+          border-radius: 10px;
+          position: relative;
+        }
+        .sky-track::-webkit-scrollbar { display: none; }
+        .sky-node { flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; border-radius: 10px; padding: 10px 2px; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.2s; }
+        .sky-node:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.3); }
+        
+        /* Night Vision Mode Highlights */
+        .sky-track.night-vision-active .sky-node[data-stargazing="true"] { 
+          border-color: #a29bfe; 
+          box-shadow: 0 0 15px rgba(162, 155, 254, 0.6); 
+          background: rgba(162, 155, 254, 0.2);
+          transform: scale(1.05);
+          z-index: 2;
+        }
+        .sky-track.night-vision-active .sky-node[data-stargazing="false"] { opacity: 0.25; filter: grayscale(1); }
+
+        /* Sun Exposure Mode Highlights */
+        .sky-track.sun-exposure-active .sky-node[data-sun-hazard="true"] { 
+          border-color: #f1c40f; 
+          box-shadow: 0 0 15px rgba(241, 196, 15, 0.6); 
+          background: rgba(241, 196, 15, 0.2);
+          transform: scale(1.05);
+          z-index: 2;
+        }
+        .sky-track.sun-exposure-active .sky-node[data-sun-hazard="false"] { opacity: 0.25; filter: grayscale(1); }
+
+        .sun-exposure-toggle {
+          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888;
+          border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; font-weight: 800; transition: all 0.2s;
+        }
+        .sun-exposure-toggle.active { background: #f1c40f; color: #000; border-color: #fff; box-shadow: 0 0 10px #f1c40f; }
+
+        .night-vision-toggle {
+          background: rgba(255,255,255,0.05);
+          border: 1px solid rgba(255,255,255,0.1);
+          color: #888;
+          border-radius: 6px;
+          padding: 2px 8px;
+          font-size: 12px;
+          cursor: pointer;
+          font-weight: 800;
+          transition: all 0.2s;
+        }
+        .night-vision-toggle.active { background: #a29bfe; color: #000; border-color: #fff; box-shadow: 0 0 10px #a29bfe; }
+
+        .sky-node.day { background: rgba(255, 255, 255, 0.08); }
+        .sky-node.night { background: rgba(0, 0, 0, 0.25); }
+        .sky-node.golden { background: rgba(255, 255, 255, 0.12); }
+
+        .sky-node .time { font-size: 10px; font-weight: 900; margin-bottom: 6px; opacity: 0.7; color: #fff; }
+        .sky-node .icon { font-size: 22px; margin-bottom: 4px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.5)); }
+        .sky-node .exposure { font-size: 7px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sky-insight { font-size: 13px; line-height: 1.5; color: #cbd5e0; margin-top: 12px; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px; border-left: 3px solid var(--accent); }
+      </style>
+    `;
+
+    const getMoonEmoji = (p) => {
+      if (p > 0.05 && p <= 0.2) return "🌒";
+      if (p > 0.2 && p <= 0.3) return "🌓";
+      if (p > 0.3 && p <= 0.45) return "🌔";
+      if (p > 0.45 && p <= 0.55) return "🌕";
+      if (p > 0.55 && p <= 0.7) return "🌖";
+      if (p > 0.7 && p <= 0.8) return "🌗";
+      if (p > 0.8 && p <= 0.95) return "🌘";
+      return "🌑";
+    };
+
+    let nodesHtml = "";
+    let hasBadSun = false, hasSkyGazing = false, hasMoonSleepIssue = (moonPhase > 0.45 && moonPhase <= 0.55);
+
+    hourly.forEach(h => {
+      const isNight = h.dt < sunriseRaw || h.dt > (sunsetRaw + 3600);
+      const isGolden = !isNight && (Math.abs(h.dt - sunsetRaw) < 5400 || Math.abs(h.dt - sunriseRaw) < 5400);
+      const cond = (h.slot.condition || "").toLowerCase();
+      const isClear = cond.includes("clear") || cond.includes("sun");
+      const temp = parseInt(h.slot.temp);
+      
+      // Stargazing Logic: Astro Night + Clear + No Moon Interference
+      // (Moon phase 0.25 to 0.75 covers Gibbous and Full moon phases)
+      const moonTooBright = moonPhase > 0.25 && moonPhase < 0.75;
+      const isAstroNight = h.dt < (sunriseRaw - 5400) || h.dt > (sunsetRaw + 5400);
+      const isStargazing = isClear && isAstroNight && !moonTooBright;
+
+      // Sun Hazard Logic: Day + Clear + High Temp
+      const isSunHazard = !isNight && isClear && temp >= 25;
+
+      let icon = this.getWeatherEmoji(h.slot.condition, isNight);
+      if (isNight && isClear) icon = getMoonEmoji(moonPhase);
+      if (isGolden && isClear) icon = "🌅";
+
+      let exposure = "Clear", expColor = "#fff";
+
+      if (isNight) {
+        exposure = isClear ? "Stellar" : "Cloudy";
+        expColor = isClear ? "#a29bfe" : "#666";
+        if (isClear) hasSkyGazing = true;
+      } else {
+        exposure = isClear ? (temp > 24 ? "High UV" : "Bright") : "Diffused";
+        expColor = isClear ? (temp > 24 ? "#e67e22" : "#f1c40f") : "#888";
+        if (isClear && temp > 22) hasBadSun = true;
+      }
+
+      const nodeClass = isNight ? 'night' : (isGolden ? 'golden' : 'day');
+
+      nodesHtml += `
+        <div class="sky-node ${nodeClass}" data-stargazing="${isStargazing}" data-sun-hazard="${isSunHazard}">
+          <div class="time">${h.time}</div>
+          <div class="icon">${icon}</div>
+          <div class="exposure" style="color: ${expColor}">${exposure}</div>
+        </div>`;
+    });
+
+    let insights = [];
+    if (hasBadSun) insights.push("☀️ <b>Sun Intensity:</b> High direct radiation predicted. Protective layers advised.");
+    if (hasSkyGazing) insights.push("✨ <b>Stargazing:</b> Clear windows detected. Ideal for sky gazing.");
+    else if (hourly.some(h => (h.dt < sunriseRaw || h.dt > sunsetRaw) && !(h.slot.condition || "").toLowerCase().includes("clear"))) {
+      insights.push("🌫️ <b>Night Sky:</b> Cloud cover will likely obscure stellar observation.");
+    }
+    if (hasMoonSleepIssue) insights.push("🌕 <b>Luminosity:</b> Full moon light risk. Consider an eye-mask/buff for sleep quality.");
+
+    const insightHtml = insights.length > 0 ? `<div class="sky-insight">${insights.join("<br>")}</div>` : "";
+
+    return skyStyles + `
+      <div class="sky-timeline-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 SKY EXPOSURE</span>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button class="sun-exposure-toggle" onclick="toggleSunExposure(this)" title="Toggle Sun Warning (High Heat/UV Mode)">☀️ SUN EXPOSURE</button>
+            <button class="night-vision-toggle" onclick="toggleNightVision(this)" title="Toggle Night Vision (Stargazing Mode)">🔭 NIGHT VISION</button>
+            <small style="opacity:0.4; font-size: 10px;">24H OUTLOOK</small>
+          </div>
+        </div>
+        <div class="sky-track">
+          ${nodesHtml}
+        </div>
+        ${insightHtml}
+      </div>`;
   },
 
   renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
@@ -332,6 +493,19 @@ const SituationReportView = {
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const idx = Math.round(windDeg / 45) % 8; // Wind direction index (0-7)
     const compass = directions[idx];
+
+    // Terrain Shield: Calculation for the protected (lee) side of topographic features
+    const leeIdx = (idx + 4) % 8;
+    const leeCompass = directions[leeIdx];
+    const leeSideName = {
+      'N': 'North', 'NE': 'North-East', 'E': 'East', 'SE': 'South-East',
+      'S': 'South', 'SW': 'South-West', 'W': 'West', 'NW': 'North-West'
+    }[leeCompass];
+
+    const terrainShieldHtml = windSpeed >= 15 ? 
+      `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 14px; color: #a29bfe;">` +
+        `🛡️ <b>Terrain Shield:</b> Seeking the <b>${leeSideName} (${leeCompass})</b> side of a hill or ridge will provide maximum protection from the ${windSpeed}km/h inflow.` +
+      `</div>` : "";
     
     // Granular Moon Phase mapping
     const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
@@ -393,8 +567,7 @@ const SituationReportView = {
     // Additional tactical advice based on conditions
     let envAdvice = "";
     if (isCondensationRisk) {
-      const msg = sType.includes("Net") ? "High risk, but shelter helps. Avoid depressions." : "High risk. Avoid riverbeds/depressions.";
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">💦</span> <b>Condensation:</b><br><span style="margin-left: 18px;">${msg}</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create temperature differentials that bead moisture on the fly. Avoid low ground where air stagnates.</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: #a29bfe;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #a29bfe);">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;"><b>Topographical Hazard:</b> High humidity (${humidity}%) and cold air settling in low points create "thermal sinks." Avoid riverbeds and depressions to prevent severe condensation and thermal loss.</div></div>`;
       envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">⛰️</span><span style="margin-left: 18px;">Pitch on a rise.</span></small><div class="custom-tooltip" style="width:200px;">Cold air behaves like water, flowing downhill into "sinks." Pitching on a slight rise keeps you in warmer, drier air.</div></div>`;
       envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">⛺</span> <b>Ventilation:</b><br><span style="margin-left: 18px;">Leave doors open.</span></small><div class="custom-tooltip" style="width:200px;"><b>Active Airflow:</b> High humidity (${humidity}%) and cold air create condensation risks. Leaving the vestibule open allows moist breath to escape before it turns into "internal rain."</div></div>`;
     }
@@ -412,6 +585,7 @@ const SituationReportView = {
     const stormStyles = `
       <style>
         @keyframes info-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
+        @keyframes shield-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
         @keyframes storm-glow { 0%, 100% { border-color: #ff7675; box-shadow: 0 0 5px rgba(255,118,117,0.3); } 50% { border-color: #ff4757; box-shadow: 0 0 15px rgba(255,118,117,0.6); } }
         details.tactical-dive summary { 
           outline: none; cursor: pointer; font-weight: bold; font-size: 11px;
@@ -540,9 +714,10 @@ const SituationReportView = {
         tooltip = `<b>${directions[val]}</b>`; // Default tooltip
 
         if (isWindOrigin) {
-          content = `🚩 ${directions[val]}`; // Flag + Direction
-          style = "color: #ff7675; font-size: 20px; font-weight: 900; z-index: 5; animation: info-pulse 2s infinite;";
-          tooltip = `<b>Wind Inflow</b><br>${windSpeed}km/h from ${compass}`;
+          const shieldPrefix = windSpeed >= 15 ? "🛡️" : "";
+          content = `${shieldPrefix}🚩 ${directions[val]}`; // Combined Shield and Flag at origin
+          style = `color: ${windSpeed >= 15 ? '#a29bfe' : '#ff7675'}; font-size: 20px; font-weight: 900; z-index: 5; animation: info-pulse 2s infinite;`;
+          tooltip = `<b>Wind Inflow${windSpeed >= 15 ? ' & Shield Zone' : ''}</b><br>${windSpeed}km/h from ${compass}. ${windSpeed >= 15 ? 'Seek topographical protection in this direction to shield the shelter.' : ''}`;
         } else {
           style = isCardinal ? "color: rgba(255,255,255,0.8); font-weight: 900; font-size: 18px;" : "color: rgba(255,255,255,0.3); font-size: 14px;";
         }
@@ -575,9 +750,12 @@ const SituationReportView = {
     if (isStorm) gridClass = "rose-glow-storm";
     else if (isOvernight) gridClass = "rose-glow-night";
 
-    const gridBorderStyle = isStorm 
-      ? "border: 2px solid #ff7675;" 
-      : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);";
+    const shieldArc = windSpeed >= 15 
+      ? `, conic-gradient(from ${(windDeg - 22.5)}deg, transparent, rgba(162, 155, 254, 0.15) 22.5deg, rgba(162, 155, 254, 0.15) 45deg, transparent 67.5deg)`
+      : "";
+
+    const gridBorderStyle = (isStorm ? "border: 2px solid #ff7675;" : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);") +
+                           ` background: radial-gradient(circle, transparent 60%, rgba(52, 152, 219, 0.05) 61%, transparent 65%), ${shieldArc} radial-gradient(circle, #151515 0%, #050505 100%);`;
 
     if (isOvernight) {
       // Context-aware Shelter Logic
@@ -613,7 +791,7 @@ const SituationReportView = {
       const content = `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
-            `💡 Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}` +
+            `💡 Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}${terrainShieldHtml}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 25px;">` +

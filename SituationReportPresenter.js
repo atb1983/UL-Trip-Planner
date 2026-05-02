@@ -5,6 +5,7 @@ const SituationReportPresenter = {
   prepare(context) {
     const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
+    let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
     const check = this._getWeatherCheckSlot(weatherObj, duration, startIdx);
     const act = activity.toLowerCase();
     const isHighIntensity = act.includes("running") || act.includes("cycling");
@@ -193,7 +194,8 @@ const SituationReportPresenter = {
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
-      envTacticsHtml: envTacticsHtml // Return envTacticsHtml separately
+      envTacticsHtml: envTacticsHtml,
+      skyTimelineHtml: skyTimelineHtml
     };
   },
 
