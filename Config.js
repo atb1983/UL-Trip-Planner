@@ -3,6 +3,92 @@
  */
 const CONFIG = {
   AVG_ITEM_WEIGHT: 0.380, // kg
+  GEAR_WEIGHT_ESTIMATES: {
+    "01. Clothing - Layer 1 (Thermal)": {
+      "merino": { weight: 0.18, icon: "🐑" },
+      "baselayer": { weight: 0.16, icon: "👕" },
+      "sun hoodie": { weight: 0.15, icon: "☀️" },
+      "uv protection shirt": { weight: 0.15, icon: "☀️" },
+    },
+    "02. Clothing - Layer 2 (Insulation)": {
+      "thermal layer": { weight: 0.25, icon: "👔" },
+      "fleece": { weight: 0.3, icon: "🧥" },
+      "down jacket": { weight: 0.4, icon: "🧥" },
+      "puffy jacket": { weight: 0.4, icon: "🧥" },
+    },
+    "03. Clothing - Layer 3 (Outer)": {
+      "ul windbreaker": { weight: 0.09, icon: "🌬️" },
+      "windbreaker": { weight: 0.18, icon: "🌬️" },
+      "hardshell jacket": { weight: 0.48, icon: "🛡️" },
+      "technical shell jacket": { weight: 0.48, icon: "🛡️" },
+      "rain shell": { weight: 0.25, icon: "🧥" },
+    },
+    "04. Clothing - Bottoms": {
+      "shorts": { weight: 0.15, icon: "🩳" },
+      "hiking pants": { weight: 0.35, icon: "👖" },
+      "leggings": { weight: 0.18, icon: "👖" },
+      "rain pants": { weight: 0.2, icon: "☔" },
+    },
+    "05. Clothing - Extremities": {
+      "thick gloves": { weight: 0.12, icon: "🧤" },
+      "thin gloves": { weight: 0.03, icon: "🧤" },
+      "insulated gloves": { weight: 0.1, icon: "🧤" },
+      "gloves": { weight: 0.05, icon: "🧤" },
+      "socks": { weight: 0.03, icon: "🧦" },
+      "liners (gloves/socks)": { weight: 0.05, icon: "🧤" },
+      "insulated socks": { weight: 0.08, icon: "🧦" },
+      "beanie": { weight: 0.06, icon: "🧶" },
+      "cap": { weight: 0.05, icon: "🧢" },
+    },
+    "06. Footwear": {
+      "hiking shoes": { weight: 0.75, icon: "👟" },
+      "trail runners": { weight: 0.6, icon: "👟" },
+      "boots": { weight: 1.2, icon: "🥾" },
+      "camp shoes": { weight: 0.2, icon: "👡" },
+    },
+    "07. Essentials - Safety": {
+      "repellent": { weight: 0.05, icon: "🦟" },
+      "tick tweezers": { weight: 0.01, icon: "🕷️" },
+      "sunscreen": { weight: 0.05, icon: "🧴" },
+      "first aid kit": { weight: 0.12, icon: "🩹" },
+      "emergency bivy": { weight: 0.1, icon: "🆘" },
+    },
+    "08. Essentials - Electronics": {
+      "headlamp": { weight: 0.06, icon: "🔦" },
+      "powerbank": { weight: 0.22, icon: "🔋" },
+      "charging cables": { weight: 0.04, icon: "🔌" },
+      "satellite messenger": { weight: 0.1, icon: "🛰️" },
+    },
+    "09. Shelter & Sleep": {
+      "tent": { weight: 1.5, icon: "⛺" },
+      "tarp": { weight: 0.3, icon: "🏕️" },
+      "sleeping bag": { weight: 0.8, icon: "🛌" },
+      "sleeping pad": { weight: 0.5, icon: "📏" },
+      "pillow": { weight: 0.06, icon: "☁️" },
+    },
+    "10. Packs": {
+      "daypack": { weight: 0.35, icon: "🎒" },
+      "backpack": { weight: 1.2, icon: "🎒" },
+      "pack cover": { weight: 0.08, icon: "☔" },
+    },
+    "11. Hydration & Cooking": {
+      "water filter": { weight: 0.09, icon: "💧" },
+      "stove": { weight: 0.2, icon: "🔥" },
+      "cook pot": { weight: 0.15, icon: "🍳" },
+      "spork": { weight: 0.01, icon: "🥄" },
+      "water bottle": { weight: 0.04, icon: "🍼" },
+    }
+  },
+  MANUAL_TEMP_BUCKETS: {
+    gt18: { label: ">18º", temp: 21 },
+    range15_18: { label: "15–18°C", temp: 16 },
+    range12_15: { label: "12–15°C", temp: 13 },
+    range8_12: { label: "8–12°C", temp: 10 },
+    range5_8: { label: "5–8°C", temp: 6 },
+    range2_5: { label: "2–5°C", temp: 3 },
+    range0_2: { label: "0–2°C", temp: 1 },
+    lt0: { label: "<0°C", temp: -1 }
+  },
   THRESHOLDS: [
     { max: 0, label: "<0°C" }, { max: 2, label: "0–2°C" }, { max: 5, label: "2–5°C" },
     { max: 8, label: "5–8°C" }, { max: 12, label: "8–12°C" }, { max: 15, label: "12–15°C" },

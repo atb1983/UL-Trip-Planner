@@ -20,6 +20,54 @@ const GearUtils = {
 };
 
 /**
+ * ServiceRegistry: Manages singletons and lazy initialization of core services.
+ */
+const ServiceRegistry = {
+  _instances: {},
+
+  getGearRepository() {
+    if (!this._instances.repo) {
+      this._instances.repo = new GearRepository();
+    }
+    return this._instances.repo;
+  },
+
+  getMissionPlanner(settings) {
+    if (!this._instances.planner) {
+      this._instances.planner = new MissionPlanner(this.getGearRepository(), settings);
+    }
+    return this._instances.planner;
+  }
+};
+
+/**
+ * InputValidator: Centralized validation logic for RPC parameters.
+ */
+const InputValidator = {
+  validateMissionParams(params) {
+    const { cityInput, weatherMode, userWeight, dogWeight, dogComing } = params;
+    const trimmedLoc = (cityInput || "").trim();
+
+    // Location Validation
+    if (weatherMode !== 'manual') {
+      if (!trimmedLoc) throw new Error("Please enter a destination to fetch the forecast.");
+      if (trimmedLoc.length < 2) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
+    }
+
+    // Weight Validation
+    const parsedUserWeight = parseFloat(userWeight);
+    if (isNaN(parsedUserWeight) || parsedUserWeight <= 0) {
+      throw new Error("Please enter a valid weight for the user.");
+    }
+    const parsedDogWeight = parseFloat(dogWeight);
+    if (dogComing && (isNaN(parsedDogWeight) || parsedDogWeight <= 0)) {
+      throw new Error("Please enter a valid weight for your dog.");
+    }
+    return { ...params, cityInput: trimmedLoc };
+  }
+};
+
+/**
  * Includes a file's content into the template.
  * Using createTemplateFromFile ensures nested includes are also evaluated.
  */
@@ -145,30 +193,15 @@ function showSyncDialog() {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
   try {
-    const trimmedLoc = (cityInput || "").trim();
-
-    // Validation: Ensure location is provided for Live/Mock modes
-    if (weatherMode !== 'manual') {
-      if (!trimmedLoc) throw new Error("Please enter a destination to fetch the forecast.");
-      if (trimmedLoc.length < 2) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
-    }
-
-    // Validation: Ensure weights are present and valid positive numbers
-    const parsedUserWeight = parseFloat(userWeight);
-    if (isNaN(parsedUserWeight) || parsedUserWeight <= 0) {
-      throw new Error("Please enter a valid weight for the user.");
-    }
-    const parsedDogWeight = parseFloat(dogWeight);
-    if (dogComing && (isNaN(parsedDogWeight) || parsedDogWeight <= 0)) {
-      throw new Error("Please enter a valid weight for your dog.");
-    }
-
-    const params = { activity, manualTemp, cityInput: trimmedLoc, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
+    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
+    
+    // Perform validation and normalization
+    params = InputValidator.validateMissionParams(params);
+    
     SessionService.saveParams(params);
 
     const settings = getUserSettings();
-    const repo = new GearRepository();
-    const planner = new MissionPlanner(repo, settings);
+    const planner = ServiceRegistry.getMissionPlanner(settings);
     const result = planner.plan(params, forceRefresh);
 
     SessionService.saveResult(result);

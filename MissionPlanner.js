@@ -7,86 +7,6 @@ class MissionPlanner {
     this.userSettings = userSettings;
   }
 
-  // Categorized gear weight estimates for better organization in settings
-  static get GEAR_WEIGHT_ESTIMATES() {
-    return {
-      "01. Clothing - Layer 1 (Thermal)": {
-        "merino": { weight: 0.18, icon: "🐑" },
-        "baselayer": { weight: 0.16, icon: "👕" },
-        "sun hoodie": { weight: 0.15, icon: "☀️" },
-        "uv protection shirt": { weight: 0.15, icon: "☀️" },
-      },
-      "02. Clothing - Layer 2 (Insulation)": {
-        "thermal layer": { weight: 0.25, icon: "👔" },
-        "fleece": { weight: 0.3, icon: "🧥" },
-        "down jacket": { weight: 0.4, icon: "🧥" },
-        "puffy jacket": { weight: 0.4, icon: "🧥" },
-      },
-      "03. Clothing - Layer 3 (Outer)": {
-        "ul windbreaker": { weight: 0.09, icon: "🌬️" },
-        "windbreaker": { weight: 0.18, icon: "🌬️" },
-        "hardshell jacket": { weight: 0.48, icon: "🛡️" },
-        "technical shell jacket": { weight: 0.48, icon: "🛡️" },
-        "rain shell": { weight: 0.25, icon: "🧥" },
-      },
-      "04. Clothing - Bottoms": {
-        "shorts": { weight: 0.15, icon: "🩳" },
-        "hiking pants": { weight: 0.35, icon: "👖" },
-        "leggings": { weight: 0.18, icon: "👖" },
-        "rain pants": { weight: 0.2, icon: "☔" },
-      },
-      "05. Clothing - Extremities": {
-        "thick gloves": { weight: 0.12, icon: "🧤" },
-        "thin gloves": { weight: 0.03, icon: "🧤" },
-        "insulated gloves": { weight: 0.1, icon: "🧤" },
-        "gloves": { weight: 0.05, icon: "🧤" },
-        "socks": { weight: 0.03, icon: "🧦" },
-        "liners (gloves/socks)": { weight: 0.05, icon: "🧤" },
-        "insulated socks": { weight: 0.08, icon: "🧦" },
-        "beanie": { weight: 0.06, icon: "🧶" },
-        "cap": { weight: 0.05, icon: "🧢" },
-      },
-      "06. Footwear": {
-        "hiking shoes": { weight: 0.75, icon: "👟" },
-        "trail runners": { weight: 0.6, icon: "👟" },
-        "boots": { weight: 1.2, icon: "🥾" },
-        "camp shoes": { weight: 0.2, icon: "👡" },
-      },
-      "07. Essentials - Safety": {
-        "repellent": { weight: 0.05, icon: "🦟" },
-        "tick tweezers": { weight: 0.01, icon: "🕷️" },
-        "sunscreen": { weight: 0.05, icon: "🧴" },
-        "first aid kit": { weight: 0.12, icon: "🩹" },
-        "emergency bivy": { weight: 0.1, icon: "🆘" },
-      },
-      "08. Essentials - Electronics": {
-        "headlamp": { weight: 0.06, icon: "🔦" },
-        "powerbank": { weight: 0.22, icon: "🔋" },
-        "charging cables": { weight: 0.04, icon: "🔌" },
-        "satellite messenger": { weight: 0.1, icon: "🛰️" },
-      },
-      "09. Shelter & Sleep": {
-        "tent": { weight: 1.5, icon: "⛺" },
-        "tarp": { weight: 0.3, icon: "🏕️" },
-        "sleeping bag": { weight: 0.8, icon: "🛌" },
-        "sleeping pad": { weight: 0.5, icon: "📏" },
-        "pillow": { weight: 0.06, icon: "☁️" },
-      },
-      "10. Packs": {
-        "daypack": { weight: 0.35, icon: "🎒" },
-        "backpack": { weight: 1.2, icon: "🎒" },
-        "pack cover": { weight: 0.08, icon: "☔" },
-      },
-      "11. Hydration & Cooking": {
-        "water filter": { weight: 0.09, icon: "💧" },
-        "stove": { weight: 0.2, icon: "🔥" },
-        "cook pot": { weight: 0.15, icon: "🍳" },
-        "spork": { weight: 0.01, icon: "🥄" },
-        "water bottle": { weight: 0.04, icon: "🍼" },
-      }
-    };
-  }
-
   plan(params, forceRefresh) {
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario } = params;
     const startIdx = parseInt(startDate) || 0;
@@ -141,7 +61,7 @@ class MissionPlanner {
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
     const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, CONFIG.GEAR_WEIGHT_ESTIMATES, userOverrides);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
@@ -176,7 +96,7 @@ class MissionPlanner {
             // Resolve official name from totalList for accurate packed status check
             const itemInTotalList = uniqueList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(rawName));
             const officialName = itemInTotalList ? itemInTotalList.name : rawName; // Use official name for packing status
-            const est = this._getEstimatedWeight(rawName, MissionPlanner.GEAR_WEIGHT_ESTIMATES, userOverrides);
+            const est = this._getEstimatedWeight(rawName, CONFIG.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);
             return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended);
@@ -208,6 +128,84 @@ class MissionPlanner {
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
     return result;
+  }
+
+  static calculateScore(params) {
+    let score = 100;
+    let explanation = "Base: 100\n";
+    const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
+
+    if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
+
+    let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
+    let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
+
+    filteredSlots.forEach(slot => {
+      if (!slot) return;
+      maxRain = Math.max(maxRain, parseInt(slot.rain ?? 0));
+      maxWind = Math.max(maxWind, parseInt(slot.wind ?? 0));
+      minTemp = Math.min(minTemp, parseInt(slot.temp ?? 0));
+      maxTemp = Math.max(maxTemp, parseInt(slot.temp ?? 0));
+      minFeel = Math.min(minFeel, parseInt(slot.feel ?? 0));
+      maxFeel = Math.max(maxFeel, parseInt(slot.feel ?? 0));
+      maxUvi = Math.max(maxUvi, parseInt(slot.uvi ?? 0));
+
+      const slotSev = SituationReportView.getWeatherSeverity(slot, isHighIntensity).severity;
+      if (slotSev > maxSeverity) maxSeverity = slotSev;
+    });
+
+    if (maxWind >= CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY) {
+      const p = Math.round((maxWind - (CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
+      score -= p; explanation += `• -${p}: Wind impact (${maxWind} km/h)\n`;
+    }
+
+    if (maxRain >= CONFIG.SCORE_THRESHOLDS.RAIN_ADVISORY) {
+      const p = Math.round(maxRain / 5);
+      score -= p; explanation += `• -${p}: Rain hazard (${maxRain}%)\n`;
+    }
+
+    const T = CONFIG.SCORE_THRESHOLDS;
+    if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
+      const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
+      score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
+    } else {
+      const isWarm = isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL;
+      const isChilly = minFeel < T.THERMAL_ADVISORY_LOW || minTemp < T.THERMAL_ADVISORY_LOW;
+      if (isWarm) { score -= 15; explanation += "• -15: Heat Caution\n"; }
+      else if (isChilly) { score -= 8; explanation += "• -8: Thermal Caution (Chill)\n"; }
+    }
+
+    if (maxTemp >= T.RADIANT_HEAT_TEMP) {
+      score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`;
+    }
+
+    if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; }
+    
+    if (isNight) {
+      const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
+      if (penalty > 0) {
+        score -= penalty;
+        explanation += `• -${penalty}: Night Ops${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
+      } else {
+        explanation += `• 💡 Night Ops negligible (${Math.round(nightMinutes)}m)\n`;
+      }
+    }
+    
+    if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
+    if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
+    if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; }
+
+    score = Math.max(0, Math.min(100, score));
+    let color = "#2ecc71";
+    if (maxSeverity === 2 || score <= 50) color = "#e74c3c";
+    else if (maxSeverity === 1 || score <= 80) color = "#f1c40f";
+
+    return { 
+      missionScore: score, scoreExplanation: explanation, scoreColor: color,
+      value: score, explanation: explanation, color: color,
+      pulseClass: (maxSeverity === 2 || score < 40) ? "vis-alert-pulse" : "",
+      alertIcon: (maxSeverity === 2 || score < 40) ? "⚠️ " : ""
+    };
   }
 
   _getEstimatedWeight(itemName, estimates, overrides = {}) {
