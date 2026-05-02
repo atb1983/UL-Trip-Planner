@@ -2176,4 +2176,39 @@ function toggleDashboardSticky(event, forceLoad = false) {
   // Adjust page padding: sticky needs a lot of room, non-sticky needs very little
   spacer.style.paddingBottom = isSticky ? '160px' : '20px';
 }
+
+/**
+ * Corrects the 'packed' state of all UI icons based on localStorage.
+ * Prevents 'sometimes doesn't strike out' issues caused by stale server data 
+ * or race conditions during redraws.
+ */
+function _syncUIPackedState() {
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  document.querySelectorAll('span.pack-icon').forEach(icon => {
+    const rawName = icon.getAttribute('data-name');
+    if (!rawName) return;
+
+    // Resolve official name from totalList if available
+    let officialName = rawName;
+    if (lastApiResult && lastApiResult.totalList) {
+      const norm = GearUtils.normalize(rawName);
+      const match = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === norm);
+      if (match) officialName = match.name;
+    }
+
+    const isWorn = icon.getAttribute('data-worn') === 'true';
+    const shouldBePacked = isWorn || saved[officialName] === true;
+
+    // Apply state to icon
+    icon.classList.toggle('active', shouldBePacked);
+    
+    // Apply state to parent containers for strike-through
+    const row = icon.closest('.gear-item-packable');
+    if (row) row.classList.toggle('packed', shouldBePacked);
+    
+    const todo = icon.closest('.todo-item');
+    if (todo) todo.classList.toggle('checked', shouldBePacked);
+  });
+}
 </script>
