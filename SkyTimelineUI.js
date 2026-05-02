@@ -177,6 +177,7 @@ const SkyTimelineUI = {
           ${isNow ? '<div class="current-marker">NOW</div>' : ''}
           ${isHumid ? '<div class="humidity-drop">💧</div>' : ''}
           <div class="time">${h.time}</div>
+          <div style="font-size: 8px; font-weight: 900; color: rgba(255,255,255,0.7); z-index: 5; text-transform: uppercase; margin-top: 2px;">${slot.condition}</div>
         </div>`;
     });
 
@@ -220,6 +221,7 @@ const SkyTimelineUI = {
         .sky-timeline-card { background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-bottom: 15px; overflow: visible; }
         .sky-track { 
           display: flex; overflow-x: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);
+          padding: 10px 0;
           scroll-snap-type: x mandatory; scroll-behavior: smooth;
           scroll-padding: 0 20px;
           scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; padding-bottom: 4px; cursor: grab; user-select: none;

@@ -125,6 +125,15 @@ class MockWeatherProvider extends BaseWeatherProvider {
       let windSpeed = 5 + (i % 5);
       let humidity = Math.round(60 + 10 * Math.sin(hour * Math.PI / 12));
 
+      // "CLEAR" scenario: Baseline is clear, but let's add some passing clouds for variety
+      if (scenario === 'clear') {
+        const cyclePos = i % 12;
+        if (cyclePos >= 4 && cyclePos <= 6) {
+          cond = "Clouds";
+          pop = 0.05;
+        }
+      }
+
       // "BAD" scenario: Intermittent "Yellow" warnings (Mix of rain cells and clearer windows)
       if (scenario === 'bad') {
         // Alternate between 4-hour blocks of bad weather and 4-hour blocks of clearing
@@ -209,7 +218,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
         name: "Mock City", 
         sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
         moonrise: mockMoonrise, moonset: mockMoonset,
-        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clouds")) }], 
+        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clear")) }], 
         dt: mockNow, 
         uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2), 
         wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 
@@ -503,7 +512,7 @@ const WeatherInteractor = {
         coldTime: coldBlock ? getTime(coldBlock.dt) : "Now",
         start: provider.formatSlot(startSlot || current),
         startTime: startSlot ? getTime(startSlot.dt) : "Now",
-        hourly: hourlySource.slice(0, 4).map(b => ({
+        hourly: hourlySource.slice(0, 24).map(b => ({
           slot: provider.formatSlot(b), time: getTime(b.dt), dt: b.dt,
           delta: Math.max(1, Math.round((b.dt - baseDt) / 3600))
         })),
