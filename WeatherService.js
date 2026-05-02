@@ -125,21 +125,41 @@ class MockWeatherProvider extends BaseWeatherProvider {
       let windSpeed = 5 + (i % 5);
       let humidity = Math.round(60 + 10 * Math.sin(hour * Math.PI / 12));
 
-      // "BAD" scenario: Consistent "Yellow" warnings (Advisory thresholds for Chill, Breezy, and Rain)
+      // "BAD" scenario: Intermittent "Yellow" warnings (Mix of rain cells and clearer windows)
       if (scenario === 'bad') {
-        temp = 8 + 3 * Math.sin((hour - 6) * Math.PI / 12); // Fluctuates between 5°C and 11°C
-        pop = 0.35;
-        cond = "Rain";
-        windSpeed = 20 + (i % 8); // Breezy: 20-28 km/h
-        humidity = 90; // Force high humidity for condensation test
+        // Alternate between 4-hour blocks of bad weather and 4-hour blocks of clearing
+        const isBadCell = (Math.floor(i / 4) % 2 === 0);
+        if (isBadCell) {
+          temp = 7 + 2 * Math.sin((hour - 6) * Math.PI / 12); 
+          pop = 0.6;
+          cond = "Rain";
+          windSpeed = 24 + (i % 5); 
+          humidity = 95;
+        } else {
+          temp = 13 + 3 * Math.sin((hour - 6) * Math.PI / 12);
+          pop = 0.15;
+          cond = "Clouds";
+          windSpeed = 12;
+          humidity = 75;
+        }
       }
 
-      // "EXTREME" scenario: survival conditions (Red warnings: Freezing, Gale, Heavy Rain)
+      // "EXTREME" scenario: Intermittent survival conditions (Storm cells + brief windows)
       if (scenario === 'extreme') {
-        temp = -4 + 2 * Math.sin((hour - 6) * Math.PI / 12); // Sub-zero: -6°C to -2°C
-        pop = 1.0;
-        cond = "Thunderstorm";
-        windSpeed = 45 + (i % 15); // Gale Force: 45-60 km/h
+        const isExtremeCell = (Math.floor(i / 3) % 2 === 0);
+        if (isExtremeCell) {
+          temp = -8 + 3 * Math.sin((hour - 6) * Math.PI / 12); // -11°C to -5°C
+          pop = 1.0;
+          cond = "Thunderstorm";
+          windSpeed = 65 + (i % 20); // Storm force: 65-85 km/h
+          humidity = 100;
+        } else {
+          temp = 2 + 2 * Math.sin((hour - 6) * Math.PI / 12); // 0°C to 4°C
+          pop = 0.4;
+          cond = "Snow";
+          windSpeed = 25;
+          humidity = 85;
+        }
       }
 
       // "NIGHT" scenario: Cold and clear, starts at night
@@ -180,16 +200,16 @@ class MockWeatherProvider extends BaseWeatherProvider {
     return { 
       current: { 
         main: { 
-          temp: isHeat ? 36 : (isExtreme ? -2 : (isBad ? 9 : (isNight ? 5 : 20))), 
-          feels_like: isHeat ? 35 : (isExtreme ? -12 : (isBad ? 6 : (isNight ? 3 : 19))), 
-          humidity: isHeat ? 75 : (isBad ? 90 : 60) // Set humidity to 90 for 'bad' scenario
+          temp: isHeat ? 36 : (isExtreme ? -8 : (isBad ? 9 : (isNight ? 5 : 20))), 
+          feels_like: isHeat ? 35 : (isExtreme ? -23 : (isBad ? 6 : (isNight ? 3 : 19))), 
+          humidity: isHeat ? 75 : (isBad ? 90 : (isExtreme ? 100 : 60)) 
         }, 
         coord: { lat: 40.41, lon: -3.70 }, 
         id: 9999,
         name: "Mock City", 
         sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
         moonrise: mockMoonrise, moonset: mockMoonset,
-        weather: [{ main: isNight ? "Clear" : "Clouds" }], 
+        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clouds")) }], 
         dt: mockNow, 
         uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2), 
         wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 
