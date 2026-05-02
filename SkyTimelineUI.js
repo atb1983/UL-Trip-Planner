@@ -204,9 +204,10 @@ const SkyTimelineUI = {
 
     const combinedInsight = insights.length > 0 ? formattedInsights : `<div style="opacity: 0.6; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px;">Atmospheric conditions are stable for this window.</div>`;
 
+    const moonIcon = this._getMoonEmoji(moonPhase);
     // 6. Generate Short Header Summary (Visible when minimized)
     const shortSummary = `<span class="sky-header-summary" style="margin-left: 12px; opacity: 0.6; font-weight: normal; font-size: 11px; text-transform: none; color: #fff;">` +
-                         `👁️ Visibility: ${avgWindowVis}/100</span>`;
+                         `${moonIcon} &bull; 👁️ Visibility: ${avgWindowVis}/100</span>`;
 
     const skyStyles = this._getStyles(trackGradient);
 
