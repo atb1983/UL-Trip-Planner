@@ -21,7 +21,8 @@ const SituationReportPresenter = {
             d1.sunriseRaw, 
             weatherObj.moonPhase, 
             lat, 
-            SituationReportView.getWeatherEmoji.bind(SituationReportView)
+            SituationReportView.getWeatherEmoji.bind(SituationReportView),
+            duration
           );
         } else {
           skyTimelineHtml = `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">Sky Timeline unavailable: No hourly data for this window.</div>`;
