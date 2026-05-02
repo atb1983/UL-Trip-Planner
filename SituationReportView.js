@@ -490,7 +490,7 @@ const SituationReportView = {
       let content = "", tooltip = "", style = "", interactive = false;
 
       if (val === -1) {
-        content = "⛺";
+        content = "⛺"; // Center: Shelter Site
         style = `transform: rotate(${windDeg}deg); font-size: 32px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));`;
         tooltip = `<b>Shelter Site</b><br>Oriented rear-towards-${compass} for stability.`;
         interactive = true;
@@ -533,14 +533,19 @@ const SituationReportView = {
           interactive = true;
         }
       } else {
-        const isWind = val === idx;
-        const arrows = ['🚩⬇️', '🚩↙️', '🚩⬅️', '🚩↖️', '🚩⬆️', '🚩↗️', '🚩➡️', '🚩↘️'];
+        const isWindOrigin = val === idx; // Corrected variable reference to resolve ReferenceError
         const isCardinal = [0, 2, 4, 6].includes(val);
-        content = isWind ? `<span style="display:inline-block; transform: scale(1.2) rotate(${windDeg}deg)">🚩</span>` : directions[val];
-        style = isWind ? "color: #ff7675; font-size: 32px; z-index: 5; animation: info-pulse 2s infinite;" : 
-                (isCardinal ? "color: rgba(255,255,255,0.8); font-weight: 900; font-size: 20px;" : "color: rgba(255,255,255,0.3); font-size: 14px;");
         
-        tooltip = isWind ? `<b>Wind Inflow</b><br>${windSpeed}km/h from ${compass}` : `<b>${directions[val]}</b>`;
+        content = directions[val]; // Default content is the cardinal direction
+        tooltip = `<b>${directions[val]}</b>`; // Default tooltip
+
+        if (isWindOrigin) {
+          content = `🚩 ${directions[val]}`; // Flag + Direction
+          style = "color: #ff7675; font-size: 20px; font-weight: 900; z-index: 5; animation: info-pulse 2s infinite;";
+          tooltip = `<b>Wind Inflow</b><br>${windSpeed}km/h from ${compass}`;
+        } else {
+          style = isCardinal ? "color: rgba(255,255,255,0.8); font-weight: 900; font-size: 18px;" : "color: rgba(255,255,255,0.3); font-size: 14px;";
+        }
         interactive = true;
       }
 

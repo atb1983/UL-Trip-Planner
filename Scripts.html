@@ -851,7 +851,22 @@ function _updateBasicUI(r) { // Global function
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
+
+  // Inject Environmental Tactics (Windrose/Pitch Assistant)
+  const envTacticsEl = document.getElementById('out-env-tactics');
+  if (envTacticsEl) {
+    envTacticsEl.innerHTML = r.envTacticsHtml || "";
+    envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
+  }
+
   document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+
+  // Update clothing weather context indicator
+  const clothIcon = document.getElementById('clothing-weather-icon');
+  if (clothIcon && r.gearLogistics) {
+    clothIcon.innerText = r.gearLogistics.weatherIcon || "";
+    clothIcon.title = r.gearLogistics.weatherTooltip || "";
+  }
 
   const gearSummaryEl = document.getElementById('out-gear-summary');
   if (gearSummaryEl) {
