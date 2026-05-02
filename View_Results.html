@@ -111,7 +111,6 @@
 
     <div id="out-briefing"></div>
     <div class="card" id="out-env-tactics" style="background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.9)); border-left: 4px solid #3498db;"></div>
-    <div class="card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid #3498db;"><h3>💧 Nutrition & Hydration</h3><div id="out-nutrition"></div></div>
     <div id="out-advice"></div>
     <button class="btn-primary next-step-btn" onclick="switchMainTab('gear')">🛡️ PROCEED TO GEAR CHECKLIST →</button>
   </div>
@@ -162,6 +161,16 @@
       <div id="out-dog"></div>
     </div>
     
+    <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>💧 Nutrition & Hydration</span>
+        <span style="display: flex; align-items: center; gap: 8px;">
+          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+        </span>
+      </h3>
+      <div id="out-nutrition"></div>
+    </div>
+
     <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>📦 ESSENTIALS & EXTRAS</span>
