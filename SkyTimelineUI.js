@@ -143,9 +143,11 @@ const SkyTimelineUI = {
       if (isSunset) stateClass += ' sunset';
       if (isStormy) stateClass += ' stormy';
       if (isNow) stateClass += ' is-now';
-      else if (isRainy || isStormy) stateClass += ' rainy';
+      
+      if (isRainy || isStormy) stateClass += ' rainy';
       else if (isFoggy) stateClass += ' foggy';
-      else if (isCloudy) stateClass += ' cloudy';
+      
+      if (isCloudy) stateClass += ' cloudy';
       if (isHumid) stateClass += ' humid';
       if (isHot) stateClass += ' hot';
       if (isCold) stateClass += ' cold';
@@ -252,8 +254,8 @@ const SkyTimelineUI = {
         .sky-node .time { font-size: 10px; font-weight: 900; color: #fff; z-index: 5; text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-top: 5px; }
         .sky-node .icon { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(calc(var(--y-offset, 0px) + 20px)); font-size: 20px; z-index: 4; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6)); transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
         .sky-node.humid { filter: saturate(2) contrast(1.1); }
-        .sky-node.cloudy::before { content: ''; position: absolute; inset: 0; background: rgba(100, 100, 100, 0.2); pointer-events: none; z-index: 1; }
-        .sky-node.rainy::before { content: ''; position: absolute; inset: 0; background: rgba(60, 60, 60, 0.4); pointer-events: none; z-index: 1; }
+        .sky-node.cloudy { background: rgba(100, 100, 100, 0.35) !important; }
+        .sky-node.rainy::before { content: ''; position: absolute; inset: 0; background: rgba(45, 65, 100, 0.45); pointer-events: none; z-index: 1; }
         .sky-node.foggy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); mix-blend-mode: overlay; pointer-events: none; z-index: 1; }
         .sky-node.night.foggy::before { background: rgba(100, 149, 237, 0.1); }
         .sky-node .stars-layer { 
