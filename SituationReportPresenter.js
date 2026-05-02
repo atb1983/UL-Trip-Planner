@@ -143,9 +143,10 @@ const SituationReportPresenter = {
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
 
-      const isNut = ["water", "food", "electrolytes"].some(k => n.includes(k));
+      const isConsumable = !!(item.isConsumable || item.consumable);
+      const isNut = isConsumable && ["water", "food", "electrolytes"].some(k => n.includes(k));
 
-      item.categoryType = isNut ? 'nutrition' : (isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other'));
+      item.categoryType = isBaseGear ? 'base' : (isSafetyExtra ? 'safety' : (isNut ? 'nutrition' : 'other'));
       return isBaseGear || isSafetyExtra || isNut;
     });
 
