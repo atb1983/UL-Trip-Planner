@@ -103,7 +103,7 @@ const SkyTimelineUI = {
       `<div class="sky-timeline-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
-          <small style="opacity:0.4; font-size: 10px;">DRAG OR SCROLL HORIZONTALLY →</small>
+          <small style="opacity:0.4; font-size: 10px;">SCROLL HORIZONTALLY →</small>
         </div>
         <div class="sky-track">
           ${nodesHtml}
@@ -123,6 +123,7 @@ const SkyTimelineUI = {
     const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
     const isPartlyCloudy = (slot.clouds || 0) > 15 && (slot.clouds || 0) <= 50;
     const isCloudy = (slot.clouds || 0) > 50;
+    const isCloudyOrPartly = isCloudy || isPartlyCloudy;
     const isHumid = (slot.humidity || 0) >= 85;
     const isHot = (slot.temp || 0) >= 30;
     const isCold = (slot.temp || 0) <= 5;
@@ -197,6 +198,7 @@ const SkyTimelineUI = {
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}
+          ${isCloudyOrPartly ? '<div class="clouds-layer"></div>' : ''}
           ${isStormy ? '<div class="lightning-layer"></div>' : ''}
           <div class="icon" style="--y-offset: -${yOffset.toFixed(1)}px;">${icon}</div>
         </div>
@@ -273,6 +275,15 @@ const SkyTimelineUI = {
         .sky-node.rainy::before { content: ''; position: absolute; inset: 0; background: rgba(45, 65, 100, 0.45); pointer-events: none; z-index: 1; }
         .sky-node.foggy::before { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; z-index: 1; }
         .sky-node.night.foggy::before { background: rgba(255, 255, 255, 0.12); }
+        .sky-node .clouds-layer {
+          position: absolute; inset: 0;
+          background: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.06) 0%, transparent 60%),
+                      radial-gradient(circle at 80% 70%, rgba(255,255,255,0.06) 0%, transparent 60%);
+          background-size: 250% 250%;
+          z-index: 2; pointer-events: none;
+          animation: cloud-drift 60s linear infinite;
+        }
+        @keyframes cloud-drift { from { background-position: 0 0; } to { background-position: 100% 50%; } }
         .sky-node .stars-layer { 
           position: absolute; top: 0; left: 0; width: 200%; height: 100%; 
           background-image: 
