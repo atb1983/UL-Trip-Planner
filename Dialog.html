@@ -32,7 +32,7 @@
      */
     function togglePackItem(el, itemName, skipSync = false) {
       const isPacked = !el.classList.contains('active');
-      const normalizedName = GearUtils.normalize(itemName);
+      const normalizedName = GearUtils.normalize(itemName); // Still needed for server logic
 
       // Ensure other tooltips are closed
       document.querySelectorAll('.has-tooltip.active').forEach(item => item.classList.remove('active'));
@@ -46,8 +46,8 @@
 
       // 2. Local-First UI Update: Find every visual instance of this item
       document.querySelectorAll('span.pack-icon').forEach(icon => {
-        const iconNorm = icon.getAttribute('data-norm-name');
-        if (iconNorm === normalizedName) {
+        const iconName = icon.getAttribute('data-name');
+        if (iconName === itemName) {
           icon.classList.toggle('active', isPacked);
           const packableRow = icon.closest('.gear-item-packable');
           if (packableRow) packableRow.classList.toggle('packed', isPacked);
@@ -78,14 +78,14 @@
 
     /**
      * High-performance batch packing/unpacking.
-     * Updates all UI instances and state in a single pass to avoid layout thrashing.
+     * Updates all UI instances for the specific batch in a single pass.
      */
     function _batchTogglePackItems(toProcess, targetState, callback = null) {
       if (!toProcess || toProcess.length === 0) return;
       
       const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
       const namesToSync = [];
-      const normalizedNamesSet = new Set();
+      const namesSet = new Set(); // To track unique official names for server sync
 
       // 1. Prepare State and Mapping
       toProcess.forEach(icon => {
@@ -93,29 +93,30 @@
         if (!rawName) return;
         
         const norm = GearUtils.normalize(rawName);
-        normalizedNamesSet.add(norm);
         
-        // Resolve Official Name for localStorage and Server persistence
+        // Resolve Official Name (Source of Truth)
         let officialName = rawName;
         if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
           const match = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === norm);
           if (match) officialName = match.name;
         }
+        namesSet.add(officialName); // Add official name to set for server sync
         
-        saved[officialName] = targetState;
+        if (targetState) {
+          saved[officialName] = true;
+        } else {
+          delete saved[officialName];
+        }
         namesToSync.push(officialName);
       });
 
-      // 2. Optimized Single-Pass UI Update
-      document.querySelectorAll('span.pack-icon').forEach(icon => {
-        const iconNorm = icon.getAttribute('data-norm-name');
-        if (normalizedNamesSet.has(iconNorm)) {
-          icon.classList.toggle('active', targetState);
-          const packableRow = icon.closest('.gear-item-packable');
-          if (packableRow) packableRow.classList.toggle('packed', targetState);
-          const todoItem = icon.closest('.todo-item');
-          if (todoItem) todoItem.classList.toggle('checked', targetState);
-        }
+      // 2. Immediate UI Update for ONLY the icons in the current batch
+      toProcess.forEach(icon => {
+        icon.classList.toggle('active', targetState);
+        const packableRow = icon.closest('.gear-item-packable');
+        if (packableRow) packableRow.classList.toggle('packed', targetState);
+        const todoItem = icon.closest('.todo-item'); // For essentials checklist
+        if (todoItem) todoItem.classList.toggle('checked', targetState);
       });
 
       // 3. Commit States
@@ -126,7 +127,7 @@
           .withSuccessHandler(() => { if (callback) callback(); })
           .withFailureHandler((err) => { handleGlobalError(err); if (callback) callback(); })
           .toggleMultipleItemsPacked(namesToSync, targetState);
-      } else if (callback) { callback(); }
+      } else if (callback) { callback(); } // Call callback even if no items to sync
 
       // 4. Final Dashboard Refresh
       if (typeof updateProgressBar === 'function') updateProgressBar();
@@ -212,17 +213,24 @@
     }
 
     function packAllCategoryItems(categoryKey, btnEl) {
-      const cardId = categoryKey === 'clothing' ? 'clothing-card' :
-                     categoryKey === 'dog' ? 'dog-card-section' : 
-                     categoryKey === 'essentials' ? 'essentials-card' : 
-                     categoryKey === 'nutrition' ? 'nutrition-card' : 'out-sleep-card';
-      const container = document.getElementById(cardId);
-      if (!container) return;
+      // Map category keys to their specific DOM containers
+      const containerMap = {
+        'clothing': 'clothing-card',
+        'dog': 'dog-card-section',
+        'essentials': 'essentials-card',
+        'nutrition': 'nutrition-card',
+        'sleep': 'out-sleep-card'
+      };
 
-      const icons = container.querySelectorAll('.pack-icon:not(.pack-all)');
-      const anyUnpacked = Array.from(icons).some(i => !i.classList.contains('active'));
-      const target = anyUnpacked;
-      const toProcess = Array.from(icons).filter(icon => icon.classList.contains('active') !== target);
+      const container = document.getElementById(containerMap[categoryKey]);
+      if (!container || !lastApiResult) return;
+
+      // Target ONLY individual items inside this specific table
+      const icons = Array.from(container.querySelectorAll('.pack-icon:not(.pack-all)'));
+      const anyUnpacked = icons.some(i => !i.classList.contains('active'));
+      const target = anyUnpacked; // If any are unpacked, pack them; otherwise unpack all.
+      
+      const toProcess = icons.filter(icon => icon.classList.contains('active') !== target);
       if (toProcess.length === 0) return;
 
       _batchTogglePackItems(toProcess, target);
