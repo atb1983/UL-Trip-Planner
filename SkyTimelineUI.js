@@ -102,11 +102,26 @@ const SkyTimelineUI = {
 
     // Map mission duration to window hours for targeted insights
     const windowHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 16);
+    let hourlyVisibility = [];
 
     hours24.forEach((h, i) => {
       const s = h.slot;
       const cond = (h.slot.condition || "").toLowerCase();
       const isFog = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
+
+      // Visibility score calculation (0-100)
+      let vScore = 100;
+      if (isFog) vScore -= 70;
+      else if (cond.includes("thunderstorm") || cond.includes("storm")) vScore -= 50;
+      else if (cond.includes("rain") || cond.includes("drizzle")) vScore -= 30;
+
+      if (h.isNight) {
+        vScore -= 40; // Base darkness penalty
+        const moonBrightness = 1 - (2 * Math.abs(0.5 - moonPhase));
+        const cloudFactor = 1 - ((s.clouds || 0) / 100);
+        vScore += Math.round(15 * moonBrightness * cloudFactor); // Moonlight mitigates darkness
+      }
+      hourlyVisibility.push(Math.max(0, vScore));
 
       if (h.isNight && (s.clouds || 0) < 25 && !isFog) clearNightHours++;
       if ((s.uvi || 0) > maxUvi) maxUvi = s.uvi;
@@ -121,17 +136,28 @@ const SkyTimelineUI = {
       if (s.rain > maxPop) maxPop = s.rain;
     });
 
+    // Visibility Score Insights (Averaged for the specific mission window)
+    const windowVisScores = hourlyVisibility.slice(0, windowHrs);
+    const avgWindowVis = Math.round(windowVisScores.reduce((a, b) => a + b, 0) / windowVisScores.length);
+    let visLabel = "Poor";
+    if (avgWindowVis >= 85) visLabel = "Excellent";
+    else if (avgWindowVis >= 65) visLabel = "Good";
+    else if (avgWindowVis >= 40) visLabel = "Moderate";
+
     let insights = [];
-    insights.push(`🌡️ <b>Thermal Range:</b> Expected high of ${maxTemp}°C and low of ${minTemp}°C.`);
+    insights.push(`👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions during mission).`);
     
     if (hasNight) {
       const nightSlots = hours24.filter(h => h.isNight);
       const avgNightClouds = nightSlots.reduce((sum, h) => sum + (h.slot.clouds || 0), 0) / nightSlots.length;
+      const maxNightClouds = nightSlots.length > 0 ? Math.max(...nightSlots.map(h => h.slot.clouds || 0)) : 0;
+
       let skySummary = "Overcast";
       if (avgNightClouds <= 15) skySummary = "Clear sky";
       else if (avgNightClouds <= 50) skySummary = "Partially clouded";
       
       insights.push(`🌌 <b>Night Sky:</b> ${skySummary} predicted for the dark hours.`);
+      if (maxNightClouds >= 100) insights.push(`☁️ <b>Total Obscuration:</b> 100% cloud cover forecast during night hours.`);
 
       const moonName = this._getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
@@ -179,8 +205,8 @@ const SkyTimelineUI = {
     const combinedInsight = insights.length > 0 ? formattedInsights : `<div style="opacity: 0.6; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px;">Atmospheric conditions are stable for this window.</div>`;
 
     // 6. Generate Short Header Summary (Visible when minimized)
-    const shortSummary = `<span class="sky-header-summary" style="margin-left: 12px; opacity: 0.5; font-weight: normal; font-size: 11px; text-transform: none; color: #fff;">` +
-                         `${minTemp}°/${maxTemp}° &bull; 🌧️ ${maxPop}% &bull; 🚩 ${maxWind}km/h</span>`;
+    const shortSummary = `<span class="sky-header-summary" style="margin-left: 12px; opacity: 0.6; font-weight: normal; font-size: 11px; text-transform: none; color: #fff;">` +
+                         `👁️ Visibility: ${avgWindowVis}/100</span>`;
 
     const skyStyles = this._getStyles(trackGradient);
 
