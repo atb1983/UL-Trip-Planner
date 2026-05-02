@@ -1095,7 +1095,7 @@ function _getGearSectionsConfig(r) {
         { l: "🧣 Accessories", v: r.sleep?.acc }
       ],
       onRender: () => {
-        const modeLabel = (r.sleepMode === 'ultralight') ? 'Ultralight' : 'Comfort';
+        const modeLabel = (r.sleepMode === 'ultralight') ? 'ultralight' : 'comfort';
         const titleSpan = document.querySelector('#sleep-card-title span:first-child');
         if (titleSpan) titleSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
       }

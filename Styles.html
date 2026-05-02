@@ -875,20 +875,25 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
 
   /* Mission Control Dashboard */
   .packing-dashboard {
-    width: 100%; 
+    position: fixed;
+    bottom: 85px;
+    left: 15px;
+    right: 15px;
+    margin: 0 auto;
+    width: calc(100% - 30px);
     max-width: 660px;
     background: #111;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     border-top: 3px solid var(--accent);
     border-radius: 12px;
-    padding: 16px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    padding: 14px 16px;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.8);
     display: flex;
     flex-direction: column;
     gap: 12px;
-    margin: 30px auto 10px auto;
-    position: relative;
+    z-index: 2500;
     transition: border-color 0.4s ease;
+    pointer-events: auto;
   }
 
   .tracker-legend {

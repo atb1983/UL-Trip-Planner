@@ -178,49 +178,50 @@
       </div>
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
-      <div style="padding: 4px 0;"></div>
+    </div>
 
-      <!-- Mission Control Dashboard (Part of Gear Tab Flow) -->
-      <div id="gear-packing-dashboard" class="packing-dashboard">
-        <div id="ft-legend" class="tracker-legend">● MISSION STATUS: OPTIMAL</div>
+    <div style="padding-bottom: 160px;"></div> <!-- Spacer for sticky dashboard -->
+
+    <!-- Mission Control Dashboard (Sticky to Viewport) -->
+    <div id="gear-packing-dashboard" class="packing-dashboard">
+      <div id="ft-legend" class="tracker-legend">● MISSION STATUS: OPTIMAL</div>
+      
+      <div class="tracker-row">
+        <div class="tracker-btn-group">
+          <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)">
+            <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK ALL</span>
+          </button>
+          <div class="tracker-stat" style="color: #888; margin-left: 4px;"><span id="ft-pack-pct">0%</span></div>
+        </div>
         
-        <div class="tracker-row">
-          <div class="tracker-btn-group">
-            <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)">
-              <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK ALL</span>
-            </button>
-            <div class="tracker-stat" style="color: #888; margin-left: 4px;"><span id="ft-pack-pct">0%</span></div>
-          </div>
-          
-          <div class="tracker-weight-display">
-            <small>PACK WEIGHT</small>
-            <div class="weight-value"><span id="ft-current-weight">0.00</span><span class="unit">kg</span></div>
-          </div>
-
-          <div class="tracker-btn-group">
-            <button class="tracker-review-btn" onclick="openQuickReview()">🔍 REVIEW</button>
-          </div>
+        <div class="tracker-weight-display">
+          <small>PACK WEIGHT</small>
+          <div class="weight-value"><span id="ft-current-weight">0.00</span><span class="unit">kg</span></div>
         </div>
 
-        <!-- Worn Gear Line -->
-        <div class="worn-items-row">
-          <div class="worn-label">👕 WORN ON BODY: <span id="ft-worn-count">0</span> items</div>
-          <div class="worn-value"><span id="ft-worn-weight">0.00</span>kg</div>
+        <div class="tracker-btn-group">
+          <button class="tracker-review-btn" onclick="openQuickReview()">🔍 REVIEW</button>
         </div>
+      </div>
 
-        <!-- Consumables Row -->
-        <div class="worn-items-row" style="margin-top: 4px;">
-          <div class="worn-label">⚡ CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
-          <div class="worn-value"><span id="ft-cons-weight">0.00</span>kg</div>
-        </div>
+      <!-- Worn Gear Line -->
+      <div class="worn-items-row">
+        <div class="worn-label">👕 WORN ON BODY: <span id="ft-worn-count">0</span> items</div>
+        <div class="worn-value"><span id="ft-worn-weight">0.00</span>kg</div>
+      </div>
 
-        <div class="tracker-bars">
-          <div class="weight-bar-container">
-            <div id="ft-weight-bar" class="weight-fill-bar"></div>
-            <!-- Mission Limit Marker -->
-            <div id="ft-limit-marker" class="bar-marker marker-limit" title="Mission Limit">
-              <span class="marker-label">Limit</span>
-            </div>
+      <!-- Consumables Row -->
+      <div class="worn-items-row" style="margin-top: 4px;">
+        <div class="worn-label">⚡ CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
+        <div class="worn-value"><span id="ft-cons-weight">0.00</span>kg</div>
+      </div>
+
+      <div class="tracker-bars">
+        <div class="weight-bar-container">
+          <div id="ft-weight-bar" class="weight-fill-bar"></div>
+          <!-- Mission Limit Marker -->
+          <div id="ft-limit-marker" class="bar-marker marker-limit" title="Mission Limit">
+            <span class="marker-label">Limit</span>
           </div>
         </div>
       </div>
@@ -347,7 +348,7 @@ function switchMainTab(tabId) {
   });
 
   // 2.5 Show/Hide Floating Tracker (only on Gear Tab)
-  const tracker = document.getElementById('gear-floating-tracker');
+  const tracker = document.getElementById('gear-packing-dashboard');
   if (tracker) {
     tracker.classList.toggle('hidden', tabId !== 'gear');
   }
