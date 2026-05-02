@@ -1143,11 +1143,14 @@ function _getVisibleMissionItems(r) {
     });
   });
   
-  if (r.essentialsList) {
-    r.essentialsList.forEach(item => visibleNormNames.add(GearUtils.normalize(item.name)));
-  }
+  // Combine gear library items with dynamic essentials (like Nutrition Verification)
+  const libraryItems = r.totalList.filter(item => visibleNormNames.has(GearUtils.normalize(item.name)));
+  const dynamicItems = (r.essentialsList || []).filter(item => {
+    // Only include dynamic items that aren't already represented in the library
+    return !libraryItems.some(li => GearUtils.normalize(li.name) === GearUtils.normalize(item.name));
+  });
 
-  return r.totalList.filter(item => visibleNormNames.has(GearUtils.normalize(item.name)));
+  return [...libraryItems, ...dynamicItems];
 }
 
 function _updateGearSections(r) { // Global function
@@ -2109,5 +2112,35 @@ function applyWeatherStyles(id, type, value, icon) { // Global function
     const unit = (type === 'temp') ? "°C" : (type === 'wind' ? "km/h" : "%");
     el.innerText = iconPrefix + val + unit;
   }
+}
+
+/**
+ * Toggles the sticky state of the packing dashboard.
+ * Persistent across sessions via localStorage.
+ */
+function toggleDashboardSticky(event, forceLoad = false) {
+  if (event) event.stopPropagation();
+  const dashboard = document.getElementById('gear-packing-dashboard');
+  const toggleBtn = document.getElementById('ft-sticky-toggle');
+  const spacer = document.getElementById('gear-dashboard-spacer');
+
+  if (!dashboard || !toggleBtn || !spacer) return;
+
+  let isSticky;
+  if (forceLoad) {
+    const saved = localStorage.getItem('dashboard_sticky_state');
+    isSticky = (saved === null) ? true : (saved === 'true');
+  } else {
+    isSticky = dashboard.getAttribute('data-sticky-state') !== 'true';
+  }
+
+  dashboard.classList.toggle('packing-dashboard-relative', !isSticky);
+  toggleBtn.classList.toggle('active', isSticky);
+  toggleBtn.innerText = isSticky ? '✖️' : '📌';
+  dashboard.setAttribute('data-sticky-state', isSticky);
+  localStorage.setItem('dashboard_sticky_state', isSticky);
+  
+  // Adjust page padding: sticky needs a lot of room, non-sticky needs very little
+  spacer.style.paddingBottom = isSticky ? '160px' : '20px';
 }
 </script>
