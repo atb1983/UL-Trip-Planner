@@ -112,9 +112,9 @@ const SkyTimelineUI = {
       
       let starOpacity = 0;
       if (isNight) {
-        // Celestial visibility is zero if it's cloudy, rainy, stormy, or foggy
-        const visibilityObscured = isCloudy || isRainy || isStormy || isFoggy;
-        const cloudFactor = visibilityObscured ? 0 : (1 - (slot.clouds / 100));
+        // Celestial visibility is reduced by clouds, but zeroed by rain, storm or fog
+        const absoluteObscure = isRainy || isStormy || isFoggy;
+        const cloudFactor = absoluteObscure ? 0 : (1 - (slot.clouds / 100));
         const lunarBrightness = 1 - (2 * Math.abs(0.5 - moonPhase));
 
         let nightIntensityFactor = 0; // 0 = twilight, 1 = deep night
@@ -157,8 +157,21 @@ const SkyTimelineUI = {
       let icon = emojiProvider(slot.condition, isNight);
       if (isHot && !isNight) icon = "☀️"; // Force sun icon for hot daytime slots
       if (isCold) icon = "❄️"; // Force snowflake for cold slots
-      // Only show the moon on clear nights
-      if (isNight && !isCloudy && !isRainy && !isStormy && !isFoggy) icon = this._getMoonEmoji(moonPhase);
+      
+      // Night celestial logic: Show moon on clear nights, or behind clouds on just cloudy nights
+      if (isNight && !isRainy && !isStormy && !isFoggy) {
+        const moon = this._getMoonEmoji(moonPhase);
+        if (isCloudy) {
+          // Stack moon behind cloud for "partially obscured" look
+          icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
+                   `<span style="position:absolute; top:-3px; left:-3px; opacity:0.4; font-size:0.85em; z-index:0;">${moon}</span>` +
+                   `<span style="position:relative; z-index:1;">☁️</span>` +
+                 `</span>`;
+        } else if (icon === "🌙" || icon === "🌡️") {
+          // Clear night (and not forcing a hazard icon like a snowflake)
+          icon = moon;
+        }
+      }
       if (isStormy) icon = "⛈️"; // Add thunder icon if stormy
 
       let yOffset = 0;
