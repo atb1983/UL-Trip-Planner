@@ -137,27 +137,16 @@ const SituationReportPresenter = {
       const n = GearUtils.normalize(item.name);
       if (!n) return false;
 
-      // Remove specific hydration/food rows to rely on Briefing tab details
-      const isSpecificNutrition = ["water", "food", "electrolytes"].some(k => n.includes(k));
-      if (isSpecificNutrition) return false;
-
       const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
         const bn = GearUtils.normalize(bg.name);
         return n.includes(bn) || bn.includes(n);
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
 
-      item.categoryType = isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other');
-      return isBaseGear || isSafetyExtra;
-    });
+      const isNut = ["water", "food", "electrolytes"].some(k => n.includes(k));
 
-    // Add single consolidated Nutrition Verification row
-    essentials.unshift({
-      name: "Hydration & Nutrition Verified",
-      weight: 0,
-      icon: "💧",
-      categoryType: 'nutrition',
-      isConsumable: true
+      item.categoryType = isNut ? 'nutrition' : (isSafetyExtra ? 'safety' : (isBaseGear ? 'base' : 'other'));
+      return isBaseGear || isSafetyExtra || isNut;
     });
 
     const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";

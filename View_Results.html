@@ -181,7 +181,6 @@
       </h3>
       <div class="filter-bar">
         <button class="filter-btn active" data-filter="all" onclick="filterEssentials('all', this)"><span>📦</span> All</button>
-        <button class="filter-btn" data-filter="nutrition" onclick="filterEssentials('nutrition', this)"><span>💧</span> Nutrition</button>
         <button class="filter-btn" data-filter="safety" onclick="filterEssentials('safety', this)"><span>🩹</span> Safety</button>
         <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)"><span>⚙️</span> Base Gear</button>
       </div>
@@ -193,9 +192,9 @@
 
     <!-- Mission Control Dashboard -->
     <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
-      <div id="ft-legend" class="tracker-legend">● MISSION STATUS: OPTIMAL</div>
-      
       <div id="ft-sticky-toggle" class="sticky-toggle-btn" onclick="toggleDashboardSticky(event)" title="Toggle sticky mode">📌</div>
+      <div id="ft-legend" class="tracker-legend">● MISSION STATUS: ULTRALIGHT</div>
+      
       <div class="tracker-row">
         <div class="tracker-btn-group">
           <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)">
