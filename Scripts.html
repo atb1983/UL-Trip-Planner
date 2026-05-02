@@ -852,6 +852,12 @@ function _updateBasicUI(r) { // Global function
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
 
+  // Inject Standalone Sky Timeline
+  const skyTimelineEl = document.getElementById('out-sky-timeline');
+  if (skyTimelineEl) {
+    skyTimelineEl.innerHTML = r.skyTimelineHtml || "";
+  }
+
   // Inject Environmental Tactics (Windrose/Pitch Assistant)
   const envTacticsEl = document.getElementById('out-env-tactics');
   if (envTacticsEl) {
@@ -2225,5 +2231,43 @@ function _syncUIPackedState() {
     const todo = icon.closest('.todo-item');
     if (todo) todo.classList.toggle('checked', shouldBePacked);
   });
+}
+
+/**
+ * Toggles the 'Night Vision' mode for the Sky Timeline.
+ */
+function toggleNightVision(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  if (!track || !btn) return;
+  
+  // Mutually exclusive: Disable sun exposure if active
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('night-vision-active', isActive);
+  
+  if (isActive) {
+    showToast("🔭 Stargazing Windows Highlighted");
+  }
+}
+
+/**
+ * Toggles the 'Sun Exposure' mode for the Sky Timeline.
+ */
+function toggleSunExposure(btn) {
+  const track = document.querySelector('.sky-track');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive: Disable night vision if active
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('sun-exposure-active', isActive);
+
+  if (isActive) {
+    showToast("☀️ High Exposure Windows Highlighted");
+  }
 }
 </script>
