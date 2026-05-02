@@ -327,11 +327,6 @@ class MissionPlanner {
       filteredBase.push({ name: "Daypack 🎒", weight: 0.35 });
     }
 
-    // Water Filter logic: Only needed if the mission duration exceeds 4 hours
-    if (nutrition.totalHrs <= 4) {
-      filteredBase = filteredBase.filter(item => !item.name.includes("Water Filter"));
-    }
-
     if (duration === 'quick') {
       // Powerbanks are unnecessary for short 3-hour windows
       filteredBase = filteredBase.filter(item => !item.name.includes("Powerbank"));

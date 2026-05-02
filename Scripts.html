@@ -1458,14 +1458,18 @@ function updateAllFooters() {
     if (card) {
       const header = card.querySelector('h3');
       if (header) {
-        header.style.transition = 'color 0.3s ease, border-color 0.3s ease';
+        header.style.transition = 'all 0.3s ease';
         if (isComplete) {
           header.style.color = '#2ecc71'; // Technical Green
-          header.style.borderBottomColor = 'rgba(46, 204, 113, 0.4)';
+          header.style.borderBottomColor = '#2ecc71';
+          header.style.boxShadow = '0 5px 15px -5px rgba(46, 204, 113, 0.6)'; // Green glowing border effect
+          header.style.textShadow = '0 0 8px rgba(46, 204, 113, 0.4)';
         } else {
           // Reset to default card styles
           header.style.color = '';
           header.style.borderBottomColor = '';
+          header.style.boxShadow = '';
+          header.style.textShadow = '';
         }
       }
     }
