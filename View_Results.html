@@ -189,12 +189,13 @@
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
     </div>
 
-    <div style="padding-bottom: 160px;"></div> <!-- Spacer for sticky dashboard -->
+    <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div> <!-- Spacer for sticky dashboard -->
 
-    <!-- Mission Control Dashboard (Sticky to Viewport) -->
-    <div id="gear-packing-dashboard" class="packing-dashboard">
+    <!-- Mission Control Dashboard -->
+    <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
       <div id="ft-legend" class="tracker-legend">● MISSION STATUS: OPTIMAL</div>
       
+      <div id="ft-sticky-toggle" class="sticky-toggle-btn" onclick="toggleDashboardSticky(event)" title="Toggle sticky mode">📌</div>
       <div class="tracker-row">
         <div class="tracker-btn-group">
           <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)">
@@ -357,9 +358,10 @@ function switchMainTab(tabId) {
   });
 
   // 2.5 Show/Hide Floating Tracker (only on Gear Tab)
-  const tracker = document.getElementById('gear-packing-dashboard');
-  if (tracker) {
-    tracker.classList.toggle('hidden', tabId !== 'gear');
+  const dashboard = document.getElementById('gear-packing-dashboard');
+  if (dashboard) {
+    dashboard.classList.toggle('hidden', tabId !== 'gear');
+    if (tabId === 'gear') toggleDashboardSticky(null, true);
   }
 
   // Update Connector Lines (mline-1 connects Step 1 & 2, etc.)
