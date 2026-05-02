@@ -95,113 +95,8 @@ const SkyTimelineUI = {
     const skyStyles = this._getStyles(trackGradient);
 
     let nodesHtml = "";
-    hours24.forEach(h => {
-      const dt = h.dt;
-      const isNow = Math.abs(dt - now) < 1800;
-      const slot = h.slot;
-      const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
-
-      const cond = (slot.condition || "").toLowerCase();
-      const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
-      const isRainy = cond.includes("rain") || cond.includes("drizzle");
-      const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
-      const isPartlyCloudy = (slot.clouds || 0) > 15 && (slot.clouds || 0) <= 50;
-      const isCloudy = (slot.clouds || 0) > 50;
-      const isHumid = (slot.humidity || 0) >= 85;
-      const isHot = (slot.temp || 0) >= 30;
-      const isCold = (slot.temp || 0) <= 5;
-      
-      let starOpacity = 0;
-      if (isNight) {
-        // Celestial visibility is reduced by clouds, but zeroed by rain, storm or fog (Heavy clouds/Overcast also reduce it significantly)
-        const absoluteObscure = isRainy || isStormy || isFoggy;
-        const cloudFactor = absoluteObscure ? 0 : (1 - (slot.clouds / 100));
-        const lunarBrightness = 1 - (2 * Math.abs(0.5 - moonPhase));
-
-        let nightIntensityFactor = 0; // 0 = twilight, 1 = deep night
-        const nextDaySunrise = h.effSunrise + daySeconds;
-
-        // Calculate astronomical intensity (stars fade in as it gets deeper into night)
-        const astroTwilightEndAfterSunset = h.effSunset + twilightDuration;
-        const astroTwilightStartBeforeSunrise = nextDaySunrise - twilightDuration;
-
-        if (dt >= astroTwilightEndAfterSunset && dt <= astroTwilightStartBeforeSunrise) {
-          nightIntensityFactor = 1;
-        } else if (dt > h.effSunset && dt < astroTwilightEndAfterSunset) {
-          // Fading in after sunset
-          nightIntensityFactor = (dt - h.effSunset) / twilightDuration;
-        } else if (dt > astroTwilightStartBeforeSunrise && dt < nextDaySunrise) {
-          // Fading out before sunrise
-          nightIntensityFactor = (nextDaySunrise - dt) / twilightDuration;
-        }
-        
-        nightIntensityFactor = Math.max(0, Math.min(1, nightIntensityFactor));
-
-        // Combine cloud cover, lunar wash-out, and night depth
-        starOpacity = (0.5 * cloudFactor * (1 - (lunarBrightness * 0.4)) * nightIntensityFactor).toFixed(2);
-      }
-
-      let stateClass = isNight ? 'night' : (isGolden ? 'golden' : 'day');
-      if (isSunrise) stateClass += ' sunrise';
-      if (isSunset) stateClass += ' sunset';
-      if (isStormy) stateClass += ' stormy';
-      if (isNow) stateClass += ' is-now';
-      
-      if (isRainy || isStormy) stateClass += ' rainy';
-      else if (isFoggy) stateClass += ' foggy';
-      
-      if (isPartlyCloudy) stateClass += ' partly-cloudy';
-      if (isCloudy) stateClass += ' cloudy';
-      if (isHumid) stateClass += ' humid';
-      if (isHot) stateClass += ' hot';
-      if (isCold) stateClass += ' cold';
-      
-      let icon = emojiProvider(slot.condition, isNight);
-      if (isPartlyCloudy && !isNight) icon = "⛅"; // Sun peaking out for moderate cloud cover
-      if (isHot && !isNight) icon = "☀️"; // Force sun icon for hot daytime slots
-      if (isCold) icon = "❄️"; // Force snowflake for cold slots
-      
-      // Night celestial logic: Show moon on clear nights, or behind clouds on cloudy/partly-cloudy nights
-      if (isNight && !isRainy && !isStormy && !isFoggy) {
-        const moon = this._getMoonEmoji(moonPhase);
-        if (isCloudy || isPartlyCloudy) {
-          // Stack moon behind cloud for "partially obscured" look.
-          // In partly-cloudy conditions, we give the moon more presence (higher opacity).
-          const moonOpacity = isPartlyCloudy ? 0.6 : 0.25;
-          icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
-                   `<span style="position:absolute; top:-3px; left:-3px; opacity:${moonOpacity}; font-size:0.85em; z-index:0;">${moon}</span>` +
-                   `<span style="position:relative; z-index:1;">☁️</span>` +
-                 `</span>`;
-        } else if (icon === "🌙" || icon === "🌡️") {
-          // Clear night (and not forcing a hazard icon like a snowflake)
-          icon = moon;
-        }
-      }
-      if (isStormy) icon = "⛈️"; // Add thunder icon if stormy
-
-      let yOffset = 0;
-      if (!isNight) {
-        const progress = (dt - effSunrise) / (effSunset - effSunrise);
-        if (progress >= 0 && progress <= 1) yOffset = Math.sin(progress * Math.PI) * 125;
-      } else {
-        const nightDur = (effSunrise + 86400) - effSunset;
-        const progress = dt >= effSunset ? (dt - effSunset) / nightDur : (dt - (effSunset - 86400)) / nightDur;
-        if (progress >= 0 && progress <= 1) yOffset = Math.sin(progress * Math.PI) * 115;
-      }
-
-      nodesHtml += `
-        <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
-          <div class="node-animation-wrap">
-            ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
-            ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}
-            ${isStormy ? '<div class="lightning-layer"></div>' : ''}
-            <div class="icon" style="--y-offset: -${yOffset.toFixed(1)}px;">${icon}</div>
-          </div>
-          ${isNow ? '<div class="current-marker">NOW</div>' : ''}
-          ${isHumid ? '<div class="humidity-drop">💧</div>' : ''}
-          <div class="time">${h.time}</div>
-          <div style="font-size: 8px; font-weight: 900; color: rgba(255,255,255,0.7); z-index: 5; text-transform: uppercase; margin-top: 2px;">${slot.condition}</div>
-        </div>`;
+    hours24.forEach(hourData => {
+      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration);
     });
 
     return skyStyles + 
@@ -214,6 +109,102 @@ const SkyTimelineUI = {
           ${nodesHtml}
         </div>
       </div>` + this._getDragScript();
+  },
+
+  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration) {
+    const dt = h.dt;
+    const isNow = Math.abs(dt - now) < 1800;
+    const slot = h.slot;
+    const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
+
+    const cond = (slot.condition || "").toLowerCase();
+    const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
+    const isRainy = cond.includes("rain") || cond.includes("drizzle");
+    const isFoggy = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
+    const isPartlyCloudy = (slot.clouds || 0) > 15 && (slot.clouds || 0) <= 50;
+    const isCloudy = (slot.clouds || 0) > 50;
+    const isHumid = (slot.humidity || 0) >= 85;
+    const isHot = (slot.temp || 0) >= 30;
+    const isCold = (slot.temp || 0) <= 5;
+
+    // 1. Calculate Star Opacity
+    let starOpacity = 0;
+    if (isNight) {
+      const absoluteObscure = isRainy || isStormy || isFoggy;
+      const cloudFactor = absoluteObscure ? 0 : (1 - (slot.clouds / 100));
+      const lunarBrightness = 1 - (2 * Math.abs(0.5 - moonPhase));
+      let nightIntensityFactor = 0;
+      const nextDaySunrise = h.effSunrise + daySeconds;
+      const astroTwilightEndAfterSunset = h.effSunset + twilightDuration;
+      const astroTwilightStartBeforeSunrise = nextDaySunrise - twilightDuration;
+
+      if (dt >= astroTwilightEndAfterSunset && dt <= astroTwilightStartBeforeSunrise) nightIntensityFactor = 1;
+      else if (dt > h.effSunset && dt < astroTwilightEndAfterSunset) nightIntensityFactor = (dt - h.effSunset) / twilightDuration;
+      else if (dt > astroTwilightStartBeforeSunrise && dt < nextDaySunrise) nightIntensityFactor = (nextDaySunrise - dt) / twilightDuration;
+      
+      starOpacity = (0.5 * cloudFactor * (1 - (lunarBrightness * 0.4)) * Math.max(0, Math.min(1, nightIntensityFactor))).toFixed(2);
+    }
+
+    // 2. Determine State Classes
+    let stateClass = isNight ? 'night' : (isGolden ? 'golden' : 'day');
+    if (isSunrise) stateClass += ' sunrise';
+    if (isSunset) stateClass += ' sunset';
+    if (isStormy) stateClass += ' stormy';
+    if (isNow) stateClass += ' is-now';
+    if (isRainy || isStormy) stateClass += ' rainy';
+    else if (isFoggy) stateClass += ' foggy';
+    if (isPartlyCloudy) stateClass += ' partly-cloudy';
+    if (isCloudy) stateClass += ' cloudy';
+    if (isHumid) stateClass += ' humid';
+    if (isHot) stateClass += ' hot';
+    if (isCold) stateClass += ' cold';
+
+    // 3. Determine Icon
+    let icon = emojiProvider(slot.condition, isNight);
+    if (isPartlyCloudy && !isNight) icon = "⛅";
+    if (isHot && !isNight) icon = "☀️";
+    if (isCold) icon = "❄️";
+    
+    if (isNight && !isRainy && !isStormy && !isFoggy) {
+      const moon = this._getMoonEmoji(moonPhase);
+      if (isCloudy || isPartlyCloudy) {
+        const moonOpacity = isPartlyCloudy ? 0.6 : 0.25;
+        icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
+                 `<span style="position:absolute; top:-3px; left:-3px; opacity:${moonOpacity}; font-size:0.85em; z-index:0;">${moon}</span>` +
+                 `<span style="position:relative; z-index:1;">☁️</span>` +
+               `</span>`;
+      } else if (icon === "🌙" || icon === "🌡️") {
+        icon = moon;
+      }
+    }
+    if (isStormy) icon = "⛈️";
+
+    // 4. Calculate Solar/Lunar Arc Height
+    // We use the solarFactor to scale the amplitude. Low solarFactor (Winter/Poles) = Low Arc.
+    const amplitude = 120 * Math.max(0.4, solarFactor);
+    let yOffset = 0;
+    if (!isNight) {
+      const progress = (dt - effSunrise) / (effSunset - effSunrise);
+      if (progress >= 0 && progress <= 1) yOffset = Math.sin(progress * Math.PI) * amplitude;
+    } else {
+      const nightDur = (effSunrise + daySeconds) - effSunset;
+      const progress = dt >= effSunset ? (dt - effSunset) / nightDur : (dt - (effSunset - daySeconds)) / nightDur;
+      if (progress >= 0 && progress <= 1) yOffset = Math.sin(progress * Math.PI) * (amplitude * 0.9);
+    }
+
+    return `
+      <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
+        <div class="node-animation-wrap">
+          ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
+          ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}
+          ${isStormy ? '<div class="lightning-layer"></div>' : ''}
+          <div class="icon" style="--y-offset: -${yOffset.toFixed(1)}px;">${icon}</div>
+        </div>
+        ${isNow ? '<div class="current-marker">NOW</div>' : ''}
+        ${isHumid ? '<div class="humidity-drop">💧</div>' : ''}
+        <div class="time">${h.time}</div>
+        <div style="font-size: 8px; font-weight: 900; color: rgba(255,255,255,0.7); z-index: 5; text-transform: uppercase; margin-top: 2px;">${slot.condition}</div>
+      </div>`;
   },
 
   _formatTime(dt) {
@@ -257,7 +248,8 @@ const SkyTimelineUI = {
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
         .sky-track::-webkit-scrollbar { height: 4px; }
         .sky-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
-        .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; }
+        .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
+        @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .current-marker { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #3498db; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 4px; border-radius: 0 0 4px 4px; z-index: 10; pointer-events: none; }
         .node-animation-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 1; pointer-events: none; }
         .sky-node { 
