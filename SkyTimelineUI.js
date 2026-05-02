@@ -128,10 +128,26 @@ const SkyTimelineUI = {
     if (hasNight) {
       const moonName = this._getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
+
+      // Detect Major Meteor Showers
+      const month = date.getMonth();
+      const day = date.getDate();
+      let meteorShower = null;
+      if (month === 0 && day >= 1 && day <= 5) meteorShower = "Quadrantids";
+      else if (month === 3 && day >= 19 && day <= 24) meteorShower = "Lyrids";
+      else if (month === 4 && day >= 3 && day <= 8) meteorShower = "Eta Aquariids";
+      else if ((month === 6 && day >= 26) || (month === 7 && day <= 2)) meteorShower = "Delta Aquariids";
+      else if (month === 7 && day >= 9 && day <= 15) meteorShower = "Perseids";
+      else if (month === 9 && day >= 18 && day <= 23) meteorShower = "Orionids";
+      else if (month === 10 && day >= 14 && day <= 20) meteorShower = "Leonids";
+      else if (month === 11 && day >= 11 && day <= 16) meteorShower = "Geminids";
+      else if (month === 11 && day >= 20 && day <= 24) meteorShower = "Ursids";
+
       insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
       if (clearNightHours >= 4) {
         insights.push("✨ <b>Celestial Visibility:</b> Excellent clear sky window for stargazing.");
         if (isNewMoon) insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
+        if (meteorShower) insights.push(`🌠 <b>Meteor Shower:</b> Peak activity of the <b>${meteorShower}</b> detected. High frequency of shooting stars.`);
       }
       else if (clearNightHours >= 1) insights.push("🔭 <b>Limited Stargazing:</b> Expect brief clear windows.");
       else insights.push("☁️ <b>Celestial Obstruction:</b> Heavy cloud cover obscures night views.");
@@ -162,12 +178,15 @@ const SkyTimelineUI = {
       `<div class="sky-timeline-card">
         <details class="sky-info-details">
           <summary>
-            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-              <span style="font-weight: 800; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">🌌 24H SKY TIMELINE</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 12px;">
+              <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 24H SKY TIMELINE</span>
               <div style="display: flex; align-items: center; gap: 12px;">
                 <small style="opacity:0.4; font-size: 10px; font-weight: normal; text-transform: none;">SCROLL →</small>
                 <div class="sky-info-toggle">💡 INSIGHTS</div>
               </div>
+            </div>
+            <div class="sky-track" onclick="event.stopPropagation()">
+              ${nodesHtml}
             </div>
           </summary>
           <div class="sky-info-content">
@@ -175,9 +194,6 @@ const SkyTimelineUI = {
             ${solarInsight}
           </div>
         </details>
-        <div class="sky-track">
-          ${nodesHtml}
-        </div>
       </div>` + this._getDragScript();
   },
 
@@ -343,8 +359,12 @@ const SkyTimelineUI = {
         }
         .sky-info-details[open] .sky-info-toggle { background: #3498db; border-color: #3498db; }
         .sky-info-content {
-          margin-top: 12px; padding: 12px; border-radius: 8px; font-size: 11px; color: #cbd5e0;
-          background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); line-height: 1.5;
+          margin-top: 15px; padding: 20px; border-radius: 12px; font-size: 11px; color: #cbd5e0;
+          background: linear-gradient(145deg, rgba(15, 15, 15, 0.9), rgba(5, 5, 5, 0.95));
+          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+          line-height: 1.6;
         }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
