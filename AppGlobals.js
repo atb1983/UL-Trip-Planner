@@ -188,6 +188,10 @@ function showAstroEventsDialog(loc = null) {
   if (weatherMode === 'mock') target = "Mock City";
   else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
 
+  // Extract coordinates for Stellarium links (defaults to Madrid for fresh starts)
+  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
+  template.initialCoords = JSON.stringify(coords);
+
   template.initialLocation = target;
   template.weatherMode = weatherMode;
 
@@ -212,6 +216,10 @@ function showLunarPhaseDialog(loc = null) {
 
   if (weatherMode === 'mock') target = "Mock City";
   else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
+
+  // Extract coordinates for Stellarium links (defaults to Madrid for fresh starts)
+  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
+  template.initialCoords = JSON.stringify(coords);
 
   template.initialLocation = target;
   template.weatherMode = weatherMode;
@@ -285,13 +293,15 @@ function getAstroEventsData(location = null, mode = null) {
     // Prioritize passed parameters for "Fast-Path" execution
     let weatherMode = mode || "live";
     let targetLoc = location;
+    const state = getLastMissionState();
 
     // Only fall back to slow session lookup if parameters are missing
     if (!location || !mode) {
-      const state = getLastMissionState();
       weatherMode = mode || state.params?.weatherMode || "live";
       targetLoc = location || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
     }
+
+    const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
 
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 180-day window for the standalone outlook
@@ -314,7 +324,7 @@ function getAstroEventsData(location = null, mode = null) {
     console.log(`> [ASTRO] RPC Success: Sending ${events.length} events for ${targetLoc}`);
 
     // Return both the events and the location name for the UI
-    return { events, location: targetLoc };
+    return { events, location: targetLoc, coords: coords };
   } catch (e) {
     return ErrorHandler.format(e);
   }

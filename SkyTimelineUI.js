@@ -206,7 +206,7 @@ const SkyTimelineUI = {
                     `</span>`);
 
       const getSkyMapBtn = (name, dateObj) => {
-        const skyUrl = `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&datetime=${dateObj.toISOString()}`;
+        const skyUrl = `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&date=${dateObj.toISOString()}`;
         return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🌌</a>`;
       };
 
