@@ -77,6 +77,7 @@ const SituationReportView = {
 let isProcessing = false;
 let lastApiResult = null; 
 let missionReadyToastFired = false;
+let isMissionLocked = false;
 
 window.addEventListener('load', function() {
   document.getElementById('setup-view').classList.add('hidden');
@@ -132,6 +133,11 @@ window.addEventListener('load', function() {
  * Merged and fixed to support both bottom nav and mission stepper.
  */
 function switchMainTab(tabId) {
+  if (isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
+    showToast("🔒 Mission is deployed and locked.");
+    return;
+  }
+
   // 1. Update Visibility of Tab Panels
   document.querySelectorAll('.result-tab-content').forEach(content => {
     content.classList.add('hidden');
@@ -143,7 +149,7 @@ function switchMainTab(tabId) {
   }
 
   // 2. Synchronize Mission Stepper State
-  const steps = ['briefing', 'gear', 'settings', 'log'];
+  const steps = ['briefing', 'gear', 'summary', 'log'];
   const currentIdx = steps.indexOf(tabId);
 
   steps.forEach((step, idx) => {
@@ -152,6 +158,8 @@ function switchMainTab(tabId) {
     stepEl.classList.remove('active', 'completed', 'disabled');
     if (idx < currentIdx) stepEl.classList.add('completed');
     else if (idx === currentIdx) stepEl.classList.add('active');
+
+    if (isMissionLocked && (step === 'briefing' || step === 'gear')) stepEl.classList.add('disabled');
   });
 
   // 3. Update Bottom Nav styling
@@ -167,6 +175,26 @@ function switchMainTab(tabId) {
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/**
+ * Locks the UI for deployment and moves to the summary tab.
+ */
+function enterMissionReadyMode() {
+  isMissionLocked = true;
+  document.getElementById('view-briefing-tab').classList.add('locked-tab');
+  document.getElementById('view-gear-tab').classList.add('locked-tab');
+  
+  switchMainTab('summary');
+  fireSuccessSequence();
+}
+
+function showGearConfigModal() {
+  google.script.run
+    .withSuccessHandler(html => { 
+      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
+    })
+    .showSettingsDialog();
 }
 
 /**
