@@ -106,11 +106,64 @@ const ErrorHandler = {
 
 const SessionService = {
   saveParams(params) { PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(params)); },
-  saveResult(result) { PropertiesService.getUserProperties().setProperty('LAST_RESULT', JSON.stringify(result)); },
+  
+  saveResult(result) {
+    const props = PropertiesService.getUserProperties();
+    // Clean up old chunks and legacy property to ensure storage integrity
+    const oldChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
+    for (let i = 0; i < oldChunks; i++) props.deleteProperty('LAST_RESULT_CHUNK_' + i);
+    props.deleteProperty('LAST_RESULT');
+
+    const str = JSON.stringify(result);
+    const chunkSize = 8000; // Safe margin for 9KB limit
+    const numChunks = Math.ceil(str.length / chunkSize);
+    
+    props.setProperty('LAST_RESULT_CHUNKS', numChunks.toString());
+    for (let i = 0; i < numChunks; i++) {
+      props.setProperty('LAST_RESULT_CHUNK_' + i, str.substring(i * chunkSize, (i + 1) * chunkSize));
+    }
+  },
+
+  getResult() {
+    const props = PropertiesService.getUserProperties();
+    const numChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
+    if (numChunks > 0) {
+      let str = '';
+      for (let i = 0; i < numChunks; i++) {
+        str += props.getProperty('LAST_RESULT_CHUNK_' + i) || '';
+      }
+      try { return JSON.parse(str); } catch (e) { return null; }
+    }
+    // Fallback for legacy single-property results
+    const legacy = props.getProperty('LAST_RESULT');
+    return legacy ? JSON.parse(legacy) : null;
+  },
+
+  setLocked(isLocked) {
+    const props = PropertiesService.getUserProperties();
+    props.setProperty('IS_MISSION_LOCKED', isLocked ? 'true' : 'false');
+    if (isLocked) {
+      props.setProperty('MISSION_DEPLOYED_AT', new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    } else {
+      props.deleteProperty('MISSION_DEPLOYED_AT');
+    }
+  },
+
+  getLocked() {
+    return PropertiesService.getUserProperties().getProperty('IS_MISSION_LOCKED') === 'true';
+  },
+
+  getDeployedAt() {
+    return PropertiesService.getUserProperties().getProperty('MISSION_DEPLOYED_AT') || '';
+  },
+
   clear() {
-    PropertiesService.getUserProperties().deleteProperty('LAST_MISSION_STATE');
-    PropertiesService.getUserProperties().deleteProperty('LAST_RESULT');
-    PropertiesService.getUserProperties().deleteProperty('PACKED_ITEMS');
+    const props = PropertiesService.getUserProperties();
+    props.deleteProperty('LAST_MISSION_STATE');
+    props.deleteProperty('IS_MISSION_LOCKED');
+    props.deleteProperty('MISSION_DEPLOYED_AT');
+    props.deleteProperty('PACKED_ITEMS');
+    clearLastResult();
   }
 };
 
@@ -479,13 +532,26 @@ function getLastMissionState() {
     // Load the last result only if a valid session (params) exists.
     // If the cache was reset (storedState is null), we force result to null
     // to ensure the app starts at Step 1.
-    result: storedState ? JSON.parse(props.getProperty('LAST_RESULT') || 'null') : null
+    result: storedState ? SessionService.getResult() : null,
+    isLocked: SessionService.getLocked(),
+    deployedAt: SessionService.getDeployedAt()
   };
+}
+
+function setMissionLockState(isLocked) {
+  SessionService.setLocked(isLocked);
+  return true;
 }
 
 function clearMissionState() { SessionService.clear(); }
 
-function clearLastResult() { PropertiesService.getUserProperties().deleteProperty('LAST_RESULT'); }
+function clearLastResult() { 
+  const props = PropertiesService.getUserProperties();
+  const oldChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
+  for (let i = 0; i < oldChunks; i++) props.deleteProperty('LAST_RESULT_CHUNK_' + i);
+  props.deleteProperty('LAST_RESULT_CHUNKS');
+  props.deleteProperty('LAST_RESULT'); 
+}
 
 /**
  * Clears session state and re-opens the main gear dialog.
