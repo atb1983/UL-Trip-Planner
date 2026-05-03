@@ -189,6 +189,7 @@ function showAstroEventsDialog(loc = null) {
   else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
 
   template.initialLocation = target;
+  template.weatherMode = weatherMode;
 
   const html = template.evaluate()
       .setWidth(750)
@@ -281,25 +282,33 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
  */
 function getAstroEventsData(location = null, mode = null) {
   try {
-    let weatherMode = mode;
+    // Prioritize passed parameters for "Fast-Path" execution
+    let weatherMode = mode || "live";
     let targetLoc = location;
 
-    if (!weatherMode) {
+    // Only fall back to slow session lookup if parameters are missing
+    if (!location || !mode) {
       const state = getLastMissionState();
-      weatherMode = state.params?.weatherMode || "live";
-      if (!targetLoc) targetLoc = (weatherMode === 'mock') ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London");
+      weatherMode = mode || state.params?.weatherMode || "live";
+      targetLoc = location || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
     }
 
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 90-day window for the standalone outlook
-    const rawEvents = service.fetchEvents(targetLoc, new Date(), 90, weatherMode);
+    const rawEvents = service.fetchEvents(targetLoc, new Date(), 90, weatherMode) || [];
 
     // CRITICAL: google.script.run cannot serialize Date objects. 
-    // We must flatten them to strings before returning to the client.
-    const events = (rawEvents || []).map(ev => ({
-      ...ev,
-      date: (ev.date instanceof Date) ? ev.date.toISOString() : ev.date
-    }));
+    // Defensive mapping to ensure a clean, flat JSON structure
+    const events = rawEvents.map(ev => {
+      const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
+      return {
+        name: String(ev.name || "Unknown Event"),
+        date: isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(),
+        type: String(ev.type || "other"),
+        zhr: Number(ev.zhr || 0),
+        dist: ev.dist ? Number(ev.dist) : null
+      };
+    });
 
     console.log(`> [ASTRO] RPC Success: Sending ${events.length} events for ${targetLoc}`);
 
@@ -313,11 +322,18 @@ function getAstroEventsData(location = null, mode = null) {
 /**
  * RPC to fetch lunar phase data for the UI.
  */
-function getLunarForecastData(location = null) {
+function getLunarForecastData(location = null, mode = null) {
   try {
     let forecast = [];
-    const state = getLastMissionState();
-    let weatherMode = state.params?.weatherMode || "live"; // Get weatherMode for consistency, though not directly used here
+    let weatherMode = mode;
+    let targetLoc = location;
+
+    if (!weatherMode) {
+      const state = getLastMissionState();
+      weatherMode = state.params?.weatherMode || "live";
+      if (!targetLoc) targetLoc = (weatherMode === 'mock') ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London");
+    }
+
     const nowTs = Math.floor(Date.now() / 1000);
     // Generate 60 days of lunar data
     for (let i = 0; i < 60; i++) {
@@ -345,9 +361,8 @@ function getLunarForecastData(location = null) {
       });
     }
 
-    let targetLoc = location;
-    if (weatherMode === 'mock') targetLoc = "Mock City";
-    else if (!targetLoc) targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
+    // Ensure targetLoc is normalized for return if still null
+    if (!targetLoc) targetLoc = "London";
 
     return { forecast, location: targetLoc };
   } catch (e) {
