@@ -19,6 +19,8 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   fetch(locationParams) {
+    console.log(`> [WEATHER] Fetching live data for: ${locationParams}`);
+
     let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
       ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
       : `q=${encodeURIComponent(locationParams)}`;

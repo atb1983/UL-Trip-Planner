@@ -7,7 +7,7 @@
 let isProcessing = false;
 let lastApiResult = null; 
 let missionReadyToastFired = false;
-let isMissionLocked = false;
+window.isMissionLocked = false;
 
 /**
  * Injects a randomized Adventure Fact or UL Tip into the loader.
@@ -37,8 +37,8 @@ window.addEventListener('load', function() {
   updateLoaderTip();
 
   // Restore mission lock state from persistency
-  isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
-  if (isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
+  window.isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
+  if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
   google.script.run
     .withSuccessHandler(function(state) {
@@ -46,10 +46,10 @@ window.addEventListener('load', function() {
       const setupView = document.getElementById('setup-view');
 
       // Synchronize lock state from server to ensure deployment persistence
-      isMissionLocked = state.isLocked; // Keeping variable name for logic, updating UI
-      localStorage.setItem('is_mission_locked', isMissionLocked);
+      window.isMissionLocked = state.isLocked; 
+      localStorage.setItem('is_mission_locked', window.isMissionLocked);
 
-      if (isMissionLocked && state.deployedAt) {
+      if (window.isMissionLocked && state.deployedAt) {
         if (state.result) state.result.deployedAt = state.deployedAt;
         const deployedAtEl = document.getElementById('deployed-at-time');
         if (deployedAtEl) deployedAtEl.innerText = state.deployedAt; 
@@ -98,7 +98,7 @@ window.addEventListener('load', function() {
         if (state.result) {
           const ageMs = Date.now() - (state.result.timestamp || 0);
           
-          if (isMissionLocked) {
+          if (window.isMissionLocked) {
             // Landing Page Choice: If locked, go to "Step 0" Dashboard
             lastApiResult = state.result;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
@@ -112,7 +112,7 @@ window.addEventListener('load', function() {
             process(true);
           } else {
             // Hydrate result with deployment timestamp for export record-keeping
-            if (isMissionLocked && state.deployedAt) state.result.deployedAt = state.deployedAt;
+            if (window.isMissionLocked && state.deployedAt) state.result.deployedAt = state.deployedAt;
             draw(state.result);
           }
           updateActiveMissionBadgeVisibility();
@@ -153,7 +153,7 @@ window.startFreshTrip = function() {
 };
 
 window._confirmStartFreshTrip = function() {
-  isMissionLocked = false; 
+  window.isMissionLocked = false; 
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
@@ -190,7 +190,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       }
 
       // New calculations clear any existing deployment locks
-      isMissionLocked = false;
+      window.isMissionLocked = false;
       localStorage.removeItem('is_mission_locked');
       localStorage.removeItem('journal_draft'); // New plan, new journal
       google.script.run
@@ -214,9 +214,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
   const startDate = document.getElementById('start-date-in').value;
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
+  console.log(`> [PROCESS] Dispatching RPC with params:`, { activity, location, duration, weatherMode, startDate });
+
   try {
     google.script.run
-      .withSuccessHandler(r => { console.log("> [RPC] getGearData Success"); draw(r, targetTab); })
+      .withSuccessHandler(r => { console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); draw(r, targetTab); })
       .withFailureHandler(err => { console.error("> [RPC] getGearData Failed", err); handleGlobalError(err); })
       .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
   } catch (e) {

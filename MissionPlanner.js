@@ -8,6 +8,8 @@ class MissionPlanner {
   }
 
   plan(params, forceRefresh) {
+    console.log(`> [PLANNER] Starting mission plan for ${params.cityInput}...`);
+    
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario } = params;
     const startIdx = parseInt(startDate) || 0;
     
@@ -133,6 +135,8 @@ class MissionPlanner {
     result.totalList = uniqueList;
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
+    console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);
+
     // CRITICAL: Aggressive pruning to fix "Empty server response" (serialization failure)
     // google.script.run has strict payload limits (~50KB). Pruning hourly data is essential.
     if (result.weather) {
@@ -151,6 +155,8 @@ class MissionPlanner {
       if (result.weather.astroEvents) result.weather.astroEvents = result.weather.astroEvents.slice(0, 8).map(ev => ({ name: ev.name, date: ev.date }));
     }
 
+    const payloadSize = JSON.stringify(result).length;
+    console.log(`> [PLANNER] Final Payload Size: ${(payloadSize / 1024).toFixed(2)} KB`);
     return result;
   }
 
