@@ -133,11 +133,20 @@ class MissionPlanner {
     result.totalList = uniqueList;
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
-    // Prune for serialization (google.script.run bridge limits)
-    // We keep coordinates for Maps links but strip the massive raw JSON
+    // CRITICAL: Aggressive pruning to fix "Empty server response" (serialization failure)
+    // google.script.run has strict payload limits (~50KB). Pruning hourly data is essential.
     if (result.weather) {
       result.weather.coord = result.weather.rawOpenWeatherMapData?.current?.coord || result.weather.rawOpenWeatherMapData?.coord;
       delete result.weather.rawOpenWeatherMapData;
+      
+      if (result.weather.days) {
+        result.weather.days.forEach((day, idx) => {
+          // Keep hourly data only for the first 24h block (required for Sky Timeline).
+          // Pruning subsequent days significantly reduces payload weight.
+          if (idx > 0) delete day.hourly;
+        });
+      }
+
       // Prune astroEvents to just names/dates for journaling to keep payload small
       if (result.weather.astroEvents) result.weather.astroEvents = result.weather.astroEvents.slice(0, 8).map(ev => ({ name: ev.name, date: ev.date }));
     }

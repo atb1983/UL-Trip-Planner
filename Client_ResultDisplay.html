@@ -8,49 +8,73 @@
  * UI Rendering Orchestrator (SOLID: SRP)
  */
 function draw(r, targetTab = 'briefing') { // Global function
-  if (!r) {
-    console.warn("Empty server response received. Falling back to Step 1.");
+  console.log("> [DRAW] Initiating UI render...");
+  
+  try {
+    if (!r) {
+      console.warn("Empty server response received. Falling back to Step 1.");
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+      document.getElementById('result-view').classList.add('hidden');
+      document.getElementById('setup-view').classList.remove('hidden');
+      changeStep(1);
+      return;
+    }
+    if (r.error) {
+      console.error("Server Logic Error:", r);
+      return showErrorOverlay(r);
+    }
+
+    lastApiResult = r;
+    
     const loader = document.getElementById('loader');
     if (loader) loader.classList.add('hidden');
-    document.getElementById('result-view').classList.add('hidden');
-    document.getElementById('setup-view').classList.remove('hidden');
-    changeStep(1);
-    return;
+    
+    const gearTab = document.getElementById('view-gear-tab');
+    if (gearTab) gearTab.classList.remove('updating-loadout');
+
+    // If loading a locked mission, land directly on the Summary tab
+    if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
+
+    // Ensure timestamp is visible if locked
+    if (isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
+
+    // Tab navigation
+    if (typeof switchMainTab === 'function') switchMainTab(targetTab);
+
+    document.getElementById('result-view').classList.remove('hidden');
+    document.getElementById('setup-view').classList.add('hidden');
+
+    console.log("> [DRAW] Basic layout revealed. Updating sub-components...");
+
+    _updateBasicUI(r);
+    _updateHazards(r);
+    _updateWeather(r);
+    _updateGearSections(r);
+    _updateNutrition(r);
+    
+    if (window.renderTripNotesPanel) {
+      window.renderTripNotesPanel(r);
+    } else {
+      console.warn("renderTripNotesPanel not found. Journal will not be populated.");
+    }
+    
+    updateActiveMissionBadgeVisibility();
+    if (typeof updateProgressBar === 'function') updateProgressBar();
+    
+    console.log("> [DRAW] Rendering complete.");
+  } catch (err) {
+    console.error("> [DRAW] Critical crash during render:", err);
+    showErrorOverlay({ 
+      error: "Client Rendering Crash", 
+      stack: err.stack || err.message || err,
+      snippet: "Crash occurred inside Client_ResultDisplay.html -> draw()"
+    });
   }
-  if (r.error) {
-    console.error("Server Logic Error:", r);
-    return showErrorOverlay(r);
-  }
+};
 
-  lastApiResult = r;
-  
-  const loader = document.getElementById('loader');
-  if (loader) loader.classList.add('hidden');
-  
-  const gearTab = document.getElementById('view-gear-tab');
-  if (gearTab) gearTab.classList.remove('updating-loadout');
-
-  // If loading a locked mission, land directly on the Summary tab
-  if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
-
-  // Ensure timestamp is visible if locked
-  if (isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
-
-  // Tab navigation
-  if (typeof switchMainTab === 'function') switchMainTab(targetTab);
-
-  document.getElementById('result-view').classList.remove('hidden');
-  document.getElementById('setup-view').classList.add('hidden');
-
-  _updateBasicUI(r);
-  _updateHazards(r); // This is actually for the status banner, not hazards
-  _updateWeather(r);
-  _updateGearSections(r); // This is actually for the status banner, not hazards
-  _updateNutrition(r);
-  window.renderTripNotesPanel(r);
-  updateActiveMissionBadgeVisibility(); // Update badge visibility after drawing results
-  if (typeof updateProgressBar === 'function') updateProgressBar();
-}
+// Explicitly expose to global window object
+window.draw = draw;
 
 function _updateBasicUI(r) { // Global function
   if (!r) return;

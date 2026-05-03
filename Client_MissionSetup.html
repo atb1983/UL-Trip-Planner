@@ -171,6 +171,8 @@ window._confirmStartFreshTrip = function() {
 };
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing') { // Global function
+  console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
+  
   if (!isSilent) {
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
@@ -212,9 +214,17 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
   const startDate = document.getElementById('start-date-in').value;
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
-  google.script.run
-    .withSuccessHandler(r => draw(r, targetTab))
-    .withFailureHandler(handleGlobalError)
-    .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
-}
+  try {
+    google.script.run
+      .withSuccessHandler(r => { console.log("> [RPC] getGearData Success"); draw(r, targetTab); })
+      .withFailureHandler(err => { console.error("> [RPC] getGearData Failed", err); handleGlobalError(err); })
+      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
+  } catch (e) {
+    console.error("> [PROCESS] Critical error during RPC initiation:", e);
+    handleGlobalError(e);
+  }
+};
+
+// Explicitly expose to global window object
+window.process = process;
 </script>
