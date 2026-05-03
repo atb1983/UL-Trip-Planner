@@ -98,14 +98,18 @@
 
     <script>
       let allData = [];
-      let filterMode = 'all';
 
       window.onload = function() {
         google.script.run
           .withSuccessHandler(data => {
+            if (data && data.error) {
+              showError(data.error);
+              return;
+            }
             allData = data;
             renderPhases(data);
           })
+          .withFailureHandler(err => showError(err.message))
           .getLunarForecastData();
       };
 
@@ -122,6 +126,13 @@
 
       function renderPhases(data) {
         const container = document.getElementById('phaseList');
+        const loading = document.getElementById('loading');
+        
+        if (!data || !Array.isArray(data)) {
+          showError("Invalid data format received from server.");
+          return;
+        }
+
         document.getElementById('loading').style.display = 'none';
         container.innerHTML = '';
         
@@ -165,14 +176,17 @@
 
         track.addEventListener('mousedown', (e) => {
           isDown = true;
+          track.style.cursor = 'grabbing';
           startX = e.pageX - track.offsetLeft;
           scrollLeft = track.scrollLeft;
         });
         track.addEventListener('mouseleave', () => {
           isDown = false;
+          track.style.cursor = 'grab';
         });
         track.addEventListener('mouseup', () => {
           isDown = false;
+          track.style.cursor = 'grab';
         });
         track.addEventListener('mousemove', (e) => {
           if (!isDown) return;
@@ -181,6 +195,14 @@
           const walk = (x - startX) * 2;
           track.scrollLeft = scrollLeft - walk;
         });
+      }
+
+      function showError(msg) {
+        const loading = document.getElementById('loading');
+        loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${msg}</span><br>` +
+                            `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
+        loading.style.display = 'block';
+        loading.style.opacity = '1';
       }
     </script>
   </body>

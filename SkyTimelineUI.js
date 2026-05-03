@@ -146,7 +146,10 @@ const SkyTimelineUI = {
 
     let insights = [];
     let lunarInsights = [];
-    insights.push(`👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions during mission).`);
+    insights.push(`<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+                  `👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions).` +
+                  `<div class="custom-tooltip" style="width:200px;"><b>Navigation Visibility:</b> Measures atmospheric clarity and ambient light. Unlike stargazing, <b>moonlight increases this score</b> as it aids trail navigation.</div>` +
+                  `</span>`);
     
     if (hasNight) {
       const nightSlots = hours24.filter(h => h.isNight);
@@ -157,7 +160,10 @@ const SkyTimelineUI = {
       if (avgNightClouds <= 15) skySummary = "Clear sky";
       else if (avgNightClouds <= 50) skySummary = "Partially clouded";
       
-      insights.push(`🌌 <b>Night Sky:</b> ${skySummary} predicted for the dark hours.`);
+      insights.push(`<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)">` + 
+                    `🌌 <b>Night Sky:</b> ${skySummary} during dark hours.` +
+                    `<div class="custom-tooltip" style="width:180px;"><b>Averaged Cloud Cover:</b> The predicted overhead obscuration specifically during the sun-down hours of your mission.</div>` +
+                    `</span>`);
       if (maxNightClouds >= 100) insights.push(`☁️ <b>Total Obscuration:</b> 100% cloud cover forecast during night hours.`);
 
       const moonName = this._getMoonPhaseName(moonPhase);
@@ -194,7 +200,10 @@ const SkyTimelineUI = {
       else if (starScore >= 60) starQuality = "Good";
       else if (starScore >= 35) starQuality = "Fair";
 
-      insights.push(`✨ <b>Stargazing Quality:</b> ${starScore}/100 (${starQuality} viewing potential).`);
+      insights.push(`<span class="has-tooltip" onclick="toggleCustomTooltip(event, this)">` +
+                    `✨ <b>Stargazing Quality:</b> ${starScore}/100 (${starQuality}).` +
+                    `<div class="custom-tooltip" style="width:200px;"><b>Celestial Quality:</b> Measures the depth of darkness. High scores require clear skies and <b>minimal moonlight</b> to prevent star wash-out.</div>` +
+                    `</span>`);
 
       if (activeToday) {
         const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
