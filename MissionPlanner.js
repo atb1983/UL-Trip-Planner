@@ -152,14 +152,24 @@ class MissionPlanner {
       if (result.weather.days) {
         result.weather.days.forEach((day, idx) => {
           // Keep hourly data only for the first 24h block (required for Sky Timeline).
-          // Pruning subsequent days significantly reduces payload weight.
+          // Pruning subsequent days significantly reduces payload weight
           if (idx > 0) delete day.hourly;
         });
       }
 
-      // Prune astroEvents to just names/dates for journaling to keep payload small
-      if (result.weather.astroEvents) result.weather.astroEvents = result.weather.astroEvents.slice(0, 8).map(ev => ({ name: ev.name, date: ev.date }));
+      // Prune astroEvents: Dates must be strings to prevent serialization failure.
+      if (result.weather.astroEvents) {
+        result.weather.astroEvents = result.weather.astroEvents.slice(0, 10).map(ev => {
+          const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
+          return { name: ev.name, date: isNaN(d.getTime()) ? "" : d.toISOString(), type: ev.type };
+        });
+      }
     }
+
+    // CRITICAL: Remove redundant structures already rendered into HTML to stay under 50KB limit
+    if (result.briefing) delete result.briefing.sections;
+    if (result.weather) delete result.weather.missionSlots;
+    delete result.missionSlots;
 
     const payloadSize = JSON.stringify(result).length;
     console.log(`> [PLANNER] Final Payload Size: ${(payloadSize / 1024).toFixed(2)} KB`);
