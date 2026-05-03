@@ -790,7 +790,18 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
   if (!isSilent) {
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
-    document.getElementById('loader').classList.remove('hidden');
+    const loader = document.getElementById('loader');
+    if (loader) {
+      loader.classList.remove('hidden');
+      const loaderMessage = document.getElementById('loader-message');
+      const loaderSubMessage = document.getElementById('loader-sub-message');
+      const weatherMode = document.getElementById('logic-in').value;
+      
+      if (loaderMessage) loaderMessage.innerText = "Calculating mission parameters...";
+      if (loaderSubMessage) {
+        loaderSubMessage.innerText = (weatherMode === 'mock') ? "Simulating weather and astronomical events..." : "Fetching live weather and celestial data...";
+      }
+    }
   } else {
     // Subtle UI feedback for loadout change
     const gearTab = document.getElementById('view-gear-tab');

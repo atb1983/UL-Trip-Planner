@@ -1066,17 +1066,54 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
   }
 
   #loader b {
-  display: inline-block;
-  animation: pulse 2.5s infinite;
-}
+    display: inline-block;
+    animation: pulse 2.5s infinite;
+  }
 
-@keyframes pulse {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.1); opacity: 0.7; }
-  100% { transform: scale(1); opacity: 1; }
-}
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+  }
 
-/* Optional: Add a spinning ring around the icon */
+  /* Full-screen loader overlay */
+  .loader-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.9); /* Dark overlay */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000; /* Ensure it's on top */
+    backdrop-filter: blur(5px); /* Subtle blur effect */
+    transition: opacity 0.3s ease;
+  }
+
+  .loader-content {
+    text-align: center;
+    color: #fff;
+    font-size: 1.2em;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+
+  .loader-message {
+    margin-top: 20px;
+    font-size: 1.1em;
+    color: var(--accent);
+  }
+
+  .loader-sub-message {
+    margin-top: 10px;
+    font-size: 0.8em;
+    color: #aaa;
+    opacity: 0.7;
+  }
+
+  /* Spinner-ring is already defined in Styles.html */
 .spinner-ring {
   width: 50px;
   height: 50px;
