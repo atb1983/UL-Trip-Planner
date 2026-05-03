@@ -301,6 +301,14 @@
           const typeClass = 'type-' + ev.type;
           const emoji = this.getIcon(ev.type);
           const escapedName = ev.name.replace(/'/g, "\\'");
+          const zhr = ev.zhr || 0;
+          const dist = ev.dist || 0;
+          const link = ev.link || "";
+
+          // Direct NASA JPL Link Button
+          const linkHtml = (link && link !== "undefined" && link !== "") 
+            ? `<a href="${link}" target="_blank" class="add-cal-btn" title="View NASA Details" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗</a>` 
+            : "";
 
           card.innerHTML = `
             <div class="event-date">
@@ -344,7 +352,7 @@
         },
 
         /** Helper for Calendar RPC */
-        performAddAction(btn, name, dateStr) {
+        performAddAction(btn, name, dateStr, description) {
           if (!this.server) return alert("Calendar Error: Server bridge unavailable.");
           
           const originalContent = btn.innerHTML;

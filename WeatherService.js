@@ -342,7 +342,6 @@ const WeatherInteractor = {
   getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
-    const astroEventsService = ServiceRegistry.getAstroEventsService();
     
     let data;
     if (weatherMode === 'manual') {
@@ -418,10 +417,6 @@ const WeatherInteractor = {
         }
       }
     }
-
-    // Fetch astronomical events for the location
-    const today = new Date(data.dt * 1000);
-    data.astroEvents = astroEventsService.fetchEvents(location, today, 30); // Fetch for next 30 days
 
     data.missionSlots = this._extractMissionSlots(data, duration, startIdx);
     return data;
