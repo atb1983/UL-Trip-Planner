@@ -133,6 +133,13 @@ window.addEventListener('load', function() {
  * Merged and fixed to support both bottom nav and mission stepper.
  */
 function switchMainTab(tabId) {
+  // Prevent navigation to locked tabs
+  // If mission is NOT ready, prevent going to summary or log
+  if (!isMissionLocked && (tabId === 'summary' || tabId === 'log')) {
+    showToast("🔒 Complete gear checklist to proceed.");
+    return;
+  }
+  // If mission IS ready, prevent going back to briefing or gear
   if (isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
     showToast("🔒 Mission is deployed and locked.");
     return;
@@ -156,10 +163,32 @@ function switchMainTab(tabId) {
     const stepEl = document.getElementById('mstep-' + step);
     if (!stepEl) return;
     stepEl.classList.remove('active', 'completed', 'disabled');
-    if (idx < currentIdx) stepEl.classList.add('completed');
-    else if (idx === currentIdx) stepEl.classList.add('active');
 
-    if (isMissionLocked && (step === 'briefing' || step === 'gear')) stepEl.classList.add('disabled');
+    // Determine if a step should be disabled
+    const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'log')) || // Lock summary/log if not ready
+                             (isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
+
+    const labelSpan = stepEl.querySelector('.step-label');
+    if (shouldBeDisabled) {
+      stepEl.classList.add('disabled');
+      // Add lock icon to label
+      if (labelSpan) {
+        let baseLabel = labelSpan.getAttribute('data-base-label');
+        if (!baseLabel) { // Store original label if not already stored
+          baseLabel = labelSpan.innerText;
+          labelSpan.setAttribute('data-base-label', baseLabel);
+        }
+        labelSpan.innerHTML = `🔒 ${baseLabel}`;
+      }
+    } else {
+      // Re-enable and restore original label
+      if (labelSpan) {
+        const baseLabel = labelSpan.getAttribute('data-base-label');
+        if (baseLabel) labelSpan.innerText = baseLabel; // Restore original label
+      }
+      if (idx < currentIdx) stepEl.classList.add('completed');
+      else if (idx === currentIdx) stepEl.classList.add('active');
+    }
   });
 
   // 3. Update Bottom Nav styling
@@ -171,13 +200,20 @@ function switchMainTab(tabId) {
     // Add Lock Visual Indicator to Bottom Nav
     const iconSpan = btn.querySelector('span');
     if (iconSpan) {
-      const isRestricted = onClick.includes("'briefing'") || onClick.includes("'gear'");
+      const isBriefingOrGear = onClick.includes("'briefing'") || onClick.includes("'gear'");
+      const isSummaryOrLog = onClick.includes("'summary'") || onClick.includes("'log'");
       let baseIcon = iconSpan.getAttribute('data-base-icon');
       if (!baseIcon) {
         baseIcon = iconSpan.innerText;
         iconSpan.setAttribute('data-base-icon', baseIcon);
       }
-      iconSpan.innerText = (isMissionLocked && isRestricted) ? '🔒' : baseIcon;
+
+      // Apply lock icon based on mission state
+      if ((!isMissionLocked && isSummaryOrLog) || (isMissionLocked && isBriefingOrGear)) {
+        iconSpan.innerText = '🔒';
+      } else {
+        iconSpan.innerText = baseIcon;
+      }
     }
   });
 
@@ -211,7 +247,7 @@ function exitMissionReadyMode() {
   document.getElementById('view-briefing-tab').classList.remove('locked-tab');
   document.getElementById('view-gear-tab').classList.remove('locked-tab');
   
-  switchMainTab('summary'); // Refresh visual state
+  switchMainTab('gear'); // Navigate directly to gear for editing
   showToast("🔓 Mission unlocked for editing.");
 }
 
@@ -384,7 +420,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
     <div class="log-editor-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
         <div>
-          <span class="log-section-title" style="margin-bottom: 4px;">📝 DEBRIEFING</span>
+          <span class="log-section-title" style="margin-bottom: 4px;">📝 TRIP LOG</span>
           <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
           <div style="font-size: 12px; color: #aaa; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
         </div>
