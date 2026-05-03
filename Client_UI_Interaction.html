@@ -171,14 +171,47 @@ function exitMissionReadyMode() {
   updateActiveMissionBadgeVisibility();
 }
 
-function showGearConfigModal() {
-  google.script.run
-    .withSuccessHandler(html => { 
-      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
-    })
-    .withFailureHandler(handleGlobalError)
-    .showSettingsDialog();
-}
+/**
+ * Toggles the global options menu overlay.
+ */
+window.toggleGlobalMenu = function(event) {
+  if (event) event.stopPropagation();
+  const overlay = document.getElementById('global-menu-overlay');
+  if (overlay) overlay.classList.toggle('hidden');
+};
+
+/**
+ * Routes global menu actions to their respective handlers.
+ */
+window.handleMenuAction = function(action) {
+  toggleGlobalMenu(); // Close the menu
+  switch (action) {
+    case 'packwizard':
+      openGearSheet();
+      break;
+    case 'sync':
+      google.script.run
+        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔄 SYNC LIBRARY"); })
+        .withFailureHandler(handleGlobalError)
+        .showSyncDialog();
+      break;
+    case 'astro':
+      google.script.run
+        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
+        .withFailureHandler(handleGlobalError)
+        .showAstroEventsDialog();
+      break;
+    case 'lunar':
+      google.script.run
+        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🌙 LUNAR FORECAST"); })
+        .withFailureHandler(handleGlobalError)
+        .showLunarPhaseDialog();
+      break;
+    case 'reset':
+      clearCache();
+      break;
+  }
+};
 
 /**
  * Shows a generic confirmation dialog using the webapp-modal-overlay.
@@ -186,9 +219,9 @@ function showGearConfigModal() {
  * @param {string} message - The message to display.
  * @param {string} confirmText - Text for the confirm button.
  * @param {string} cancelText - Text for the cancel button.
- * @param {Function} onConfirmCallback - Function to call if confirmed.
+ * @param {string} onConfirmCallbackName - The name of the global function to call if confirmed.
  */
-function showConfirmDialog(title, message, confirmText, cancelText, onConfirmCallback) {
+window.showConfirmDialog = function(title, message, confirmText, cancelText, onConfirmCallbackName) {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   const modalOverlay = document.getElementById('webapp-modal-overlay');
@@ -205,21 +238,30 @@ function showConfirmDialog(title, message, confirmText, cancelText, onConfirmCal
       <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
       <div style="display: flex; gap: 15px;">
         <button onclick="closeWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="closeWebAppModal(); window.${onConfirmCallback.name}();" style="background: #e74c3c; flex: 1; margin: 0;">${confirmText}</button>
+        <button onclick="closeWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: #e74c3c; flex: 1; margin: 0;">${confirmText}</button>
       </div>
     </div>
   `;
   modalOverlay.classList.remove('hidden');
-}
+};
 
-function showGearConfigModal() {
+window.showGearConfigModal = function() {
   google.script.run
-    .withSuccessHandler(html => {
-      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG");
+    .withSuccessHandler(html => { 
+      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
     })
     .withFailureHandler(handleGlobalError)
     .showSettingsDialog();
-}
+};
+
+window.openBucketListModal = function() {
+  google.script.run
+    .withSuccessHandler(html => {
+      if (html) showWebAppModal(html, "🌟 BUCKET LIST");
+    })
+    .withFailureHandler(handleGlobalError)
+    .showBucketListDialog();
+};
 
 /**
  * UI Selection Helpers (SOLID: DRY)
@@ -396,7 +438,7 @@ function renderMissionSummary() {
       </div>
 
       <button onclick="downloadTripReport(event)" style="background:var(--accent);">📄 EXPORT TRIP REPORT</button>
-      <button onclick="backToWizard()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 START NEW PLAN</button>
+      <button onclick="window.startFreshTrip()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 START NEW PLAN</button>
     </div>
   `;
 }
@@ -675,20 +717,15 @@ function openExternal(type) { // Global function
 }
 
 function backToWizard() { // Global function
-  isMissionLocked = false;
-  localStorage.removeItem('is_mission_locked');
-
   // Reset tab state to Briefing for next mission
   if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   
-  // If mission is active, go to Control Center, otherwise start planning
-  if (isMissionLocked) {
-    changeStep(0);
-  } else {
-    changeStep(1);
-  }
+  // If mission is locked (Dashboard mode), return to Dashboard (0), 
+  // otherwise return to the setup wizard (1)
+  changeStep(isMissionLocked ? 0 : 1);
+
   updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
   window.scrollTo(0, 0);
 }

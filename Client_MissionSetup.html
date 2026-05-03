@@ -119,8 +119,11 @@ window.addEventListener('load', function() {
         } else {
           if (loader) loader.classList.add('hidden');
           if (setupView) setupView.classList.remove('hidden');
-          if (state.params && state.params.startDate !== undefined) changeStep(3);
-          else changeStep(1);
+          // If no result, check if a city was previously entered to determine the step
+          // If cityInput is empty, it's a fresh start, go to step 1.
+          // Otherwise, if params exist (e.g., activity selected, but no city), go to step 3 (location).
+          if (state.params && state.params.cityInput) changeStep(3); // User has entered a city, so they were past step 2
+          else changeStep(1); // Fresh start, go to step 1 (mission profile)
           updateActiveMissionBadgeVisibility();
         }
       }
@@ -145,18 +148,22 @@ window.startFreshTrip = function() {
     "This will unlock and reset your current plan to defaults. Are you sure you want to proceed?",
     "YES, START NEW",
     "CANCEL",
-    _confirmStartFreshTrip // Callback function
+    "_confirmStartFreshTrip" // Pass name as string to ensure reliability in GAS
   );
 };
 
 window._confirmStartFreshTrip = function() {
-  isMissionLocked = false;
+  isMissionLocked = false; 
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
-  google.script.run
-    .withFailureHandler(handleGlobalError)
-    .setMissionLockState(false);
+
+  // Silent background cleanup - suppress timeout errors for user convenience
+  google.script.run.setMissionLockState(false);
+
+  // Optimistic UI transition: ensure setup screens are visible and jump to step 1
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
 
   // Jump to profile creation
   changeStep(1);
