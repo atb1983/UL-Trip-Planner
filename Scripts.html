@@ -496,6 +496,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const mode = localStorage.getItem('journal_mode') || 'quick';
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
+  const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : 'Overnight');
+  const crewLabel = r.dogComing ? "Crew: 👤+🐾" : "Solo 👤";
+  // Extract score factors as a summary of hazards from the briefing score
+  const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No major hazards.";
+
   // Internal Helpers for Technical View
   const renderTechWeatherRow = (id, label, value, currentNote) => {
     const safeNote = currentNote || "";
@@ -545,9 +550,10 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
         <div>          
           <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
-          ${mode === 'quick' ? `
-            <div style="font-size: 12px; color: #aaa; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
-          ` : ''}
+          <div style="font-size: 11px; color: #aaa; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.6;">
+            ${date.toLocaleDateString()} • <b>${activityLabel}</b><br>            
+            ${durationLabel} • ${crewLabel} ${mode === 'quick' ? `<br>${weatherSummary} • <b style="color:var(--accent)">${season}</b>` : ''}
+          </div>
         </div>
         <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(255,255,255,0.05); font-size:11px; border:1px solid #444; border-radius: 30px;">📄 EXPORT PDF</button>
       </div>
@@ -557,6 +563,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
           <span class="journal-section-title">Environmental Performance</span>
           ${renderTechWeatherRow('time', 'Observation Time', r.weather?.lastUpdated || 'N/A', draft.techNotes?.time)}
           ${renderTechWeatherRow('cond', 'Conditions', weatherSummary, draft.techNotes?.cond)}
+          ${renderTechWeatherRow('hazards', 'Hazard Snapshot', hazardsSummary, draft.techNotes?.hazards)}
           ${renderTechWeatherRow('solar', 'Solar (SR/SS)', `🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}`, draft.techNotes?.solar)}
           ${renderTechWeatherRow('thermal', 'Thermal Extremes', `📈 ${mDay1?.peak?.temp}°C / 📉 ${mDay1?.cold?.temp}°C`, draft.techNotes?.thermal)}
           ${renderTechWeatherRow('lunar', 'Lunar Context', getLunarDisplay(r.weather?.moonPhase), draft.techNotes?.lunar)}
@@ -596,6 +603,10 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
               <div class="slider-group" style="margin-bottom: 0;">
                 <label>Dur (hrs) <span id="log-actual-dur-val" class="slider-value">0.0 hrs</span></label>
                 <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="${draft.dur || 0.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
+              </div>
+              <div class="slider-group" style="margin-bottom: 0;">
+                <label>Activity Intensity <span id="log-actual-intensity-val" class="slider-value">0</span></label>
+                <input type="range" id="log-actual-intensity" class="log-slider" min="1" max="5" step="1" value="${draft.intensity || 3}" oninput="document.getElementById('log-actual-intensity-val').innerText = this.value; saveJournalDraft();">
               </div>
             </div>
             <div class="log-textarea-group" style="margin-bottom: 0;">
@@ -678,6 +689,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   
   document.getElementById('log-actual-dist-val').innerText = (draft.dist || 0.0) + ' km';
   document.getElementById('log-actual-dur-val').innerText = (draft.dur || 0.0) + ' hrs';
+  document.getElementById('log-actual-intensity-val').innerText = (draft.intensity || 3);
   updateCharCounter('trip-notes', 500);
   updateCharCounter('trip-challenges', 500);
   updateCharCounter('trip-unused-items', 200);
@@ -764,6 +776,7 @@ function saveJournalDraft() { // Global function
     dist: document.getElementById('log-actual-dist')?.value,
     dur: document.getElementById('log-actual-dur')?.value,
     tags: Array.from(document.getElementById('log-mission-tags')?.selectedOptions || []).map(o => o.value),
+    intensity: document.getElementById('log-actual-intensity')?.value,
     tripRating: document.getElementById('trip-rating-box')?.getAttribute('data-value'),
     fcstRating: document.getElementById('weather-accuracy-rating-box')?.getAttribute('data-value'),
     coldRating: document.getElementById('cold-rating-box')?.getAttribute('data-value'),
@@ -776,6 +789,7 @@ function saveJournalDraft() { // Global function
     techNotes: {
       time: document.getElementById('note-time')?.value,
       cond: document.getElementById('note-cond')?.value,
+      hazards: document.getElementById('note-hazards')?.value,
       solar: document.getElementById('note-solar')?.value,
       thermal: document.getElementById('note-thermal')?.value,
       lunar: document.getElementById('note-lunar')?.value,
@@ -864,6 +878,7 @@ function saveCurrentTripLog() { // Global function
     terrainRating: parseInt(document.getElementById('terrain-rating-box')?.getAttribute('data-value')) || 0,
     gearRating: parseInt(document.getElementById('gear-performance-rating-box')?.getAttribute('data-value')) || 0,
     actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
+    actualIntensity: parseInt(document.getElementById('log-actual-intensity')?.value) || 3,
     actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
     waterStatus: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val') || 'ideal',
     foodStatus: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val') || 'ideal',
