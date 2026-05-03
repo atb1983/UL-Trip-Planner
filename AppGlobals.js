@@ -334,11 +334,18 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     // 1. Mission Lock Guard: If the mission is locked (deployed), we serve the frozen result.
     // This ensures we don't call external APIs for a mission that is already committed.
     const isLocked = SessionService.getLocked();
-    if (isLocked && !forceRefresh) {
-      console.log("> [RPC] serving locked mission from cache.");
+    
+    if (forceRefresh) {
+      console.log("> [RPC] Force refresh requested. Clearing Mission Lock...");
+      SessionService.setLocked(false);
+    }
+
+    if (SessionService.getLocked()) {
+      console.log("> [JOURNAL-LOG] Serving locked mission. Skipping new generation.");
       const frozenResult = SessionService.getResult();
       if (frozenResult) return frozenResult;
     }
+    console.log("> [JOURNAL-LOG] Mission not locked. Proceeding to Plan...");
 
     let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
 
@@ -526,7 +533,7 @@ function getLastMissionState() {
   
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
-    activity: "walking",
+    activity: "walk",
     manualTemp: "gt18",
     cityInput: "",
     weatherMode: "live",
@@ -629,9 +636,12 @@ function clearAllCaches() {
     const cache = CacheService.getScriptCache();
     cache.removeAll(); 
     SessionService.clear();
-    SpreadsheetApp.getUi().alert('✅ Cache and Session cleared. \n\nIMPORTANT: If the error persists, go to "Deploy > Manage Deployments" and create a NEW VERSION.');
+    
+    console.log("> [SYSTEM] Factory Reset complete. Properties and Cache cleared.");
+    return { success: true, message: "System reset successful." };
   } catch (e) {
-    SpreadsheetApp.getUi().alert('❌ Error: ' + e.message);
+    console.error("> [SYSTEM] Reset failed: " + e.message);
+    return ErrorHandler.format(e);
   }
 }
 

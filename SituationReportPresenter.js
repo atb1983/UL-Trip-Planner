@@ -206,8 +206,14 @@ const SituationReportPresenter = {
       weatherObj.recentRain
     );
 
+    // Granular Intensity Indicator (Walk: 1, Hike: 2, Run/Cycle: 4)
+    const intensityMap = { 'walk': 1, 'hike': 2, 'run': 4, 'cycling': 4 };
+    const baseAct = act.includes('run') ? 'run' : (act.includes('cycl') ? 'cycling' : (act.includes('hike') ? 'hike' : 'walk'));
+    const level = intensityMap[baseAct] || 1;
+    const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
+
     const sections = [
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), isHighIntensity ? "🏃" : "🥾"),
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
@@ -218,13 +224,41 @@ const SituationReportPresenter = {
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
     const severityClass = maxWeatherColor === '#1c4595' || maxWeatherColor === '#3498db' ? 'blue' : (maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"));
 
+    // Defensive Journal Construction
+    let journalTechNotes = "";
+    console.log("> [JOURNAL-LOG] Starting text assembly for location:", location);
+    try {
+      const totalWeight = (totalList || []).reduce((acc, item) => acc + (parseFloat(item.weight) || 0), 0).toFixed(2);
+      console.log("> [JOURNAL-LOG] Weight calculated:", totalWeight);
+      journalTechNotes = `[MISSION LOG: ${location.toUpperCase()}]\n` +
+        `Date: ${dateLabels[0].date} (${dateLabels[0].weekday})\n` +
+        `Objective: ${activity.toUpperCase()} (${duration})\n` +
+        `Safety Score: ${score.value}/100\n` +
+        `Thermal Target: ${targetTemp}ºC (${gearRange} Profile)\n\n` +
+        `WEATHER SUMMARY:\n` +
+        `- Condition: ${check.condition || "Clear"}\n` +
+        `- Peak Wind: ${maxWind} km/h\n` +
+        `- Precip Risk: ${maxRain}%\n\n` +
+        `LOGISTICS:\n` +
+        `- Loadout Weight: ${totalWeight} kg\n` +
+        `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
+        `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
+        `TACTICAL NOTES:\n` +
+        `${(tacticalAdvice || "").replace(/<[^>]*>?/gm, '')}`;
+      console.log("> [JOURNAL-LOG] Final string assembly successful.");
+    } catch (e) {
+      console.error("Journal Gen Error:", e);
+      journalTechNotes = "Log generation failed. Please check mission parameters.";
+    }
+
     return {
       briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
       envTacticsHtml: envTacticsHtml,
-      skyTimelineHtml: skyTimelineHtml
+      skyTimelineHtml: skyTimelineHtml,
+      journalTechNotes: journalTechNotes
     };
   },
 

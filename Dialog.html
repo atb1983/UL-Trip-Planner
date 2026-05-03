@@ -77,5 +77,35 @@
   <?!= include('Client_Journal'); ?>
   <?!= include('Client_ResultDisplay'); ?>
   <?!= include('Client_MissionSetup'); ?>
+
+  <script>
+    /**
+     * Global handler for downloading the Trip Journal.
+     * Resolves the ReferenceError and provides .txt export functionality.
+     */
+    function downloadTripReport() {
+      const journalEl = document.getElementById('journal-notes-area') || 
+                        document.getElementById('journal-tech-notes') ||
+                        document.querySelector('.journal-content-area');
+      
+      let content = journalEl ? (journalEl.value || journalEl.innerText || "") : "";
+      
+      // Fallback to the raw data object if the DOM element is empty or missing
+      if (!content && window.currentMissionResult) {
+        content = window.currentMissionResult.journalTechNotes;
+      }
+
+      if (!content || content.length < 10) {
+        alert("No journal data available to download. Please generate a plan first.");
+        return;
+      }
+
+      const blob = new Blob([content], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Trip_Journal_${new Date().toISOString().split('T')[0]}.txt`;
+      a.click();
+    }
+  </script>
 </body>
 </html>
