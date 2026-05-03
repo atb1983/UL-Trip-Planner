@@ -691,10 +691,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
 
           <div class="log-textarea-group" style="margin-bottom: 0;">
             <label>Unused Gear</label>
-            <div style="display: flex; gap: 8px;">
-              <textarea id="trip-unused-items" class="log-textarea" placeholder="Items that stayed in the pack..." rows="2" oninput="updateCharCounter('trip-unused-items', 200); saveJournalDraft();" style="flex: 1;">${draft.unused || ''}</textarea>
-              <button onclick="autoFillUnusedGear()" style="width: auto; margin: 0; background: rgba(52,152,219,0.05); border: 1px solid #444; color: #888; font-size: 10px;">🪄 AUTO</button>
-            </div>
+            <textarea id="trip-unused-items" class="log-textarea" placeholder="Items that stayed in the pack..." rows="2" oninput="updateCharCounter('trip-unused-items', 200); saveJournalDraft();">${draft.unused || ''}</textarea>
             <span id="trip-unused-items-counter" class="char-counter">0/200</span>
           </div>
         </div>
@@ -768,17 +765,6 @@ function getSeasonFromMonth(m) { // Global function
   if (m >= 5 && m <= 7) return "Summer ☀️";
   if (m >= 8 && m <= 10) return "Autumn 🍂";
   return "Winter ❄️";
-}
-
-function autoFillUnusedGear() { // Global function
-  const items = document.querySelectorAll('.todo-item:not(.checked)');
-  const unusedNames = Array.from(items).map(el => el.querySelector('span').innerText.replace(/\s*\(Worn\)\s*/g, '').trim());
-  const textarea = document.getElementById('trip-unused-items');
-  if (textarea && unusedNames.length > 0) {
-    textarea.value = unusedNames.join(', ');
-    updateCharCounter('trip-unused-items', 200);
-    saveJournalDraft();
-  }
 }
 
 function updateCharCounter(id, max) { // Global function
