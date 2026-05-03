@@ -160,6 +160,9 @@ const CONFIG = {
     CACHE_VERSION: "weather_v9", // Added recentRain to SituationReportView.renderEnvTactics
     CACHE_TTL: 900 // 15 mins
   },
+  ASTRO: {
+    CACHE_TTL: 43200 // 12 hours
+  },
   SHEETS: {
     CLOTHING: "Clothing & Activities",
     SLEEP: "Sleep System"

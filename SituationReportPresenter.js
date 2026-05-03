@@ -6,6 +6,7 @@ const SituationReportPresenter = {
     const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
+    const astroEvents = weatherObj?.astroEvents || [];
 
     // Populate Sky Awareness Timeline if forecast data is available
     if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
@@ -20,7 +21,8 @@ const SituationReportPresenter = {
             d1.sunsetRaw, 
             d1.sunriseRaw, 
             weatherObj.moonPhase, 
-            lat, 
+            lat,
+            astroEvents, // Pass fetched astro events
             SituationReportView.getWeatherEmoji.bind(SituationReportView),
             duration
           );

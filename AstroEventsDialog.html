@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      :root {
+        --bg: #0a0a0a;
+        --card: #141414;
+        --accent: #3498db;
+        --text: #f0f0f0;
+        --border: #2a2a2a;
+        --sun: #f1c40f;
+      }
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 20px;
+        line-height: 1.5;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 10px;
+        margin-bottom: 25px;
+      }
+      .controls { margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px; }
+      .search-wrapper { position: relative; }
+      .search-wrapper input {
+        width: 100%;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 40px;
+        color: #fff;
+        outline: none;
+        font-size: 14px;
+      }
+      .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+      .clear-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.5; font-size: 18px; display: none; }
+      .clear-icon:hover { opacity: 1; color: var(--accent); }
+      
+      .filter-bar { display: flex; gap: 8px; }
+      .filter-btn {
+        flex: 1;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        color: #888;
+        cursor: pointer;
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.2s ease;
+      }
+      .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(52, 152, 219, 0.1); }
+      .filter-btn span { font-size: 16px; }
+
+      .header h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
+      .event-list { display: flex; flex-direction: column; gap: 12px; }
+      .event-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        border-radius: 8px;
+        padding: 15px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        transition: transform 0.2s;
+      }
+      .event-card:hover { transform: translateX(5px); background: rgba(255,255,255,0.02); }
+      .event-date {
+        min-width: 80px;
+        text-align: center;
+        border-right: 1px solid rgba(255,255,255,0.05);
+        padding-right: 15px;
+      }
+      .event-actions { margin-left: auto; }
+      .add-cal-btn {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid var(--border);
+        color: var(--accent);
+        border-radius: 6px;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-size: 16px;
+      }
+      .add-cal-btn:hover { background: rgba(52, 152, 219, 0.1); border-color: var(--accent); transform: scale(1.1); }
+      .add-cal-btn:active { transform: scale(0.9); }
+      .event-date .day { font-size: 24px; font-weight: 900; display: block; color: #fff; }
+      .event-date .month { font-size: 11px; text-transform: uppercase; font-weight: 800; opacity: 0.5; color: var(--accent); }
+      .event-info { flex: 1; }
+      .event-name { font-weight: 700; font-size: 16px; margin-bottom: 4px; display: block; color: #fff; }
+      .event-type {
+        font-size: 9px;
+        text-transform: uppercase;
+        font-weight: 900;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: rgba(255,255,255,0.05);
+        color: var(--accent);
+        letter-spacing: 0.5px;
+      }
+      .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
+      .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
+      #loading { text-align: center; padding: 40px; opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h2>🔭 CELESTIAL OUTLOOK</h2>
+      <div style="font-size: 11px; opacity: 0.5;">90-DAY FORECAST</div>
+    </div>
+
+    <div class="controls">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
+        <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
+      </div>
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
+        <button class="filter-btn" onclick="updateCategoryFilter('meteor', this)"><span>🌠</span> Meteors</button>
+        <button class="filter-btn" onclick="updateCategoryFilter('eclipse', this)"><span>🌑</span> Eclipses</button>
+      </div>
+    </div>
+
+    <div id="loading">Scanning the skies for upcoming events...</div>
+    <div id="eventList" class="event-list"></div>
+
+    <script>
+      let allAstroEvents = [];
+      let currentTypeFilter = 'all';
+
+      window.onload = function() {
+        google.script.run
+          .withSuccessHandler(data => {
+            allAstroEvents = data;
+            renderEvents(data);
+          })
+          .withFailureHandler(showError)
+          .getAstroEventsData();
+      };
+
+      function updateCategoryFilter(type, btn) {
+        currentTypeFilter = type;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyFilters();
+      }
+
+      function clearSearchInput() {
+        document.getElementById('searchInput').value = '';
+        applyFilters();
+      }
+
+      function applyFilters() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const clearBtn = document.getElementById('clearSearch');
+        clearBtn.style.display = query ? 'block' : 'none';
+
+        const filtered = allAstroEvents.filter(event => {
+          const matchType = currentTypeFilter === 'all' || event.type === currentTypeFilter;
+          const matchSearch = event.name.toLowerCase().includes(query);
+          return matchType && matchSearch;
+        });
+
+        renderEvents(filtered, true);
+      }
+
+      function renderEvents(events, isFiltering = false) {
+        const container = document.getElementById('eventList');
+        if (!isFiltering) {
+          document.getElementById('loading').style.display = 'none';
+        }
+        
+        container.innerHTML = '';
+
+        if (!events || events.length === 0) {
+          container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
+          return;
+        }
+
+        events.forEach(event => {
+          const date = new Date(event.date);
+          const card = document.createElement('div');
+          card.className = 'event-card';
+          
+          const typeClass = 'type-' + event.type;
+          const emoji = event.type === 'meteor' ? '🌠' : (event.type === 'eclipse' ? '🌑' : '✨');
+
+          const escapedName = event.name.replace(/'/g, "\\'");
+
+          card.innerHTML = `
+            <div class="event-date">
+              <span class="day">${date.getDate()}</span>
+              <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
+            </div>
+            <div class="event-info">
+              <span class="event-name">${emoji} ${event.name}</span>
+              <span class="event-type ${typeClass}">${event.type}</span>
+            </div>
+            <div class="event-actions">
+              <button class="add-cal-btn" title="Add to Google Calendar" onclick="addToCalendar(event, '${escapedName}', '${event.date}')">📅</button>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      function addToCalendar(e, name, dateStr) {
+        const btn = e.currentTarget;
+        const originalContent = btn.innerHTML;
+        btn.innerHTML = '⌛';
+        btn.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(() => {
+            btn.innerHTML = '✅';
+            setTimeout(() => {
+              btn.innerHTML = originalContent;
+              btn.disabled = false;
+            }, 2000);
+          })
+          .withFailureHandler(err => {
+            btn.innerHTML = '❌';
+            setTimeout(() => {
+              btn.innerHTML = originalContent;
+              btn.disabled = false;
+            }, 2000);
+            alert("Failed to add to calendar: " + err);
+          })
+          .addAstroEventToCalendar(name, dateStr);
+      }
+
+      function showError(err) {
+        document.getElementById('loading').innerHTML = '<span style="color: #e74c3c">Error fetching data: ' + err + '</span>';
+      }
+    </script>
+  </body>
+</html>
