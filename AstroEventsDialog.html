@@ -145,77 +145,97 @@
     <div id="eventList" class="event-list"></div>
 
     <script>
-      let allAstroEvents = [];
-      let currentTypeFilter = 'all';
-      const initialLoc = "<?= initialLocation ?>";
+      /**
+       * ASTRO OUTLOOK PLUGIN ENGINE
+       * Decoupled controller for astronomical event management.
+       */
+      const AstroOutlook = {
+        config: {
+          initialLoc: "<?= initialLocation ?>",
+          debug: true
+        },
+        state: {
+          events: [],
+          typeFilter: 'all',
+          searchQuery: ''
+        },
 
-      window.onload = function() {
-        google.script.run
-          .withSuccessHandler(data => {
-            try {
-              if (data && data.error) {
-                showError(data.error);
-                return;
-              }
-              allAstroEvents = data.events || [];
-              document.getElementById('location-display').innerText = '📍 ' + (data.location || "Default");
-              renderEvents(allAstroEvents);
-            } catch (e) {
-              showError("UI Error: " + e.message);
+        init() {
+          this.log("RPC: getAstroEventsData initiated...");
+          google.script.run
+            .withSuccessHandler(data => this.handleSuccess(data))
+            .withFailureHandler(err => this.showError(err))
+            .getAstroEventsData(this.config.initialLoc);
+        },
+
+        log(msg) {
+          const dLog = document.getElementById('debug-log');
+          if (!dLog && this.config.debug) {
+            const loader = document.getElementById('loading');
+            if (loader) {
+              loader.innerHTML = "Scanning the skies...<br><div id='debug-log' style='margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;'></div>";
             }
-          })
-          .withFailureHandler(showError)
-          .getAstroEventsData(initialLoc);
-      };
+          }
+          const logEl = document.getElementById('debug-log');
+          if (logEl) logEl.innerHTML += `&gt; [DEBUG] ${msg}<br>`;
+        },
 
-      function updateCategoryFilter(type, btn) {
-        currentTypeFilter = type;
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        applyFilters();
-      }
+        handleSuccess(data) {
+          this.log(`RPC SUCCESS: Payload received (${data ? 'valid' : 'null'})`);
+          if (data && data.error) return this.showError(data.error);
+          
+          this.state.events = data.events || [];
+          document.getElementById('location-display').innerText = '📍 ' + (data.location || "Default");
+          
+          this.log(`DATA: Processing ${this.state.events.length} items`);
+          document.getElementById('loading').style.display = 'none';
+          this.render();
+        },
 
-      function clearSearchInput() {
-        document.getElementById('searchInput').value = '';
-        applyFilters();
-      }
+        updateFilter(type, btn) {
+          this.state.typeFilter = type;
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.render();
+        },
 
-      function applyFilters() {
-        const query = document.getElementById('searchInput').value.toLowerCase();
-        const clearBtn = document.getElementById('clearSearch');
-        clearBtn.style.display = query ? 'block' : 'none';
+        updateSearch(val) {
+          this.state.searchQuery = val.toLowerCase();
+          document.getElementById('clearSearch').style.display = val ? 'block' : 'none';
+          this.render();
+        },
 
-        const filtered = allAstroEvents.filter(event => {
-          const matchType = currentTypeFilter === 'all' || event.type === currentTypeFilter;
-          const matchSearch = event.name.toLowerCase().includes(query);
-          return matchType && matchSearch;
-        });
+        clearSearch() {
+          document.getElementById('searchInput').value = '';
+          this.updateSearch('');
+        },
 
-        renderEvents(filtered, true);
-      }
+        render() {
+          const container = document.getElementById('eventList');
+          container.innerHTML = '';
 
-      function renderEvents(events, isFiltering = false) {
-        const container = document.getElementById('eventList');
-        const loading = document.getElementById('loading');
-        
-        if (!isFiltering) loading.style.display = 'none';
-        
-        container.innerHTML = '';
+          const filtered = this.state.events.filter(ev => {
+            const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
+            const matchSearch = ev.name.toLowerCase().includes(this.state.searchQuery);
+            return matchType && matchSearch;
+          });
 
-        if (!events || !Array.isArray(events) || events.length === 0) {
-          container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
-          return;
-        }
+          if (filtered.length === 0) {
+            container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
+            return;
+          }
 
-        events.forEach(event => {
-          const date = new Date(event.date);
+          filtered.forEach(ev => container.appendChild(this.createCard(ev)));
+        },
+
+        createCard(ev) {
+          const date = new Date(ev.date);
           const card = document.createElement('div');
           card.className = 'event-card';
           
-          const typeClass = 'type-' + event.type;
-          const emoji = event.type === 'meteor' ? '🌠' : (event.type === 'eclipse' ? '🌑' : '✨');
-
-          const escapedName = event.name.replace(/'/g, "\\'");
+          const typeClass = 'type-' + ev.type;
+          const emoji = this.getIcon(ev.type);
+          const escapedName = ev.name.replace(/'/g, "\\'");
 
           card.innerHTML = `
             <div class="event-date">
@@ -223,19 +243,42 @@
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
             </div>
             <div class="event-info">
-              <span class="event-name">${emoji} ${event.name}</span>
-              <span class="event-type ${typeClass}">${event.type}</span>
+              <span class="event-name">${emoji} ${ev.name}</span>
+              <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
             <div class="event-actions">
-              <button class="add-cal-btn" title="Add to Google Calendar" onclick="addToCalendar(event, '${escapedName}', '${event.date}')">📅</button>
+              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}')">📅</button>
             </div>
           `;
-          container.appendChild(card);
-        });
-      }
+          return card;
+        },
 
-      function addToCalendar(e, name, dateStr) {
-        const btn = e.currentTarget;
+        getIcon(type) {
+          switch(type) {
+            case 'meteor': return '🌠';
+            case 'eclipse': return '🌑';
+            case 'neo': return '☄️';
+            case 'moon': return '🌙';
+            case 'planet': return '🪐';
+            default: return '✨';
+          }
+        },
+
+        addToCalendar(e, name, dateStr) {
+          const btn = e.currentTarget;
+          this.performAddAction(btn, name, dateStr);
+        },
+
+        showError(err) {
+          this.log(`ERR: ${err}`);
+          const loading = document.getElementById('loading');
+          loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
+                              `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
+          loading.style.display = 'block';
+        },
+
+        /** Helper for Calendar RPC */
+        performAddAction(btn, name, dateStr) {
         const originalContent = btn.innerHTML;
         btn.innerHTML = '⌛';
         btn.disabled = true;

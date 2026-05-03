@@ -14,18 +14,24 @@ const AstroEventsService = {
    * @returns {Array<Object>} An array of astronomical events.
    */
   fetchEvents(location, startDate, daysAhead = 30, weatherMode = 'live') {
+    console.log(`> [ASTRO] Service initiated for ${location} (${weatherMode})`);
     const cache = CacheService.getScriptCache();
-    let cachedEvents = cache.get(this._cacheKey);
+    // Differentiate cache by mode and location to prevent "sticky" mock data
+    const locId = (location || "global").toLowerCase().replace(/\W/g, '');
+    const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
+    let cachedEvents = cache.get(specificCacheKey);
 
     // If in mock mode, bypass all API calls and return mock data directly
     if (weatherMode === 'mock') {
+      console.log(`> [ASTRO] Returning Mock Data for ${location}`);
       const mocks = this._getMockEvents(startDate, daysAhead);
-      cache.put(this._cacheKey, JSON.stringify(mocks), CONFIG.ASTRO.CACHE_TTL);
+      cache.put(specificCacheKey, JSON.stringify(mocks), CONFIG.ASTRO.CACHE_TTL);
       return mocks;
     }
 
     if (cachedEvents) {
       try {
+        console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
         const parsed = JSON.parse(cachedEvents);
         const now = new Date();
         const valid = parsed.filter(event => new Date(event.date) >= now);
@@ -36,35 +42,44 @@ const AstroEventsService = {
     }
 
     // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
-    const nasaKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY") || "DEMO_KEY";
-    
-    const startStr = Utilities.formatDate(startDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const nasaKey = PropertiesService.getScriptProperties().getProperty("NASA_API_KEY") || "DEMO_KEY";
+    // Ensure startDate is a valid Date object for formatting
+    const safeDate = startDate instanceof Date ? startDate : new Date();
+    const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
     
     // NASA NeoWs limit is 7 days per request
     const range = Math.min(daysAhead, 7);
-    const endDate = new Date(startDate.getTime() + (range * 86400000));
+    const endDate = new Date(safeDate.getTime() + (range * 86400000));
     const endStr = Utilities.formatDate(endDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
 
     const apiUrl = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${startStr}&end_date=${endStr}&api_key=${nasaKey}`;
     
     let apiEvents = [];
     try {
-      const response = UrlFetchApp.fetch(apiUrl);
-      const data = JSON.parse(response.getContentText());
-      const neos = data.near_earth_objects || {};
+      console.log(`> [ASTRO] Requesting NASA NeoWs: ${startStr} to ${endStr}`);
+      const response = UrlFetchApp.fetch(apiUrl, { muteHttpExceptions: true });
+      if (response.getResponseCode() !== 200) {
+        console.error(`NASA API Error: ${response.getResponseCode()}`);
+      } else {
+        const data = JSON.parse(response.getContentText());
+        const neos = data.near_earth_objects || {};
 
-      for (const dateKey in neos) {
-        neos[dateKey].forEach(obj => {
-          if (obj.close_approach_data && obj.close_approach_data.length > 0) {
-            apiEvents.push({
-              name: `☄️ NEO: ${obj.name.replace(/\(|\)/g, '')}`,
-              date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
-              type: "neo",
-              zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
-              dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers)
-            });
-          }
-        });
+        let count = 0;
+        for (const dateKey in neos) {
+          neos[dateKey].forEach(obj => {
+            count++;
+            if (obj.close_approach_data && obj.close_approach_data.length > 0) {
+              apiEvents.push({
+                name: `☄️ NEO: ${obj.name.replace(/\(|\)/g, '')}`,
+                date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
+                type: "neo",
+                zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
+                dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers)
+              });
+            }
+          });
+        }
+        console.log(`> [ASTRO] NASA Success: Found ${count} objects.`);
       }
     } catch (e) {
       console.error("NASA API Fetch Failed:", e);
@@ -75,36 +90,30 @@ const AstroEventsService = {
     if (ipgKey) {
       try {
         const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(location)}&date=${startStr}`;
-        const ipgRes = UrlFetchApp.fetch(ipgUrl);
-        const ipgData = JSON.parse(ipgRes.getContentText());
-
-        // The API returns boolean flags if an eclipse occurs on the queried date
-        if (ipgData.solar_eclipse) {
-          apiEvents.push({
-            name: `☀️ Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`,
-            date: new Date(startDate),
-            type: "eclipse"
-          });
-        }
-        if (ipgData.lunar_eclipse) {
-          apiEvents.push({
-            name: `🌑 Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`,
-            date: new Date(startDate),
-            type: "eclipse"
-          });
+        console.log(`> [ASTRO] Requesting IPGeolocation for ${location} on ${startStr}`);
+        const ipgRes = UrlFetchApp.fetch(ipgUrl, { muteHttpExceptions: true });
+        if (ipgRes.getResponseCode() === 200) {
+          const ipgData = JSON.parse(ipgRes.getContentText());
+          if (ipgData.solar_eclipse) {
+            apiEvents.push({ name: `☀️ Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
+          }
+          if (ipgData.lunar_eclipse) {
+            apiEvents.push({ name: `🌑 Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
+          }
         }
       } catch (e) {
         console.error("IPGeolocation API Fetch Failed:", e);
       }
     }
 
-    const mocks = this._getMockEvents(startDate, daysAhead);
+    const mocks = this._getMockEvents(safeDate, daysAhead);
     // Combine and limit to top 50 events to ensure we stay under the 100KB cache limit
     const combined = [...apiEvents, ...mocks]
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .sort((a, b) => (a.date instanceof Date ? a.date : new Date(a.date)).getTime() - (b.date instanceof Date ? b.date : new Date(b.date)).getTime())
       .slice(0, 50);
     
-    cache.put(this._cacheKey, JSON.stringify(combined), CONFIG.ASTRO.CACHE_TTL);
+    console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
+    cache.put(specificCacheKey, JSON.stringify(combined), CONFIG.ASTRO.CACHE_TTL);
     return combined;
   },
 
