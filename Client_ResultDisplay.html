@@ -56,15 +56,19 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updateGearSections(r);
     _updateNutrition(r);
 
-    console.log("> [JOURNAL-UI] pre window.renderTripNotesPanel");
+    console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
+    console.log("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is:", typeof window.renderTripNotesPanel);
+
     if (window.renderTripNotesPanel) {
       try {
-        console.log("> [JOURNAL-UI] window.renderTripNotesPanel exists");
+        console.log("> [JOURNAL-UI] draw() - Invoking window.renderTripNotesPanel.");
         window.renderTripNotesPanel(r);
       } catch (je) { 
-        console.log("> [JOURNAL-UI] error during renderTripNotesPanel:", je);
+        console.error("> [JOURNAL-UI] draw() - Error during renderTripNotesPanel invocation:", je);
         console.warn("Journal population failed:", je); 
       }
+    } else {
+      console.warn("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is NOT defined. Journal UI will not be rich.");
     }
     
     updateActiveMissionBadgeVisibility();
