@@ -42,8 +42,10 @@ const AstroEventsService = {
     }
 
     // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
-    const props = PropertiesService.getScriptProperties().getProperties();
-    const nasaKey = props["NASA_API_KEY"] || props["OPENWEATHER_KEY"] || "DEMO_KEY";
+    const scriptProps = PropertiesService.getScriptProperties();
+    const nasaKey = scriptProps.getProperty("NASA_API_KEY") || 
+                    scriptProps.getProperty("OPENWEATHER_KEY") || 
+                    "DEMO_KEY";
 
     // Ensure startDate is a valid Date object for formatting
     const safeDate = startDate instanceof Date ? startDate : new Date();
@@ -113,10 +115,19 @@ const AstroEventsService = {
       }
     }
 
+    console.log(`> [ASTRO] API Operations Complete. Merging with calendar mocks...`);
     const mocks = this._getMockEvents(safeDate, daysAhead);
-    // Combine and limit to top 50 events to ensure we stay under the 100KB cache limit
+    
+    // Combine and limit to top 50 events. 
+    // Handle mixed string/Date types defensively to prevent engine hangs.
     const combined = [...apiEvents, ...mocks]
-      .sort((a, b) => (a.date instanceof Date ? a.date : new Date(a.date)).getTime() - (b.date instanceof Date ? b.date : new Date(b.date)).getTime())
+      .sort((a, b) => {
+        const timeA = (a.date instanceof Date ? a.date : new Date(a.date)).getTime();
+        const timeB = (b.date instanceof Date ? b.date : new Date(b.date)).getTime();
+        if (isNaN(timeA)) return 1;
+        if (isNaN(timeB)) return -1;
+        return timeA - timeB;
+      })
       .slice(0, 50);
     
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);

@@ -117,6 +117,10 @@
       .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
       #loading { text-align: center; padding: 40px; opacity: 0.6; }
+
+      .status-pulse { display: inline-block; width: 6px; height: 6px; background: #4ade80; border-radius: 50%; margin-right: 8px; }
+      .is-busy .status-pulse { animation: status-blink 1s infinite; background: #f1c40f; }
+      @keyframes status-blink { 0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 8px #f1c40f; } 50% { opacity: 0.4; transform: scale(0.8); } }
     </style>
   </head>
   <body>
@@ -152,21 +156,30 @@
       const AstroOutlook = {
         config: {
           initialLoc: "<?= initialLocation ?>",
+          weatherMode: "<?= weatherMode ?>",
           debug: true
         },
         state: {
           events: [],
           typeFilter: 'all',
-          searchQuery: ''
+          searchQuery: '',
+          rpcStartTime: null,
+          timerId: null
         },
 
         init() {
+          this.state.rpcStartTime = Date.now();
           this.log("RPC: getAstroEventsData initiated...");
           this.log("PARAMS: " + this.config.initialLoc);
+          this.log("MODE: " + this.config.weatherMode);
+          this.log("CALL: Dispatching request to server engine...");
+          this.log("WAIT: Awaiting astronomical calculation results...");
+          
+          this.startHeartbeat();
           google.script.run
             .withSuccessHandler(data => this.handleSuccess(data))
             .withFailureHandler(err => this.showError(err))
-            .getAstroEventsData(this.config.initialLoc);
+            .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
         },
 
         log(msg) {
@@ -175,14 +188,36 @@
             const loader = document.getElementById('loading');
             if (loader) {
               loader.innerHTML = "Scanning the skies...<br><div id='debug-log' style='margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;'></div>";
+              const statusEl = document.createElement('div');
+              statusEl.id = 'rpc-status-row';
+              statusEl.style = "margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #333; color:#fff; display:flex; align-items:center;";
+              statusEl.innerHTML = `<span class="status-pulse"></span> <span id="status-text">SERVER STATUS: IDLE</span>`;
+              document.getElementById('debug-log').appendChild(statusEl);
             }
           }
           const logEl = document.getElementById('debug-log');
-          if (logEl) logEl.innerHTML += `&gt; [DEBUG] ${msg}<br>`;
+          if (logEl) {
+            const line = document.createElement('div');
+            line.innerHTML = `&gt; [DEBUG] ${msg}`;
+            logEl.appendChild(line);
+          }
+        },
+
+        startHeartbeat() {
+          const statusRow = document.getElementById('rpc-status-row');
+          if (statusRow) statusRow.classList.add('is-busy');
+          this.state.timerId = setInterval(() => {
+            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(1);
+            const txt = document.getElementById('status-text');
+            if (txt) txt.innerText = `SERVER STATUS: BUSY (${elapsed}s)`;
+          }, 100);
         },
 
         handleSuccess(data) {
-          this.log(`RPC SUCCESS: Payload received (${data?.events ? data.events.length : 0} items)`);
+          this.stopHeartbeat("SUCCESS");
+          this.log(`RPC SUCCESS: Connection bridge established.`);
+          this.log(`RESULT: Server returned ${data?.events?.length || 0} celestial events.`);
+          
           if (data && data.error) return this.showError(data.error);
           
           this.state.events = data.events || [];
@@ -191,6 +226,18 @@
           this.log(`DATA: Processing ${this.state.events.length} items`);
           document.getElementById('loading').style.display = 'none';
           this.render();
+        },
+
+        stopHeartbeat(status) {
+          clearInterval(this.state.timerId);
+          const statusRow = document.getElementById('rpc-status-row');
+          const txt = document.getElementById('status-text');
+          if (statusRow) statusRow.classList.remove('is-busy');
+          if (txt) {
+            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(2);
+            txt.innerHTML = `SERVER STATUS: ${status} (${elapsed}s)`;
+            if (status === 'FAILED') txt.style.color = '#ff7675';
+          }
         },
 
         updateFilter(type, btn) {
@@ -271,6 +318,7 @@
         },
 
         showError(err) {
+          this.stopHeartbeat("FAILED");
           this.log(`ERR: ${err}`);
           const loading = document.getElementById('loading');
           loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
