@@ -255,7 +255,7 @@ function switchMainTab(tabId) {
   const replanBtn = document.getElementById('btn-replan-header');
   if (replanBtn) {
     if (isMissionLocked) {
-      replanBtn.innerHTML = '🔒 REPLAN (LOCKED)';
+      replanBtn.innerHTML = '🔒 LOCKED';
       replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
       replanBtn.classList.add('locked-button');
     } else {
@@ -298,6 +298,7 @@ function exitMissionReadyMode() {
   if (!confirm("⚠️ UNLOCK TRIP?\n\nThis will re-enable gear editing and plan modifications. Proceed?")) return;
   isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
   google.script.run.setMissionLockState(false);
   
   switchMainTab('gear'); // Navigate directly to gear for editing
@@ -466,6 +467,8 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const location = r.weather?.location || r.cityInput || "Manual Location";
   const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
   const season = getSeasonFromMonth(date.getMonth());
+  
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
   const MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking'];
 
@@ -483,58 +486,58 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
         <div class="slider-group" style="margin-bottom: 0;">
           <label>Actual Dist (km) <span id="log-actual-dist-val" class="slider-value">0.0 km</span></label>
-          <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.1" value="0.0" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'">
+          <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.1" value="${draft.dist || 0.0}" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; saveJournalDraft();">
         </div>
         <div class="slider-group" style="margin-bottom: 0;">
           <label>Actual Dur (hrs) <span id="log-actual-dur-val" class="slider-value">0.0 hrs</span></label>
-          <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="0.0" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'">
+          <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="${draft.dur || 0.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
         </div>
       </div>
 
       <div class="log-textarea-group" style="margin-bottom: 25px;">
         <label>Adventure Focus & Tags</label>
-        <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this)" style="height: 100px;">
-          ${MISSION_TAGS.map(tag => `<option value="${tag}">${tag}</option>`).join('')}
+        <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this); saveJournalDraft();" style="height: 100px;">
+          ${MISSION_TAGS.map(tag => `<option value="${tag}" ${(draft.tags || []).includes(tag) ? 'selected' : ''}>${tag}</option>`).join('')}
         </select>
         <small style="color: #666; display: block; margin-top: 5px;">Select up to 3 tags that describe the trip.</small>
       </div>
 
       <div class="rating-row">
         <label>Overall Experience</label>
-        <div class="rating-container" id="trip-rating-box" data-value="3">
+        <div class="rating-container" id="trip-rating-box" data-value="${draft.tripRating || 3}">
           ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('trip', ${v})">⭐</span>`).join('')}
         </div>
       </div>
 
       <div class="rating-row">
         <label>Forecast Accuracy</label>
-        <div class="rating-container" id="weather-accuracy-rating-box" data-value="3">
+        <div class="rating-container" id="weather-accuracy-rating-box" data-value="${draft.fcstRating || 3}">
           ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('weather-accuracy', ${v})">📡</span>`).join('')}
         </div>
       </div>
 
       <div class="rating-row">
         <label>Perceived Cold (1=Warm, 5=Freeze)</label>
-        <div class="rating-container" id="cold-rating-box" data-value="3">
+        <div class="rating-container" id="cold-rating-box" data-value="${draft.coldRating || 3}">
           ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('cold', ${v})">❄️</span>`).join('')}
         </div>
       </div>
 
       <div class="log-condition-row">
-        <div class="cond-item"><label>Water Consumption</label><select id="log-water-status"><option value="ideal">Ideal</option><option value="excess">Too Much</option><option value="critical">Ran Out</option></select></div>
-        <div class="cond-item"><label>Food Supply</label><select id="log-food-status"><option value="ideal">Ideal</option><option value="excess">Leftovers</option><option value="hungry">Hungry</option></select></div>
+        <div class="cond-item"><label>Water Consumption</label><select id="log-water-status" onchange="saveJournalDraft()"><option value="ideal" ${draft.water === 'ideal' ? 'selected' : ''}>Ideal</option><option value="excess" ${draft.water === 'excess' ? 'selected' : ''}>Too Much</option><option value="critical" ${draft.water === 'critical' ? 'selected' : ''}>Ran Out</option></select></div>
+        <div class="cond-item"><label>Food Supply</label><select id="log-food-status" onchange="saveJournalDraft()"><option value="ideal" ${draft.food === 'ideal' ? 'selected' : ''}>Ideal</option><option value="excess" ${draft.food === 'excess' ? 'selected' : ''}>Leftovers</option><option value="hungry" ${draft.food === 'hungry' ? 'selected' : ''}>Hungry</option></select></div>
       </div>
 
       <div class="log-textarea-group">
         <label>General Notes</label>
-        <textarea id="trip-notes" class="log-textarea" placeholder="Highlights..." rows="4" oninput="updateCharCounter('trip-notes', 500)"></textarea>
+        <textarea id="trip-notes" class="log-textarea" placeholder="Highlights..." rows="4" oninput="updateCharCounter('trip-notes', 500); saveJournalDraft();">${draft.notes || ''}</textarea>
         <span id="trip-notes-counter" class="char-counter">0/500</span>
       </div>
 
       <div class="log-textarea-group">
         <label>Unused Gear</label>
         <div style="display: flex; gap: 8px;">
-          <textarea id="trip-unused-items" class="log-textarea" placeholder="Unchecked items..." rows="2" oninput="updateCharCounter('trip-unused-items', 200)" style="flex: 1;"></textarea>
+          <textarea id="trip-unused-items" class="log-textarea" placeholder="Unchecked items..." rows="2" oninput="updateCharCounter('trip-unused-items', 200); saveJournalDraft();" style="flex: 1;">${draft.unused || ''}</textarea>
           <button onclick="autoFillUnusedGear()" style="width: auto; margin: 0; background: rgba(52,152,219,0.1); border: 1px solid var(--accent); color: var(--accent); font-size: 10px;">🪄 AUTO</button>
         </div>
         <span id="trip-unused-items-counter" class="char-counter">0/200</span>
@@ -547,9 +550,14 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
     </div>
   `;
 
-  setRating('trip', 3);
-  setRating('weather-accuracy', 3);
-  setRating('cold', 3);
+  setRating('trip', draft.tripRating || 3, true);
+  setRating('weather-accuracy', draft.fcstRating || 3, true);
+  setRating('cold', draft.coldRating || 3, true);
+  
+  document.getElementById('log-actual-dist-val').innerText = (draft.dist || 0.0) + ' km';
+  document.getElementById('log-actual-dur-val').innerText = (draft.dur || 0.0) + ' hrs';
+  updateCharCounter('trip-notes', 500);
+  updateCharCounter('trip-unused-items', 200);
 }
 
 function limitTags(select) { // Global function
@@ -574,6 +582,7 @@ function autoFillUnusedGear() { // Global function
   if (textarea && unusedNames.length > 0) {
     textarea.value = unusedNames.join(', ');
     updateCharCounter('trip-unused-items', 200);
+    saveJournalDraft();
   }
 }
 
@@ -590,7 +599,7 @@ function updateCharCounter(id, max) { // Global function
 /**
  * Interactive Rating Logic
  */
-function setRating(type, val) { // Global function
+function setRating(type, val, skipSave = false) { // Global function
   const container = document.getElementById(`${type}-rating-box`);
   if (!container) return;
   const icons = container.querySelectorAll('.rating-icon');
@@ -598,6 +607,26 @@ function setRating(type, val) { // Global function
     icon.classList.toggle('active', idx < val);
   });
   container.setAttribute('data-value', val);
+  if (!skipSave) saveJournalDraft();
+}
+
+function saveJournalDraft() { // Global function
+  const draft = {
+    dist: document.getElementById('log-actual-dist')?.value,
+    dur: document.getElementById('log-actual-dur')?.value,
+    tags: Array.from(document.getElementById('log-mission-tags')?.selectedOptions || []).map(o => o.value),
+    tripRating: document.getElementById('trip-rating-box')?.getAttribute('data-value'),
+    fcstRating: document.getElementById('weather-accuracy-rating-box')?.getAttribute('data-value'),
+    coldRating: document.getElementById('cold-rating-box')?.getAttribute('data-value'),
+    water: document.getElementById('log-water-status')?.value,
+    food: document.getElementById('log-food-status')?.value,
+    notes: document.getElementById('trip-notes')?.value,
+    unused: document.getElementById('trip-unused-items')?.value
+  };
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+  
+  const msg = document.getElementById('log-autosave-msg');
+  if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); }
 }
 
 /**
@@ -673,7 +702,7 @@ function saveCurrentTripLog() { // Global function
   };
 
   google.script.run
-    .withSuccessHandler(() => alert('Trip journal saved to history!'))
+    .withSuccessHandler(() => { alert('Trip journal saved to history!'); localStorage.removeItem('journal_draft'); })
     .withFailureHandler(handleGlobalError)
     .saveTripLog(logEntry);
 }
@@ -1044,7 +1073,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       const loaderSubMessage = document.getElementById('loader-sub-message');
       const weatherMode = document.getElementById('logic-in').value;
       
-      if (loaderMessage) loaderMessage.innerText = "Preparing trip adventure...";
+      if (loaderMessage) loaderMessage.innerText = "Loading Trip...";
       if (loaderSubMessage) {
         loaderSubMessage.innerText = (weatherMode === 'mock') ? "Simulating weather and astronomical events..." : "Fetching live weather and celestial data...";
       }
@@ -1052,6 +1081,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       // New calculations clear any existing deployment locks
       isMissionLocked = false;
       localStorage.removeItem('is_mission_locked');
+      localStorage.removeItem('journal_draft'); // New plan, new journal
       google.script.run.setMissionLockState(false);
     }
   } else {
@@ -2368,13 +2398,13 @@ function fireSuccessSequence() {
   
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
-  modalTitle.innerText = "🚀 MISSION READY";
+  modalTitle.innerText = "🚀 TRIP READY";
   modalBody.innerHTML = `
     <div style="text-align:center; padding: 40px 20px;">
       <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🎒</div>
       <h2 style="color:#2ecc71; margin-bottom:10px; font-weight:900; letter-spacing:1px;">SYSTEMS GO!</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">Everything is packed and verified.<br>Your loadout is fully calibrated for the mission.</p>
-      <button onclick="closeWebAppModal(); switchMainTab('summary')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">VIEW MISSION DEPLOYED →</button>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">Everything is packed and verified.<br>You are ready for your adventure.</p>
+      <button onclick="closeWebAppModal(); switchMainTab('summary')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">VIEW TRIP SUMMARY →</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
