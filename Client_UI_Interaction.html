@@ -1,0 +1,981 @@
+<script>
+/**
+ * Client_UI_Interaction.html
+ * Contains general UI interaction functions, global navigation, modals, and error handling.
+ */
+
+/**
+ * Navigation: Switches between the main result views (Briefing, Gear, Checklist, Summary)
+ * Merged and fixed to support both bottom nav and mission stepper.
+ */
+function switchMainTab(tabId) {
+  // Prevent navigation to locked tabs
+  // If mission is NOT ready, prevent going to summary or log
+  if (!isMissionLocked && (tabId === 'summary' || tabId === 'journal')) {
+    showToast("🔒 Complete gear checklist to proceed.");
+    return;
+  }
+  // If mission IS ready, prevent going back to briefing or gear
+  if (isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
+    showToast("🔒 Mission is deployed and locked.");
+    return;
+  }
+
+  // 1. Update Visibility of Tab Panels
+  document.querySelectorAll('.result-tab-content').forEach(content => {
+    content.classList.add('hidden');
+  });
+  
+  const target = document.getElementById('view-' + tabId + '-tab');
+  if (target) {
+    target.classList.remove('hidden');
+  }
+
+  // Apply content locking classes to prevent interaction with verified tabs
+  const briefingTab = document.getElementById('view-briefing-tab');
+  const gearTab = document.getElementById('view-gear-tab');
+  if (briefingTab) briefingTab.classList.toggle('locked-tab', isMissionLocked);
+  if (gearTab) gearTab.classList.toggle('locked-tab', isMissionLocked);
+
+  // 2. Synchronize Mission Stepper State
+  const steps = ['briefing', 'gear', 'summary', 'journal'];
+  const currentIdx = steps.indexOf(tabId);
+
+  steps.forEach((step, idx) => {
+    const stepEl = document.getElementById('mstep-' + step);
+    if (!stepEl) return;
+    stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step');
+
+    // Determine if a step should be disabled
+    const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'journal')) || // Lock summary/journal if not ready
+                             (isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
+
+    const labelSpan = stepEl.querySelector('.step-label');
+    if (shouldBeDisabled) {
+      stepEl.classList.add('disabled');
+      // Add lock icon to label
+      if (labelSpan) {
+        let baseLabel = labelSpan.getAttribute('data-base-label');
+        if (!baseLabel) { // Store original label if not already stored
+          baseLabel = labelSpan.innerText;
+          labelSpan.setAttribute('data-base-label', baseLabel);
+        }
+        labelSpan.innerHTML = `🔒 ${baseLabel}`;
+      }
+    } else if (labelSpan) {
+      // Re-enable and restore original label
+      const baseLabel = labelSpan.getAttribute('data-base-label');
+      if (baseLabel) labelSpan.innerText = baseLabel;
+    }
+
+    // Status Coloring Logic (Independent of Locking)
+    const isReadyStage = isMissionLocked && (step === 'briefing' || step === 'gear');
+    
+    if (isReadyStage) {
+      stepEl.classList.add('completed'); // Turn green to show verified status
+    } else if (!shouldBeDisabled) {
+      if (idx < currentIdx) stepEl.classList.add('completed');
+      else if (idx === currentIdx) stepEl.classList.add('active');
+    }
+  });
+
+  // 3. Update Bottom Nav styling
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    const onClick = btn.getAttribute('onclick') || "";
+    const isTarget = onClick.includes(`'${tabId}'`);
+    btn.classList.toggle('active', isTarget);
+    
+    // Add Lock Visual Indicator to Bottom Nav
+    const iconSpan = btn.querySelector('span');
+    if (iconSpan) {
+      const isBriefingOrGear = onClick.includes("'briefing'") || onClick.includes("'gear'");
+      const isSummaryOrLog = onClick.includes("'summary'") || onClick.includes("'journal'");
+      let baseIcon = iconSpan.getAttribute('data-base-icon');
+      if (!baseIcon) {
+        baseIcon = iconSpan.innerText;
+        iconSpan.setAttribute('data-base-icon', baseIcon);
+      }
+
+      // Apply lock icon based on mission state
+      const isLockedTab = (!isMissionLocked && isSummaryOrLog) || (isMissionLocked && isBriefingOrGear);
+      
+      if (isLockedTab) {
+        iconSpan.innerText = '🔒';
+        // If it's a "Ready" tab (green), give the nav item a success tint
+        if (isMissionLocked && isBriefingOrGear) btn.style.color = '#2ecc71';
+      } else {
+        iconSpan.innerText = baseIcon;
+        btn.style.color = '';
+      }
+    }
+  });
+
+  // Synchronize Replan button state with trip lock
+  const replanBtn = document.getElementById('btn-replan-header');
+  if (replanBtn) {
+    if (isMissionLocked) {
+      replanBtn.innerHTML = '⬅️ REPLAN (🔒)';
+      replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
+      replanBtn.classList.add('locked-button');
+    } else {
+      replanBtn.innerHTML = '⬅️ REPLAN';
+      replanBtn.title = 'Edit Plan';
+      replanBtn.classList.remove('locked-button');
+    }
+  }
+
+  // 4. Update Connector Lines
+  for (let i = 1; i <= 3; i++) {
+    const line = document.getElementById('mline-' + i);
+    if (line) line.classList.toggle('active', i <= currentIdx);
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/**
+ * Locks the UI for the adventure and moves to the summary tab, persisting the state.
+ */
+function enterMissionReadyMode() {
+  isMissionLocked = true;
+  localStorage.setItem('is_mission_locked', 'true');
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .setMissionLockState(true);
+
+  // Set immediate UI feedback for deployment time
+  const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const deployedAtEl = document.getElementById('deployed-at-time');
+  if (deployedAtEl) deployedAtEl.innerText = now;
+  
+  switchMainTab('summary');
+  fireSuccessSequence();
+  updateActiveMissionBadgeVisibility();
+}
+
+/**
+ * Unlocks the UI and allows editing gear again, persisting the state.
+ */
+function exitMissionReadyMode() {
+  if (!confirm("⚠️ UNLOCK TRIP?\n\nThis will re-enable gear editing and plan modifications. Proceed?")) return;
+  isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
+  localStorage.removeItem('journal_mode');
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .setMissionLockState(false);
+  
+  switchMainTab('gear'); // Navigate directly to gear for editing
+  showToast("🔓 Trip unlocked for editing.");
+  updateActiveMissionBadgeVisibility();
+}
+
+function showGearConfigModal() {
+  google.script.run
+    .withSuccessHandler(html => { 
+      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
+    })
+    .withFailureHandler(handleGlobalError)
+    .showSettingsDialog();
+}
+
+/**
+ * UI Selection Helpers (SOLID: DRY)
+ */
+function _updateSelection(containerSelector, val, inputId) {
+  document.querySelectorAll(`${containerSelector} .option-opt, ${containerSelector} .duration-opt`).forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  const input = document.getElementById(inputId);
+  if (input) input.value = val;
+}
+
+function setActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
+function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
+function setSleepMode(val, triggerRefresh = false) { 
+  _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
+  localStorage.setItem('preferred_sleep_mode', val);
+  if (triggerRefresh) {
+    process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
+  }
+}
+function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
+
+function setDogComing(coming) {
+  const cb = document.getElementById('dog-coming');
+  if (cb) cb.checked = coming;
+  document.getElementById('dog-no-btn').classList.toggle('active', !coming);
+  document.getElementById('dog-yes-btn').classList.toggle('active', coming);
+  document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
+}
+
+function setForecastSource(val) {
+  _updateSelection('#forecast-opts', val, 'logic-in');
+  const isMock = val === 'mock';
+  document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
+  
+  // If switching to Mock, ensure the sub-options (scenarios) are correctly highlighted
+  if (isMock) {
+    const currentScenario = document.getElementById('mock-scenario-in').value || 'clear';
+    setMockScenario(currentScenario);
+  }
+
+  const weatherCard = document.getElementById('weather-card-id');
+  if (weatherCard) weatherCard.classList.remove('hidden');
+}
+
+function setDuration(val) {
+  _updateSelection('#duration-opts', val, 'duration-in');
+  if (val === 'overnight') {
+    const sleepMode = document.getElementById('sleep-mode-in').value;
+    if (!sleepMode || sleepMode === 'none') setSleepMode('comfort', false);
+  }
+}
+
+function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
+function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
+
+function _handleTooltipToggle(event, el, className) {
+  if (event) event.stopPropagation();
+  
+  // Ensure only ONE tooltip is active globally
+  document.querySelectorAll('.active').forEach(activeEl => {
+    if (activeEl !== el) activeEl.classList.remove('active');
+  });
+  el.classList.toggle('active');
+}
+
+function clearLocation() { // Global function
+  const locIn = document.getElementById('loc-in');
+  locIn.value = '';
+  toggleClearBtn();
+  locIn.focus();
+}
+
+function toggleClearBtn() {
+  const locIn = document.getElementById('loc-in'); // Global function
+  const clearBtn = document.getElementById('clear-loc-btn');
+  if (clearBtn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
+}
+
+function highlightLocationField() {
+  const locIn = document.getElementById('loc-in');
+  const badge = locIn.closest('.input-badge');
+  if (badge) {
+    badge.classList.add('badge-highlight');
+    setTimeout(() => badge.classList.remove('badge-highlight'), 2000);
+  }
+}
+
+function toggleTripNotes() { // Global function
+  if (!lastApiResult) return alert("Please calculate a trip first to use the Journal.");
+  
+  const panel = document.getElementById('trip-notes-panel');
+  const btn = document.getElementById('btn-log-toggle');
+  const backdrop = document.getElementById('trip-notes-backdrop');
+  const isActive = panel.classList.toggle('active');
+  
+  if (backdrop) backdrop.classList.toggle('active', isActive);
+
+  if (btn) {
+    btn.style.background = isActive ? 'rgba(52, 152, 219, 0.3)' : '';
+    btn.style.borderColor = isActive ? 'var(--accent)' : '';
+  }
+}
+
+/**
+ * Opens a modal showing only the items left to pack.
+ */
+function openQuickReview() {
+  if (!lastApiResult) return;
+  
+  const items = _getVisibleMissionItems(lastApiResult);
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const leftToPack = items.filter(i => !i.isWorn && saved[i.name] !== true);
+
+  let html = '<div style="padding: 20px;">';
+  if (leftToPack.length === 0) {
+    html += '<div style="text-align:center; padding: 20px;"><span style="font-size:40px;">✨</span><p style="color:#2ecc71; font-weight:bold; margin-top:10px;">ALL GEAR IS PACKED!</p></div>';
+  } else {
+    html += `<h4 style="margin-top:0; color:var(--accent); font-size:12px; text-transform:uppercase; letter-spacing:1px;">REMAINING ITEMS (${leftToPack.length})</h4>`;
+    html += '<div style="max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid #333;">';
+    leftToPack.forEach(item => {
+      html += `<div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size:14px; color:#eee;">${item.name}</span>
+                <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${item.weight.toFixed(2)}kg</b>
+               </div>`;
+    });
+    html += '</div>';
+  }
+  html += '<button onclick="closeWebAppModal()" style="margin-top:20px; background:#444; font-size:14px;">CLOSE REVIEW</button></div>';
+
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (modalTitle && modalBody) {
+    modalTitle.innerText = "📋 PACKING REVIEW";
+    modalBody.innerHTML = html;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+}
+
+/**
+ * Renders the Final Mission Summary view.
+ */
+function renderMissionSummary() {
+  const container = document.getElementById('tab-summary');
+  if (!container || !lastApiResult) return;
+
+  const r = lastApiResult;
+  const stats = updateProgressBar(); // Use our diagnostic helper
+  const notes = r.notes || {};
+
+  container.innerHTML = `
+    <div class="card briefing-row" style="border-top: 4px solid var(--accent);">
+      <h3 style="display:flex; justify-content:space-between;">
+        <span>🚀 TRIP READINESS</span>
+        <span style="color:${r.score.color}">${r.score.value}/100</span>
+      </h3>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin: 15px 0;">
+        <div class="situation-sub-card" style="margin:0;">
+          <small>PACK WEIGHT</small>
+          <div style="font-size:20px; font-weight:900;">${stats.weights.packed}kg</div>
+        </div>
+        <div class="situation-sub-card" style="margin:0;">
+          <small>COMPLETION</small>
+          <div style="font-size:20px; font-weight:900; color:#2ecc71;">${stats.readiness.percent}%</div>
+        </div>
+      </div>
+      
+      <div class="log-textarea-group">
+        <label>Final Trip Notes</label>
+        <textarea id="summary-final-notes" class="log-textarea" rows="3" 
+          placeholder="E.g. Cache water at mile 12, check ice conditions at pass..."
+          onchange="saveSectionNote('final', this.value)">${notes.final || ''}</textarea>
+      </div>
+
+      <button onclick="downloadTripReport(event)" style="background:var(--accent);">📄 EXPORT TRIP REPORT</button>
+      <button onclick="backToWizard()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 START NEW PLAN</button>
+    </div>
+  `;
+}
+
+function saveSectionNote(key, text) {
+  if (!lastApiResult.notes) lastApiResult.notes = {};
+  lastApiResult.notes[key] = text;
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .updateMissionNotes(key, text);
+}
+
+let tripLogData = {}; // Stores data for the trip log panel
+let cachedSettingsData = null;
+
+function renderEmbeddedSettings() { // Global function
+  const anchor = document.getElementById('embedded-settings-anchor');
+  anchor.innerHTML = `<div style="text-align:center; padding:30px; opacity:0.6;">⌛ Loading Settings...</div>`;
+  
+  google.script.run.withSuccessHandler(data => {
+    // Define categoryColors here to ensure it's available
+    cachedSettingsData = data;
+    const estimates = data.estimates;
+    const overrides = data.overrides;
+    const userSettings = data.userSettings;
+    const categoryColors = ['#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#e74c3c', '#f1c40f', '#27ae60', '#d35400', '#8e44ad', '#16a085'];
+
+    let html = `
+      <div class="stat-row" style="margin-bottom: 20px; background: rgba(52, 152, 219, 0.05); border-color: rgba(52, 152, 219, 0.2); height: auto; padding: 12px 16px; min-height: 50px;">
+        <span class="label-text" style="color: var(--accent); font-size: 14px; font-weight: 800;">🎯 ULTRA LIGHT TARGET</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="input-badge" style="padding: 4px 10px; height: 32px;">
+            <input id="embed-ul-target" type="number" step="0.1" value="${userSettings.ulTarget}" 
+                   style="width: 40px; font-size: 16px; text-align: center;">
+            <span class="unit-text" style="font-size: 10px;">kg</span>
+          </div>
+        </div>
+      </div>
+      <div class="embedded-search-wrapper">
+        <input type="text" id="eb-search-input" class="embedded-search" placeholder="Search gear..." oninput="filterEmbeddedSettings(this.value)">
+        <span id="eb-clear-search" class="eb-clear-search" onclick="clearEmbeddedSearch()">&times;</span>
+      </div>
+      <div class="category-nav-buttons" id="embed-category-nav"></div>
+      <div class="embedded-settings-container" id="embed-settings-list">`;
+
+    Object.keys(estimates).sort().forEach((cat, idx) => {
+      const catColor = categoryColors[idx % categoryColors.length];
+      const firstItemKey = Object.keys(estimates[cat])[0];
+      const categoryIcon = estimates[cat][firstItemKey]?.icon || "📦";
+      html += `<div class="settings-category-block" data-category="${cat}">` +
+                `<div class="settings-category-head" data-category-name="${cat}" onclick="toggleSettingsCategory(this)" style="color: ${catColor}; border-left: 3px solid ${catColor}; padding-left: 10px; background: rgba(255,255,255,0.02);"><span style="margin-right:8px;">${categoryIcon}</span>${cat}</div>` +
+                `<div class="settings-category-block-content">`;
+      Object.keys(estimates[cat]).sort().forEach(key => {
+        const item = estimates[cat][key];
+        const ovr = overrides[key] || {};
+        const wVal = typeof ovr === 'object' ? (ovr.weight || '') : ovr;
+        html += `
+          <div class="settings-row" data-name="${key.toLowerCase()}">
+            <span class="icon">${item.icon}</span>
+            <span class="name">${key}</span>
+            
+            <div class="eb-check-group">
+              <label class="eb-check-label worn-toggle" title="Worn on Body">
+                <input type="checkbox" id="eb-worn-${key}" ${ovr.isWorn ? 'checked' : ''}>👕
+              </label>
+              <label class="eb-check-label cons-toggle" title="Consumable">
+                <input type="checkbox" id="eb-cons-${key}" ${ovr.isConsumable ? 'checked' : ''}>⚡
+              </label>
+            </div>
+
+            <div class="eb-weight-badge">
+              <input type="number" step="0.001" placeholder="${item.weight}" value="${wVal}" id="eb-weight-${key}">
+              <span class="unit">KG</span>
+            </div>
+          </div>`;
+      });
+      html += `</div></div>`;
+    });
+
+    // Generate category navigation buttons
+    const categoryNavHtml = Object.keys(estimates).sort().map((cat, idx) => {
+      const catColor = categoryColors[idx % categoryColors.length];
+      const itemCount = Object.keys(estimates[cat]).length;
+      const firstItemKey = Object.keys(estimates[cat])[0];
+      const categoryIcon = estimates[cat][firstItemKey].icon || "📦";
+      const displayName = cat.replace(/^\d+\.\s*/, '');
+      return `<button class="category-nav-btn" onclick="scrollToCategory('${cat}')" style="border-bottom: 2px solid ${catColor};"><span class="category-count-badge" style="background: ${catColor};">${itemCount}</span><span>${categoryIcon}</span>${displayName}</button>`;
+    }).join('');
+    
+    html += `</div>
+      <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button onclick="switchMainTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
+        <button onclick="saveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE OVERRIDES</button>
+      </div>`;
+    
+    anchor.innerHTML = html;
+    document.getElementById('embed-category-nav').innerHTML = categoryNavHtml;
+  }).getSettingsData();
+}
+
+/**
+ * Collapsible Settings Categories
+ */
+function toggleSettingsCategory(headerEl) { // Global function
+  const block = headerEl.closest('.settings-category-block');
+  const content = block.querySelector('.settings-category-block-content');
+  headerEl.classList.toggle('collapsed');
+  content.classList.toggle('collapsed');
+}
+
+function filterEmbeddedSettings(query) {
+  const q = query.toLowerCase(); // Global function
+  const clearBtn = document.getElementById('eb-clear-search');
+  if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+
+  document.querySelectorAll('.settings-row').forEach(row => {
+    const match = row.getAttribute('data-name').includes(q);
+    row.style.display = match ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.settings-category-block').forEach(block => {
+    const hasVisible = Array.from(block.querySelectorAll('.settings-row')).some(r => r.style.display !== 'none');
+    block.style.display = hasVisible ? 'block' : 'none';
+  });
+}
+
+function clearEmbeddedSearch() { // Global function
+  const input = document.getElementById('eb-search-input');
+  input.value = '';
+  filterEmbeddedSettings('');
+  input.focus();
+}
+
+function scrollToCategory(categoryName) {
+  const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`); // Global function
+  if (categoryHeader) {
+    // Ensure category is expanded before scrolling to it
+    const block = categoryHeader.closest('.settings-category-block');
+    const content = block.querySelector('.settings-category-block-content');
+    categoryHeader.classList.remove('collapsed');
+    content.classList.remove('collapsed');
+
+    categoryHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    // Apply highlight effect
+    categoryHeader.classList.add('category-highlight-pulse');
+    setTimeout(() => categoryHeader.classList.remove('category-highlight-pulse'), 2000);
+  }
+}
+
+function saveEmbeddedSettings() { // Global function
+  const overrides = {};
+  const estimates = cachedSettingsData.estimates;
+  
+  Object.keys(estimates).forEach(cat => {
+    Object.keys(estimates[cat]).forEach(key => {
+      const w = document.getElementById(`eb-weight-${key}`).value;
+      const c = document.getElementById(`eb-cons-${key}`).checked;
+      const n = document.getElementById(`eb-worn-${key}`).checked;
+      if (w || c || n) overrides[key] = { weight: w, isConsumable: c, isWorn: n };
+    });
+  });
+
+  const settings = { ulTarget: parseFloat(document.getElementById('embed-ul-target').value) };
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .withSuccessHandler(() => {
+    switchMainTab('checklist');
+    process(true, false, 'gear'); // Refresh data and ensure we stay on the 'gear' tab
+  }).saveAllGearSettings(overrides, settings);
+}
+
+function useCurrentLocation() { // Global function
+  if (!navigator.geolocation) {
+    alert("Geolocation is not supported by your browser.");
+    return;
+  }
+  const loader = document.getElementById('step-2-loader');
+  const locIn = document.getElementById('loc-in');
+  const gpsBtn = document.getElementById('gps-btn');
+  loader.classList.remove('hidden');
+  gpsBtn.classList.add('pulsing-gps');
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      const lat = position.coords.latitude, lon = position.coords.longitude;
+      google.script.run
+        .withSuccessHandler((cityName) => {
+          locIn.value = cityName;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .withFailureHandler((err) => {
+          locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          toggleClearBtn();
+          loader.classList.add('hidden');
+          gpsBtn.classList.remove('pulsing-gps');
+          highlightLocationField();
+        })
+        .reverseGeocode(lat, lon);
+    },
+    (error) => {
+      loader.classList.add('hidden');
+      gpsBtn.classList.remove('pulsing-gps');
+      alert("Location error: " + error.message);
+    }
+  );
+}
+
+function changeStep(stepNumber) { // Global function
+  const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
+  const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
+  if (stepNumber > currentStep) {
+    if (currentStep === 2) {
+      const loc = document.getElementById('loc-in').value.trim();
+      if (!loc) {
+        alert("Please provide a location.");
+        highlightLocationField();
+        return;
+      }
+    }
+  }
+  
+  document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
+  document.getElementById('step-' + stepNumber).classList.remove('hidden');
+  
+  // Stepper is irrelevant on Step 0 Landing Page
+  const stepper = document.getElementById('setup-stepper');
+  if (stepper) stepper.style.display = (stepNumber === 0) ? 'none' : 'flex';
+
+  document.querySelectorAll('.dot').forEach((dot, idx) => {
+    dot.classList.toggle('active', idx === (stepNumber - 1));
+  });
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after step change
+}
+
+function createGearRow(label, value, additionalClass = "") { // Global function
+  let finalClass = "gear-row";
+  if (additionalClass) finalClass += ` ${additionalClass}`;
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
+    finalClass += " extra-hazard-row";
+  }
+  if (label && label.includes('➕ EXTRA')) {
+    finalClass += " gear-row-extra";
+  }
+  return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
+}
+
+function handleGlobalError(err) { // Global function
+  isProcessing = false;
+  document.getElementById('loader').classList.add('hidden');
+  showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+}
+
+function showErrorOverlay(r) {
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  document.getElementById('error-overlay').classList.remove('hidden');
+  document.getElementById('loader').classList.add('hidden');
+}
+
+function openExternal(type) { // Global function
+  if (!lastApiResult || !lastApiResult.weather) return;
+  const w = lastApiResult.weather;
+  const loc = w.location || "Current Location";
+  let url = "";
+  if (type === 'maps') {
+    const coord = w.rawOpenWeatherMapData?.current?.coord;
+    url = coord ? `https://www.google.com/maps/search/?api=1&query=${coord.lat},${coord.lon}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`;
+  } else if (type === 'weather') {
+    url = `https://openweathermap.org/city/${w.cityId}`;
+  }
+  if (url) window.open(url, '_blank');
+}
+
+function backToWizard() { // Global function
+  isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+
+  // Reset tab state to Briefing for next mission
+  if (typeof switchMainTab === 'function') switchMainTab('briefing');
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  
+  // If mission is active, go to Control Center, otherwise start planning
+  if (isMissionLocked) {
+    changeStep(0);
+  } else {
+    changeStep(1);
+  }
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
+  window.scrollTo(0, 0);
+}
+
+function showDebugJson() { // Global function
+  if (!lastApiResult) return;
+  let debugOutput = { "Weather Data": lastApiResult.weather };
+  document.getElementById('debug-content').innerText = JSON.stringify(debugOutput, null, 2);
+  document.getElementById('debug-overlay').classList.remove('hidden');
+  document.getElementById('result-view').style.maxWidth = '1100px';
+  google.script.host.setWidth(1000); // This is for the modal dialog, not the main app
+}
+
+function closeDebugJson() { // Global function
+  document.getElementById('debug-overlay').classList.add('hidden');
+  document.getElementById('result-view').style.maxWidth = '1100px'; // Reset to full width
+  google.script.host.setWidth(1100);
+}
+
+/**
+ * Global Navigation & Session Logic
+ */
+function openGearSheet() { // Global function
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
+}
+
+function clearCache() { // Global function
+  if (!confirm("Clear all data and results?")) return;
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  google.script.run
+    .withSuccessHandler(() => { localStorage.clear(); location.reload(); })
+    .withFailureHandler(handleGlobalError)
+    .clearMissionState();
+}
+
+function refreshApp() { // Global function
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+  google.script.run
+    .withSuccessHandler(() => { location.reload(); })
+    .withFailureHandler(handleGlobalError)
+    .clearLastResult(); // New server function to clear just the result, not params
+}
+
+function showToast(message, duration = 3500) {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    toast.className = 'toast-notification';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `🚀 ${message}`;
+  toast.classList.add('show');
+  // Auto-hide after duration
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+/**
+ * Triggers the Confetti animation.
+ */
+function createConfetti() {
+  const container = document.getElementById('confetti-container');
+  if (!container) return;
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f', '#e74c3c', '#a29bfe'][Math.floor(Math.random() * 5)];
+    container.appendChild(piece);
+    setTimeout(() => piece.remove(), 4000);
+  }
+}
+
+/**
+ * Full-screen Success Sequence
+ */
+function fireSuccessSequence() {
+  if (missionReadyToastFired) return;
+  missionReadyToastFired = true;
+  
+  createConfetti();
+  
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  modalTitle.innerText = "🚀 TRIP READY";
+  modalBody.innerHTML = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🎒</div>
+      <h2 style="color:#2ecc71; margin-bottom:10px; font-weight:900; letter-spacing:1px;">SYSTEMS GO!</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">Everything is packed and verified.<br>You are ready for your adventure.</p>
+      <button onclick="closeWebAppModal(); switchMainTab('summary')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">VIEW TRIP SUMMARY →</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+
+function _updateMissionStatus(percent) {
+  const statusDiv = document.getElementById('out-status');
+  if (!statusDiv) return;
+  if (percent >= 100) {
+    fireSuccessSequence();
+    statusDiv.innerHTML = `
+      <div class="status-banner" data-status="packed" style="margin-bottom: 20px;">
+        <div class="status-msg">🚀 TRIP READY</div>
+        <div class="status-subtext">All gear is packed and verified. You are ready for adventure.</div>
+      </div>
+    `;
+  } else {
+    statusDiv.innerHTML = "";
+    missionReadyToastFired = false; // Reset so it can fire again if re-packed
+  }
+}
+
+/**
+ * Web App Modal Helpers
+ */
+function showWebAppModal(htmlContent, title) {
+  document.getElementById('modal-title').innerText = title || "Settings";
+  const modalBody = document.getElementById('modal-body');
+  
+  // Show loader first
+  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+
+  // Using srcdoc is faster and more reliable for internal content than ObjectURLs
+  modalBody.innerHTML = `<iframe srcdoc='${htmlContent.replace(/'/g, "&apos;")}' onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
+}
+
+function closeWebAppModal(needsRefresh = false) {
+  document.getElementById('webapp-modal-overlay').classList.add('hidden');
+  document.getElementById('modal-body').innerHTML = '';
+  if (needsRefresh) {
+    process(true); // Auto-refresh results in case weights were modified
+  }
+}
+
+function copyGearList() {
+  const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
+  copyToClipboard(items, "List copied!");
+}
+
+function copyToClipboard(text, msg) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  document.body.appendChild(textArea);
+  textArea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textArea);
+  if (msg) alert(msg);
+}
+
+function applyWeatherStyles(id, type, value, icon) { // Global function
+  const el = document.getElementById(id);
+  if (!el) return;
+  const val = parseInt(value.toString().replace('°C', ''));
+  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; }
+  const T = APP_CONFIG;
+
+  let color = "#fff"; // Default White
+  if (type === 'temp' || type === 'feel') {
+    if (val <= T.THERMAL_CRITICAL_LOW || (type === 'feel' && val <= T.THERMAL_FEEL_LOW)) color = "#1c4595"; // Dark Blue
+    else if (val >= T.THERMAL_CRITICAL_HIGH) color = "#ff7675"; // Red
+    else if (val < T.THERMAL_ADVISORY_LOW) color = "#3498db"; // Blue
+    else if (val >= T.THERMAL_ADVISORY_HIGH_INTENSITY) color = "#e67e22"; // Orange
+  } else if (type === 'wind') {
+    if (val >= T.WIND_CRITICAL) color = "#ff7675"; 
+    else if (val >= T.WIND_ADVISORY) color = "#f1c40f";
+  } else if (type === 'rain') {
+    if (val >= T.RAIN_CRITICAL) color = "#ff7675";
+    else if (val >= T.RAIN_ADVISORY) color = "#f1c40f";
+  } else if (type === 'hum') {
+    if (val >= 85) color = "#ff7675"; // Red: Saturated
+    else if (val >= 60) color = "#f1c40f"; // Yellow: High Humidity
+  }
+
+  el.style.color = color;
+  if (type === 'feel') {
+    el.innerText = `🌡️ Feels ${val}°C`;
+  } else {
+    const iconPrefix = (type === 'wind') ? "🚩 " : "";
+    const unit = (type === 'temp') ? "°C" : (type === 'wind' ? "km/h" : "%");
+    el.innerText = iconPrefix + val + unit;
+  }
+}
+
+/**
+ * Toggles the 'Night Vision' mode for the Sky Timeline.
+ */
+function toggleNightVision(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
+  if (!track || !btn) return;
+  
+  // Mutually exclusive: Disable sun exposure if active
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('night-vision-active', isActive);
+  
+  if (isActive) {
+    showToast("🔭 Stargazing Windows Highlighted");
+  }
+}
+
+/**
+ * Toggles the 'Sun Exposure' mode for the Sky Timeline.
+ */
+function toggleSunExposure(btn) {
+  const track = document.querySelector('.sky-track');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive: Disable night vision if active
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('sun-exposure-active', isActive);
+
+  if (isActive) {
+    showToast("☀️ High Exposure Windows Highlighted");
+  }
+}
+
+/**
+ * Toggles the 'Photo Mode' for the Sky Timeline (Cloud Diffusion).
+ */
+function togglePhotoMode(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  const mwBtn = document.querySelector('.mw-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (mwBtn && mwBtn.classList.contains('active')) toggleMilkyWay(mwBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('photo-mode-active', isActive);
+
+  if (isActive) {
+    showToast("📷 Photography Windows Highlighted");
+  }
+}
+
+/**
+ * Toggles the 'Milky Way' mode for the Sky Timeline.
+ */
+function toggleMilkyWay(btn) {
+  const track = document.querySelector('.sky-track');
+  const sunBtn = document.querySelector('.sun-exposure-toggle');
+  const nightBtn = document.querySelector('.night-vision-toggle');
+  const photoBtn = document.querySelector('.photo-mode-toggle');
+  if (!track || !btn) return;
+
+  // Mutually exclusive
+  if (sunBtn && sunBtn.classList.contains('active')) toggleSunExposure(sunBtn);
+  if (nightBtn && nightBtn.classList.contains('active')) toggleNightVision(nightBtn);
+  if (photoBtn && photoBtn.classList.contains('active')) togglePhotoMode(photoBtn);
+
+  const isActive = btn.classList.toggle('active');
+  track.classList.toggle('mw-active', isActive);
+
+  if (isActive) {
+    showToast("🌌 Milky Way Visibility Windows Highlighted");
+  }
+}
+
+/**
+ * Updates the Sky Timeline intensity based on the UVI of the selected (hovered) hour.
+ */
+function selectSkyHour(node) {
+  const track = node.closest('.sky-track');
+  const uvi = parseFloat(node.getAttribute('data-uvi') || 0);
+  // Dynamically scale saturation and brightness based on UVI (Standard scale is 0-11+)
+  const intensity = 1 + (uvi * 0.12); // Up to ~230% saturation for extreme UVI
+  const brightness = 1 + (uvi * 0.02); // Subtle brightness boost
+  track.style.filter = `saturate(${intensity}) brightness(${brightness})`;
+}
+
+function resetSkyHour(node) {
+  const track = node.closest('.sky-track');
+  track.style.filter = 'saturate(1) brightness(1)';
+}
+
+/**
+ * Controls the visibility of the "Active Mission" badge in the header.
+ */
+function updateActiveMissionBadgeVisibility() {
+  const badge = document.getElementById('active-mission-badge');
+  if (!badge) return;
+
+  const currentStep = parseInt(document.querySelector('.setup-step:not(.hidden)')?.id.replace('step-', '') || '-1');
+  badge.classList.toggle('hidden', !(isMissionLocked && currentStep === 0));
+}
+
+function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  
+  const newWeight = prompt(`Update weight for "${itemName}" (kg):`, currentWeight.toFixed(3));
+  if (newWeight === null) return;
+
+  const isCons = confirm(`Is "${itemName}" a CONSUMABLE? (Food, Water, Fuel)`);
+  const isWorn = confirm(`Are you WEARING "${itemName}"? (Worn items don't count towards pack weight)`); // This will override the previous isWorn status
+  
+  const parsed = parseFloat(newWeight);
+  if (isNaN(parsed) || parsed < 0) return alert("Please enter a valid weight number.");
+
+  google.script.run
+    .withSuccessHandler(() => process(true))
+    .withFailureHandler(handleGlobalError)
+    .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
+}
+</script>

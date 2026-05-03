@@ -1,0 +1,509 @@
+<script>
+/**
+ * Client_ResultDisplay.html
+ * Manages the rendering of mission results, including weather, gear sections, and checklist.
+ */
+
+/**
+ * UI Rendering Orchestrator (SOLID: SRP)
+ */
+function draw(r, targetTab = 'briefing') { // Global function
+  if (!r) return showErrorOverlay({ error: "Empty server response", snippet: "The server returned no data. This is usually caused by a payload size limit (serialization failure)." });
+  if (r.error) {
+    console.error("Server Logic Error:", r);
+    return showErrorOverlay(r);
+  }
+
+  lastApiResult = r;
+  
+  const loader = document.getElementById('loader');
+  if (loader) loader.classList.add('hidden');
+  
+  const gearTab = document.getElementById('view-gear-tab');
+  if (gearTab) gearTab.classList.remove('updating-loadout');
+
+  // If loading a locked mission, land directly on the Summary tab
+  if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
+
+  // Ensure timestamp is visible if locked
+  if (isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
+
+  // Tab navigation
+  if (typeof switchMainTab === 'function') switchMainTab(targetTab);
+
+  document.getElementById('result-view').classList.remove('hidden');
+  document.getElementById('setup-view').classList.add('hidden');
+
+  _updateBasicUI(r);
+  _updateHazards(r); // This is actually for the status banner, not hazards
+  _updateWeather(r);
+  _updateGearSections(r); // This is actually for the status banner, not hazards
+  _updateNutrition(r);
+  window.renderTripNotesPanel(r);
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after drawing results
+  if (typeof updateProgressBar === 'function') updateProgressBar();
+}
+
+function _updateBasicUI(r) { // Global function
+  if (!r) return;
+  
+  const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
+  
+  renderChecklist(r.essentialsList);
+  // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
+  document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
+  const updateInfoEl = document.getElementById('out-update-info');
+  if (isMissionLocked && r.deployedAt) {
+    updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
+  } else {
+    updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+  }
+  document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
+  document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
+  document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
+
+  // Inject Standalone Sky Timeline
+  const skyTimelineEl = document.getElementById('out-sky-timeline');
+  if (skyTimelineEl) {
+    skyTimelineEl.innerHTML = r.skyTimelineHtml || "";
+  }
+
+  // Inject Environmental Tactics (Windrose/Pitch Assistant)
+  const envTacticsEl = document.getElementById('out-env-tactics');
+  if (envTacticsEl) {
+    envTacticsEl.innerHTML = r.envTacticsHtml || "";
+    envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
+  }
+
+  document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
+
+  // Update clothing weather context indicator
+  const clothIcon = document.getElementById('clothing-weather-icon');
+  if (clothIcon && r.gearLogistics) {
+    clothIcon.innerText = r.gearLogistics.weatherIcon || "";
+    clothIcon.title = r.gearLogistics.weatherTooltip || "";
+  }
+
+  const gearSummaryEl = document.getElementById('out-gear-summary');
+  if (gearSummaryEl) {
+    gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
+    gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
+  }
+}
+
+function _updateHazards(r) { // Global function
+  const banner = document.querySelector('.status-banner');
+  if (banner && r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
+}
+
+function _updateWeather(r) { // Global function
+  if (!r.weather) return;
+  const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
+  const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  const act = (r.activity || "").toLowerCase();
+  const isHighIntensity = act.includes("running") || act.includes("cycling");
+
+  document.getElementById('weather-header-dates').innerText = (isOvernight && w.days[startIdx+1]) ? `${mDay1.dateLabel} - ${w.days[startIdx+1].dateLabel}` : "";
+  
+  const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
+  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 && isNightNow));
+  applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
+  
+  // Daylight Progress
+  const progressWrapper = document.getElementById('daylight-progress-wrapper');
+  if (progressWrapper && w.sunriseRaw && w.sunsetRaw && startIdx === 0) {
+    const now = w.dt; // SOLID: Use the data's timestamp to stay synced with mock scenarios
+    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
+    const fillEl = document.getElementById('daylight-progress-fill');
+    const labelEl = document.getElementById('daylight-label-text');
+    const percentEl = document.getElementById('daylight-percent-text');
+    const iconRow = document.getElementById('solar-icons-today');
+    
+    let remainingPercent = 100;
+    let remainingText = "0h 0m";
+
+    if (isDay) {
+      // DAY MODE: Tracking progress until Sunset
+      labelEl.innerText = "Daylight";
+      const themeColor = "var(--sun)";
+      fillEl.style.background = themeColor;
+      iconRow.style.color = themeColor;
+      percentEl.style.color = themeColor;
+      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
+
+      const total = w.sunsetRaw - w.sunriseRaw;
+      const elapsed = now - w.sunriseRaw;
+      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
+      const diff = w.sunsetRaw - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    } else {
+      // NIGHT MODE: Tracking progress until Sunrise
+      labelEl.innerText = "Night Darkness";
+      const themeColor = "#a29bfe"; // Moon Purple
+      fillEl.style.background = themeColor;
+      iconRow.style.color = themeColor;
+      percentEl.style.color = themeColor;
+      
+      // Ensure we find the upcoming sunrise (not one in the past)
+      let nextSunrise = w.sunriseRaw;
+      while (nextSunrise <= now) nextSunrise += 86400;
+      
+      const nightStart = nextSunrise - (86400 - (w.sunsetRaw - w.sunriseRaw));
+      
+      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
+
+      const total = nextSunrise - nightStart;
+      const elapsed = now - nightStart;
+      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
+      const diff = nextSunrise - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    }
+
+    fillEl.style.width = remainingPercent + '%';
+    percentEl.innerText = remainingText;
+    progressWrapper.classList.remove('hidden');
+  } else if (progressWrapper) progressWrapper.classList.add('hidden');
+
+  renderWeatherCard('card-today-split', startIdx, mDay1, (startIdx === 0 ? w.current : null), isNightNow, isHighIntensity);
+
+  const coldCard = document.getElementById('card-cold');
+  if (coldCard) {
+    const showCold = isOvernight && w.days[startIdx + 1];
+    coldCard.classList.toggle('hidden', !showCold);
+    if (showCold) {
+      const d2 = w.days[startIdx + 1];
+      renderWeatherCard('card-cold', startIdx + 1, d2, null, false, isHighIntensity);
+    }
+  }
+}
+
+function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) { // Global function
+  const isStartDay = containerId === 'card-today-split';
+  const dayNames = ["Today", "Tomorrow", "Day After", "Following"];
+  const dayLabel = dayNames[dayIdx] || "FUTURE";
+  const isQuick = (lastApiResult.duration === 'quick');
+
+  // Unified Header Style: 🗓️ (LABEL) Weekday Date • 🌅 SR 🌇 SS
+  const solar = `<div style="display: flex; align-items: center; gap: 10px; font-weight: normal; opacity: 0.8; color: var(--sun); font-size: 11px; margin-left: auto;">
+    <span>🌅 ${dayData.sunrise}</span> <span>🌇 ${dayData.sunset}</span>
+  </div>`;
+  const headerHtml = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+    <span>🗓️ ${dayLabel} • ${dayData.weekday} <small style="font-weight:normal;">${dayData.dateLabel}</small>${dayIdx === 0 ? '' : ' |'}</span>
+    ${dayIdx === 0 ? '' : solar}
+  </div>`;
+
+  const updateSlot = (prefix, slot, time) => {
+    applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
+    const iconEl = document.getElementById(`${prefix}-icon`);
+    if (iconEl) {
+      // Ensure consistent vertical footprint regardless of hazard state
+      iconEl.style.minHeight = "28px";
+      iconEl.style.display = "flex";
+      iconEl.style.alignItems = "center";
+      iconEl.style.justifyContent = "center";
+      
+      const emoji = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
+      const sev = _getSlotSeverity(slot, isHighIntensity);
+      if (sev) {
+        const isRed = sev.severity === 2;
+        const warningClass = isRed ? 'vis-alert-pulse' : '';
+        const warningStyle = isRed ? 'filter: drop-shadow(0 0 3px #ff7675);' : '';
+        iconEl.innerHTML = `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="display: inline-block; cursor: help; position: relative;">
+          ${emoji}<span class="${warningClass}" style="font-size: 14px; position: absolute; top: -10px; right: -10px; ${warningStyle}">⚠️</span>
+          <div class="custom-tooltip ${isRed ? 'tooltip-red' : 'tooltip-yellow'}">${sev.reason}</div>
+        </div>`;
+      } else { 
+        iconEl.innerHTML = `<div style="display: inline-block; position: relative;">${emoji}</div>`; 
+      }
+    }
+    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel);
+    applyWeatherStyles(`${prefix}-wind`, 'wind', slot.wind);
+    applyWeatherStyles(`${prefix}-rain`, 'rain', slot.rain);
+    applyWeatherStyles(`${prefix}-hum`, 'hum', slot.humidity);
+    const headerId = prefix === 't2' ? 'w-today-min-time-header' : (prefix === 't1' ? 'w-peak-time-header' : (prefix === 't3' ? 'w-cold-time-header' : 'w-tom-peak-time-header'));
+    const headerEl = document.getElementById(headerId);
+    if (headerEl) {
+      // Force consistent height for the time header row so slots don't drift
+      headerEl.style.minHeight = "1.2em";
+      headerEl.innerText = time ? `@${time}` : "";
+    }
+  };
+
+  if (isStartDay) {
+    document.getElementById('d1-label-main').innerHTML = headerHtml;
+    const nowCol = document.getElementById('w-now-col');
+    
+    if (current) {
+      if (nowCol) nowCol.style.display = 'block';
+      updateSlot('w-now', current, null);
+    } else {
+      if (nowCol) nowCol.style.display = 'none';
+    }
+
+    if (isQuick && dayData.hourly && dayData.hourly.length >= 2) {
+      const slot1 = dayData.hourly[0];
+      const slot3 = dayData.hourly[2] || dayData.hourly[dayData.hourly.length - 1]; // Fallback if less than 3 hourly slots
+      
+      document.getElementById('t2-header-label').innerHTML = `🕒 <b>+${slot1.delta}H</b>`;
+      document.getElementById('t1-header-label').innerHTML = `🕒 <b>+${slot3.delta}H</b>`;
+      updateSlot('t2', slot1.slot, slot1.time);
+      updateSlot('t1', slot3.slot, slot3.time);
+    } else {
+      document.getElementById('t2-header-label').innerHTML = '📉 <b>MIN</b>';
+      document.getElementById('t1-header-label').innerHTML = '📈 <b>MAX</b>';
+      updateSlot('t2', dayData.cold, dayData.coldTime);
+      updateSlot('t1', dayData.peak, dayData.peakTime);
+    }
+  } else {
+    document.getElementById('d2-label').innerHTML = headerHtml;
+    updateSlot('t3', dayData.cold, dayData.coldTime);
+    updateSlot('t4', dayData.peak, dayData.peakTime);
+  }
+}
+
+/**
+ * Returns a shared configuration for gear sections, used by both rendering
+ * and background footer updates.
+ */
+function _getGearSectionsConfig(r) {
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  return [
+    {
+      id: 'out-cloth', cardId: 'clothing-card', key: 'clothing', visible: true,
+      rows: [
+        { l: "👕 Active", v: r.clothing?.active }, { l: "🧥 Static", v: r.clothing?.static },
+        { l: "🌧️ Shell", v: r.clothing?.shell }, { l: "👖 Bottom", v: r.clothing?.bottom },
+        { l: "🧦 Socks", v: r.clothing?.socks }, { l: "👟 Shoes", v: r.clothing?.shoes },
+        { l: "🧤 Gloves", v: r.clothing?.gloves }, { l: "👓 Accessories", v: r.clothing?.accessories },
+        { l: "➕ EXTRA", v: r.clothing?.extra, cond: (v) => v && v !== "-" }
+      ]
+    },
+    {
+      id: 'out-sleep', cardId: 'out-sleep-card', key: 'sleep', visible: isOvernight,
+      rows: [
+        { l: "⛺ Shelter", v: r.sleep?.tent }, { l: "📏 Pad", v: r.sleep?.pad },
+        { l: "🛌 Bag", v: r.sleep?.bag }, { l: "👕 Base", v: r.sleep?.base },
+        { l: "🧣 Accessories", v: r.sleep?.acc }
+      ],
+      onRender: () => {
+        const modeLabel = (r.sleepMode === 'ultralight') ? 'ultralight' : 'comfort';
+        const titleSpan = document.querySelector('#sleep-card-title span:first-child');
+        if (titleSpan) titleSpan.innerHTML = `🛌 Sleep System (${modeLabel})`;
+      }
+    },
+    {
+      id: 'out-dog', cardId: 'dog-card-section', key: 'dog', visible: r.dogComing,
+      rows: [
+        { l: "🐕 Active", v: r.dog?.active }, { l: "💤 Static", v: r.dog?.sleep },
+        { l: "➕ EXTRA", v: r.dog?.extra, cond: (v) => v && v !== "-" }
+      ]
+    }
+  ];
+}
+
+window._getStatsValuesFromSection = function(sec) {
+  const statsValues = [];
+  sec.rows.forEach(row => {
+    const showRow = row.cond ? row.cond(row.v) : true;
+    if (showRow && row.v && row.v !== "-" && row.v !== "None" && row.v !== "Standard layers") {
+      statsValues.push(row.v);
+    }
+  });
+  return statsValues;
+}
+
+/**
+ * Returns the list of items from totalList that are actually displayed in the UI sections.
+ * Ensures data parity between the tables, weight summary, and reports.
+ */
+function _getVisibleMissionItems(r) {
+  if (!r || !r.totalList) return [];
+  const gearConfig = _getGearSectionsConfig(r);
+  const visibleNormNames = new Set();
+  
+  gearConfig.forEach(sec => {
+    if (!sec.visible) return;
+    _getStatsValuesFromSection(sec).forEach(val => {
+      if (!val) return;
+      val.toString().split(" + ").forEach(part => {
+        // Robust extraction: prefer data-name attribute to avoid polluting normalized name with tooltip text
+        const nameMatch = part.match(/data-name="([^"]+)"/);
+        const cleanPart = nameMatch ? nameMatch[1] : part;
+        visibleNormNames.add(GearUtils.normalize(cleanPart));
+      });
+    });
+  });
+  
+  // Combine gear library items with dynamic essentials (like Nutrition Verification)
+  const libraryItems = r.totalList.filter(item => visibleNormNames.has(GearUtils.normalize(item.name)));
+  const dynamicItems = (r.essentialsList || []).filter(item => {
+    // Only include dynamic items that aren't already represented in the library
+    return !libraryItems.some(li => GearUtils.normalize(li.name) === GearUtils.normalize(item.name));
+  });
+
+  return [...libraryItems, ...dynamicItems];
+}
+
+function _updateGearSections(r) { // Global function
+  const gearConfig = _getGearSectionsConfig(r);
+
+  gearConfig.forEach(sec => {
+    const el = document.getElementById(sec.id);
+    const card = document.getElementById(sec.cardId);
+    if (!el || !card) return;
+
+    card.classList.toggle('hidden', !sec.visible);
+    if (!sec.visible) return;
+
+    if (sec.onRender) sec.onRender();
+
+    let htmlContent = "";
+    sec.rows.forEach(row => {
+      const showRow = row.cond ? row.cond(row.v) : true;
+      if (showRow) htmlContent += createGearRow(row.l, (row.v && row.v !== "None") ? row.v : "-");
+    });
+
+    const statsValues = _getStatsValuesFromSection(sec);
+    const stats = _getCategoryStats(statsValues);
+    el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(stats, sec.key)}</div>`;
+  });
+}
+
+function _updateNutrition(r) { // Global function
+  const cont = document.getElementById('out-nutrition');
+  if (!cont || !r.nutritionMeta) return;
+  const m = r.nutritionMeta;
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const nutItems = r.essentialsList.filter(i => i.categoryType === 'nutrition');
+
+  const renderNutRow = (label, keywords, rateText) => {
+    const isDogSearch = keywords.includes('dog');
+    const item = nutItems.find(it => {
+      const n = GearUtils.normalize(it.name);
+      const matchesKws = keywords.every(k => n.includes(k));
+      const matchesDog = n.includes('dog');
+      return matchesKws && (isDogSearch ? matchesDog : !matchesDog);
+    });
+    
+    if (!item) return createGearRow(label, rateText); 
+    
+    const isChecked = savedState[item.name] === true;
+    // Match category card style: use 'Nutrition' (capitalized) to bypass checklist-specific 
+    // styling (extra padding/border) while keeping the correct category in tooltips.
+    const itemHtml = renderClientPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, false, rateText);
+    return createGearRow(label, itemHtml);
+  };
+
+  let html = renderNutRow("💧 Water (Human)", ["water"], `${m.hWaterRate.toFixed(2)}L / hr (active)`);
+  html += renderNutRow("🍎 Food (Human)", ["food"], `${m.hCalsRate} kcal / hr (active)`);
+  html += renderNutRow("⚡ Electrolytes", ["electrolyte"], `${m.tabsPerLiter} tabs / L`);
+  
+  if (r.dogComing) {
+    html += renderNutRow("🐾 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
+    html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
+  }
+
+  html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
+  
+  const totalMissionWater = m.totalWater + (r.dogComing ? m.totalDogWater : 0);
+  const waterColor = totalMissionWater >= 4.0 ? '#ff7675' : 'inherit';
+  const waterStyle = `color: ${waterColor}; font-weight: 800;`;
+
+  let summary = `Total for <b>${m.totalHrs}h mission</b>: You need <span style="${waterStyle}">${m.totalWater.toFixed(1)}L</span> water`;
+  if (r.dogComing && m.totalDogWater > 0) {
+    summary += ` + <span style="${waterStyle}">${m.totalDogWater.toFixed(1)}L</span> (dog)`;
+  }
+  summary += ` and <b>${m.totalCals.toLocaleString()} kcal</b>`;
+  if (r.dogComing && m.totalDogCals > 0) {
+    summary += ` + <b>${m.totalDogCals.toLocaleString()} kcal</b> (dog)`;
+  }
+  summary += ` in total.`;
+
+  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
+
+  const stats = _getCategoryStats(nutItems.map(i => i.name));
+  html += `<div id="footer-wrapper-nutrition">${_renderCategoryFooter(stats, 'nutrition')}</div>`;
+  cont.innerHTML = html;
+}
+
+let currentEssentialsFilter = 'all';
+function filterEssentials(category, btn) {
+  if (category) currentEssentialsFilter = category;
+  
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-filter') === currentEssentialsFilter);
+  });
+
+  const items = document.querySelectorAll('#checklist-container .todo-item');
+  items.forEach(el => {
+    const cat = el.getAttribute('data-category');
+    if (currentEssentialsFilter === 'all' || cat === currentEssentialsFilter) {
+      el.style.display = 'flex';
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
+function renderChecklist(list, syncedGearNames = []) { // Global function
+  const cont = document.getElementById('checklist-container');
+  if (!cont) return;
+  cont.innerHTML = "";
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+
+  const labelMap = { 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
+  const categories = ['safety', 'base', 'other'];
+  
+  const grouped = {};
+  list.forEach(item => {
+    const cat = item.categoryType || 'other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(item);
+  });
+
+  let html = "";
+  let globalIdx = 0;
+
+  categories.forEach(catKey => {
+    const items = grouped[catKey];
+    if (!items || items.length === 0) return;
+
+    // Sort items within category (consumables last)
+    items.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0));
+
+    // Add Category Header
+    const color = CATEGORY_COLORS[catKey] || CATEGORY_COLORS['other'];
+    html += `<div class="checklist-category-header" style="color: ${color}; border-bottom: 1px solid rgba(255,255,255,0.05); margin: 18px 0 8px 5px; padding-bottom: 4px; font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8;">${labelMap[catKey]}</div>`;
+
+    items.forEach(item => {
+      const isCons = !!(item.consumable || item.isConsumable);
+      const isWorn = !!item.isWorn;
+      const isChecked = isWorn || savedState[item.name] === true;
+
+      const itemHtml = renderClientPackableItem(
+        item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn
+      );
+
+      // Use direct div instead of createGearRow to avoid prefix repetition
+      html += `<div class="todo-item essentials-item ${catKey} ${isChecked ? 'checked' : ''}" data-category="${catKey}" style="animation-delay: ${globalIdx * 0.04}s;">` +
+                `${itemHtml}` +
+              `</div>`;
+      globalIdx++;
+    });
+  });
+
+  cont.innerHTML = html;
+
+  filterEssentials(); // Apply current filter after full list is rendered
+  
+  // Add footer to Essentials
+  const essStats = _getCategoryStats(list.filter(i => i.categoryType !== 'nutrition').map(i => i.name));
+  const footerDiv = document.createElement('div');
+  footerDiv.id = 'footer-wrapper-essentials';
+  footerDiv.innerHTML = _renderCategoryFooter(essStats, 'essentials');
+  cont.appendChild(footerDiv);
+
+  // Handled by main Orchestrator draw()
+}
+</script>
