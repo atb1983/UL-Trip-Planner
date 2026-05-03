@@ -3,6 +3,14 @@
  * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
  */
 
+const ADVENTURE_IMAGES = [
+  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=800&q=80'
+];
+
 /**
  * Main entry point to render the journal interface.
  */
@@ -21,6 +29,12 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   const season = getSeasonFromMonth(date.getMonth());
   
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+
+  // Set a random adventure image as default if no photo URL exists in the draft
+  if (!draft.photoUrl) {
+    draft.photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+    localStorage.setItem('journal_draft', JSON.stringify(draft));
+  }
 
   const activityLabel = r.activity || 'Activity';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : 'Overnight');
@@ -74,13 +88,13 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
       </div>
 
       <div class="journal-summary-pill">
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">SHIELD</small><b>🛡️ ${r.score?.value || 0}</b></div>
+        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">SHIELD</small><b>🛡️ ${r.briefing?.score?.value || 0}</b></div>
         <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">WEIGHT</small><b>⚖️ ${r.weight}kg</b></div>
         <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">MODE</small><b>${(r.sleepMode || 'Day').toUpperCase()}</b></div>
       </div>
 
       <div id="journal-fields-container">
-        <div class="journal-section">
+        <div class="journal-section sec-blue">
           <span class="journal-section-title">Journal Entry Title</span>
           <div class="log-textarea-group" style="margin-bottom: 0;">
             <label>Adventure Title</label>
@@ -110,7 +124,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
           </div>
         </div>
 
-        <div class="journal-section" style="margin-top: -10px;">
+        <div class="journal-section sec-blue" style="margin-top: -10px;">
           <span class="journal-section-title">Activity Logistics</span>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
             <div class="slider-group" style="margin-bottom: 0;">
@@ -129,7 +143,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
           ${renderRating('activity-overall', 'Overall Activity Rating', '💪', draft.activityOverallRating)}
         </div>
 
-        <div class="journal-section">
+        <div class="journal-section sec-orange">
           <span class="journal-section-title">Pack Weight Analysis</span>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
             <div class="slider-group" style="margin-bottom: 0;">
@@ -145,23 +159,27 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
         </div>
 
         ${isOvernight ? `
-          <div class="journal-section">
+          <div class="journal-section sec-violet" style="margin-top: -10px;">
             <span class="journal-section-title">Overnight Experience</span>
-            ${renderRating('camping', 'Camping Spot', '🏕️', draft.campingRating)}
+            ${renderRating('campsite-selection', 'Campsite Selection', '📍', draft.campsiteSelectionRating)}
+            ${renderRating('shelter-pitch', 'Shelter Pitch Quality', '🔨', draft.shelterPitchRating)}
+            ${renderRating('camp-kitchen-efficiency', 'Camp Kitchen Efficiency', '🍳', draft.campKitchenEfficiencyRating)}
+            ${renderRating('lnt-adherence', 'Leave No Trace Adherence', '♻️', draft.lntAdherenceRating)}
+            <div style="margin-top: 15px;">
             ${renderRating('tent', 'Shelter Performance', '⛺', draft.tentRating)}
             ${renderRating('sleep', 'Sleep Quality', '😴', draft.sleepRating)}
           </div>
         ` : ''}
 
         ${dogComing ? `
-          <div class="journal-section">
+          <div class="journal-section sec-purple">
             <span class="journal-section-title">Canine Companion</span>
             ${renderRating('dog-behavior', 'Dog Behavior', '🐾', draft.dogBehaviorRating)}
             ${renderRating('dog-health', 'Health & Energy', '❤️', draft.dogHealthRating)}
           </div>
         ` : ''}
 
-        <div class="journal-section" style="margin-top: -10px;">
+        <div class="journal-section sec-blue" style="margin-top: -10px;">
           <span class="journal-section-title">Environmental Performance</span>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
@@ -196,14 +214,14 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
           ${renderRating('environmental-impact', 'Environmental Impact Rating', '🌍', draft.environmentalImpactRating)}
         </div>
 
-        <div class="journal-section">
+        <div class="journal-section sec-yellow">
           <span class="journal-section-title">Vibe & Conditions</span>
           ${renderRating('trip', 'Overall Experience', '⭐', draft.tripRating)}
           ${renderRating('weather-accuracy', 'Forecast Accuracy', '📡', draft.fcstRating)}
           ${renderRating('cold', 'Comfort (1=Warm, 5=Cold)', '❄️', draft.coldRating)}
         </div>
 
-        <div class="journal-section">
+        <div class="journal-section sec-red">
           <span class="journal-section-title">Technical Performance</span>
           ${renderRating('terrain', 'Terrain Difficulty', '🏔️', draft.terrainRating)}
           ${renderRating('effort', 'Physical Intensity', '💪', draft.effortRating)}
@@ -220,7 +238,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
         </div>
 
 
-        <div class="journal-section">
+        <div class="journal-section sec-green">
           <span class="journal-section-title">Resources & Fuel</span>
           ${renderIconSelector('water', 'Water Consumption', [
             {val: 'critical', icon: '💀', label: 'Ran Out'},
@@ -284,6 +302,10 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   if (isOvernight) {
     setRating('camping', draft.campingRating || 3, true);
     setRating('tent', draft.tentRating || 3, true);
+    setRating('campsite-selection', draft.campsiteSelectionRating || 3, true);
+    setRating('shelter-pitch', draft.shelterPitchRating || 3, true);
+    setRating('camp-kitchen-efficiency', draft.campKitchenEfficiencyRating || 3, true);
+    setRating('lnt-adherence', draft.lntAdherenceRating || 3, true);
     setRating('sleep', draft.sleepRating || 3, true);
   }
   if (dogComing) {
@@ -361,6 +383,10 @@ function saveJournalDraft() {
     actualWeight: document.getElementById('log-actual-pack')?.value,
     campingRating: document.getElementById('camping-rating-box')?.getAttribute('data-value'),
     tentRating: document.getElementById('tent-rating-box')?.getAttribute('data-value'),
+    campsiteSelectionRating: document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value'),
+    shelterPitchRating: document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value'),
+    campKitchenEfficiencyRating: document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value'),
+    lntAdherenceRating: document.getElementById('lnt-adherence-rating-box')?.getAttribute('data-value'),
     sleepRating: document.getElementById('sleep-rating-box')?.getAttribute('data-value'),
     dogBehaviorRating: document.getElementById('dog-behavior-rating-box')?.getAttribute('data-value'),
     dogHealthRating: document.getElementById('dog-health-rating-box')?.getAttribute('data-value'),
@@ -412,6 +438,10 @@ function saveCurrentTripLog() {
     actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
     campingRating: parseInt(document.getElementById('camping-rating-box')?.getAttribute('data-value')) || 0,
     tentRating: parseInt(document.getElementById('tent-rating-box')?.getAttribute('data-value')) || 0,
+    campsiteSelectionRating: parseInt(document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value')) || 0,
+    shelterPitchRating: parseInt(document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value')) || 0,
+    campKitchenEfficiencyRating: parseInt(document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value')) || 0,
+    lntAdherenceRating: parseInt(document.getElementById('lnt-adherence-rating-box')?.getAttribute('data-value')) || 0,
     sleepRating: parseInt(document.getElementById('sleep-rating-box')?.getAttribute('data-value')) || 0,
     activityOverallRating: parseInt(document.getElementById('activity-overall-rating-box')?.getAttribute('data-value')) || 0,
     packPerformanceRating: parseInt(document.getElementById('pack-performance-rating-box')?.getAttribute('data-value')) || 0,
