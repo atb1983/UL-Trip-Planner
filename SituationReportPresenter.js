@@ -228,7 +228,7 @@ const SituationReportPresenter = {
     let journalTechNotes = "";
     console.log("> [JOURNAL-LOG] Starting text assembly for location:", location);
     try {
-      const totalWeight = (totalList || []).reduce((acc, item) => acc + (parseFloat(item.weight) || 0), 0).toFixed(2);
+      const totalWeight = (totalList || []).reduce((acc, item) => acc + (Number(item.weight) || 0), 0).toFixed(2);
       console.log("> [JOURNAL-LOG] Weight calculated:", totalWeight);
       journalTechNotes = `[MISSION LOG: ${location.toUpperCase()}]\n` +
         `Date: ${dateLabels[0].date} (${dateLabels[0].weekday})\n` +
@@ -244,7 +244,7 @@ const SituationReportPresenter = {
         `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
         `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
         `TACTICAL NOTES:\n` +
-        `${(tacticalAdvice || "").replace(/<[^>]*>?/gm, '')}`;
+        `${(tacticalAdvice || "Standard operational guidelines apply.").replace(/<[^>]*>?/gm, '').trim()}`;
       console.log("> [JOURNAL-LOG] Final string assembly successful.");
     } catch (e) {
       console.error("Journal Gen Error:", e);
