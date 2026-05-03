@@ -486,6 +486,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const r = missionResult;
   const log = logEntry || {};
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
   const dogComing = !!r.dogComing;
   const date = new Date(r.timestamp);
   const location = r.weather?.location || r.cityInput || "Manual Location";
@@ -496,15 +497,18 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
   // Internal Helpers for Technical View
-  const renderTechWeatherRow = (id, label, value, currentNote) => `
+  const renderTechWeatherRow = (id, label, value, currentNote) => {
+    const safeNote = currentNote || "";
+    return `
     <div class="tech-stat-row">
       <div class="tech-stat-header">
         <div><small class="tech-stat-label">${label}</small><div class="tech-stat-value">${value}</div></div>
-        <div class="tech-stat-note-btn" onclick="toggleTechNote('${id}')">${currentNote ? '✎ EDIT' : '+ NOTE'}</div>
+        <div class="tech-stat-note-btn" onclick="toggleTechNote('${id}')">${safeNote ? '✎ EDIT' : '+ NOTE'}</div>
       </div>
-      <input type="text" id="note-${id}" class="tech-note-input ${currentNote ? '' : 'hidden'}" 
-             placeholder="Notes for ${label.toLowerCase()}..." value="${currentNote || ''}" oninput="saveJournalDraft()">
+      <input type="text" id="note-${id}" class="tech-note-input ${safeNote ? '' : 'hidden'}" 
+             placeholder="Notes for ${label.toLowerCase()}..." value="${safeNote}" oninput="saveJournalDraft()">
     </div>`;
+  };
 
   const getAstroSummary = (events) => (events && events.length > 0) ? events.map(e => e.name).join(', ') : 'No special events.';
   const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
@@ -533,24 +537,37 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
 
   panel.innerHTML = `
     <div class="log-editor-card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
-        <div>
-          <span class="log-section-title" style="margin-bottom: 4px;">📝 TRIP JOURNAL</span>
+      <div class="segmented-control" style="margin-bottom: 20px; background: rgba(0,0,0,0.3);">
+        <button class="tab-btn ${mode === 'quick' ? 'active' : ''}" onclick="setJournalMode('quick')">⚡ QUICK REVIEW</button>
+        <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="setJournalMode('pro')">🛠️ TECHNICAL REVIEW</button>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+        <div>          
           <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
-          <div style="font-size: 12px; color: #aaa; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
+          ${mode === 'quick' ? `
+            <div style="font-size: 12px; color: #aaa; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
+          ` : ''}
         </div>
         <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(255,255,255,0.05); font-size:11px; border:1px solid #444; border-radius: 30px;">📄 EXPORT PDF</button>
       </div>
+
+      ${mode === 'pro' ? `
+        <div class="journal-section" style="margin-top: -10px;">
+          <span class="journal-section-title">Environmental Performance</span>
+          ${renderTechWeatherRow('time', 'Observation Time', r.weather?.lastUpdated || 'N/A', draft.techNotes?.time)}
+          ${renderTechWeatherRow('cond', 'Conditions', weatherSummary, draft.techNotes?.cond)}
+          ${renderTechWeatherRow('solar', 'Solar (SR/SS)', `🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}`, draft.techNotes?.solar)}
+          ${renderTechWeatherRow('thermal', 'Thermal Extremes', `📈 ${mDay1?.peak?.temp}°C / 📉 ${mDay1?.cold?.temp}°C`, draft.techNotes?.thermal)}
+          ${renderTechWeatherRow('lunar', 'Lunar Context', getLunarDisplay(r.weather?.moonPhase), draft.techNotes?.lunar)}
+          ${renderTechWeatherRow('astro', 'Celestial Outlook', getAstroSummary(r.weather?.astroEvents), draft.techNotes?.astro)}
+        </div>
+      ` : ''}
 
       <div class="journal-summary-pill">
         <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">SHIELD</small><b>🛡️ ${r.score?.value || 0}</b></div>
         <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">WEIGHT</small><b>⚖️ ${r.weight}kg</b></div>
         <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">MODE</small><b>${(r.sleepMode || 'Day').toUpperCase()}</b></div>
-      </div>
-
-      <div class="segmented-control" style="margin-bottom: 25px; background: rgba(0,0,0,0.3);">
-        <button class="tab-btn ${mode === 'quick' ? 'active' : ''}" onclick="setJournalMode('quick')">⚡ QUICK</button>
-        <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="setJournalMode('pro')">🛠️ TECHNICAL</button>
       </div>
 
       <div id="journal-fields-container">
@@ -672,6 +689,12 @@ function limitTags(select) { // Global function
     alert("Select max 3 tags.");
     selected[selected.length - 1].selected = false;
   }
+}
+
+function toggleTechNote(id) {
+  const input = document.getElementById(`note-${id}`);
+  if (input) input.classList.toggle('hidden');
+  if (input && !input.classList.contains('hidden')) input.focus();
 }
 
 function setJournalMode(mode) {
@@ -830,6 +853,7 @@ function saveCurrentTripLog() { // Global function
   const tagsSelect = document.getElementById('log-mission-tags');
   const selectedTags = tagsSelect ? Array.from(tagsSelect.selectedOptions).map(o => o.value) : [];
   
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   const logEntry = {
     missionParams: lastApiResult,
     timestamp: Date.now(),

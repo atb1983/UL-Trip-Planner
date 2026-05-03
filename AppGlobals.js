@@ -715,6 +715,19 @@ function getSyncedGearNames() {
 }
 
 /**
+ * RPC to export the mission report as a PDF.
+ * This function needs to be implemented to generate the actual PDF.
+ * @param {Object} missionResult - The mission result data including journalTechNotes.
+ * @returns {string} Base64 encoded PDF data.
+ */
+function exportMissionPdf(missionResult) {
+  // TODO: Implement actual PDF generation logic here.
+  // This would typically involve creating an HTML template, populating it with missionResult,
+  // and then converting that HTML to a PDF (e.g., using an external API or Google Docs/Sheets).
+  throw new Error("PDF generation is not yet implemented on the server. Please contact support.");
+}
+
+/**
  * Saves a trip log entry.
  * @param {Object} logEntry - The trip log data.
  */
