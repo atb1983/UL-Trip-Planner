@@ -21,6 +21,39 @@ const ADVENTURE_IMAGES = [
 const MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
 
 /**
+ * Export Trip to PDF
+ */
+window.downloadTripReport = function(event) {
+  if (!lastApiResult) return alert("No adventure data to export.");
+  const btn = event.target;
+  if (btn.disabled || btn.innerText.includes("⏳")) return;
+
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ GENERATING PDF...";
+  btn.disabled = true;
+
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  if (cleanResult.weather && cleanResult.weather.days) delete cleanResult.weather.days; 
+  
+  google.script.run
+    .withSuccessHandler(base64 => {
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Trip_Report_${(lastApiResult.weather?.location || "Adventure").replace(/\s+/g, '_')}.pdf`;
+      link.click();
+
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
+    .exportMissionPdf(cleanResult);
+};
+
+/**
  * Main entry point to render the journal interface.
  */
 window.renderTripNotesPanel = function(missionResult, logEntry = null) {

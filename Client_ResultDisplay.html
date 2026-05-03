@@ -8,7 +8,15 @@
  * UI Rendering Orchestrator (SOLID: SRP)
  */
 function draw(r, targetTab = 'briefing') { // Global function
-  if (!r) return showErrorOverlay({ error: "Empty server response", snippet: "The server returned no data. This is usually caused by a payload size limit (serialization failure)." });
+  if (!r) {
+    console.warn("Empty server response received. Falling back to Step 1.");
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+    document.getElementById('result-view').classList.add('hidden');
+    document.getElementById('setup-view').classList.remove('hidden');
+    changeStep(1);
+    return;
+  }
   if (r.error) {
     console.error("Server Logic Error:", r);
     return showErrorOverlay(r);

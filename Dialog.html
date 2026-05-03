@@ -23,12 +23,59 @@
     <?!= include('Component_Footer'); ?>
   </div>
 
+  <!-- Global Overlays: Positioned here to be accessible regardless of view state -->
+  <div id="trip-logs-overlay" class="logs-overlay hidden">
+    <div class="logs-box">
+      <div class="logs-header">
+        <h3>📜 PAST TRIP LOGS</h3>
+        <button onclick="closePastLogs()" style="width:auto; margin:0; padding:8px 15px; background:#444;">CLOSE</button>
+      </div>
+      <div class="logs-search-wrapper">
+        <span class="logs-search-icon">🔍</span>
+        <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="filterTripLogs(this.value)">
+        <span id="logs-clear-search" class="logs-clear-search" onclick="document.getElementById('logs-search-input').value=''; filterTripLogs('');">&times;</span>
+      </div>
+      <div id="logs-list-container" class="logs-list"></div>
+    </div>
+  </div>
+
+  <div id="global-menu-overlay" class="modal-overlay hidden" onclick="toggleGlobalMenu()">
+    <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🛠️ SYSTEM OPTIONS</h3>
+        <span class="modal-close" onclick="toggleGlobalMenu()">&times;</span>
+      </div>
+      <div class="menu-list">
+        <button class="menu-item" onclick="handleMenuAction('packwizard')"><span class="menu-icon">🔗</span> Open PackWizard</button>
+        <button class="menu-item" onclick="handleMenuAction('sync')"><span class="menu-icon">🔄</span> Sync Library</button>
+        <button class="menu-item" onclick="handleMenuAction('astro')"><span class="menu-icon">🔭</span> Astro Outlook</button>
+        <button class="menu-item" onclick="handleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
+        <div class="menu-divider"></div>
+        <button class="menu-item danger" onclick="handleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
+      </div>
+      <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
+        Build: <?!= APP_VERSION ?> | Last Sync: <?!= getLastUpdatedTimestamp() ?>
+      </div>
+    </div>
+  </div>
+
+  <div id="confetti-container"></div>
+
+  <div id="webapp-modal-overlay" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">Settings</h3>
+        <span class="modal-close" onclick="closeWebAppModal()">&times;</span>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
   <?!= include('Client_Utils'); ?>
-  <?!= include('Component_Journal'); ?>
   <?!= include('Client_UI_Interaction'); ?>
   <?!= include('Client_Packing'); ?>
-  <?!= include('Client_ResultDisplay'); ?>
   <?!= include('Client_Journal'); ?>
+  <?!= include('Client_ResultDisplay'); ?>
   <?!= include('Client_MissionSetup'); ?>
 </body>
 </html>
