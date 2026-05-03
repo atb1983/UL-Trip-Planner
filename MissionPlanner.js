@@ -91,7 +91,9 @@ class MissionPlanner {
       result: result
     };
 
+    console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
     const reportData = SituationReportPresenter.prepare(missionContext);
+    console.log("> [JOURNAL-LOG] Presenter returned journal length:", (reportData.journalTechNotes || "").length);
 
     // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete and before rendering
     const wrapInIcons = (obj) => {
@@ -123,6 +125,10 @@ class MissionPlanner {
     result.envTacticsHtml = reportData.envTacticsHtml; // Capture envTacticsHtml separately
     result.skyTimelineHtml = reportData.skyTimelineHtml; // Inject standalone Sky Timeline
     result.essentialsList = reportData.essentialsList;
+    // Ensure technical notes are never undefined to prevent client-side falsy checks
+    result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
+      ? reportData.journalTechNotes 
+      : "MISSION LOG: [DATA UNAVAILABLE]\nPlease refresh the mission to regenerate technical notes.";
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
     result.nutritionMeta = { 
       activeHrs: nutrition.activeHrs, restHrs: nutrition.restHrs, totalHrs: nutrition.totalHrs,
