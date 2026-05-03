@@ -79,9 +79,32 @@ let lastApiResult = null;
 let missionReadyToastFired = false;
 let isMissionLocked = false;
 
+/**
+ * Injects a randomized Adventure Fact or UL Tip into the loader.
+ */
+function updateLoaderTip() {
+  const tips = [
+    "Smartwater bottles are the gold standard for ultralight hydration.",
+    "Cutting your toothbrush handle can save weight and precious pack space.",
+    "Trail runners dry much faster than waterproof boots after stream crossings.",
+    "Use a buff as a pillowcase, a towel, or extra neck warmth.",
+    "Cold soaking food saves the weight of a stove and fuel.",
+    "Ziploc freezer bags make excellent, lightweight dry bags.",
+    "Fact: The Appalachian Trail is approximately 2,190 miles long.",
+    "Fact: At high altitude, water boils at a lower temperature.",
+    "Fact: The fastest known time for the PCT is under 52 days.",
+    "Keep your rain shell in an outside pocket for instant deployment.",
+    "Tape hotspots immediately—don't wait for a blister to form.",
+    "Wear your 'static' insulation while setting up camp to trap heat early."
+  ];
+  const tipEl = document.getElementById('loader-random-tip');
+  if (tipEl) tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
+}
+
 window.addEventListener('load', function() {
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
+  updateLoaderTip();
 
   // Restore mission lock state from persistency
   isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
@@ -1069,6 +1092,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
     const loader = document.getElementById('loader');
     if (loader) {
       loader.classList.remove('hidden');
+      updateLoaderTip();
       const loaderMessage = document.getElementById('loader-message');
       const loaderSubMessage = document.getElementById('loader-sub-message');
       const weatherMode = document.getElementById('logic-in').value;
