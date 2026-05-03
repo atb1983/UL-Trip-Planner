@@ -1,7 +1,8 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
     <div onclick="backToWizard()" class="header-btn" title="Edit Mission">⬅️ REPLAN</div>
-    <div onclick="openExternal('maps')" style="flex-grow: 1; text-align: center; padding: 0 10px; cursor: pointer;" title="Open in Google Maps">
+    <div onclick="openExternal('maps')" style="flex-grow: 1; text-align: center; padding: 0 10px; cursor: pointer;"
+      title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
       <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;" onclick="showDebugJson()"></div>
     </div>
@@ -11,7 +12,13 @@
 </div>
 
 <input type="hidden" id="city-id-store">
-
+<div id="loader" class="loader-overlay hidden">
+  <div class="loader-content">
+    <div class="spinner-ring"></div>
+    <div id="loader-message" class="loader-message">Calculating mission parameters...</div>
+    <div id="loader-sub-message" class="loader-sub-message"></div>
+  </div>
+</div>
 <div id="main-content-wrapper">
   <!-- Mission Progress Stepper -->
   <div class="mission-stepper" id="mission-progress-bar">
