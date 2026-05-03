@@ -495,6 +495,20 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const mode = localStorage.getItem('journal_mode') || 'quick';
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
+  // Internal Helpers for Technical View
+  const renderTechWeatherRow = (id, label, value, currentNote) => `
+    <div class="tech-stat-row">
+      <div class="tech-stat-header">
+        <div><small class="tech-stat-label">${label}</small><div class="tech-stat-value">${value}</div></div>
+        <div class="tech-stat-note-btn" onclick="toggleTechNote('${id}')">${currentNote ? '✎ EDIT' : '+ NOTE'}</div>
+      </div>
+      <input type="text" id="note-${id}" class="tech-note-input ${currentNote ? '' : 'hidden'}" 
+             placeholder="Notes for ${label.toLowerCase()}..." value="${currentNote || ''}" oninput="saveJournalDraft()">
+    </div>`;
+
+  const getAstroSummary = (events) => (events && events.length > 0) ? events.map(e => e.name).join(', ') : 'No special events.';
+  const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
+
   // Define internal rating rows for DRY rendering
   const renderRating = (id, label, icon, currentVal) => `
     <div class="rating-row">
@@ -595,9 +609,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
           <span class="journal-section-title">Visual Memories</span>
           <div class="log-textarea-group" style="margin-bottom: 0;">
             <label>Feature Photo URL</label>
-            <input type="text" id="trip-photo-url" class="log-textarea" style="padding: 10px; min-height: auto;" 
+            <input type="text" id="trip-photo-url" class="log-textarea" style="padding: 12px; min-height: auto;" 
                    placeholder="Paste an image URL (Unsplash, Imgur, etc.)" value="${draft.photoUrl || ''}" 
-                   oninput="saveJournalDraft()">
+                   oninput="saveJournalDraft(); updateJournalPhotoPreview();">
+            <img id="journal-photo-preview" src="${draft.photoUrl || ''}" 
+                 class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}" onerror="this.classList.add('hidden')">
           </div>
         </div>
 
@@ -669,6 +685,15 @@ function setJournalOption(id, val) {
   saveJournalDraft();
 }
 
+function updateJournalPhotoPreview() {
+  const url = document.getElementById('trip-photo-url')?.value;
+  const preview = document.getElementById('journal-photo-preview');
+  if (preview && url) {
+    preview.src = url;
+    preview.classList.remove('hidden');
+  }
+}
+
 function getSeasonFromMonth(m) { // Global function
   if (m >= 2 && m <= 4) return "Spring 🌸";
   if (m >= 5 && m <= 7) return "Summer ☀️";
@@ -725,6 +750,14 @@ function saveJournalDraft() { // Global function
     water: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val'),
     food: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val'),
     photoUrl: document.getElementById('trip-photo-url')?.value,
+    techNotes: {
+      time: document.getElementById('note-time')?.value,
+      cond: document.getElementById('note-cond')?.value,
+      solar: document.getElementById('note-solar')?.value,
+      thermal: document.getElementById('note-thermal')?.value,
+      lunar: document.getElementById('note-lunar')?.value,
+      astro: document.getElementById('note-astro')?.value
+    },
     notes: document.getElementById('trip-notes')?.value,
     challenges: document.getElementById('trip-challenges')?.value,
     unused: document.getElementById('trip-unused-items')?.value
@@ -752,6 +785,12 @@ function downloadTripReport(event) { // Global function
   if (cleanResult.weather && cleanResult.weather.days) {
     // Remove raw weather day array as HTML briefings already contain necessary summaries
     delete cleanResult.weather.days; 
+  }
+  
+  // Add technical notes from the current journal draft for record-keeping
+  const currentJournalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (currentJournalDraft.techNotes) {
+    cleanResult.journalTechNotes = currentJournalDraft.techNotes;
   }
 
   google.script.run
@@ -805,6 +844,7 @@ function saveCurrentTripLog() { // Global function
     waterStatus: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val') || 'ideal',
     foodStatus: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val') || 'ideal',
     photoUrl: document.getElementById('trip-photo-url').value,
+    techNotes: draft.techNotes || {},
     notes: document.getElementById('trip-notes').value,
     challenges: document.getElementById('trip-challenges')?.value,
     unusedItems: document.getElementById('trip-unused-items').value,
