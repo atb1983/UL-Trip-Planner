@@ -583,7 +583,9 @@ const WeatherInteractor = {
   },
 
   reverseGeocode(lat, lon) {
-    // Geocoding defaults to OWM unless explicit mock is needed
+    // Prevent server calls during manual/mock testing
+    const state = PropertiesService.getUserProperties().getProperty('LAST_MISSION_STATE');
+    if (state && (state.includes('"mock"') || state.includes('"manual"'))) return "Mock City, MC";
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   }
 };

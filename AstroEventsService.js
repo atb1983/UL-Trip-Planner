@@ -26,9 +26,9 @@ const AstroEventsService = {
 
     // If in mock mode, bypass all API calls and return mock data directly
     if (weatherMode === 'mock') {
-      console.log(`> [ASTRO] Returning Mock Data for ${location}`);
+      console.log(`> [ASTRO] MOCK MODE ACTIVE: Suppressing all external API calls for ${location}`);
       const mocks = this._getMockEvents(safeDate, daysAhead);
-      cache.put(specificCacheKey, JSON.stringify(mocks), CONFIG.ASTRO.CACHE_TTL);
+      // Return immediately to avoid NASA/IPG logic blocks entirely
       return mocks;
     }
 
