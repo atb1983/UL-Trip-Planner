@@ -162,6 +162,7 @@
 
         init() {
           this.log("RPC: getAstroEventsData initiated...");
+          this.log("PARAMS: " + this.config.initialLoc);
           google.script.run
             .withSuccessHandler(data => this.handleSuccess(data))
             .withFailureHandler(err => this.showError(err))
@@ -181,7 +182,7 @@
         },
 
         handleSuccess(data) {
-          this.log(`RPC SUCCESS: Payload received (${data ? 'valid' : 'null'})`);
+          this.log(`RPC SUCCESS: Payload received (${data?.events ? data.events.length : 0} items)`);
           if (data && data.error) return this.showError(data.error);
           
           this.state.events = data.events || [];
@@ -300,15 +301,16 @@
             alert("Failed to add to calendar: " + err);
           })
           .addAstroEventToCalendar(name, dateStr);
-      }
+        }
+      };
 
-      function showError(err) {
-        const loading = document.getElementById('loading');
-        loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
-                            `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
-        loading.style.display = 'block';
-        loading.style.opacity = '1';
-      }
+      // Interface Helpers for HTML event handlers
+      function updateCategoryFilter(type, btn) { AstroOutlook.updateFilter(type, btn); }
+      function applyFilters() { AstroOutlook.updateSearch(document.getElementById('searchInput').value); }
+      function clearSearchInput() { AstroOutlook.clearSearch(); }
+      function showError(err) { AstroOutlook.showError(err); }
+
+      window.onload = () => AstroOutlook.init();
     </script>
   </body>
 </html>

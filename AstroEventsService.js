@@ -42,7 +42,9 @@ const AstroEventsService = {
     }
 
     // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
-    const nasaKey = PropertiesService.getScriptProperties().getProperty("NASA_API_KEY") || "DEMO_KEY";
+    const props = PropertiesService.getScriptProperties().getProperties();
+    const nasaKey = props["NASA_API_KEY"] || props["OPENWEATHER_KEY"] || "DEMO_KEY";
+
     // Ensure startDate is a valid Date object for formatting
     const safeDate = startDate instanceof Date ? startDate : new Date();
     const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
@@ -56,8 +58,13 @@ const AstroEventsService = {
     
     let apiEvents = [];
     try {
-      console.log(`> [ASTRO] Requesting NASA NeoWs: ${startStr} to ${endStr}`);
-      const response = UrlFetchApp.fetch(apiUrl, { muteHttpExceptions: true });
+      console.log(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
+      const response = UrlFetchApp.fetch(apiUrl, { 
+        muteHttpExceptions: true,
+        validateHttpsCertificates: true,
+        followRedirects: true
+      });
+
       if (response.getResponseCode() !== 200) {
         console.error(`NASA API Error: ${response.getResponseCode()}`);
       } else {

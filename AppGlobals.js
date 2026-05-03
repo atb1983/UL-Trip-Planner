@@ -333,10 +333,7 @@ function getLunarForecastData(location = null) {
       });
     }
 
-    const state = getLastMissionState();
-    const weatherMode = state.params?.weatherMode || "live";
     let targetLoc = location;
-
     if (weatherMode === 'mock') targetLoc = "Mock City";
     else if (!targetLoc) targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
 
