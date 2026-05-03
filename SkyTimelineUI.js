@@ -191,7 +191,7 @@ const SkyTimelineUI = {
       
       // Add a significant bonus for active celestial events if the sky is clear enough to observe them.
       if (activeToday && skyClarity > 0.3) {
-        starScore += (activeToday.type === 'meteor' ? 25 : 15);
+        starScore += (['meteor', 'neo'].includes(activeToday.type) ? 25 : 15);
       }
       starScore = Math.max(0, Math.min(100, starScore));
 
@@ -206,24 +206,34 @@ const SkyTimelineUI = {
                     `</span>`);
 
       if (activeToday) {
-        const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
+        let icon = '🌠';
+        if (activeToday.type === 'eclipse') icon = '🌗';
+        if (activeToday.type === 'neo') icon = '☄️';
         insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
         
-        // Add Shower Intensity rating for Meteor Showers
-        if (activeToday.type === 'meteor') {
-          const baseZhr = activeToday.zhr || 20;
+        // Add Intensity rating for Meteor Showers and NEOs
+        if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
+          const baseVal = activeToday.zhr || 20;
           const cloudFactor = (1 - (avgNightClouds / 100));
           // Moonlight is the primary enemy of meteor visibility.
-          const moonPenalty = (avgLunarVis / 100) * 0.75; 
-          const effectiveZhr = Math.max(0, Math.round(baseZhr * cloudFactor * (1 - moonPenalty)));
+          const moonPenalty = activeToday.type === 'neo' ? 0 : (avgLunarVis / 100) * 0.75; 
+          const effectiveVal = Math.max(0, Math.round(baseVal * cloudFactor * (1 - moonPenalty)));
           
           let intensityLabel = "Low";
           let intensityColor = "#888";
-          if (effectiveZhr >= 60) { intensityLabel = "Extreme"; intensityColor = "#f1c40f"; }
-          else if (effectiveZhr >= 30) { intensityLabel = "High"; intensityColor = "#e67e22"; }
-          else if (effectiveZhr >= 10) { intensityLabel = "Moderate"; intensityColor = "#3498db"; }
+          if (effectiveVal >= 60) { intensityLabel = "Extreme"; intensityColor = "#f1c40f"; }
+          else if (effectiveVal >= 30) { intensityLabel = "High"; intensityColor = "#e67e22"; }
+          else if (effectiveVal >= 10) { intensityLabel = "Moderate"; intensityColor = "#3498db"; }
           
-          insights.push(`☄️ <b>Shower Intensity:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (~${effectiveZhr} meteors/hr visible).`);
+          const rowLabel = activeToday.type === 'neo' ? 'Object Size' : 'Shower Intensity';
+          const detail = activeToday.type === 'neo' ? `max dia ~${effectiveVal}m` : `~${effectiveVal} meteors/hr`;
+          insights.push(`☄️ <b>${rowLabel}:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (${detail}).`);
+
+          if (activeToday.type === 'neo' && activeToday.dist) {
+            const km = Math.round(activeToday.dist);
+            const ld = (activeToday.dist / 384400).toFixed(1);
+            insights.push(`🛰️ <b>Proximity:</b> ~${km.toLocaleString()} km (${ld} Lunar Distances).`);
+          }
         }
       } else if (nextEvent) {
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -383,7 +393,7 @@ const SkyTimelineUI = {
 
     return `
       <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
-        ${showEventStar ? `<div class="event-star" title="Celestial Event: ${activeToday.name}">🌟</div>` : ''}
+        ${showEventStar ? `<div class="event-star" title="Celestial Event: ${activeToday.name}">${activeToday.type === 'neo' ? '☄️' : (activeToday.type === 'eclipse' ? '🌗' : '🌟')}</div>` : ''}
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}

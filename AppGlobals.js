@@ -177,9 +177,18 @@ function showGearDialog() {
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
 }
 
-function showAstroEventsDialog() {
-  const html = HtmlService.createTemplateFromFile('AstroEventsDialog')
-      .evaluate()
+function showAstroEventsDialog(loc = null) {
+  const template = HtmlService.createTemplateFromFile('AstroEventsDialog');
+  
+  // Auto-detect location for initial UI state, matching Step 2 logic
+  let target = loc;
+  if (!target) {
+    const state = getLastMissionState();
+    target = state.result?.weather?.location || state.params?.cityInput || "London";
+  }
+  template.initialLocation = target;
+
+  const html = template.evaluate()
       .setWidth(750)
       .setHeight(650);
 
@@ -190,9 +199,18 @@ function showAstroEventsDialog() {
   }
 }
 
-function showLunarPhaseDialog() {
-  const html = HtmlService.createTemplateFromFile('LunarPhaseDialog')
-      .evaluate()
+function showLunarPhaseDialog(loc = null) {
+  const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
+
+  // Auto-detect location for initial UI state, matching Step 2 logic
+  let target = loc;
+  if (!target) {
+    const state = getLastMissionState();
+    target = state.result?.weather?.location || state.params?.cityInput || "London";
+  }
+  template.initialLocation = target;
+
+  const html = template.evaluate()
       .setWidth(750)
       .setHeight(650);
 
@@ -259,16 +277,17 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 function getAstroEventsData(location = null) {
   try {
     let targetLoc = location;
+    const state = getLastMissionState();
+    let weatherMode = state.params?.weatherMode || "live";
 
     // Auto-detect from mission parameters if no location passed
     if (!targetLoc) {
-      const state = getLastMissionState();
       targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
     }
 
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 90-day window for the standalone outlook
-    const events = service.fetchEvents(targetLoc, new Date(), 90);
+    const events = service.fetchEvents(targetLoc, new Date(), 90, weatherMode);
     
     // Return both the events and the location name for the UI
     return { events, location: targetLoc };
@@ -280,9 +299,11 @@ function getAstroEventsData(location = null) {
 /**
  * RPC to fetch lunar phase data for the UI.
  */
-function getLunarForecastData() {
+function getLunarForecastData(location = null) {
   try {
     let forecast = [];
+    const state = getLastMissionState();
+    let weatherMode = state.params?.weatherMode || "live"; // Get weatherMode for consistency, though not directly used here
     const nowTs = Math.floor(Date.now() / 1000);
     // Generate 60 days of lunar data
     for (let i = 0; i < 60; i++) {
@@ -309,7 +330,14 @@ function getLunarForecastData() {
         moonset: formatTime(setHour)
       });
     }
-    return forecast;
+
+    let targetLoc = location;
+    if (!targetLoc) {
+      const state = getLastMissionState();
+      targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
+    }
+
+    return { forecast, location: targetLoc };
   } catch (e) {
     return ErrorHandler.format(e);
   }

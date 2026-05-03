@@ -90,6 +90,7 @@
   <body>
     <div class="header">
       <h2>🌙 LUNAR FORECAST</h2>
+      <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; margin-top: 2px; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
       <div style="font-size: 11px; opacity: 0.5;">28-DAY CYCLE TRACK</div>
     </div>
 
@@ -99,18 +100,25 @@
     <script>
       let allData = [];
 
+      const initialLoc = "<?= initialLocation ?>";
+
       window.onload = function() {
         google.script.run
           .withSuccessHandler(data => {
-            if (data && data.error) {
-              showError(data.error);
-              return;
+            try {
+              if (data && data.error) {
+                showError(data.error);
+                return;
+              }
+              allData = data.forecast;
+              document.getElementById('location-display').innerText = '📍 ' + data.location;
+              renderPhases(data.forecast);
+            } catch (e) {
+              showError("Error in success handler: " + e.message);
             }
-            allData = data;
-            renderPhases(data);
-          })
+          }, initialLoc)
           .withFailureHandler(err => showError(err.message))
-          .getLunarForecastData();
+          .getLunarForecastData(initialLoc);
       };
 
       function getMoonDetails(p) {
@@ -125,47 +133,51 @@
       }
 
       function renderPhases(data) {
-        const container = document.getElementById('phaseList');
-        const loading = document.getElementById('loading');
-        
-        if (!data || !Array.isArray(data)) {
-          showError("Invalid data format received from server.");
-          return;
-        }
-
-        document.getElementById('loading').style.display = 'none';
-        container.innerHTML = '';
-        
-        // Limit to 28 days (one full cycle) as requested
-        const displayData = data.slice(0, 28);
-        const todayStr = new Date().toDateString();
-
-        displayData.forEach(item => {
-          const date = new Date(item.date);
-          const isToday = date.toDateString() === todayStr;
-          const { emoji, name, isMajor } = getMoonDetails(item.phase);
+        try {
+          const container = document.getElementById('phaseList');
+          const loading = document.getElementById('loading');
           
-          const card = document.createElement('div');
-          card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
+          if (!data || !Array.isArray(data)) {
+            showError("Invalid data format received from server.");
+            return;
+          }
+
+          document.getElementById('loading').style.display = 'none';
+          container.innerHTML = '';
           
-          const dateStr = date.toLocaleDateString('en-US', { 
-            weekday: 'short', 
-            month: 'short', 
-            day: 'numeric' 
+          // Limit to 28 days (one full cycle) as requested
+          const displayData = data.slice(0, 28);
+          const todayStr = new Date().toDateString();
+
+          displayData.forEach(item => {
+            const date = new Date(item.date);
+            const isToday = date.toDateString() === todayStr;
+            const { emoji, name, isMajor } = getMoonDetails(item.phase);
+            
+            const card = document.createElement('div');
+            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
+            
+            const dateStr = date.toLocaleDateString('en-US', { 
+              weekday: 'short', 
+              month: 'short', 
+              day: 'numeric' 
+            });
+
+            card.innerHTML = `
+              ${isToday ? '<div class="today-marker">Today</div>' : ''}
+              <div class="date-label">${dateStr}</div>
+              <span class="emoji">${emoji}</span>
+              <span class="phase-name">${name}</span>
+              <div class="cycle-pct">${Math.round(item.phase * 100)}% CYCLE</div>
+              <div class="moon-times"><span>⬆️ ${item.moonrise}</span> <span>⬇️ ${item.moonset}</span></div>
+            `;
+            container.appendChild(card);
           });
-
-          card.innerHTML = `
-            ${isToday ? '<div class="today-marker">Today</div>' : ''}
-            <div class="date-label">${dateStr}</div>
-            <span class="emoji">${emoji}</span>
-            <span class="phase-name">${name}</span>
-            <div class="cycle-pct">${Math.round(item.phase * 100)}% CYCLE</div>
-            <div class="moon-times"><span>⬆️ ${item.moonrise}</span> <span>⬇️ ${item.moonset}</span></div>
-          `;
-          container.appendChild(card);
-        });
-        
-        initDrag();
+          
+          initDrag();
+        } catch (e) {
+          showError("Error rendering phases: " + e.message);
+        }
       }
 
       function initDrag() {
