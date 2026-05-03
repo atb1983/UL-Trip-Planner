@@ -148,25 +148,61 @@ window.addEventListener('load', function() {
 
         if (state.result) {
           const ageMs = Date.now() - (state.result.timestamp || 0);
-          // Persist deployment state: do not auto-refresh if mission is locked.
-          if (!isMissionLocked && (ageMs > 2000 || state.result.startDate === undefined)) {
+          
+          if (isMissionLocked) {
+            // Landing Page Choice: If locked, go to "Step 0" Dashboard
+            lastApiResult = state.result;
+            if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
+            if (loader) loader.classList.add('hidden');
+            if (setupView) setupView.classList.remove('hidden');
+            changeStep(0);
+            updateActiveMissionBadgeVisibility();
+          } 
+          // Otherwise, auto-refresh or draw based on age
+          else if (ageMs > 2000 || state.result.startDate === undefined) {
             process(true);
           } else {
             // Hydrate result with deployment timestamp for export record-keeping
             if (isMissionLocked && state.deployedAt) state.result.deployedAt = state.deployedAt;
             draw(state.result);
           }
+          updateActiveMissionBadgeVisibility();
         } else {
           if (loader) loader.classList.add('hidden');
           if (setupView) setupView.classList.remove('hidden');
           if (state.params && state.params.startDate !== undefined) changeStep(3);
           else changeStep(1);
+          updateActiveMissionBadgeVisibility();
         }
       }
     })
     .withFailureHandler(handleGlobalError)
     .getLastMissionState();
 });
+
+/**
+ * Dashboard Actions for Step 0
+ */
+window.resumeActiveTrip = function() {
+  if (lastApiResult) {
+    draw(lastApiResult, 'summary');
+    updateActiveMissionBadgeVisibility();
+  }
+};
+
+window.startFreshTrip = function() {
+  if (confirm("⚠️ START NEW MISSION?\n\nThis will unlock and reset your current plan to defaults. Proceed?")) {
+    isMissionLocked = false;
+    localStorage.removeItem('is_mission_locked');
+    localStorage.removeItem('journal_draft');
+    localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+    google.script.run.setMissionLockState(false);
+    
+    // Jump to profile creation
+    changeStep(1);
+    updateActiveMissionBadgeVisibility();
+  } 
+};
 
 /**
  * Navigation: Switches between the main result views (Briefing, Gear, Checklist, Summary)
@@ -312,6 +348,7 @@ function enterMissionReadyMode() {
   
   switchMainTab('summary');
   fireSuccessSequence();
+  updateActiveMissionBadgeVisibility();
 }
 
 /**
@@ -327,6 +364,7 @@ function exitMissionReadyMode() {
   
   switchMainTab('gear'); // Navigate directly to gear for editing
   showToast("🔓 Trip unlocked for editing.");
+  updateActiveMissionBadgeVisibility();
 }
 
 function showGearConfigModal() {
@@ -731,11 +769,18 @@ function changeStep(stepNumber) { // Global function
       }
     }
   }
+  
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
+  
+  // Stepper is irrelevant on Step 0 Landing Page
+  const stepper = document.getElementById('setup-stepper');
+  if (stepper) stepper.style.display = (stepNumber === 0) ? 'none' : 'flex';
+
   document.querySelectorAll('.dot').forEach((dot, idx) => {
     dot.classList.toggle('active', idx === (stepNumber - 1));
   });
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
 
 function createGearRow(label, value, additionalClass = "") { // Global function
@@ -787,7 +832,14 @@ function backToWizard() { // Global function
   if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
-  changeStep(1);
+  
+  // If mission is active, go to Control Center, otherwise start planning
+  if (isMissionLocked) {
+    changeStep(0);
+  } else {
+    changeStep(1);
+  }
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
   window.scrollTo(0, 0);
 }
 
@@ -905,6 +957,7 @@ function draw(r, targetTab = 'briefing') { // Global function
   if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
   document.getElementById('result-view').classList.remove('hidden');
+  document.getElementById('setup-view').classList.add('hidden');
 
   _updateBasicUI(r);
   _updateHazards(r); // This is actually for the status banner, not hazards
@@ -912,6 +965,7 @@ function draw(r, targetTab = 'briefing') { // Global function
   _updateGearSections(r); // This is actually for the status banner, not hazards
   _updateNutrition(r);
   window.renderTripNotesPanel(r);
+  updateActiveMissionBadgeVisibility(); // Update badge visibility after drawing results
   if (typeof updateProgressBar === 'function') updateProgressBar();
 }
 
@@ -1285,6 +1339,15 @@ function toggleGlobalMenu(event) {
   if (event) event.stopPropagation();
   const menu = document.getElementById('global-menu-overlay');
   if (menu) menu.classList.toggle('hidden');
+}
+
+/**
+ * Opens the Bucket List management dialog.
+ */
+function openBucketListModal() {
+  google.script.run
+    .withSuccessHandler(html => showWebAppModal(html, "🌟 BUCKET LIST DESTINATIONS"))
+    .showBucketListDialog();
 }
 
 function handleMenuAction(action) {
@@ -2360,5 +2423,16 @@ function selectSkyHour(node) {
 function resetSkyHour(node) {
   const track = node.closest('.sky-track');
   track.style.filter = 'saturate(1) brightness(1)';
+}
+
+/**
+ * Controls the visibility of the "Active Mission" badge in the header.
+ */
+function updateActiveMissionBadgeVisibility() {
+  const badge = document.getElementById('active-mission-badge');
+  if (!badge) return;
+
+  const currentStep = parseInt(document.querySelector('.setup-step:not(.hidden)')?.id.replace('step-', '') || '-1');
+  badge.classList.toggle('hidden', !(isMissionLocked && currentStep === 0));
 }
 </script>

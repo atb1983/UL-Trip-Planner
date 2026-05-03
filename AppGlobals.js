@@ -840,3 +840,11 @@ function searchUnsplash(query) {
   }
   return "";
 }
+
+/**
+ * Serves the Bucket List management dialog.
+ */
+function showBucketListDialog() {
+  const template = HtmlService.createTemplateFromFile('BucketListDialog');
+  return template.evaluate().getContent();
+}
