@@ -167,6 +167,16 @@
           timerId: null
         },
 
+        /**
+         * Bridge resolver for the Google Apps Script API.
+         * Handles cases where the plugin is running inside an isolated iframe.
+         */
+        get server() {
+          if (typeof google !== 'undefined' && google.script) return google.script.run;
+          if (window.parent && window.parent.google && window.parent.google.script) return window.parent.google.script.run;
+          return null;
+        },
+
         init() {
           this.state.rpcStartTime = Date.now();
           this.log("RPC ENGINE: Initiated");
@@ -176,7 +186,9 @@
           this.startHeartbeat();
           this.log("CALL: Dispatching request...");
           
-          google.script.run
+          if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
+
+          this.server
             .withSuccessHandler(data => this.handleSuccess(data))
             .withFailureHandler(err => this.showError(err))
             .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
@@ -333,27 +345,29 @@
 
         /** Helper for Calendar RPC */
         performAddAction(btn, name, dateStr) {
-        const originalContent = btn.innerHTML;
-        btn.innerHTML = '⌛';
-        btn.disabled = true;
+          if (!this.server) return alert("Calendar Error: Server bridge unavailable.");
+          
+          const originalContent = btn.innerHTML;
+          btn.innerHTML = '⌛';
+          btn.disabled = true;
 
-        google.script.run
-          .withSuccessHandler(() => {
-            btn.innerHTML = '✅';
-            setTimeout(() => {
-              btn.innerHTML = originalContent;
-              btn.disabled = false;
-            }, 2000);
-          })
-          .withFailureHandler(err => {
-            btn.innerHTML = '❌';
-            setTimeout(() => {
-              btn.innerHTML = originalContent;
-              btn.disabled = false;
-            }, 2000);
-            alert("Failed to add to calendar: " + err);
-          })
-          .addAstroEventToCalendar(name, dateStr);
+          this.server
+            .withSuccessHandler(() => {
+              btn.innerHTML = '✅';
+              setTimeout(() => {
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+              }, 2000);
+            })
+            .withFailureHandler(err => {
+              btn.innerHTML = '❌';
+              setTimeout(() => {
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+              }, 2000);
+              alert("Failed to add to calendar: " + err);
+            })
+            .addAstroEventToCalendar(name, dateStr);
         }
       };
 
