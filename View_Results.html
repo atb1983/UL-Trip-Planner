@@ -24,22 +24,22 @@
   <div class="mission-stepper" id="mission-progress-bar">
     <div class="mission-step active" id="mstep-briefing" onclick="switchMainTab('briefing')">
       <div class="step-circle">1</div>
-      <span class="step-label">Briefing</span>
+      <span class="step-label" data-base-label="Briefing">Briefing</span>
     </div>
     <div class="mission-step-line" id="mline-1"></div>
     <div class="mission-step" id="mstep-gear" onclick="switchMainTab('gear')">
       <div class="step-circle">2</div>
-      <span class="step-label">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
+      <span class="step-label" data-base-label="Gear">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step" id="mstep-summary" onclick="switchMainTab('summary')">
       <div class="step-circle">3</div>
-      <span class="step-label">Ready</span>
+      <span class="step-label" data-base-label="Ready">Ready</span>
     </div>
     <div class="mission-step-line" id="mline-3"></div>
     <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
       <div class="step-circle">4</div>
-      <span class="step-label">Log</span>
+      <span class="step-label" data-base-label="Log">Log</span>
     </div>
   </div>
 
@@ -256,9 +256,9 @@
        <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 400px; margin: 0 auto;">All systems are green. Your pack is verified and your briefing is set.<br><br><b>You can now start the mission.</b></p>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
          <button onclick="downloadMissionPdf(event)" style="background: var(--accent); font-size: 12px; height: 50px;">📄 EXPORT REPORT</button>
-         <button onclick="switchMainTab('log')" style="background: #333; font-size: 12px; height: 50px;">📝 DEBRIEF LATER</button>
+         <button onclick="switchMainTab('log')" style="background: #333; font-size: 12px; height: 50px;">📝 LOG MISSION</button>
        </div>
-       <button onclick="exitMissionReadyMode()" style="background: transparent; font-size: 11px; margin-top: 20px; color: #888; border: 1px solid #333; height: 40px; font-weight: 800; letter-spacing: 1px; width: 100%; border-radius: 8px;">🔓 UNLOCK MISSION TO EDIT GEAR</button>
+       <button onclick="exitMissionReadyMode()" style="background: rgba(231, 76, 60, 0.05); font-size: 11px; margin-top: 20px; color: #ff7675; border: 1px solid #e74c3c; height: 40px; font-weight: 800; letter-spacing: 1px; width: 100%; border-radius: 8px; transition: all 0.3s;">🔓 UNLOCK MISSION TO EDIT GEAR</button>
     </div>
   </div>
 
