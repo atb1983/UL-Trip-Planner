@@ -127,7 +127,7 @@ class MissionPlanner {
     result.essentialsList = reportData.essentialsList;
     // Ensure technical notes are never undefined to prevent client-side falsy checks
     result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
-      ? reportData.journalTechNotes 
+      ? reportData.journalTechNotes.trim()
       : "MISSION LOG: [DATA UNAVAILABLE]\nPlease refresh the mission to regenerate technical notes.";
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
     result.nutritionMeta = { 
