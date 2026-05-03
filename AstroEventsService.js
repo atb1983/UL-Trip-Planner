@@ -172,7 +172,7 @@ const AstroEventsService = {
     addEvent("Saturn at Opposition", 8, 8, "planet");
 
     // Eclipses (Example dates for 2024-2026)
-    addEvent("Total Solar Eclipse", 7, 12, "eclipse", 2); // 2026
+    addEvent("Total Solar Eclipse", 7, 12, "eclipse", 0); // Adjusted to 2024 for 180-day visibility
 
     // Sort events chronologically
     events.sort((a, b) => a.date.getTime() - b.date.getTime());
