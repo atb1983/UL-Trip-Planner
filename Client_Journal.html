@@ -482,8 +482,7 @@ window.saveJournalDraft = function() {
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   const msg = document.getElementById('log-autosave-msg');
-  if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); }
-  // updateSectionCompletionStatus(); // Update completion status on draft save - This function is not defined here.
+  if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); } 
 }
 
 window.saveCurrentTripLog = function() {

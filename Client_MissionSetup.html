@@ -54,6 +54,25 @@ window.addEventListener('load', function() {
         const deployedAtEl = document.getElementById('deployed-at-time');
         if (deployedAtEl) deployedAtEl.innerText = state.deployedAt; 
       }
+      
+      // Populate active trip summary
+      const activeTripLocationEl = document.getElementById('active-trip-location');
+      const activeTripDeployedAtEl = document.getElementById('active-trip-deployed-at');
+      const activeTripActivityEl = document.getElementById('active-trip-activity');
+
+      if (activeTripLocationEl && state.result?.weather?.location) {
+        activeTripLocationEl.innerText = state.result.weather.location;
+      } else if (activeTripLocationEl && state.params?.cityInput) {
+        activeTripLocationEl.innerText = state.params.cityInput;
+      }
+
+      if (activeTripDeployedAtEl && state.deployedAt) {
+        activeTripDeployedAtEl.innerText = state.deployedAt;
+      }
+
+      if (activeTripActivityEl && state.params?.activity) {
+        activeTripActivityEl.innerText = state.params.activity;
+      }
 
       if (!state || (!state.params && !state.result)) {
         if (loader) loader.classList.add('hidden');
@@ -121,19 +140,27 @@ window.resumeActiveTrip = function() {
 };
 
 window.startFreshTrip = function() {
-  if (confirm("⚠️ START NEW MISSION?\n\nThis will unlock and reset your current plan to defaults. Proceed?")) {
-    isMissionLocked = false;
-    localStorage.removeItem('is_mission_locked');
-    localStorage.removeItem('journal_draft');
-    localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
-    google.script.run
-      .withFailureHandler(handleGlobalError)
-      .setMissionLockState(false);
-    
-    // Jump to profile creation
-    changeStep(1);
-    updateActiveMissionBadgeVisibility();
-  } 
+  showConfirmDialog(
+    "START NEW MISSION?",
+    "This will unlock and reset your current plan to defaults. Are you sure you want to proceed?",
+    "YES, START NEW",
+    "CANCEL",
+    _confirmStartFreshTrip // Callback function
+  );
+};
+
+window._confirmStartFreshTrip = function() {
+  isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  google.script.run
+    .withFailureHandler(handleGlobalError)
+    .setMissionLockState(false);
+
+  // Jump to profile creation
+  changeStep(1);
+  updateActiveMissionBadgeVisibility();
 };
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing') { // Global function
