@@ -1,0 +1,209 @@
+<style>
+  /* Favorite Places Styles */
+  .fav-places-scroll {
+    display: flex;
+    overflow-x: auto;
+    gap: 12px;
+    padding: 10px 5px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    mask-image: linear-gradient(to right, black 85%, transparent 100%);
+  }
+  .fav-places-scroll::-webkit-scrollbar { display: none; }
+  .fav-place-card {
+    flex: 0 0 140px;
+    background: #111;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .fav-place-card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+  .fav-place-card img { width: 100%; height: 85px; object-fit: cover; opacity: 0.7; transition: opacity 0.3s; }
+  .fav-place-card:hover img { opacity: 1; }
+  .fav-place-info { padding: 10px; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,0.8)); margin-top: -30px; position: relative; z-index: 2; }
+  .fav-place-name { display: block; font-size: 11px; font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fav-actions { position: absolute; top: 5px; right: 5px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; z-index: 5; }
+  .fav-place-card:hover .fav-actions { opacity: 1; }
+  .fav-btn-small { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; cursor: pointer; text-decoration: none; }
+  .fav-btn-small:hover { background: var(--accent); border-color: var(--accent); }
+</style>
+
+<label style="margin-top: 25px;">🌟 Bucket List Destinations</label>
+<div id="favorite-places-container" class="fav-places-scroll">
+  <div style="padding: 20px; opacity: 0.4; font-size: 11px; text-align: center; width: 100%;">Loading favorites...</div>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 10px;">
+  <button onclick="window.openAddFavoriteModal()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; flex: 2;">+ ADD NEW FAVORITE</button>
+  <button onclick="window.resetFavorites()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 11px; padding: 10px; color: #888; flex: 1;">🔄 RESET</button>
+</div>
+
+<label style="margin-top: 25px;">🔍 Search Favorites</label>
+<div class="search-wrapper" style="margin-bottom: 15px;">
+  <input type="text" id="fav-search-input" placeholder="Search by name..." oninput="window.filterFavoritePlaces(this.value)">
+  <span class="search-icon" style="left: 15px;">🔍</span>
+  <span id="fav-clear-search" class="clear-icon" onclick="window.clearFavoriteSearch()">&times;</span>
+</div>
+
+<style>
+  /* Specific styles for the search input within this component */
+  #fav-search-input { padding-left: 40px !important; }
+  #fav-clear-search { display: none; } /* Hidden by default */
+</style>
+
+
+<script>
+  window.loadFavoritePlaces = function() {
+    google.script.run.withSuccessHandler(window.renderFavoritePlaces).getFavoritePlaces();
+  }
+
+  window.renderFavoritePlaces = function(places) {
+    window._allFavoritePlaces = places; // Store original list for filtering
+    const container = document.getElementById('favorite-places-container');
+    if (!container) return;
+    
+    if (!places || places.length === 0) {
+      container.innerHTML = `<div style="padding: 20px; opacity: 0.4; font-size: 11px; text-align: center; width: 100%;">No favorite places yet.</div>`;
+      return;
+    }
+
+    const searchQuery = window._favoriteSearchQuery ? window._favoriteSearchQuery.toLowerCase() : '';
+    const filteredPlaces = places.filter(p => 
+      p.name.toLowerCase().includes(searchQuery) || 
+      p.wiki.toLowerCase().includes(searchQuery) ||
+      (p.img && p.img.toLowerCase().includes(searchQuery))
+    );
+
+    document.getElementById('fav-clear-search').style.display = searchQuery ? 'block' : 'none';
+
+    container.innerHTML = filteredPlaces.map(p => `
+      <div class="fav-place-card" onclick="window.selectFavoritePlace('${p.name.replace(/'/g, "\\'")}')">
+        <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80'}" onerror="this.src='https://via.placeholder.com/400x200?text=Adventure'">
+        <div class="fav-actions">
+          <a href="${p.wiki}" target="_blank" class="fav-btn-small" onclick="event.stopPropagation()" title="View on Wikipedia">📖</a>
+          <div class="fav-btn-small" onclick="window.deleteFavorite(event, '${p.name.replace(/'/g, "\\'")}')" title="Remove">🗑️</div>
+        </div>
+        <div class="fav-place-info">
+          <span class="fav-place-name">${p.name}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.selectFavoritePlace = function(name) {
+    const input = document.getElementById('loc-in');
+    input.value = name;
+    toggleClearBtn();
+    highlightLocationField();
+    input.classList.add('badge-highlight');
+    setTimeout(() => input.classList.remove('badge-highlight'), 1000);
+  }
+
+  window.openAddFavoriteModal = function() {
+    const html = `
+      <div style="padding: 20px; color: #eee; font-family: sans-serif;">
+        <label style="font-size: 11px; color: #888; text-transform: uppercase;">Place Name (City, Country)</label>
+        <input type="text" id="fav-name" placeholder="e.g. Zermatt, CH" style="width: 100%; margin-bottom: 15px; padding: 12px; background: #222; border: 1px solid #444; border-radius: 8px; color: #fff; font-size: 14px;">
+        
+        <label style="font-size: 11px; color: #888; text-transform: uppercase;">Wikipedia URL</label>
+        <input type="text" id="fav-wiki" placeholder="https://en.wikipedia.org/wiki/..." style="width: 100%; margin-bottom: 15px; padding: 12px; background: #222; border: 1px solid #444; border-radius: 8px; color: #fff; font-size: 14px;">
+        
+        <label style="font-size: 11px; color: #888; text-transform: uppercase;">Image URL (Optional)</label>
+        <input type="text" id="fav-img" placeholder="https://images.unsplash.com/..." style="width: 100%; margin-bottom: 20px; padding: 12px; background: #222; border: 1px solid #444; border-radius: 8px; color: #fff; font-size: 14px;">
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+          <button onclick="window.suggestFavoriteDetails()" style="flex: 1; background: #3498db; margin: 0; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 14px;">✨ SUGGEST DETAILS <span id="suggest-spinner" class="spinner-ring hidden" style="width: 16px; height: 16px; border-width: 2px; margin: 0 0 0 8px;"></span></button>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button onclick="window.closeWebAppModal()" style="flex: 1; background: #444; margin: 0; padding: 12px; border-radius: 8px; font-size: 14px;">CANCEL</button>
+          <button onclick="window.saveNewFavorite()" style="flex: 2; background: #2ecc71; margin: 0; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 14px;">💾 SAVE PLACE</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('modal-title').innerText = "🌟 ADD TO BUCKET LIST";
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+
+  window.suggestFavoriteDetails = function() {
+    const name = document.getElementById('fav-name').value.trim();
+    if (!name) {
+      alert("Please enter a place name first to get suggestions.");
+      return;
+    }
+
+    const spinner = document.getElementById('suggest-spinner');
+    spinner.classList.remove('hidden');
+
+    let wikiPromise = new Promise(resolve => {
+      google.script.run.withSuccessHandler(url => {
+        document.getElementById('fav-wiki').value = url;
+        resolve();
+      }).searchWikipedia(name);
+    });
+
+    let unsplashPromise = new Promise(resolve => {
+      google.script.run.withSuccessHandler(url => {
+        document.getElementById('fav-img').value = url;
+        resolve();
+      }).searchUnsplash(name);
+    });
+
+    Promise.all([wikiPromise, unsplashPromise]).finally(() => {
+      spinner.classList.add('hidden');
+    });
+  }
+
+  window.saveNewFavorite = function() {
+    const name = document.getElementById('fav-name').value.trim();
+    const wiki = document.getElementById('fav-wiki').value.trim();
+    const img = document.getElementById('fav-img').value.trim();
+    
+    if (!name) return alert("Please provide a name for the place.");
+    if (!wiki) return alert("Please provide a Wikipedia link.");
+    if (!isValidUrl(wiki)) return alert("Please enter a valid URL for the Wikipedia link (including http:// or https://).");
+    if (img && !isValidUrl(img)) return alert("Please enter a valid URL for the image link (including http:// or https://).");
+
+    google.script.run.withSuccessHandler(() => {
+      window.closeWebAppModal();
+      window.loadFavoritePlaces();
+      window.showToast("🌟 Place added to favorites!");
+    }).saveFavoritePlace({ name, wiki, img });
+  }
+
+  window.deleteFavorite = function(event, name) {
+    event.stopPropagation();
+    if (!confirm(`Remove "${name}" from your favorites?`)) return;
+    google.script.run.withSuccessHandler(window.loadFavoritePlaces).deleteFavoritePlace(name);
+  }
+
+  window.resetFavorites = function() {
+    if (!confirm("Reset favorites to default bucket list?")) return;
+    google.script.run.withSuccessHandler(window.loadFavoritePlaces).resetFavoritesToDefault();
+  }
+
+  // Helper for URL validation (re-used from Component_Journal)
+  function isValidUrl(string) {
+    if (!string || string.trim() === "") return true;
+    try {
+      const url = new URL(string);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  window.filterFavoritePlaces = function(query) {
+    window._favoriteSearchQuery = query;
+    window.renderFavoritePlaces(window._allFavoritePlaces); // Re-render with filtered list
+  }
+
+  window.clearFavoriteSearch = function() {
+    document.getElementById('fav-search-input').value = '';
+    window._favoriteSearchQuery = '';
+    window.renderFavoritePlaces(window._allFavoritePlaces);
+  }
+</script>
