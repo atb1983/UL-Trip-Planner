@@ -4,7 +4,7 @@
     <div onclick="openExternal('maps')" style="flex-grow: 1; text-align: center; padding: 0 10px; cursor: pointer;"
       title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
-      <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;" onclick="showDebugJson()"></div>
+      <div id="out-update-info" style="font-size: 10px; opacity: 0.7; margin-top: 2px;"></div>
     </div>
     <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
     <div onclick="toggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
@@ -279,19 +279,6 @@
 
   <!-- Backdrop for mobile slide-in panel -->
   <div id="trip-notes-backdrop" onclick="switchMainTab('briefing')"></div>
-
-  
-
-  <div id="debug-overlay" class="hidden" style="flex: 1; min-width: 320px; max-width: 500px; background: #000; border: 1px solid #333; border-radius: 12px; padding: 15px; position: sticky; top: 10px; max-height: 85vh; overflow-y: auto;">
-    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
-      <h3 style="margin:0; color:var(--accent); font-size:16px;">🛠️ JSON DEBUG</h3>
-      <div style="display: flex; gap: 8px;">
-        <button onclick="copyDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#2ecc71; font-size:12px;">📋 COPY</button>
-        <button onclick="closeDebugJson()" style="width:auto; margin:0; padding:4px 12px; background:#e74c3c; font-size:12px;">CLOSE</button>
-      </div>
-    </div>
-    <pre id="debug-content" style="background:#000; color:#00ff41; padding:10px; border-radius:8px; font-size:11px; white-space:pre-wrap; font-family: monospace;"></pre>
-  </div>
 </div>
 
 <!-- Trip Logs Overlay -->
@@ -322,7 +309,6 @@
       <button class="menu-item" onclick="handleMenuAction('sync')"><span class="menu-icon">🔄</span> Sync Library</button>
       <button class="menu-item" onclick="handleMenuAction('astro')"><span class="menu-icon">🔭</span> Astro Outlook</button>
       <button class="menu-item" onclick="handleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
-      <button class="menu-item" onclick="handleMenuAction('debug')"><span class="menu-icon">🛠️</span> Debug Engine</button>
       <div class="menu-divider"></div>
       <button class="menu-item danger" onclick="handleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
     </div>

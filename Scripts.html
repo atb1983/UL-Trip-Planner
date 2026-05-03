@@ -496,24 +496,19 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const mode = localStorage.getItem('journal_mode') || 'quick';
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
+  const activityLabel = r.activity || 'Activity';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : 'Overnight');
   const crewLabel = r.dogComing ? "Crew: 👤+🐾" : "Solo 👤";
   // Extract score factors as a summary of hazards from the briefing score
   const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No major hazards.";
 
   // Internal Helpers for Technical View
-  const renderTechWeatherRow = (id, label, value, currentNote) => {
-    const safeNote = currentNote || "";
-    return `
+  const renderTechWeatherRow = (id, label, value) => `
     <div class="tech-stat-row">
       <div class="tech-stat-header">
         <div><small class="tech-stat-label">${label}</small><div class="tech-stat-value">${value}</div></div>
-        <div class="tech-stat-note-btn" onclick="toggleTechNote('${id}')">${safeNote ? '✎ EDIT' : '+ NOTE'}</div>
       </div>
-      <input type="text" id="note-${id}" class="tech-note-input ${safeNote ? '' : 'hidden'}" 
-             placeholder="Notes for ${label.toLowerCase()}..." value="${safeNote}" oninput="saveJournalDraft()">
     </div>`;
-  };
 
   const getAstroSummary = (events) => (events && events.length > 0) ? events.map(e => e.name).join(', ') : 'No special events.';
   const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
@@ -560,14 +555,63 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
 
       ${mode === 'pro' ? `
         <div class="journal-section" style="margin-top: -10px;">
+          <span class="journal-section-title">Activity Logistics</span>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
+            <div class="slider-group" style="margin-bottom: 0;">
+              <label>Dist (km) <span id="log-actual-dist-val" class="slider-value">0.0 km</span></label>
+              <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.1" value="${draft.dist || 0.0}" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; saveJournalDraft();">
+            </div>
+            <div class="slider-group" style="margin-bottom: 0;">
+              <label>Dur (hrs) <span id="log-actual-dur-val" class="slider-value">0.0 hrs</span></label>
+              <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="${draft.dur || 0.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
+            </div>
+            <div class="slider-group" style="margin-bottom: 0;">
+              <label>Intensity <span id="log-actual-intensity-val" class="slider-value">0</span></label>
+              <input type="range" id="log-actual-intensity" class="log-slider" min="1" max="5" step="1" value="${draft.intensity || 3}" oninput="document.getElementById('log-actual-intensity-val').innerText = this.value; saveJournalDraft();">
+            </div>
+          </div>
+        </div>
+
+        <div class="journal-section">
+          <span class="journal-section-title">Pack Weight Analysis</span>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
+            <div class="slider-group" style="margin-bottom: 0;">
+              <label>Planned (kg) <span class="slider-value">${r.weight}kg</span></label>
+              <div style="height:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-top:10px;"><div style="width:${Math.min(100, (parseFloat(r.weight)/12)*100)}%; height:100%; background:var(--accent); border-radius:4px;"></div></div>
+            </div>
+            <div class="slider-group" style="margin-bottom: 0;">
+              <label>Actual (kg) <span id="log-actual-pack-val" class="slider-value">${draft.actualWeight || 0.0}kg</span></label>
+              <input type="range" id="log-actual-pack" class="log-slider" min="0" max="20" step="0.1" value="${draft.actualWeight || 0.0}" oninput="document.getElementById('log-actual-pack-val').innerText = this.value + 'kg'; saveJournalDraft();">
+            </div>
+          </div>
+        </div>
+
+        ${isOvernight ? `
+          <div class="journal-section">
+            <span class="journal-section-title">Overnight Experience</span>
+            ${renderRating('camping', 'Camping Spot', '🏕️', draft.campingRating)}
+            ${renderRating('tent', 'Shelter Performance', '⛺', draft.tentRating)}
+            ${renderRating('sleep', 'Sleep Quality', '😴', draft.sleepRating)}
+          </div>
+        ` : ''}
+
+        ${dogComing ? `
+          <div class="journal-section">
+            <span class="journal-section-title">Canine Companion</span>
+            ${renderRating('dog-behavior', 'Dog Behavior', '🐾', draft.dogBehaviorRating)}
+            ${renderRating('dog-health', 'Health & Energy', '❤️', draft.dogHealthRating)}
+          </div>
+        ` : ''}
+
+        <div class="journal-section" style="margin-top: -10px;">
           <span class="journal-section-title">Environmental Performance</span>
-          ${renderTechWeatherRow('time', 'Observation Time', r.weather?.lastUpdated || 'N/A', draft.techNotes?.time)}
-          ${renderTechWeatherRow('cond', 'Conditions', weatherSummary, draft.techNotes?.cond)}
-          ${renderTechWeatherRow('hazards', 'Hazard Snapshot', hazardsSummary, draft.techNotes?.hazards)}
-          ${renderTechWeatherRow('solar', 'Solar (SR/SS)', `🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}`, draft.techNotes?.solar)}
-          ${renderTechWeatherRow('thermal', 'Thermal Extremes', `📈 ${mDay1?.peak?.temp}°C / 📉 ${mDay1?.cold?.temp}°C`, draft.techNotes?.thermal)}
-          ${renderTechWeatherRow('lunar', 'Lunar Context', getLunarDisplay(r.weather?.moonPhase), draft.techNotes?.lunar)}
-          ${renderTechWeatherRow('astro', 'Celestial Outlook', getAstroSummary(r.weather?.astroEvents), draft.techNotes?.astro)}
+          ${renderTechWeatherRow('time', 'Observation Time', r.weather?.lastUpdated || 'N/A')}
+          ${renderTechWeatherRow('cond', 'Conditions', weatherSummary)}
+          ${renderTechWeatherRow('hazards', 'Hazard Snapshot', hazardsSummary)}
+          ${renderTechWeatherRow('solar', 'Solar (SR/SS)', `🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}`)}
+          ${renderTechWeatherRow('thermal', 'Thermal Extremes', `📈 ${mDay1?.peak?.temp}°C / 📉 ${mDay1?.cold?.temp}°C`)}
+          ${renderTechWeatherRow('lunar', 'Lunar Context', getLunarDisplay(r.weather?.moonPhase))}
+          ${renderTechWeatherRow('astro', 'Celestial Outlook', getAstroSummary(r.weather?.astroEvents))}
         </div>
       ` : ''}
 
@@ -594,21 +638,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
           </div>
 
           <div class="journal-section">
-            <span class="journal-section-title">Activity Logistics</span>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
-              <div class="slider-group" style="margin-bottom: 0;">
-                <label>Dist (km) <span id="log-actual-dist-val" class="slider-value">0.0 km</span></label>
-                <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.1" value="${draft.dist || 0.0}" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; saveJournalDraft();">
-              </div>
-              <div class="slider-group" style="margin-bottom: 0;">
-                <label>Dur (hrs) <span id="log-actual-dur-val" class="slider-value">0.0 hrs</span></label>
-                <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.1" value="${draft.dur || 0.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
-              </div>
-              <div class="slider-group" style="margin-bottom: 0;">
-                <label>Activity Intensity <span id="log-actual-intensity-val" class="slider-value">0</span></label>
-                <input type="range" id="log-actual-intensity" class="log-slider" min="1" max="5" step="1" value="${draft.intensity || 3}" oninput="document.getElementById('log-actual-intensity-val').innerText = this.value; saveJournalDraft();">
-              </div>
-            </div>
+            <span class="journal-section-title">Trip Metadata</span>
             <div class="log-textarea-group" style="margin-bottom: 0;">
               <label>Trip Focus & Tags</label>
               <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this); saveJournalDraft();" style="height: 100px;">
@@ -685,11 +715,21 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
     setRating('terrain', draft.terrainRating || 3, true);
     setRating('effort', draft.effortRating || 3, true);
     setRating('gear-performance', draft.gearRating || 3, true);
+    if (isOvernight) {
+      setRating('camping', draft.campingRating || 3, true);
+      setRating('tent', draft.tentRating || 3, true);
+      setRating('sleep', draft.sleepRating || 3, true);
+    }
+    if (dogComing) {
+      setRating('dog-behavior', draft.dogBehaviorRating || 3, true);
+      setRating('dog-health', draft.dogHealthRating || 3, true);
+    }
   }
   
   document.getElementById('log-actual-dist-val').innerText = (draft.dist || 0.0) + ' km';
   document.getElementById('log-actual-dur-val').innerText = (draft.dur || 0.0) + ' hrs';
   document.getElementById('log-actual-intensity-val').innerText = (draft.intensity || 3);
+  if (document.getElementById('log-actual-pack-val')) document.getElementById('log-actual-pack-val').innerText = (draft.actualWeight || 0.0) + 'kg';
   updateCharCounter('trip-notes', 500);
   updateCharCounter('trip-challenges', 500);
   updateCharCounter('trip-unused-items', 200);
@@ -701,12 +741,6 @@ function limitTags(select) { // Global function
     alert("Select max 3 tags.");
     selected[selected.length - 1].selected = false;
   }
-}
-
-function toggleTechNote(id) {
-  const input = document.getElementById(`note-${id}`);
-  if (input) input.classList.toggle('hidden');
-  if (input && !input.classList.contains('hidden')) input.focus();
 }
 
 function setJournalMode(mode) {
@@ -777,6 +811,12 @@ function saveJournalDraft() { // Global function
     dur: document.getElementById('log-actual-dur')?.value,
     tags: Array.from(document.getElementById('log-mission-tags')?.selectedOptions || []).map(o => o.value),
     intensity: document.getElementById('log-actual-intensity')?.value,
+    actualWeight: document.getElementById('log-actual-pack')?.value,
+    campingRating: document.getElementById('camping-rating-box')?.getAttribute('data-value'),
+    tentRating: document.getElementById('tent-rating-box')?.getAttribute('data-value'),
+    sleepRating: document.getElementById('sleep-rating-box')?.getAttribute('data-value'),
+    dogBehaviorRating: document.getElementById('dog-behavior-rating-box')?.getAttribute('data-value'),
+    dogHealthRating: document.getElementById('dog-health-rating-box')?.getAttribute('data-value'),
     tripRating: document.getElementById('trip-rating-box')?.getAttribute('data-value'),
     fcstRating: document.getElementById('weather-accuracy-rating-box')?.getAttribute('data-value'),
     coldRating: document.getElementById('cold-rating-box')?.getAttribute('data-value'),
@@ -786,15 +826,6 @@ function saveJournalDraft() { // Global function
     water: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val'),
     food: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val'),
     photoUrl: document.getElementById('trip-photo-url')?.value,
-    techNotes: {
-      time: document.getElementById('note-time')?.value,
-      cond: document.getElementById('note-cond')?.value,
-      hazards: document.getElementById('note-hazards')?.value,
-      solar: document.getElementById('note-solar')?.value,
-      thermal: document.getElementById('note-thermal')?.value,
-      lunar: document.getElementById('note-lunar')?.value,
-      astro: document.getElementById('note-astro')?.value
-    },
     notes: document.getElementById('trip-notes')?.value,
     challenges: document.getElementById('trip-challenges')?.value,
     unused: document.getElementById('trip-unused-items')?.value
@@ -824,12 +855,6 @@ function downloadTripReport(event) { // Global function
     delete cleanResult.weather.days; 
   }
   
-  // Add technical notes from the current journal draft for record-keeping
-  const currentJournalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  if (currentJournalDraft.techNotes) {
-    cleanResult.journalTechNotes = currentJournalDraft.techNotes;
-  }
-
   google.script.run
     .withSuccessHandler(base64 => {
       try {
@@ -880,10 +905,15 @@ function saveCurrentTripLog() { // Global function
     actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
     actualIntensity: parseInt(document.getElementById('log-actual-intensity')?.value) || 3,
     actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
+    actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
+    campingRating: parseInt(document.getElementById('camping-rating-box')?.getAttribute('data-value')) || 0,
+    tentRating: parseInt(document.getElementById('tent-rating-box')?.getAttribute('data-value')) || 0,
+    sleepRating: parseInt(document.getElementById('sleep-rating-box')?.getAttribute('data-value')) || 0,
+    dogBehaviorRating: parseInt(document.getElementById('dog-behavior-rating-box')?.getAttribute('data-value')) || 0,
+    dogHealthRating: parseInt(document.getElementById('dog-health-rating-box')?.getAttribute('data-value')) || 0,
     waterStatus: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val') || 'ideal',
     foodStatus: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val') || 'ideal',
     photoUrl: document.getElementById('trip-photo-url').value,
-    techNotes: draft.techNotes || {},
     notes: document.getElementById('trip-notes').value,
     challenges: document.getElementById('trip-challenges')?.value,
     unusedItems: document.getElementById('trip-unused-items').value,
@@ -1344,7 +1374,12 @@ function _updateBasicUI(r) { // Global function
   renderChecklist(r.essentialsList);
   // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
-  document.getElementById('out-update-info').innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+  const updateInfoEl = document.getElementById('out-update-info');
+  if (isMissionLocked && r.deployedAt) {
+    updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
+  } else {
+    updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+  }
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
@@ -1709,8 +1744,6 @@ function handleMenuAction(action) {
     google.script.run
       .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔄 SYNC LIBRARY"); })
       .showSyncDialog();
-  } else if (action === 'debug') {
-    showDebugJson();
   } else if (action === 'reset') {
     clearCache();
   } else if (action === 'astro') {
