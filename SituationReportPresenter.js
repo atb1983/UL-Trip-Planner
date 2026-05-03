@@ -219,7 +219,7 @@ const SituationReportPresenter = {
     const severityClass = maxWeatherColor === '#1c4595' || maxWeatherColor === '#3498db' ? 'blue' : (maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"));
 
     return {
-      briefing: { score: { ...score, generalAdvice: this._getGeneralMissionAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections },
+      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
@@ -347,11 +347,11 @@ const SituationReportPresenter = {
     });
   },
 
-  _getGeneralMissionAdvice(score) {
-    if (score >= 80) return "EASY MISSION: Conditions are favorable. Enjoy!";
-    if (score >= 60) return "MODERATE MISSION: Be prepared for some challenges.";
-    if (score >= 40) return "HARD MISSION: Significant hazards expected. Proceed with caution.";
-    if (score < 40) return "AVOID MISSION: Critical risks. Reconsider or replan.";
-    return "MISSION STATUS UNKNOWN";
+  _getGeneralTripAdvice(score) {
+    if (score >= 80) return "Favorable conditions. Enjoy your trip!";
+    if (score >= 60) return "Moderate challenges expected. Stay alert.";
+    if (score >= 40) return "Significant hazards predicted. Exercise caution.";
+    if (score < 40) return "Critical risks detected. Reconsider your plans.";
+    return "Status unknown.";
   }
 };

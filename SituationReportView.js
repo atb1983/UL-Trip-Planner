@@ -216,7 +216,7 @@ const SituationReportView = {
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
       const headerTitle = (duration === 'quick' && i === 0)
-        ? `${dInfo.icon} <span style="color:#ffffff;">MISSION WINDOW</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
+        ? `${dInfo.icon} <span style="color:#ffffff;">TRIP WINDOW</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
         : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: #cbd5e0;">${dInfo.date}</small>`;
 
       const dayMargin = i > 0 ? "margin-top: 14px;" : "";
@@ -284,7 +284,7 @@ const SituationReportView = {
       `<div style="margin-bottom: 8px;">⚡ <b>Tactics:</b> ${tactics}</div>` +
       `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> profile <i style="opacity: 0.7; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
       `<div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; opacity: 0.5; font-size: 12px; font-style: italic;">` +
-        `Weights, nutrition, and hydration volumes are dynamically computed for this mission window.` +
+        `Weights, nutrition, and hydration volumes are dynamically computed for this trip window.` +
       `</div></div>`;
 
     return `<details class="sit-rep-details">` +
