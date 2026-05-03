@@ -22,7 +22,7 @@ class MissionPlanner {
     // Integrate Astronomical Context (Decoupled from Weather Service)
     // We use the resolved location name from the weather provider for better astro-matching
     const astroService = ServiceRegistry.getAstroEventsService();
-    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 30, weatherMode);
+    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode); // Fetch 180 days for dialog pre-population
 
     let targetTemp = 0, gearRange = (weatherMode === 'manual') ? WeatherInteractor.getLabelForRange(manualTemp) : ">18º";
 

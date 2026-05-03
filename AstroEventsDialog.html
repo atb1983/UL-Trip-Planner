@@ -117,7 +117,13 @@
       }
       .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
-      #loading { text-align: center; padding: 40px; opacity: 0.6; }
+      #loading { text-align: center; padding: 60px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+      .spinner-ring {
+        width: 40px; height: 40px;
+        border: 3px solid rgba(52, 152, 219, 0.1); border-top: 3px solid var(--accent);
+        border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
+      }
+      @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
@@ -125,7 +131,7 @@
       <div>
         <div id="location-display" style="font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.9;">📍 <?= initialLocation ?></div>
       </div>
-      <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase; letter-spacing: 1px;">90-Day Outlook</div>
+      <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase; letter-spacing: 1px;">180-Day Outlook</div>
     </div>
 
     <div class="controls">
@@ -141,7 +147,10 @@
       </div>
     </div>
 
-    <div id="loading">Scanning the skies for upcoming events...</div>
+    <div id="loading">
+      <div class="spinner-ring"></div>
+      Scanning the skies for upcoming events...
+    </div>
     <div id="eventList" class="event-list"></div>
 
     <script>
@@ -153,14 +162,13 @@
         config: {
           initialLoc: "<?= initialLocation ?>",
           weatherMode: "<?= weatherMode ?>",
-          debug: true
+          coords: JSON.parse('<?!= initialCoords || "{}" ?>'), // Ensure coords is always a valid JSON object
+          initialEvents: JSON.parse('<?!= (typeof events !== "undefined") ? events : "[]" ?>') // Pre-populated events
         },
         state: {
           events: [],
           typeFilter: 'all',
-          searchQuery: '',
-          rpcStartTime: null,
-          timerId: null
+          searchQuery: ''
         },
 
         /**
@@ -174,56 +182,27 @@
         },
 
         init() {
-          this.state.rpcStartTime = Date.now();
-          this.log("RPC ENGINE: Initiated");
-          this.log("PARAMS: " + this.config.initialLoc);
-          this.log("MODE: " + this.config.weatherMode);
-
-          this.startHeartbeat();
-          this.log("CALL: Dispatching request...");
+          const loading = document.getElementById('loading');
+          if (loading) loading.style.display = 'block';
           
           if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
 
-          this.server
-            .withSuccessHandler(data => this.handleSuccess(data))
-            .withFailureHandler(err => this.showError(err))
-            .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
-        },
-
-        log(msg) {
-          if (!this.config.debug) return;
-          const loader = document.getElementById('loading');
-          let dLog = document.getElementById('debug-log');
-          
-          if (loader && !dLog) {
-            loader.innerHTML = `Scanning the skies...<div id="debug-log" style="margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;">
-              <div id="rpc-status-row" style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #333; color:#fff; display:flex; align-items:center;"><span class="status-pulse"></span> <span id="status-text">SERVER STATUS: IDLE</span></div>
-            </div>`;
-            dLog = document.getElementById('debug-log');
+          if (this.config.initialEvents && this.config.initialEvents.length > 0) {
+            // Use pre-populated data immediately
+            this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords });
+          } else {
+            // Fallback to fetching if no initial events are provided (e.g., opened from menu)
+            this.server
+              .withSuccessHandler(data => this.handleSuccess(data))
+              .withFailureHandler(err => this.showError(err))
+              .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
           }
-
-          const line = document.createElement('div');
-          line.innerHTML = `<span style="opacity:0.4;">&gt;</span> [DEBUG] ${msg}`;
-          dLog.appendChild(line);
         },
 
-        startHeartbeat() {
-          const statusRow = document.getElementById('rpc-status-row');
-          if (statusRow) statusRow.classList.add('is-busy');
-          
-          this.log("WAIT: Awaiting server response...");
-          
-          this.state.timerId = setInterval(() => {
-            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(1);
-            const txt = document.getElementById('status-text');
-            if (txt) txt.innerText = `SERVER STATUS: BUSY (${elapsed}s)`;
-          }, 100);
-        },
+        log(msg) { console.log(`[ASTRO] ${msg}`); },
 
         handleSuccess(data) {
-          this.stopHeartbeat("SUCCESS");
-          this.log(`RPC SUCCESS: Connection bridge established.`);
-          this.log(`RESULT: Server returned ${data?.events?.length || 0} celestial events.`);
+          document.getElementById('loading').style.display = 'none';
           
           if (data && data.error) return this.showError(data.error);
           
@@ -269,6 +248,8 @@
         render() {
           const container = document.getElementById('eventList');
           container.innerHTML = '';
+          
+          this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
 
           const filtered = this.state.events.filter(ev => {
             const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
@@ -277,14 +258,11 @@
           });
 
           if (filtered.length === 0) {
-            this.log("UI: No matches found for current filters.");
             container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
             return;
           }
 
-          this.log(`UI: Generating ${filtered.length} event cards...`);
           filtered.forEach(ev => container.appendChild(this.createCard(ev)));
-          this.log("UI: Rendering complete.");
         },
 
         createCard(ev) {
@@ -298,6 +276,9 @@
           const zhr = ev.zhr || 0;
           const dist = ev.dist || 0;
           const link = ev.link || "";
+
+          const skyUrl = `https://stellarium-web.org/skymap?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString()}`;
+          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Stellarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
 
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
@@ -313,8 +294,10 @@
               <span class="event-name">${emoji} ${ev.name}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
-            <div class="event-actions">
-              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}')">📅</button>
+            <div class="event-actions" style="display: flex;">
+              ${linkHtml}
+              ${stellariumBtn}
+              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅</button>
             </div>
           `;
           return card;
@@ -331,9 +314,19 @@
           }
         },
 
-        addToCalendar(e, name, dateStr) {
+        addToCalendar(e, name, dateStr, type, zhr, dist, link) {
           const btn = e.currentTarget;
-          this.performAddAction(btn, name, dateStr);
+          let description = "";
+          if (type === 'neo') {
+            const ld = (dist / 384400).toFixed(1);
+            description = `Object Size: max dia ~${zhr}m\nProximity: ~${Math.round(dist).toLocaleString()} km (${ld} Lunar Distances)`;
+            if (link && link !== "undefined" && link !== "") {
+              description += `\n\nNASA JPL Details: ${link}`;
+            }
+          } else if (type === 'meteor') {
+            description = `Shower Intensity: ~${zhr} meteors/hr`;
+          }
+          this.performAddAction(btn, name, dateStr, description);
         },
 
         showError(err) {
