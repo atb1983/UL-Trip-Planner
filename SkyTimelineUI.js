@@ -221,15 +221,10 @@ const SkyTimelineUI = {
         insights.push(`📅 <b>Next Sky Gazing Event:</b> ${nextEvent.name} (${dateStr}).`);
       }
 
-      if (clearNightHours >= 4) {
-        insights.push("✨ <b>Celestial Visibility:</b> Excellent clear sky window for stargazing.");
-        if (isNewMoon) insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
-        if (activeToday && activeToday.type === 'meteor' && isNewMoon) { // Meteor showers are best with no moon
-          insights.push(`🌠 <b>Meteor Alert:</b> High frequency of shooting stars expected during peak activity.`);
-        }
+      // Specialized Niche Tips
+      if (isNewMoon && avgNightClouds <= 15) {
+        insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
       }
-      else if (clearNightHours >= 1) insights.push("🔭 <b>Limited Stargazing:</b> Expect brief clear windows.");
-      else insights.push("☁️ <b>Celestial Obstruction:</b> Heavy cloud cover obscures night views.");
     }
     
     if (fogWindow) insights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist predicted during your mission.");
