@@ -92,6 +92,15 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
+      // Synchronize lock state from server to ensure deployment persistence
+      isMissionLocked = state.isLocked;
+      localStorage.setItem('is_mission_locked', isMissionLocked);
+      
+      if (isMissionLocked && state.deployedAt) {
+        const deployedAtEl = document.getElementById('deployed-at-time');
+        if (deployedAtEl) deployedAtEl.innerText = state.deployedAt;
+      }
+
       if (!state || (!state.params && !state.result)) {
         if (loader) loader.classList.add('hidden');
         if (setupView) setupView.classList.remove('hidden');
@@ -119,6 +128,8 @@ window.addEventListener('load', function() {
           if (!isMissionLocked && (ageMs > 2000 || state.result.startDate === undefined)) {
             process(true);
           } else {
+            // Hydrate result with deployment timestamp for export record-keeping
+            if (isMissionLocked && state.deployedAt) state.result.deployedAt = state.deployedAt;
             draw(state.result);
           }
         } else {
@@ -254,6 +265,12 @@ function switchMainTab(tabId) {
 function enterMissionReadyMode() {
   isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
+  google.script.run.setMissionLockState(true);
+
+  // Set immediate UI feedback for deployment time
+  const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const deployedAtEl = document.getElementById('deployed-at-time');
+  if (deployedAtEl) deployedAtEl.innerText = now;
   
   switchMainTab('summary');
   fireSuccessSequence();
@@ -266,6 +283,7 @@ function exitMissionReadyMode() {
   if (!confirm("⚠️ UNLOCK MISSION?\n\nThis will re-enable gear editing and briefing modifications. Proceed?")) return;
   isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
+  google.script.run.setMissionLockState(false);
   
   switchMainTab('gear'); // Navigate directly to gear for editing
   showToast("🔓 Mission unlocked for editing.");
@@ -573,36 +591,48 @@ function setRating(type, val) { // Global function
 function downloadMissionPdf(event) { // Global function
   if (!lastApiResult) return alert("No mission data to export.");
   const btn = event.target;
+  if (btn.disabled || btn.innerText.includes("⏳")) return;
+
   const originalText = btn.innerText;
-  btn.innerText = "⏳ GENERATING...";
+  btn.innerText = "⏳ GENERATING PDF...";
   btn.disabled = true;
+
+  // Deep copy and prune heavy keys to ensure payload doesn't exceed RPC serialization limits
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  if (cleanResult.weather && cleanResult.weather.days) {
+    // Remove raw weather day array as HTML briefings already contain necessary summaries
+    delete cleanResult.weather.days; 
+  }
 
   google.script.run
     .withSuccessHandler(base64 => {
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray], {type: 'application/pdf'});
-      
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `Mission_Report_${lastApiResult.weather.location.replace(/\s+/g, '_')}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      try {
+        const byteCharacters = atob(base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], {type: 'application/pdf'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const locName = (lastApiResult.weather?.location || "Mission").replace(/\s+/g, '_');
+        link.download = `Mission_Report_${locName}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch(e) { alert("Failed to download PDF: " + e.message); }
+
       btn.innerText = originalText;
       btn.disabled = false;
     })
     .withFailureHandler(err => {
-      alert("PDF Export failed: " + err.message);
+      alert("PDF Export failed: " + (err.message || err));
       btn.innerText = originalText;
       btn.disabled = false;
     })
-    .exportMissionPdf(lastApiResult);
+    .exportMissionPdf(cleanResult);
 }
 
 function saveCurrentTripLog() { // Global function
@@ -1007,6 +1037,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       // New calculations clear any existing deployment locks
       isMissionLocked = false;
       localStorage.removeItem('is_mission_locked');
+      google.script.run.setMissionLockState(false);
     }
   } else {
     // Subtle UI feedback for loadout change
