@@ -169,13 +169,13 @@
 
         init() {
           this.state.rpcStartTime = Date.now();
-          this.log("RPC: getAstroEventsData initiated...");
+          this.log("RPC ENGINE: Initiated");
           this.log("PARAMS: " + this.config.initialLoc);
           this.log("MODE: " + this.config.weatherMode);
-          this.log("CALL: Dispatching request to server engine...");
-          this.log("WAIT: Awaiting astronomical calculation results...");
-          
+
           this.startHeartbeat();
+          this.log("CALL: Dispatching request...");
+          
           google.script.run
             .withSuccessHandler(data => this.handleSuccess(data))
             .withFailureHandler(err => this.showError(err))
@@ -183,29 +183,28 @@
         },
 
         log(msg) {
-          const dLog = document.getElementById('debug-log');
-          if (!dLog && this.config.debug) {
-            const loader = document.getElementById('loading');
-            if (loader) {
-              loader.innerHTML = "Scanning the skies...<br><div id='debug-log' style='margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;'></div>";
-              const statusEl = document.createElement('div');
-              statusEl.id = 'rpc-status-row';
-              statusEl.style = "margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #333; color:#fff; display:flex; align-items:center;";
-              statusEl.innerHTML = `<span class="status-pulse"></span> <span id="status-text">SERVER STATUS: IDLE</span>`;
-              document.getElementById('debug-log').appendChild(statusEl);
-            }
+          if (!this.config.debug) return;
+          const loader = document.getElementById('loading');
+          let dLog = document.getElementById('debug-log');
+          
+          if (loader && !dLog) {
+            loader.innerHTML = `Scanning the skies...<div id="debug-log" style="margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;">
+              <div id="rpc-status-row" style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #333; color:#fff; display:flex; align-items:center;"><span class="status-pulse"></span> <span id="status-text">SERVER STATUS: IDLE</span></div>
+            </div>`;
+            dLog = document.getElementById('debug-log');
           }
-          const logEl = document.getElementById('debug-log');
-          if (logEl) {
-            const line = document.createElement('div');
-            line.innerHTML = `&gt; [DEBUG] ${msg}`;
-            logEl.appendChild(line);
-          }
+
+          const line = document.createElement('div');
+          line.innerHTML = `<span style="opacity:0.4;">&gt;</span> [DEBUG] ${msg}`;
+          dLog.appendChild(line);
         },
 
         startHeartbeat() {
           const statusRow = document.getElementById('rpc-status-row');
           if (statusRow) statusRow.classList.add('is-busy');
+          
+          this.log("WAIT: Awaiting server response...");
+          
           this.state.timerId = setInterval(() => {
             const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(1);
             const txt = document.getElementById('status-text');
@@ -223,8 +222,9 @@
           this.state.events = data.events || [];
           document.getElementById('location-display').innerText = '📍 ' + (data.location || "Default");
           
-          this.log(`DATA: Processing ${this.state.events.length} items`);
+          this.log(`DATA: Received ${this.state.events.length} events from ${data.location}`);
           document.getElementById('loading').style.display = 'none';
+          this.log("UI: Initializing render sequence...");
           this.render();
         },
 
@@ -261,6 +261,8 @@
         render() {
           const container = document.getElementById('eventList');
           container.innerHTML = '';
+          
+          this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
 
           const filtered = this.state.events.filter(ev => {
             const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
@@ -269,11 +271,14 @@
           });
 
           if (filtered.length === 0) {
+            this.log("UI: No matches found for current filters.");
             container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
             return;
           }
 
+          this.log(`UI: Generating ${filtered.length} event cards...`);
           filtered.forEach(ev => container.appendChild(this.createCard(ev)));
+          this.log("UI: Rendering complete.");
         },
 
         createCard(ev) {

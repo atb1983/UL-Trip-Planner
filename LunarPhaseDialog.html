@@ -101,6 +101,7 @@
       let allData = [];
 
       const initialLoc = "<?= initialLocation ?>";
+      const weatherMode = "<?= weatherMode ?>";
 
       window.onload = function() {
         google.script.run
@@ -118,7 +119,7 @@
             }
           }, initialLoc)
           .withFailureHandler(err => showError(err.message))
-          .getLunarForecastData(initialLoc);
+          .getLunarForecastData(initialLoc, weatherMode);
       };
 
       function getMoonDetails(p) {

@@ -21,10 +21,13 @@ const AstroEventsService = {
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
     let cachedEvents = cache.get(specificCacheKey);
 
+    // Ensure startDate is a valid Date object for both logic and formatting
+    const safeDate = (startDate instanceof Date && !isNaN(startDate.getTime())) ? startDate : new Date();
+
     // If in mock mode, bypass all API calls and return mock data directly
     if (weatherMode === 'mock') {
       console.log(`> [ASTRO] Returning Mock Data for ${location}`);
-      const mocks = this._getMockEvents(startDate, daysAhead);
+      const mocks = this._getMockEvents(safeDate, daysAhead);
       cache.put(specificCacheKey, JSON.stringify(mocks), CONFIG.ASTRO.CACHE_TTL);
       return mocks;
     }
@@ -47,8 +50,6 @@ const AstroEventsService = {
                     scriptProps.getProperty("OPENWEATHER_KEY") || 
                     "DEMO_KEY";
 
-    // Ensure startDate is a valid Date object for formatting
-    const safeDate = startDate instanceof Date ? startDate : new Date();
     const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
     
     // NASA NeoWs limit is 7 days per request
@@ -63,6 +64,7 @@ const AstroEventsService = {
       console.log(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
       const response = UrlFetchApp.fetch(apiUrl, { 
         muteHttpExceptions: true,
+        timeout: 15000, // 15s limit to prevent infinite hangs
         validateHttpsCertificates: true,
         followRedirects: true
       });
