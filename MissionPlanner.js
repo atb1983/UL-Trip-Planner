@@ -138,7 +138,8 @@ class MissionPlanner {
     if (result.weather) {
       result.weather.coord = result.weather.rawOpenWeatherMapData?.current?.coord || result.weather.rawOpenWeatherMapData?.coord;
       delete result.weather.rawOpenWeatherMapData;
-      delete result.weather.astroEvents; // Already rendered to HTML
+      // Prune astroEvents to just names/dates for journaling to keep payload small
+      if (result.weather.astroEvents) result.weather.astroEvents = result.weather.astroEvents.slice(0, 8).map(ev => ({ name: ev.name, date: ev.date }));
     }
 
     return result;
