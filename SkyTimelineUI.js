@@ -144,6 +144,8 @@ const SkyTimelineUI = {
     else if (avgWindowVis >= 65) visLabel = "Good";
     else if (avgWindowVis >= 40) visLabel = "Moderate";
 
+    const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
+
     let insights = [];
     insights.push(`👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions during mission).`);
     
@@ -162,9 +164,38 @@ const SkyTimelineUI = {
       const moonName = this._getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
 
-      const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
+      // Calculate Lunar Visibility Score (factors moon phase illumination and cloud cover)
+      const moonIllumination = 1 - (2 * Math.abs(0.5 - moonPhase));
+      const avgLunarVis = Math.round(moonIllumination * (1 - (avgNightClouds / 100)) * 100);
+
+      let lunarLabel = "Dark";
+      if (avgLunarVis >= 85) lunarLabel = "Optimal";
+      else if (avgLunarVis >= 60) lunarLabel = "High";
+      else if (avgLunarVis >= 30) lunarLabel = "Moderate";
+      else if (avgLunarVis >= 10) lunarLabel = "Low";
 
       insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
+      insights.push(`🌕 <b>Lunar Visibility:</b> ${avgLunarVis}/100 (${lunarLabel} illumination reaching ground).`);
+
+      // Calculate Stargazing Quality Score
+      // Logic: Stars are most visible when the sky is clear and the moon is dark.
+      const skyClarity = (1 - (avgNightClouds / 100));
+      // Moonlight creates atmospheric glow that washes out faint stars and meteors.
+      const moonInterference = (avgLunarVis / 100) * 0.45; 
+      let starScore = Math.round((skyClarity - moonInterference) * 100);
+      
+      // Add a significant bonus for active celestial events if the sky is clear enough to observe them.
+      if (activeToday && skyClarity > 0.3) {
+        starScore += (activeToday.type === 'meteor' ? 25 : 15);
+      }
+      starScore = Math.max(0, Math.min(100, starScore));
+
+      let starQuality = "Poor";
+      if (starScore >= 80) starQuality = "Excellent";
+      else if (starScore >= 60) starQuality = "Good";
+      else if (starScore >= 35) starQuality = "Fair";
+
+      insights.push(`✨ <b>Stargazing Quality:</b> ${starScore}/100 (${starQuality} viewing potential).`);
 
       if (activeToday) {
         const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
@@ -212,7 +243,7 @@ const SkyTimelineUI = {
 
     let nodesHtml = "";
     hours24.forEach(hourData => {
-      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration);
+      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday);
     });
 
     return skyStyles + 
@@ -221,6 +252,7 @@ const SkyTimelineUI = {
           <summary>
             <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 SKY TIMELINE</span>
             ${shortSummary}
+            <div class="astro-dialog-shortcut" onclick="event.stopPropagation(); handleMenuAction('astro')" title="Open Astro Outlook">🔭</div>
           </summary>
           <div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
@@ -235,11 +267,15 @@ const SkyTimelineUI = {
       </div>` + this._getDragScript();
   },
 
-  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration) {
+  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday) {
     const dt = h.dt;
     const isNow = Math.abs(dt - now) < 1800;
     const slot = h.slot;
     const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
+
+    const hDate = new Date(h.dt * 1000);
+    const isEventDay = activeToday && hDate.getDate() === activeToday.date.getDate() && hDate.getMonth() === activeToday.date.getMonth();
+    const showEventStar = isEventDay && isNight;
 
     const cond = (slot.condition || "").toLowerCase();
     const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
@@ -323,6 +359,7 @@ const SkyTimelineUI = {
 
     return `
       <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
+        ${showEventStar ? `<div class="event-star" title="Celestial Event: ${activeToday.name}">🌟</div>` : ''}
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}
@@ -430,6 +467,10 @@ const SkyTimelineUI = {
           line-height: 1.6;
         }
         .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
+        .astro-dialog-shortcut { margin-left: auto; cursor: pointer; font-size: 16px; opacity: 0.6; transition: all 0.2s; padding: 0 5px; z-index: 10; }
+        .astro-dialog-shortcut:hover { opacity: 1; transform: scale(1.2); color: var(--accent); }
+        .event-star { position: absolute; top: 10px; right: 5px; font-size: 12px; z-index: 10; animation: star-flicker 2s infinite ease-in-out; filter: drop-shadow(0 0 3px #fff); }
+        @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
