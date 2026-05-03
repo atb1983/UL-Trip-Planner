@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, lat, astroEvents, emojiProvider, duration = 'day') {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day') {
     if (!hourly || hourly.length === 0) return "";
 
     const now = Math.floor(Date.now() / 1000);
@@ -16,7 +16,7 @@ const SkyTimelineUI = {
     
     // Approx solar declination in radians
     const declination = 23.44 * Math.cos((360 / 365.25) * (dayOfYear + 10) * Math.PI / 180) * Math.PI / 180;
-    const latRad = lat * Math.PI / 180;
+    const latRad = coords.lat * Math.PI / 180;
 
     // Golden hour duration scales based on the sun's angle of approach.
     // Near the poles or during solstices, the sun's path is shallower, lengthening twilight.
@@ -205,11 +205,23 @@ const SkyTimelineUI = {
                     `<div class="custom-tooltip" style="width:200px;"><b>Celestial Quality:</b> Measures the depth of darkness. High scores require clear skies and <b>minimal moonlight</b> to prevent star wash-out.</div>` +
                     `</span>`);
 
+      const getSkyMapBtn = (name, dateObj) => {
+        const skyUrl = `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&datetime=${dateObj.toISOString()}`;
+        return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🌌</a>`;
+      };
+
       if (activeToday) {
-        let icon = '🌠';
-        if (activeToday.type === 'eclipse') icon = '🌗';
-        if (activeToday.type === 'neo') icon = '☄️';
-        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
+        let icon = '✨', color = 'inherit';
+        if (activeToday.type === 'meteor') { icon = '🌠'; color = 'var(--sun)'; }
+        else if (activeToday.type === 'eclipse') { icon = '🌗'; color = '#ff7675'; }
+        else if (activeToday.type === 'neo') { icon = '☄️'; color = '#a29bfe'; }
+        else if (activeToday.type === 'planet') { icon = '🪐'; color = '#3498db'; }
+        else if (activeToday.type === 'moon') { icon = '🌙'; color = '#a29bfe'; }
+
+        const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
+        const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
+        const dateStr = activeToday.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        insights.push(`${icon} <b>Main Event:</b> <span${colorStyle}>${activeToday.name}</span> (${dateStr}) peaking tonight ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -236,8 +248,17 @@ const SkyTimelineUI = {
           }
         }
       } else if (nextEvent) {
-        const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        insights.push(`📅 <b>Next Sky Gazing Event:</b> ${nextEvent.name} (${dateStr}).`);
+        let color = 'inherit';
+        if (nextEvent.type === 'meteor') color = 'var(--sun)';
+        else if (nextEvent.type === 'eclipse') color = '#ff7675';
+        else if (nextEvent.type === 'neo') color = '#a29bfe';
+        else if (nextEvent.type === 'planet') color = '#3498db';
+        else if (nextEvent.type === 'moon') color = '#a29bfe';
+
+        const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
+        const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
+        const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        insights.push(`📅 <b>Next Sky Gazing Event:</b> <span${colorStyle}>${nextEvent.name}</span> (${dateStr}) ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
@@ -503,6 +524,8 @@ const SkyTimelineUI = {
         .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         .astro-insights-header { font-size: 11px; font-weight: 900; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .astro-insights-header:hover { opacity: 0.8; transform: translateX(3px); }
+        .sky-map-link { text-decoration: none; font-size: 14px; margin-left: 6px; opacity: 0.6; transition: all 0.2s; display: inline-block; vertical-align: middle; }
+        .sky-map-link:hover { opacity: 1; transform: scale(1.2); }
         .lunar-insights-header { font-size: 11px; font-weight: 900; color: #a29bfe; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .lunar-insights-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .astro-insights-header.quality-excellent { color: #f1c40f !important; text-shadow: 0 0 10px rgba(241, 196, 15, 0.4); }

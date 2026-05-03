@@ -172,12 +172,6 @@ const AstroEventsService = {
     addEvent("Saturn at Opposition", 8, 8, "planet");
 
     // Eclipses (Example dates for 2024-2026)
-    addEvent("Partial Lunar Eclipse", 8, 17, "eclipse", 0); // 2024
-    addEvent("Annular Solar Eclipse", 9, 2, "eclipse", 0); 
-    addEvent("Total Lunar Eclipse", 2, 14, "eclipse", 1); // 2025
-    addEvent("Partial Solar Eclipse", 2, 29, "eclipse", 1); 
-    addEvent("Total Lunar Eclipse", 8, 7, "eclipse", 1);
-    addEvent("Partial Solar Eclipse", 8, 21, "eclipse", 1); // 2025
     addEvent("Total Solar Eclipse", 7, 12, "eclipse", 2); // 2026
 
     // Sort events chronologically
