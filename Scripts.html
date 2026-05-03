@@ -93,7 +93,7 @@ window.addEventListener('load', function() {
       const setupView = document.getElementById('setup-view');
 
       // Synchronize lock state from server to ensure deployment persistence
-      isMissionLocked = state.isLocked;
+      isMissionLocked = state.isLocked; // Keeping variable name for logic, updating UI
       localStorage.setItem('is_mission_locked', isMissionLocked);
       
       if (isMissionLocked && state.deployedAt) {
@@ -151,7 +151,7 @@ window.addEventListener('load', function() {
 function switchMainTab(tabId) {
   // Prevent navigation to locked tabs
   // If mission is NOT ready, prevent going to summary or log
-  if (!isMissionLocked && (tabId === 'summary' || tabId === 'log')) {
+  if (!isMissionLocked && (tabId === 'summary' || tabId === 'journal')) {
     showToast("🔒 Complete gear checklist to proceed.");
     return;
   }
@@ -178,7 +178,7 @@ function switchMainTab(tabId) {
   if (gearTab) gearTab.classList.toggle('locked-tab', isMissionLocked);
 
   // 2. Synchronize Mission Stepper State
-  const steps = ['briefing', 'gear', 'summary', 'log'];
+  const steps = ['briefing', 'gear', 'summary', 'journal'];
   const currentIdx = steps.indexOf(tabId);
 
   steps.forEach((step, idx) => {
@@ -187,7 +187,7 @@ function switchMainTab(tabId) {
     stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step');
 
     // Determine if a step should be disabled
-    const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'log')) || // Lock summary/log if not ready
+    const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'journal')) || // Lock summary/journal if not ready
                              (isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
 
     const labelSpan = stepEl.querySelector('.step-label');
@@ -229,7 +229,7 @@ function switchMainTab(tabId) {
     const iconSpan = btn.querySelector('span');
     if (iconSpan) {
       const isBriefingOrGear = onClick.includes("'briefing'") || onClick.includes("'gear'");
-      const isSummaryOrLog = onClick.includes("'summary'") || onClick.includes("'log'");
+      const isSummaryOrLog = onClick.includes("'summary'") || onClick.includes("'journal'");
       let baseIcon = iconSpan.getAttribute('data-base-icon');
       if (!baseIcon) {
         baseIcon = iconSpan.innerText;
@@ -260,7 +260,7 @@ function switchMainTab(tabId) {
 }
 
 /**
- * Locks the UI for deployment and moves to the summary tab, persisting the state.
+ * Locks the UI for the trip and moves to the summary tab, persisting the state.
  */
 function enterMissionReadyMode() {
   isMissionLocked = true;
@@ -280,13 +280,13 @@ function enterMissionReadyMode() {
  * Unlocks the UI and allows editing gear again, persisting the state.
  */
 function exitMissionReadyMode() {
-  if (!confirm("⚠️ UNLOCK MISSION?\n\nThis will re-enable gear editing and briefing modifications. Proceed?")) return;
+  if (!confirm("⚠️ UNLOCK TRIP?\n\nThis will re-enable gear editing and plan modifications. Proceed?")) return;
   isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   google.script.run.setMissionLockState(false);
   
   switchMainTab('gear'); // Navigate directly to gear for editing
-  showToast("🔓 Mission unlocked for editing.");
+  showToast("🔓 Trip unlocked for editing.");
 }
 
 function showGearConfigModal() {
@@ -386,7 +386,7 @@ function highlightLocationField() {
 }
 
 function toggleTripNotes() { // Global function
-  if (!lastApiResult) return alert("Please calculate a mission first to use the Trip Log.");
+  if (!lastApiResult) return alert("Please calculate a trip first to use the Journal.");
   
   const panel = document.getElementById('trip-notes-panel');
   const btn = document.getElementById('btn-log-toggle');
@@ -458,11 +458,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
     <div class="log-editor-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
         <div>
-          <span class="log-section-title" style="margin-bottom: 4px;">📝 TRIP LOG</span>
+          <span class="log-section-title" style="margin-bottom: 4px;">📝 TRIP JOURNAL</span>
           <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
           <div style="font-size: 12px; color: #aaa; margin-top: 4px;">${date.toLocaleDateString()} • ${weatherSummary} • <b style="color:var(--accent)">${season}</b></div>
         </div>
-        <button onclick="downloadMissionPdf(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(52,152,219,0.1); font-size:12px; border:1px solid var(--accent); color:var(--accent); border-radius: 30px;">📄 EXPORT PDF</button>
+        <button onclick="downloadMissionPdf(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(52,152,219,0.1); font-size:12px; border:1px solid var(--accent); color:var(--accent); border-radius: 30px;">📄 EXPORT REPORT</button>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
@@ -477,11 +477,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
       </div>
 
       <div class="log-textarea-group" style="margin-bottom: 25px;">
-        <label>Mission Focus & Tags</label>
+        <label>Trip Focus & Tags</label>
         <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this)" style="height: 100px;">
           ${MISSION_TAGS.map(tag => `<option value="${tag}">${tag}</option>`).join('')}
         </select>
-        <small style="color: #666; display: block; margin-top: 5px;">Select up to 3 tags that describe the mission.</small>
+        <small style="color: #666; display: block; margin-top: 5px;">Select up to 3 tags that describe the trip.</small>
       </div>
 
       <div class="rating-row">
@@ -589,7 +589,7 @@ function setRating(type, val) { // Global function
  * Export Mission to PDF
  */
 function downloadMissionPdf(event) { // Global function
-  if (!lastApiResult) return alert("No mission data to export.");
+  if (!lastApiResult) return alert("No trip data to export.");
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
 
@@ -617,7 +617,7 @@ function downloadMissionPdf(event) { // Global function
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        const locName = (lastApiResult.weather?.location || "Mission").replace(/\s+/g, '_');
+        const locName = (lastApiResult.weather?.location || "Trip").replace(/\s+/g, '_');
         link.download = `Mission_Report_${locName}.pdf`;
         document.body.appendChild(link);
         link.click();
@@ -636,7 +636,7 @@ function downloadMissionPdf(event) { // Global function
 }
 
 function saveCurrentTripLog() { // Global function
-  if (!lastApiResult) return alert("No mission data to save.");
+  if (!lastApiResult) return alert("No trip data to save.");
   
   const tagsSelect = document.getElementById('log-mission-tags');
   const selectedTags = tagsSelect ? Array.from(tagsSelect.selectedOptions).map(o => o.value) : [];
@@ -658,7 +658,7 @@ function saveCurrentTripLog() { // Global function
   };
 
   google.script.run
-    .withSuccessHandler(() => alert('Trip log saved to history!'))
+    .withSuccessHandler(() => alert('Trip journal saved to history!'))
     .withFailureHandler(handleGlobalError)
     .saveTripLog(logEntry);
 }
@@ -677,7 +677,7 @@ function renderMissionSummary() {
   container.innerHTML = `
     <div class="card briefing-row" style="border-top: 4px solid var(--accent);">
       <h3 style="display:flex; justify-content:space-between;">
-        <span>🚀 MISSION READINESS</span>
+        <span>🚀 TRIP READINESS</span>
         <span style="color:${r.score.color}">${r.score.value}/100</span>
       </h3>
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin: 15px 0;">
@@ -692,14 +692,14 @@ function renderMissionSummary() {
       </div>
       
       <div class="log-textarea-group">
-        <label>Final Tactical Notes</label>
+        <label>Final Trip Notes</label>
         <textarea id="summary-final-notes" class="log-textarea" rows="3" 
           placeholder="E.g. Cache water at mile 12, check ice conditions at pass..."
           onchange="saveSectionNote('final', this.value)">${notes.final || ''}</textarea>
       </div>
 
-      <button onclick="downloadMissionPdf(event)" style="background:var(--accent);">📄 EXPORT MISSION REPORT</button>
-      <button onclick="backToWizard()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 REPLAN MISSION</button>
+      <button onclick="downloadMissionPdf(event)" style="background:var(--accent);">📄 EXPORT TRIP REPORT</button>
+      <button onclick="backToWizard()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 START NEW PLAN</button>
     </div>
   `;
 }
@@ -1083,7 +1083,7 @@ function draw(r, targetTab = 'briefing') { // Global function
   // If loading a locked mission, land directly on the Summary tab
   if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
 
-  // Always start results on the Briefing tab
+  // Tab navigation
   if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
   document.getElementById('result-view').classList.remove('hidden');
@@ -1730,7 +1730,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
 function updateAllFooters() {
   if (!lastApiResult) return;
   const r = lastApiResult;
-  
+
   const gearConfig = _getGearSectionsConfig(r);
   const categories = gearConfig.filter(s => s.visible).map(sec => ({
     key: sec.key,
@@ -1826,7 +1826,7 @@ function closePastLogs() { // Global function
 function renderTripLogs(logs) {
   const container = document.getElementById('logs-list-container');
   if (!logs || logs.length === 0) {
-    container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">📭 No trip logs found. Start your first mission to log it!</div>';
+    container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">📭 No trip logs found. Start your first adventure to log it!</div>';
     return;
   }
 
@@ -1932,7 +1932,7 @@ function loadLogEntry(sortedIndex, event) { // Global function
   // Jump to the start of the wizard for review
   changeStep(1);
   
-  alert("Mission configuration loaded successfully!");
+  alert("Trip configuration loaded successfully!");
 }
 
 function deleteLogEntry(index, event) { // Global function
@@ -2069,11 +2069,11 @@ function updateProgressBar() {
 
   // Professional Color Transitions
   let statusColor = '#2ecc71'; // Optimal
-  let statusText = "● MISSION STATUS: ULTRALIGHT";
+  let statusText = "● TRIP STATUS: ULTRALIGHT";
   
   if (packedWeight > missionLimit) {
     statusColor = '#e74c3c'; // Red
-    statusText = "● STATUS: CRITICAL (OVER MISSION LIMIT)";
+    statusText = "● STATUS: CRITICAL (OVER TRIP LIMIT)";
   } else if (packedWeight > ulTarget) {
     statusColor = '#e67e22'; // Orange
     statusText = "● STATUS: CAUTION (ABOVE TARGET)";
@@ -2134,11 +2134,11 @@ function updateProgressBar() {
 function downloadPackReport() {
   const report = updateProgressBar(); // Get the latest diagnostic summary
   if (!report) {
-    alert("No mission data available to generate a report.");
+    alert("No trip data available to generate a report.");
     return;
   }
 
-  let reportContent = `--- UL Trip Planner Pack Report ---\n`;
+  let reportContent = `--- UL Adventure Pack Report ---\n`;
   reportContent += `Generated: ${report.timestamp}\n\n`;
 
   reportContent += `Mission Readiness: ${report.readiness.percent}% ${report.readiness.isMissionReady ? '(MISSION READY)' : ''}\n\n`;
@@ -2369,8 +2369,8 @@ function _updateMissionStatus(percent) {
     fireSuccessSequence();
     statusDiv.innerHTML = `
       <div class="status-banner" data-status="packed" style="margin-bottom: 20px;">
-        <div class="status-msg">🚀 MISSION READY</div>
-        <div class="status-subtext">All systems calibrated. All equipment is packed and verified. 100% operational readiness.</div>
+        <div class="status-msg">🚀 TRIP READY</div>
+        <div class="status-subtext">All gear is packed and verified. You are ready for adventure.</div>
       </div>
     `;
   } else {

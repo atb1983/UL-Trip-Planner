@@ -32,14 +32,14 @@ const SituationReportView = {
     const commonStyles = this._getBriefingStyles();
     const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
-      ${data.score.alertIcon}🛡️ <b>Mission Score: ${data.score.value}/100</b>
+      ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
       <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
     </span>`;
 
     const briefingTitle = `
       <div class="briefing-header">
         ${missionScoreBadge}
-        <span>SITUATION REPORT <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
+        <span>TRIP BRIEFING <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
       </div>`;
 
     return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
@@ -170,7 +170,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
     return `<details class="sit-rep-details">` +
-      `<summary>📋 MISSION PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
+      `<summary>📋 ADVENTURE PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `</details>`;
   },
