@@ -213,6 +213,7 @@ function showLunarPhaseDialog(loc = null) {
   else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
 
   template.initialLocation = target;
+  template.weatherMode = weatherMode;
 
   const html = template.evaluate()
       .setWidth(750)
@@ -278,19 +279,30 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 /**
  * RPC to fetch astronomical events for the UI.
  */
-function getAstroEventsData(location = null) {
+function getAstroEventsData(location = null, mode = null) {
   try {
-    const state = getLastMissionState();
-    let weatherMode = state.params?.weatherMode || "live";
+    let weatherMode = mode;
     let targetLoc = location;
 
-    if (weatherMode === 'mock') targetLoc = "Mock City";
-    else if (!targetLoc) targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
+    if (!weatherMode) {
+      const state = getLastMissionState();
+      weatherMode = state.params?.weatherMode || "live";
+      if (!targetLoc) targetLoc = (weatherMode === 'mock') ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London");
+    }
 
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 90-day window for the standalone outlook
-    const events = service.fetchEvents(targetLoc, new Date(), 90, weatherMode);
-    
+    const rawEvents = service.fetchEvents(targetLoc, new Date(), 90, weatherMode);
+
+    // CRITICAL: google.script.run cannot serialize Date objects. 
+    // We must flatten them to strings before returning to the client.
+    const events = (rawEvents || []).map(ev => ({
+      ...ev,
+      date: (ev.date instanceof Date) ? ev.date.toISOString() : ev.date
+    }));
+
+    console.log(`> [ASTRO] RPC Success: Sending ${events.length} events for ${targetLoc}`);
+
     // Return both the events and the location name for the UI
     return { events, location: targetLoc };
   } catch (e) {
@@ -410,9 +422,6 @@ function runPackingSanityCheck() {
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   const storedState = props.getProperty('LAST_MISSION_STATE');
-  
-  // Clean up any orphaned items from the server's packed list on startup
-  runPackingSanityCheck();
   
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
