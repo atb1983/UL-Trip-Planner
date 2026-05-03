@@ -1217,19 +1217,21 @@ function handleMenuAction(action) {
   } else if (action === 'reset') {
     clearCache();
   } else if (action === 'astro') {
+    const locIn = document.getElementById('loc-in')?.value;
     google.script.run
       .withSuccessHandler(html => { 
         if (html) showWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); 
       })
       .withFailureHandler(handleGlobalError)
-      .showAstroEventsDialog();
+      .showAstroEventsDialog(locIn);
   } else if (action === 'lunar') {
+    const locIn = document.getElementById('loc-in')?.value;
     google.script.run
       .withSuccessHandler(html => { 
         if (html) showWebAppModal(html, "🌙 LUNAR PHASE FORECAST"); 
       })
       .withFailureHandler(handleGlobalError)
-      .showLunarPhaseDialog();
+      .showLunarPhaseDialog(locIn);
   } else if (action === 'packwizard') {
     openGearSheet();
   }

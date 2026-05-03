@@ -13,52 +13,99 @@ const AstroEventsService = {
    * @param {number} daysAhead - Number of days to look ahead.
    * @returns {Array<Object>} An array of astronomical events.
    */
-  fetchEvents(location, startDate, daysAhead = 30) {
+  fetchEvents(location, startDate, daysAhead = 30, weatherMode = 'live') {
     const cache = CacheService.getScriptCache();
     let cachedEvents = cache.get(this._cacheKey);
+
+    // If in mock mode, bypass all API calls and return mock data directly
+    if (weatherMode === 'mock') {
+      const mocks = this._getMockEvents(startDate, daysAhead);
+      cache.put(this._cacheKey, JSON.stringify(mocks), CONFIG.ASTRO.CACHE_TTL);
+      return mocks;
+    }
 
     if (cachedEvents) {
       try {
         const parsed = JSON.parse(cachedEvents);
-        // Filter out events that are too old
         const now = new Date();
-        return parsed.filter(event => new Date(event.date) >= now);
+        const valid = parsed.filter(event => new Date(event.date) >= now);
+        if (valid.length > 0) return valid;
       } catch (e) {
         console.warn("Failed to parse cached astro events, refetching.", e);
       }
     }
 
-    // --- PLACEHOLDER API CALL ---
-    // Replace this with your actual API integration.
-    // Example: Using UrlFetchApp to call an external API.
-    // const apiUrl = CONFIG.ASTRO_API_URL;
-    // const apiKey = PropertiesService.getScriptProperties().getProperty("ASTRO_API_KEY");
-    // if (!apiUrl || !apiKey) {
-    //   console.warn("Astro API URL or Key not configured. Using mock data.");
-    //   return this._getMockEvents(startDate, daysAhead);
-    // }
-    // try {
-    //   const response = UrlFetchApp.fetch(`${apiUrl}?location=${encodeURIComponent(location)}&start=${startDate.toISOString()}&days=${daysAhead}&apiKey=${apiKey}`);
-    //   const rawEvents = JSON.parse(response.getContentText());
-    //   // You'll need to transform rawEvents into a standardized format
-    //   const formattedEvents = rawEvents.map(event => ({
-    //     name: event.name,
-    //     date: new Date(event.timestamp * 1000), // Assuming timestamp in seconds
-//         type: event.type,
-//         zhr: event.zhr || 0
-    //   }));
-//       cache.put(this._cacheKey, JSON.stringify(formattedEvents), CONFIG.ASTRO.CACHE_TTL);
-    //   return formattedEvents;
-    // } catch (e) {
-    //   console.error("Error fetching astro events:", e);
-    //   return this._getMockEvents(startDate, daysAhead); // Fallback to mock on error
-    // }
-    // --- END PLACEHOLDER API CALL ---
+    // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
+    const nasaKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY") || "DEMO_KEY";
+    
+    const startStr = Utilities.formatDate(startDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    
+    // NASA NeoWs limit is 7 days per request
+    const range = Math.min(daysAhead, 7);
+    const endDate = new Date(startDate.getTime() + (range * 86400000));
+    const endStr = Utilities.formatDate(endDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
 
-    // Fallback to mock events if no real API is integrated or on error
-    const events = this._getMockEvents(startDate, daysAhead);
-    cache.put(this._cacheKey, JSON.stringify(events), CONFIG.ASTRO.CACHE_TTL);
-    return events;
+    const apiUrl = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${startStr}&end_date=${endStr}&api_key=${nasaKey}`;
+    
+    let apiEvents = [];
+    try {
+      const response = UrlFetchApp.fetch(apiUrl);
+      const data = JSON.parse(response.getContentText());
+      const neos = data.near_earth_objects || {};
+
+      for (const dateKey in neos) {
+        neos[dateKey].forEach(obj => {
+          if (obj.close_approach_data && obj.close_approach_data.length > 0) {
+            apiEvents.push({
+              name: `☄️ NEO: ${obj.name.replace(/\(|\)/g, '')}`,
+              date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
+              type: "neo",
+              zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
+              dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers)
+            });
+          }
+        });
+      }
+    } catch (e) {
+      console.error("NASA API Fetch Failed:", e);
+    }
+
+    // IPGeolocation Astronomy API for Solar/Lunar Events
+    const ipgKey = PropertiesService.getScriptProperties().getProperty("IPGEOLOCATION_KEY");
+    if (ipgKey) {
+      try {
+        const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(location)}&date=${startStr}`;
+        const ipgRes = UrlFetchApp.fetch(ipgUrl);
+        const ipgData = JSON.parse(ipgRes.getContentText());
+
+        // The API returns boolean flags if an eclipse occurs on the queried date
+        if (ipgData.solar_eclipse) {
+          apiEvents.push({
+            name: `☀️ Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`,
+            date: new Date(startDate),
+            type: "eclipse"
+          });
+        }
+        if (ipgData.lunar_eclipse) {
+          apiEvents.push({
+            name: `🌑 Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`,
+            date: new Date(startDate),
+            type: "eclipse"
+          });
+        }
+      } catch (e) {
+        console.error("IPGeolocation API Fetch Failed:", e);
+      }
+    }
+
+    const mocks = this._getMockEvents(startDate, daysAhead);
+    // Combine and limit to top 50 events to ensure we stay under the 100KB cache limit
+    const combined = [...apiEvents, ...mocks]
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .slice(0, 50);
+    
+    cache.put(this._cacheKey, JSON.stringify(combined), CONFIG.ASTRO.CACHE_TTL);
+    return combined;
   },
 
   /**
@@ -88,12 +135,18 @@ const AstroEventsService = {
     addEvent("Geminids Meteor Shower", 11, 14, "meteor", 0, 150);
     addEvent("Ursids Meteor Shower", 11, 22, "meteor", 0, 10);
 
+    // Planetary & Special Events
+    addEvent("Jupiter at Opposition (Peak View)", 11, 7, "planet");
+    addEvent("Supermoon (Perigee)", 9, 17, "moon");
+    addEvent("Blue Moon", 7, 19, "moon");
+    addEvent("Saturn at Opposition", 8, 8, "planet");
+
     // Eclipses (Example dates for 2024-2026)
-    addEvent("Partial Lunar Eclipse", 8, 18, "eclipse", 0); // 2024
-    addEvent("Annular Solar Eclipse", 9, 2, "eclipse", 0); // 2024
+    addEvent("Partial Lunar Eclipse", 8, 17, "eclipse", 0); // 2024
+    addEvent("Annular Solar Eclipse", 9, 2, "eclipse", 0); 
     addEvent("Total Lunar Eclipse", 2, 14, "eclipse", 1); // 2025
-    addEvent("Partial Solar Eclipse", 2, 29, "eclipse", 1); // 2025
-    addEvent("Total Lunar Eclipse", 8, 7, "eclipse", 1); // 2025
+    addEvent("Partial Solar Eclipse", 2, 29, "eclipse", 1); 
+    addEvent("Total Lunar Eclipse", 8, 7, "eclipse", 1);
     addEvent("Partial Solar Eclipse", 8, 21, "eclipse", 1); // 2025
     addEvent("Total Solar Eclipse", 7, 12, "eclipse", 2); // 2026
 
