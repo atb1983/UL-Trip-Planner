@@ -280,7 +280,7 @@ function setSleepMode(val, triggerRefresh = false) {
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
   localStorage.setItem('preferred_sleep_mode', val);
   if (triggerRefresh) {
-    process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
+    window.process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
 }
 function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
@@ -606,7 +606,7 @@ function saveEmbeddedSettings() { // Global function
     .withFailureHandler(handleGlobalError)
     .withSuccessHandler(() => {
     switchMainTab('checklist');
-    process(true, false, 'gear'); // Refresh data and ensure we stay on the 'gear' tab
+    window.process(true, false, 'gear'); // Refresh data and ensure we stay on the 'gear' tab
   }).saveAllGearSettings(overrides, settings);
 }
 
@@ -863,7 +863,7 @@ function closeWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
   if (needsRefresh) {
-    process(true); // Auto-refresh results in case weights were modified
+    window.process(true); // Auto-refresh results in case weights were modified
   }
 }
 
@@ -1052,7 +1052,7 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
   if (isNaN(parsed) || parsed < 0) return alert("Please enter a valid weight number.");
 
   google.script.run
-    .withSuccessHandler(() => process(true))
+    .withSuccessHandler(() => window.process(true))
     .withFailureHandler(handleGlobalError)
     .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
 }

@@ -329,11 +329,18 @@ function showSyncDialog() {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
   try {
+    // 1. Mission Lock Guard: If the mission is locked (deployed), we serve the frozen result.
+    // This ensures we don't call external APIs for a mission that is already committed.
+    const isLocked = SessionService.getLocked();
+    if (isLocked && !forceRefresh) {
+      const frozenResult = SessionService.getResult();
+      if (frozenResult) return frozenResult;
+    }
+
     let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
-    
+
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
-    
     SessionService.saveParams(params);
 
     const settings = getUserSettings();
