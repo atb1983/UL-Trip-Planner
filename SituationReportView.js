@@ -169,8 +169,8 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
-    return `<details class="sit-rep-details">` +
-      `<summary>📋 ADVENTURE PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
+    return `<details class="sit-rep-details" open>` +
+      `<summary>📋 TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `</details>`;
   },
@@ -182,7 +182,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
     return `<details class="sit-rep-details" open>` +
-      `<summary>📡 NOWCASTING <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
+      `<summary>📡 LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `</details>`;
   },
@@ -288,7 +288,7 @@ const SituationReportView = {
       `</div></div>`;
 
     return `<details class="sit-rep-details">` +
-           `<summary>🛡️ MISSION LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
+           `<summary>🛡️ TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `</details>`;
   },
@@ -302,7 +302,7 @@ const SituationReportView = {
     return `
       <div style="display: flex; flex-direction: column; gap: 4px;">
         <div style="font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 18px;">🛡️</span> MISSION LOGIC <span style="opacity: 0.4; font-weight: 400;">— ${data.gearRange} SETUP</span>
+          <span style="font-size: 18px;">🛡️</span> TRIP LOGIC <span style="opacity: 0.4; font-weight: 400;">— ${data.gearRange} SETUP</span>
         </div>
         
         <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 14px; line-height: 1.4;">
@@ -323,7 +323,7 @@ const SituationReportView = {
         </div>
 
         <div style="margin-top:10px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
-          Base weights, nutrition, and hydration volumes are dynamically computed for this mission.
+          Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
         </div>
       </div>
     `;

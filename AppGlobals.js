@@ -197,8 +197,8 @@ const PackingService = {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
-    .addItem('🔍 Calculate my gear', 'showGearDialog')
-    .addItem('🔄 Sync Gear Library', 'showSyncDialog')
+    .addItem('🏔️ Plan my Adventure', 'showGearDialog')
+    .addItem('🔄 Sync My Gear', 'showSyncDialog')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('⚙️ System Options')
       .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
@@ -215,7 +215,7 @@ function onOpen() {
  */
 function doGet() {
   return HtmlService.createTemplateFromFile('Dialog')
-    .evaluate().setTitle('Trip Planner & Gear Calc')
+    .evaluate().setTitle('UL Adventure Planner')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -226,8 +226,8 @@ function showGearDialog() {
       .evaluate()
       .setWidth(1100)
       .setHeight(850);
-      
-  SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
+
+  SpreadsheetApp.getUi().showModalDialog(html, 'Adventure Planner');
 }
 
 function showAstroEventsDialog(loc = null) {
