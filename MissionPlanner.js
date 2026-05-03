@@ -39,7 +39,7 @@ class MissionPlanner {
     const actLower = activity.toLowerCase();
 
     const result = {
-      ...params, tempUsed: targetTemp, weather, 
+      ...params, tempUsed: targetTemp, gearRange, weather, 
       clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-", socks: "-" }, 
       dog: { active: "-", sleep: "-", extra: "-" }, 
       sleep: { pad: "-", tent: "-", bag: "-", base: "-", acc: "-" }, 
