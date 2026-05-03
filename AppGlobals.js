@@ -149,6 +149,7 @@ function onOpen() {
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('⚙️ System Options')
       .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
+      .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
       .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
       .addSeparator()
       .addItem('🧹 Clear Cache & Fix Errors', 'clearAllCaches'))
@@ -184,6 +185,19 @@ function showAstroEventsDialog() {
 
   try {
     SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook');
+  } catch (e) {
+    return html.getContent();
+  }
+}
+
+function showLunarPhaseDialog() {
+  const html = HtmlService.createTemplateFromFile('LunarPhaseDialog')
+      .evaluate()
+      .setWidth(750)
+      .setHeight(650);
+
+  try {
+    SpreadsheetApp.getUi().showModalDialog(html, 'Lunar Phase Forecast');
   } catch (e) {
     return html.getContent();
   }
@@ -258,6 +272,44 @@ function getAstroEventsData(location = null) {
     
     // Return both the events and the location name for the UI
     return { events, location: targetLoc };
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to fetch lunar phase data for the UI.
+ */
+function getLunarForecastData() {
+  try {
+    const forecast = [];
+    const nowTs = Math.floor(Date.now() / 1000);
+    // Generate 60 days of lunar data
+    for (let i = 0; i < 60; i++) {
+      const dt = nowTs + (i * 86400);
+      const date = new Date(dt * 1000);
+      // Rough approximation consistent with WeatherInteractor logic
+      const phase = (dt % 2551443) / 2551443;
+
+      // Approximate moonrise/set based on phase
+      // Phase 0 (New) rises at ~06:00, Phase 0.5 (Full) rises at ~18:00
+      const riseHour = (6 + (phase * 24)) % 24;
+      const setHour = (riseHour + 12) % 24;
+      
+      const formatTime = (h) => {
+        const hh = Math.floor(h);
+        const mm = Math.floor((h - hh) * 60);
+        return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+      };
+
+      forecast.push({
+        date: date.toISOString(),
+        phase: phase,
+        moonrise: formatTime(riseHour),
+        moonset: formatTime(setHour)
+      });
+    }
+    return forecast;
   } catch (e) {
     return ErrorHandler.format(e);
   }
