@@ -3,6 +3,7 @@
   <head>
     <base target="_top">
     <style>
+      * { box-sizing: border-box; }
       :root {
         --bg: #0a0a0a;
         --card: #141414;
@@ -17,6 +18,7 @@
         color: var(--text);
         margin: 20px;
         line-height: 1.5;
+        overflow-x: hidden;
       }
       .header {
         display: flex;
@@ -33,10 +35,10 @@
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 12px 40px;
+        padding: 10px 40px;
         color: #fff;
         outline: none;
-        font-size: 14px;
+        font-size: 13px;
       }
       .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
       .clear-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.5; font-size: 18px; display: none; }
@@ -63,7 +65,6 @@
       .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(52, 152, 219, 0.1); }
       .filter-btn span { font-size: 16px; }
 
-      .header h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
       .event-list { display: flex; flex-direction: column; gap: 12px; }
       .event-card {
         background: var(--card);
@@ -118,18 +119,17 @@
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
       #loading { text-align: center; padding: 40px; opacity: 0.6; }
 
-      .status-pulse { display: inline-block; width: 6px; height: 6px; background: #4ade80; border-radius: 50%; margin-right: 8px; }
-      .is-busy .status-pulse { animation: status-blink 1s infinite; background: #f1c40f; }
-      @keyframes status-blink { 0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 8px #f1c40f; } 50% { opacity: 0.4; transform: scale(0.8); } }
+      /* Gold Pulse for Major Eclipses */
+      .pulse-gold-year { color: var(--sun) !important; opacity: 1 !important; animation: year-gold-pulse 2s infinite ease-in-out; display: block; }
+      @keyframes year-gold-pulse { 0%, 100% { transform: scale(1); text-shadow: 0 0 2px var(--sun); } 50% { transform: scale(1.15); text-shadow: 0 0 10px var(--sun); } }
     </style>
   </head>
   <body>
     <div class="header">
       <div>
-        <h2>🔭 CELESTIAL OUTLOOK</h2>
-        <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; margin-top: 2px; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
+        <div id="location-display" style="font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.9;">📍 <?= initialLocation ?></div>
       </div>
-      <div style="font-size: 11px; opacity: 0.5; text-align: right;">90-DAY FORECAST</div>
+      <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase; letter-spacing: 1px;">180-Day Outlook</div>
     </div>
 
     <div class="controls">
@@ -157,14 +157,12 @@
         config: {
           initialLoc: "<?= initialLocation ?>",
           weatherMode: "<?= weatherMode ?>",
-          debug: true
+          debug: false
         },
         state: {
           events: [],
           typeFilter: 'all',
-          searchQuery: '',
-          rpcStartTime: null,
-          timerId: null
+          searchQuery: ''
         },
 
         /**
@@ -178,15 +176,10 @@
         },
 
         init() {
-          this.state.rpcStartTime = Date.now();
-          this.log("RPC ENGINE: Initiated");
-          this.log("PARAMS: " + this.config.initialLoc);
-          this.log("MODE: " + this.config.weatherMode);
+          this.log("Initializing Astro Outlook...");
 
-          this.startHeartbeat();
-          this.log("CALL: Dispatching request...");
-          
           if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
+          document.getElementById('loading').style.display = 'block';
 
           this.server
             .withSuccessHandler(data => this.handleSuccess(data))
@@ -195,61 +188,19 @@
         },
 
         log(msg) {
-          if (!this.config.debug) return;
-          const loader = document.getElementById('loading');
-          let dLog = document.getElementById('debug-log');
-          
-          if (loader && !dLog) {
-            loader.innerHTML = `Scanning the skies...<div id="debug-log" style="margin-top:15px; font-family:monospace; font-size:10px; text-align:left; background:rgba(0,0,0,0.5); padding:10px; border-radius:5px; color:#4ade80; border:1px solid #333; line-height:1.4;">
-              <div id="rpc-status-row" style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #333; color:#fff; display:flex; align-items:center;"><span class="status-pulse"></span> <span id="status-text">SERVER STATUS: IDLE</span></div>
-            </div>`;
-            dLog = document.getElementById('debug-log');
-          }
-
-          const line = document.createElement('div');
-          line.innerHTML = `<span style="opacity:0.4;">&gt;</span> [DEBUG] ${msg}`;
-          dLog.appendChild(line);
-        },
-
-        startHeartbeat() {
-          const statusRow = document.getElementById('rpc-status-row');
-          if (statusRow) statusRow.classList.add('is-busy');
-          
-          this.log("WAIT: Awaiting server response...");
-          
-          this.state.timerId = setInterval(() => {
-            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(1);
-            const txt = document.getElementById('status-text');
-            if (txt) txt.innerText = `SERVER STATUS: BUSY (${elapsed}s)`;
-          }, 100);
+          if (this.config.debug) console.log(`[ASTRO] ${msg}`);
         },
 
         handleSuccess(data) {
-          this.stopHeartbeat("SUCCESS");
-          this.log(`RPC SUCCESS: Connection bridge established.`);
-          this.log(`RESULT: Server returned ${data?.events?.length || 0} celestial events.`);
+          this.log("Payload received successfully.");
           
           if (data && data.error) return this.showError(data.error);
           
           this.state.events = data.events || [];
           document.getElementById('location-display').innerText = '📍 ' + (data.location || "Default");
           
-          this.log(`DATA: Received ${this.state.events.length} events from ${data.location}`);
           document.getElementById('loading').style.display = 'none';
-          this.log("UI: Initializing render sequence...");
           this.render();
-        },
-
-        stopHeartbeat(status) {
-          clearInterval(this.state.timerId);
-          const statusRow = document.getElementById('rpc-status-row');
-          const txt = document.getElementById('status-text');
-          if (statusRow) statusRow.classList.remove('is-busy');
-          if (txt) {
-            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(2);
-            txt.innerHTML = `SERVER STATUS: ${status} (${elapsed}s)`;
-            if (status === 'FAILED') txt.style.color = '#ff7675';
-          }
         },
 
         updateFilter(type, btn) {
@@ -274,8 +225,6 @@
           const container = document.getElementById('eventList');
           container.innerHTML = '';
           
-          this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
-
           const filtered = this.state.events.filter(ev => {
             const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
             const matchSearch = ev.name.toLowerCase().includes(this.state.searchQuery);
@@ -283,14 +232,11 @@
           });
 
           if (filtered.length === 0) {
-            this.log("UI: No matches found for current filters.");
             container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
             return;
           }
 
-          this.log(`UI: Generating ${filtered.length} event cards...`);
           filtered.forEach(ev => container.appendChild(this.createCard(ev)));
-          this.log("UI: Rendering complete.");
         },
 
         createCard(ev) {
@@ -305,6 +251,9 @@
           const dist = ev.dist || 0;
           const link = ev.link || "";
 
+          const isTotalSolar = ev.type === 'eclipse' && ev.name.toLowerCase().includes('total solar eclipse');
+          const yearClass = isTotalSolar ? 'pulse-gold-year' : '';
+
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
             ? `<a href="${link}" target="_blank" class="add-cal-btn" title="View NASA Details" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗</a>` 
@@ -314,6 +263,7 @@
             <div class="event-date">
               <span class="day">${date.getDate()}</span>
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
+              <div class="${yearClass}" style="font-size: 10px; opacity: 0.4; font-weight: 800; margin-top: 2px;">${date.getFullYear()}</div>
             </div>
             <div class="event-info">
               <span class="event-name">${emoji} ${ev.name}</span>
@@ -343,7 +293,6 @@
         },
 
         showError(err) {
-          this.stopHeartbeat("FAILED");
           this.log(`ERR: ${err}`);
           const loading = document.getElementById('loading');
           loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +

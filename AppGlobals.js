@@ -294,8 +294,8 @@ function getAstroEventsData(location = null, mode = null) {
     }
 
     const service = ServiceRegistry.getAstroEventsService();
-    // Fetch for a wide 90-day window for the standalone outlook
-    const rawEvents = service.fetchEvents(targetLoc, new Date(), 90, weatherMode) || [];
+    // Fetch for a wide 180-day window for the standalone outlook
+    const rawEvents = service.fetchEvents(targetLoc, new Date(), 180, weatherMode) || [];
 
     // CRITICAL: google.script.run cannot serialize Date objects. 
     // Defensive mapping to ensure a clean, flat JSON structure

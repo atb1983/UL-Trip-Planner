@@ -13,15 +13,15 @@ const SituationReportPresenter = {
       const d1 = weatherObj.days[startIdx];
       try {
         if (d1.hourly && d1.hourly.length > 0) {
-          const lat = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) 
-            ? weatherObj.rawOpenWeatherMapData.current.coord.lat 
-            : 40; // Default fallback for manual/mock modes
+          const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) 
+            ? weatherObj.rawOpenWeatherMapData.current.coord 
+            : { lat: 40.41, lon: -3.70 }; // Default fallback for manual/mock modes
           skyTimelineHtml = SkyTimelineUI.render(
             d1.hourly, 
             d1.sunsetRaw, 
             d1.sunriseRaw, 
             weatherObj.moonPhase, 
-            lat,
+            coords,
             astroEvents, // Pass fetched astro events
             SituationReportView.getWeatherEmoji.bind(SituationReportView),
             duration
