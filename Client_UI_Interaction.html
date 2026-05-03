@@ -21,6 +21,7 @@ function switchMainTab(tabId) {
     return;
   }
 
+  console.log(`> [UI-NAV] switchMainTab called with tabId: ${tabId}`);
   console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
 
   // 1. Update Visibility of Tab Panels
@@ -32,9 +33,17 @@ function switchMainTab(tabId) {
   if (target) {
     target.classList.remove('hidden');
     // Explicitly call renderTripNotesPanel when the journal tab is activated
-    if (tabId === 'journal' && window.renderTripNotesPanel && lastApiResult) {
-      console.log("> [UI-NAV] Calling renderTripNotesPanel for Journal tab.");
-      window.renderTripNotesPanel(lastApiResult);
+    if (tabId === 'journal') {
+      console.log("> [UI-NAV] Journal tab activated. Checking prerequisites...");
+      console.log("> [UI-NAV] window.renderTripNotesPanel available:", !!window.renderTripNotesPanel);
+      console.log("> [UI-NAV] lastApiResult available:", !!lastApiResult);
+
+      if (window.renderTripNotesPanel && lastApiResult) {
+        console.log("> [UI-NAV] Prerequisites met. Invoking renderTripNotesPanel.");
+        window.renderTripNotesPanel(lastApiResult);
+      } else {
+        console.warn("> [UI-NAV] Journal rendering skipped: Missing renderTripNotesPanel or lastApiResult.");
+      }
     }
   }
 
