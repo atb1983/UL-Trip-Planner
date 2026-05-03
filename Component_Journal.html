@@ -4,11 +4,18 @@
  */
 
 const ADVENTURE_IMAGES = [
-  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=800&q=80'
+  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80', // Mountain lake
+  'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80', // Tent in mountains
+  'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80', // Hiker on ridge
+  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=80', // Snowy peak
+  'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=1200&q=80', // Forest path
+  'https://images.unsplash.com/photo-1518173944816-c816ac3ff16e?auto=format&fit=crop&w=1200&q=80', // Desert landscape
+  'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=1200&q=80', // Canyon river
+  'https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=1200&q=80', // Milky Way over mountains
+  'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80', // Autumn forest
+  'https://images.unsplash.com/photo-1533109721025-dc87597984bd?auto=format&fit=crop&w=1200&q=80', // Coastal hike
+  'https://images.unsplash.com/photo-1519681583203-b5472a15b939?auto=format&fit=crop&w=1200&q=80', // Winter mountains
+  'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'  // Lake with canoe
 ];
 
 /**
@@ -29,10 +36,10 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   const season = getSeasonFromMonth(date.getMonth());
   
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-
-  // Set a random adventure image as default if no photo URL exists in the draft
-  if (!draft.photoUrl) {
-    draft.photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+  
+  // Set a random adventure image as default if no photo URL exists in the draft or if it's an empty string
+  if (!draft.photoUrl || draft.photoUrl === "") {
+    draft.photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)]; // Ensure a default is always set
     localStorage.setItem('journal_draft', JSON.stringify(draft));
   }
 
@@ -76,21 +83,24 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
 
   panel.innerHTML = `
     <div class="log-editor-card">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin: -20px -20px 25px -20px; padding: 25px 20px; border-bottom: 1px dashed rgba(255,255,255,0.15); background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
-        <div>
-          <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
-          <div style="font-size: 11px; color: #aaa; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.6;">
-            ${date.toLocaleDateString()} • <b>${activityLabel}</b><br>
-            ${durationLabel} • ${crewLabel} <br>${weatherSummary} • <b style="color:var(--accent)">${season}</b>
+      <div style="position: relative; margin: -20px -20px 25px -20px; padding: 30px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${draft.photoUrl}'); background-size: cover; background-position: center; border-radius: 12px 12px 0 0; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
+          <div>
+            <h3 style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${draft.title || location}</h3>
+            ${draft.title ? `<div style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
+              ${date.toLocaleDateString()} • ${activityLabel} • ${durationLabel} • ${season}
+            </div>
           </div>
+          <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:8px 16px; background:rgba(255,255,255,0.1); font-size:10px; border:1px solid rgba(255,255,255,0.2); border-radius: 20px; backdrop-filter: blur(8px); color: #fff; font-weight: 800;">📄 EXPORT PDF</button>
+          <button onclick="shuffleJournalPhoto()" style="width:auto; margin:0; padding:8px 16px; background:rgba(255,255,255,0.1); font-size:10px; border:1px solid rgba(255,255,255,0.2); border-radius: 20px; backdrop-filter: blur(8px); color: #fff; font-weight: 800; margin-left: 10px;">🔀 SHUFFLE BG</button>
         </div>
-        <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(0,0,0,0.6); font-size:11px; border:1px solid #444; border-radius: 30px; backdrop-filter: blur(4px);">📄 EXPORT PDF</button>
-      </div>
 
-      <div class="journal-summary-pill">
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">SHIELD</small><b>🛡️ ${r.briefing?.score?.value || 0}</b></div>
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">WEIGHT</small><b>⚖️ ${r.weight}kg</b></div>
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.5;">MODE</small><b>${(r.sleepMode || 'Day').toUpperCase()}</b></div>
+        <div style="display: flex; gap: 20px; margin-top: 25px; position: relative; z-index: 2; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); width: fit-content;">
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">SHIELD</small><b style="font-size: 14px;">🛡️ ${r.briefing?.score?.value || 0}</b></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b style="font-size: 14px;">⚖️ ${r.weight}kg</b></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">MODE</small><b style="font-size: 14px; color: var(--accent);">${(r.sleepMode || 'Day').toUpperCase()}</b></div>
+        </div>
       </div>
 
       <div id="journal-fields-container">
@@ -135,11 +145,8 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
               <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span></label>
               <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.5" value="${draft.dur || 2.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
             </div>
-            <div class="slider-group" style="margin-bottom: 0;">
-              <label>⚡ Intensity <span id="log-actual-intensity-val" class="slider-value">${draft.intensity || 3}</span></label>
-              <input type="range" id="log-actual-intensity" class="log-slider" min="1" max="5" step="1" value="${draft.intensity || 3}" oninput="document.getElementById('log-actual-intensity-val').innerText = this.value; saveJournalDraft();">
-            </div>
           </div>
+          ${renderRating('actual-intensity', '⚡ Intensity', '⚡', draft.intensity)}
           ${renderRating('activity-overall', 'Overall Activity Rating', '💪', draft.activityOverallRating)}
         </div>
 
@@ -288,6 +295,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   setRating('trip', draft.tripRating || 3, true);
   setRating('weather-accuracy', draft.fcstRating || 3, true);
   setRating('cold', draft.coldRating || 3, true);
+  setRating('actual-intensity', draft.intensity || 3, true);
   setRating('activity-overall', draft.activityOverallRating || 3, true);
   setRating('pack-performance', draft.packPerformanceRating || 3, true);
   setRating('environmental-impact', draft.environmentalImpactRating || 3, true);
@@ -315,6 +323,18 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
   updateCharCounter('trip-notes', 500);
   updateCharCounter('trip-challenges', 500);
   updateCharCounter('trip-unused-items', 200);
+}
+
+function shuffleJournalPhoto() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  let newPhotoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+  // Ensure the new photo is different from the current one if possible
+  while (newPhotoUrl === draft.photoUrl && ADVENTURE_IMAGES.length > 1) {
+    newPhotoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+  }
+  draft.photoUrl = newPhotoUrl;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+  renderTripNotesPanel(lastApiResult); // Re-render the panel with the new background
 }
 
 function limitTags(select) {
@@ -379,7 +399,7 @@ function saveJournalDraft() {
     dist: document.getElementById('log-actual-dist')?.value,
     dur: document.getElementById('log-actual-dur')?.value,
     tags: Array.from(document.getElementById('log-mission-tags')?.selectedOptions || []).map(o => o.value),
-    intensity: document.getElementById('log-actual-intensity')?.value,
+    intensity: document.getElementById('actual-intensity-rating-box')?.getAttribute('data-value'),
     actualWeight: document.getElementById('log-actual-pack')?.value,
     campingRating: document.getElementById('camping-rating-box')?.getAttribute('data-value'),
     tentRating: document.getElementById('tent-rating-box')?.getAttribute('data-value'),
@@ -433,7 +453,7 @@ function saveCurrentTripLog() {
     terrainRating: parseInt(document.getElementById('terrain-rating-box')?.getAttribute('data-value')) || 0,
     gearRating: parseInt(document.getElementById('gear-performance-rating-box')?.getAttribute('data-value')) || 0,
     actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
-    actualIntensity: parseInt(document.getElementById('log-actual-intensity')?.value) || 3,
+    actualIntensity: parseInt(document.getElementById('actual-intensity-rating-box')?.getAttribute('data-value')) || 3,
     actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
     actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
     campingRating: parseInt(document.getElementById('camping-rating-box')?.getAttribute('data-value')) || 0,
