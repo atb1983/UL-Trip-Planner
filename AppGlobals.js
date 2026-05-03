@@ -757,3 +757,86 @@ function deleteTripLog(index) {
   }
   return true;
 }
+
+/**
+ * FAVORITE PLACES: CRUD operations for user bucket list.
+ */
+function getFavoritePlaces() {
+  const props = PropertiesService.getUserProperties();
+  const stored = props.getProperty('FAVORITE_PLACES');
+  if (stored) return JSON.parse(stored);
+  
+  // Return some defaults for first-time users
+  return [
+    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80" },
+    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80" },
+    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80" }
+  ];
+}
+
+function saveFavoritePlace(place) {
+  const places = getFavoritePlaces();
+  const existing = places.findIndex(p => p.name === place.name);
+  if (existing > -1) places[existing] = place;
+  else places.push(place);
+  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
+  return true;
+}
+
+function deleteFavoritePlace(name) {
+  const places = getFavoritePlaces();
+  const filtered = places.filter(p => p.name !== name);
+  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
+  return true;
+}
+
+function resetFavoritesToDefault() {
+  PropertiesService.getUserProperties().deleteProperty('FAVORITE_PLACES');
+  return getFavoritePlaces();
+}
+
+/**
+ * RPC to search Wikipedia for a given query and return the first article URL.
+ * @param {string} query - The search term.
+ * @returns {string} The URL of the first Wikipedia article, or empty string if not found.
+ */
+function searchWikipedia(query) {
+  try {
+    const encodedQuery = encodeURIComponent(query);
+    const url = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodedQuery}&limit=1&format=json`;
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const data = JSON.parse(response.getContentText());
+    if (data && data[3] && data[3].length > 0) {
+      return data[3][0]; // Returns the URL of the first result
+    }
+  } catch (e) {
+    console.error("Wikipedia search failed: " + e.message);
+  }
+  return "";
+}
+
+/**
+ * RPC to search Unsplash for an image related to the query.
+ * Requires an UNSPLASH_KEY in Script Properties.
+ * @param {string} query - The search term.
+ * @returns {string} The URL of a random image, or empty string if not found.
+ */
+function searchUnsplash(query) {
+  const unsplashKey = PropertiesService.getScriptProperties().getProperty("UNSPLASH_KEY");
+  if (!unsplashKey) {
+    console.warn("UNSPLASH_KEY is not set in Script Properties. Unsplash image search will not work.");
+    return "";
+  }
+  try {
+    const encodedQuery = encodeURIComponent(query);
+    const url = `https://api.unsplash.com/search/photos?query=${encodedQuery}&per_page=1&client_id=${unsplashKey}`;
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const data = JSON.parse(response.getContentText());
+    if (data && data.results && data.results.length > 0) {
+      return data.results[0].urls.regular; // Returns the regular size image URL
+    }
+  } catch (e) {
+    console.error("Unsplash search failed: " + e.message);
+  }
+  return "";
+}

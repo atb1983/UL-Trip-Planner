@@ -53,6 +53,8 @@
     <span id="clear-loc-btn" onclick="clearLocation()" style="cursor: pointer; padding-right: 10px; font-size: 14px; opacity: 0.4; display: none;" title="Clear Location">✖️</span>
     <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
   </div>
+
+  <?!= include('Component_FavoritePlaces'); ?>
   <label>Forecast Source</label>
   <div id="forecast-opts" class="option-grid">
     <div class="option-opt active" data-value="live" onclick="setForecastSource('live')"><span>📡</span>Live</div>
