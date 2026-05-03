@@ -1,6 +1,6 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
-    <div onclick="backToWizard()" class="header-btn" title="Edit Plan">⬅️ REPLAN</div>
+    <div id="btn-replan-header" onclick="backToWizard()" class="header-btn" title="Edit Plan">⬅️ REPLAN</div>
     <div onclick="openExternal('maps')" style="flex-grow: 1; text-align: center; padding: 0 10px; cursor: pointer;"
       title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
@@ -258,7 +258,7 @@
        </div>
        <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 400px; margin: 0 auto;">Everything is ready for your adventure. Your pack is verified and your plan is set.<br><br><b>Enjoy your trip!</b></p>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-         <button onclick="downloadMissionPdf(event)" style="background: var(--accent); font-size: 12px; height: 50px;">📄 EXPORT TRIP</button>
+         <button onclick="downloadTripReport(event)" style="background: var(--accent); font-size: 12px; height: 50px;">📄 EXPORT TRIP</button>
          <button onclick="switchMainTab('journal')" style="background: #333; font-size: 12px; height: 50px;">📓 JOURNAL TRIP</button>
        </div>
        <button onclick="exitMissionReadyMode()" style="background: rgba(231, 76, 60, 0.05); font-size: 11px; margin-top: 20px; color: #ff7675; border: 1px solid #e74c3c; height: 40px; font-weight: 800; letter-spacing: 1px; width: 100%; border-radius: 8px; transition: all 0.3s;">🔓 UNLOCK TRIP TO EDIT GEAR</button>
