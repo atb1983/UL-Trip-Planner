@@ -145,6 +145,9 @@ const SkyTimelineUI = {
     else if (avgWindowVis >= 40) visLabel = "Moderate";
 
     const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
+    const isImminent = activeToday || (nextEvent && (nextEvent.date - date) / 86400000 <= 3);
+    const pulseClass = isImminent ? "pulse-alert" : "";
+    const astroAction = `onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()"`;
 
     let insights = [];
     insights.push(`👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions during mission).`);
@@ -199,10 +202,10 @@ const SkyTimelineUI = {
 
       if (activeToday) {
         const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
-        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
+        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight. <span class="astro-inline-btn ${pulseClass}" ${astroAction} title="View Event Details">🔭</span>`);
       } else if (nextEvent) {
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        insights.push(`📅 <b>Next Main Event:</b> ${nextEvent.name} (${dateStr}).`);
+        insights.push(`📅 <b>Next Sky Gazing Event:</b> ${nextEvent.name} (${dateStr}) <span class="astro-inline-btn ${pulseClass}" ${astroAction} title="${isImminent ? 'Major Event Approaching!' : 'Open Celestial Outlook'}">🔭</span>`);
       }
 
       if (clearNightHours >= 4) {
@@ -252,7 +255,7 @@ const SkyTimelineUI = {
           <summary>
             <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 SKY TIMELINE</span>
             ${shortSummary}
-            <div class="astro-dialog-shortcut" onclick="event.stopPropagation(); handleMenuAction('astro')" title="Open Astro Outlook">🔭</div>
+            <div class="astro-dialog-shortcut ${pulseClass}" onclick="event.stopPropagation(); google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()" title="${isImminent ? 'Major Event Imminent!' : 'Open Celestial Outlook Directly'}">🔭</div>
           </summary>
           <div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
@@ -469,6 +472,10 @@ const SkyTimelineUI = {
         .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         .astro-dialog-shortcut { margin-left: auto; cursor: pointer; font-size: 16px; opacity: 0.6; transition: all 0.2s; padding: 0 5px; z-index: 10; }
         .astro-dialog-shortcut:hover { opacity: 1; transform: scale(1.2); color: var(--accent); }
+        .astro-dialog-shortcut.pulse-alert, .astro-inline-btn.pulse-alert { opacity: 1; color: var(--accent); animation: astro-icon-pulse 2s infinite ease-in-out; }
+        .astro-inline-btn { cursor: pointer; margin-left: 5px; opacity: 0.6; transition: opacity 0.2s; font-size: 14px; vertical-align: middle; }
+        .astro-inline-btn:hover { opacity: 1; color: var(--accent); }
+        @keyframes astro-icon-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px var(--accent)); } 50% { transform: scale(1.3); filter: drop-shadow(0 0 8px var(--accent)); } }
         .event-star { position: absolute; top: 10px; right: 5px; font-size: 12px; z-index: 10; animation: star-flicker 2s infinite ease-in-out; filter: drop-shadow(0 0 3px #fff); }
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
