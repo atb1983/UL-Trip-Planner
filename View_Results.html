@@ -32,9 +32,9 @@
       <span class="step-label">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
-    <div class="mission-step" id="mstep-settings" onclick="switchMainTab('settings')">
+    <div class="mission-step" id="mstep-summary" onclick="switchMainTab('summary')">
       <div class="step-circle">3</div>
-      <span class="step-label">Setup</span>
+      <span class="step-label">Ready</span>
     </div>
     <div class="mission-step-line" id="mline-3"></div>
     <div class="mission-step disabled" id="mstep-log" onclick="switchMainTab('log')">
@@ -126,6 +126,7 @@
 
   <!-- Tab 2: Gear & Packing -->
   <div id="view-gear-tab" class="result-tab-content hidden">
+    <button onclick="showGearConfigModal()" style="margin: 0 0 15px 0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 11px; padding: 10px; border-radius: 8px; color: var(--accent); font-weight: 800; letter-spacing: 1px; width: 100%;">⚙️ CONFIG GEAR WEIGHTS</button>
     <!-- Loadout System Toggle -->
     <div class="card" style="margin-bottom: 15px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); padding: 12px;">
       <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">Mission Loadout System</div>
@@ -196,6 +197,7 @@
       <div id="checklist-container" style="margin-top: 15px;"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
     </div>
+    <button id="btn-mission-ready" class="next-step-btn" onclick="enterMissionReadyMode()" style="background: linear-gradient(135deg, #27ae60, #2ecc71) !important; margin-bottom: 20px;">🚀 I AM READY: START MISSION</button>
 
     <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div> <!-- Spacer for sticky dashboard -->
 
@@ -244,15 +246,18 @@
         </div>
       </div>
     </div>
-  <!-- Tab 3: Gear Setup (Previously Setup) -->
-  <div id="view-settings-tab" class="result-tab-content hidden" style="position: relative;">
-    <div class="card" style="background: radial-gradient(circle, #1a1a1a 0%, #0a0a0a 100%), url('https://www.toptal.com/designers/subtlepatterns/patterns/topography.png'); background-size: auto; background-position: center; border-left: 4px solid var(--accent);">
-      <h3>⚖️ GEAR SETUP</h3>
-      <div id="embedded-settings-anchor"></div>
-    </div>
-    <div class="nav-buttons" style="margin-top: 20px;">
-      <button class="btn-secondary" onclick="switchMainTab('gear')">← BACK TO GEAR</button>
-      <button class="btn-primary" onclick="saveCurrentTripAsLog()">SAVE TRIP & VIEW LOG →</button>
+  </div>
+
+  <!-- Tab 3: Summary -->
+  <div id="view-summary-tab" class="result-tab-content hidden">
+    <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80'); background-size: cover;">
+       <div style="font-size: 64px; margin-bottom: 20px;">🌄</div>
+       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">MISSION DEPLOYED</h2>
+       <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 400px; margin: 0 auto;">All systems are green. Your pack is verified and your briefing is set.<br><br><b>You can now start the mission.</b></p>
+       <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+         <button onclick="downloadMissionPdf(event)" style="background: var(--accent); font-size: 12px; height: 50px;">📄 EXPORT REPORT</button>
+         <button onclick="switchMainTab('log')" style="background: #333; font-size: 12px; height: 50px;">📝 DEBRIEF LATER</button>
+       </div>
     </div>
   </div>
 
