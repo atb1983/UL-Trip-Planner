@@ -2029,4 +2029,22 @@ body {
     width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px;
     margin-top: 15px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0,0,0,0.4);
   }
+
+  /* Journal Map Thumbnail */
+  .journal-map-container {
+    width: 100%; border-radius: 12px; overflow: hidden; position: relative;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.08); background: #111;
+    transition: border-color 0.3s; margin-top: 10px;
+  }
+  .journal-map-container:hover { border-color: var(--accent); }
+  .journal-map-preview {
+    width: 100%; height: 180px; object-fit: cover; display: block;
+    filter: brightness(0.8); transition: filter 0.3s;
+  }
+  .journal-map-container:hover .journal-map-preview { filter: brightness(1); }
+  .map-overlay-hint {
+    position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.7);
+    color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 8px; font-weight: 800;
+    letter-spacing: 0.5px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);
+  }
 </style>
