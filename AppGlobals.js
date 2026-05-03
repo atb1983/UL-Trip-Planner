@@ -282,7 +282,7 @@ function getAstroEventsData(location = null) {
  */
 function getLunarForecastData() {
   try {
-    const forecast = [];
+    let forecast = [];
     const nowTs = Math.floor(Date.now() / 1000);
     // Generate 60 days of lunar data
     for (let i = 0; i < 60; i++) {
