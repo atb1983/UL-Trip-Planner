@@ -738,15 +738,100 @@ function getSyncedGearNames() {
 
 /**
  * RPC to export the mission report as a PDF.
- * This function needs to be implemented to generate the actual PDF.
  * @param {Object} missionResult - The mission result data including journalTechNotes.
  * @returns {string} Base64 encoded PDF data.
  */
 function exportMissionPdf(missionResult) {
-  // TODO: Implement actual PDF generation logic here.
-  // This would typically involve creating an HTML template, populating it with missionResult,
-  // and then converting that HTML to a PDF (e.g., using an external API or Google Docs/Sheets).
-  throw new Error("PDF generation is not yet implemented on the server. Please contact support.");
+  try {
+    const r = missionResult;
+    const loc = r.weather?.location || r.cityInput || "Manual Location";
+    const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const act = r.activity || "Mission";
+
+    // Build a high-density, printable HTML structure containing comprehensive trip data
+    let html = `
+      <html>
+      <head>
+        <style>
+          body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 25px; line-height: 1.4; font-size: 11px; }
+          .header { border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-bottom: 15px; display: table; width: 100%; }
+          .title-group { display: table-cell; vertical-align: bottom; }
+          .title { font-size: 20px; font-weight: bold; color: #2c3e50; margin: 0; }
+          .subtitle { font-size: 10px; color: #7f8c8d; text-transform: uppercase; letter-spacing: 0.5px; }
+          .section { margin-top: 15px; }
+          .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 4px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
+          .row { border-bottom: 1px solid #f0f0f0; padding: 6px 0; display: table; width: 100%; }
+          .label { display: table-cell; font-weight: bold; color: #555; width: 130px; }
+          .val { display: table-cell; }
+          .score-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 10px; border-left: 6px solid ${r.briefing?.score?.color || '#3498db'}; background: #fafafa; }
+          .gear-grid { display: table; width: 100%; }
+          .gear-row { display: table-row; }
+          .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
+          .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
+          .summary-box { background: #fdfdfd; border: 1px solid #eee; padding: 10px; font-size: 10px; border-radius: 4px; }
+          .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="title-group">
+            <div class="title">${loc.toUpperCase()}</div>
+            <div class="subtitle">${act} &bull; ${r.duration} &bull; ${date}</div>
+          </div>
+        </div>
+
+        <div class="score-card">
+          <div style="font-size: 14px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
+          <div style="font-size: 10px; margin-top: 4px; white-space: pre-line;">${r.briefing?.score?.explanation || ''}</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Environment & Outlook</div>
+          <div class="row"><div class="label">Conditions</div><div class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}&deg;C)</div></div>
+          <div class="row"><div class="label">Solar Windows</div><div class="val">Sunrise: ${r.weather?.sunrise} / Sunset: ${r.weather?.sunset}</div></div>
+          <div class="row"><div class="label">Target Thermal</div><div class="val">${r.tempUsed}&deg;C (Feels) &mdash; ${r.gearRange} Loadout Profile</div></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Mission Logistics</div>
+          <div class="row"><div class="label">Total Loadout Weight</div><div class="val"><b>${r.weight} kg</b></div></div>
+          <div class="row"><div class="label">Tactical Advice</div><div class="val">${(r.gearLogistics?.advice || 'Standard layers.').replace(/<[^>]*>?/gm, '')}</div></div>
+          <div class="row"><div class="label">Nutrition (Human)</div><div class="val">${r.nutritionMeta?.totalWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalCals.toLocaleString()} kcal</div></div>
+          ${r.dogComing ? `<div class="row"><div class="label">Nutrition (Dog)</div><div class="val">${r.nutritionMeta?.totalDogWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalDogCals.toLocaleString()} kcal</div></div>` : ''}
+        </div>
+
+        <div class="section">
+          <div class="section-title">Complete Equipment Checklist</div>
+          <div class="gear-grid">
+            ${(r.totalList || []).map(item => `
+              <div class="gear-row">
+                <div class="gear-cell">&bull; ${item.name}</div>
+                <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        
+        ${r.journalTechNotes ? `
+        <div class="section">
+          <div class="section-title">Technical Mission Summary</div>
+          <div class="summary-box" style="white-space: pre-line;">${r.journalTechNotes}</div>
+        </div>` : ''}
+
+        <div class="footer">
+          UL Adventure Planner &bull; ${APP_VERSION} &bull; Generated from live mission parameters
+        </div>
+      </body>
+      </html>
+    `;
+
+    // Convert HTML to PDF Blob and return Base64 string for client download
+    const blob = Utilities.newBlob(html, "text/html", "Mission_Report.html").getAs("application/pdf");
+    return Utilities.base64Encode(blob.getBytes());
+  } catch (e) {
+    console.error("PDF Export Error: " + e.message);
+    return ErrorHandler.format(e);
+  }
 }
 
 /**
