@@ -278,7 +278,7 @@ function switchMainTab(tabId) {
   const replanBtn = document.getElementById('btn-replan-header');
   if (replanBtn) {
     if (isMissionLocked) {
-      replanBtn.innerHTML = '🔒 LOCKED';
+      replanBtn.innerHTML = '⬅️ REPLAN (🔒)';
       replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
       replanBtn.classList.add('locked-button');
     } else {
@@ -484,6 +484,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   if (!panel) return;
 
   const r = missionResult;
+  const mode = localStorage.getItem('journal_mode') || 'quick'; // Define mode here
   const log = logEntry || {};
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
@@ -493,7 +494,6 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
   const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
   const season = getSeasonFromMonth(date.getMonth());
   
-  const mode = localStorage.getItem('journal_mode') || 'quick';
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
   const activityLabel = r.activity || 'Activity';
@@ -542,7 +542,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
         <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="setJournalMode('pro')">🛠️ TECHNICAL REVIEW</button>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin: -20px -20px 25px -20px; padding: 25px 20px; border-bottom: 1px dashed rgba(255,255,255,0.15); background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
         <div>          
           <h3 style="margin:0; font-size: 24px; color: #fff;">📍 ${location}</h3>
           <div style="font-size: 11px; color: #aaa; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.6;">
@@ -550,7 +550,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
             ${durationLabel} • ${crewLabel} ${mode === 'quick' ? `<br>${weatherSummary} • <b style="color:var(--accent)">${season}</b>` : ''}
           </div>
         </div>
-        <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(255,255,255,0.05); font-size:11px; border:1px solid #444; border-radius: 30px;">📄 EXPORT PDF</button>
+        <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:10px 20px; background:rgba(0,0,0,0.6); font-size:11px; border:1px solid #444; border-radius: 30px; backdrop-filter: blur(4px);">📄 EXPORT PDF</button>
       </div>
 
       ${mode === 'pro' ? `
@@ -721,12 +721,12 @@ function renderTripNotesPanel(missionResult, logEntry = null) { // Global functi
       setRating('dog-behavior', draft.dogBehaviorRating || 3, true);
       setRating('dog-health', draft.dogHealthRating || 3, true);
     }
+
+    if (document.getElementById('log-actual-dist-val')) document.getElementById('log-actual-dist-val').innerText = (draft.dist || 0.0) + ' km';
+    if (document.getElementById('log-actual-dur-val')) document.getElementById('log-actual-dur-val').innerText = (draft.dur || 0.0) + ' hrs';
+    if (document.getElementById('log-actual-intensity-val')) document.getElementById('log-actual-intensity-val').innerText = (draft.intensity || 3);
+    if (document.getElementById('log-actual-pack-val')) document.getElementById('log-actual-pack-val').innerText = (draft.actualWeight || 0.0) + 'kg';
   }
-  
-  document.getElementById('log-actual-dist-val').innerText = (draft.dist || 0.0) + ' km';
-  document.getElementById('log-actual-dur-val').innerText = (draft.dur || 0.0) + ' hrs';
-  document.getElementById('log-actual-intensity-val').innerText = (draft.intensity || 3);
-  if (document.getElementById('log-actual-pack-val')) document.getElementById('log-actual-pack-val').innerText = (draft.actualWeight || 0.0) + 'kg';
   updateCharCounter('trip-notes', 500);
   updateCharCounter('trip-challenges', 500);
   updateCharCounter('trip-unused-items', 200);
