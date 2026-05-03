@@ -909,9 +909,9 @@ function draw(r, targetTab = 'briefing') { // Global function
   _updateBasicUI(r);
   _updateHazards(r); // This is actually for the status banner, not hazards
   _updateWeather(r);
-  _updateGearSections(r);
+  _updateGearSections(r); // This is actually for the status banner, not hazards
   _updateNutrition(r);
-  renderTripNotesPanel(r);
+  window.renderTripNotesPanel(r);
   if (typeof updateProgressBar === 'function') updateProgressBar();
 }
 

@@ -1,5 +1,305 @@
 <script>
 /**
+ * Journal Component Specific Styles
+ */
+</script>
+<style>
+  /* Journal Specific UI */
+  .journal-summary-pill {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 15px; border-radius: 12px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .icon-selector { display: flex; gap: 10px; margin-top: 5px; }
+  .icon-option { 
+    flex: 1; padding: 12px 5px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); 
+    border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s;
+  }
+  .icon-option.active { 
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+  }
+  .icon-option span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .icon-option small { font-size: 8px; font-weight: 800; text-transform: uppercase; display: block; opacity: 0.8; }
+
+  /* Journal Sectioning */
+  .journal-section {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 20px;
+    transition: background 0.3s ease;
+  }
+  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.05), transparent); border-left-style: solid; }
+  .journal-section-title {
+    font-size: 10px; font-weight: 900; color: var(--accent); text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 12px; opacity: 0.7; display: block;
+  }
+  .history-photo-preview {
+    width: 100%; height: 160px; object-fit: cover; border-radius: 8px;
+    margin-bottom: 12px; background: #111; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .journal-section .rating-row { background: rgba(0,0,0,0.2); margin-bottom: 8px; }
+  .journal-section .rating-row:last-child { margin-bottom: 0; }
+  .journal-section .log-textarea-group:last-child { margin-bottom: 0; }
+
+  /* Technical Snapshot Stats */
+  .tech-stat-row {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+    padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;
+    border: 1px dashed rgba(255,255,255,0.08);
+  }
+  .tech-stat-header { display: flex; justify-content: space-between; align-items: center; }
+  .tech-stat-label { font-size: 10px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tech-stat-value { font-size: 14px; color: #eee; font-weight: 600; }
+  .tech-stat-note-btn { 
+    font-size: 9px; color: var(--accent); cursor: pointer; padding: 3px 8px; 
+    border: 1px solid rgba(52, 152, 219, 0.3); border-radius: 4px; font-weight: 800;
+  }
+  .tech-note-input {
+    width: 100%; margin-top: 5px; background: rgba(255,255,255,0.05);
+    border: 1px solid #444; border-radius: 6px; color: #fff; padding: 8px; font-size: 12px;
+  }
+  .journal-editor-photo-preview {
+    width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px;
+    margin-top: 15px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+  .journal-section-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 8px;
+    margin-top: 25px;
+    padding-top: 15px;
+    border-top: 1px dashed rgba(255,255,255,0.1);
+  }
+  .section-nav-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 10px 5px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: bold;
+    color: #888;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .section-nav-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--accent); color: #fff; }
+  .section-nav-btn span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .section-nav-btn small { display: block; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.8; }
+  .section-nav-btn.completed { border-color: #2ecc71; background: rgba(46, 204, 113, 0.1); color: #2ecc71; }
+  .section-nav-btn.completed .completion-icon { position: absolute; top: -5px; right: -5px; font-size: 14px; color: #2ecc71; text-shadow: 0 0 5px rgba(46, 204, 113, 0.5); }
+</style>
+<script>
+/**
+ * Journal Component Specific Styles
+ */
+</script>
+<style>
+  /* Journal Specific UI */
+  .journal-summary-pill {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 15px; border-radius: 12px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .icon-selector { display: flex; gap: 10px; margin-top: 5px; }
+  .icon-option { 
+    flex: 1; padding: 12px 5px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); 
+    border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s;
+  }
+  .icon-option.active { 
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+  }
+  .icon-option span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .icon-option small { font-size: 8px; font-weight: 800; text-transform: uppercase; display: block; opacity: 0.8; }
+
+  /* Journal Sectioning */
+  .journal-section {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 20px;
+    transition: background 0.3s ease;
+  }
+  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.05), transparent); border-left-style: solid; }
+  .journal-section-title {
+    font-size: 10px; font-weight: 900; color: var(--accent); text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 12px; opacity: 0.7; display: block;
+  }
+  .history-photo-preview {
+    width: 100%; height: 160px; object-fit: cover; border-radius: 8px;
+    margin-bottom: 12px; background: #111; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .journal-section .rating-row { background: rgba(0,0,0,0.2); margin-bottom: 8px; }
+  .journal-section .rating-row:last-child { margin-bottom: 0; }
+  .journal-section .log-textarea-group:last-child { margin-bottom: 0; }
+
+  /* Technical Snapshot Stats */
+  .tech-stat-row {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+    padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;
+    border: 1px dashed rgba(255,255,255,0.08);
+  }
+  .tech-stat-header { display: flex; justify-content: space-between; align-items: center; }
+  .tech-stat-label { font-size: 10px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tech-stat-value { font-size: 14px; color: #eee; font-weight: 600; }
+  .tech-stat-note-btn { 
+    font-size: 9px; color: var(--accent); cursor: pointer; padding: 3px 8px; 
+    border: 1px solid rgba(52, 152, 219, 0.3); border-radius: 4px; font-weight: 800;
+  }
+  .tech-note-input {
+    width: 100%; margin-top: 5px; background: rgba(255,255,255,0.05);
+    border: 1px solid #444; border-radius: 6px; color: #fff; padding: 8px; font-size: 12px;
+  }
+  .journal-editor-photo-preview {
+    width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px;
+    margin-top: 15px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+  .journal-section-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 8px;
+    margin-top: 25px;
+    padding-top: 15px;
+    border-top: 1px dashed rgba(255,255,255,0.1);
+  }
+  .section-nav-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 10px 5px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: bold;
+    color: #888;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .section-nav-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--accent); color: #fff; }
+  .section-nav-btn span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .section-nav-btn small { display: block; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.8; }
+  .section-nav-btn.completed { border-color: #2ecc71; background: rgba(46, 204, 113, 0.1); color: #2ecc71; }
+  .section-nav-btn.completed .completion-icon { position: absolute; top: -5px; right: -5px; font-size: 14px; color: #2ecc71; text-shadow: 0 0 5px rgba(46, 204, 113, 0.5); }
+</style>
+<script>
+/**
+ * Journal Component Specific Styles
+ */
+</script>
+<style>
+  /* Journal Specific UI */
+  .journal-summary-pill {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 15px; border-radius: 12px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .icon-selector { display: flex; gap: 10px; margin-top: 5px; }
+  .icon-option { 
+    flex: 1; padding: 12px 5px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); 
+    border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s;
+  }
+  .icon-option.active { 
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+  }
+  .icon-option span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .icon-option small { font-size: 8px; font-weight: 800; text-transform: uppercase; display: block; opacity: 0.8; }
+
+  /* Journal Sectioning */
+  .journal-section {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 20px;
+    transition: background 0.3s ease;
+  }
+  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.05), transparent); border-left-style: solid; }
+  .journal-section-title {
+    font-size: 10px; font-weight: 900; color: var(--accent); text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 12px; opacity: 0.7; display: block;
+  }
+  .history-photo-preview {
+    width: 100%; height: 160px; object-fit: cover; border-radius: 8px;
+    margin-bottom: 12px; background: #111; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .journal-section .rating-row { background: rgba(0,0,0,0.2); margin-bottom: 8px; }
+  .journal-section .rating-row:last-child { margin-bottom: 0; }
+  .journal-section .log-textarea-group:last-child { margin-bottom: 0; }
+
+  /* Technical Snapshot Stats */
+  .tech-stat-row {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+    padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;
+    border: 1px dashed rgba(255,255,255,0.08);
+  }
+  .tech-stat-header { display: flex; justify-content: space-between; align-items: center; }
+  .tech-stat-label { font-size: 10px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tech-stat-value { font-size: 14px; color: #eee; font-weight: 600; }
+  .tech-stat-note-btn { 
+    font-size: 9px; color: var(--accent); cursor: pointer; padding: 3px 8px; 
+    border: 1px solid rgba(52, 152, 219, 0.3); border-radius: 4px; font-weight: 800;
+  }
+  .tech-note-input {
+    width: 100%; margin-top: 5px; background: rgba(255,255,255,0.05);
+    border: 1px solid #444; border-radius: 6px; color: #fff; padding: 8px; font-size: 12px;
+  }
+  .journal-editor-photo-preview {
+    width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px;
+    margin-top: 15px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+  .journal-section-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 8px;
+    margin-top: 25px;
+    padding-top: 15px;
+    border-top: 1px dashed rgba(255,255,255,0.1);
+  }
+  .section-nav-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 10px 5px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: bold;
+    color: #888;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .section-nav-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--accent); color: #fff; }
+  .section-nav-btn span { display: block; font-size: 20px; margin-bottom: 2px; }
+  .section-nav-btn small { display: block; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.8; }
+  .section-nav-btn.completed { border-color: #2ecc71; background: rgba(46, 204, 113, 0.1); color: #2ecc71; }
+  .section-nav-btn.completed .completion-icon { position: absolute; top: -5px; right: -5px; font-size: 14px; color: #2ecc71; text-shadow: 0 0 5px rgba(46, 204, 113, 0.5); }
+</style>
+<script>
+/**
  * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
  */
 
@@ -18,10 +318,12 @@ const ADVENTURE_IMAGES = [
   'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'  // Lake with canoe
 ];
 
+const MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
+
 /**
  * Main entry point to render the journal interface.
  */
-function renderTripNotesPanel(missionResult, logEntry = null) {
+window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   const panel = document.getElementById('trip-notes-panel');
   if (!panel) return;
 
@@ -77,8 +379,6 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
       </div>
     </div>`;
 
-  const MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking'];
-
   // Define new rating IDs for sections
 
   panel.innerHTML = `
@@ -86,11 +386,12 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
       <div style="position: relative; margin: -20px -20px 25px -20px; padding: 30px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${draft.photoUrl}'); background-size: cover; background-position: center; border-radius: 12px 12px 0 0; overflow: hidden;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
           <div>
-            <h3 style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${draft.title || location}</h3>
+            <h3 id="journal-header-title" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${draft.title || location}</h3>
             ${draft.title ? `<div style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
             <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
               ${date.toLocaleDateString()} • ${activityLabel} • ${durationLabel} • ${season}
             </div>
+            ${draft.activityLink && isValidUrl(draft.activityLink) ? `<a href="${draft.activityLink}" target="_blank" style="display:inline-block; margin-top:10px; font-size:12px; color:#fff; background:rgba(255,255,255,0.1); padding:5px 10px; border-radius:15px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2);">🔗 VIEW ACTIVITY</a>` : ''}
           </div>
           <button onclick="downloadTripReport(event)" style="width:auto; margin:0; padding:8px 16px; background:rgba(255,255,255,0.1); font-size:10px; border:1px solid rgba(255,255,255,0.2); border-radius: 20px; backdrop-filter: blur(8px); color: #fff; font-weight: 800;">📄 EXPORT PDF</button>
           <button onclick="shuffleJournalPhoto()" style="width:auto; margin:0; padding:8px 16px; background:rgba(255,255,255,0.1); font-size:10px; border:1px solid rgba(255,255,255,0.2); border-radius: 20px; backdrop-filter: blur(8px); color: #fff; font-weight: 800; margin-left: 10px;">🔀 SHUFFLE BG</button>
@@ -101,7 +402,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
           <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b style="font-size: 14px;">⚖️ ${r.weight}kg</b></div>
           <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">MODE</small><b style="font-size: 14px; color: var(--accent);">${(r.sleepMode || 'Day').toUpperCase()}</b></div>
         </div>
-      </div>
+
+        <div class="journal-section-nav" id="journal-section-nav">
+          <!-- Section navigation buttons will be rendered here -->
+        </div>
+      </div> 
 
       <div id="journal-fields-container">
         <div class="journal-section sec-blue">
@@ -110,7 +415,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
             <label>Adventure Title</label>
             <input type="text" id="journal-title" class="log-textarea" style="padding: 12px; min-height: auto;"
                    placeholder="A memorable title for your adventure..." value="${draft.title || ''}"
-                   oninput="saveJournalDraft();">
+                   oninput="saveJournalDraft(); updateJournalHeaderTitle(this.value);">
           </div>
           <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
             <label>Short Description</label>
@@ -120,7 +425,7 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
           </div>
         </div>
 
-        <div class="journal-section">
+        <div class="journal-section sec-purple">
           <span class="journal-section-title">Visual Memories</span>
           <div class="log-textarea-group" style="margin-bottom: 0;">
             <label>📸 Feature Photo URL</label>
@@ -131,6 +436,12 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
                  class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}" 
                  style="width: 100%; border-radius: 8px; margin-top: 10px;"
                  onerror="this.classList.add('hidden')">
+          </div>
+          <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
+            <label>🔗 Activity Link (e.g., Strava)</label>
+            <input type="text" id="activity-link" class="log-textarea" style="padding: 12px; min-height: auto;"
+                   placeholder="Paste link to Strava, GaiaGPS, etc." value="${draft.activityLink || ''}"
+                   oninput="saveJournalDraft();">
           </div>
         </div>
 
@@ -146,8 +457,46 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
               <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.5" value="${draft.dur || 2.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
             </div>
           </div>
-          ${renderRating('actual-intensity', '⚡ Intensity', '⚡', draft.intensity)}
-          ${renderRating('activity-overall', 'Overall Activity Rating', '💪', draft.activityOverallRating)}
+          ${renderIconSelector('actual-intensity', '⚡ Mission Intensity', [
+            {val: 'recovery', icon: '🧘', label: 'Easy'},
+            {val: 'moderate', icon: '🥾', label: 'Moderate'},
+            {val: 'hard', icon: '🔥', label: 'Hard'},
+            {val: 'limit', icon: '💀', label: 'Limit'}
+          ], draft.intensity || 'moderate')}
+        </div>
+
+        <div class="journal-section sec-blue" style="margin-top: -10px;">
+          <span class="journal-section-title">Environmental Performance</span>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(52, 152, 219, 0.1); border-left: 2px solid #3498db; border-style: solid;">
+               <small class="tech-stat-label">🕒 Observation</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.lastUpdated || 'N/A'}</div>
+            </div>
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+               <small class="tech-stat-label">🌤️ Conditions</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${weatherSummary}</div>
+            </div>
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(241, 196, 15, 0.1); border-left: 2px solid #f1c40f; border-style: solid;">
+               <small class="tech-stat-label">🌅 Solar (SR/SS)</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.sunrise} / ${r.weather?.sunset}</div>
+            </div>
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 2px solid #e74c3c; border-style: solid;">
+               <small class="tech-stat-label">🌡️ Thermal (H/L)</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div>
+            </div>
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(162, 155, 254, 0.1); border-left: 2px solid #a29bfe; border-style: solid;">
+               <small class="tech-stat-label">🌙 Lunar</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
+            </div>
+            <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+               <small class="tech-stat-label">🔭 Celestial</small>
+               <div class="tech-stat-value" style="font-size: 11px;">${getAstroSummary(r.weather?.astroEvents)}</div>
+            </div>
+          </div>
+          <div class="tech-stat-row" style="margin-top: 8px; padding: 10px; background: rgba(230, 126, 34, 0.1); border-left: 2px solid #e67e22; border-style: solid;">
+             <small class="tech-stat-label">⚠️ Hazard Snapshot</small>
+             <div class="tech-stat-value" style="font-size: 11px; line-height: 1.3;">${hazardsSummary}</div>
+          </div>
         </div>
 
         <div class="journal-section sec-orange">
@@ -162,7 +511,11 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
               <input type="range" id="log-actual-pack" class="log-slider" min="0" max="20" step="0.1" value="${draft.actualWeight || parseFloat(r.weight) || 5.0}" oninput="document.getElementById('log-actual-pack-val').innerText = this.value + 'kg'; saveJournalDraft();">
             </div>
           </div>
-          ${renderRating('pack-performance', 'Pack Performance Rating', '⚖️', draft.packPerformanceRating)}
+          ${renderIconSelector('pack-performance', '⚖️ Pack Performance', [
+            {val: 'heavy', icon: '🎒', label: 'Heavy'},
+            {val: 'ideal', icon: '✅', label: 'Ideal'},
+            {val: 'technical', icon: '⚡', label: 'Technical'}
+          ], draft.packPerformanceRating || 'ideal')}
         </div>
 
         ${isOvernight ? `
@@ -171,7 +524,6 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
             ${renderRating('campsite-selection', 'Campsite Selection', '📍', draft.campsiteSelectionRating)}
             ${renderRating('shelter-pitch', 'Shelter Pitch Quality', '🔨', draft.shelterPitchRating)}
             ${renderRating('camp-kitchen-efficiency', 'Camp Kitchen Efficiency', '🍳', draft.campKitchenEfficiencyRating)}
-            ${renderRating('lnt-adherence', 'Leave No Trace Adherence', '♻️', draft.lntAdherenceRating)}
             <div style="margin-top: 15px;">
             ${renderRating('tent', 'Shelter Performance', '⛺', draft.tentRating)}
             ${renderRating('sleep', 'Sleep Quality', '😴', draft.sleepRating)}
@@ -181,67 +533,71 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
         ${dogComing ? `
           <div class="journal-section sec-purple">
             <span class="journal-section-title">Canine Companion</span>
-            ${renderRating('dog-behavior', 'Dog Behavior', '🐾', draft.dogBehaviorRating)}
-            ${renderRating('dog-health', 'Health & Energy', '❤️', draft.dogHealthRating)}
+            ${renderIconSelector('dog-behavior', '🐾 Dog Behavior', [
+              {val: 'calm', icon: '🧘', label: 'Calm'},
+              {val: 'good', icon: '🎾', label: 'Good'},
+              {val: 'chaos', icon: '🌪️', label: 'Chaos'}
+            ], draft.dogBehaviorRating || 'good')}
+            ${renderIconSelector('dog-health', '❤️ Health & Energy', [
+              {val: 'tired', icon: '📉', label: 'Tired'},
+              {val: 'stable', icon: '✅', label: 'Stable'},
+              {val: 'beast', icon: '🔋', label: 'Full Send'}
+            ], draft.dogHealthRating || 'stable')}
           </div>
         ` : ''}
 
-        <div class="journal-section sec-blue" style="margin-top: -10px;">
-          <span class="journal-section-title">Environmental Performance</span>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🕒 Observation</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.lastUpdated || 'N/A'}</div>
-            </div>
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🌤️ Conditions</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${weatherSummary}</div>
-            </div>
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🌅 Solar (SR/SS)</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.sunrise} / ${r.weather?.sunset}</div>
-            </div>
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🌡️ Thermal (H/L)</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div>
-            </div>
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🌙 Lunar</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
-            </div>
-            <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px;">
-               <small class="tech-stat-label">🔭 Celestial</small>
-               <div class="tech-stat-value" style="font-size: 11px;">${getAstroSummary(r.weather?.astroEvents)}</div>
-            </div>
-          </div>
-          <div class="tech-stat-row" style="margin-top: 8px; padding: 10px;">
-             <small class="tech-stat-label">⚠️ Hazard Snapshot</small>
-             <div class="tech-stat-value" style="font-size: 11px; line-height: 1.3;">${hazardsSummary}</div>
-          </div>
-          ${renderRating('environmental-impact', 'Environmental Impact Rating', '🌍', draft.environmentalImpactRating)}
-        </div>
-
         <div class="journal-section sec-yellow">
           <span class="journal-section-title">Vibe & Conditions</span>
-          ${renderRating('trip', 'Overall Experience', '⭐', draft.tripRating)}
-          ${renderRating('weather-accuracy', 'Forecast Accuracy', '📡', draft.fcstRating)}
-          ${renderRating('cold', 'Comfort (1=Warm, 5=Cold)', '❄️', draft.coldRating)}
+          ${renderIconSelector('trip', 'Overall Experience', [
+            {val: 'meh', icon: '😞', label: 'Meh'},
+            {val: 'good', icon: '🙂', label: 'Good'},
+            {val: 'epic', icon: '🤩', label: 'Epic'}
+          ], draft.trip || 'good')}
+
+          ${renderIconSelector('fcst', 'Forecast Accuracy', [
+            {val: 'wrong', icon: '❌', label: 'Wrong'},
+            {val: 'close', icon: '🌤️', label: 'Close'},
+            {val: 'spoton', icon: '✅', label: 'Spot On'}
+          ], draft.fcst || 'close')}
+
+          ${renderIconSelector('comfort', 'Thermal Comfort', [
+            {val: 'cold', icon: '🥶', label: 'Cold'},
+            {val: 'perfect', icon: '✅', label: 'Perfect'},
+            {val: 'hot', icon: '🥵', label: 'Hot'}
+          ], draft.comfort || 'perfect')}
         </div>
 
         <div class="journal-section sec-red">
           <span class="journal-section-title">Technical Performance</span>
-          ${renderRating('terrain', 'Terrain Difficulty', '🏔️', draft.terrainRating)}
-          ${renderRating('effort', 'Physical Intensity', '💪', draft.effortRating)}
-          ${renderRating('gear-performance', 'Gear Performance', '🎒', draft.gearRating)}
-          ${renderRating('navigation', 'Navigation Accuracy', '🧭', draft.navigationRating)}
-          ${renderRating('route-finding', 'Route Finding Difficulty', '🗺️', draft.routeFindingRating)}
-          ${renderRating('water-source-reliability', 'Water Source Reliability', '💧', draft.waterSourceReliability)}
-          <div class="log-textarea-group" style="margin-bottom: 0;">
-            <label>Trip Focus & Tags</label>
-            <select id="log-mission-tags" multiple size="3" class="log-multi-select" onchange="limitTags(this); saveJournalDraft();" style="height: 100px;">
-              ${MISSION_TAGS.map(tag => `<option value="${tag}" ${(draft.tags || []).includes(tag) ? 'selected' : ''}>${tag}</option>`).join('')}
-            </select>
-          </div>
+          ${renderIconSelector('terrain', '🏔️ Terrain Difficulty', [
+            {val: 'easy', icon: '🛣️', label: 'Easy'},
+            {val: 'moderate', icon: '🥾', label: 'Moderate'},
+            {val: 'brutal', icon: '🧗', label: 'Brutal'}
+          ], draft.terrainRating || 'moderate')}
+          
+          ${renderIconSelector('gear-perf', '🎒 Gear Performance', [
+            {val: 'fail', icon: '❌', label: 'Fail'},
+            {val: 'good', icon: '🛠️', label: 'Okay'},
+            {val: 'perfect', icon: '💎', label: 'Solid'}
+          ], draft.gearRating || 'good')}
+
+          ${renderIconSelector('navigation', '🧭 Navigation Accuracy', [
+            {val: 'lost', icon: '🗺️', label: 'Lost'},
+            {val: 'good', icon: '📡', label: 'Good'},
+            {val: 'pro', icon: '🎯', label: 'Pro'}
+          ], draft.navigationRating || 'good')}
+
+          ${renderIconSelector('stewardship', '🌍 Environmental Stewardship', [
+            {val: 'poor', icon: '⚠️', label: 'High Impact'},
+            {val: 'good', icon: '✅', label: 'LNT Followed'},
+            {val: 'pro', icon: '🌟', label: 'Improved Area'}
+          ], draft.stewardshipRating || 'good')}
+
+          ${renderIconSelector('water-source-reliability', '💧 Water Source Reliability', [
+            {val: 'scarce', icon: '🏜️', label: 'Scarce'},
+            {val: 'reliable', icon: '🚰', label: 'Reliable'},
+            {val: 'plentiful', icon: '🌊', label: 'Plentiful'}
+          ], draft.waterSourceReliability || 'reliable')}
         </div>
 
 
@@ -277,10 +633,20 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
             <span id="trip-challenges-counter" class="char-counter">0/500</span>
           </div>
 
-          <div class="log-textarea-group" style="margin-bottom: 0;">
+          <div class="log-textarea-group">
             <label>Unused Gear</label>
             <textarea id="trip-unused-items" class="log-textarea" placeholder="Items that stayed in the pack..." rows="2" oninput="updateCharCounter('trip-unused-items', 200); saveJournalDraft();">${draft.unused || ''}</textarea>
             <span id="trip-unused-items-counter" class="char-counter">0/200</span>
+          </div>
+
+          <div class="log-textarea-group" style="margin-bottom: 0;">
+            <label>🏷️ Trip Focus & Tags</label>
+            <input type="text" id="log-tags-input" list="mission-tags-suggestions" class="log-textarea" style="padding: 12px; min-height: auto;"
+                   placeholder="e.g. Solo, Winter, Summit (comma separated)" value="${(draft.tags || []).join(', ')}"
+                   oninput="saveJournalDraft();">
+            <datalist id="mission-tags-suggestions">
+              ${MISSION_TAGS.map(tag => `<option value="${tag}">`).join('')}
+            </datalist>
           </div>
         </div>
       </div>
@@ -292,40 +658,22 @@ function renderTripNotesPanel(missionResult, logEntry = null) {
     </div>
   `;
 
-  setRating('trip', draft.tripRating || 3, true);
-  setRating('weather-accuracy', draft.fcstRating || 3, true);
-  setRating('cold', draft.coldRating || 3, true);
-  setRating('actual-intensity', draft.intensity || 3, true);
-  setRating('activity-overall', draft.activityOverallRating || 3, true);
-  setRating('pack-performance', draft.packPerformanceRating || 3, true);
-  setRating('environmental-impact', draft.environmentalImpactRating || 3, true);
-  setRating('terrain', draft.terrainRating || 3, true);
-  setRating('effort', draft.effortRating || 3, true);
-  setRating('gear-performance', draft.gearRating || 3, true);
-  setRating('navigation', draft.navigationRating || 3, true);
-  setRating('route-finding', draft.routeFindingRating || 3, true);
-  setRating('water-source-reliability', draft.waterSourceReliability || 3, true);
+  // Initialize only the remaining star ratings
   setRating('resource-management', draft.resourceManagementRating || 3, true);
 
   if (isOvernight) {
-    setRating('camping', draft.campingRating || 3, true);
-    setRating('tent', draft.tentRating || 3, true);
     setRating('campsite-selection', draft.campsiteSelectionRating || 3, true);
     setRating('shelter-pitch', draft.shelterPitchRating || 3, true);
     setRating('camp-kitchen-efficiency', draft.campKitchenEfficiencyRating || 3, true);
-    setRating('lnt-adherence', draft.lntAdherenceRating || 3, true);
+    setRating('tent', draft.tentRating || 3, true);
     setRating('sleep', draft.sleepRating || 3, true);
-  }
-  if (dogComing) {
-    setRating('dog-behavior', draft.dogBehaviorRating || 3, true);
-    setRating('dog-health', draft.dogHealthRating || 3, true);
   }
   updateCharCounter('trip-notes', 500);
   updateCharCounter('trip-challenges', 500);
   updateCharCounter('trip-unused-items', 200);
 }
 
-function shuffleJournalPhoto() {
+window.shuffleJournalPhoto = function() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   let newPhotoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
   // Ensure the new photo is different from the current one if possible
@@ -337,25 +685,33 @@ function shuffleJournalPhoto() {
   renderTripNotesPanel(lastApiResult); // Re-render the panel with the new background
 }
 
-function limitTags(select) {
-  const selected = Array.from(select.options).filter(o => o.selected);
-  if (selected.length > 3) {
-    alert("Select max 3 tags.");
-    selected[selected.length - 1].selected = false;
+window.updateJournalHeaderTitle = function(val) {
+  const el = document.getElementById('journal-header-title');
+  if (el) el.innerText = val || lastApiResult?.weather?.location || "Adventure";
+}
+
+window.isValidUrl = function(string) {
+  if (!string || string.trim() === "") return true;
+  try {
+    const url = new URL(string);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch (_) {
+    return false;
   }
 }
 
-function setJournalMode(mode) {
+
+window.setJournalMode = function(mode) {
   localStorage.setItem('journal_mode', mode);
 }
 
-function setJournalOption(id, val) {
+window.setJournalOption = function(id, val) {
   const container = document.getElementById(`sel-${id}`);
   container.querySelectorAll('.icon-option').forEach(opt => opt.classList.toggle('active', opt.getAttribute('data-val') === val));
   saveJournalDraft();
 }
 
-function updateJournalPhotoPreview() {
+window.updateJournalPhotoPreview = function() {
   const url = document.getElementById('trip-photo-url')?.value;
   const preview = document.getElementById('journal-photo-preview');
   if (preview && url) {
@@ -364,14 +720,14 @@ function updateJournalPhotoPreview() {
   }
 }
 
-function getSeasonFromMonth(m) {
+window.getSeasonFromMonth = function(m) {
   if (m >= 2 && m <= 4) return "Spring 🌸";
   if (m >= 5 && m <= 7) return "Summer ☀️";
   if (m >= 8 && m <= 10) return "Autumn 🍂";
   return "Winter ❄️";
 }
 
-function updateCharCounter(id, max) {
+window.updateCharCounter = function(id, max) {
   const el = document.getElementById(id);
   const counter = document.getElementById(`${id}-counter`);
   if (el && counter) {
@@ -381,7 +737,7 @@ function updateCharCounter(id, max) {
   }
 }
 
-function setRating(type, val, skipSave = false) { 
+window.setRating = function(type, val, skipSave = false) { 
   const container = document.getElementById(`${type}-rating-box`);
   if (!container) return;
   const icons = container.querySelectorAll('.rating-icon');
@@ -392,36 +748,32 @@ function setRating(type, val, skipSave = false) {
   if (!skipSave) saveJournalDraft();
 }
 
-function saveJournalDraft() {
+window.saveJournalDraft = function() {
   const draft = {
     title: document.getElementById('journal-title')?.value,
     desc: document.getElementById('journal-desc')?.value,
     dist: document.getElementById('log-actual-dist')?.value,
     dur: document.getElementById('log-actual-dur')?.value,
-    tags: Array.from(document.getElementById('log-mission-tags')?.selectedOptions || []).map(o => o.value),
-    intensity: document.getElementById('actual-intensity-rating-box')?.getAttribute('data-value'),
+    tags: (document.getElementById('log-tags-input')?.value || '').split(',').map(t => t.trim()).filter(t => t !== ''),
+    intensity: document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val'),
     actualWeight: document.getElementById('log-actual-pack')?.value,
-    campingRating: document.getElementById('camping-rating-box')?.getAttribute('data-value'),
     tentRating: document.getElementById('tent-rating-box')?.getAttribute('data-value'),
     campsiteSelectionRating: document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value'),
     shelterPitchRating: document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value'),
     campKitchenEfficiencyRating: document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value'),
-    lntAdherenceRating: document.getElementById('lnt-adherence-rating-box')?.getAttribute('data-value'),
     sleepRating: document.getElementById('sleep-rating-box')?.getAttribute('data-value'),
-    dogBehaviorRating: document.getElementById('dog-behavior-rating-box')?.getAttribute('data-value'),
-    dogHealthRating: document.getElementById('dog-health-rating-box')?.getAttribute('data-value'),
-    tripRating: document.getElementById('trip-rating-box')?.getAttribute('data-value'),
-    activityOverallRating: document.getElementById('activity-overall-rating-box')?.getAttribute('data-value'),
-    packPerformanceRating: document.getElementById('pack-performance-rating-box')?.getAttribute('data-value'),
-    environmentalImpactRating: document.getElementById('environmental-impact-rating-box')?.getAttribute('data-value'),
-    fcstRating: document.getElementById('weather-accuracy-rating-box')?.getAttribute('data-value'),
-    coldRating: document.getElementById('cold-rating-box')?.getAttribute('data-value'),
-    terrainRating: document.getElementById('terrain-rating-box')?.getAttribute('data-value'),
-    effortRating: document.getElementById('effort-rating-box')?.getAttribute('data-value'),
-    gearRating: document.getElementById('gear-performance-rating-box')?.getAttribute('data-value'),
-    navigationRating: document.getElementById('navigation-rating-box')?.getAttribute('data-value'),
-    routeFindingRating: document.getElementById('route-finding-rating-box')?.getAttribute('data-value'),
-    waterSourceReliability: document.getElementById('water-source-reliability-rating-box')?.getAttribute('data-value'),
+    dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val'),
+    dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val'),
+    trip: document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val'),
+    activityLink: document.getElementById('activity-link')?.value,
+    fcst: document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val'),
+    comfort: document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val'),
+    packPerformanceRating: document.querySelector('#sel-pack-performance .icon-option.active')?.getAttribute('data-val'),
+    stewardshipRating: document.querySelector('#sel-stewardship .icon-option.active')?.getAttribute('data-val'),
+    terrainRating: document.querySelector('#sel-terrain .icon-option.active')?.getAttribute('data-val'),
+    gearRating: document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val'),
+    navigationRating: document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val'),
+    waterSourceReliability: document.querySelector('#sel-water-source-reliability .icon-option.active')?.getAttribute('data-val'),
     water: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val'),
     food: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val'),
     photoUrl: document.getElementById('trip-photo-url')?.value,
@@ -433,43 +785,44 @@ function saveJournalDraft() {
   
   const msg = document.getElementById('log-autosave-msg');
   if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); }
+  updateSectionCompletionStatus(); // Update completion status on draft save
 }
 
-function saveCurrentTripLog() {
+window.saveCurrentTripLog = function() {
   if (!lastApiResult) return alert("No trip data to save.");
-  
-  const tagsSelect = document.getElementById('log-mission-tags');
-  const selectedTags = tagsSelect ? Array.from(tagsSelect.selectedOptions).map(o => o.value) : [];
-  
+
+  const activityLink = document.getElementById('activity-link').value.trim();
+  if (activityLink && !isValidUrl(activityLink)) {
+    alert("Please enter a valid URL for the activity link (including http:// or https://).");
+    return;
+  }
+
   const logEntry = {
     missionParams: lastApiResult,
     timestamp: Date.now(),
     title: document.getElementById('journal-title').value,
     desc: document.getElementById('journal-desc')?.value,
     mode: 'pro', // Always 'pro' mode now
-    rating: parseInt(document.getElementById('trip-rating-box').getAttribute('data-value')) || 3,
-    weatherAccuracy: parseInt(document.getElementById('weather-accuracy-rating-box').getAttribute('data-value')) || 3,
-    perceivedCold: parseInt(document.getElementById('cold-rating-box').getAttribute('data-value')) || 3,
-    terrainRating: parseInt(document.getElementById('terrain-rating-box')?.getAttribute('data-value')) || 0,
-    gearRating: parseInt(document.getElementById('gear-performance-rating-box')?.getAttribute('data-value')) || 0,
+    tripVibe: document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val') || 'good',
+    fcstAccuracy: document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val') || 'close',
+    comfortLevel: document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val') || 'perfect',
+    terrainRating: document.querySelector('#sel-terrain .icon-option.active')?.getAttribute('data-val') || 'moderate',
+    gearRating: document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val') || 'good',
     actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
-    actualIntensity: parseInt(document.getElementById('actual-intensity-rating-box')?.getAttribute('data-value')) || 3,
+    actualIntensity: document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val') || 'moderate',
     actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
     actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
-    campingRating: parseInt(document.getElementById('camping-rating-box')?.getAttribute('data-value')) || 0,
+    activityLink: activityLink,
     tentRating: parseInt(document.getElementById('tent-rating-box')?.getAttribute('data-value')) || 0,
     campsiteSelectionRating: parseInt(document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value')) || 0,
     shelterPitchRating: parseInt(document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value')) || 0,
     campKitchenEfficiencyRating: parseInt(document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value')) || 0,
-    lntAdherenceRating: parseInt(document.getElementById('lnt-adherence-rating-box')?.getAttribute('data-value')) || 0,
     sleepRating: parseInt(document.getElementById('sleep-rating-box')?.getAttribute('data-value')) || 0,
-    activityOverallRating: parseInt(document.getElementById('activity-overall-rating-box')?.getAttribute('data-value')) || 0,
-    packPerformanceRating: parseInt(document.getElementById('pack-performance-rating-box')?.getAttribute('data-value')) || 0,
-    environmentalImpactRating: parseInt(document.getElementById('environmental-impact-rating-box')?.getAttribute('data-value')) || 0,
-    navigationRating: parseInt(document.getElementById('navigation-rating-box')?.getAttribute('data-value')) || 0,
-    routeFindingRating: parseInt(document.getElementById('route-finding-rating-box')?.getAttribute('data-value')) || 0,
-    dogBehaviorRating: parseInt(document.getElementById('dog-behavior-rating-box')?.getAttribute('data-value')) || 0,
-    dogHealthRating: parseInt(document.getElementById('dog-health-rating-box')?.getAttribute('data-value')) || 0,
+    packPerformanceRating: document.querySelector('#sel-pack-performance .icon-option.active')?.getAttribute('data-val') || 'ideal',
+    stewardshipRating: document.querySelector('#sel-stewardship .icon-option.active')?.getAttribute('data-val') || 'good',
+    navigationRating: document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val') || 'good',
+    dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val') || 'good',
+    dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val') || 'stable',
     waterStatus: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val') || 'ideal',
     foodStatus: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val') || 'ideal',
     photoUrl: document.getElementById('trip-photo-url').value,
@@ -478,7 +831,7 @@ function saveCurrentTripLog() {
     unusedItems: document.getElementById('trip-unused-items').value,
     resourceManagementRating: parseInt(document.getElementById('resource-management-rating-box')?.getAttribute('data-value')) || 0,
     season: getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
-    tags: selectedTags
+    tags: (document.getElementById('log-tags-input')?.value || '').split(',').map(t => t.trim()).filter(t => t !== '')
   };
 
   google.script.run
@@ -487,7 +840,7 @@ function saveCurrentTripLog() {
     .saveTripLog(logEntry);
 }
 
-function showPastLogs() {
+window.showPastLogs = function() {
   const overlay = document.getElementById('trip-logs-overlay');
   const container = document.getElementById('logs-list-container');
   container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">⌛ Loading History...</div>';
@@ -495,9 +848,9 @@ function showPastLogs() {
   google.script.run.withSuccessHandler(renderTripLogs).withFailureHandler(handleGlobalError).getTripLogs();
 }
 
-function closePastLogs() { document.getElementById('trip-logs-overlay').classList.add('hidden'); }
+window.closePastLogs = function() { document.getElementById('trip-logs-overlay').classList.add('hidden'); }
 
-function renderTripLogs(logs) {
+window.renderTripLogs = function(logs) {
   const container = document.getElementById('logs-list-container');
   if (!logs || logs.length === 0) {
     container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">📭 No trip logs found.</div>';
@@ -542,7 +895,7 @@ function renderTripLogs(logs) {
   }).join('');
 }
 
-function filterTripLogs(query) {
+window.filterTripLogs = function(query) {
   const q = query.toLowerCase();
   document.getElementById('logs-clear-search').style.display = q ? 'block' : 'none';
   if (!window.fullTripLogs) return;
@@ -553,7 +906,7 @@ function filterTripLogs(query) {
   renderTripLogs(filtered);
 }
 
-function loadLogEntry(sortedIndex, event) {
+window.loadLogEntry = function(sortedIndex, event) {
   if (event) event.stopPropagation();
   const log = window.currentTripLogs[sortedIndex];
   if (!log || !log.missionParams) return alert("Log data is incomplete.");
@@ -576,7 +929,7 @@ function loadLogEntry(sortedIndex, event) {
   alert("Trip configuration loaded successfully!");
 }
 
-function deleteLogEntry(index, event) {
+window.deleteLogEntry = function(index, event) {
   if (event) event.stopPropagation();
   if (!confirm("Are you sure you want to delete this trip log?")) return;
   google.script.run.withSuccessHandler(() => showPastLogs()).deleteTripLog(index);
