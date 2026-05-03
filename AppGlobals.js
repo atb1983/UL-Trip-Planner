@@ -37,6 +37,13 @@ const ServiceRegistry = {
       this._instances.planner = new MissionPlanner(this.getGearRepository(), settings);
     }
     return this._instances.planner;
+  },
+
+  getAstroEventsService() {
+    if (!this._instances.astroEvents) {
+      this._instances.astroEvents = AstroEventsService; // AstroEventsService is a static object
+    }
+    return this._instances.astroEvents;
   }
 };
 
@@ -138,10 +145,13 @@ const PackingService = {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
     .addItem('🔍 Calculate my gear', 'showGearDialog')
+    .addItem('🔄 Sync Gear Library', 'showSyncDialog')
     .addSeparator()
-    .addItem('🔄 Sync from PackWizard', 'showSyncDialog')
-    .addSeparator()
-    .addItem('🧹 Clear Cache & Fix Errors', 'clearAllCaches')
+    .addSubMenu(SpreadsheetApp.getUi().createMenu('⚙️ System Options')
+      .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
+      .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
+      .addSeparator()
+      .addItem('🧹 Clear Cache & Fix Errors', 'clearAllCaches'))
     .addToUi();
 }
 
@@ -164,6 +174,15 @@ function showGearDialog() {
       .setHeight(850);
       
   SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
+}
+
+function showAstroEventsDialog() {
+  const html = HtmlService.createTemplateFromFile('AstroEventsDialog')
+      .evaluate()
+      .setWidth(750)
+      .setHeight(650);
+      
+  SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook');
 }
 
 function showSettingsDialog() {
@@ -201,13 +220,42 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     SessionService.saveParams(params);
 
     const settings = getUserSettings();
-    const planner = ServiceRegistry.getMissionPlanner(settings);
+    // MissionPlanner is instantiated with GearRepository and settings
+    const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), settings);
     const result = planner.plan(params, forceRefresh);
 
     SessionService.saveResult(result);
     return result;
   } catch(e) {
     return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to fetch astronomical events for the UI.
+ */
+function getAstroEventsData(location = "London") {
+  try {
+    const service = ServiceRegistry.getAstroEventsService();
+    // Fetch for a wide 90-day window for the standalone outlook
+    const events = service.fetchEvents(location, new Date(), 90);
+    return events;
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to add an astronomical event to the user's default Google Calendar.
+ */
+function addAstroEventToCalendar(name, dateString) {
+  try {
+    const date = new Date(dateString);
+    // Create an all-day event for the celestial peak
+    CalendarApp.getDefaultCalendar().createAllDayEvent(name, date);
+    return true;
+  } catch (e) {
+    throw new Error("Calendar Integration Failed: " + e.message);
   }
 }
 

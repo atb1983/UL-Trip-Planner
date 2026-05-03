@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, lat, emojiProvider, duration = 'day') {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, lat, astroEvents, emojiProvider, duration = 'day') {
     if (!hourly || hourly.length === 0) return "";
 
     const now = Math.floor(Date.now() / 1000);
@@ -162,11 +162,10 @@ const SkyTimelineUI = {
       const moonName = this._getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
 
-      // Detect Astro Events (Meteor Showers & Eclipses)
-      const { activeToday, nextEvent } = this._getAstroEvent(date);
+      const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
 
       insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
-      
+
       if (activeToday) {
         const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
         insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
@@ -178,7 +177,7 @@ const SkyTimelineUI = {
       if (clearNightHours >= 4) {
         insights.push("✨ <b>Celestial Visibility:</b> Excellent clear sky window for stargazing.");
         if (isNewMoon) insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
-        if (activeToday && activeToday.type === 'meteor') {
+        if (activeToday && activeToday.type === 'meteor' && isNewMoon) { // Meteor showers are best with no moon
           insights.push(`🌠 <b>Meteor Alert:</b> High frequency of shooting stars expected during peak activity.`);
         }
       }
@@ -361,37 +360,34 @@ const SkyTimelineUI = {
     return "New Moon";
   },
 
-  _getAstroEvent(date) {
-    const year = date.getFullYear();
-    const today = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    
-    // Major Annual Meteor Showers + Notable Eclipses (2024-2026)
-    const events = [
-      { name: "Quadrantids Meteor Shower", m: 0, d: 4, type: "meteor" },
-      { name: "Lyrids Meteor Shower", m: 3, d: 22, type: "meteor" },
-      { name: "Eta Aquariids Meteor Shower", m: 4, d: 6, type: "meteor" },
-      { name: "Perseids Meteor Shower", m: 7, d: 12, type: "meteor" },
-      { name: "Partial Lunar Eclipse", date: new Date(2024, 8, 18), type: "eclipse" },
-      { name: "Annular Solar Eclipse", date: new Date(2024, 9, 2), type: "eclipse" },
-      { name: "Orionids Meteor Shower", m: 9, d: 21, type: "meteor" },
-      { name: "Leonids Meteor Shower", m: 10, d: 17, type: "meteor" },
-      { name: "Geminids Meteor Shower", m: 11, d: 14, type: "meteor" },
-      { name: "Total Lunar Eclipse", date: new Date(2025, 2, 14), type: "eclipse" },
-      { name: "Partial Solar Eclipse", date: new Date(2025, 2, 29), type: "eclipse" },
-      { name: "Total Lunar Eclipse", date: new Date(2025, 8, 7), type: "eclipse" },
-      { name: "Partial Solar Eclipse", date: new Date(2025, 8, 21), type: "eclipse" },
-      { name: "Total Solar Eclipse", date: new Date(2026, 7, 12), type: "eclipse" }
-    ];
+  /**
+   * Filters astronomical events to find active and next upcoming events.
+   * @param {Array<Object>} allEvents - List of all fetched astronomical events.
+   * @param {Date} currentDate - The current date for comparison.
+   * @returns {{activeToday: Object|null, nextEvent: Object|null}}
+   */
+  _filterAstroEvents(allEvents, currentDate) {
+    if (!allEvents || !Array.isArray(allEvents)) return { activeToday: null, nextEvent: null };
+
+    const today = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
 
     let activeToday = null;
     let nextEvent = null;
-    for (const e of events) {
-      let eventDate = e.date || new Date(year, e.m, e.d);
-      if (!e.date && eventDate < today) eventDate = new Date(year + 1, e.m, e.d);
-      const diffDays = Math.round((eventDate - today) / 86400000);
-      if (diffDays === 0) activeToday = e;
-      else if (diffDays > 0) {
-        if (!nextEvent || eventDate < nextEvent.date) nextEvent = { ...e, date: eventDate };
+
+    for (const event of allEvents) {
+      // Ensure we have a Date object (handles strings from cache)
+      const eDate = new Date(event.date);
+      if (isNaN(eDate.getTime())) continue;
+
+      const eventDateOnly = new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate());
+      const diffDays = Math.round((eventDateOnly - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays === 0) {
+        activeToday = event;
+      } else if (diffDays > 0) {
+        if (!nextEvent || eDate < new Date(nextEvent.date)) {
+          nextEvent = event;
+        }
       }
     }
     return { activeToday, nextEvent };

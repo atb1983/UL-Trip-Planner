@@ -85,7 +85,7 @@ class MissionPlanner {
 
     const reportData = SituationReportPresenter.prepare(missionContext);
 
-    // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete
+    // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete and before rendering
     const wrapInIcons = (obj) => {
       for (const key in obj) {
         let val = obj[key];
@@ -109,7 +109,7 @@ class MissionPlanner {
     wrapInIcons(result.sleep);
     wrapInIcons(result.dog);
 
-    result.briefing = reportData.briefing;
+    result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
     result.envTacticsHtml = reportData.envTacticsHtml; // Capture envTacticsHtml separately

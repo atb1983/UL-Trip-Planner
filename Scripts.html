@@ -1214,6 +1214,8 @@ function handleMenuAction(action) {
     showDebugJson();
   } else if (action === 'reset') {
     clearCache();
+  } else if (action === 'astro') {
+    google.script.run.showAstroEventsDialog();
   } else if (action === 'packwizard') {
     openGearSheet();
   }
