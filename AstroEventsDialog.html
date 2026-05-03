@@ -153,6 +153,7 @@
         config: {
           initialLoc: "<?= initialLocation ?>",
           weatherMode: "<?= weatherMode ?>",
+          coords: JSON.parse('<?!= initialCoords ?>'),
         },
         state: {
           events: [],
@@ -298,6 +299,9 @@
           const dist = ev.dist || 0;
           const link = ev.link || "";
 
+          const skyUrl = `https://stellarium-web.org/skymap?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString()}`;
+          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Stellarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
+
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
             ? `<a href="${link}" target="_blank" class="add-cal-btn" title="View NASA Details" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗</a>` 
@@ -312,8 +316,10 @@
               <span class="event-name">${emoji} ${ev.name}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
-            <div class="event-actions">
-              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}')">📅</button>
+            <div class="event-actions" style="display: flex;">
+              ${linkHtml}
+              ${stellariumBtn}
+              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅</button>
             </div>
           `;
           return card;
@@ -330,9 +336,19 @@
           }
         },
 
-        addToCalendar(e, name, dateStr) {
+        addToCalendar(e, name, dateStr, type, zhr, dist, link) {
           const btn = e.currentTarget;
-          this.performAddAction(btn, name, dateStr);
+          let description = "";
+          if (type === 'neo') {
+            const ld = (dist / 384400).toFixed(1);
+            description = `Object Size: max dia ~${zhr}m\nProximity: ~${Math.round(dist).toLocaleString()} km (${ld} Lunar Distances)`;
+            if (link && link !== "undefined" && link !== "") {
+              description += `\n\nNASA JPL Details: ${link}`;
+            }
+          } else if (type === 'meteor') {
+            description = `Shower Intensity: ~${zhr} meteors/hr`;
+          }
+          this.performAddAction(btn, name, dateStr, description);
         },
 
         showError(err) {
