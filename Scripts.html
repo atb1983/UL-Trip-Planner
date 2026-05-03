@@ -165,7 +165,20 @@ function switchMainTab(tabId) {
   // 3. Update Bottom Nav styling
   document.querySelectorAll('.nav-item').forEach(btn => {
     const onClick = btn.getAttribute('onclick') || "";
-    btn.classList.toggle('active', onClick.includes(`'${tabId}'`));
+    const isTarget = onClick.includes(`'${tabId}'`);
+    btn.classList.toggle('active', isTarget);
+    
+    // Add Lock Visual Indicator to Bottom Nav
+    const iconSpan = btn.querySelector('span');
+    if (iconSpan) {
+      const isRestricted = onClick.includes("'briefing'") || onClick.includes("'gear'");
+      let baseIcon = iconSpan.getAttribute('data-base-icon');
+      if (!baseIcon) {
+        baseIcon = iconSpan.innerText;
+        iconSpan.setAttribute('data-base-icon', baseIcon);
+      }
+      iconSpan.innerText = (isMissionLocked && isRestricted) ? '🔒' : baseIcon;
+    }
   });
 
   // 4. Update Connector Lines
@@ -187,6 +200,19 @@ function enterMissionReadyMode() {
   
   switchMainTab('summary');
   fireSuccessSequence();
+}
+
+/**
+ * Unlocks the UI and allows editing gear again.
+ */
+function exitMissionReadyMode() {
+  if (!confirm("⚠️ UNLOCK MISSION?\n\nThis will re-enable gear editing and briefing modifications. Proceed?")) return;
+  isMissionLocked = false;
+  document.getElementById('view-briefing-tab').classList.remove('locked-tab');
+  document.getElementById('view-gear-tab').classList.remove('locked-tab');
+  
+  switchMainTab('summary'); // Refresh visual state
+  showToast("🔓 Mission unlocked for editing.");
 }
 
 function showGearConfigModal() {
@@ -2232,7 +2258,7 @@ function fireSuccessSequence() {
       <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🎒</div>
       <h2 style="color:#2ecc71; margin-bottom:10px; font-weight:900; letter-spacing:1px;">SYSTEMS GO!</h2>
       <p style="color:#eee; font-size:16px; line-height:1.5;">Everything is packed and verified.<br>Your loadout is fully calibrated for the mission.</p>
-      <button onclick="closeWebAppModal(); switchMainTab('log')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">PROCEED TO DEBRIEFING →</button>
+      <button onclick="closeWebAppModal(); switchMainTab('summary')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">VIEW MISSION DEPLOYED →</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
