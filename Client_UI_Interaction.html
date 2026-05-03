@@ -181,6 +181,47 @@ function showGearConfigModal() {
 }
 
 /**
+ * Shows a generic confirmation dialog using the webapp-modal-overlay.
+ * @param {string} title - The title of the dialog.
+ * @param {string} message - The message to display.
+ * @param {string} confirmText - Text for the confirm button.
+ * @param {string} cancelText - Text for the cancel button.
+ * @param {Function} onConfirmCallback - Function to call if confirmed.
+ */
+function showConfirmDialog(title, message, confirmText, cancelText, onConfirmCallback) {
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  const modalOverlay = document.getElementById('webapp-modal-overlay');
+
+  if (!modalTitle || !modalBody || !modalOverlay) {
+    console.error("Modal elements not found for confirmation dialog.");
+    return;
+  }
+
+  modalTitle.innerText = title;
+  modalBody.innerHTML = `
+    <div style="text-align:center; padding: 30px 20px;">
+      <div style="font-size: 40px; margin-bottom: 20px;">⚠️</div>
+      <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+      <div style="display: flex; gap: 15px;">
+        <button onclick="closeWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+        <button onclick="closeWebAppModal(); window.${onConfirmCallback.name}();" style="background: #e74c3c; flex: 1; margin: 0;">${confirmText}</button>
+      </div>
+    </div>
+  `;
+  modalOverlay.classList.remove('hidden');
+}
+
+function showGearConfigModal() {
+  google.script.run
+    .withSuccessHandler(html => {
+      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG");
+    })
+    .withFailureHandler(handleGlobalError)
+    .showSettingsDialog();
+}
+
+/**
  * UI Selection Helpers (SOLID: DRY)
  */
 function _updateSelection(containerSelector, val, inputId) {
