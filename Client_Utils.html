@@ -1,0 +1,69 @@
+<script>
+/**
+ * Shared Client-Side Utilities and Constants
+ * Centralized to ensure UI consistency across all modules.
+ */
+const GearUtils = {
+  normalize(s) {
+    if (!s) return "";
+    return s.toString()
+      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+      .replace(/\s+/g, ' ') // Collapse extra whitespace
+      .trim()
+      .toLowerCase();
+  }
+};
+
+const CATEGORY_COLORS = {
+  'nutrition': '#2ecc71', // Green
+  'safety': '#e74c3c',    // Red
+  'base': '#3498db',      // Blue
+  'other': '#9b59b6'      // Purple
+};
+
+const CATEGORY_BG_COLORS = {
+  'nutrition': 'rgba(46, 204, 113, 0.05)',
+  'safety': 'rgba(231, 76, 60, 0.05)',
+  'base': 'rgba(52, 152, 219, 0.05)',
+  'other': 'rgba(155, 89, 182, 0.05)'
+};
+
+function getWeatherEmoji(condition, isNight) {
+  const c = (condition || "").toLowerCase();
+  if (c.includes("thunderstorm")) return "⛈️";
+  if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
+  if (c.includes("snow")) return "❄️";
+  if (c.includes("clear")) return isNight ? "🌙" : "☀️";
+  if (c.includes("cloud")) return "☁️";
+  if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+  return isNight ? "🌙" : "🌡️";
+}
+
+/**
+ * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
+ */
+function _getSlotSeverity(slot, isHighIntensity) {
+  if (!slot) return null;
+  const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
+  const f = parseInt(slot.feel.toString().replace('°C', ''));
+  const T = APP_CONFIG;
+  let reasons = [], severity = 0;
+
+  if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+    severity = 2;
+    if (r >= T.RAIN_CRITICAL) reasons.push("⛈️ Heavy Rain");
+    if (w >= T.WIND_CRITICAL) reasons.push("🚩 High Wind");
+    if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push("🥵 Extreme Heat");
+    if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push("🧊 Freezing");
+  } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+    severity = 1;
+    if (r >= T.RAIN_ADVISORY) reasons.push("🌧️ Rain");
+    if (w >= T.WIND_ADVISORY) reasons.push("💨 Breezy");
+    if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push("❄️ Chill");
+    if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push("🌡️ Warm");
+  }
+  return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
+}
+</script>
