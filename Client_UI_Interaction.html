@@ -21,6 +21,8 @@ function switchMainTab(tabId) {
     return;
   }
 
+  console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
+
   // 1. Update Visibility of Tab Panels
   document.querySelectorAll('.result-tab-content').forEach(content => {
     content.classList.add('hidden');
@@ -29,6 +31,11 @@ function switchMainTab(tabId) {
   const target = document.getElementById('view-' + tabId + '-tab');
   if (target) {
     target.classList.remove('hidden');
+    // Explicitly call renderTripNotesPanel when the journal tab is activated
+    if (tabId === 'journal' && window.renderTripNotesPanel && lastApiResult) {
+      console.log("> [UI-NAV] Calling renderTripNotesPanel for Journal tab.");
+      window.renderTripNotesPanel(lastApiResult);
+    }
   }
 
   // Apply content locking classes to prevent interaction with verified tabs

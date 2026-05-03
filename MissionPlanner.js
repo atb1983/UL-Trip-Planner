@@ -129,6 +129,9 @@ class MissionPlanner {
     result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
       ? reportData.journalTechNotes.trim()
       : "MISSION LOG: [DATA UNAVAILABLE]\nPlease refresh the mission to regenerate technical notes.";
+    
+    console.log("> [JOURNAL-LOG] Final journalTechNotes content (first 200 chars):", result.journalTechNotes.substring(0, 200));
+
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
     result.nutritionMeta = { 
       activeHrs: nutrition.activeHrs, restHrs: nutrition.restHrs, totalHrs: nutrition.totalHrs,
