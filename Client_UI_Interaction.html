@@ -11,12 +11,12 @@
 function switchMainTab(tabId) {
   // Prevent navigation to locked tabs
   // If mission is NOT ready, prevent going to summary or log
-  if (!isMissionLocked && (tabId === 'summary' || tabId === 'journal')) {
+  if (!window.isMissionLocked && (tabId === 'summary' || tabId === 'journal')) {
     showToast("🔒 Complete gear checklist to proceed.");
     return;
   }
   // If mission IS ready, prevent going back to briefing or gear
-  if (isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
+  if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
     showToast("🔒 Mission is deployed and locked.");
     return;
   }
@@ -34,8 +34,8 @@ function switchMainTab(tabId) {
   // Apply content locking classes to prevent interaction with verified tabs
   const briefingTab = document.getElementById('view-briefing-tab');
   const gearTab = document.getElementById('view-gear-tab');
-  if (briefingTab) briefingTab.classList.toggle('locked-tab', isMissionLocked);
-  if (gearTab) gearTab.classList.toggle('locked-tab', isMissionLocked);
+  if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isMissionLocked);
+  if (gearTab) gearTab.classList.toggle('locked-tab', window.isMissionLocked);
 
   // 2. Synchronize Mission Stepper State
   const steps = ['briefing', 'gear', 'summary', 'journal'];
@@ -47,8 +47,8 @@ function switchMainTab(tabId) {
     stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step');
 
     // Determine if a step should be disabled
-    const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'journal')) || // Lock summary/journal if not ready
-                             (isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
+    const shouldBeDisabled = (!window.isMissionLocked && (step === 'summary' || step === 'journal')) || // Lock summary/journal if not ready
+                             (window.isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
 
     const labelSpan = stepEl.querySelector('.step-label');
     if (shouldBeDisabled) {
@@ -69,7 +69,7 @@ function switchMainTab(tabId) {
     }
 
     // Status Coloring Logic (Independent of Locking)
-    const isReadyStage = isMissionLocked && (step === 'briefing' || step === 'gear');
+    const isReadyStage = window.isMissionLocked && (step === 'briefing' || step === 'gear');
     
     if (isReadyStage) {
       stepEl.classList.add('completed'); // Turn green to show verified status
@@ -97,12 +97,12 @@ function switchMainTab(tabId) {
       }
 
       // Apply lock icon based on mission state
-      const isLockedTab = (!isMissionLocked && isSummaryOrLog) || (isMissionLocked && isBriefingOrGear);
+      const isLockedTab = (!window.isMissionLocked && isSummaryOrLog) || (window.isMissionLocked && isBriefingOrGear);
       
       if (isLockedTab) {
         iconSpan.innerText = '🔒';
         // If it's a "Ready" tab (green), give the nav item a success tint
-        if (isMissionLocked && isBriefingOrGear) btn.style.color = '#2ecc71';
+        if (window.isMissionLocked && isBriefingOrGear) btn.style.color = '#2ecc71';
       } else {
         iconSpan.innerText = baseIcon;
         btn.style.color = '';
@@ -113,7 +113,7 @@ function switchMainTab(tabId) {
   // Synchronize Replan button state with trip lock
   const replanBtn = document.getElementById('btn-replan-header');
   if (replanBtn) {
-    if (isMissionLocked) {
+    if (window.isMissionLocked) {
       replanBtn.innerHTML = '⬅️ REPLAN (🔒)';
       replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
       replanBtn.classList.add('locked-button');
@@ -137,7 +137,7 @@ function switchMainTab(tabId) {
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
 function enterMissionReadyMode() {
-  isMissionLocked = true;
+  window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
   google.script.run
     .withFailureHandler(handleGlobalError)
@@ -158,7 +158,7 @@ function enterMissionReadyMode() {
  */
 function exitMissionReadyMode() {
   if (!confirm("⚠️ UNLOCK TRIP?\n\nThis will re-enable gear editing and plan modifications. Proceed?")) return;
-  isMissionLocked = false;
+  window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
   localStorage.removeItem('journal_mode');
@@ -724,7 +724,7 @@ function backToWizard() { // Global function
   
   // If mission is locked (Dashboard mode), return to Dashboard (0), 
   // otherwise return to the setup wizard (1)
-  changeStep(isMissionLocked ? 0 : 1);
+  changeStep(window.isMissionLocked ? 0 : 1);
 
   updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
   window.scrollTo(0, 0);
@@ -1033,7 +1033,7 @@ function updateActiveMissionBadgeVisibility() {
   if (!badge) return;
 
   const currentStep = parseInt(document.querySelector('.setup-step:not(.hidden)')?.id.replace('step-', '') || '-1');
-  badge.classList.toggle('hidden', !(isMissionLocked && currentStep === 0));
+  badge.classList.toggle('hidden', !(window.isMissionLocked && currentStep === 0));
 }
 
 function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function

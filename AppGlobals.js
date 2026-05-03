@@ -329,10 +329,13 @@ function showSyncDialog() {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
   try {
+    console.log(`> [RPC] getGearData initiated: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
+
     // 1. Mission Lock Guard: If the mission is locked (deployed), we serve the frozen result.
     // This ensures we don't call external APIs for a mission that is already committed.
     const isLocked = SessionService.getLocked();
     if (isLocked && !forceRefresh) {
+      console.log("> [RPC] serving locked mission from cache.");
       const frozenResult = SessionService.getResult();
       if (frozenResult) return frozenResult;
     }
@@ -348,6 +351,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), settings);
     const result = planner.plan(params, forceRefresh);
 
+    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg`);
     SessionService.saveResult(result);
     return result;
   } catch(e) {
@@ -405,6 +409,7 @@ function getAstroEventsData(location = null, mode = null) {
  */
 function getLunarForecastData(location = null, mode = null) {
   try {
+    console.log(`> [RPC] getLunarForecastData initiated for ${location || 'Session Loc'}`);
     let forecast = [];
     let weatherMode = mode;
     let targetLoc = location;

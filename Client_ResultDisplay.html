@@ -8,16 +8,18 @@
  * UI Rendering Orchestrator (SOLID: SRP)
  */
 function draw(r, targetTab = 'briefing') { // Global function
-  console.log("> [DRAW] Initiating UI render...");
+  console.log(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
   
   try {
     if (!r) {
-      console.warn("Empty server response received. Falling back to Step 1.");
-      const loader = document.getElementById('loader');
-      if (loader) loader.classList.add('hidden');
-      document.getElementById('result-view').classList.add('hidden');
-      document.getElementById('setup-view').classList.remove('hidden');
-      changeStep(1);
+      const loc = document.getElementById('loc-in')?.value || 'Unknown';
+      const errorMessage = `Empty server response received at ${new Date().toLocaleTimeString()}. Location: "${loc}", Tab: ${targetTab}, Locked: ${window.isMissionLocked}. This usually indicates a server-side serialization limit was hit.`;
+      console.error(`> [DRAW] ${errorMessage}`);
+      showErrorOverlay({
+        error: "Server Communication Error",
+        stack: errorMessage,
+        snippet: "The server returned no data. This is often due to a payload size limit (serialization failure) or an unexpected server error after processing the request."
+      });
       return;
     }
     if (r.error) {
@@ -29,23 +31,24 @@ function draw(r, targetTab = 'briefing') { // Global function
     
     const loader = document.getElementById('loader');
     if (loader) loader.classList.add('hidden');
+
+    // Reveal views immediately to prevent "stuck" UI if a non-critical sub-component fails
+    document.getElementById('result-view').classList.remove('hidden');
+    document.getElementById('setup-view').classList.add('hidden');
     
     const gearTab = document.getElementById('view-gear-tab');
     if (gearTab) gearTab.classList.remove('updating-loadout');
 
     // If loading a locked mission, land directly on the Summary tab
-    if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
+    if (window.isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
 
     // Ensure timestamp is visible if locked
-    if (isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
+    if (window.isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
 
     // Tab navigation
     if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
-    document.getElementById('result-view').classList.remove('hidden');
-    document.getElementById('setup-view').classList.add('hidden');
-
-    console.log("> [DRAW] Basic layout revealed. Updating sub-components...");
+    console.log("> [DRAW] Layout visible. Updating sub-components...");
 
     _updateBasicUI(r);
     _updateHazards(r);
@@ -53,11 +56,9 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updateGearSections(r);
     _updateNutrition(r);
     
-    if (window.renderTripNotesPanel) {
-      window.renderTripNotesPanel(r);
-    } else {
-      console.warn("renderTripNotesPanel not found. Journal will not be populated.");
-    }
+    try {
+       if (window.renderTripNotesPanel) window.renderTripNotesPanel(r);
+    } catch (je) { console.warn("Journal population failed:", je); }
     
     updateActiveMissionBadgeVisibility();
     if (typeof updateProgressBar === 'function') updateProgressBar();
@@ -85,7 +86,7 @@ function _updateBasicUI(r) { // Global function
   // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   const updateInfoEl = document.getElementById('out-update-info');
-  if (isMissionLocked && r.deployedAt) {
+  if (window.isMissionLocked && r.deployedAt) {
     updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
   } else {
     updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
@@ -131,6 +132,8 @@ function _updateHazards(r) { // Global function
 function _updateWeather(r) { // Global function
   if (!r.weather) return;
   const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
+  if (!mDay1) { console.warn("Day data missing for startIdx:", startIdx); return; }
+
   const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
   const act = (r.activity || "").toLowerCase();
@@ -139,7 +142,7 @@ function _updateWeather(r) { // Global function
   document.getElementById('weather-header-dates').innerText = (isOvernight && w.days[startIdx+1]) ? `${mDay1.dateLabel} - ${w.days[startIdx+1].dateLabel}` : "";
   
   const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
-  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot.condition, (startIdx === 0 && isNightNow));
+  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot?.condition, (startIdx === 0 && isNightNow));
   applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
   
   // Daylight Progress
@@ -211,6 +214,8 @@ function _updateWeather(r) { // Global function
 }
 
 function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) { // Global function
+  if (!dayData) return;
+  
   const isStartDay = containerId === 'card-today-split';
   const dayNames = ["Today", "Tomorrow", "Day After", "Following"];
   const dayLabel = dayNames[dayIdx] || "FUTURE";
@@ -334,7 +339,7 @@ function _getGearSectionsConfig(r) {
   ];
 }
 
-window._getStatsValuesFromSection = function(sec) {
+function _getStatsValuesFromSection(sec) {
   const statsValues = [];
   sec.rows.forEach(row => {
     const showRow = row.cond ? row.cond(row.v) : true;
@@ -344,6 +349,7 @@ window._getStatsValuesFromSection = function(sec) {
   });
   return statsValues;
 }
+window._getStatsValuesFromSection = _getStatsValuesFromSection;
 
 /**
  * Returns the list of items from totalList that are actually displayed in the UI sections.
