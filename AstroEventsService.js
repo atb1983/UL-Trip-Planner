@@ -44,7 +44,8 @@ const AstroEventsService = {
     //   const formattedEvents = rawEvents.map(event => ({
     //     name: event.name,
     //     date: new Date(event.timestamp * 1000), // Assuming timestamp in seconds
-    //     type: event.type // e.g., "meteor", "eclipse", "conjunction"
+//         type: event.type,
+//         zhr: event.zhr || 0
     //   }));
 //       cache.put(this._cacheKey, JSON.stringify(formattedEvents), CONFIG.ASTRO.CACHE_TTL);
     //   return formattedEvents;
@@ -70,22 +71,22 @@ const AstroEventsService = {
     const events = [];
     const baseYear = startDate.getFullYear();
 
-    const addEvent = (name, month, day, type, yearOffset = 0) => {
+    const addEvent = (name, month, day, type, yearOffset = 0, zhr = 0) => {
       const eventDate = new Date(baseYear + yearOffset, month, day);
       if (eventDate >= startDate && (eventDate - startDate) / (1000 * 60 * 60 * 24) <= daysAhead) {
-        events.push({ name, date: eventDate, type });
+        events.push({ name, date: eventDate, type, zhr });
       }
     };
 
     // Meteor Showers (Peak Dates)
-    addEvent("Quadrantids Meteor Shower", 0, 4, "meteor");
-    addEvent("Lyrids Meteor Shower", 3, 22, "meteor");
-    addEvent("Eta Aquariids Meteor Shower", 4, 6, "meteor");
-    addEvent("Perseids Meteor Shower", 7, 12, "meteor");
-    addEvent("Orionids Meteor Shower", 9, 21, "meteor");
-    addEvent("Leonids Meteor Shower", 10, 17, "meteor");
-    addEvent("Geminids Meteor Shower", 11, 14, "meteor");
-    addEvent("Ursids Meteor Shower", 11, 22, "meteor");
+    addEvent("Quadrantids Meteor Shower", 0, 4, "meteor", 0, 120);
+    addEvent("Lyrids Meteor Shower", 3, 22, "meteor", 0, 18);
+    addEvent("Eta Aquariids Meteor Shower", 4, 6, "meteor", 0, 50);
+    addEvent("Perseids Meteor Shower", 7, 12, "meteor", 0, 100);
+    addEvent("Orionids Meteor Shower", 9, 21, "meteor", 0, 25);
+    addEvent("Leonids Meteor Shower", 10, 17, "meteor", 0, 15);
+    addEvent("Geminids Meteor Shower", 11, 14, "meteor", 0, 150);
+    addEvent("Ursids Meteor Shower", 11, 22, "meteor", 0, 10);
 
     // Eclipses (Example dates for 2024-2026)
     addEvent("Partial Lunar Eclipse", 8, 18, "eclipse", 0); // 2024
