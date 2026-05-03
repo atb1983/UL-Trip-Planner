@@ -337,54 +337,6 @@
   </div>
 </div>
 
-<script>
-/**
- * Core UI Controller for switching tabs and updating the mission progress bar.
- * Addresses Mission Stepper state management and auto-scroll requirements.
- */
-function switchMainTab(tabId) {
-  // 1. Update Visibility of Tab Panels
-  const tabs = document.querySelectorAll('.result-tab-content');
-  tabs.forEach(t => t.classList.add('hidden'));
-  
-  const target = document.getElementById('view-' + tabId + '-tab');
-  if (target) target.classList.remove('hidden');
-
-  // 2. Synchronize Stepper State (Issue: Progress bar doesn't update)
-  const steps = ['briefing', 'gear', 'settings', 'log'];
-  const currentIdx = steps.indexOf(tabId);
-
-  steps.forEach((step, idx) => {
-    const stepEl = document.getElementById('mstep-' + step);
-    if (!stepEl) return;
-
-    // Update classes based on position relative to the active tab
-    stepEl.classList.remove('active', 'completed', 'disabled');
-    if (idx < currentIdx) {
-      stepEl.classList.add('completed');
-    } else if (idx === currentIdx) {
-      stepEl.classList.add('active');
-    }
-  });
-
-  // 2.5 Show/Hide Floating Tracker (only on Gear Tab)
-  const dashboard = document.getElementById('gear-packing-dashboard');
-  if (dashboard) {
-    dashboard.classList.toggle('hidden', tabId !== 'gear');
-    if (tabId === 'gear') toggleDashboardSticky(null, true);
-  }
-
-  // Update Connector Lines (mline-1 connects Step 1 & 2, etc.)
-  for (let i = 1; i <= 3; i++) {
-    const line = document.getElementById('mline-' + i);
-    if (line) line.classList.toggle('active', i <= currentIdx);
-  }
-
-  // 3. Auto-Scroll to Top (Requirement: Ensure visibility of top-of-page content on transition)
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-</script>
-
 <style>
   /* Styling for Essentials filter buttons */
   .filter-bar .filter-btn {
