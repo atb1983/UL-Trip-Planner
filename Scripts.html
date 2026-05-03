@@ -83,6 +83,10 @@ window.addEventListener('load', function() {
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
 
+  // Restore mission lock state from persistency
+  isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
+  if (isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
+
   google.script.run
     .withSuccessHandler(function(state) {
       const loader = document.getElementById('loader');
@@ -111,7 +115,8 @@ window.addEventListener('load', function() {
 
         if (state.result) {
           const ageMs = Date.now() - (state.result.timestamp || 0);
-          if (ageMs > 2000 || state.result.startDate === undefined) {
+          // Persist deployment state: do not auto-refresh if mission is locked.
+          if (!isMissionLocked && (ageMs > 2000 || state.result.startDate === undefined)) {
             process(true);
           } else {
             draw(state.result);
@@ -155,6 +160,12 @@ function switchMainTab(tabId) {
     target.classList.remove('hidden');
   }
 
+  // Apply content locking classes to prevent interaction with verified tabs
+  const briefingTab = document.getElementById('view-briefing-tab');
+  const gearTab = document.getElementById('view-gear-tab');
+  if (briefingTab) briefingTab.classList.toggle('locked-tab', isMissionLocked);
+  if (gearTab) gearTab.classList.toggle('locked-tab', isMissionLocked);
+
   // 2. Synchronize Mission Stepper State
   const steps = ['briefing', 'gear', 'summary', 'log'];
   const currentIdx = steps.indexOf(tabId);
@@ -162,7 +173,7 @@ function switchMainTab(tabId) {
   steps.forEach((step, idx) => {
     const stepEl = document.getElementById('mstep-' + step);
     if (!stepEl) return;
-    stepEl.classList.remove('active', 'completed', 'disabled');
+    stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step');
 
     // Determine if a step should be disabled
     const shouldBeDisabled = (!isMissionLocked && (step === 'summary' || step === 'log')) || // Lock summary/log if not ready
@@ -180,12 +191,18 @@ function switchMainTab(tabId) {
         }
         labelSpan.innerHTML = `🔒 ${baseLabel}`;
       }
-    } else {
+    } else if (labelSpan) {
       // Re-enable and restore original label
-      if (labelSpan) {
-        const baseLabel = labelSpan.getAttribute('data-base-label');
-        if (baseLabel) labelSpan.innerText = baseLabel; // Restore original label
-      }
+      const baseLabel = labelSpan.getAttribute('data-base-label');
+      if (baseLabel) labelSpan.innerText = baseLabel;
+    }
+
+    // Status Coloring Logic (Independent of Locking)
+    const isReadyStage = isMissionLocked && (step === 'briefing' || step === 'gear');
+    
+    if (isReadyStage) {
+      stepEl.classList.add('completed'); // Turn green to show verified status
+    } else if (!shouldBeDisabled) {
       if (idx < currentIdx) stepEl.classList.add('completed');
       else if (idx === currentIdx) stepEl.classList.add('active');
     }
@@ -209,10 +226,15 @@ function switchMainTab(tabId) {
       }
 
       // Apply lock icon based on mission state
-      if ((!isMissionLocked && isSummaryOrLog) || (isMissionLocked && isBriefingOrGear)) {
+      const isLockedTab = (!isMissionLocked && isSummaryOrLog) || (isMissionLocked && isBriefingOrGear);
+      
+      if (isLockedTab) {
         iconSpan.innerText = '🔒';
+        // If it's a "Ready" tab (green), give the nav item a success tint
+        if (isMissionLocked && isBriefingOrGear) btn.style.color = '#2ecc71';
       } else {
         iconSpan.innerText = baseIcon;
+        btn.style.color = '';
       }
     }
   });
@@ -227,25 +249,23 @@ function switchMainTab(tabId) {
 }
 
 /**
- * Locks the UI for deployment and moves to the summary tab.
+ * Locks the UI for deployment and moves to the summary tab, persisting the state.
  */
 function enterMissionReadyMode() {
   isMissionLocked = true;
-  document.getElementById('view-briefing-tab').classList.add('locked-tab');
-  document.getElementById('view-gear-tab').classList.add('locked-tab');
+  localStorage.setItem('is_mission_locked', 'true');
   
   switchMainTab('summary');
   fireSuccessSequence();
 }
 
 /**
- * Unlocks the UI and allows editing gear again.
+ * Unlocks the UI and allows editing gear again, persisting the state.
  */
 function exitMissionReadyMode() {
   if (!confirm("⚠️ UNLOCK MISSION?\n\nThis will re-enable gear editing and briefing modifications. Proceed?")) return;
   isMissionLocked = false;
-  document.getElementById('view-briefing-tab').classList.remove('locked-tab');
-  document.getElementById('view-gear-tab').classList.remove('locked-tab');
+  localStorage.removeItem('is_mission_locked');
   
   switchMainTab('gear'); // Navigate directly to gear for editing
   showToast("🔓 Mission unlocked for editing.");
@@ -917,6 +937,9 @@ function openExternal(type) { // Global function
 }
 
 function backToWizard() { // Global function
+  isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+
   // Reset tab state to Briefing for next mission
   if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
@@ -980,6 +1003,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       if (loaderSubMessage) {
         loaderSubMessage.innerText = (weatherMode === 'mock') ? "Simulating weather and astronomical events..." : "Fetching live weather and celestial data...";
       }
+
+      // New calculations clear any existing deployment locks
+      isMissionLocked = false;
+      localStorage.removeItem('is_mission_locked');
     }
   } else {
     // Subtle UI feedback for loadout change
@@ -1022,6 +1049,9 @@ function draw(r, targetTab = 'briefing') { // Global function
   const gearTab = document.getElementById('view-gear-tab');
   if (gearTab) gearTab.classList.remove('updating-loadout');
 
+  // If loading a locked mission, land directly on the Summary tab
+  if (isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
+
   // Always start results on the Briefing tab
   if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
@@ -1033,6 +1063,7 @@ function draw(r, targetTab = 'briefing') { // Global function
   _updateGearSections(r);
   _updateNutrition(r);
   renderTripNotesPanel(r);
+  if (typeof updateProgressBar === 'function') updateProgressBar();
 }
 
 function _updateBasicUI(r) { // Global function
