@@ -85,7 +85,8 @@ const AstroEventsService = {
                 date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
                 type: "neo",
                 zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
-                dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers)
+              dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers),
+              link: obj.nasa_jpl_url
               });
             }
           });

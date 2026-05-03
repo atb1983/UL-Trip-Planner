@@ -306,7 +306,8 @@ function getAstroEventsData(location = null, mode = null) {
         date: isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(),
         type: String(ev.type || "other"),
         zhr: Number(ev.zhr || 0),
-        dist: ev.dist ? Number(ev.dist) : null
+        dist: ev.dist ? Number(ev.dist) : null,
+        link: String(ev.link || "")
       };
     });
 
@@ -373,11 +374,11 @@ function getLunarForecastData(location = null, mode = null) {
 /**
  * RPC to add an astronomical event to the user's default Google Calendar.
  */
-function addAstroEventToCalendar(name, dateString) {
+function addAstroEventToCalendar(name, dateString, description = "") {
   try {
     const date = new Date(dateString);
     // Create an all-day event for the celestial peak
-    CalendarApp.getDefaultCalendar().createAllDayEvent(name, date);
+    CalendarApp.getDefaultCalendar().createAllDayEvent(name, date, { description: description });
     return true;
   } catch (e) {
     throw new Error("Calendar Integration Failed: " + e.message);

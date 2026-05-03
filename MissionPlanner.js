@@ -18,6 +18,12 @@ class MissionPlanner {
     const packedItems = PackingService.getPackedItems();
 
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
+
+    // Integrate Astronomical Context (Decoupled from Weather Service)
+    // We use the resolved location name from the weather provider for better astro-matching
+    const astroService = ServiceRegistry.getAstroEventsService();
+    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 30, weatherMode);
+
     let targetTemp = 0, gearRange = (weatherMode === 'manual') ? WeatherInteractor.getLabelForRange(manualTemp) : ">18º";
 
     if (weather?.missionSlots?.length > 0) {
@@ -127,6 +133,14 @@ class MissionPlanner {
     result.totalList = uniqueList;
     result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
     
+    // Prune for serialization (google.script.run bridge limits)
+    // We keep coordinates for Maps links but strip the massive raw JSON
+    if (result.weather) {
+      result.weather.coord = result.weather.rawOpenWeatherMapData?.current?.coord || result.weather.rawOpenWeatherMapData?.coord;
+      delete result.weather.rawOpenWeatherMapData;
+      delete result.weather.astroEvents; // Already rendered to HTML
+    }
+
     return result;
   }
 
