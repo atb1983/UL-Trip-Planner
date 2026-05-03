@@ -255,7 +255,7 @@ function switchMainTab(tabId) {
   const replanBtn = document.getElementById('btn-replan-header');
   if (replanBtn) {
     if (isMissionLocked) {
-      replanBtn.innerHTML = '🔒 LOCKED';
+      replanBtn.innerHTML = '🔒 REPLAN (LOCKED)';
       replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
       replanBtn.classList.add('locked-button');
     } else {
