@@ -153,12 +153,14 @@
         config: {
           initialLoc: "<?= initialLocation ?>",
           weatherMode: "<?= weatherMode ?>",
-          coords: JSON.parse('<?!= initialCoords ?>'),
+          debug: true
         },
         state: {
           events: [],
           typeFilter: 'all',
-          searchQuery: ''
+          searchQuery: '',
+          rpcStartTime: null,
+          timerId: null
         },
 
         /**
@@ -267,8 +269,6 @@
         render() {
           const container = document.getElementById('eventList');
           container.innerHTML = '';
-          
-          this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
 
           const filtered = this.state.events.filter(ev => {
             const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
@@ -299,9 +299,6 @@
           const dist = ev.dist || 0;
           const link = ev.link || "";
 
-          const skyUrl = `https://stellarium-web.org/skymap?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString()}`;
-          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Stellarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
-
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
             ? `<a href="${link}" target="_blank" class="add-cal-btn" title="View NASA Details" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗</a>` 
@@ -316,10 +313,8 @@
               <span class="event-name">${emoji} ${ev.name}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
-            <div class="event-actions" style="display: flex;">
-              ${linkHtml}
-              ${stellariumBtn}
-              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅</button>
+            <div class="event-actions">
+              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}')">📅</button>
             </div>
           `;
           return card;
@@ -336,23 +331,12 @@
           }
         },
 
-        addToCalendar(e, name, dateStr, type, zhr, dist, link) {
+        addToCalendar(e, name, dateStr) {
           const btn = e.currentTarget;
-          let description = "";
-          if (type === 'neo') {
-            const ld = (dist / 384400).toFixed(1);
-            description = `Object Size: max dia ~${zhr}m\nProximity: ~${Math.round(dist).toLocaleString()} km (${ld} Lunar Distances)`;
-            if (link && link !== "undefined" && link !== "") {
-              description += `\n\nNASA JPL Details: ${link}`;
-            }
-          } else if (type === 'meteor') {
-            description = `Shower Intensity: ~${zhr} meteors/hr`;
-          }
-          this.performAddAction(btn, name, dateStr, description);
+          this.performAddAction(btn, name, dateStr);
         },
 
         showError(err) {
-          this.stopHeartbeat("FAILED");
           this.log(`ERR: ${err}`);
           const loading = document.getElementById('loading');
           loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
