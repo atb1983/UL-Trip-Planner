@@ -1,7 +1,22 @@
-<div class="stepper">
+<div class="stepper" id="setup-stepper">
   <div id="dot-1" class="dot active"></div>
   <div id="dot-2" class="dot"></div>
   <div id="dot-3" class="dot"></div>
+</div>
+
+<div id="step-0" class="setup-step hidden">
+  <div style="text-align: center; padding: 20px 0;">
+    <div style="font-size: 50px; margin-bottom: 20px;">🏔️</div>
+    <h2 style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Adventure Control</h2>
+    <p style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active mission deployed.</p>
+    
+    <button class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+       <button onclick="window.showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 13px;">📜 HISTORY</button>
+       <button onclick="window.startFreshTrip()" style="margin:0; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; font-size: 13px;">🆕 NEW TRIP</button>
+    </div>
+  </div>
 </div>
 
 <div id="step-1" class="setup-step">
@@ -53,8 +68,9 @@
     <span id="clear-loc-btn" onclick="clearLocation()" style="cursor: pointer; padding-right: 10px; font-size: 14px; opacity: 0.4; display: none;" title="Clear Location">✖️</span>
     <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
   </div>
+  
+  <button onclick="openBucketListModal()" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%;">🌟 OPEN BUCKET LIST</button>
 
-  <?!= include('Component_FavoritePlaces'); ?>
   <label>Forecast Source</label>
   <div id="forecast-opts" class="option-grid">
     <div class="option-opt active" data-value="live" onclick="setForecastSource('live')"><span>📡</span>Live</div>
