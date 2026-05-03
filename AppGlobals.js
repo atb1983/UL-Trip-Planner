@@ -192,6 +192,11 @@ function showAstroEventsDialog(loc = null) {
   const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
   template.initialCoords = JSON.stringify(coords);
 
+  // Pass already fetched astro events if available for instant loading
+  const lastResult = state.result;
+  const initialEvents = lastResult?.weather?.astroEvents || [];
+  template.events = JSON.stringify(initialEvents);
+
   template.initialLocation = target;
   template.weatherMode = weatherMode;
 
@@ -220,6 +225,11 @@ function showLunarPhaseDialog(loc = null) {
   // Extract coordinates for Stellarium links (defaults to Madrid for fresh starts)
   const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
   template.initialCoords = JSON.stringify(coords);
+
+  // Pass already fetched astro events if available from the last mission result
+  const lastResult = getLastMissionState().result;
+  const initialEvents = lastResult?.weather?.astroEvents || []; // Ensure it's an array
+  template.events = JSON.stringify(initialEvents); // Renamed variable
 
   template.initialLocation = target;
   template.weatherMode = weatherMode;
