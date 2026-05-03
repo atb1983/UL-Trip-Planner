@@ -1650,7 +1650,15 @@ body {
   .menu-divider { height: 1px; background: rgba(255,255,255,0.05); margin: 4px 0; }
 
   /* Trip Log Dedicated Tab Styling */
-  .log-editor-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .log-editor-card {
+    background: linear-gradient(145deg, rgba(20, 20, 20, 0.95), rgba(10, 10, 10, 0.98)); 
+    border: 1px solid rgba(255,255,255,0.08); 
+    border-left: 6px solid var(--accent); 
+    border-radius: 12px; 
+    padding: 20px; 
+    margin-bottom: 20px; 
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.3);
+  }
   .log-section-title { font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; display: block; }
   .rating-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; }
   .rating-row label { margin: 0; font-size: 14px; text-transform: none; color: #bbb; }
@@ -1823,7 +1831,7 @@ body {
     color: #444; 
     font-weight: bold; 
     padding-top: 5px; 
-    border-top: 1px solid rgba(255,255,255,0.03); 
+    border-top: 1px dashed rgba(255,255,255,0.1); 
   }
 
   /* History List Redesign */
@@ -1991,7 +1999,7 @@ body {
   /* Journal Sectioning */
   .journal-section {
     background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
     border-radius: 12px;
     padding: 15px;
     margin-bottom: 20px;
@@ -2012,7 +2020,7 @@ body {
   .tech-stat-row {
     display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
     padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.03);
+    border: 1px dashed rgba(255,255,255,0.08);
   }
   .tech-stat-header { display: flex; justify-content: space-between; align-items: center; }
   .tech-stat-label { font-size: 10px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
