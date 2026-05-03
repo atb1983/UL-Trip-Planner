@@ -181,11 +181,13 @@ function showAstroEventsDialog(loc = null) {
   const template = HtmlService.createTemplateFromFile('AstroEventsDialog');
   
   // Auto-detect location for initial UI state, matching Step 2 logic
+  const state = getLastMissionState();
+  const weatherMode = state.params?.weatherMode || "live";
   let target = loc;
-  if (!target) {
-    const state = getLastMissionState();
-    target = state.result?.weather?.location || state.params?.cityInput || "London";
-  }
+
+  if (weatherMode === 'mock') target = "Mock City";
+  else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
+
   template.initialLocation = target;
 
   const html = template.evaluate()
@@ -203,11 +205,13 @@ function showLunarPhaseDialog(loc = null) {
   const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
 
   // Auto-detect location for initial UI state, matching Step 2 logic
+  const state = getLastMissionState();
+  const weatherMode = state.params?.weatherMode || "live";
   let target = loc;
-  if (!target) {
-    const state = getLastMissionState();
-    target = state.result?.weather?.location || state.params?.cityInput || "London";
-  }
+
+  if (weatherMode === 'mock') target = "Mock City";
+  else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
+
   template.initialLocation = target;
 
   const html = template.evaluate()
@@ -276,14 +280,12 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
  */
 function getAstroEventsData(location = null) {
   try {
-    let targetLoc = location;
     const state = getLastMissionState();
     let weatherMode = state.params?.weatherMode || "live";
+    let targetLoc = location;
 
-    // Auto-detect from mission parameters if no location passed
-    if (!targetLoc) {
-      targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
-    }
+    if (weatherMode === 'mock') targetLoc = "Mock City";
+    else if (!targetLoc) targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
 
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 90-day window for the standalone outlook
@@ -331,11 +333,12 @@ function getLunarForecastData(location = null) {
       });
     }
 
+    const state = getLastMissionState();
+    const weatherMode = state.params?.weatherMode || "live";
     let targetLoc = location;
-    if (!targetLoc) {
-      const state = getLastMissionState();
-      targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
-    }
+
+    if (weatherMode === 'mock') targetLoc = "Mock City";
+    else if (!targetLoc) targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
 
     return { forecast, location: targetLoc };
   } catch (e) {
