@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      :root {
+        --bg: #0a0a0a;
+        --card: #141414;
+        --accent: #a29bfe;
+        --text: #f0f0f0;
+        --border: #2a2a2a;
+      }
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 20px;
+        line-height: 1.5;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 10px;
+        margin-bottom: 25px;
+      }
+      .header h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
+      
+      .lunar-track {
+        display: flex;
+        overflow-x: auto;
+        gap: 12px;
+        padding: 20px 0;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: thin;
+        scrollbar-color: var(--accent) transparent;
+        -webkit-overflow-scrolling: touch;
+        cursor: grab;
+        border: 1px solid rgba(255,255,255,0.05);
+        border-radius: 12px;
+        background: rgba(255,255,255,0.02);
+      }
+      .lunar-track:active { cursor: grabbing; }
+      .lunar-track::-webkit-scrollbar { height: 6px; }
+      .lunar-track::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
+
+      .phase-card {
+        flex: 0 0 130px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.2) 100%), var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px 10px;
+        text-align: center;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        scroll-snap-align: start;
+        position: relative;
+        overflow: hidden;
+      }
+      .phase-card:hover { transform: translateY(-5px) scale(1.02); border-color: var(--accent); background: rgba(255,255,255,0.05); }
+      .phase-card:hover .emoji { transform: scale(1.1); }
+      .phase-card.major { border-color: rgba(162, 155, 254, 0.4); }
+      .phase-card.major .emoji { filter: drop-shadow(0 0 15px rgba(162, 155, 254, 0.4)); }
+      .phase-card.is-today { border-color: var(--accent); border-width: 2px; background: rgba(162, 155, 254, 0.1); }
+      .phase-card.is-today::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(162, 155, 254, 0.1), transparent 70%); pointer-events: none; }
+      
+      .today-marker {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--accent);
+        color: #000;
+        font-size: 8px;
+        font-weight: 900;
+        padding: 4px 10px;
+        border-radius: 0 0 8px 8px;
+        text-transform: uppercase;
+      }
+      
+      .date-label { font-size: 11px; opacity: 0.6; font-weight: 800; text-transform: uppercase; margin-bottom: 8px; color: var(--text); }
+      .emoji { font-size: 48px; margin: 12px 0; display: block; transition: transform 0.3s; }
+      .phase-name { font-size: 13px; font-weight: 800; color: #fff; display: block; letter-spacing: 0.5px; }
+      .cycle-pct { font-size: 10px; color: var(--accent); font-weight: 900; margin-top: 6px; }
+      .moon-times { font-size: 10px; opacity: 0.5; margin-top: 12px; display: flex; justify-content: center; gap: 10px; font-weight: 700; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 10px; }
+      
+      #loading { text-align: center; padding: 60px; opacity: 0.6; font-weight: 900; letter-spacing: 1px; }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h2>🌙 LUNAR FORECAST</h2>
+      <div style="font-size: 11px; opacity: 0.5;">28-DAY CYCLE TRACK</div>
+    </div>
+
+    <div id="loading">📡 Calculating orbital mechanics...</div>
+    <div id="phaseList" class="lunar-track"></div>
+
+    <script>
+      let allData = [];
+      let filterMode = 'all';
+
+      window.onload = function() {
+        google.script.run
+          .withSuccessHandler(data => {
+            allData = data;
+            renderPhases(data);
+          })
+          .getLunarForecastData();
+      };
+
+      function getMoonDetails(p) {
+        if (p < 0.05 || p > 0.95) return { emoji: "🌑", name: "New Moon", isMajor: true };
+        if (p < 0.2) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
+        if (p < 0.3) return { emoji: "🌓", name: "First Quarter", isMajor: true };
+        if (p < 0.45) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
+        if (p < 0.55) return { emoji: "🌕", name: "Full Moon", isMajor: true };
+        if (p < 0.7) return { emoji: "🌖", name: "Waning Gibbous", isMajor: false };
+        if (p < 0.8) return { emoji: "🌗", name: "Last Quarter", isMajor: true };
+        return { emoji: "🌘", name: "Waning Crescent", isMajor: false };
+      }
+
+      function renderPhases(data) {
+        const container = document.getElementById('phaseList');
+        document.getElementById('loading').style.display = 'none';
+        container.innerHTML = '';
+        
+        // Limit to 28 days (one full cycle) as requested
+        const displayData = data.slice(0, 28);
+        const todayStr = new Date().toDateString();
+
+        displayData.forEach(item => {
+          const date = new Date(item.date);
+          const isToday = date.toDateString() === todayStr;
+          const { emoji, name, isMajor } = getMoonDetails(item.phase);
+          
+          const card = document.createElement('div');
+          card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
+          
+          const dateStr = date.toLocaleDateString('en-US', { 
+            weekday: 'short', 
+            month: 'short', 
+            day: 'numeric' 
+          });
+
+          card.innerHTML = `
+            ${isToday ? '<div class="today-marker">Today</div>' : ''}
+            <div class="date-label">${dateStr}</div>
+            <span class="emoji">${emoji}</span>
+            <span class="phase-name">${name}</span>
+            <div class="cycle-pct">${Math.round(item.phase * 100)}% CYCLE</div>
+            <div class="moon-times"><span>⬆️ ${item.moonrise}</span> <span>⬇️ ${item.moonset}</span></div>
+          `;
+          container.appendChild(card);
+        });
+        
+        initDrag();
+      }
+
+      function initDrag() {
+        const track = document.getElementById('phaseList');
+        let isDown = false;
+        let startX;
+        let scrollLeft;
+
+        track.addEventListener('mousedown', (e) => {
+          isDown = true;
+          startX = e.pageX - track.offsetLeft;
+          scrollLeft = track.scrollLeft;
+        });
+        track.addEventListener('mouseleave', () => {
+          isDown = false;
+        });
+        track.addEventListener('mouseup', () => {
+          isDown = false;
+        });
+        track.addEventListener('mousemove', (e) => {
+          if (!isDown) return;
+          e.preventDefault();
+          const x = e.pageX - track.offsetLeft;
+          const walk = (x - startX) * 2;
+          track.scrollLeft = scrollLeft - walk;
+        });
+      }
+    </script>
+  </body>
+</html>

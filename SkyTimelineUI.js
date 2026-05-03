@@ -247,7 +247,7 @@ const SkyTimelineUI = {
     const astroHtml = insights.map(formatRow).join("");
     const lunarHtml = lunarInsights.map(formatRow).join("");
     const lunarSection = lunarInsights.length > 0 ? 
-      `<div style="font-size: 11px; font-weight: 900; color: #a29bfe; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px;">🌙 Lunar Insights</div>` + lunarHtml : "";
+      `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog()" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
 
     const moonIcon = this._getMoonEmoji(moonPhase);
     // 6. Generate Short Header Summary (Visible when minimized)
@@ -484,6 +484,8 @@ const SkyTimelineUI = {
         .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         .astro-insights-header { font-size: 11px; font-weight: 900; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .astro-insights-header:hover { opacity: 0.8; transform: translateX(3px); }
+        .lunar-insights-header { font-size: 11px; font-weight: 900; color: #a29bfe; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
+        .lunar-insights-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .astro-insights-header.quality-excellent { color: #f1c40f !important; text-shadow: 0 0 10px rgba(241, 196, 15, 0.4); }
         .astro-insights-header.pulse-alert { animation: astro-text-pulse 2s infinite ease-in-out; }
         @keyframes astro-text-pulse { 0%, 100% { text-shadow: 0 0 0px var(--accent); } 50% { text-shadow: 0 0 8px var(--accent); } }
