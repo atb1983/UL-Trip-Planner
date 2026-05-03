@@ -26,10 +26,6 @@ const SkyTimelineUI = {
     const daySeconds = 86400;
     const declDeg = (declination * 180 / Math.PI).toFixed(1);
     const twilightMins = Math.round(goldenWindow / 60);
-    const solarInsight = `<div style="font-size: 11px; line-height: 1.3; opacity: 0.8; font-weight: normal;">` +
-                         `<b>Astro Insight:</b><br>` +
-                         `Solar declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.` +
-                         `</div>`;
 
     const nightC = "#0b1021"; // Deep night
     const sunriseC = "#ffd700"; // Golden sunrise
@@ -146,10 +142,10 @@ const SkyTimelineUI = {
 
     const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
     const isImminent = activeToday || (nextEvent && (nextEvent.date - date) / 86400000 <= 3);
-    const pulseClass = isImminent ? "pulse-alert" : "";
-    const astroAction = `onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()"`;
+    let isExcellent = false;
 
     let insights = [];
+    let lunarInsights = [];
     insights.push(`👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions during mission).`);
     
     if (hasNight) {
@@ -177,8 +173,8 @@ const SkyTimelineUI = {
       else if (avgLunarVis >= 30) lunarLabel = "Moderate";
       else if (avgLunarVis >= 10) lunarLabel = "Low";
 
-      insights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
-      insights.push(`🌕 <b>Lunar Visibility:</b> ${avgLunarVis}/100 (${lunarLabel} illumination reaching ground).`);
+      lunarInsights.push(`🌙 <b>Lunar Context:</b> ${moonName} (${Math.round(moonPhase * 100)}% cycle).`);
+      lunarInsights.push(`🌕 <b>Lunar Visibility:</b> ${avgLunarVis}/100 (${lunarLabel} illumination reaching ground).`);
 
       // Calculate Stargazing Quality Score
       // Logic: Stars are most visible when the sky is clear and the moon is dark.
@@ -194,7 +190,7 @@ const SkyTimelineUI = {
       starScore = Math.max(0, Math.min(100, starScore));
 
       let starQuality = "Poor";
-      if (starScore >= 80) starQuality = "Excellent";
+      if (starScore >= 80) { starQuality = "Excellent"; isExcellent = true; }
       else if (starScore >= 60) starQuality = "Good";
       else if (starScore >= 35) starQuality = "Fair";
 
@@ -202,10 +198,27 @@ const SkyTimelineUI = {
 
       if (activeToday) {
         const icon = activeToday.type === 'eclipse' ? '🌗' : '🌠';
-        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight. <span class="astro-inline-btn ${pulseClass}" ${astroAction} title="View Event Details">🔭</span>`);
+        insights.push(`${icon} <b>Main Event:</b> ${activeToday.name} peaking tonight.`);
+        
+        // Add Shower Intensity rating for Meteor Showers
+        if (activeToday.type === 'meteor') {
+          const baseZhr = activeToday.zhr || 20;
+          const cloudFactor = (1 - (avgNightClouds / 100));
+          // Moonlight is the primary enemy of meteor visibility.
+          const moonPenalty = (avgLunarVis / 100) * 0.75; 
+          const effectiveZhr = Math.max(0, Math.round(baseZhr * cloudFactor * (1 - moonPenalty)));
+          
+          let intensityLabel = "Low";
+          let intensityColor = "#888";
+          if (effectiveZhr >= 60) { intensityLabel = "Extreme"; intensityColor = "#f1c40f"; }
+          else if (effectiveZhr >= 30) { intensityLabel = "High"; intensityColor = "#e67e22"; }
+          else if (effectiveZhr >= 10) { intensityLabel = "Moderate"; intensityColor = "#3498db"; }
+          
+          insights.push(`☄️ <b>Shower Intensity:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (~${effectiveZhr} meteors/hr visible).`);
+        }
       } else if (nextEvent) {
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        insights.push(`📅 <b>Next Sky Gazing Event:</b> ${nextEvent.name} (${dateStr}) <span class="astro-inline-btn ${pulseClass}" ${astroAction} title="${isImminent ? 'Major Event Approaching!' : 'Open Celestial Outlook'}">🔭</span>`);
+        insights.push(`📅 <b>Next Sky Gazing Event:</b> ${nextEvent.name} (${dateStr}).`);
       }
 
       if (clearNightHours >= 4) {
@@ -231,11 +244,15 @@ const SkyTimelineUI = {
     }
     if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
 
-    const formattedInsights = insights.map(text => {
-      return `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">${text}</div>`;
-    }).join("");
+    // Add Solar Declination as the final technical insight
+    insights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`);
 
-    const combinedInsight = insights.length > 0 ? formattedInsights : `<div style="opacity: 0.6; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px;">Atmospheric conditions are stable for this window.</div>`;
+    const formatRow = text => `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">${text}</div>`;
+    
+    const astroHtml = insights.map(formatRow).join("");
+    const lunarHtml = lunarInsights.map(formatRow).join("");
+    const lunarSection = lunarInsights.length > 0 ? 
+      `<div style="font-size: 11px; font-weight: 900; color: #a29bfe; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px;">🌙 Lunar Insights</div>` + lunarHtml : "";
 
     const moonIcon = this._getMoonEmoji(moonPhase);
     // 6. Generate Short Header Summary (Visible when minimized)
@@ -255,15 +272,15 @@ const SkyTimelineUI = {
           <summary>
             <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 SKY TIMELINE</span>
             ${shortSummary}
-            <div class="astro-dialog-shortcut ${pulseClass}" onclick="event.stopPropagation(); google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()" title="${isImminent ? 'Major Event Imminent!' : 'Open Celestial Outlook Directly'}">🔭</div>
           </summary>
           <div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
           </div>
           <div class="sky-info-content">
             <div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; margin-top: 15px;">
-              ${combinedInsight}
-              ${solarInsight}
+              <div class="astro-insights-header ${isImminent ? 'pulse-alert' : ''} ${isExcellent ? 'quality-excellent' : ''}" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()" title="View Detailed Celestial Outlook">🔭 Astro Insights</div>
+              ${astroHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">Atmospheric conditions are stable.</div>'}
+              ${lunarSection}
             </div>
           </div>
         </details>
@@ -470,11 +487,11 @@ const SkyTimelineUI = {
           line-height: 1.6;
         }
         .env-details-container > div:last-child { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
-        .astro-dialog-shortcut { margin-left: auto; cursor: pointer; font-size: 16px; opacity: 0.6; transition: all 0.2s; padding: 0 5px; z-index: 10; }
-        .astro-dialog-shortcut:hover { opacity: 1; transform: scale(1.2); color: var(--accent); }
-        .astro-dialog-shortcut.pulse-alert, .astro-inline-btn.pulse-alert { opacity: 1; color: var(--accent); animation: astro-icon-pulse 2s infinite ease-in-out; }
-        .astro-inline-btn { cursor: pointer; margin-left: 5px; opacity: 0.6; transition: opacity 0.2s; font-size: 14px; vertical-align: middle; }
-        .astro-inline-btn:hover { opacity: 1; color: var(--accent); }
+        .astro-insights-header { font-size: 11px; font-weight: 900; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
+        .astro-insights-header:hover { opacity: 0.8; transform: translateX(3px); }
+        .astro-insights-header.quality-excellent { color: #f1c40f !important; text-shadow: 0 0 10px rgba(241, 196, 15, 0.4); }
+        .astro-insights-header.pulse-alert { animation: astro-text-pulse 2s infinite ease-in-out; }
+        @keyframes astro-text-pulse { 0%, 100% { text-shadow: 0 0 0px var(--accent); } 50% { text-shadow: 0 0 8px var(--accent); } }
         @keyframes astro-icon-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px var(--accent)); } 50% { transform: scale(1.3); filter: drop-shadow(0 0 8px var(--accent)); } }
         .event-star { position: absolute; top: 10px; right: 5px; font-size: 12px; z-index: 10; animation: star-flicker 2s infinite ease-in-out; filter: drop-shadow(0 0 3px #fff); }
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
