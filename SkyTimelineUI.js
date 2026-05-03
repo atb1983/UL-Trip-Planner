@@ -383,10 +383,10 @@ const SkyTimelineUI = {
       const diffDays = Math.round((eventDateOnly - today) / (1000 * 60 * 60 * 24));
 
       if (diffDays === 0) {
-        activeToday = event;
+        activeToday = { ...event, date: eDate };
       } else if (diffDays > 0) {
-        if (!nextEvent || eDate < new Date(nextEvent.date)) {
-          nextEvent = event;
+        if (!nextEvent || eDate < nextEvent.date) {
+          nextEvent = { ...event, date: eDate };
         }
       }
     }

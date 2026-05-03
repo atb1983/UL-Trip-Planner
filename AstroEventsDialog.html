@@ -121,8 +121,11 @@
   </head>
   <body>
     <div class="header">
-      <h2>🔭 CELESTIAL OUTLOOK</h2>
-      <div style="font-size: 11px; opacity: 0.5;">90-DAY FORECAST</div>
+      <div>
+        <h2>🔭 CELESTIAL OUTLOOK</h2>
+        <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; margin-top: 2px; text-transform: uppercase; opacity: 0.8;">📍 Detecting Location...</div>
+      </div>
+      <div style="font-size: 11px; opacity: 0.5; text-align: right;">90-DAY FORECAST</div>
     </div>
 
     <div class="controls">
@@ -148,8 +151,9 @@
       window.onload = function() {
         google.script.run
           .withSuccessHandler(data => {
-            allAstroEvents = data;
-            renderEvents(data);
+            allAstroEvents = data.events;
+            document.getElementById('location-display').innerText = '📍 ' + data.location;
+            renderEvents(data.events);
           })
           .withFailureHandler(showError)
           .getAstroEventsData();

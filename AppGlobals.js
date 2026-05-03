@@ -181,8 +181,12 @@ function showAstroEventsDialog() {
       .evaluate()
       .setWidth(750)
       .setHeight(650);
-      
-  SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook');
+
+  try {
+    SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook');
+  } catch (e) {
+    return html.getContent();
+  }
 }
 
 function showSettingsDialog() {
@@ -203,8 +207,12 @@ function showSyncDialog() {
   const html = template.evaluate()
       .setWidth(500)
       .setHeight(450);
-      
-  SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library');
+
+  try {
+    SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library');
+  } catch (e) {
+    return html.getContent();
+  }
 }
 
 /**
@@ -234,12 +242,22 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 /**
  * RPC to fetch astronomical events for the UI.
  */
-function getAstroEventsData(location = "London") {
+function getAstroEventsData(location = null) {
   try {
+    let targetLoc = location;
+
+    // Auto-detect from mission parameters if no location passed
+    if (!targetLoc) {
+      const state = getLastMissionState();
+      targetLoc = state.result?.weather?.location || state.params?.cityInput || "London";
+    }
+
     const service = ServiceRegistry.getAstroEventsService();
     // Fetch for a wide 90-day window for the standalone outlook
-    const events = service.fetchEvents(location, new Date(), 90);
-    return events;
+    const events = service.fetchEvents(targetLoc, new Date(), 90);
+    
+    // Return both the events and the location name for the UI
+    return { events, location: targetLoc };
   } catch (e) {
     return ErrorHandler.format(e);
   }

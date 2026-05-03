@@ -1209,13 +1209,20 @@ function toggleGlobalMenu(event) {
 function handleMenuAction(action) {
   toggleGlobalMenu(); 
   if (action === 'sync') {
-    google.script.run.showSyncDialog();
+    google.script.run
+      .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔄 SYNC LIBRARY"); })
+      .showSyncDialog();
   } else if (action === 'debug') {
     showDebugJson();
   } else if (action === 'reset') {
     clearCache();
   } else if (action === 'astro') {
-    google.script.run.showAstroEventsDialog();
+    google.script.run
+      .withSuccessHandler(html => { 
+        if (html) showWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); 
+      })
+      .withFailureHandler(handleGlobalError)
+      .showAstroEventsDialog();
   } else if (action === 'packwizard') {
     openGearSheet();
   }
