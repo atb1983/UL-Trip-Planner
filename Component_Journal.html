@@ -7,12 +7,20 @@
   }
   .icon-selector { display: flex; gap: 10px; margin-top: 5px; }
   .icon-option { 
-    flex: 1; padding: 12px 5px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); 
-    border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s;
+    flex: 1; padding: 12px 5px; 
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); 
+    border: 1px solid rgba(255,255,255,0.12); 
+    border-radius: 12px; cursor: pointer; text-align: center; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .icon-option:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.2);
   }
   .icon-option.active { 
-    background: var(--accent); border-color: var(--accent); color: #fff;
-    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+    background: linear-gradient(135deg, var(--accent), #2980b9); 
+    border-color: rgba(255,255,255,0.3); color: #fff;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(255,255,255,0.1);
+    transform: translateY(-2px);
   }
   .icon-option span { display: block; font-size: 20px; margin-bottom: 2px; }
   .icon-option small { font-size: 8px; font-weight: 800; text-transform: uppercase; display: block; opacity: 0.8; }
@@ -68,7 +76,7 @@
   }
   .journal-section-nav {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); /* Distribute buttons more evenly */
     gap: 8px;
     margin-top: 25px;
     padding-top: 15px;

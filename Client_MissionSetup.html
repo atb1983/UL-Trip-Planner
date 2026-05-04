@@ -227,6 +227,9 @@ function updateActiveMissionSummaryCard(r) {
   }
   container.classList.remove('hidden');
 
+  // Hydrate activity link from journal draft if available to ensure it shows in the card
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+
   let photoUrl = localStorage.getItem('active_mission_photo_url');
   if (!photoUrl) {
     photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
@@ -235,6 +238,7 @@ function updateActiveMissionSummaryCard(r) {
   
   container.innerHTML = window.generateMissionCardHtml(r, {
     photoUrl: photoUrl,
+    activityLink: draft.activityLink, // Pass activity link from draft
     isDashboard: true,
     showShuffle: true
   });
