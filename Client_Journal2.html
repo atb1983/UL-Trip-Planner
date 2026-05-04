@@ -45,6 +45,22 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
 
         <div style="padding: 20px;">
+          <div class="journal-section sec-blue">
+            <span class="journal-section-title">Journal Entry Title</span>
+            <div class="log-textarea-group" style="margin-bottom: 0;">
+              <label>Adventure Title</label>
+              <input type="text" id="journal-title" class="log-textarea" style="padding: 12px; min-height: auto;"
+                     placeholder="A memorable title for your adventure..." value="${draft.title || ''}"
+                     oninput="saveJournalDraft(); updateJournalHeaderTitle(this.value);">
+            </div>
+            <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
+              <label>Short Description</label>
+              <textarea id="journal-desc" class="log-textarea" rows="2"
+                     placeholder="Quick summary of the day's vibe..."
+                     oninput="saveJournalDraft();">${draft.desc || ''}</textarea>
+            </div>
+          </div>
+
           <div class="journal-section sec-purple">
             <span class="journal-section-title">Visual Memories</span>
             <div class="log-textarea-group" style="margin-bottom: 0;">
@@ -64,9 +80,27 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                      oninput="saveJournalDraft();">
             </div>
           </div>
+
+          <div class="journal-section">
+            <span class="journal-section-title">Reflections</span>
+            <div class="log-textarea-group">
+              <label>Highlights & Wins</label>
+              <textarea id="trip-notes" class="log-textarea" placeholder="What went well? Top moments..." rows="3" oninput="updateCharCounter('trip-notes', 500); saveJournalDraft();">${draft.notes || ''}</textarea>
+              <span id="trip-notes-counter" class="char-counter">0/500</span>
+            </div>
+
+            <div class="log-textarea-group">
+              <label>Challenges & Lessons</label>
+              <textarea id="trip-challenges" class="log-textarea" placeholder="What failed? Lessons for next time..." rows="3" oninput="updateCharCounter('trip-challenges', 500); saveJournalDraft();">${draft.challenges || ''}</textarea>
+              <span id="trip-challenges-counter" class="char-counter">0/500</span>
+            </div>
+          </div>
         </div>
       </div>
     `;
+
+    updateCharCounter('trip-notes', 500);
+    updateCharCounter('trip-challenges', 500);
   } catch (err) {
     console.error("> [JOURNAL2] CRITICAL RENDER ERROR:", err);
     panel.innerHTML = `<div class="card" style="color:#ff7675; border-color:#ff7675;">⚠️ Failed to render Journal: ${err.message}</div>`;
@@ -75,12 +109,31 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
 window.saveJournalDraft = function() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.title = document.getElementById('journal-title')?.value;
+  draft.desc = document.getElementById('journal-desc')?.value;
   draft.photoUrl = document.getElementById('trip-photo-url')?.value;
   draft.activityLink = document.getElementById('activity-link')?.value;
+  draft.notes = document.getElementById('trip-notes')?.value;
+  draft.challenges = document.getElementById('trip-challenges')?.value;
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   const msg = document.getElementById('log-autosave-msg');
   if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); } 
+};
+
+window.updateJournalHeaderTitle = function(val) {
+  const el = document.getElementById('journal-header-title');
+  if (el) el.innerText = val || (typeof lastApiResult !== 'undefined' ? lastApiResult?.weather?.location : "") || "Adventure";
+};
+
+window.updateCharCounter = function(id, max) {
+  const el = document.getElementById(id);
+  const counter = document.getElementById(`${id}-counter`);
+  if (el && counter) {
+    const current = el.value.length;
+    counter.innerText = `${current}/${max}`;
+    counter.style.color = current > max ? '#ff7675' : '#888';
+  }
 };
 
 window.updateJournalPhotoPreview = function() {
