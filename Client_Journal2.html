@@ -15,8 +15,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
   // Define sections for navigation and completion status
   const JOURNAL_SECTIONS_CONFIG = [
-    { id: 'journal-entry-title-section', label: 'Title', icon: '📝', color: '#3498db', check: (draft, r) => !!draft.title }, // Check only for title
-    { id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#3498db', check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || !!draft.locationNotes },
+    { id: 'journal-entry-title-section', label: 'Title', icon: '📝', color: '#3498db', check: (draft, r) => !!draft.title && !!draft.desc }, // Check both title AND description exist
+    { id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#2ecc71', check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || !!draft.locationNotes },
     { id: 'visual-memories-section', label: 'Visuals', icon: '📸', color: '#9b59b6', check: (draft, r) => !!draft.photoUrl || !!draft.activityLink },
     { id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity },
     { id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', check: (draft, r) => !!r.weather },
@@ -105,7 +105,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             </div>
           </div>
 
-          <div class="journal-section sec-blue" id="location-feedback-section">
+          <div class=\"journal-section sec-green\" id=\"location-feedback-section\">
             <span class="journal-section-title">📍 Location Feedback</span>
             ${renderIconSelector('location-impression', 'Overall Impression', [
               {val: 'bad', icon: '😞', label: 'Bad'},

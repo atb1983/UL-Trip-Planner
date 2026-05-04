@@ -125,7 +125,14 @@ function _updateBasicUI(r) { // Global function
   const clothIcon = document.getElementById('clothing-weather-icon');
   if (clothIcon && r.gearLogistics) {
     clothIcon.innerText = r.gearLogistics.weatherIcon || "";
-    clothIcon.title = r.gearLogistics.weatherTooltip || "";
+    
+    // Convert multi-line tooltip text to HTML with line breaks
+    const tooltipText = (r.gearLogistics.weatherTooltip || "").split('\n').join('<br>');
+    const tooltipHtml = `<div class="custom-tooltip" style="width: 200px; white-space: normal;">${tooltipText}</div>`;
+    
+    // Clear existing tooltip and add new one
+    clothIcon.innerHTML = r.gearLogistics.weatherIcon || "";
+    clothIcon.innerHTML += tooltipHtml;
   }
 
   const gearSummaryEl = document.getElementById('out-gear-summary');
