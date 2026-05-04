@@ -743,6 +743,7 @@ function backToWizard() { // Global function
   changeStep(window.isMissionLocked ? 0 : 1);
 
   updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
+  displayMissionCompletedStatus(); // Check for and display completion status
   window.scrollTo(0, 0);
 }
 
@@ -1071,5 +1072,28 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
     .withSuccessHandler(() => window.process(true))
     .withFailureHandler(handleGlobalError)
     .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
+}
+
+/**
+ * Displays a "Mission Completed" status message on the Step 0 Dashboard
+ * if a mission was just saved and completed.
+ */
+function displayMissionCompletedStatus() {
+  const statusEl = document.getElementById('mission-completed-status');
+  if (!statusEl) return;
+
+  const missionCompleted = localStorage.getItem('mission_just_completed');
+  if (missionCompleted === 'true') {
+    statusEl.innerHTML = `
+      <div style="background: rgba(46, 204, 113, 0.1); border: 1px solid #2ecc71; border-radius: 8px; padding: 10px 15px; color: #2ecc71; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 10px;">
+        <span>✅</span> Mission Completed & Logged!
+      </div>
+    `;
+    statusEl.classList.remove('hidden');
+    localStorage.removeItem('mission_just_completed'); // Clear the flag
+  } else {
+    statusEl.classList.add('hidden');
+    statusEl.innerHTML = ''; // Clear content if not completed
+  }
 }
 </script>

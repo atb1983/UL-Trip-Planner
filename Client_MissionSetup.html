@@ -87,6 +87,7 @@ window.addEventListener('load', function() {
             updateActiveMissionSummaryCard(lastApiResult); // Populate the new card
             if (setupView) setupView.classList.remove('hidden');
             changeStep(0);
+            displayMissionCompletedStatus(); // Check for completion status on load
             updateActiveMissionBadgeVisibility();
           } 
           // Otherwise, auto-refresh or draw based on age
@@ -106,6 +107,7 @@ window.addEventListener('load', function() {
           // Otherwise, if params exist (e.g., activity selected, but no city), go to step 3 (location).
           if (state.params && state.params.cityInput) changeStep(3); // User has entered a city, so they were past step 2
           else changeStep(1); // Fresh start, go to step 1 (mission profile)
+          displayMissionCompletedStatus(); // Clear status if not on step 0 or no mission completed
           updateActiveMissionSummaryCard(null); // Clear card if no active mission
           updateActiveMissionBadgeVisibility();
         }
@@ -122,6 +124,7 @@ window.resumeActiveTrip = function() {
   if (lastApiResult) {
     draw(lastApiResult, 'summary');
     updateActiveMissionSummaryCard(lastApiResult);
+    displayMissionCompletedStatus(); // Clear status if user resumes active trip
     updateActiveMissionBadgeVisibility();
   }
 };
@@ -151,6 +154,7 @@ window._confirmStartFreshTrip = function() {
 
   // Jump to profile creation
   changeStep(1);
+  displayMissionCompletedStatus(); // Clear status on fresh trip
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   updateActiveMissionBadgeVisibility();
 };
