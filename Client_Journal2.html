@@ -26,6 +26,15 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
   try {
     const r = missionResult;
+    const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+    const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
+    const dogComing = !!r.dogComing;
+    const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
+    const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
+
+    const getAstroSummary = (events) => (events && events.length > 0) ? events.map(e => e.name).join(', ') : 'No special events.';
+    const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
+
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     
     // Defensive photo selection
@@ -34,6 +43,14 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
       photoUrl = window.ADVENTURE_IMAGES[0];
     }
   
+    const renderRating = (id, label, icon, currentVal) => `
+      <div class="rating-row">
+        <label>${label}</label>
+        <div class="rating-container" id="${id}-rating-box" data-value="${currentVal || 3}">
+          ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('${id}', ${v})">${icon}</span>`).join('')}
+        </div>
+      </div>`;
+
     const renderIconSelector = (id, label, options, currentVal) => `
       <div class="log-textarea-group" style="margin-bottom: 20px;">
         <label>${label}</label>
@@ -112,6 +129,80 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             ], draft.intensity || 'moderate')}
           </div>
 
+          <div class="journal-section sec-blue">
+            <span class="journal-section-title">Environmental Performance</span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(52, 152, 219, 0.1); border-left: 2px solid #3498db; border-style: solid;">
+                 <small class="tech-stat-label">🕒 Observation</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.lastUpdated || 'N/A'}</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+                 <small class="tech-stat-label">🌤️ Conditions</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${weatherSummary}</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(241, 196, 15, 0.1); border-left: 2px solid #f1c40f; border-style: solid;">
+                 <small class="tech-stat-label">🌅 Solar (SR/SS)</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.sunrise} / ${r.weather?.sunset}</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 2px solid #e74c3c; border-style: solid;">
+                 <small class="tech-stat-label">🌡️ Thermal (H/L)</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(162, 155, 254, 0.1); border-left: 2px solid #a29bfe; border-style: solid;">
+                 <small class="tech-stat-label">🌙 Lunar</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+                 <small class="tech-stat-label">🔭 Celestial</small>
+                 <div class="tech-stat-value" style="font-size: 11px;">${getAstroSummary(r.weather?.astroEvents)}</div>
+              </div>
+            </div>
+            <div class="tech-stat-row" style="margin-top: 8px; padding: 10px; background: rgba(230, 126, 34, 0.1); border-left: 2px solid #e67e22; border-style: solid;">
+               <small class="tech-stat-label">⚠️ Hazard Snapshot</small>
+               <div class="tech-stat-value" style="font-size: 11px; line-height: 1.3;">${hazardsSummary}</div>
+            </div>
+          </div>
+
+          <div class="journal-section sec-orange">
+            <span class="journal-section-title">Pack Weight Analysis</span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
+              <div class="slider-group" style="margin-bottom: 0;">
+                <label>Planned (kg) <span class="slider-value">${r.weight}kg</span></label>
+                <div style="height:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-top:10px;"><div style="width:${Math.min(100, (parseFloat(r.weight)/12)*100)}%; height:100%; background:var(--accent); border-radius:4px;"></div></div>
+              </div>
+              <div class="slider-group" style="margin-bottom: 0;">
+                <label>⚖️ Actual (kg) <span id="log-actual-pack-val" class="slider-value">${draft.actualWeight || r.weight}kg</span></label>
+                <input type="range" id="log-actual-pack" class="log-slider" min="0" max="20" step="0.1" value="${draft.actualWeight || parseFloat(r.weight) || 5.0}" oninput="document.getElementById('log-actual-pack-val').innerText = this.value + 'kg'; saveJournalDraft();">
+              </div>
+            </div>
+            ${renderIconSelector('pack-performance', '⚖️ Pack Performance', [
+              {val: 'heavy', icon: '🎒', label: 'Heavy'},
+              {val: 'ideal', icon: '✅', label: 'Ideal'},
+              {val: 'technical', icon: '⚡', label: 'Technical'}
+            ], draft.packPerformanceRating || 'ideal')}
+          </div>
+
+          ${isOvernight ? `
+            <div class="journal-section sec-violet">
+              <span class="journal-section-title">Overnight Experience</span>
+              ${renderRating('campsite-selection', 'Campsite Selection', '📍', draft.campsiteSelectionRating)}
+              ${renderRating('shelter-pitch', 'Shelter Pitch Quality', '🔨', draft.shelterPitchRating)}
+              ${renderRating('camp-kitchen-efficiency', 'Camp Kitchen Efficiency', '🍳', draft.campKitchenEfficiencyRating)}
+              ${renderRating('tent', 'Shelter Performance', '⛺', draft.tentRating)}
+              ${renderRating('sleep', 'Sleep Quality', '😴', draft.sleepRating)}
+            </div>` : ''}
+
+          ${dogComing ? `
+            <div class="journal-section sec-purple">
+              <span class="journal-section-title">Canine Companion</span>
+              ${renderIconSelector('dog-behavior', '🐾 Dog Behavior', [
+                {val: 'calm', icon: '🧘', label: 'Calm'}, {val: 'good', icon: '🎾', label: 'Good'}, {val: 'chaos', icon: '🌪️', label: 'Chaos'}
+              ], draft.dogBehaviorRating || 'good')}
+              ${renderIconSelector('dog-health', '❤️ Health & Energy', [
+                {val: 'tired', icon: '📉', label: 'Tired'}, {val: 'stable', icon: '✅', label: 'Stable'}, {val: 'beast', icon: '🔋', label: 'Full Send'}
+              ], draft.dogHealthRating || 'stable')}
+            </div>` : ''}
+
           <div class="journal-section sec-yellow">
             <span class="journal-section-title">Vibe & Conditions</span>
             ${renderIconSelector('trip', 'Overall Experience', [
@@ -154,6 +245,20 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             ], draft.navigationRating || 'good')}
           </div>
 
+          <div class="journal-section sec-green">
+            <span class="journal-section-title">Resources & Fuel</span>
+            ${renderIconSelector('water', 'Water Consumption', [
+              {val: 'critical', icon: '💀', label: 'Ran Out'}, {val: 'ideal', icon: '✅', label: 'Ideal'}, {val: 'excess', icon: '💧', label: 'Excess'}
+            ], draft.water || 'ideal')}
+
+            ${renderIconSelector('food', 'Food Supply', [
+              {val: 'hungry', icon: '🍕', label: 'Hungry'}, {val: 'ideal', icon: '✅', label: 'Ideal'}, {val: 'excess', icon: '🍞', label: 'Leftovers'}
+            ], draft.food || 'ideal')}
+            <div style="margin-top: 15px;">
+              ${renderRating('resource-management', 'Resource Management Rating', '🍎', draft.resourceManagementRating)}
+            </div>
+          </div>
+
           <div class="journal-section">
             <span class="journal-section-title">Reflections</span>
             <div class="log-textarea-group">
@@ -176,8 +281,18 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
       </div>
     `;
 
+    // Initialize Ratings
+    setRating('resource-management', draft.resourceManagementRating || 3, true);
+    if (isOvernight) {
+      setRating('campsite-selection', draft.campsiteSelectionRating || 3, true);
+      setRating('shelter-pitch', draft.shelterPitchRating || 3, true);
+      setRating('camp-kitchen-efficiency', draft.campKitchenEfficiencyRating || 3, true);
+      setRating('tent', draft.tentRating || 3, true);
+      setRating('sleep', draft.sleepRating || 3, true);
+    }
     updateCharCounter('trip-notes', 500);
     updateCharCounter('trip-challenges', 500);
+
   } catch (err) {
     console.error("> [JOURNAL2] CRITICAL RENDER ERROR:", err);
     panel.innerHTML = `<div class="card" style="color:#ff7675; border-color:#ff7675;">⚠️ Failed to render Journal: ${err.message}</div>`;
@@ -208,6 +323,22 @@ window.saveJournalDraft = function() {
   draft.gearRating = document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val');
   draft.navigationRating = document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val');
 
+  // Pack Weight & Resources
+  draft.actualWeight = document.getElementById('log-actual-pack')?.value;
+  draft.packPerformanceRating = document.querySelector('#sel-pack-performance .icon-option.active')?.getAttribute('data-val');
+  draft.water = document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val');
+  draft.food = document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val');
+  draft.resourceManagementRating = document.getElementById('resource-management-rating-box')?.getAttribute('data-value');
+
+  // Overnight & Dog (Conditional)
+  draft.tentRating = document.getElementById('tent-rating-box')?.getAttribute('data-value');
+  draft.campsiteSelectionRating = document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value');
+  draft.shelterPitchRating = document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value');
+  draft.campKitchenEfficiencyRating = document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value');
+  draft.sleepRating = document.getElementById('sleep-rating-box')?.getAttribute('data-value');
+  draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
+  draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
+
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   const msg = document.getElementById('log-autosave-msg');
@@ -235,6 +366,17 @@ window.updateCharCounter = function(id, max) {
     counter.innerText = `${current}/${max}`;
     counter.style.color = current > max ? '#ff7675' : '#888';
   }
+};
+
+window.setRating = function(type, val, skipSave = false) { 
+  const container = document.getElementById(`${type}-rating-box`);
+  if (!container) return;
+  const icons = container.querySelectorAll('.rating-icon');
+  icons.forEach((icon, idx) => {
+    icon.classList.toggle('active', idx < val);
+  });
+  container.setAttribute('data-value', val);
+  if (!skipSave) saveJournalDraft();
 };
 
 window.updateJournalPhotoPreview = function() {
@@ -309,15 +451,26 @@ window.saveCurrentTripLog = function() {
     actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
     actualIntensity: document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val') || 'moderate',
     actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
-    actualWeight: 0, // Not yet in journal2
+    actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
     activityLink: activityLink,
     photoUrl: document.getElementById('trip-photo-url').value,
     notes: document.getElementById('trip-notes').value,
     challenges: document.getElementById('trip-challenges')?.value,
-    unusedItems: '', // Not yet in journal2
-    resourceManagementRating: 0, // Not yet in journal2
+    
+    // Added Fields
+    packPerformanceRating: document.querySelector('#sel-pack-performance .icon-option.active')?.getAttribute('data-val') || 'ideal',
+    waterStatus: document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val') || 'ideal',
+    foodStatus: document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val') || 'ideal',
+    resourceManagementRating: parseInt(document.getElementById('resource-management-rating-box')?.getAttribute('data-value')) || 0,
+    tentRating: parseInt(document.getElementById('tent-rating-box')?.getAttribute('data-value')) || 0,
+    campsiteSelectionRating: parseInt(document.getElementById('campsite-selection-rating-box')?.getAttribute('data-value')) || 0,
+    shelterPitchRating: parseInt(document.getElementById('shelter-pitch-rating-box')?.getAttribute('data-value')) || 0,
+    campKitchenEfficiencyRating: parseInt(document.getElementById('camp-kitchen-efficiency-rating-box')?.getAttribute('data-value')) || 0,
+    sleepRating: parseInt(document.getElementById('sleep-rating-box')?.getAttribute('data-value')) || 0,
+    dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val') || 'good',
+    dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val') || 'stable',
+
     season: window.getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
-    tags: [] // Not yet in journal2
   };
 
   google.script.run
