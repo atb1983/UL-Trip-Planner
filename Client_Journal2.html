@@ -34,6 +34,17 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
       photoUrl = window.ADVENTURE_IMAGES[0];
     }
   
+    const renderIconSelector = (id, label, options, currentVal) => `
+      <div class="log-textarea-group" style="margin-bottom: 20px;">
+        <label>${label}</label>
+        <div class="icon-selector" id="sel-${id}">
+          ${options.map(opt => `
+            <div class="icon-option ${currentVal === opt.val ? 'active' : ''}" data-val="${opt.val}" onclick="setJournalOption('${id}', '${opt.val}')">
+              <span>${opt.icon}</span><small>${opt.label}</small>
+            </div>`).join('')}
+        </div>
+      </div>`;
+
     panel.innerHTML = `
       <div class="log-editor-card" style="padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
         ${window.generateMissionCardHtml ? window.generateMissionCardHtml(r, {
@@ -81,6 +92,47 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             </div>
           </div>
 
+          <div class="journal-section sec-blue" style="margin-top: 10px;">
+            <span class="journal-section-title">Activity Logistics</span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
+              <div class="slider-group" style="margin-bottom: 0;">
+                <label>📏 Distance <span id="log-actual-dist-val" class="slider-value">${draft.dist || '5.0'} km</span></label>
+                <input type="range" id="log-actual-dist" class="log-slider" min="0" max="100" step="0.5" value="${draft.dist || 5.0}" oninput="document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; saveJournalDraft();">
+              </div>
+              <div class="slider-group" style="margin-bottom: 0;">
+                <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span></label>
+                <input type="range" id="log-actual-dur" class="log-slider" min="0" max="24" step="0.5" value="${draft.dur || 2.0}" oninput="document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; saveJournalDraft();">
+              </div>
+            </div>
+            ${renderIconSelector('actual-intensity', '⚡ Mission Intensity', [
+              {val: 'recovery', icon: '🧘', label: 'Easy'},
+              {val: 'moderate', icon: '🥾', label: 'Moderate'},
+              {val: 'hard', icon: '🔥', label: 'Hard'},
+              {val: 'limit', icon: '💀', label: 'Limit'}
+            ], draft.intensity || 'moderate')}
+          </div>
+
+          <div class="journal-section sec-yellow">
+            <span class="journal-section-title">Vibe & Conditions</span>
+            ${renderIconSelector('trip', 'Overall Experience', [
+              {val: 'meh', icon: '😞', label: 'Meh'},
+              {val: 'good', icon: '🙂', label: 'Good'},
+              {val: 'epic', icon: '🤩', label: 'Epic'}
+            ], draft.trip || 'good')}
+
+            ${renderIconSelector('fcst', 'Forecast Accuracy', [
+              {val: 'wrong', icon: '❌', label: 'Wrong'},
+              {val: 'close', icon: '🌤️', label: 'Close'},
+              {val: 'spoton', icon: '✅', label: 'Spot On'}
+            ], draft.fcst || 'close')}
+
+            ${renderIconSelector('comfort', 'Thermal Comfort', [
+              {val: 'cold', icon: '🥶', label: 'Cold'},
+              {val: 'perfect', icon: '✅', label: 'Perfect'},
+              {val: 'hot', icon: '🥵', label: 'Hot'}
+            ], draft.comfort || 'perfect')}
+          </div>
+
           <div class="journal-section">
             <span class="journal-section-title">Reflections</span>
             <div class="log-textarea-group">
@@ -115,10 +167,29 @@ window.saveJournalDraft = function() {
   draft.activityLink = document.getElementById('activity-link')?.value;
   draft.notes = document.getElementById('trip-notes')?.value;
   draft.challenges = document.getElementById('trip-challenges')?.value;
+
+  // Activity Logistics
+  draft.dist = document.getElementById('log-actual-dist')?.value;
+  draft.dur = document.getElementById('log-actual-dur')?.value;
+  draft.intensity = document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val');
+
+  // Vibe & Conditions
+  draft.trip = document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val');
+  draft.fcst = document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val');
+  draft.comfort = document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val');
+
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   const msg = document.getElementById('log-autosave-msg');
   if (msg) { msg.style.opacity = '1'; setTimeout(() => msg.style.opacity = '0', 2000); } 
+};
+
+window.setJournalOption = function(id, val) {
+  const container = document.getElementById(`sel-${id}`);
+  if (container) {
+    container.querySelectorAll('.icon-option').forEach(opt => opt.classList.toggle('active', opt.getAttribute('data-val') === val));
+    saveJournalDraft();
+  }
 };
 
 window.updateJournalHeaderTitle = function(val) {
