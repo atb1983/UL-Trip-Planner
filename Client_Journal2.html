@@ -170,9 +170,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           </div>
         </div>
 
-        <div style="display: flex; gap: 12px; margin-top: 10px;">
-          <button onclick="saveCurrentTripLog()" style="margin:0; background: #2ecc71; flex: 2; height: 55px; border-radius: 12px;">💾 SAVE ADVENTURE</button>
-          <button onclick="showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; font-size: 13px; flex: 1; height: 55px; border-radius: 12px;">📜 HISTORY</button>
+        <div style="margin-top: 10px;">
+          <button onclick="saveCurrentTripLog()" style="margin:0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH & COMPLETE ADVENTURE</button>
         </div>
       </div>
     `;
@@ -322,7 +321,16 @@ window.saveCurrentTripLog = function() {
   };
 
   google.script.run
-    .withSuccessHandler(() => { alert('Trip journal saved to history!'); localStorage.removeItem('journal_draft'); })
+    .withSuccessHandler(() => { 
+      localStorage.removeItem('journal_draft');
+      if (typeof showToast === 'function') {
+        localStorage.setItem('mission_just_completed', 'true'); // Set the flag
+        showToast("🏁 ADVENTURE LOGGED & COMPLETED");
+      }
+      setTimeout(() => {
+        if (typeof backToWizard === 'function') backToWizard();
+      }, 1200);
+    })
     .withFailureHandler(handleGlobalError)
     .saveTripLog(logEntry);
 };
