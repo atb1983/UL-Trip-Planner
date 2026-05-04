@@ -15,18 +15,18 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
   // Define sections for navigation and completion status
   const JOURNAL_SECTIONS_CONFIG = [
-    { id: 'journal-entry-title-section', label: 'Title', icon: '📝', color: '#3498db', check: (draft, r) => draft.title && draft.desc && (draft.journalEntryTitleNotes !== undefined ? draft.journalEntryTitleNotes.length > 0 : true) },
-    { id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#3498db', check: (draft, r) => draft.locationImpression && draft.locationEase && draft.locationRecommend && (draft.locationNotes !== undefined ? draft.locationNotes.length > 0 : true) },
-    { id: 'visual-memories-section', label: 'Visuals', icon: '📸', color: '#9b59b6', check: (draft, r) => (draft.photoUrl || draft.activityLink) && (draft.visualMemoriesNotes !== undefined ? draft.visualMemoriesNotes.length > 0 : true) },
-    { id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', check: (draft, r) => draft.dist && draft.dur && draft.intensity && (draft.activityLogisticsNotes !== undefined ? draft.activityLogisticsNotes.length > 0 : true) },
-    { id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', check: (draft, r) => !!r.weather && (draft.environmentalPerformanceNotes !== undefined ? draft.environmentalPerformanceNotes.length > 0 : true) },
-    { id: 'pack-weight-analysis-section', label: 'Pack', icon: '⚖️', color: '#e67e22', check: (draft, r) => draft.actualWeight && draft.packPerformanceRating && (draft.packWeightAnalysisNotes !== undefined ? draft.packWeightAnalysisNotes.length > 0 : true) },
-    { id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', check: (draft, r) => draft.campsiteSelectionRating && draft.shelterPitchRating && draft.campKitchenEfficiencyRating && draft.tentRating && draft.sleepRating && (draft.overnightExperienceNotes !== undefined ? draft.overnightExperienceNotes.length > 0 : true) },
-    { id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, check: (draft, r) => draft.dogBehaviorRating && draft.dogHealthRating && (draft.canineCompanionNotes !== undefined ? draft.canineCompanionNotes.length > 0 : true) },
-    { id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: '#f1c40f', check: (draft, r) => draft.trip && draft.fcst && draft.comfort && (draft.vibeConditionsNotes !== undefined ? draft.vibeConditionsNotes.length > 0 : true) },
-    { id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: '#e74c3c', check: (draft, r) => draft.terrainRating && draft.gearRating && draft.navigationRating && (draft.technicalPerformanceNotes !== undefined ? draft.technicalPerformanceNotes.length > 0 : true) },
-    { id: 'resources-fuel-section', label: 'Resources', icon: '💧', color: '#2ecc71', check: (draft, r) => draft.water && draft.food && draft.resourceManagementRating && (draft.resourcesFuelNotes !== undefined ? draft.resourcesFuelNotes.length > 0 : true) },
-    { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6', check: (draft, r) => (draft.notes && draft.notes.length > 0) || (draft.challenges && draft.challenges.length > 0) || (draft.reflectionsNotes !== undefined ? draft.reflectionsNotes.length > 0 : true) }
+    { id: 'journal-entry-title-section', label: 'Title', icon: '📝', color: '#3498db', check: (draft, r) => !!draft.title }, // Check only for title
+    { id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#3498db', check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || !!draft.locationNotes },
+    { id: 'visual-memories-section', label: 'Visuals', icon: '📸', color: '#9b59b6', check: (draft, r) => !!draft.photoUrl || !!draft.activityLink },
+    { id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity },
+    { id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', check: (draft, r) => !!r.weather },
+    { id: 'pack-weight-analysis-section', label: 'Pack', icon: '⚖️', color: '#e67e22', check: (draft, r) => !!draft.actualWeight || !!draft.packPerformanceRating },
+    { id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', check: (draft, r) => !!draft.campsiteSelectionRating || !!draft.shelterPitchRating || !!draft.campKitchenEfficiencyRating || !!draft.tentRating || !!draft.sleepRating },
+    { id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, check: (draft, r) => !!draft.dogBehaviorRating || !!draft.dogHealthRating },
+    { id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: '#f1c40f', check: (draft, r) => !!draft.trip || !!draft.fcst || !!draft.comfort },
+    { id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: '#e74c3c', check: (draft, r) => !!draft.terrainRating || !!draft.gearRating || !!draft.navigationRating },
+    { id: 'resources-fuel-section', label: 'Resources', icon: '💧', color: '#2ecc71', check: (draft, r) => !!draft.water || !!draft.food || !!draft.resourceManagementRating },
+    { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6', check: (draft, r) => !!draft.notes || !!draft.challenges }
   ];
 
   console.log("> [JOURNAL2] renderTripNotesPanel initiated. Mission data available:", !!missionResult);
@@ -212,14 +212,12 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
           <div class="journal-section sec-orange" id="pack-weight-analysis-section">
             <span class="journal-section-title">⚖️ Pack Weight Analysis</span>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
-              <div class="slider-group" style="margin-bottom: 0;">
-                <label>Planned (kg) <span class="slider-value">${r.weight}kg</span></label>
-                <div style="height:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-top:10px;"><div style="width:${Math.min(100, (parseFloat(r.weight)/12)*100)}%; height:100%; background:var(--accent); border-radius:4px;"></div></div>
-              </div>
-              <div class="slider-group" style="margin-bottom: 0;">
-                <label>⚖️ Actual (kg) <span id="log-actual-pack-val" class="slider-value">${draft.actualWeight || r.weight}kg</span></label>
+            <div class="slider-group" style="margin-bottom: 0; margin-top: 15px;">
+              <label>⚖️ Actual (kg) <span id="log-actual-pack-val" class="slider-value">${draft.actualWeight ? draft.actualWeight + 'kg' : (r.weight ? r.weight + 'kg' : '')}</span></label>
+              <div style="position: relative; margin: 10px 0;">
                 <input type="range" id="log-actual-pack" class="log-slider" min="0" max="20" step="0.1" value="${draft.actualWeight || parseFloat(r.weight) || 5.0}" oninput="document.getElementById('log-actual-pack-val').innerText = this.value + 'kg'; saveJournalDraft();">
+                <div style="position: absolute; top: 0; left: ${(r.ulTarget / 20 * 100)}%; width: 2px; height: 100%; background: #2ecc71; z-index: 1; pointer-events: none; border-radius: 1px;" title="UL Target: ${r.ulTarget}kg"></div>
+                <div style="position: absolute; top: 0; left: ${(parseFloat(r.weight) / 20 * 100)}%; width: 2px; height: 100%; background: var(--accent); z-index: 1; pointer-events: none; border-radius: 1px;" title="Planned: ${r.weight}kg"></div>
               </div>
             </div>
             ${renderIconSelector('pack-performance', '⚖️ Pack Performance', [

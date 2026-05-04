@@ -41,6 +41,17 @@ function getWeatherEmoji(condition, isNight) {
   return isNight ? "🌙" : "🌡️";
 }
 
+function getMoonEmoji(p) {
+  if (p < 0.05 || p > 0.95) return "🌑";
+  if (p < 0.2) return "🌒";
+  if (p < 0.3) return "🌓";
+  if (p < 0.45) return "🌔";
+  if (p < 0.55) return "🌕";
+  if (p < 0.7) return "🌖";
+  if (p < 0.8) return "🌗";
+  return "🌘";
+}
+
 /**
  * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
  */
@@ -145,19 +156,41 @@ window.generateMissionCardHtml = function(r, options = {}) {
   const weight = r.weight || "0.00";
   const sleepMode = (r.sleepMode || (r.duration === 'overnight' ? 'comfort' : 'day')).toUpperCase();
   const modeColor = (r.sleepMode === 'ultralight') ? '#f1c40f' : 'var(--accent)';
+  const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+
+  // Weather Summary for Header
+  const currentTemp = r.weather?.current?.temp;
+  const currentCondition = r.weather?.current?.condition;
+  const isNight = r.weather ? (r.weather.dt < r.weather.sunriseRaw || r.weather.dt > r.weather.sunsetRaw) : false;
+  const weatherIcon = currentCondition ? getWeatherEmoji(currentCondition, isNight) : '';
+  
+  // Moon phase for overnight missions
+  const moonPhaseEmoji = (isOvernight && r.weather?.moonPhase !== undefined) 
+    ? `<span style="font-size: 18px; margin-left: 6px; opacity: 0.9;" title="Moon Phase">${getMoonEmoji(r.weather.moonPhase)}</span>`
+    : '';
+
+  const weatherSummaryHtml = currentTemp !== undefined ?
+    `<div style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px;">
+      <span style="font-size: 42px; line-height: 1;">${weatherIcon}</span>
+      <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
+        <span style="font-size: 24px;">${Math.round(currentTemp)}° ${currentCondition}</span>
+        ${isOvernight && r.weather?.moonPhase !== undefined ? `<span style="font-size: 10px; opacity: 0.7; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">LUNAR CONTEXT ${getMoonEmoji(r.weather.moonPhase)}</span>` : ''}
+      </div>
+    </div>` : '';
   
   const shuffleBtn = showShuffle ? `<button onclick="window.${isDashboard ? 'shuffleAdventurePhoto' : 'shuffleJournalPhoto'}()" style="width:auto; margin:0; padding:8px 16px; background:rgba(255,255,255,0.1); font-size:10px; border:1px solid rgba(255,255,255,0.2); border-radius: 20px; backdrop-filter: blur(8px); color: #fff; font-weight: 800; margin-left: 10px;">🔀 SHUFFLE BG</button>` : '';
 
   return `
     <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
-        <div>
+        <div style="display: flex; flex-direction: column;">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${title || location}</h3>
           ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
           <div id="${isDashboard ? 'active-mission-details' : ''}" style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
             ${date.toLocaleDateString()} • ${activityLabel} • ${durationLabel} • ${season}
           </div>
-          ${r.activityLink && window.isValidUrl(r.activityLink) ? `<a id="${isDashboard ? 'active-mission-activity-link' : ''}" href="${r.activityLink}" target="_blank" style="display:inline-block; margin-top:10px; font-size:12px; color:#fff; background:rgba(255,255,255,0.1); padding:5px 10px; border-radius:15px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2);">🔗 VIEW ACTIVITY</a>` : ''}
+          ${r.activityLink && window.isValidUrl(r.activityLink) ? `<a id="${isDashboard ? 'active-mission-activity-link' : ''}" href="${r.activityLink}" target="_blank" title="Open external activity tracking (Strava, Gaia, etc.)" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
         </div>
         <div style="display: flex; align-items: center;">
           ${actionButtonsHtml}
@@ -165,10 +198,13 @@ window.generateMissionCardHtml = function(r, options = {}) {
         </div>
       </div>
 
-      <div style="display: flex; gap: 20px; margin-top: 25px; position: relative; z-index: 2; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); width: fit-content;">
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">SHIELD</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px;">🛡️ ${score}</b></div>
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b id="${isDashboard ? 'active-mission-weight' : ''}" style="font-size: 14px;">⚖️ ${weight}kg</b></div>
-        <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">MODE</small><b id="${isDashboard ? 'active-mission-sleep-mode' : ''}" style="font-size: 14px; color: ${modeColor};">${sleepMode}</b></div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 25px; position: relative; z-index: 2;">
+        <div style="display: flex; gap: 20px; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); width: fit-content;">
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">SAFETY SCORE</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px; color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b id="${isDashboard ? 'active-mission-weight' : ''}" style="font-size: 14px;">⚖️ ${weight}kg</b></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">MODE</small><b id="${isDashboard ? 'active-mission-sleep-mode' : ''}" style="font-size: 14px; color: ${modeColor};">${sleepMode}</b></div>
+        </div>
+        ${weatherSummaryHtml}
       </div>
       <input type="hidden" id="${isDashboard ? 'active-mission-photo-url' : 'trip-photo-url'}" value="${photoUrl}">
     </div>
