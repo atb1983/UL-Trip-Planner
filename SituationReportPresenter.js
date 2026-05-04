@@ -262,7 +262,7 @@ const SituationReportPresenter = {
     }
 
     return {
-      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections },
+      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections, sectionsConfig: CONFIG.SECTIONS_CONFIG },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
