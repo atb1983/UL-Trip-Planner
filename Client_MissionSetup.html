@@ -52,26 +52,7 @@ window.addEventListener('load', function() {
       if (window.isMissionLocked && state.deployedAt) {
         if (state.result) state.result.deployedAt = state.deployedAt;
         const deployedAtEl = document.getElementById('deployed-at-time');
-        if (deployedAtEl) deployedAtEl.innerText = state.deployedAt; 
-      }
-      
-      // Populate active trip summary
-      const activeTripLocationEl = document.getElementById('active-trip-location');
-      const activeTripDeployedAtEl = document.getElementById('active-trip-deployed-at');
-      const activeTripActivityEl = document.getElementById('active-trip-activity');
-
-      if (activeTripLocationEl && state.result?.weather?.location) {
-        activeTripLocationEl.innerText = state.result.weather.location;
-      } else if (activeTripLocationEl && state.params?.cityInput) {
-        activeTripLocationEl.innerText = state.params.cityInput;
-      }
-
-      if (activeTripDeployedAtEl && state.deployedAt) {
-        activeTripDeployedAtEl.innerText = state.deployedAt;
-      }
-
-      if (activeTripActivityEl && state.params?.activity) {
-        activeTripActivityEl.innerText = state.params.activity;
+        if (deployedAtEl) deployedAtEl.innerText = state.deployedAt;
       }
 
       if (!state || (!state.params && !state.result)) {
@@ -103,6 +84,7 @@ window.addEventListener('load', function() {
             lastApiResult = state.result;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
             if (loader) loader.classList.add('hidden');
+            updateActiveMissionSummaryCard(lastApiResult); // Populate the new card
             if (setupView) setupView.classList.remove('hidden');
             changeStep(0);
             updateActiveMissionBadgeVisibility();
@@ -124,6 +106,7 @@ window.addEventListener('load', function() {
           // Otherwise, if params exist (e.g., activity selected, but no city), go to step 3 (location).
           if (state.params && state.params.cityInput) changeStep(3); // User has entered a city, so they were past step 2
           else changeStep(1); // Fresh start, go to step 1 (mission profile)
+          updateActiveMissionSummaryCard(null); // Clear card if no active mission
           updateActiveMissionBadgeVisibility();
         }
       }
@@ -138,6 +121,7 @@ window.addEventListener('load', function() {
 window.resumeActiveTrip = function() {
   if (lastApiResult) {
     draw(lastApiResult, 'summary');
+    updateActiveMissionSummaryCard(lastApiResult);
     updateActiveMissionBadgeVisibility();
   }
 };
@@ -167,6 +151,7 @@ window._confirmStartFreshTrip = function() {
 
   // Jump to profile creation
   changeStep(1);
+  updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   updateActiveMissionBadgeVisibility();
 };
 
@@ -226,6 +211,31 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
     handleGlobalError(e);
   }
 };
+
+/**
+ * Populates the active mission summary card on step 0.
+ */
+function updateActiveMissionSummaryCard(r) {
+  const container = document.getElementById('active-mission-summary-card');
+  if (!container || !r) {
+    if (container) container.classList.add('hidden');
+    return;
+  }
+  container.classList.remove('hidden');
+
+  let photoUrl = localStorage.getItem('active_mission_photo_url');
+  if (!photoUrl) {
+    photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+    localStorage.setItem('active_mission_photo_url', photoUrl);
+  }
+  
+  container.innerHTML = window.generateMissionCardHtml(r, {
+    photoUrl: photoUrl,
+    isDashboard: true,
+    showShuffle: true
+  });
+}
+
 
 // Explicitly expose to global window object
 window.process = process;
