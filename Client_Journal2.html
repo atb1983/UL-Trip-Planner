@@ -133,6 +133,27 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             ], draft.comfort || 'perfect')}
           </div>
 
+          <div class="journal-section sec-red">
+            <span class="journal-section-title">Technical Performance</span>
+            ${renderIconSelector('terrain', '🏔️ Terrain Difficulty', [
+              {val: 'easy', icon: '🛣️', label: 'Easy'},
+              {val: 'moderate', icon: '🥾', label: 'Moderate'},
+              {val: 'brutal', icon: '🧗', label: 'Brutal'}
+            ], draft.terrainRating || 'moderate')}
+            
+            ${renderIconSelector('gear-perf', '🎒 Gear Performance', [
+              {val: 'fail', icon: '❌', label: 'Fail'},
+              {val: 'good', icon: '🛠️', label: 'Okay'},
+              {val: 'perfect', icon: '💎', label: 'Solid'}
+            ], draft.gearRating || 'good')}
+
+            ${renderIconSelector('navigation', '🧭 Navigation Accuracy', [
+              {val: 'lost', icon: '🗺️', label: 'Lost'},
+              {val: 'good', icon: '📡', label: 'Good'},
+              {val: 'pro', icon: '🎯', label: 'Pro'}
+            ], draft.navigationRating || 'good')}
+          </div>
+
           <div class="journal-section">
             <span class="journal-section-title">Reflections</span>
             <div class="log-textarea-group">
@@ -147,6 +168,11 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
               <span id="trip-challenges-counter" class="char-counter">0/500</span>
             </div>
           </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 10px;">
+          <button onclick="saveCurrentTripLog()" style="margin:0; background: #2ecc71; flex: 2; height: 55px; border-radius: 12px;">💾 SAVE ADVENTURE</button>
+          <button onclick="showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; font-size: 13px; flex: 1; height: 55px; border-radius: 12px;">📜 HISTORY</button>
         </div>
       </div>
     `;
@@ -177,6 +203,11 @@ window.saveJournalDraft = function() {
   draft.trip = document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val');
   draft.fcst = document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val');
   draft.comfort = document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val');
+
+  // Technical Performance
+  draft.terrainRating = document.querySelector('#sel-terrain .icon-option.active')?.getAttribute('data-val');
+  draft.gearRating = document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val');
+  draft.navigationRating = document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val');
 
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
@@ -219,5 +250,106 @@ window.updateJournalPhotoPreview = function() {
   } else if (preview) {
     preview.classList.add('hidden');
   }
+};
+
+/**
+ * Export Trip to PDF (Re-added for Journal context)
+ */
+window.downloadTripReport = function(event) {
+  if (!lastApiResult) return alert("No adventure data to export.");
+  const btn = event.target;
+  if (btn.disabled || btn.innerText.includes("⏳")) return;
+
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ GENERATING PDF...";
+  btn.disabled = true;
+
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  if (cleanResult.weather && cleanResult.weather.days) delete cleanResult.weather.days; 
+  
+  google.script.run
+    .withSuccessHandler(base64 => {
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Trip_Report_${(lastApiResult.weather?.location || "Adventure").replace(/\s+/g, '_')}.pdf`;
+      link.click();
+
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
+    .exportMissionPdf(cleanResult);
+};
+
+window.saveCurrentTripLog = function() {
+  if (!lastApiResult) return alert("No trip data to save.");
+
+  const activityLink = document.getElementById('activity-link').value.trim();
+  if (activityLink && !window.isValidUrl(activityLink)) {
+    alert("Please enter a valid URL for the activity link (including http:// or https://).");
+    return;
+  }
+
+  const logEntry = {
+    missionParams: lastApiResult,
+    timestamp: Date.now(),
+    title: document.getElementById('journal-title').value,
+    desc: document.getElementById('journal-desc')?.value,
+    mode: 'pro', // Always 'pro' mode now
+    tripVibe: document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val') || 'good',
+    fcstAccuracy: document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val') || 'close',
+    comfortLevel: document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val') || 'perfect',
+    terrainRating: document.querySelector('#sel-terrain .icon-option.active')?.getAttribute('data-val') || 'moderate',
+    gearRating: document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val') || 'good',
+    navigationRating: document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val') || 'good',
+    // These fields are not yet in journal2, but included for future compatibility
+    actualDist: parseFloat(document.getElementById('log-actual-dist')?.value) || 0,
+    actualIntensity: document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val') || 'moderate',
+    actualDur: parseFloat(document.getElementById('log-actual-dur')?.value) || 0,
+    actualWeight: 0, // Not yet in journal2
+    activityLink: activityLink,
+    photoUrl: document.getElementById('trip-photo-url').value,
+    notes: document.getElementById('trip-notes').value,
+    challenges: document.getElementById('trip-challenges')?.value,
+    unusedItems: '', // Not yet in journal2
+    resourceManagementRating: 0, // Not yet in journal2
+    season: window.getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
+    tags: [] // Not yet in journal2
+  };
+
+  google.script.run
+    .withSuccessHandler(() => { alert('Trip journal saved to history!'); localStorage.removeItem('journal_draft'); })
+    .withFailureHandler(handleGlobalError)
+    .saveTripLog(logEntry);
+};
+
+window.showPastLogs = function() {
+  alert("History feature not yet implemented in this simplified version.");
+  // const overlay = document.getElementById('trip-logs-overlay');
+  // const container = document.getElementById('logs-list-container');
+  // container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">⌛ Loading History...</div>';
+  // overlay.classList.remove('hidden');
+  // google.script.run.withSuccessHandler(renderTripLogs).withFailureHandler(handleGlobalError).getTripLogs();
+};
+
+window.closePastLogs = function() { 
+  // document.getElementById('trip-logs-overlay').classList.add('hidden'); 
+};
+
+window.renderTripLogs = function(logs) {
+  // Simplified for now
+  alert("Rendering past logs is not fully implemented in this simplified version.");
+};
+
+window.loadLogEntry = function(sortedIndex, event) {
+  alert("Loading log entries is not fully implemented in this simplified version.");
+};
+
+window.deleteTripLog = function(index, event) {
+  alert("Deleting log entries is not fully implemented in this simplified version.");
 };
 </script>
