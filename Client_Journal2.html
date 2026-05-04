@@ -37,12 +37,14 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     
+    // Ensure the summary card picks up the activity link from the current draft
+    r.activityLink = draft.activityLink || "";
+
     // Defensive photo selection
     let photoUrl = draft.photoUrl;
     if (!photoUrl && window.ADVENTURE_IMAGES && window.ADVENTURE_IMAGES.length > 0) {
       photoUrl = window.ADVENTURE_IMAGES[0];
     }
-  
     const renderRating = (id, label, icon, currentVal) => `
       <div class="rating-row">
         <label>${label}</label>
@@ -69,7 +71,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           title: draft.title || "",
           isDashboard: false,
           actionButtonsHtml: '',
-          showShuffle: false
+          showShuffle: true
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
 
         <div style="padding: 20px;">
@@ -79,13 +81,15 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
               <label>Adventure Title</label>
               <input type="text" id="journal-title" class="log-textarea" style="padding: 12px; min-height: auto;"
                      placeholder="A memorable title for your adventure..." value="${draft.title || ''}"
-                     oninput="saveJournalDraft(); updateJournalHeaderTitle(this.value);">
+                     oninput="updateCharCounter('journal-title', 50); saveJournalDraft(); updateJournalHeaderTitle(this.value);">
+              <span id="journal-title-counter" class="char-counter">0/50</span>
             </div>
-            <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
+            <div class="log-textarea-group" style="margin-top: 25px; margin-bottom: 0;">
               <label>Short Description</label>
               <textarea id="journal-desc" class="log-textarea" rows="2"
                      placeholder="Quick summary of the day's vibe..."
-                     oninput="saveJournalDraft();">${draft.desc || ''}</textarea>
+                     oninput="updateCharCounter('journal-desc', 140); saveJournalDraft();">${draft.desc || ''}</textarea>
+              <span id="journal-desc-counter" class="char-counter">0/140</span>
             </div>
           </div>
 
@@ -290,6 +294,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
       setRating('tent', draft.tentRating || 3, true);
       setRating('sleep', draft.sleepRating || 3, true);
     }
+    updateCharCounter('journal-title', 50);
+    updateCharCounter('journal-desc', 140);
     updateCharCounter('trip-notes', 500);
     updateCharCounter('trip-challenges', 500);
 
@@ -512,5 +518,18 @@ window.loadLogEntry = function(sortedIndex, event) {
 
 window.deleteTripLog = function(index, event) {
   alert("Deleting log entries is not fully implemented in this simplified version.");
+};
+
+window.shuffleJournalPhoto = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  let newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+  while (newPhotoUrl === draft.photoUrl && window.ADVENTURE_IMAGES.length > 1) {
+    newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+  }
+  draft.photoUrl = newPhotoUrl;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+  if (typeof lastApiResult !== 'undefined' && lastApiResult) {
+    window.renderTripNotesPanel(lastApiResult);
+  }
 };
 </script>
