@@ -145,8 +145,18 @@ const SituationReportPresenter = {
     else if (isChilly) { clothingWeatherIcon = "❄️"; clothingWeatherTooltip = "Chilly Windows"; }
     else { clothingWeatherIcon = "👕"; clothingWeatherTooltip = "Standard Clothing Conditions"; }
 
+    // Build comprehensive weather tooltip with full persisted data
+    const weatherTemp = Math.round(check.temp || targetTemp || 0);
+    const weatherCondition = check.condition || "N/A";
+    const weatherWind = Math.round(check.wind || 0);
+    const weatherHumidity = check.humidity ? Math.round(check.humidity) : "N/A";
+    const weatherRain = maxRain ? Math.round(maxRain) : "0";
+    const weatherFeelsLike = check.feelsLike ? Math.round(check.feelsLike) : weatherTemp;
+    
+    const fullWeatherTooltip = `${clothingWeatherTooltip}\n\nTemperature: ${weatherTemp}°C (feels ${weatherFeelsLike}°C)\nWind: ${weatherWind} km/h\nHumidity: ${weatherHumidity}%\nPrecipitation: ${weatherRain}%\nCondition: ${weatherCondition}`;
+
     gearLogistics.weatherIcon = clothingWeatherIcon;
-    gearLogistics.weatherTooltip = clothingWeatherTooltip;
+    gearLogistics.weatherTooltip = fullWeatherTooltip;
 
     // Collect names of items explicitly rendered in Clothing, Dog, and Sleep sections
     const renderedItemNames = new Set();
