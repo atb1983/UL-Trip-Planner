@@ -1,7 +1,7 @@
 <details class="sit-rep-details" id="weather-card-id" open>
   <summary>
     <span>
-      <span id="weather-icon-grid">📡</span> <b>FORECAST</b> 
+      <span id="weather-icon-grid">📡</span> <b>METEO FORECAST</b>
       <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
       <span id="mock-badge" class="mock-badge hidden">MOCK DATA</span>
     </span>
@@ -64,9 +64,7 @@
       </div>
     </div>
 
-    <div id="weather-logic-injection">
-      <!-- Pulse, Timeline, Visibility, and Gear Logic injected here -->
-    </div>
+    <!-- Technical injections moved to Component_TacticalPulseCard -->
 
     <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:20px; font-size: 13px; width: 100%;">📊 VIEW FULL FORECAST</button>
   </div>
@@ -80,6 +78,7 @@
       transition: all 0.3s ease;
       grid-column: span 1;
       padding: 0 10px;
+      min-height: 180px; /* Ensure consistent height when closed */
     }
     #weather-card-id.sit-rep-details[open] {
       grid-column: span 3;

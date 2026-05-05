@@ -275,22 +275,21 @@ const SituationReportView = {
            `</span>`;
   },
 
-  renderPulse(current, nextChangeText, isNight) {
+  renderPulseContent(current, nextChangeText, isNight) {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
     const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
-    return `<details class="sit-rep-details" data-id="weather-pulse">` +
-      `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON WEATHER PULSE <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
-      `<div style="margin-top:8px;">${content}</div>` +
-      `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-        `📍 Current atmospheric telemetry and immediate outlook.` +
-      `</div>` +
-      `</details>`;
+    return `
+      <div style="margin-top:8px;">${content}</div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Current atmospheric telemetry and immediate outlook.
+      </div>
+    `;
   },
 
-  renderTimeline(hazardsByDate, dateLabels, weatherObj, duration) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -359,29 +358,27 @@ const SituationReportView = {
       }
     });
 
-    return `<details class="sit-rep-details" data-id="hazard-timeline">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.safety}">SUMMARY_ICON HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
-           `<div style="margin-top:8px;">${timelineHtml}</div>` +
-           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Chronological risk assessment for the mission window.` +
-           `</div>` +
-           `</details>`;
+    return `
+      <div style="margin-top:8px;">${timelineHtml}</div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Chronological risk assessment for the mission window.
+      </div>
+    `;
   },
 
-  renderVisibility(data) {
+  renderVisibilityContent(data) {
     const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
-    return `<details class="sit-rep-details" data-id="visibility-status">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.navigation}">SUMMARY_ICON VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
-           `<div style="margin-top:8px;">${content}</div>` +
-           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Optical clarity and light cycles for navigation.` +
-           `</div>` +
-           `</details>`;
+    return `
+      <div style="margin-top:8px;">${content}</div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Optical clarity and light cycles for navigation.
+      </div>
+    `;
   },
 
 
-  renderGearLogistics(data) {
+  renderGearLogisticsContent(data) {
     const isStandard = data.clothing.includes("Standard layers");
     const tactics = (data.advice === "No tactical adjustments.")
       ? `${data.clothing} recommended.`
@@ -396,13 +393,12 @@ const SituationReportView = {
         `Weights, nutrition, and hydration volumes are dynamically computed for this trip window.` +
       `</div></div>`;
 
-    return `<details class="sit-rep-details" data-id="gear-logic">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">SUMMARY_ICON GEAR LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
-           `<div style="margin-top:8px;">${content}</div>` +
-           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Technical setup reasoning and environmental loadout tactics.` +
-           `</div>` +
-           `</details>`;
+    return `
+      <div style="margin-top:8px;">${content}</div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Technical setup reasoning and environmental loadout tactics.
+      </div>
+    `;
   },
 
   renderGearLogisticsSummary(data) {
@@ -451,7 +447,7 @@ const SituationReportView = {
     `;
   },
 
-  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
+  renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
 
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const idx = Math.round(windDeg / 45) % 8; // Wind direction index (0-7)
@@ -763,12 +759,12 @@ const SituationReportView = {
         `</div>`;
       
       return stormStyles + 
-             `<details class="sit-rep-details pitch-assistant-details" data-id="environmental-tactics">` +
-             `<summary style="color: var(--accent);">${summaryHtml}</summary>` +
              `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
-             `</details>`;
+             `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+               `📍 Environmental strategy and technical pitch alignment.` +
+             `</div>`;
     } else {
-      return ""; // Return empty string if not overnight, so it doesn't render
+      return ""; // Return empty string if not overnight
     }
   },
   getWeatherEmoji(c, isNight = false) {
@@ -781,58 +777,14 @@ const SituationReportView = {
     return isNight ? '🌙' : '🌡️';
   },
 
-  renderSimplifiedWeatherCard(pulseHtml, timelineHtml, visibilityHtml, gearLogicHtml) {
-    // Helper to extract content from existing details structures, removing their wrappers
-    const extractContent = (html) => {
-      const match = html.match(/<div style="margin-top:8px;">([\s\S]*?)<\/div>/);
-      return match ? match[1] : '';
-    };
-
-    const pulseContent = extractContent(pulseHtml);
-    const timelineContent = extractContent(timelineHtml);
-    const visibilityContent = extractContent(visibilityHtml);
-    const gearLogicContent = extractContent(gearLogicHtml);
-
-    // Combine all content into a single structure
-    const combinedContent = `
-      <div style="margin-top:8px;">
-        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-          <h5 style="margin:0 0 8px 0; color:#3498db; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">📡 Weather Pulse</h5>
-          ${pulseContent}
-        </div>
-        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-          <h5 style="margin:0 0 8px 0; color:#e74c3c; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">⚠️ Hazard Timeline</h5>
-          ${timelineContent}
-        </div>
-        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-          <h5 style="margin:0 0 8px 0; color:#a29bfe; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">👁️ Visibility</h5>
-          ${visibilityContent}
-        </div>
-        <div>
-          <h5 style="margin:0 0 8px 0; color:#e67e22; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">🛡️ Gear Logic</h5>
-          ${gearLogicContent}
-        </div>
-      </div>
+  renderAdviceSectionContent(adviceHtml) {
+    if (!adviceHtml) return "";
+    return `
+      <div style="margin-top:8px;">${adviceHtml}</div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Consolidated environmental and gear tactical overview.
+        📍 Curated tactical recommendations and ultralight tips.
       </div>
     `;
-
-    return `<details class="sit-rep-details" data-id="simplified-weather-card">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON WEATHER & TACTICS <small style="opacity:0.6;">(Consolidated)</small></summary>` +
-           combinedContent +
-           `</details>`;
-  },
-
-  renderAdviceSection(adviceHtml) {
-    if (!adviceHtml) return "";
-    return `<details class="sit-rep-details" data-id="advice-section">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.strategy}">SUMMARY_ICON ADVICE & TIPS <small style="opacity:0.6;">(Recommendations)</small></summary>` +
-           `<div style="margin-top:8px;">${adviceHtml}</div>` +
-           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Curated tactical recommendations and ultralight tips.` +
-           `</div>` +
-           `</details>`;
   },
   getWeatherEmoji(c, isNight = false) { // This function is duplicated, keeping the one in Client_Utils.html
     if (!c) return isNight ? '🌙' : '🌡️';
