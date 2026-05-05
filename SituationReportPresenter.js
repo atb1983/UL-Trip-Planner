@@ -116,24 +116,25 @@ const SituationReportPresenter = {
     const isULloadout = sleepMode === 'ultralight';
     const T = CONFIG.SCORE_THRESHOLDS;
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
+    const isFreezing = targetTemp <= T.THERMAL_CRITICAL_LOW;
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (weatherObj?.current?.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
 
     let tacticalAdvice = (maxRain > 70) ? "High intensity rain cells predicted." : (maxRain >= 40 ? "Heavy rain predicted." : "No tactical adjustments.");
-    if (maxWind >= 30) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>High wind impact.</b>`;
-    else if (maxWind >= 15) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>Breezy conditions.</b>`;
-    if (isHot) tacticalAdvice += (tacticalAdvice ? " " : "") + `☀️ <b>High UV & Heat.</b>`;
+    if (maxWind >= 30) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `🚩 <b>High wind impact.</b>`;
+    else if (maxWind >= 15) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `🚩 <b>Breezy conditions.</b>`;
+    if (isHot) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `☀️ <b>High UV & Heat.</b>`;
 
-    if (targetTemp <= T.THERMAL_CRITICAL_LOW) tacticalAdvice += (tacticalAdvice ? " " : "") + `🧊 <b>Freezing conditions.</b>`;
-    else if (isChilly) tacticalAdvice += (tacticalAdvice ? " " : "") + `❄️ <b>Chilly windows.</b>`;
+    if (isFreezing) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `🧊 <b>Freezing conditions.</b>`;
+    else if (isChilly) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `❄️ <b>Chilly windows.</b>`;
 
-    if (isMuddy) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>${terrainMsg}</b>`;
-    if (isULloadout) tacticalAdvice += (tacticalAdvice ? " " : "") + `⚠️ <b>Minimalist loadout system.</b>`;
+    if (isMuddy) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `⚠️ <b>${terrainMsg}</b>`;
+    if (isULloadout) tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `⚠️ <b>Minimalist loadout system.</b>`;
 
     // Suggest Ultralight if conditions are ideal
     const condition = (check.condition || "").toLowerCase();
     if (condition.includes("clear") && check.temp > 15 && !isULloadout) {
-      tacticalAdvice += (tacticalAdvice ? " " : "") + `💡 <b>Ultralight loadout suggested for these clear, warm conditions.</b>`;
+      tacticalAdvice = tacticalAdvice.replace("No tactical adjustments.", "") + `💡 <b>Ultralight loadout suggested.</b>`;
     }
 
     const gearLogistics = {
@@ -202,12 +203,6 @@ const SituationReportPresenter = {
     const location = (weatherMode === 'mock') ? "🧪 Mock City" : (cityInput || (weatherObj && weatherObj.location) || "Manual Location");
     const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
     const updateInfo = `${updatedText}`;
-
-    if (targetTemp <= T.THERMAL_CRITICAL_LOW) {
-      gearLogistics.clothing += ' + <b style="color: #e67e22;">Heavy Insulation</b> + <b style="color: #e67e22;">Insulated Gloves</b> + <b style="color: #e67e22;">Insulated Socks</b>';
-    } else if (isChilly) {
-      gearLogistics.clothing += ' + <b style="color: #e67e22;">Thermal Layer</b> + <b style="color: #e67e22;">Light Gloves</b> + <b style="color: #e67e22;">Thermal Socks</b>';
-    }
 
     const isOvernightTrip = duration === 'overnight';
     const envTacticsHtml = SituationReportView.renderEnvTacticsContent(

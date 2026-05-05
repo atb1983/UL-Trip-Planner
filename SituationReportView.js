@@ -100,7 +100,7 @@ const SituationReportView = {
         }
         .situation-sub-card {
           background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.05);
+          border: 1px solid rgba(255,255,255,0.1);
           border-radius: 8px;
           padding: 8px 10px;
           display: flex;
@@ -164,8 +164,16 @@ const SituationReportView = {
            overflow: hidden; position: relative; z-index: 1;
            cursor: pointer;
         }
+        details.sit-rep-details:nth-child(5) { 
+           grid-column: span 2; 
+        }
+        details.sit-rep-details:hover { 
+           border-color: rgba(52, 152, 219, 0.4);
+           box-shadow: 0 0 20px rgba(52, 152, 219, 0.15);
+           transform: translateY(-2px);
+        }
         details.sit-rep-details[open] { 
-           grid-column: span 3; z-index: 100;
+           grid-column: span 3 !important; z-index: 100;
            opacity: 1 !important;
            box-shadow: 0 15px 50px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.25);
@@ -386,11 +394,11 @@ const SituationReportView = {
       : (isStandard
           ? `${data.clothing} recommended. Note: ${data.advice}`
           : `We suggest ${data.clothing} due to ${data.advice}`);
-
+    
     const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
       `<div style="margin-bottom: 8px;">⚡ <b>Tactics:</b> ${tactics}</div>` +
       `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> profile <i style="opacity: 0.7; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
-      `<div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; opacity: 0.5; font-size: 12px; font-style: italic;">` +
+      `<div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; opacity: 0.5; font-size: 12px; font-style: italic;">` +
         `Weights, nutrition, and hydration volumes are dynamically computed for this trip window.` +
       `</div></div>`;
 
@@ -408,13 +416,17 @@ const SituationReportView = {
       ? `Operational profile: Standard layers.`
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
 
+    const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;">— ${data.gearRange} SETUP</span>`;
+
     return `
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <div style="font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 18px;">🛡️</span> TRIP LOGIC <span style="opacity: 0.4; font-weight: 400;">— ${data.gearRange} SETUP</span>
-        </div>
-        
-        <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 14px; line-height: 1.4;">
+      <details class="gear-logic-collapsible" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden;">
+        <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 18px;">🛡️</span> TRIP LOGIC ${minimizedLabel}
+          </div>
+          <span class="collapse-icon">▾</span>
+        </summary>
+        <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4;">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: #e67e22; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">📡 Context</div>
             System optimized for <b>${data.minTemp}º</b> minimum feel temperature.
@@ -429,12 +441,11 @@ const SituationReportView = {
             <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
             Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
           </div>
+          <div style="margin-top:4px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
+            Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
+          </div>
         </div>
-
-        <div style="margin-top:10px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
-          Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
-        </div>
-      </div>
+      </details>
     `;
   },
 
