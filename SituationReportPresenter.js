@@ -259,6 +259,9 @@ const SituationReportPresenter = {
       journalTechNotes = "Log generation failed. Please check mission parameters.";
     }
 
+    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
+    const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
+
     // 2. Calculate dynamic icons reflecting status/completion
     const sectionIcons = [
       '📋', // Mission Plan (System)
@@ -268,7 +271,8 @@ const SituationReportPresenter = {
       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
       '🛡️', // Gear Logic
-      '🎒'  // Checklist (Essentials)
+      '🎒', // Checklist (Essentials)
+      '💡'  // Advice & Tips
     ];
 
     // 3. Briefing sections for the primary grid (Optimized 8-section layout)
@@ -280,7 +284,8 @@ const SituationReportPresenter = {
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics),
-      this._prepareEssentials(result.essentialsList)
+      this._prepareEssentials(essentials),
+      SituationReportView.renderAdviceSection(adviceHtml)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -300,7 +305,7 @@ const SituationReportPresenter = {
       },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
-      advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
+      advice: adviceList,
       envTacticsHtml: "", // Now integrated in briefing grid
       skyTimelineHtml: "", // Now integrated in briefing grid
       journalTechNotes: journalTechNotes.trim(),
