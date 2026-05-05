@@ -162,9 +162,15 @@ window.generateMissionCardHtml = function(r, options = {}) {
   const isDeployed = !!r.deployedAt;
   const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
   const titleText = isDeployed ? "ACTIVE MISSION" : (title || location.toUpperCase());
-  const statusLabel = isDeployed ? `Deployed: ${r.deployedAt}` : (isMock ? 'Data Simulation' : `Outlook: ${r.briefing?.modeLabel || 'Live'}`);
-  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   const updateInfo = r.briefing?.updateInfo || "";
+
+  const statusParts = [];
+  if (isDeployed) statusParts.push(`🗓️ Deployed: ${r.deployedAt}`);
+  else if (!isMock) statusParts.push(`🗓️ Outlook: ${r.briefing?.modeLabel || 'Live'}`);
+  statusParts.push(season);
+  if (updateInfo) statusParts.push(updateInfo);
+
+  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
 
@@ -218,7 +224,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${titleText}${mockBadge}</h3>
           ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
           <div id="${isDashboard ? 'active-mission-details' : ''}" style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
-            🗓️ ${statusLabel} • ${season} ${updateInfo ? ` • ${updateInfo}` : ''}
+            ${statusParts.join(' • ')}
           </div>
           ${r.activityLink && window.isValidUrl(r.activityLink) ? `<a id="${isDashboard ? 'active-mission-activity-link' : ''}" href="${r.activityLink}" target="_blank" title="Open external activity tracking (Strava, Gaia, etc.)" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
           ${missionSpecsHtml}
