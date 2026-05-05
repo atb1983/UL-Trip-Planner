@@ -40,7 +40,7 @@ const SituationReportView = {
     'other': 'rgba(155, 89, 182, 0.05)'
   },
 
-  renderBriefing(data, answers = {}) {
+  renderBriefing(data, missionPlanContent = "") {
     const commonStyles = this._getBriefingStyles();
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
@@ -63,7 +63,7 @@ const SituationReportView = {
         </div>
       </div>`;
 
-    return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
+    return commonStyles + this.renderCard(briefingTitle + missionPlanContent, `briefing briefing-${data.severityColor}`, '');
   },
 
   /**
@@ -82,6 +82,14 @@ const SituationReportView = {
           position: relative; margin-bottom: 20px; 
           background: #1a1a1a; border-radius: 12px; padding: 20px;
           box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        .situation-sub-card {
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.05);
+          border-radius: 8px;
+          padding: 8px 10px;
+          display: flex;
+          flex-direction: column;
         }
         .briefing-bg-overlay { 
            position: absolute; top: -30px; right: -15px; font-size: 180px; opacity: 0.04; 
@@ -764,6 +772,69 @@ const SituationReportView = {
     }
   },
   getWeatherEmoji(c, isNight = false) {
+    if (!c) return isNight ? '🌙' : '🌡️';
+    const cond = c.toLowerCase();
+    if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
+    if (cond.includes('cloud')) return '☁️';
+    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️'; // Moon icon for clear night
+    if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+    return isNight ? '🌙' : '🌡️';
+  },
+
+  renderSimplifiedWeatherCard(pulseHtml, timelineHtml, visibilityHtml, gearLogicHtml) {
+    // Helper to extract content from existing details structures, removing their wrappers
+    const extractContent = (html) => {
+      const match = html.match(/<div style="margin-top:8px;">([\s\S]*?)<\/div>/);
+      return match ? match[1] : '';
+    };
+
+    const pulseContent = extractContent(pulseHtml);
+    const timelineContent = extractContent(timelineHtml);
+    const visibilityContent = extractContent(visibilityHtml);
+    const gearLogicContent = extractContent(gearLogicHtml);
+
+    // Combine all content into a single structure
+    const combinedContent = `
+      <div style="margin-top:8px;">
+        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <h5 style="margin:0 0 8px 0; color:#3498db; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">📡 Weather Pulse</h5>
+          ${pulseContent}
+        </div>
+        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <h5 style="margin:0 0 8px 0; color:#e74c3c; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">⚠️ Hazard Timeline</h5>
+          ${timelineContent}
+        </div>
+        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+          <h5 style="margin:0 0 8px 0; color:#a29bfe; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">👁️ Visibility</h5>
+          ${visibilityContent}
+        </div>
+        <div>
+          <h5 style="margin:0 0 8px 0; color:#e67e22; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">🛡️ Gear Logic</h5>
+          ${gearLogicContent}
+        </div>
+      </div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Consolidated environmental and gear tactical overview.
+      </div>
+    `;
+
+    return `<details class="sit-rep-details" data-id="simplified-weather-card">` +
+           `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON WEATHER & TACTICS <small style="opacity:0.6;">(Consolidated)</small></summary>` +
+           combinedContent +
+           `</details>`;
+  },
+
+  renderAdviceSection(adviceHtml) {
+    if (!adviceHtml) return "";
+    return `<details class="sit-rep-details" data-id="advice-section">` +
+           `<summary style="color: ${this.CATEGORY_COLORS.strategy}">SUMMARY_ICON ADVICE & TIPS <small style="opacity:0.6;">(Recommendations)</small></summary>` +
+           `<div style="margin-top:8px;">${adviceHtml}</div>` +
+           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+             `📍 Curated tactical recommendations and ultralight tips.` +
+           `</div>` +
+           `</details>`;
+  },
+  getWeatherEmoji(c, isNight = false) { // This function is duplicated, keeping the one in Client_Utils.html
     if (!c) return isNight ? '🌙' : '🌡️';
     const cond = c.toLowerCase();
     if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
