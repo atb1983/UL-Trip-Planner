@@ -318,9 +318,9 @@ const SituationReportPresenter = {
 
   _prepareEnvTactics(html) {
     if (!html) return "";
-    return html + `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-        `📍 Environmental strategy and technical pitch alignment.` +
-      `</div>`;
+    const footer = `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+                   `📍 Environmental strategy and technical pitch alignment.</div>`;
+    return html.replace('</details>', footer + '</details>');
   },
 
   _prepareEssentials(list) {
