@@ -53,7 +53,7 @@ const SituationReportView = {
       <div class="briefing-header">
         <div class="briefing-bg-overlay">${actEmoji}</div>
         ${missionScoreBadge}
-        <span>TRIP BRIEFING <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
+        <span>PREPARING ADVENTURE <small style="opacity:0.6; font-weight:normal;">(${data.modeLabel})</small></span>
       </div>`;
 
     const sectionsGrid = `<div class="briefing-sections-grid">${data.sections.join('')}</div>`;
@@ -63,9 +63,13 @@ const SituationReportView = {
   _getBriefingStyles() {
     return `
       <style>
-        .advice-card { position: relative; margin-bottom: 20px; }
+        .advice-card { 
+          position: relative; margin-bottom: 20px; 
+          background: #1a1a1a; border-radius: 12px; padding: 20px;
+          box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
         .briefing-bg-overlay { 
-           position: absolute; top: -20px; right: -10px; font-size: 160px; opacity: 0.05; 
+           position: absolute; top: -20px; right: -10px; font-size: 160px; opacity: 0.07; 
            pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
         }
         .mission-score-badge {
@@ -78,16 +82,17 @@ const SituationReportView = {
            padding-top: 45px; margin-bottom: 12px; position: relative;
         }
         .briefing-header span { 
-           grid-column: span 5; color: #3498db; font-size: 17px; 
+           grid-column: span 5; color: #3498db; font-size: 20px; 
            font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; 
            border-bottom: 2px solid rgba(52, 152, 219, 0.2); padding-bottom: 5px; margin-bottom: 5px;
+           text-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
         .briefing-sections-grid {
            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 10px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          padding: 12px; font-size: 14px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
           flex-direction: column; justify-content: center; text-align: center; gap: 4px;
         }
         details.sit-rep-details[open] summary { 
@@ -104,13 +109,13 @@ const SituationReportView = {
         details.sit-rep-details summary small { display: none; }
         details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { 
-           background: rgba(25, 25, 25, 0.95); border: 1px solid rgba(255,255,255,0.08); 
+           background: #222; border: 1px solid rgba(255,255,255,0.12); 
            border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
            overflow: hidden;
         }
         details.sit-rep-details[open] { 
-           background: #111; grid-column: span 5; z-index: 10;
+           background: #0a0a0a; grid-column: span 5; z-index: 10;
            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
            border-color: rgba(255,255,255,0.2);
         }
