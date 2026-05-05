@@ -51,13 +51,14 @@ const SituationReportView = {
     const isDeployed = !!data.deployedAt;
     const titleText = isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE";
     const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
+    const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     const briefingTitle = `
       <div class="briefing-header">
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         ${missionScoreBadge}
         <div class="briefing-header-text">
-          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}</span>
+          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}${mockBadge}</span>
           <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
         </div>
       </div>`;

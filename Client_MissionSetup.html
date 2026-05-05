@@ -166,7 +166,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
     const loader = document.getElementById('loader');
-    if (loader) {
       loader.classList.remove('hidden');
       updateLoaderTip();
       const loaderMessage = document.getElementById('loader-message');
@@ -185,7 +184,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       google.script.run
         .withFailureHandler(handleGlobalError)
         .setMissionLockState(false);
-    }
   } else {
     // Subtle UI feedback for loadout change
     const gearTab = document.getElementById('view-gear-tab');
