@@ -16,6 +16,100 @@ const GearUtils = {
   }
 };
 
+/**
+ * Bespoke sequence for Mission Commitment.
+ * Features a screen shake and tactical "Datalink" messaging.
+ */
+window.fireMissionCommitSequence = function() {
+  console.log("🛰️ [SYSTEM] Mission Parameters Secured.");
+  
+  // 1. Confetti Side-Bursts (Gold and Blue)
+  if (typeof confetti === 'function') {
+    confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+    confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+  }
+
+  // 2. Tactical Toast
+  if (typeof showToast === 'function') {
+    showToast("🛰️ DATALINK ESTABLISHED: Logistics Synchronized.");
+  }
+  
+  // 3. UI "Lock" Behavior: Shake and Pulse
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    // Add a temporary shake animation
+    resultView.style.transition = 'none';
+    const shakeIntensity = 4;
+    let startTime = null;
+    
+    const shake = (timestamp) => {
+      if (!startTime) startTime = timestamp;
+      const progress = timestamp - startTime;
+      if (progress < 400) {
+        const x = (Math.random() - 0.5) * shakeIntensity;
+        const y = (Math.random() - 0.5) * shakeIntensity;
+        resultView.style.transform = `translate(${x}px, ${y}px)`;
+        requestAnimationFrame(shake);
+      } else {
+        resultView.style.transform = '';
+        resultView.style.transition = 'filter 0.4s ease';
+        // Pulse brightness like a scan
+        resultView.style.filter = 'brightness(1.4) saturate(1.2)';
+        setTimeout(() => resultView.style.filter = '', 400);
+      }
+    };
+    requestAnimationFrame(shake);
+  }
+};
+
+/**
+ * Celebration sequence for mission commitment.
+ * Replaces the basic showToast with a visual "Success" event.
+ */
+window.fireSuccessSequence = function() {
+  console.log("🚀 [SUCCESS] Mission Committed!");
+  
+  // 1. Confetti Burst (if canvas-confetti is available)
+  if (typeof confetti === 'function') {
+    const duration = 3 * 1000;
+    const end = Date.now() + duration;
+
+    (function frame() {
+      confetti({
+        particleCount: 3,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+      confetti({
+        particleCount: 3,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+  }
+
+  // 2. Celebration Feedback
+  if (typeof showToast === 'function') {
+    showToast("⚡ MISSION COMMITTED: Gear Locked & Logged!");
+  }
+  
+  // 3. UI Haptic-like Flash
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    resultView.style.transition = 'filter 0.2s ease';
+    resultView.style.filter = 'brightness(1.5) saturate(1.2)';
+    setTimeout(() => resultView.style.filter = '', 200);
+  }
+};
+
 const CATEGORY_COLORS = {
   'nutrition': '#2ecc71', // Green
   'safety': '#e74c3c',    // Red
