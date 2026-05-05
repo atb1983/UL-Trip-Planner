@@ -277,7 +277,7 @@ const SituationReportPresenter = {
     const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
 
-    // 3. Calculate dynamic icons reflecting status/completion for the new consolidated grid layout
+    // 3. Prepare the grid HTML for the interactive cards
     const sections = [
       `<div id="weather-card-placeholder"></div>`, // Weather Card
       `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card      
@@ -285,6 +285,7 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['🛡️', '📡', '🏕️', '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -310,7 +311,7 @@ const SituationReportPresenter = {
         },
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
       },
-      gearLogistics: gearLogistics, // Ensure gearLogistics is returned
+      gearLogistics: gearLogistics,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,
@@ -318,6 +319,7 @@ const SituationReportPresenter = {
       envTacticsContentHtml: envTacticsContentHtml,
       skyTimelineContentHtml: skyTimelineContentHtml,
       adviceContentHtml: adviceContentHtml,
+      sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
       journalTechNotes: journalTechNotes.trim(),
