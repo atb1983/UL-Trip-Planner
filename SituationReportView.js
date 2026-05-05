@@ -106,6 +106,12 @@ const SituationReportView = {
           display: flex;
           flex-direction: column;
         }
+        .briefing-sections-grid {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 15px;
+          margin-top: 20px;
+        }
         .briefing-bg-overlay { 
            position: absolute; top: -30px; right: -15px; font-size: 180px; opacity: 0.04; 
            pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
@@ -168,15 +174,28 @@ const SituationReportView = {
            grid-column: span 2; 
         }
         details.sit-rep-details:hover { 
-           border-color: rgba(52, 152, 219, 0.4);
-           box-shadow: 0 0 20px rgba(52, 152, 219, 0.15);
-           transform: translateY(-2px);
+           border-color: rgba(52, 152, 219, 0.6);
+           box-shadow: 0 0 25px rgba(52, 152, 219, 0.25), inset 0 0 10px rgba(52, 152, 219, 0.1);
+           transform: translateY(-3px);
+           z-index: 2;
+        }
+        details.sit-rep-details:active {
+           transform: scale(0.98); /* Slightly shrink on click */
+           box-shadow: 0 0 15px rgba(52, 152, 219, 0.15), inset 0 0 5px rgba(52, 152, 219, 0.05);
+           transition: transform 0.1s ease-out, box-shadow 0.1s ease-out; /* Quick transition for active state */
         }
         details.sit-rep-details[open] { 
            grid-column: span 3 !important; z-index: 100;
            opacity: 1 !important;
            box-shadow: 0 15px 50px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.25);
+        }
+        details.sit-rep-details.locked-card {
+          opacity: 0.4;
+          filter: grayscale(1);
+          cursor: not-allowed;
+          pointer-events: none; /* Disable default details toggle */
+          border-color: rgba(255,255,255,0.05) !important;
         }
         /* Stability and Dimming during animation */
         .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
@@ -212,14 +231,15 @@ const SituationReportView = {
         @keyframes grid-glow-storm { 0%, 100% { box-shadow: 0 0 5px rgba(255, 118, 117, 0.3); } 50% { box-shadow: 0 0 20px rgba(255, 118, 117, 0.6); } }
         .rose-glow-night { animation: grid-glow-night 3s infinite ease-in-out; border: 1px solid rgba(162, 155, 254, 0.3) !important; }
         .rose-glow-storm { animation: grid-glow-storm 1.5s infinite ease-in-out; border: 1px solid rgba(255, 118, 117, 0.5) !important; }
+        @keyframes pulse-success { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.9; } }
 
         .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
         .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
 
         .category-footer {
           margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1);
-          display: flex; justify-content: space-between; font-size: 11px;
-          text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6;
+          display: flex; justify-content: flex-end; font-size: 10px;
+          text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6; gap: 15px;
         }
         
         .weight-legend {
@@ -271,7 +291,7 @@ const SituationReportView = {
     const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
     
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply both border and background
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; border-bottom: 1px solid rgba(255,255,255,0.05);`; // Apply border, bg, and separation
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
 
@@ -280,7 +300,7 @@ const SituationReportView = {
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
-             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;
   },
 
@@ -787,15 +807,6 @@ const SituationReportView = {
         📍 Curated tactical recommendations and ultralight tips.
       </div>
     `;
-  },
-  getWeatherEmoji(c, isNight = false) { // This function is duplicated, keeping the one in Client_Utils.html
-    if (!c) return isNight ? '🌙' : '🌡️';
-    const cond = c.toLowerCase();
-    if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
-    if (cond.includes('cloud')) return '☁️';
-    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️'; // Moon icon for clear night
-    if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
-    return isNight ? '🌙' : '🌡️';
   },
 
   getWeatherSeverity(slot, isHighIntensity) {
