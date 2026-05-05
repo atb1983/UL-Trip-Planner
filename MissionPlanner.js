@@ -122,16 +122,12 @@ class MissionPlanner {
     wrapInIcons(result.dog);
 
     result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
-    result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
+    result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾"))); // Ensure activityIcon is set
     
     // Generate the card and the grid separately
-    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
+    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing, reportData.missionPlanContent);
     result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
-
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
-    result.envTacticsHtml = reportData.envTacticsHtml;
-    result.skyTimelineHtml = reportData.skyTimelineHtml;
-    result.nutritionHtml = reportData.nutritionHtml;
     result.techSummaryHtml = reportData.techSummaryHtml;
     result.essentialsList = reportData.essentialsList;
     result.actionButtonLabel = reportData.actionButtonLabel;
@@ -139,8 +135,6 @@ class MissionPlanner {
     result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
       ? reportData.journalTechNotes.trim()
       : "MISSION LOG: [DATA UNAVAILABLE]\nPlease refresh the mission to regenerate technical notes.";
-    
-    console.log("> [JOURNAL-LOG] Final journalTechNotes content (first 200 chars):", result.journalTechNotes.substring(0, 200));
 
     result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
     result.nutritionMeta = { 

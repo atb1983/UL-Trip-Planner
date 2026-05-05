@@ -194,7 +194,8 @@ const SituationReportPresenter = {
       return isBaseGear || isSafetyExtra || isNut;
     });
 
-    const location = cityInput || (weatherObj && weatherObj.location) || "Manual Location";
+    // Ensure "Mock City" is used when in simulation mode
+    const location = (weatherMode === 'mock') ? "🧪 Mock City" : (cityInput || (weatherObj && weatherObj.location) || "Manual Location");
     const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
     const refreshIcon = (weatherObj && !weatherObj.isManual && startIdx === 0) ? ` <span onclick="event.stopPropagation(); refreshApp()" style="cursor: pointer; color: var(--accent); font-weight: bold;" title="Recalculate & Reload App">🔄</span>` : "";
     const updateInfo = `${updatedText}${refreshIcon}`;

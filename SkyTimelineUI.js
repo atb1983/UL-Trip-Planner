@@ -304,7 +304,7 @@ const SkyTimelineUI = {
       `<details class="sit-rep-details" data-id="sky-timeline">` +
         `<summary style="color: var(--accent);">${summaryHtml}</summary>` +
         `<div class="sky-info-content-wrapper">` +
-          <div class="sky-track" style="margin-top: 15px;">
+          `<div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
           </div>
           <div class="sky-info-content">

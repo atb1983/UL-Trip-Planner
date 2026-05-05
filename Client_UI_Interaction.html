@@ -47,9 +47,7 @@ function switchMainTab(tabId) {
   }
   document.querySelectorAll('.result-tab-content').forEach(content => {
     content.classList.toggle('hidden', content.id !== `view-${tabId}-tab`);
-      showToast("🎒 Review recommended gear and pack your backpack!");
-    }
-  }
+  });
 
   // Apply content locking classes to prevent interaction with verified tabs
   const briefingTab = document.getElementById('view-briefing-tab');
