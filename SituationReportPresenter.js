@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result, deployedAt } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
     const astroEvents = weatherObj?.astroEvents || [];
@@ -115,7 +115,7 @@ const SituationReportPresenter = {
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (weatherObj?.current?.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
 
-    let tacticalAdvice = (maxRain > 70) ? "High intensity rain cells predicted." : (maxRain >= 40 ? "Heavy rain predicted." : "");
+    let tacticalAdvice = (maxRain > 70) ? "High intensity rain cells predicted." : (maxRain >= 40 ? "Heavy rain predicted." : "No tactical adjustments.");
     if (maxWind >= 30) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>High wind impact.</b>`;
     else if (maxWind >= 15) tacticalAdvice += (tacticalAdvice ? " " : "") + `🚩 <b>Breezy conditions.</b>`;
     if (isHot) tacticalAdvice += (tacticalAdvice ? " " : "") + `☀️ <b>High UV & Heat.</b>`;
@@ -131,8 +131,6 @@ const SituationReportPresenter = {
     if (condition.includes("clear") && check.temp > 15 && !isULloadout) {
       tacticalAdvice += (tacticalAdvice ? " " : "") + `💡 <b>Ultralight loadout suggested for these clear, warm conditions.</b>`;
     }
-
-    if (!tacticalAdvice) tacticalAdvice = "No tactical adjustments.";
 
     const gearLogistics = {
       clothing: (maxRain >= 40 || maxWind >= 30) ? '<b style="color: #e67e22;">Full Technical Shell</b>' : (maxWind >= 15 ? '<b style="color: #e67e22;">Windbreaker / Shell</b>' : (isHot ? '<b style="color: #e67e22;">Sun Hoodie & Suncream</b>' : "Standard layers")),
@@ -228,23 +226,14 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
-    // Optimized briefing sections
+    // Optimized Section Order: Strategy -> Environment -> Logistics -> Mission Summary
     const sections = [
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
-
-    // Calculate status icons for each section based on available data
-    const sectionIcons = [
-       '📋', // Plan (always set)
-       '📡', // Status (Live data)
-       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
-       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
-       '🛡️' // Logic
-    ];
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -258,12 +247,12 @@ const SituationReportPresenter = {
       const formattedDate = dateLabels[0].date;
       const missionTitle = `${formattedDate} | ${location} | ${activity.toUpperCase()}`;
       
-      const safeAdvice = tacticalAdvice === "No tactical adjustments." ? "" : tacticalAdvice.replace(/<[^>]*>?/gm, '').trim();
+      // Remove generic placeholders for the final log
+      const finalTactical = tacticalAdvice === "No tactical adjustments." ? "" : tacticalAdvice.replace(/<[^>]*>?/gm, '').trim();
 
-      console.log("> [JOURNAL-LOG] Weight calculated:", totalWeight);
       journalTechNotes = `[TITLE: ${missionTitle}]\n` +
         `[MISSION LOG: ${location.toUpperCase()}]\n` +
-        `Date: ${formattedDate} (${dateLabels[0].weekday})\n` +
+        `Date: ${dateLabels[0].date} (${dateLabels[0].weekday})\n` +
         `Objective: ${activity.toUpperCase()} (${duration})\n` +
         `Safety Score: ${score.value}/100\n` +
         `Thermal Target: ${targetTemp}ºC (${gearRange} Profile)\n\n` +
@@ -275,8 +264,8 @@ const SituationReportPresenter = {
         `- Loadout Weight: ${totalWeight} kg\n` +
         `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
         `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
-        (safeAdvice ? `TACTICAL NOTES:\n${safeAdvice}` : "");
-
+        `TACTICAL NOTES:\n` +
+        `${(tacticalAdvice || "Standard operational guidelines apply.").replace(/<[^>]*>?/gm, '').trim()}`;
       console.log("> [JOURNAL-LOG] Final string assembly successful.");
     } catch (e) {
       console.error("Journal Gen Error:", e);
@@ -284,23 +273,15 @@ const SituationReportPresenter = {
     }
 
     return {
-      briefing: { 
-        score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
-        modeLabel, 
-        location, 
-        updateInfo, 
-        severityColor: severityClass, 
-        sections, 
-      sectionIcons,
-      deployedAt: deployedAt || null 
-    },
+      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections, sectionsConfig: CONFIG.SECTIONS_CONFIG },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
       envTacticsHtml: envTacticsHtml,
       skyTimelineHtml: skyTimelineHtml,
       journalTechNotes: journalTechNotes.trim(),
-      actionButtonLabel: "COMMIT ADVENTURE" // Renamed from DEPLOY
+      sectionIcons: sectionIcons,
+      actionButtonLabel: "COMMIT ADVENTURE"
     };
   },
 
