@@ -30,7 +30,6 @@ function draw(r, targetTab = 'briefing') { // Global function
     lastApiResult = r;
     
     const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
 
     // Reveal views immediately to prevent "stuck" UI if a non-critical sub-component fails
     document.getElementById('result-view').classList.remove('hidden');
@@ -43,7 +42,6 @@ function draw(r, targetTab = 'briefing') { // Global function
     if (window.isMissionLocked && targetTab === 'briefing') targetTab = 'summary';
 
     // Ensure timestamp is visible if locked
-    if (window.isMissionLocked && r.deployedAt) document.getElementById('deployed-at-time').innerText = r.deployedAt;
 
     // Tab navigation
     if (typeof switchMainTab === 'function') switchMainTab(targetTab);
@@ -51,8 +49,6 @@ function draw(r, targetTab = 'briefing') { // Global function
     console.log("> [DRAW] Layout visible. Updating sub-components...");
 
     _updateBasicUI(r);
-    _updateHazards(r);
-    _updateWeather(r);
     _updateGearSections(r);
     _updateNutrition(r);
 
@@ -92,18 +88,13 @@ function _updateBasicUI(r) { // Global function
   if (!r) return;
   
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
-  
   renderChecklist(r.essentialsList);
-  // document.getElementById('city-id-store').value = hasW ? w.cityId : ""; // Removed, not used
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   const updateInfoEl = document.getElementById('out-update-info');
   if (window.isMissionLocked && r.deployedAt) {
     updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
   } else {
     updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
-  }
-  document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
-  document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || ""; // Main header card
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
@@ -155,181 +146,7 @@ function _updateBasicUI(r) { // Global function
     gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
     gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
   }
-}
-
-function _updateHazards(r) { // Global function
-  const banner = document.querySelector('.status-banner');
-  if (banner && r.duration) banner.setAttribute('data-duration', r.duration.toLowerCase());
-}
-
-function _updateWeather(r) { // Global function
-  if (!r.weather) return;
-  const w = r.weather, startIdx = parseInt(r.startDate) || 0, mDay1 = w.days[startIdx];
-  if (!mDay1) { console.warn("Day data missing for startIdx:", startIdx); return; }
-
-  const isNightNow = (w.dt < w.sunriseRaw || w.dt > w.sunsetRaw);
-  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
-  const act = (r.activity || "").toLowerCase();
-  const isHighIntensity = act.includes("running") || act.includes("cycling");
-
-  document.getElementById('weather-header-dates').innerText = (isOvernight && w.days[startIdx+1]) ? `${mDay1.dateLabel} - ${w.days[startIdx+1].dateLabel}` : "";
-  
-  const snapshotSlot = (startIdx === 0) ? w.current : mDay1.start;
-  document.getElementById('weather-snapshot-icon').innerText = getWeatherEmoji(snapshotSlot?.condition, (startIdx === 0 && isNightNow));
-  applyWeatherStyles('weather-snapshot-temp', 'temp', snapshotSlot.temp);
-  
-  // Daylight Progress
-  const progressWrapper = document.getElementById('daylight-progress-wrapper');
-  if (progressWrapper && w.sunriseRaw && w.sunsetRaw && startIdx === 0) {
-    const now = w.dt; // SOLID: Use the data's timestamp to stay synced with mock scenarios
-    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
-    const fillEl = document.getElementById('daylight-progress-fill');
-    const labelEl = document.getElementById('daylight-label-text');
-    const percentEl = document.getElementById('daylight-percent-text');
-    const iconRow = document.getElementById('solar-icons-today');
-    
-    let remainingPercent = 100;
-    let remainingText = "0h 0m";
-
-    if (isDay) {
-      // DAY MODE: Tracking progress until Sunset
-      labelEl.innerText = "Daylight";
-      const themeColor = "var(--sun)";
-      fillEl.style.background = themeColor;
-      iconRow.style.color = themeColor;
-      percentEl.style.color = themeColor;
-      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
-
-      const total = w.sunsetRaw - w.sunriseRaw;
-      const elapsed = now - w.sunriseRaw;
-      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
-      const diff = w.sunsetRaw - now;
-      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
-    } else {
-      // NIGHT MODE: Tracking progress until Sunrise
-      labelEl.innerText = "Night Darkness";
-      const themeColor = "#a29bfe"; // Moon Purple
-      fillEl.style.background = themeColor;
-      iconRow.style.color = themeColor;
-      percentEl.style.color = themeColor;
-      
-      // Ensure we find the upcoming sunrise (not one in the past)
-      let nextSunrise = w.sunriseRaw;
-      while (nextSunrise <= now) nextSunrise += 86400;
-      
-      const nightStart = nextSunrise - (86400 - (w.sunsetRaw - w.sunriseRaw));
-      
-      iconRow.innerHTML = `🌅 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}`;
-
-      const total = nextSunrise - nightStart;
-      const elapsed = now - nightStart;
-      remainingPercent = Math.max(0, Math.round((elapsed / total) * 100));
-      const diff = nextSunrise - now;
-      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
-    }
-
-    fillEl.style.width = remainingPercent + '%';
-    percentEl.innerText = remainingText;
-    progressWrapper.classList.remove('hidden');
-  } else if (progressWrapper) progressWrapper.classList.add('hidden');
-
-  renderWeatherCard('card-today-split', startIdx, mDay1, (startIdx === 0 ? w.current : null), isNightNow, isHighIntensity);
-
-  const coldCard = document.getElementById('card-cold');
-  if (coldCard) {
-    const showCold = isOvernight && w.days[startIdx + 1];
-    coldCard.classList.toggle('hidden', !showCold);
-    if (showCold) {
-      const d2 = w.days[startIdx + 1];
-      renderWeatherCard('card-cold', startIdx + 1, d2, null, false, isHighIntensity);
-    }
-  }
-}
-
-function renderWeatherCard(containerId, dayIdx, dayData, current, isNight, isHighIntensity) { // Global function
-  if (!dayData) return;
-  
-  const isStartDay = containerId === 'card-today-split';
-  const dayNames = ["Today", "Tomorrow", "Day After", "Following"];
-  const dayLabel = dayNames[dayIdx] || "FUTURE";
-  const isQuick = (lastApiResult.duration === 'quick');
-
-  // Unified Header Style: 🗓️ (LABEL) Weekday Date • 🌅 SR 🌇 SS
-  const solar = `<div style="display: flex; align-items: center; gap: 10px; font-weight: normal; opacity: 0.8; color: var(--sun); font-size: 11px; margin-left: auto;">
-    <span>🌅 ${dayData.sunrise}</span> <span>🌇 ${dayData.sunset}</span>
-  </div>`;
-  const headerHtml = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-    <span>🗓️ ${dayLabel} • ${dayData.weekday} <small style="font-weight:normal;">${dayData.dateLabel}</small>${dayIdx === 0 ? '' : ' |'}</span>
-    ${dayIdx === 0 ? '' : solar}
-  </div>`;
-
-  const updateSlot = (prefix, slot, time) => {
-    applyWeatherStyles(`${prefix}-temp`, 'temp', slot.temp);
-    const iconEl = document.getElementById(`${prefix}-icon`);
-    if (iconEl) {
-      // Ensure consistent vertical footprint regardless of hazard state
-      iconEl.style.minHeight = "28px";
-      iconEl.style.display = "flex";
-      iconEl.style.alignItems = "center";
-      iconEl.style.justifyContent = "center";
-      
-      const emoji = getWeatherEmoji(slot.condition, isNight && prefix === 'w-now');
-      const sev = _getSlotSeverity(slot, isHighIntensity);
-      if (sev) {
-        const isRed = sev.severity === 2;
-        const warningClass = isRed ? 'vis-alert-pulse' : '';
-        const warningStyle = isRed ? 'filter: drop-shadow(0 0 3px #ff7675);' : '';
-        iconEl.innerHTML = `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="display: inline-block; cursor: help; position: relative;">
-          ${emoji}<span class="${warningClass}" style="font-size: 14px; position: absolute; top: -10px; right: -10px; ${warningStyle}">⚠️</span>
-          <div class="custom-tooltip ${isRed ? 'tooltip-red' : 'tooltip-yellow'}">${sev.reason}</div>
-        </div>`;
-      } else { 
-        iconEl.innerHTML = `<div style="display: inline-block; position: relative;">${emoji}</div>`; 
-      }
-    }
-    applyWeatherStyles(`${prefix}-feel`, 'feel', slot.feel);
-    applyWeatherStyles(`${prefix}-wind`, 'wind', slot.wind);
-    applyWeatherStyles(`${prefix}-rain`, 'rain', slot.rain);
-    applyWeatherStyles(`${prefix}-hum`, 'hum', slot.humidity);
-    const headerId = prefix === 't2' ? 'w-today-min-time-header' : (prefix === 't1' ? 'w-peak-time-header' : (prefix === 't3' ? 'w-cold-time-header' : 'w-tom-peak-time-header'));
-    const headerEl = document.getElementById(headerId);
-    if (headerEl) {
-      // Force consistent height for the time header row so slots don't drift
-      headerEl.style.minHeight = "1.2em";
-      headerEl.innerText = time ? `@${time}` : "";
-    }
-  };
-
-  if (isStartDay) {
-    document.getElementById('d1-label-main').innerHTML = headerHtml;
-    const nowCol = document.getElementById('w-now-col');
-    
-    if (current) {
-      if (nowCol) nowCol.style.display = 'block';
-      updateSlot('w-now', current, null);
-    } else {
-      if (nowCol) nowCol.style.display = 'none';
-    }
-
-    if (isQuick && dayData.hourly && dayData.hourly.length >= 2) {
-      const slot1 = dayData.hourly[0];
-      const slot3 = dayData.hourly[2] || dayData.hourly[dayData.hourly.length - 1]; // Fallback if less than 3 hourly slots
-      
-      document.getElementById('t2-header-label').innerHTML = `🕒 <b>+${slot1.delta}H</b>`;
-      document.getElementById('t1-header-label').innerHTML = `🕒 <b>+${slot3.delta}H</b>`;
-      updateSlot('t2', slot1.slot, slot1.time);
-      updateSlot('t1', slot3.slot, slot3.time);
-    } else {
-      document.getElementById('t2-header-label').innerHTML = '📉 <b>MIN</b>';
-      document.getElementById('t1-header-label').innerHTML = '📈 <b>MAX</b>';
-      updateSlot('t2', dayData.cold, dayData.coldTime);
-      updateSlot('t1', dayData.peak, dayData.peakTime);
-    }
-  } else {
-    document.getElementById('d2-label').innerHTML = headerHtml;
-    updateSlot('t3', dayData.cold, dayData.coldTime);
-    updateSlot('t4', dayData.peak, dayData.peakTime);
-  }
+  document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
 }
 
 /**

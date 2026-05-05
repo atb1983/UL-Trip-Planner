@@ -25,9 +25,6 @@ function switchMainTab(tabId) {
   console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
 
   // 1. Update Visibility of Tab Panels
-  document.querySelectorAll('.result-tab-content').forEach(content => {
-    content.classList.add('hidden');
-  });
   
   const target = document.getElementById('view-' + tabId + '-tab');
   if (target) {
@@ -45,6 +42,11 @@ function switchMainTab(tabId) {
         console.warn("> [UI-NAV] Journal rendering skipped: Missing renderTripNotesPanel or lastApiResult.");
       }
     } else if (tabId === 'gear') { // Add message for gear tab
+      showToast("🎒 Review recommended gear and pack your backpack!");
+    }
+  }
+  document.querySelectorAll('.result-tab-content').forEach(content => {
+    content.classList.toggle('hidden', content.id !== `view-${tabId}-tab`);
       showToast("🎒 Review recommended gear and pack your backpack!");
     }
   }
