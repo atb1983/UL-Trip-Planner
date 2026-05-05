@@ -262,27 +262,25 @@ const SituationReportPresenter = {
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
-    // 2. Calculate dynamic icons reflecting status/completion
+    // 2. Generate consolidated weather and tactics card
+    const pulseHtml = this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity);
+    const timelineHtml = SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration);
+    const visibilityHtml = this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail);
+    const gearLogicHtml = SituationReportView.renderGearLogistics(gearLogistics);
+    const consolidatedWeatherCard = SituationReportView.renderSimplifiedWeatherCard(pulseHtml, timelineHtml, visibilityHtml, gearLogicHtml);
+
+    // 3. Calculate dynamic icons reflecting status/completion for the new consolidated grid layout
     const sectionIcons = [
-      '📡', // Weather Pulse
+      '📡', // Weather & Tactics (Consolidated)
       '🏕️', // Pitch Assistant (Env Tactics)
       '🌌', // Sky Timeline
-      maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
-      isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
-      '🛡️', // Gear Logic
-      '🎒', // Checklist (Essentials)
       '💡'  // Advice & Tips
     ];
 
-    // 3. Briefing sections for the primary grid (Optimized 8-section layout)
     const sections = [
-      this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
+      consolidatedWeatherCard,
       this._prepareEnvTactics(envTacticsHtml),
       this._prepareSkyTimeline(skyTimelineHtml),
-      SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
-      this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
-      SituationReportView.renderGearLogistics(gearLogistics),
-      this._prepareEssentials(essentials),
       SituationReportView.renderAdviceSection(adviceHtml)
     ].filter(s => !!s);
 
