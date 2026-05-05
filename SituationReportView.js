@@ -58,7 +58,7 @@ const SituationReportView = {
         ${missionScoreBadge}
         <div class="briefing-header-text">
           <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}</span>
-          <div class="briefing-meta-info">📍 ${data.location} &bull; 🗓️ ${statusLabel}</div>
+          <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
         </div>
       </div>`;
 
@@ -257,7 +257,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
-    return `<details class="sit-rep-details" open>` +
+    return `<details class="sit-rep-details" data-id="mission-plan">` +
       `<summary style="color: ${this.CATEGORY_COLORS.strategy}">SUMMARY_ICON TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
@@ -272,7 +272,7 @@ const SituationReportView = {
     const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
-    return `<details class="sit-rep-details" open>` +
+    return `<details class="sit-rep-details" data-id="weather-pulse">` +
       `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON WEATHER PULSE <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
@@ -350,7 +350,7 @@ const SituationReportView = {
       }
     });
 
-    return `<details class="sit-rep-details" ${totalHazards > 0 ? 'open' : ''}>` +
+    return `<details class="sit-rep-details" data-id="hazard-timeline">` +
            `<summary style="color: ${this.CATEGORY_COLORS.safety}">SUMMARY_ICON HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
            `<div style="margin-top:8px;">${timelineHtml}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
@@ -362,7 +362,7 @@ const SituationReportView = {
   renderVisibility(data) {
     const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
-    return `<details class="sit-rep-details" open>` +
+    return `<details class="sit-rep-details" data-id="visibility-status">` +
            `<summary style="color: ${this.CATEGORY_COLORS.navigation}">SUMMARY_ICON VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
@@ -387,7 +387,7 @@ const SituationReportView = {
         `Weights, nutrition, and hydration volumes are dynamically computed for this trip window.` +
       `</div></div>`;
 
-    return `<details class="sit-rep-details">` +
+    return `<details class="sit-rep-details" data-id="gear-logic">` +
            `<summary style="color: ${this.CATEGORY_COLORS.logistics}">SUMMARY_ICON GEAR LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
@@ -728,9 +728,9 @@ const SituationReportView = {
       else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`; // Waxing: visible evening
       else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-      const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
-        `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">SUMMARY_ICON PITCH ASSISTANT</span>` +        
-        `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>` +
+      const summaryHtml = `SUMMARY_ICON PITCH ASSISTANT <small style="opacity:0.6;">(${compass} @ ${windSpeed}km/h)</small>`;
+
+      const content = `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 0 0 12px 0;"></div>` +
         `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
           `Sunset Alignment: ${compass}` +
           `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">` +
@@ -740,9 +740,7 @@ const SituationReportView = {
         `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
           roseItems.join('') + 
         `</div>` +
-      `</div>`;
-
-      const content = `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
+        `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
             `💡 Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}${terrainShieldHtml}` +
@@ -756,8 +754,8 @@ const SituationReportView = {
         `</div>`;
       
       return stormStyles + 
-             `<details class="sit-rep-details pitch-assistant-details" ${isStorm ? 'open' : ''}>` +
-             `<summary>${summaryHtml}</summary>` +
+             `<details class="sit-rep-details pitch-assistant-details" data-id="environmental-tactics">` +
+             `<summary style="color: var(--accent);">${summaryHtml}</summary>` +
              `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
              `</details>`;
     } else {

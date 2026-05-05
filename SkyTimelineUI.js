@@ -291,10 +291,8 @@ const SkyTimelineUI = {
       `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog()" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
 
     const moonIcon = this._getMoonEmoji(moonPhase);
-    // 6. Generate Short Header Summary (Visible when minimized)
-    const shortSummary = `<span class="sky-header-summary" style="margin-left: 12px; opacity: 0.6; font-weight: normal; font-size: 11px; text-transform: none; color: #fff;">` +
-                         `${moonIcon} &bull; 👁️ Visibility: ${avgWindowVis}/100</span>`;
-
+    const summaryHtml = `SUMMARY_ICON SKY TIMELINE <small style="opacity:0.6;">(${moonIcon} &bull; Vis: ${avgWindowVis}/100)</small>`;
+    
     const skyStyles = this._getStyles(trackGradient);
 
     let nodesHtml = "";
@@ -302,13 +300,10 @@ const SkyTimelineUI = {
       nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday);
     });
 
-    return skyStyles + 
-      `<div class="sky-timeline-card">
-        <details class="sit-rep-details" open>
-          <summary>
-            <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">SUMMARY_ICON SKY TIMELINE</span>
-            ${shortSummary}
-          </summary>
+    return skyStyles +
+      `<details class="sit-rep-details" data-id="sky-timeline">` +
+        `<summary style="color: var(--accent);">${summaryHtml}</summary>` +
+        `<div class="sky-info-content-wrapper">` +
           <div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
           </div>
@@ -319,8 +314,8 @@ const SkyTimelineUI = {
               ${lunarSection}
             </div>
           </div>
-        </details>
-      </div>` + this._getDragScript();
+        </div>` +
+      `</details>` + this._getDragScript();
   },
 
   _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday) {
@@ -497,7 +492,6 @@ const SkyTimelineUI = {
   _getStyles(trackGradient) {
     return `
       <style>
-        .sky-timeline-card { background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-bottom: 15px; overflow: visible; }
         .sky-track { 
           display: flex; overflow-x: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);
           padding: 10px 0;
@@ -513,7 +507,6 @@ const SkyTimelineUI = {
         .sky-track.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
         .sky-track::-webkit-scrollbar { height: 4px; }
         .sky-track::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
-        .sit-rep-details[open] .sky-header-summary { display: none; }
         .sky-info-content {
           padding: 0; border-radius: 12px; font-size: 13px; color: #cbd5e0;
           background: linear-gradient(145deg, rgba(15, 15, 15, 0.9), rgba(5, 5, 5, 0.95));
