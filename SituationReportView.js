@@ -273,7 +273,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
     return `<details class="sit-rep-details" open>` +
-      `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
+      `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON WEATHER PULSE <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
         `📍 Current atmospheric telemetry and immediate outlook.` +
@@ -729,7 +729,7 @@ const SituationReportView = {
       else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
       const summaryHtml = `<div style="flex: 1;">` + // Flex container for title and wind rose
-        `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">🏕️ PITCH ASSISTANT</span>` +        
+        `<span style="color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-weight: 900;">SUMMARY_ICON PITCH ASSISTANT</span>` +        
         `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>` +
         `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
           `Sunset Alignment: ${compass}` +

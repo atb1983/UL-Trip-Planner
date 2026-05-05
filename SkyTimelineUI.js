@@ -306,7 +306,7 @@ const SkyTimelineUI = {
       `<div class="sky-timeline-card">
         <details class="sit-rep-details" open>
           <summary>
-            <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">🌌 SKY TIMELINE</span>
+            <span style="font-weight: 900; color: var(--accent); vertical-align: middle; letter-spacing: 1px; font-size: 13px; text-transform: uppercase;">SUMMARY_ICON SKY TIMELINE</span>
             ${shortSummary}
           </summary>
           <div class="sky-track" style="margin-top: 15px;">
