@@ -51,6 +51,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updateBasicUI(r);
     _updateGearSections(r);
     _updateNutrition(r);
+    _updateWeatherCard(r);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
     console.log("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is:", typeof window.renderTripNotesPanel);
@@ -146,6 +147,83 @@ function _updateBasicUI(r) { // Global function
     gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
   }
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
+}
+
+/**
+ * Populates the detailed weather forecast card.
+ */
+function _updateWeatherCard(r) {
+  const w = r.weather;
+  if (!w || !w.days || w.days.length === 0) return;
+
+  const cur = w.current;
+  const d1 = w.days[0];
+  const d2 = w.days[1];
+
+  // 1. Snapshot & Header
+  const snapshotIcon = document.getElementById('weather-snapshot-icon');
+  const snapshotTemp = document.getElementById('weather-snapshot-temp');
+  if (snapshotIcon) snapshotIcon.innerText = getWeatherEmoji(cur.condition, cur.isNight);
+  if (snapshotTemp) snapshotTemp.innerText = Math.round(cur.temp) + "°C";
+  
+  const dateHeader = document.getElementById('weather-header-dates');
+  if (dateHeader) dateHeader.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
+  
+  const mockBadge = document.getElementById('mock-badge');
+  if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
+
+  // 2. Data Population Helper
+  const fillCol = (prefix, slot, isNight) => {
+    if (!slot) return;
+    applyWeatherStyles(prefix + '-temp', 'temp', slot.temp);
+    const iconEl = document.getElementById(prefix + '-icon');
+    if (iconEl) iconEl.innerText = getWeatherEmoji(slot.condition, isNight);
+    applyWeatherStyles(prefix + '-feel', 'feel', slot.feel);
+    
+    const windEl = document.getElementById(prefix + '-wind');
+    if (windEl) windEl.innerText = Math.round(slot.wind || 0) + 'km/h';
+    const rainEl = document.getElementById(prefix + '-rain');
+    if (rainEl) rainEl.innerText = (slot.rain || 0) + '%';
+    const humEl = document.getElementById(prefix + '-hum');
+    if (humEl) humEl.innerText = (slot.humidity || 0) + '%';
+  };
+
+  // 3. Fill Today's Columns
+  document.getElementById('d1-label-main').innerText = `🗓️ ${d1.weekday.toUpperCase()} (${d1.dateLabel})`;
+  fillCol('w-now', cur, cur.isNight);
+  fillCol('t2', d1.cold, false);
+  fillCol('t1', d1.peak, false);
+
+  document.getElementById('w-today-min-time-header').innerText = "@" + (d1.coldTime || "--:--");
+  document.getElementById('w-peak-time-header').innerText = "@" + (d1.peakTime || "--:--");
+
+  // 4. Fill Tomorrow's Section
+  const d2Card = document.getElementById('card-cold');
+  if (d2 && d2Card) {
+    d2Card.classList.remove('hidden');
+    document.getElementById('d2-label').innerText = `🗓️ ${d2.weekday.toUpperCase()} (${d2.dateLabel})`;
+    fillCol('t3', d2.cold, false);
+    fillCol('t4', d2.peak, false);
+    document.getElementById('w-cold-time-header').innerText = "@" + (d2.coldTime || "--:--");
+    document.getElementById('w-tom-peak-time-header').innerText = "@" + (d2.peakTime || "--:--");
+  } else if (d2Card) {
+    d2Card.classList.add('hidden');
+  }
+
+  // 5. Daylight Progress Bar
+  const dlWrapper = document.getElementById('daylight-progress-wrapper');
+  if (dlWrapper && w.sunriseRaw && w.sunsetRaw) {
+    dlWrapper.classList.remove('hidden');
+    document.getElementById('sunrise-today').innerText = w.sunrise;
+    document.getElementById('sunset-today').innerText = w.sunset;
+
+    const now = Math.floor(Date.now() / 1000);
+    const total = w.sunsetRaw - w.sunriseRaw;
+    const elapsed = Math.max(0, Math.min(total, now - w.sunriseRaw));
+    const pct = (elapsed / total) * 100;
+    
+    document.getElementById('daylight-progress-fill').style.width = pct + '%';
+  }
 }
 
 /**
