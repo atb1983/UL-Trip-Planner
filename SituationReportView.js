@@ -15,62 +15,106 @@ const SituationReportView = {
   },
   
   CATEGORY_COLORS: {
-    'nutrition': '#2ecc71', // Green
-    'safety': '#e74c3c',    // Red
-    'base': '#3498db',      // Blue
-    'other': '#9b59b6'      // Purple
+    'nutrition': '#2ecc71',
+    'safety': '#e74c3c',
+    'base': '#3498db',
+    'other': '#9b59b6',
+    'strategy': '#f1c40f',
+    'logistics': '#e67e22',
+    'environment': '#1abc9c',
+    'thermal': '#5dade2',
+    'navigation': '#a29bfe',
+    'safety': '#e74c3c',
+    'medical': '#ff7675',
+    'intel': '#34495e'
   },
 
   CATEGORY_BG_COLORS: {
     'nutrition': 'rgba(46, 204, 113, 0.05)',
     'safety': 'rgba(231, 76, 60, 0.05)',
     'base': 'rgba(52, 152, 219, 0.05)',
-    'other': 'rgba(155, 89, 182, 0.05)'
+    'other': 'rgba(155, 89, 182, 0.05)',
+    'strategy': 'rgba(241, 196, 15, 0.05)',
+    'logistics': 'rgba(230, 126, 34, 0.05)',
+    'environment': 'rgba(26, 188, 156, 0.08)',
+    'navigation': 'rgba(142, 68, 173, 0.05)',
+    'medical': 'rgba(192, 57, 43, 0.05)'
   },
 
-  renderBriefing(data) {
+  renderBriefing(data, answers = {}) {
     const commonStyles = this._getBriefingStyles();
-    const hr = '<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>';
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
       <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
     </span>`;
 
+    const actEmoji = data.activityIcon || "🥾";
     const briefingTitle = `
       <div class="briefing-header">
+        <div class="briefing-bg-overlay">${actEmoji}</div>
         ${missionScoreBadge}
         <span>TRIP BRIEFING <small style="opacity:0.5; font-weight:normal;">(${data.modeLabel})</small></span>
       </div>`;
 
-    return commonStyles + this.renderCard(briefingTitle + hr + data.sections.join(hr), `briefing briefing-${data.severityColor}`, '');
+    const sectionsGrid = `<div class="briefing-sections-grid">${data.sections.join('')}</div>`;
+    return commonStyles + this.renderCard(briefingTitle + sectionsGrid, `briefing briefing-${data.severityColor}`, '');
   },
 
   _getBriefingStyles() {
     return `
       <style>
         .advice-card { position: relative; margin-bottom: 20px; }
+        .briefing-bg-overlay { 
+           position: absolute; top: -20px; right: -10px; font-size: 160px; opacity: 0.05; 
+           pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
+        }
         .mission-score-badge {
           position: absolute; top: 12px; right: 12px;
           font-size: 10px; padding: 3px 6px;
           white-space: nowrap; z-index: 5;
         }
-        .briefing-header { display: flex; flex-direction: column; align-items: flex-start; padding-top: 45px; margin-bottom: 6px; }
-        .briefing-header span { color: #3498db; font-size: 17px; font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; }
+        .briefing-header { 
+           display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; 
+           padding-top: 45px; margin-bottom: 12px; position: relative;
+        }
+        .briefing-header span { 
+           grid-column: span 5; color: #3498db; font-size: 17px; 
+           font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; 
+           border-bottom: 2px solid rgba(52, 152, 219, 0.2); padding-bottom: 5px; margin-bottom: 5px;
+        }
+        .briefing-sections-grid {
+           display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+        }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 6px 0; font-size: 18px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          padding: 10px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          flex-direction: column; justify-content: center; text-align: center; gap: 4px;
+        }
+        details.sit-rep-details[open] summary { 
+          flex-direction: row; justify-content: flex-start; text-align: left; font-size: 18px; padding: 12px 0;
         }
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
-        details.sit-rep-details summary::after {
-          content: '▾'; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
-          background: rgba(255,255,255,0.15); width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; 
-          border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+        details.sit-rep-details summary::after { display: none; }
+        details.sit-rep-details[open] summary::after {
+          display: flex; content: '▾'; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
+          background: rgba(255,255,255,0.15); width: 24px; height: 24px; align-items: center; justify-content: center; 
+          border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); transform: rotate(180deg);
         }
-        details.sit-rep-details[open] summary::after { transform: rotate(180deg); }
-        details.sit-rep-details summary:hover { opacity: 0.9; }
-        details.sit-rep-details summary small { font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
-        details.sit-rep-details { background: transparent; border: none; outline: none; }
-
+        details.sit-rep-details summary:hover { opacity: 0.9; background: rgba(255,255,255,0.05); }
+        details.sit-rep-details summary small { display: none; }
+        details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
+        details.sit-rep-details { 
+           background: rgba(25, 25, 25, 0.95); border: 1px solid rgba(255,255,255,0.08); 
+           border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
+           grid-column: span 1;
+           overflow: hidden;
+        }
+        details.sit-rep-details[open] { 
+           background: #111; grid-column: span 5; z-index: 10;
+           box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+           border-color: rgba(255,255,255,0.2);
+        }
+        
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
           to { opacity: 1; transform: translateX(0); }
@@ -111,6 +155,14 @@ const SituationReportView = {
           display: flex; justify-content: space-between; font-size: 11px;
           text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6;
         }
+        
+        .weight-legend {
+           font-size: 10px; opacity: 0.8; display: flex; gap: 12px; margin-top: 10px;
+           border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;
+        }
+        .weight-legend span { cursor: help; position: relative; display: inline-flex; align-items: center; transition: opacity 0.2s; }
+        .weight-legend span:hover { opacity: 1; }
+        .weight-legend span::before { content: '▬'; margin-right: 6px; font-weight: bold; }
 
         .sky-track { display: flex; gap: 4px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -ms-overflow-style: none; }
         .sky-track::-webkit-scrollbar { display: none; }
@@ -170,8 +222,11 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
     return `<details class="sit-rep-details" open>` +
-      `<summary>📋 TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
+      `<summary style="color: ${this.CATEGORY_COLORS.strategy}">📋 TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
+      `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Mission objective and logistics parameters.` +
+      `</div>` +
       `</details>`;
   },
 
@@ -182,8 +237,11 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
     return `<details class="sit-rep-details" open>` +
-      `<summary>📡 LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
+      `<summary style="color: ${this.CATEGORY_COLORS.environment}">📡 LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
+      `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Current atmospheric telemetry and immediate outlook.` +
+      `</div>` +
       `</details>`;
   },
 
@@ -216,7 +274,7 @@ const SituationReportView = {
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
       const headerTitle = (duration === 'quick' && i === 0)
-        ? `${dInfo.icon} <span style="color:#ffffff;">TRIP WINDOW</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
+        ? `${dInfo.icon} <span style="color:#ffffff;">LOGS</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
         : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: #cbd5e0;">${dInfo.date}</small>`;
 
       const dayMargin = i > 0 ? "margin-top: 14px;" : "";
@@ -257,8 +315,11 @@ const SituationReportView = {
     });
 
     return `<details class="sit-rep-details" ${totalHazards > 0 ? 'open' : ''}>` +
-           `<summary>⚠️ HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.safety}">⚠️ HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
            `<div style="margin-top:8px;">${timelineHtml}</div>` +
+           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+             `📍 Chronological risk assessment for the mission window.` +
+           `</div>` +
            `</details>`;
   },
 
@@ -266,8 +327,11 @@ const SituationReportView = {
     const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
     return `<details class="sit-rep-details" open>` +
-           `<summary>👁️ VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.navigation}">👁️ VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
+           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+             `📍 Optical clarity and light cycles for navigation.` +
+           `</div>` +
            `</details>`;
   },
 
@@ -288,8 +352,11 @@ const SituationReportView = {
       `</div></div>`;
 
     return `<details class="sit-rep-details">` +
-           `<summary>🛡️ TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">🛡️ TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
+           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+             `📍 Technical setup reasoning and tactical guidelines.` +
+           `</div>` +
            `</details>`;
   },
 
@@ -324,6 +391,16 @@ const SituationReportView = {
 
         <div style="margin-top:10px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
           Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
+        </div>
+        <div class="weight-legend">
+          <span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #3498db;">
+            Current Weight
+            <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Blue Line:</b> Represents your calculated total loadout weight (Gear + Consumables).</div>
+          </span>
+          <span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #2ecc71;">
+            UL Target (${data.ulTarget || 5}kg)
+            <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Green Line:</b> The Ultralight performance ceiling. Maintaining weight below this line significantly reduces metabolic cost.</div>
+          </span>
         </div>
       </div>
     `;

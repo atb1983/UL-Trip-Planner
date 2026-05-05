@@ -11,6 +11,12 @@ const SituationReportPresenter = {
     // Populate Sky Awareness Timeline if forecast data is available
     if (weatherObj && weatherObj.days && weatherObj.days[startIdx]) {
       const d1 = weatherObj.days[startIdx];
+      
+      // Filter to only the single closest relevant astro event for the timeline summary
+      const { activeToday, nextEvent } = SkyTimelineUI._filterAstroEvents(astroEvents, new Date(d1.dt * 1000));
+      const primaryEvent = activeToday || nextEvent;
+      const filteredAstro = primaryEvent ? [primaryEvent] : [];
+
       try {
         if (d1.hourly && d1.hourly.length > 0) {
           const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) 
@@ -22,7 +28,7 @@ const SituationReportPresenter = {
             d1.sunriseRaw, 
             weatherObj.moonPhase, 
             coords,
-            astroEvents, // Pass fetched astro events
+            filteredAstro, // Only pass the nearest event
             SituationReportView.getWeatherEmoji.bind(SituationReportView),
             duration
           );
@@ -222,6 +228,7 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
+    // Balanced Section Order: Strategy -> Environment -> Safety -> Navigation -> Logistics
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
@@ -239,9 +246,15 @@ const SituationReportPresenter = {
     console.log("> [JOURNAL-LOG] Starting text assembly for location:", location);
     try {
       const totalWeight = (totalList || []).reduce((acc, item) => acc + (Number(item.weight) || 0), 0).toFixed(2);
+      const formattedDate = dateLabels[0].date;
+      const missionTitle = `${formattedDate} | ${location} | ${activity.toUpperCase()}`;
+      
+      const safeAdvice = tacticalAdvice === "No tactical adjustments." ? "" : tacticalAdvice.replace(/<[^>]*>?/gm, '').trim();
+
       console.log("> [JOURNAL-LOG] Weight calculated:", totalWeight);
-      journalTechNotes = `[MISSION LOG: ${location.toUpperCase()}]\n` +
-        `Date: ${dateLabels[0].date} (${dateLabels[0].weekday})\n` +
+      journalTechNotes = `[TITLE: ${missionTitle}]\n` +
+        `[MISSION LOG: ${location.toUpperCase()}]\n` +
+        `Date: ${formattedDate} (${dateLabels[0].weekday})\n` +
         `Objective: ${activity.toUpperCase()} (${duration})\n` +
         `Safety Score: ${score.value}/100\n` +
         `Thermal Target: ${targetTemp}ºC (${gearRange} Profile)\n\n` +
@@ -253,8 +266,8 @@ const SituationReportPresenter = {
         `- Loadout Weight: ${totalWeight} kg\n` +
         `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
         `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
-        `TACTICAL NOTES:\n` +
-        `${(tacticalAdvice || "Standard operational guidelines apply.").replace(/<[^>]*>?/gm, '').trim()}`;
+        (safeAdvice ? `TACTICAL NOTES:\n${safeAdvice}` : "");
+
       console.log("> [JOURNAL-LOG] Final string assembly successful.");
     } catch (e) {
       console.error("Journal Gen Error:", e);
@@ -268,7 +281,8 @@ const SituationReportPresenter = {
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
       envTacticsHtml: envTacticsHtml,
       skyTimelineHtml: skyTimelineHtml,
-      journalTechNotes: journalTechNotes
+      journalTechNotes: journalTechNotes.trim(),
+      actionButtonLabel: "COMMIT ADVENTURE" // Renamed from DEPLOY
     };
   },
 
