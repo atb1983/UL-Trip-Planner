@@ -132,6 +132,9 @@ class MissionPlanner {
     result.timelineContentHtml = reportData.timelineContentHtml;
     result.visibilityContentHtml = reportData.visibilityContentHtml;
     result.gearLogicContentHtml = reportData.gearLogicContentHtml;
+    result.envTacticsContentHtml = reportData.envTacticsContentHtml;
+    result.skyTimelineContentHtml = reportData.skyTimelineContentHtml;
+    result.adviceContentHtml = reportData.adviceContentHtml;
     result.techSummaryHtml = reportData.techSummaryHtml;
     result.essentialsList = reportData.essentialsList;
     result.actionButtonLabel = reportData.actionButtonLabel;
