@@ -29,9 +29,13 @@ const SituationReportPresenter = {
             weatherObj.moonPhase, 
             coords,
             filteredAstro, // Only pass the nearest event
-            SituationReportView.getWeatherEmoji.bind(SituationReportView),
+            // Ensure context for emoji provider is bound correctly
+            // This is a common pattern for passing methods as callbacks
+            SituationReportView.getWeatherEmoji.bind(SituationReportView), 
             duration
           );
+          skyTimelineHtml += `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+                             `📍 Celestial event tracking and astronomical windows.</div>`;
         } else {
           skyTimelineHtml = `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">Sky Timeline unavailable: No hourly data for this window.</div>`;
         }
@@ -207,7 +211,7 @@ const SituationReportPresenter = {
     }
 
     const isOvernightTrip = duration === 'overnight';
-    const envTacticsHtml = SituationReportView.renderEnvTactics(
+    const envTacticsHtml = SituationReportView.renderEnvTacticsContent(
       weatherObj.moonPhase,
       check.windDeg,
       isOvernightTrip,
@@ -307,6 +311,7 @@ const SituationReportPresenter = {
         },
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
       },
+      gearLogistics: gearLogistics, // Ensure gearLogistics is returned
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,
@@ -339,9 +344,7 @@ const SituationReportPresenter = {
 
   _prepareSkyTimelineContent(html) {
     if (!html) return "";
-    const footer = `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-                   `📍 Celestial event tracking and astronomical windows.</div>`;
-    return html.replace('</details>', footer + '</details>');
+    return html; // Return HTML directly, footer is now added where SkyTimelineUI.render is called
   },
 
   _prepareEnvTactics(html) {
