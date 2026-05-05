@@ -331,16 +331,26 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
   try {
     console.log(`> [RPC] getGearData initiated: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
 
-    // 1. Mission Lock Guard: If the mission is locked (deployed), we serve the frozen result.
-    // This ensures we don't call external APIs for a mission that is already committed.
+    const props = PropertiesService.getUserProperties();
     const isLocked = SessionService.getLocked();
+    let forceDueToUnlock = false;
+
+    // Detect if we just unlocked and the data is older than 30 minutes
+    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true') {
+       const lastTs = parseInt(props.getProperty('LAST_RESULT_TS') || '0');
+       if (Date.now() - lastTs > 1800000) { // 30 mins
+         console.log("> [RPC] Trip recently unlocked and data is stale. Forcing weather refresh.");
+         forceDueToUnlock = true;
+       }
+       props.deleteProperty('WAS_LOCKED_BEFORE');
+    }
     
     if (forceRefresh) {
       console.log("> [RPC] Force refresh requested. Clearing Mission Lock...");
       SessionService.setLocked(false);
     }
 
-    if (SessionService.getLocked()) {
+    if (isLocked) {
       console.log("> [JOURNAL-LOG] Serving locked mission. Skipping new generation.");
       const frozenResult = SessionService.getResult();
       if (frozenResult) return frozenResult;
@@ -354,9 +364,15 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     SessionService.saveParams(params);
 
     const settings = getUserSettings();
-    // MissionPlanner is instantiated with GearRepository and settings
     const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), settings);
-    const result = planner.plan(params, forceRefresh);
+    const result = planner.plan(params, forceRefresh || forceDueToUnlock);
+    
+    if (forceDueToUnlock) {
+      result.weatherRefreshedOnUnlock = true;
+    }
+
+    // Store timestamp for staleness check
+    props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
     console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg`);
     SessionService.saveResult(result);
@@ -559,6 +575,9 @@ function getLastMissionState() {
 
 function setMissionLockState(isLocked) {
   SessionService.setLocked(isLocked);
+  if (!isLocked) {
+    PropertiesService.getUserProperties().setProperty('WAS_LOCKED_BEFORE', 'true');
+  }
   return true;
 }
 
