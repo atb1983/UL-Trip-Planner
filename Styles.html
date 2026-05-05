@@ -138,6 +138,22 @@
       bottom: 125%;
     }
 
+    /* Mission Briefing Grid Layout */
+    .briefing-sections-grid {
+       display: grid; 
+       grid-template-columns: repeat(3, 1fr); 
+       gap: 12px; 
+       margin-top: 20px;
+       margin-bottom: 20px;
+    }
+
+    /* Critical: Allows placeholders to let children participate in the grid */
+    .briefing-sections-grid > div {
+       display: contents;
+    }
+
+    @media (max-width: 600px) { .briefing-sections-grid { grid-template-columns: 1fr 1fr; } }
+
     .weight-summary-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* Ground Hazard Badge */

@@ -4,7 +4,7 @@
 const SituationReportView = {
   renderCard(text, type = 'info', title = '') {
     const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid #e67e22;">${title}</div>` : '';
-    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22;">${titleHtml}${text}</div>`;
+    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22; margin-bottom: 12px;">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -127,13 +127,10 @@ const SituationReportView = {
           font-size: 11px; color: #fff; opacity: 0.6; 
           text-transform: none; letter-spacing: 0.5px; font-weight: normal; 
         }
-        .briefing-sections-grid {
-           display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px;
-        }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
           padding: 0 10px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
-          flex-direction: row; justify-content: flex-start; text-align: left; gap: 8px;
+          flex-direction: column; justify-content: center; text-align: center; gap: 4px;
           min-height: 110px; width: 100%;
         }
         details.sit-rep-details[open] summary { 
@@ -162,6 +159,7 @@ const SituationReportView = {
            background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12); 
            border-radius: 10px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
+           width: 100%;
            overflow: hidden; position: relative; z-index: 1;
            cursor: pointer;
         }
@@ -174,15 +172,6 @@ const SituationReportView = {
         /* Stability and Dimming during animation */
         .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
         
-        /* New Grid for interactive sections */
-        .briefing-sections-grid {
-           display: grid; 
-           grid-template-columns: repeat(3, 1fr); /* 3 columns for 6 items (2 rows) */
-           gap: 10px; 
-           margin-top: 20px; /* Space below the main briefing card */
-           margin-bottom: 20px; /* Space before other sections */
-        }
-
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
           to { opacity: 1; transform: translateX(0); }
