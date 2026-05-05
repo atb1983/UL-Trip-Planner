@@ -166,7 +166,7 @@ const SituationReportView = {
            cursor: pointer;
         }
         details.sit-rep-details[open] { 
-           background: #111 !important; grid-column: span 3; z-index: 100;
+           grid-column: span 3; z-index: 100;
            opacity: 1 !important;
            box-shadow: 0 15px 50px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.25);

@@ -13,7 +13,8 @@
 
   <style>
     #sky-timeline-card-id.sit-rep-details {
-      background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      --card-bg-img: url('https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), var(--card-bg-img);
       background-size: cover;
       background-position: center;
       border-left: 4px solid #a29bfe;
@@ -24,7 +25,7 @@
     }
     #sky-timeline-card-id.sit-rep-details[open] {
       grid-column: span 3;
-      background-image: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)) !important;
+      background-image: linear-gradient(rgba(0,0,0,0.9), rgba(0,0,0,0.98)), var(--card-bg-img) !important;
       min-height: auto; /* Allow to expand when open */
     }
     #sky-timeline-card-id summary {
