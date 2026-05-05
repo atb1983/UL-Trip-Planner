@@ -55,6 +55,10 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updateBasicUI(r);
     _updateGearSections(r);
     _updateNutrition(r);
+    _updateTacticalPulseCard(r);
+    _updatePitchAssistantCard(r);
+    _updateSkyTimelineCard(r);
+    _updateAdviceTipsCard(r);
     _updateWeatherCard(r);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
@@ -104,13 +108,49 @@ function _updateBasicUI(r) { // Global function
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || ""; // Main header card
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
-  // Move detailed weather component into the grid placeholder
+  // Move Tactical Pulse component into the grid placeholder
+  const tacticalPulsePlaceholder = document.getElementById('tactical-pulse-card-placeholder');
+  const tacticalPulseCard = document.getElementById('tactical-pulse-card-id');
+  if (tacticalPulsePlaceholder && tacticalPulseCard) {
+    tacticalPulsePlaceholder.replaceWith(tacticalPulseCard);
+    const gridIcon = document.getElementById('tactical-pulse-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '🛡️';
+  }
+
+  // Move detailed Meteo component into the grid placeholder
   const placeholder = document.getElementById('weather-card-placeholder');
   const weatherCard = document.getElementById('weather-card-id');
   if (placeholder && weatherCard) {
     placeholder.replaceWith(weatherCard);
     const gridIcon = document.getElementById('weather-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '📡';
+  }
+
+  // Move Pitch Assistant component into the grid placeholder
+  const pitchAssistantPlaceholder = document.getElementById('pitch-assistant-card-placeholder');
+  const pitchAssistantCard = document.getElementById('pitch-assistant-card-id');
+  if (pitchAssistantPlaceholder && pitchAssistantCard) {
+    pitchAssistantPlaceholder.replaceWith(pitchAssistantCard);
+    const gridIcon = document.getElementById('pitch-assistant-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '🏕️';
+  }
+
+  // Move Sky Timeline component into the grid placeholder
+  const skyTimelinePlaceholder = document.getElementById('sky-timeline-card-placeholder');
+  const skyTimelineCard = document.getElementById('sky-timeline-card-id');
+  if (skyTimelinePlaceholder && skyTimelineCard) {
+    skyTimelinePlaceholder.replaceWith(skyTimelineCard);
+    const gridIcon = document.getElementById('sky-timeline-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[3] || '🌌';
+  }
+
+  // Move Advice & Tips component into the grid placeholder
+  const adviceTipsPlaceholder = document.getElementById('advice-tips-card-placeholder');
+  const adviceTipsCard = document.getElementById('advice-tips-card-id');
+  if (adviceTipsPlaceholder && adviceTipsCard) {
+    adviceTipsPlaceholder.replaceWith(adviceTipsCard);
+    const gridIcon = document.getElementById('advice-tips-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '💡';
   }
 
   // Inject Standalone Sky Timeline
@@ -198,10 +238,6 @@ function _updateWeatherCard(r) {
     card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${imgUrl}')`;
   }
 
-  // 1.6 Inject technical logic and hazard info from presenter
-  const logicIn = document.getElementById('weather-logic-injection');
-  if (logicIn) logicIn.innerHTML = r.weatherLogicHtml || "";
-
   // 2. Data Population Helper
   const fillCol = (prefix, slot, isNight) => {
     if (!slot) return;
@@ -254,6 +290,44 @@ function _updateWeatherCard(r) {
     
     document.getElementById('daylight-progress-fill').style.width = pct + '%';
   }
+}
+
+/**
+ * Populates the Tactical Pulse card.
+ */
+function _updateTacticalPulseCard(r) {
+  const pulseIn = document.getElementById('tactical-pulse-injection');
+  if (pulseIn) pulseIn.innerHTML = r.pulseContentHtml || "";
+  const timelineIn = document.getElementById('tactical-timeline-injection');
+  if (timelineIn) timelineIn.innerHTML = r.timelineContentHtml || "";
+  const visibilityIn = document.getElementById('tactical-visibility-injection');
+  if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml || "";
+  const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
+  if (gearLogicIn) gearLogicIn.innerHTML = r.gearLogicContentHtml || "";
+}
+
+/**
+ * Populates the Pitch Assistant card.
+ */
+function _updatePitchAssistantCard(r) {
+  const contentIn = document.getElementById('pitch-assistant-content-injection');
+  if (contentIn) contentIn.innerHTML = r.envTacticsContentHtml || "";
+}
+
+/**
+ * Populates the Sky Timeline card.
+ */
+function _updateSkyTimelineCard(r) {
+  const contentIn = document.getElementById('sky-timeline-content-injection');
+  if (contentIn) contentIn.innerHTML = r.skyTimelineContentHtml || "";
+}
+
+/**
+ * Populates the Advice & Tips card.
+ */
+function _updateAdviceTipsCard(r) {
+  const contentIn = document.getElementById('advice-tips-content-injection');
+  if (contentIn) contentIn.innerHTML = r.adviceContentHtml || "";
 }
 
 /**

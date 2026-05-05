@@ -1,0 +1,37 @@
+<details class="sit-rep-details" id="pitch-assistant-card-id" open>
+  <summary>
+    <span>
+      <span id="pitch-assistant-icon-grid">🏕️</span> <b>PITCH ASSISTANT</b>
+      <small id="pitch-assistant-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
+    </span>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="pitch-assistant-content-injection">
+      <!-- Environmental Tactics HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #pitch-assistant-card-id.sit-rep-details {
+      background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid var(--accent);
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 180px; /* Ensure consistent height when closed */
+    }
+    #pitch-assistant-card-id.sit-rep-details[open] {
+      grid-column: span 3;
+      background-image: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)) !important;
+      min-height: auto; /* Allow to expand when open */
+    }
+    #pitch-assistant-card-id summary {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+    }
+  </style>
+</details>

@@ -262,28 +262,25 @@ const SituationReportPresenter = {
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
-    // 2. Generate consolidated weather and tactics card
-    const pulseHtml = this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity);
-    const timelineHtml = SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration);
-    const visibilityHtml = this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail);
-    const gearLogicHtml = SituationReportView.renderGearLogistics(gearLogistics);
-    
-    // Consolidate technical info for injection into the detailed Component_WeatherCard
-    const weatherLogicHtml = pulseHtml + timelineHtml + visibilityHtml + gearLogicHtml;
+    // 2. Prepare raw HTML content for individual components
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
+    const visibilityContentHtml = SituationReportView.renderVisibilityContent({
+      icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (isNightMission ? "NIGHT MISSION" : "VISIBILITY"),
+      color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail
+    });
+    const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
+    const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, isOvernightTrip, check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
+    const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
+    const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
 
     // 3. Calculate dynamic icons reflecting status/completion for the new consolidated grid layout
-    const sectionIcons = [
-      '📡', // Weather & Tactics (Consolidated)
-      '🏕️', // Pitch Assistant (Env Tactics)
-      '🌌', // Sky Timeline
-      '💡'  // Advice & Tips
-    ];
-
     const sections = [
-      `<div id="weather-card-placeholder"></div>`, // Grid slot for detailed component
-      this._prepareEnvTactics(envTacticsHtml),
-      this._prepareSkyTimeline(skyTimelineHtml),
-      SituationReportView.renderAdviceSection(adviceHtml)
+      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card
+      `<div id="weather-card-placeholder"></div>`, // Weather Card
+      `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
+      `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
+      `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -296,9 +293,9 @@ const SituationReportPresenter = {
         modeLabel, 
         location, 
         updateInfo, 
-        severityColor: severityClass, 
-        sections, 
-        sectionIcons, 
+        severityColor: severityClass,
+        sections,
+        sectionIcons: ['🛡️', '📡', '🏕️', '🌌', '💡'], // Icons for the new consolidated grid layout
         activity,
         duration,
         intensityIndicator,
@@ -310,19 +307,37 @@ const SituationReportPresenter = {
         },
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
       },
-      gearLogistics: gearLogistics,
-      weatherLogicHtml: weatherLogicHtml,
+      pulseContentHtml: pulseContentHtml,
+      timelineContentHtml: timelineContentHtml,
+      visibilityContentHtml: visibilityContentHtml,
+      gearLogicContentHtml: gearLogicContentHtml,
+      envTacticsContentHtml: envTacticsContentHtml,
+      skyTimelineContentHtml: skyTimelineContentHtml,
+      adviceContentHtml: adviceContentHtml,
       essentialsList: essentials,
       advice: adviceList,
-      envTacticsHtml: "", // Now integrated in briefing grid
-      skyTimelineHtml: "", // Now integrated in briefing grid
       journalTechNotes: journalTechNotes.trim(),
       actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
     };
   },
 
-  // Internal helpers to wrap components into grid-compatible sections with technical notes
-  _prepareSkyTimeline(html) {
+  _getPulseNextChangeText(weatherObj, isNight, startIdx, isHighIntensity) {
+    if (!weatherObj || weatherObj.isManual || startIdx > 0) return "Conditions stable.";
+
+    let nextChangeText = "Conditions stable.";
+    const dayData = weatherObj.days[startIdx];
+
+    if (dayData && dayData.hourly) {
+      const firstHazard = dayData.hourly.find(h => SituationReportView.getWeatherSeverity(h.slot, isHighIntensity).severity > 0);
+      if (firstHazard) {
+        const sev = SituationReportView.getWeatherSeverity(firstHazard.slot, isHighIntensity);
+        nextChangeText = `<span style="color: ${sev.color}; font-weight: bold;">${firstHazard.time}: ${sev.reason}</span>`;
+      }
+    }
+    return nextChangeText;
+  },
+
+  _prepareSkyTimelineContent(html) {
     if (!html) return "";
     const footer = `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
                    `📍 Celestial event tracking and astronomical windows.</div>`;

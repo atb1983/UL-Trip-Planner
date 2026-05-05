@@ -45,8 +45,13 @@
     <div id="out-briefing"></div> <!-- Main briefing card with score and general info -->
     <div id="out-briefing-grid"></div> <!-- Interactive sections grid -->
 
+    <!-- Hidden containers for components that will be moved into the grid -->
     <div class="hidden-component-container hidden">
+      <?!= include('Component_TacticalPulseCard'); ?>
       <?!= include('Component_WeatherCard'); ?>
+      <?!= include('Component_PitchAssistantCard'); ?>
+      <?!= include('Component_SkyTimelineCard'); ?>
+      <?!= include('Component_AdviceTipsCard'); ?>
     </div>
     
     <button class="btn-primary next-step-btn" onclick="switchMainTab('gear')">🛡️ REVIEW MY GEAR →</button>

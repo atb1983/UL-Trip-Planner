@@ -1,0 +1,50 @@
+<details class="sit-rep-details" id="tactical-pulse-card-id" open>
+  <summary>
+    <span>
+      <span id="tactical-pulse-icon-grid">🛡️</span> <b>TACTICAL PULSE</b>
+      <small id="tactical-pulse-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
+    </span>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+      <h5 style="margin:0 0 8px 0; color:#3498db; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">📡 Weather Pulse</h5>
+      <div id="tactical-pulse-injection"></div>
+    </div>
+    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+      <h5 style="margin:0 0 8px 0; color:#e74c3c; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">⚠️ Hazard Timeline</h5>
+      <div id="tactical-timeline-injection"></div>
+    </div>
+    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+      <h5 style="margin:0 0 8px 0; color:#a29bfe; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">👁️ Visibility</h5>
+      <div id="tactical-visibility-injection"></div>
+    </div>
+    <div>
+      <h5 style="margin:0 0 8px 0; color:#e67e22; font-size:12px; text-transform:uppercase; letter-spacing:0.5px;">🛡️ Gear Logic</h5>
+      <div id="tactical-gear-logic-injection"></div>
+    </div>
+    <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+      📍 Technical logic and hazard assessment for the mission window.
+    </div>
+  </div>
+
+  <style>
+    #tactical-pulse-card-id.sit-rep-details {
+      background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80');
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #3498db;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 180px;
+    }
+    #tactical-pulse-card-id.sit-rep-details[open] {
+      grid-column: span 3;
+      background-image: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)) !important;
+      min-height: auto;
+    }
+    #tactical-pulse-card-id summary {
+      flex-direction: column;
+    }
+  </style>
+</details>
