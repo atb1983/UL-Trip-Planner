@@ -467,25 +467,20 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden;">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">🛡️</span> TRIP LOGIC ${minimizedLabel}
-          </div>
-          <span class="collapse-icon">▾</span>
+            <span style="font-size: 18px;">🛡️</span> GEAR LOGIC ${minimizedLabel}
+          </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4;">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: #e67e22; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">📡 Context</div>
-            System optimized for <b>${data.minTemp}º</b> minimum feel temperature.
+            <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
+            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
           </div>
-
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: #3498db; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Tactics</div>
             ${tacticsLine}
           </div>
 
-          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
-            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
-          </div>
+
           <div style="margin-top:4px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
             Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
           </div>
