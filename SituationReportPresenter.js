@@ -264,7 +264,6 @@ const SituationReportPresenter = {
 
     // 2. Calculate dynamic icons reflecting status/completion
     const sectionIcons = [
-      '📋', // Mission Plan (System)
       '📡', // Weather Pulse
       '🏕️', // Pitch Assistant (Env Tactics)
       '🌌', // Sky Timeline
@@ -277,7 +276,6 @@ const SituationReportPresenter = {
 
     // 3. Briefing sections for the primary grid (Optimized 8-section layout)
     const sections = [
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       this._prepareEnvTactics(envTacticsHtml),
       this._prepareSkyTimeline(skyTimelineHtml),
@@ -300,7 +298,16 @@ const SituationReportPresenter = {
         updateInfo, 
         severityColor: severityClass, 
         sections, 
-        sectionIcons, // Nested inside briefing to fix ReferenceError and provide icons to View
+        sectionIcons, 
+        activity,
+        duration,
+        intensityIndicator,
+        startDay: getMissionDayLabel(startIdx),
+        crew: {
+          userWeight,
+          dogComing,
+          dogWeight
+        },
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
       },
       gearLogistics: gearLogistics,

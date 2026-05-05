@@ -40,7 +40,7 @@ const SituationReportView = {
     'other': 'rgba(155, 89, 182, 0.05)'
   },
 
-  renderBriefing(data, missionPlanContent = "") {
+  renderBriefing(data) {
     const commonStyles = this._getBriefingStyles();
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
@@ -53,6 +53,20 @@ const SituationReportView = {
     const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
+    const capitalizedDur = data.duration.charAt(0).toUpperCase() + data.duration.slice(1);
+    const planSummary = `
+      <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">${data.startDay.icon}</span> <b>${data.startDay.name}</b>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">${data.intensityIndicator}</span> <b>${data.activity}</b> (${capitalizedDur})
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">👥</span> <b>👤 ${data.crew.userWeight}kg</b>${data.crew.dogComing ? ` + 🐾 <b>${data.crew.dogWeight}kg</b> dog` : ""}
+        </div>
+      </div>`;
+
     const briefingTitle = `
       <div class="briefing-header">
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
@@ -60,10 +74,11 @@ const SituationReportView = {
         <div class="briefing-header-text">
           <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}${mockBadge}</span>
           <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
+          ${planSummary}
         </div>
       </div>`;
 
-    return commonStyles + this.renderCard(briefingTitle + missionPlanContent, `briefing briefing-${data.severityColor}`, '');
+    return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
   },
 
   /**
@@ -258,21 +273,6 @@ const SituationReportView = {
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
            `</span>`;
-  },
-
-  renderMissionPlan(act, durationLabel, userWeight, dogComing, dogWeight, startDayInfo, intensityIcon) {
-    const capitalizedDur = durationLabel.charAt(0).toUpperCase() + durationLabel.slice(1);
-    const content = `&nbsp;&nbsp;&nbsp;${startDayInfo.icon} <b>Start:</b> ${startDayInfo.name}<br>` +
-      `&nbsp;&nbsp;&nbsp;${intensityIcon} <b>${act.charAt(0).toUpperCase() + act.slice(1)}</b> (${capitalizedDur})<br>` +
-      `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
-
-    return `<details class="sit-rep-details" data-id="mission-plan">` +
-      `<summary style="color: ${this.CATEGORY_COLORS.strategy}">SUMMARY_ICON TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
-      `<div style="margin-top:8px;">${content}</div>` +
-      `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-        `📍 Mission objective and logistics parameters.` +
-      `</div>` +
-      `</details>`;
   },
 
   renderPulse(current, nextChangeText, isNight) {
