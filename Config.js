@@ -187,14 +187,11 @@ const CONFIG = {
   SECTIONS_CONFIG: [
     { id: 'mission-plan', title: 'Trip Plan', icon: '📋' },
     { id: 'live-status', title: 'Live Status', icon: '📡' },
-    { id: 'hazard-timeline', title: 'Hazard Timeline', icon: '⚠️' },
-    { id: 'visibility', title: 'Visibility', icon: '👁️' },
-    { id: 'trip-logic', title: 'Trip Logic', icon: '🛡️' },
+    { id: 'environmental-tactics', title: 'Pitch Assistant', icon: '🏕️' },
     { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
-    { id: 'environmental-tactics', title: 'Environmental Tactics', icon: '🏕️' },
-    { id: 'gear-checklist', title: 'Gear Checklist', icon: '🎒' },
-    { id: 'nutrition-hydration', title: 'Nutrition & Hydration', icon: '🍎💧' },
-    { id: 'advice-alerts', title: 'Advice & Alerts', icon: '💡' },
-    { id: 'technical-summary', title: 'Technical Summary', icon: '📝' }
+    { id: 'hazard-timeline', title: 'Hazards', icon: '⚠️' },
+    { id: 'visibility', title: 'Visibility', icon: '👁️' },
+    { id: 'trip-logic', title: 'Logic', icon: '🛡️' },
+    { id: 'gear-checklist', title: 'Checklist', icon: '🎒' }
   ]
 };

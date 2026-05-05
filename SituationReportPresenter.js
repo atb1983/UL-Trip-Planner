@@ -262,16 +262,15 @@ const SituationReportPresenter = {
     const sectionIcons = [
       '📋', // Mission Plan (System)
       '📡', // Weather Pulse
-      '🏕️', // Pitch Assistant
+      '🏕️', // Pitch Assistant (Env Tactics)
       '🌌', // Sky Timeline
       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
       '🛡️', // Gear Logic
-      '🎒', // Checklist (Essentials)
-      '🍎'  // Nutrition
+      '🎒'  // Checklist (Essentials)
     ];
 
-    // 3. Briefing sections for the primary grid (balanced 3x3 distribution)
+    // 3. Briefing sections for the primary grid (Optimized 8-section layout)
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
@@ -280,8 +279,7 @@ const SituationReportPresenter = {
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics),
-      this._prepareEssentials(result.essentialsList),
-      this._prepareNutritionStandalone(nutrition)
+      this._prepareEssentials(result.essentialsList)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -304,8 +302,6 @@ const SituationReportPresenter = {
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
       envTacticsHtml: "", // Now integrated in briefing grid
       skyTimelineHtml: "", // Now integrated in briefing grid
-      nutritionHtml: "", // Now integrated in briefing grid
-      techSummaryHtml: this._prepareTechnicalSummaryStandalone(journalTechNotes).replace('SUMMARY_ICON', '📝'),
       journalTechNotes: journalTechNotes.trim(),
       actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
     };
@@ -314,9 +310,9 @@ const SituationReportPresenter = {
   // Internal helpers to wrap components into grid-compatible sections with technical notes
   _prepareSkyTimeline(html) {
     if (!html) return "";
-    return html + `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-        `📍 Celestial event tracking and astronomical windows.` +
-      `</div>`;
+    const footer = `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+                   `📍 Celestial event tracking and astronomical windows.</div>`;
+    return html.replace('</details>', footer + '</details>');
   },
 
   _prepareEnvTactics(html) {
@@ -329,7 +325,7 @@ const SituationReportPresenter = {
   _prepareEssentials(list) {
     if (!list || list.length === 0) return "";
     const items = list.slice(0, 8).map(i => `<div style="font-size:11px; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.03);">• ${i.name}</div>`).join('');
-    return `<details class="sit-rep-details">` +
+    return `<details class="sit-rep-details" data-id="gear-checklist">` +
       `<summary style="color: ${SituationReportView.CATEGORY_COLORS.base}">SUMMARY_ICON GEAR CHECKLIST</summary>` +
       `<div style="margin-top:8px;">${items}</div>` +
       `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
