@@ -126,11 +126,6 @@ function _updateBasicUI(r) { // Global function
     techSummaryStandaloneEl.classList.toggle('hidden', !r.techSummaryHtml);
   }
 
-  const adviceEl = document.getElementById('out-advice');
-  if (adviceEl) {
-    adviceEl.innerHTML = r.adviceHtml || "";
-  }
-
   // Update clothing weather context indicator
   const clothIcon = document.getElementById('clothing-weather-icon');
   if (clothIcon && r.gearLogistics) {
