@@ -105,7 +105,16 @@ function _updateBasicUI(r) { // Global function
   } else {
     updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   }
-  document.getElementById('out-briefing').innerHTML = r.briefingHtml || ""; // Main header card
+
+  // Swap legacy briefing with enhanced shared component
+  const briefingContainer = document.getElementById('out-briefing');
+  const photoUrl = localStorage.getItem('active_mission_photo_url') || ADVENTURE_IMAGES[0];
+  briefingContainer.innerHTML = window.generateMissionCardHtml(r, {
+      photoUrl: photoUrl,
+      isDashboard: false,
+      showShuffle: true
+  });
+
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
   // Move Tactical Pulse component into the grid placeholder
