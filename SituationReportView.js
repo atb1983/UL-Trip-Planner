@@ -54,10 +54,13 @@ const SituationReportView = {
 
     const briefingTitle = `
       <div class="briefing-header">
-        <div class="briefing-bg-overlay">${actEmoji}</div>
+        <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         ${missionScoreBadge}
         <div class="briefing-header-text">
-          <span class="briefing-main-title">${titleText}</span>
+          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">
+            ${titleText}
+            <button class="export-pdf-btn" onclick="exportMissionReport()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 10px; padding: 4px 8px; border-radius: 4px; cursor: pointer; text-transform: uppercase;">📄 PDF Report</button>
+          </span>
           <div class="briefing-meta-info">📍 ${data.location} &bull; 🗓️ ${statusLabel}</div>
         </div>
       </div>`;
@@ -121,18 +124,19 @@ const SituationReportView = {
         details.sit-rep-details summary small { display: none; }
         details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { 
-           background: rgba(30, 30, 30, 0.95); border: 1px solid rgba(255,255,255,0.1); 
+           background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12); 
            border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
-           overflow: hidden; position: relative;
+           overflow: hidden; position: relative; z-index: 1;
         }
         details.sit-rep-details[open] { 
-           background: #0d0d0d; grid-column: span 5; z-index: 100;
-           box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+           background: #111 !important; grid-column: span 5; z-index: 100;
+           opacity: 1 !important;
+           box-shadow: 0 15px 50px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.25);
         }
-        /* Dim non-active sections when one is expanded */
-        .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.2; filter: grayscale(1); }
+        /* Stability and Dimming during animation */
+        .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
         
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
@@ -176,12 +180,15 @@ const SituationReportView = {
         }
         
         .weight-legend {
-           font-size: 10px; opacity: 0.8; display: flex; gap: 12px; margin-top: 10px;
+           font-size: 11px; opacity: 1; display: flex; gap: 20px; margin-top: 15px;
            border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;
+           justify-content: center;
         }
         .weight-legend span { cursor: help; position: relative; display: inline-flex; align-items: center; transition: opacity 0.2s; }
         .weight-legend span:hover { opacity: 1; }
-        .weight-legend span::before { content: '▬'; margin-right: 6px; font-weight: bold; }
+        .weight-legend span::before { content: '▬'; margin-right: 8px; font-weight: bold; font-size: 18px; }
+        .weight-legend .blue-line::before { color: #3498db; text-shadow: 0 0 5px #3498db; }
+        .weight-legend .green-line::before { color: #2ecc71; text-shadow: 0 0 5px #2ecc71; }
 
         .sky-track { display: flex; gap: 4px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -ms-overflow-style: none; }
         .sky-track::-webkit-scrollbar { display: none; }
@@ -412,12 +419,12 @@ const SituationReportView = {
           Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
         </div>
         <div class="weight-legend">
-          <span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #3498db;">
-            Current Weight
+          <span class="has-tooltip blue-line" onclick="toggleCustomTooltip(event, this)" style="color: #3498db;">
+            🟦 Current Weight
             <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Blue Line:</b> Represents your calculated total loadout weight (Gear + Consumables).</div>
           </span>
-          <span class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #2ecc71;">
-            UL Target (${data.ulTarget || 5}kg)
+          <span class="has-tooltip green-line" onclick="toggleCustomTooltip(event, this)" style="color: #2ecc71;">
+            🟩 UL Target (${data.ulTarget || 5}kg)
             <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Green Line:</b> The Ultralight performance ceiling. Maintaining weight below this line significantly reduces metabolic cost.</div>
           </span>
         </div>

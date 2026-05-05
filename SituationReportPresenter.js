@@ -226,20 +226,7 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
-    // Optimized Section Order: Strategy -> Environment -> Logistics -> Mission Summary
-    const sections = [
-      this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
-      SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
-      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
-      this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
-      SituationReportView.renderGearLogistics(gearLogistics)
-    ].filter(s => !!s);
-
-    // Map severity to a thematic color name for CSS classes, 
-    // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
-    const severityClass = maxWeatherColor === '#1c4595' || maxWeatherColor === '#3498db' ? 'blue' : (maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"));
-
-    // Defensive Journal Construction
+    // 1. Generate Journal Technical Notes first so it's ready for inclusion in sections and icon logic
     let journalTechNotes = "";
     console.log("> [JOURNAL-LOG] Starting text assembly for location:", location);
     try {
@@ -247,7 +234,7 @@ const SituationReportPresenter = {
       const formattedDate = dateLabels[0].date;
       const missionTitle = `${formattedDate} | ${location} | ${activity.toUpperCase()}`;
       
-      // Remove generic placeholders for the final log
+      // Remove generic placeholders for the final log to keep it clean per request
       const finalTactical = tacticalAdvice === "No tactical adjustments." ? "" : tacticalAdvice.replace(/<[^>]*>?/gm, '').trim();
 
       journalTechNotes = `[TITLE: ${missionTitle}]\n` +
@@ -264,25 +251,119 @@ const SituationReportPresenter = {
         `- Loadout Weight: ${totalWeight} kg\n` +
         `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
         `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
-        `TACTICAL NOTES:\n` +
-        `${(tacticalAdvice || "Standard operational guidelines apply.").replace(/<[^>]*>?/gm, '').trim()}`;
+        (finalTactical ? `TACTICAL NOTES:\n${finalTactical}` : "");
       console.log("> [JOURNAL-LOG] Final string assembly successful.");
     } catch (e) {
       console.error("Journal Gen Error:", e);
       journalTechNotes = "Log generation failed. Please check mission parameters.";
     }
 
+    // 2. Calculate dynamic icons reflecting status/completion
+    const sectionIcons = [
+      '📋', // Mission Plan (System)
+      '📡', // Live Pulse (System)
+      maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
+      isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
+      '🛡️', // Gear Logic
+      '🌌', // Sky Timeline
+      '🏕️', // Pitch Assistant
+      '🎒', // Checklist
+      '🍎', // Nutrition
+      journalTechNotes && journalTechNotes.length > 50 ? '📝' : '⭕' // Technical Summary status
+    ];
+
+    // 3. Balanced briefing sections (10 items for a perfect 5x2 grid distribution)
+    const sections = [
+      SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
+      this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
+      SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
+      this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
+      SituationReportView.renderGearLogistics(gearLogistics),
+      this._prepareSkyTimeline(skyTimelineHtml),
+      this._prepareEnvTactics(envTacticsHtml),
+      this._prepareEssentials(result.essentialsList),
+      this._prepareNutrition(nutrition),
+      this._prepareTechnicalSummary(journalTechNotes)
+    ].filter(s => !!s);
+
+    // Map severity to a thematic color name for CSS classes, 
+    // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
+    const severityClass = maxWeatherColor === '#1c4595' || maxWeatherColor === '#3498db' ? 'blue' : (maxWeatherSeverity === 2 ? "red" : (maxWeatherSeverity === 1 ? "yellow" : "green"));
+
     return {
-      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections, sectionsConfig: CONFIG.SECTIONS_CONFIG },
+      briefing: { 
+        score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
+        modeLabel, 
+        location, 
+        updateInfo, 
+        severityColor: severityClass, 
+        sections, 
+        sectionIcons, // Nested inside briefing to fix ReferenceError and provide icons to View
+        sectionsConfig: CONFIG.SECTIONS_CONFIG 
+      },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
       envTacticsHtml: envTacticsHtml,
       skyTimelineHtml: skyTimelineHtml,
       journalTechNotes: journalTechNotes.trim(),
-      sectionIcons: sectionIcons,
-      actionButtonLabel: "COMMIT ADVENTURE"
+      actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
     };
+  },
+
+  // Internal helpers to wrap components into grid-compatible sections with technical notes
+  _prepareSkyTimeline(html) {
+    if (!html) return "";
+    const content = html.includes('sky-timeline-card') ? html.split('summary>')[1].split('</details>')[0] : html;
+    return `<details class="sit-rep-details">` +
+      `<summary style="color: ${SituationReportView.CATEGORY_COLORS.navigation}">SUMMARY_ICON SKY TIMELINE</summary>` +
+      `<div style="margin-top:8px;">${content}</div>` +
+      `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Celestial event tracking and astronomical windows.` +
+      `</div>` +
+      `</details>`;
+  },
+
+  _prepareEnvTactics(html) {
+    if (!html) return "";
+    return html.replace('<summary>', '<summary>SUMMARY_ICON ');
+  },
+
+  _prepareEssentials(list) {
+    if (!list || list.length === 0) return "";
+    const items = list.slice(0, 8).map(i => `<div style="font-size:11px; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.03);">• ${i.name}</div>`).join('');
+    return `<details class="sit-rep-details">` +
+      `<summary style="color: ${SituationReportView.CATEGORY_COLORS.base}">SUMMARY_ICON GEAR CHECKLIST</summary>` +
+      `<div style="margin-top:8px;">${items}</div>` +
+      `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Critical equipment and essentials list for this mission.` +
+      `</div>` +
+      `</details>`;
+  },
+
+  _prepareNutrition(nut) {
+    if (!nut) return "";
+    const content = `&nbsp;&nbsp;&nbsp;💧 <b>Human Water:</b> ${nut.humanWater.toFixed(1)}L<br>` +
+                    `&nbsp;&nbsp;&nbsp;🍎 <b>Human Calories:</b> ${nut.humanCals.toLocaleString()} kcal` +
+                    (nut.totalDogWater > 0 ? `<br>&nbsp;&nbsp;&nbsp;🐾 <b>Dog Water:</b> ${nut.totalDogWater.toFixed(1)}L` : "");
+    return `<details class="sit-rep-details">` +
+      `<summary style="color: ${SituationReportView.CATEGORY_COLORS.nutrition}">SUMMARY_ICON NUTRITION</summary>` +
+      `<div style="margin-top:8px;">${content}</div>` +
+      `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Calculated metabolic requirements for duration and intensity.` +
+      `</div>` +
+      `</details>`;
+  },
+
+  _prepareTechnicalSummary(notes) {
+    if (!notes) return "";
+    return `<details class="sit-rep-details">` +
+      `<summary style="color: ${SituationReportView.CATEGORY_COLORS.intel}">SUMMARY_ICON TECH SUMMARY</summary>` +
+      `<div style="margin-top:8px; font-size:10px; font-family:monospace; white-space:pre-wrap; background:rgba(0,0,0,0.2); padding:8px; border-radius:4px;">${notes.substring(0, 350)}...</div>` +
+      `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Exportable technical mission log for journal entry.` +
+      `</div>` +
+      `</details>`;
   },
 
   _getWeatherCheckSlot(weatherObj, duration, startIdx) {
