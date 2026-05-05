@@ -125,7 +125,7 @@ class MissionPlanner {
     result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾"))); // Ensure activityIcon is set
     
     // Generate the card and the grid separately
-    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing, reportData.missionPlanContent);
+    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
     result.techSummaryHtml = reportData.techSummaryHtml;
