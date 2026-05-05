@@ -434,16 +434,6 @@ const SituationReportView = {
         <div style="margin-top:10px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
           Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
         </div>
-        <div class="weight-legend">
-          <span class="has-tooltip blue-line" onclick="toggleCustomTooltip(event, this)" style="color: #3498db;">
-            🟦 Current Weight
-            <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Blue Line:</b> Represents your calculated total loadout weight (Gear + Consumables).</div>
-          </span>
-          <span class="has-tooltip green-line" onclick="toggleCustomTooltip(event, this)" style="color: #2ecc71;">
-            🟩 UL Target (${data.ulTarget || 5}kg)
-            <div class="custom-tooltip" style="width: 160px; font-weight: normal; text-transform: none;"><b>Green Line:</b> The Ultralight performance ceiling. Maintaining weight below this line significantly reduces metabolic cost.</div>
-          </span>
-        </div>
       </div>
     `;
   },
