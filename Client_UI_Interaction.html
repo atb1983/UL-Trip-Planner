@@ -44,6 +44,8 @@ function switchMainTab(tabId) {
       } else {
         console.warn("> [UI-NAV] Journal rendering skipped: Missing renderTripNotesPanel or lastApiResult.");
       }
+    } else if (tabId === 'gear') { // Add message for gear tab
+      showToast("🎒 Review recommended gear and pack your backpack!");
     }
   }
 
