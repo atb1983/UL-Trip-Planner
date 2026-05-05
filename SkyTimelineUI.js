@@ -221,8 +221,8 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-        // Filtered to show just the primary event with date
-        insights.push(`${icon} <b>Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.7; font-weight:normal;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        // Focus on a single primary event per day for clarity in the summary
+        insights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {

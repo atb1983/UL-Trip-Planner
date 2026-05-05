@@ -15,10 +15,6 @@ const SituationReportView = {
   },
   
   CATEGORY_COLORS: {
-    'nutrition': '#2ecc71',
-    'safety': '#e74c3c',
-    'base': '#3498db',
-    'other': '#9b59b6',
     'strategy': '#f1c40f',
     'logistics': '#e67e22',
     'environment': '#1abc9c',
@@ -26,19 +22,22 @@ const SituationReportView = {
     'navigation': '#a29bfe',
     'safety': '#e74c3c',
     'medical': '#ff7675',
-    'intel': '#34495e'
+    'intel': '#34495e',
+    'nutrition': '#2ecc71',
+    'base': '#3498db',
+    'other': '#9b59b6'
   },
 
   CATEGORY_BG_COLORS: {
+    'strategy': 'rgba(241, 196, 15, 0.05)',
+    'logistics': 'rgba(230, 126, 34, 0.05)',
+    'environment': 'rgba(26, 188, 156, 0.1)',
+    'navigation': 'rgba(142, 68, 173, 0.05)',
+    'medical': 'rgba(192, 57, 43, 0.05)',
     'nutrition': 'rgba(46, 204, 113, 0.05)',
     'safety': 'rgba(231, 76, 60, 0.05)',
     'base': 'rgba(52, 152, 219, 0.05)',
-    'other': 'rgba(155, 89, 182, 0.05)',
-    'strategy': 'rgba(241, 196, 15, 0.05)',
-    'logistics': 'rgba(230, 126, 34, 0.05)',
-    'environment': 'rgba(26, 188, 156, 0.08)',
-    'navigation': 'rgba(142, 68, 173, 0.05)',
-    'medical': 'rgba(192, 57, 43, 0.05)'
+    'other': 'rgba(155, 89, 182, 0.05)'
   },
 
   renderBriefing(data, answers = {}) {
@@ -49,6 +48,10 @@ const SituationReportView = {
     </span>`;
 
     const actEmoji = data.activityIcon || "🥾";
+    const isDeployed = !!data.deployedAt;
+    const titleText = isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE";
+    const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
+
     const briefingTitle = `
       <div class="briefing-header">
         <div class="briefing-bg-overlay">${actEmoji}</div>
@@ -73,7 +76,7 @@ const SituationReportView = {
           box-shadow: 0 8px 32px rgba(0,0,0,0.4);
         }
         .briefing-bg-overlay { 
-           position: absolute; top: -20px; right: -10px; font-size: 160px; opacity: 0.07; 
+           position: absolute; top: -30px; right: -15px; font-size: 180px; opacity: 0.04; 
            pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
         }
         .mission-score-badge {
@@ -101,7 +104,7 @@ const SituationReportView = {
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 14px 8px; font-size: 13px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          padding: 12px 6px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
           flex-direction: column; justify-content: center; text-align: center; gap: 4px;
         }
         details.sit-rep-details[open] summary { 
@@ -118,18 +121,18 @@ const SituationReportView = {
         details.sit-rep-details summary small { display: none; }
         details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { 
-           background: #222; border: 1px solid rgba(255,255,255,0.15); 
+           background: rgba(30, 30, 30, 0.95); border: 1px solid rgba(255,255,255,0.1); 
            border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
            overflow: hidden; position: relative;
         }
         details.sit-rep-details[open] { 
-           background: #111; grid-column: span 5; z-index: 100;
-           box-shadow: 0 0 0 100vmax rgba(0,0,0,0.5), 0 10px 40px rgba(0,0,0,1);
-           border-color: rgba(255,255,255,0.2);
+           background: #0d0d0d; grid-column: span 5; z-index: 100;
+           box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+           border-color: rgba(255,255,255,0.25);
         }
-        /* Ensure the overlay doesn't leak through open sections */
-        details.sit-rep-details[open] ~ details { opacity: 0.3; }
+        /* Dim non-active sections when one is expanded */
+        .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.2; filter: grayscale(1); }
         
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
@@ -290,7 +293,7 @@ const SituationReportView = {
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
       const headerTitle = (duration === 'quick' && i === 0)
-        ? `${dInfo.icon} <span style="color:#ffffff;">LOGS</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
+        ? `${dInfo.icon} <span style="color:#ffffff;">TIMELINE</span> <small style="font-weight:600; color: #cbd5e0;">• ${dInfo.weekday} ${dInfo.date}</small>`
         : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: #cbd5e0;">${dInfo.date}</small>`;
 
       const dayMargin = i > 0 ? "margin-top: 14px;" : "";
@@ -368,10 +371,10 @@ const SituationReportView = {
       `</div></div>`;
 
     return `<details class="sit-rep-details">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">SUMMARY_ICON TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">SUMMARY_ICON GEAR LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Technical setup reasoning and tactical guidelines.` +
+             `📍 Technical setup reasoning and environmental loadout tactics.` +
            `</div>` +
            `</details>`;
   },
