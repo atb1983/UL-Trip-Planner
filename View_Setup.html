@@ -10,23 +10,10 @@
     <h2 style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Adventure Control</h2>
     <p style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active mission deployed.</p>
     
-    <!-- New section for active trip data -->
-    <div id="active-trip-summary" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 15px; margin-bottom: 20px;">
-      <div style="font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Last Deployed Mission</div>
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-        <span style="font-weight: bold; color: #fff;">📍 Location:</span>
-        <span id="active-trip-location" style="color: var(--accent);">--</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-        <span style="font-weight: bold; color: #fff;">🗓️ Deployed At:</span>
-        <span id="active-trip-deployed-at" style="color: #fff;">--</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-weight: bold; color: #fff;">⚡ Activity:</span>
-        <span id="active-trip-activity" style="color: #fff;">--</span>
-      </div>
+    <!-- Unified Mission Summary Card (Shared with Journal) -->
+    <div id="active-mission-summary-card" class="hidden" style="margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+      <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
-    <!-- End new section -->
 
     <button class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
     

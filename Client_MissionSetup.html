@@ -223,6 +223,9 @@ function updateActiveMissionSummaryCard(r) {
   const container = document.getElementById('active-mission-summary-card');
   if (!container || !r) {
     if (container) container.classList.add('hidden');
+    if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
+      clearInterval(dashboardCountdownInterval);
+    }
     return;
   }
   container.classList.remove('hidden');
@@ -242,8 +245,49 @@ function updateActiveMissionSummaryCard(r) {
     isDashboard: true,
     showShuffle: true
   });
+
+  // Initiate Countdown Timer
+  startDashboardCountdown(r);
 }
 
+let dashboardCountdownInterval = null;
+/**
+ * Updates the Mission Countdown timer on the Step 0 dashboard.
+ */
+function startDashboardCountdown(r) {
+  if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
+  
+  const updateTimer = () => {
+    const el = document.getElementById('dashboard-mission-countdown');
+    if (!el) {
+      clearInterval(dashboardCountdownInterval);
+      return;
+    }
+
+    if (!r.weather || !r.weather.sunriseRaw || !r.weather.sunsetRaw) {
+      el.style.display = 'none';
+      return;
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const w = r.weather;
+    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
+
+    if (isDay) {
+      const diff = w.sunsetRaw - now;
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      el.innerHTML = `☀️ DAYLIGHT LEFT: <b>${h}h ${m}m</b>`;
+      el.style.color = 'var(--sun)';
+    } else {
+      el.innerHTML = `🌙 DAYLIGHT OVER (NIGHT OPS)`;
+      el.style.color = '#a29bfe';
+    }
+  };
+
+  updateTimer();
+  dashboardCountdownInterval = setInterval(updateTimer, 30000); // Update every 30s
+}
 
 // Explicitly expose to global window object
 window.process = process;
