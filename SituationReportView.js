@@ -57,17 +57,21 @@ const SituationReportView = {
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         ${missionScoreBadge}
         <div class="briefing-header-text">
-          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">
-            ${titleText}
-            <button class="export-pdf-btn" onclick="exportMissionReport()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 10px; padding: 4px 8px; border-radius: 4px; cursor: pointer; text-transform: uppercase;">📄 PDF Report</button>
-          </span>
+          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}</span>
           <div class="briefing-meta-info">📍 ${data.location} &bull; 🗓️ ${statusLabel}</div>
         </div>
       </div>`;
 
-    // Pass the section status icons into the grid items
-    const sectionsGrid = `<div class="briefing-sections-grid">${data.sections.map((s, i) => s.replace('SUMMARY_ICON', data.sectionIcons[i] || '⭕')).join('')}</div>`;
-    return commonStyles + this.renderCard(briefingTitle + sectionsGrid, `briefing briefing-${data.severityColor}`, '');
+    return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
+  },
+
+  /**
+   * Renders the interactive grid of mission sections as a standalone component.
+   */
+  renderBriefingGrid(sections, sectionIcons) {
+    if (!sections || sections.length === 0) return "";
+    const gridItems = sections.map((s, i) => s.replace('SUMMARY_ICON', sectionIcons[i] || '⭕')).join('');
+    return `<div class="briefing-sections-grid">${gridItems}</div>`;
   },
 
   _getBriefingStyles() {
@@ -87,10 +91,7 @@ const SituationReportView = {
           font-size: 10px; padding: 3px 6px;
           white-space: nowrap; z-index: 5;
         }
-        .briefing-header { 
-           display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; 
-           padding-top: 45px; margin-bottom: 12px; position: relative;
-        }
+        .briefing-header { padding-top: 45px; margin-bottom: 12px; position: relative; }
         .briefing-header-text { 
            grid-column: span 5; color: #3498db; font-size: 20px; 
            font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; 
@@ -98,12 +99,12 @@ const SituationReportView = {
            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
         .briefing-main-title { display: block; margin-bottom: 2px; }
-        .briefing-meta-info { 
+        .briefing-meta-info {
           font-size: 11px; color: #fff; opacity: 0.6; 
           text-transform: none; letter-spacing: 0.5px; font-weight: normal; 
         }
         .briefing-sections-grid {
-           display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 15px;
+           display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px;
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
@@ -130,7 +131,7 @@ const SituationReportView = {
            overflow: hidden; position: relative; z-index: 1;
         }
         details.sit-rep-details[open] { 
-           background: #111 !important; grid-column: span 5; z-index: 100;
+           background: #111 !important; grid-column: span 3; z-index: 100;
            opacity: 1 !important;
            box-shadow: 0 15px 50px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.25);
@@ -138,6 +139,15 @@ const SituationReportView = {
         /* Stability and Dimming during animation */
         .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
         
+        /* New Grid for interactive sections */
+        .briefing-sections-grid {
+           display: grid; 
+           grid-template-columns: repeat(3, 1fr); /* 3 columns for 6 items (2 rows) */
+           gap: 10px; 
+           margin-top: 20px; /* Space below the main briefing card */
+           margin-bottom: 20px; /* Space before other sections */
+        }
+
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
           to { opacity: 1; transform: translateX(0); }
@@ -712,7 +722,7 @@ const SituationReportView = {
       else if (sType.includes("Bivy")) sExplanation = `A <b>bivy</b> or flat tarp is a minimalist strategy. Sufficient for these stable, warm conditions to minimize pack weight while maintaining protection.`;
 
       // Context-aware Moon Logic
-      let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>. `;
+      let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>.`;
       if (p <= 0.1 || p >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
       else if (isFullMoon) mExplanation += `As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
       else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`; // Waxing: visible evening

@@ -265,25 +265,17 @@ const SituationReportPresenter = {
       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
       '🛡️', // Gear Logic
-      '🌌', // Sky Timeline
-      '🏕️', // Pitch Assistant
-      '🎒', // Checklist
-      '🍎', // Nutrition
-      journalTechNotes && journalTechNotes.length > 50 ? '📝' : '⭕' // Technical Summary status
+      '🎒'  // Checklist (Essentials)
     ];
 
-    // 3. Balanced briefing sections (10 items for a perfect 5x2 grid distribution)
+    // 3. Briefing sections for the primary grid (balanced 3x2 distribution)
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics),
-      this._prepareSkyTimeline(skyTimelineHtml),
-      this._prepareEnvTactics(envTacticsHtml),
-      this._prepareEssentials(result.essentialsList),
-      this._prepareNutrition(nutrition),
-      this._prepareTechnicalSummary(journalTechNotes)
+      this._prepareEssentials(result.essentialsList)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -304,8 +296,10 @@ const SituationReportPresenter = {
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
-      envTacticsHtml: envTacticsHtml,
-      skyTimelineHtml: skyTimelineHtml,
+      envTacticsHtml: this._prepareEnvTactics(envTacticsHtml).replace('SUMMARY_ICON', '🏕️'),
+      skyTimelineHtml: this._prepareSkyTimeline(skyTimelineHtml).replace('SUMMARY_ICON', '🌌'),
+      nutritionHtml: this._prepareNutritionStandalone(nutrition).replace('SUMMARY_ICON', '🍎'),
+      techSummaryHtml: this._prepareTechnicalSummaryStandalone(journalTechNotes).replace('SUMMARY_ICON', '📝'),
       journalTechNotes: journalTechNotes.trim(),
       actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
     };
@@ -314,19 +308,16 @@ const SituationReportPresenter = {
   // Internal helpers to wrap components into grid-compatible sections with technical notes
   _prepareSkyTimeline(html) {
     if (!html) return "";
-    const content = html.includes('sky-timeline-card') ? html.split('summary>')[1].split('</details>')[0] : html;
-    return `<details class="sit-rep-details">` +
-      `<summary style="color: ${SituationReportView.CATEGORY_COLORS.navigation}">SUMMARY_ICON SKY TIMELINE</summary>` +
-      `<div style="margin-top:8px;">${content}</div>` +
-      `<div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+    return html + `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
         `📍 Celestial event tracking and astronomical windows.` +
-      `</div>` +
-      `</details>`;
+      `</div>`;
   },
 
   _prepareEnvTactics(html) {
     if (!html) return "";
-    return html.replace('<summary>', '<summary>SUMMARY_ICON ');
+    return html + `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+        `📍 Environmental strategy and technical pitch alignment.` +
+      `</div>`;
   },
 
   _prepareEssentials(list) {
@@ -341,7 +332,8 @@ const SituationReportPresenter = {
       `</details>`;
   },
 
-  _prepareNutrition(nut) {
+  // New internal helpers for STANDALONE sections (these return full HTML blocks with embedded icons)
+  _prepareNutritionStandalone(nut) {
     if (!nut) return "";
     const content = `&nbsp;&nbsp;&nbsp;💧 <b>Human Water:</b> ${nut.humanWater.toFixed(1)}L<br>` +
                     `&nbsp;&nbsp;&nbsp;🍎 <b>Human Calories:</b> ${nut.humanCals.toLocaleString()} kcal` +
@@ -355,7 +347,7 @@ const SituationReportPresenter = {
       `</details>`;
   },
 
-  _prepareTechnicalSummary(notes) {
+  _prepareTechnicalSummaryStandalone(notes) {
     if (!notes) return "";
     return `<details class="sit-rep-details">` +
       `<summary style="color: ${SituationReportView.CATEGORY_COLORS.intel}">SUMMARY_ICON TECH SUMMARY</summary>` +

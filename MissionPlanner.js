@@ -123,10 +123,16 @@ class MissionPlanner {
 
     result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
     result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
+    
+    // Generate the card and the grid separately
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
+    result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
+
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
-    result.envTacticsHtml = reportData.envTacticsHtml; // Capture envTacticsHtml separately
-    result.skyTimelineHtml = reportData.skyTimelineHtml; // Inject standalone Sky Timeline
+    result.envTacticsHtml = reportData.envTacticsHtml;
+    result.skyTimelineHtml = reportData.skyTimelineHtml;
+    result.nutritionHtml = reportData.nutritionHtml;
+    result.techSummaryHtml = reportData.techSummaryHtml;
     result.essentialsList = reportData.essentialsList;
     result.actionButtonLabel = reportData.actionButtonLabel;
     // Ensure technical notes are never undefined to prevent client-side falsy checks

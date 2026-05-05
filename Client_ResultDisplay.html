@@ -104,7 +104,8 @@ function _updateBasicUI(r) { // Global function
   }
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
   document.getElementById('mock-badge').className = (r.weatherMode === 'mock') ? 'mock-badge' : 'mock-badge hidden';
-  document.getElementById('out-briefing').innerHTML = r.briefingHtml || "";
+  document.getElementById('out-briefing').innerHTML = r.briefingHtml || ""; // Main header card
+  document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
   // Inject Standalone Sky Timeline
   const skyTimelineEl = document.getElementById('out-sky-timeline');
@@ -117,6 +118,20 @@ function _updateBasicUI(r) { // Global function
   if (envTacticsEl) {
     envTacticsEl.innerHTML = r.envTacticsHtml || "";
     envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
+  }
+
+  // Inject Standalone Nutrition
+  const nutritionStandaloneEl = document.getElementById('out-nutrition-standalone');
+  if (nutritionStandaloneEl) {
+    nutritionStandaloneEl.innerHTML = r.nutritionHtml || "";
+    nutritionStandaloneEl.classList.toggle('hidden', !r.nutritionHtml);
+  }
+
+  // Inject Standalone Tech Summary
+  const techSummaryStandaloneEl = document.getElementById('out-tech-summary-standalone');
+  if (techSummaryStandaloneEl) {
+    techSummaryStandaloneEl.innerHTML = r.techSummaryHtml || "";
+    techSummaryStandaloneEl.classList.toggle('hidden', !r.techSummaryHtml);
   }
 
   document.getElementById('out-advice').innerHTML = r.adviceHtml || "";
