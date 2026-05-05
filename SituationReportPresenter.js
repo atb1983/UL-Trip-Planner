@@ -280,8 +280,8 @@ const SituationReportPresenter = {
 
     // 3. Calculate dynamic icons reflecting status/completion for the new consolidated grid layout
     const sections = [
-      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card
       `<div id="weather-card-placeholder"></div>`, // Weather Card
+      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card      
       `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
