@@ -222,25 +222,29 @@ function _updateWeatherCard(r) {
   const d1 = w.days[0];
   const d2 = w.days[1];
 
+  // Get the weather card element once
+  const weatherCardElement = document.getElementById('weather-card-id');
+  if (!weatherCardElement) {
+    console.warn("Weather card element 'weather-card-id' not found. Skipping _updateWeatherCard.");
+    return;
+  }
+
   // 1. Snapshot & Header
-  const snapshotIcon = document.getElementById('weather-snapshot-icon');
-  const snapshotTemp = document.getElementById('weather-snapshot-temp');
+  const snapshotIcon = weatherCardElement.querySelector('#weather-snapshot-icon');
+  const snapshotTemp = weatherCardElement.querySelector('#weather-snapshot-temp');
   if (snapshotIcon) snapshotIcon.innerText = getWeatherEmoji(cur.condition, cur.isNight);
   if (snapshotTemp) snapshotTemp.innerText = Math.round(cur.temp) + "°C";
-  
-  const dateHeader = document.getElementById('weather-header-dates');
-  if (dateHeader) dateHeader.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
   
   const mockBadge = document.getElementById('mock-badge');
   if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
   
   // Ensure summary small text (expanded state) is synced
-  const headerSmall = document.querySelector('#weather-card-id summary small');
+  const headerSmall = weatherCardElement.querySelector('summary small');
   if (headerSmall) headerSmall.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
 
   // 1.5 Update Dynamic Background based on condition
-  const cond = cur.condition.toLowerCase();
-  const card = document.getElementById('weather-card-id');
+  const cond = cur.condition.toLowerCase(); // This is the same as weatherCardElement
+  const card = weatherCardElement;
   if (card) {
     let imgUrl = "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80"; // Default
     if (cond.includes("rain") || cond.includes("drizzle")) imgUrl = "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80";
