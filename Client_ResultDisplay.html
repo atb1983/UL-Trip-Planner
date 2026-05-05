@@ -96,6 +96,15 @@ window.draw = draw;
 function _updateBasicUI(r) { // Global function
   if (!r) return;
   
+  // Safely move components back to hidden container before grid refresh
+  // This prevents 'Component Not Showing' bugs when draw() is called multiple times
+  const grid = document.getElementById('out-briefing-grid');
+  const hiddenContainer = document.querySelector('.hidden-component-container');
+  if (grid && hiddenContainer) {
+    const cards = grid.querySelectorAll('.sit-rep-details');
+    cards.forEach(card => hiddenContainer.appendChild(card));
+  }
+
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
   renderChecklist(r.essentialsList);
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));

@@ -40,8 +40,28 @@ const SituationReportView = {
     'other': 'rgba(155, 89, 182, 0.05)'
   },
 
+  getMoonEmoji(p) {
+    if (p < 0.05 || p > 0.95) return "🌑";
+    if (p < 0.25) return "🌒";
+    if (p < 0.45) return "🌓";
+    if (p < 0.55) return "🌕";
+    if (p < 0.75) return "🌖";
+    if (p < 0.95) return "🌘";
+    return "🌑";
+  },
+
   renderBriefing(data) {
     const commonStyles = this._getBriefingStyles();
+    const cur = data.currentWeather;
+    const weatherHtml = cur ? `
+      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
+        <span style="font-size: 32px;">${cur.icon}</span>
+        <div style="display: flex; flex-direction: column; line-height: 1.1;">
+          <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
+          ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
+        </div>
+      </div>` : '';
+
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
       <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
@@ -70,12 +90,17 @@ const SituationReportView = {
     const briefingTitle = `
       <div class="briefing-header">
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
-        ${missionScoreBadge}
-        <div class="briefing-header-text">
-          <span class="briefing-main-title" style="display: flex; align-items: center; justify-content: space-between;">${titleText}${mockBadge}</span>
-          <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
-          ${planSummary}
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 5; margin-bottom: 12px;">
+          <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
+            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
+            <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+            ${missionScoreBadge}
+            ${weatherHtml}
+          </div>
         </div>
+          ${planSummary}
       </div>`;
 
     return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
@@ -442,13 +467,14 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden;">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">🛡️</span> GEAR LOGIC ${minimizedLabel}
+            <span style="font-size: 18px;">🛡️</span> TRIP LOGIC ${minimizedLabel}
           </div>
+          <span class="collapse-icon">▾</span>
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4;">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
-            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
+            <div style="color: #e67e22; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">📡 Context</div>
+            System optimized for <b>${data.minTemp}º</b> minimum feel temperature.
           </div>
 
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
@@ -456,7 +482,10 @@ const SituationReportView = {
             ${tacticsLine}
           </div>
 
-
+          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
+            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
+          </div>
           <div style="margin-top:4px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
             Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
           </div>

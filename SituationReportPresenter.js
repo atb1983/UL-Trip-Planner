@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result, weatherRefreshedOnUnlock } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
     const astroEvents = weatherObj?.astroEvents || [];
@@ -202,7 +202,11 @@ const SituationReportPresenter = {
     // Ensure "Mock City" is used when in simulation mode
     const location = (weatherMode === 'mock') ? "🧪 Mock City" : (cityInput || (weatherObj && weatherObj.location) || "Manual Location");
     const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
-    const updateInfo = `${updatedText}`;
+    
+    // Indicate if weather was refreshed due to an unlock
+    const updateInfo = weatherRefreshedOnUnlock 
+      ? `🔄 Forecast Refreshed • ${updatedText}` 
+      : updatedText;
 
     const isOvernightTrip = duration === 'overnight';
     const envTacticsHtml = SituationReportView.renderEnvTacticsContent(
@@ -293,6 +297,13 @@ const SituationReportPresenter = {
         location, 
         updateInfo, 
         severityColor: severityClass,
+        currentWeather: {
+          temp: Math.round(check.temp),
+          condition: check.condition || "Clear",
+          icon: SituationReportView.getWeatherEmoji(check.condition, isCurrentlyNight)
+        },
+        moonEmoji: SituationReportView.getMoonEmoji(weatherObj.moonPhase),
+        isOvernight: duration === 'overnight',
         sections,
         sectionIcons: ['🛡️', '📡', '🏕️', '🌌', '💡'], // Icons for the new consolidated grid layout
         activity,
