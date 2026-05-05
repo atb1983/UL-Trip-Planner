@@ -4,7 +4,7 @@
 const SituationReportView = {
   renderCard(text, type = 'info', title = '') {
     const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid #e67e22;">${title}</div>` : '';
-    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22; margin-bottom: 12px;">${titleHtml}${text}</div>`;
+    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22; margin-bottom: 24px;">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -134,12 +134,13 @@ const SituationReportView = {
           min-height: 110px; width: 100%;
         }
         details.sit-rep-details[open] summary { 
-          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0;
+          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0; display: flex; flex-direction: row; justify-content: flex-start;
         }
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
-        details.sit-rep-details summary::after { display: none; }
+        details.sit-rep-details summary::marker { display: none; content: ""; }
+        details.sit-rep-details summary::after { display: none !important; content: none !important; }
         details.sit-rep-details[open] summary::after {
-          display: flex; content: '▾'; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
+          display: flex !important; content: '▾' !important; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
           background: rgba(255,255,255,0.15); width: 24px; height: 24px; align-items: center; justify-content: center; 
           border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); transform: rotate(180deg);
         }
