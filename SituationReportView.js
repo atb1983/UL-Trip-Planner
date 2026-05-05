@@ -53,10 +53,14 @@ const SituationReportView = {
       <div class="briefing-header">
         <div class="briefing-bg-overlay">${actEmoji}</div>
         ${missionScoreBadge}
-        <span>PREPARING ADVENTURE <small style="opacity:0.6; font-weight:normal;">(${data.modeLabel})</small></span>
+        <div class="briefing-header-text">
+          <span class="briefing-main-title">${titleText}</span>
+          <div class="briefing-meta-info">📍 ${data.location} &bull; 🗓️ ${statusLabel}</div>
+        </div>
       </div>`;
 
-    const sectionsGrid = `<div class="briefing-sections-grid">${data.sections.join('')}</div>`;
+    // Pass the section status icons into the grid items
+    const sectionsGrid = `<div class="briefing-sections-grid">${data.sections.map((s, i) => s.replace('SUMMARY_ICON', data.sectionIcons[i] || '⭕')).join('')}</div>`;
     return commonStyles + this.renderCard(briefingTitle + sectionsGrid, `briefing briefing-${data.severityColor}`, '');
   },
 
@@ -81,18 +85,23 @@ const SituationReportView = {
            display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; 
            padding-top: 45px; margin-bottom: 12px; position: relative;
         }
-        .briefing-header span { 
+        .briefing-header-text { 
            grid-column: span 5; color: #3498db; font-size: 20px; 
            font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; 
            border-bottom: 2px solid rgba(52, 152, 219, 0.2); padding-bottom: 5px; margin-bottom: 5px;
            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
+        .briefing-main-title { display: block; margin-bottom: 2px; }
+        .briefing-meta-info { 
+          font-size: 11px; color: #fff; opacity: 0.6; 
+          text-transform: none; letter-spacing: 0.5px; font-weight: normal; 
+        }
         .briefing-sections-grid {
-           display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+           display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 15px;
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 12px; font-size: 14px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          padding: 14px 8px; font-size: 13px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
           flex-direction: column; justify-content: center; text-align: center; gap: 4px;
         }
         details.sit-rep-details[open] summary { 
@@ -109,16 +118,18 @@ const SituationReportView = {
         details.sit-rep-details summary small { display: none; }
         details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
         details.sit-rep-details { 
-           background: #222; border: 1px solid rgba(255,255,255,0.12); 
+           background: #222; border: 1px solid rgba(255,255,255,0.15); 
            border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
-           overflow: hidden;
+           overflow: hidden; position: relative;
         }
         details.sit-rep-details[open] { 
-           background: #0a0a0a; grid-column: span 5; z-index: 10;
-           box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+           background: #111; grid-column: span 5; z-index: 100;
+           box-shadow: 0 0 0 100vmax rgba(0,0,0,0.5), 0 10px 40px rgba(0,0,0,1);
            border-color: rgba(255,255,255,0.2);
         }
+        /* Ensure the overlay doesn't leak through open sections */
+        details.sit-rep-details[open] ~ details { opacity: 0.3; }
         
         @keyframes row-entrance {
           from { opacity: 0; transform: translateX(-12px); }
@@ -227,7 +238,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;👥 <b>Crew:</b> 👤 <b>${userWeight}kg</b>` + (dogComing ? ` + 🐾 <b>${dogWeight}kg</b> dog` : "");
 
     return `<details class="sit-rep-details" open>` +
-      `<summary style="color: ${this.CATEGORY_COLORS.strategy}">📋 TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
+      `<summary style="color: ${this.CATEGORY_COLORS.strategy}">SUMMARY_ICON TRIP PLAN <small style="opacity:0.6;">(${act} • ${capitalizedDur})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
         `📍 Mission objective and logistics parameters.` +
@@ -242,7 +253,7 @@ const SituationReportView = {
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
 
     return `<details class="sit-rep-details" open>` +
-      `<summary style="color: ${this.CATEGORY_COLORS.environment}">📡 LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
+      `<summary style="color: ${this.CATEGORY_COLORS.environment}">SUMMARY_ICON LIVE STATUS <small style="opacity:0.6;">(${current.feel} • ${current.condition})</small></summary>` +
       `<div style="margin-top:8px;">${content}</div>` +
       `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
         `📍 Current atmospheric telemetry and immediate outlook.` +
@@ -320,7 +331,7 @@ const SituationReportView = {
     });
 
     return `<details class="sit-rep-details" ${totalHazards > 0 ? 'open' : ''}>` +
-           `<summary style="color: ${this.CATEGORY_COLORS.safety}">⚠️ HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.safety}">SUMMARY_ICON HAZARD TIMELINE <small style="opacity:0.6;">(${totalHazards} alert${totalHazards !== 1 ? 's' : ''})</small></summary>` +
            `<div style="margin-top:8px;">${timelineHtml}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
              `📍 Chronological risk assessment for the mission window.` +
@@ -332,7 +343,7 @@ const SituationReportView = {
     const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
     return `<details class="sit-rep-details" open>` +
-           `<summary style="color: ${this.CATEGORY_COLORS.navigation}">👁️ VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.navigation}">SUMMARY_ICON VISIBILITY <small style="opacity:0.6;">(${data.title})</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
              `📍 Optical clarity and light cycles for navigation.` +
@@ -357,7 +368,7 @@ const SituationReportView = {
       `</div></div>`;
 
     return `<details class="sit-rep-details">` +
-           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">🛡️ TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
+           `<summary style="color: ${this.CATEGORY_COLORS.logistics}">SUMMARY_ICON TRIP LOGIC <small style="opacity:0.6;">(${data.gearRange} Profile)</small></summary>` +
            `<div style="margin-top:8px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
              `📍 Technical setup reasoning and tactical guidelines.` +
