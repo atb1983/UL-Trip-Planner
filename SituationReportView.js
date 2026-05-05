@@ -462,15 +462,16 @@ const SituationReportView = {
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
 
     const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;">— ${data.gearRange} SETUP</span>`;
+    const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
 
     return `
-      <details class="gear-logic-collapsible" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden;">
+      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(26,26,26,0.85), rgba(10,10,10,0.95)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">🛡️</span> GEAR LOGIC ${minimizedLabel}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}
           </div>          
         </summary>
-        <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4;">
+        <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: #2ecc71; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
             Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
@@ -479,8 +480,6 @@ const SituationReportView = {
             <div style="color: #3498db; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Tactics</div>
             ${tacticsLine}
           </div>
-
-
           <div style="margin-top:4px; opacity:0.3; font-size:0.75em; font-style: italic; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
             Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
           </div>

@@ -215,7 +215,7 @@ function _updateBasicUI(r) { // Global function
   const gearSummaryEl = document.getElementById('out-gear-summary');
   if (gearSummaryEl) {
     gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
-    gearSummaryEl.className = r.gearSummaryHtml ? 'card' : 'card hidden';
+    gearSummaryEl.className = r.gearSummaryHtml ? '' : 'hidden';
   }
   document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
 }
