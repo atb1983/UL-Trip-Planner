@@ -202,14 +202,15 @@ window.generateMissionCardHtml = function(r, options = {}) {
   const weatherIcon = (currentCondition !== 'Unknown') ? getWeatherEmoji(currentCondition, isNight) : '🌡️';
   
   // Moon phase for overnight missions
-  const weatherSummaryHtml = r.gearLogistics?.weatherTooltip ? // Now only check for tooltip presence
+  const hasW = !!r.weather?.current;
+  const weatherSummaryHtml = hasW ? 
     `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help;">
       <span style="font-size: 42px; line-height: 1;">${weatherIcon}</span>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
         ${isOvernight && r.weather?.moonPhase !== undefined ? `<span style="font-size: 10px; opacity: 0.7; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">${getMoonEmoji(r.weather.moonPhase)}</span>` : ''}
       </div>
-      <div class="custom-tooltip" style="width: 200px; white-space: pre-line; text-align: left;">${r.gearLogistics.weatherTooltip}</div>
+      ${r.gearLogistics?.weatherTooltip ? `<div class="custom-tooltip" style="width: 200px; white-space: pre-line; text-align: left;">${r.gearLogistics.weatherTooltip}</div>` : ''}
     </div>` : '';
 
   const shuffleBtn = showShuffle ? `<button onclick="window.shuffleAdventurePhoto(${isDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : '';
