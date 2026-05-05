@@ -34,6 +34,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     // Reveal views immediately to prevent "stuck" UI if a non-critical sub-component fails
     document.getElementById('result-view').classList.remove('hidden');
     document.getElementById('setup-view').classList.add('hidden');
+    if (loader) loader.classList.add('hidden');
     
     const gearTab = document.getElementById('view-gear-tab');
     if (gearTab) gearTab.classList.remove('updating-loadout');
