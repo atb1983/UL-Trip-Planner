@@ -49,7 +49,7 @@ const SituationReportPresenter = {
     const act = activity.toLowerCase();
     const isHighIntensity = act.includes("running") || act.includes("cycling");
 
-    const modeLabel = weatherMode === 'mock' ? "🧪 Mock Forecast" : "📡 Live Forecast";
+    const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook";
     const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
     const isLowVisibility = (check.condition || "").toLowerCase().includes("fog");
