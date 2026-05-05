@@ -224,6 +224,10 @@ function _updateWeatherCard(r) {
   
   const mockBadge = document.getElementById('mock-badge');
   if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
+  
+  // Ensure summary small text (expanded state) is synced
+  const headerSmall = document.querySelector('#weather-card-id summary small');
+  if (headerSmall) headerSmall.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
 
   // 1.5 Update Dynamic Background based on condition
   const cond = cur.condition.toLowerCase();
@@ -310,6 +314,9 @@ function _updateTacticalPulseCard(r) {
  * Populates the Pitch Assistant card.
  */
 function _updatePitchAssistantCard(r) {
+  const snap = document.getElementById('pitch-assistant-snapshot');
+  if (snap && r.snapshots) snap.innerText = r.snapshots.pitch;
+
   const contentIn = document.getElementById('pitch-assistant-content-injection');
   if (contentIn) contentIn.innerHTML = r.envTacticsContentHtml || "";
 }
@@ -318,6 +325,9 @@ function _updatePitchAssistantCard(r) {
  * Populates the Sky Timeline card.
  */
 function _updateSkyTimelineCard(r) {
+  const snap = document.getElementById('sky-timeline-snapshot');
+  if (snap && r.snapshots) snap.innerText = r.snapshots.sky;
+
   const contentIn = document.getElementById('sky-timeline-content-injection');
   if (contentIn) contentIn.innerHTML = r.skyTimelineContentHtml || "";
 }
@@ -326,6 +336,9 @@ function _updateSkyTimelineCard(r) {
  * Populates the Advice & Tips card.
  */
 function _updateAdviceTipsCard(r) {
+  const snap = document.getElementById('advice-tips-snapshot');
+  if (snap && r.snapshots) snap.innerText = r.snapshots.tips;
+
   const contentIn = document.getElementById('advice-tips-content-injection');
   if (contentIn) contentIn.innerHTML = r.adviceContentHtml || "";
 }
