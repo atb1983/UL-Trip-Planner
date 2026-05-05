@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result, deployedAt } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
     const astroEvents = weatherObj?.astroEvents || [];
@@ -228,7 +228,7 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
-    // Balanced Section Order: Strategy -> Environment -> Safety -> Navigation -> Logistics
+    // Optimized briefing sections
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
@@ -236,6 +236,15 @@ const SituationReportPresenter = {
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics)
     ].filter(s => !!s);
+
+    // Calculate status icons for each section based on available data
+    const sectionIcons = [
+       '📋', // Plan (always set)
+       '📡', // Status (Live data)
+       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
+       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
+       '🛡️' // Logic
+    ];
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -275,7 +284,16 @@ const SituationReportPresenter = {
     }
 
     return {
-      briefing: { score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, modeLabel, location, updateInfo, severityColor: severityClass, sections, sectionsConfig: CONFIG.SECTIONS_CONFIG },
+      briefing: { 
+        score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
+        modeLabel, 
+        location, 
+        updateInfo, 
+        severityColor: severityClass, 
+        sections, 
+      sectionIcons,
+      deployedAt: deployedAt || null 
+    },
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),

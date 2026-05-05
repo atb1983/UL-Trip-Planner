@@ -88,7 +88,9 @@ class MissionPlanner {
       cityInput: cityInput,
       totalList: uniqueList, // Renamed from uniqueList to totalList to match SituationReportPresenter's parameter name
       nutrition: nutrition,
-      result: result
+      result: result,
+      deployedAt: params.deployedAt || null,
+      answers: params.answers || {} // Pass current UI answers for completion status
     };
 
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
