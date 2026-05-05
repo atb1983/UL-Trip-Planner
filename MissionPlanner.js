@@ -120,11 +120,13 @@ class MissionPlanner {
     wrapInIcons(result.dog);
 
     result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
+    result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
     result.envTacticsHtml = reportData.envTacticsHtml; // Capture envTacticsHtml separately
     result.skyTimelineHtml = reportData.skyTimelineHtml; // Inject standalone Sky Timeline
     result.essentialsList = reportData.essentialsList;
+    result.actionButtonLabel = reportData.actionButtonLabel;
     // Ensure technical notes are never undefined to prevent client-side falsy checks
     result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
       ? reportData.journalTechNotes.trim()

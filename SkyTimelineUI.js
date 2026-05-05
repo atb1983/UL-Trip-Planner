@@ -220,8 +220,9 @@ const SkyTimelineUI = {
 
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
-        const dateStr = activeToday.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        insights.push(`${icon} <b>Main Event:</b> <span${colorStyle}>${activeToday.name}</span> (${dateStr}) peaking tonight ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        // Filtered to show just the primary event with date
+        insights.push(`${icon} <b>Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.7; font-weight:normal;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -247,7 +248,7 @@ const SkyTimelineUI = {
             insights.push(`🛰️ <b>Proximity:</b> ~${km.toLocaleString()} km (${ld} Lunar Distances).`);
           }
         }
-      } else if (nextEvent) {
+      } else if (nextEvent && !activeToday) {
         let color = 'inherit';
         if (nextEvent.type === 'meteor') color = 'var(--sun)';
         else if (nextEvent.type === 'eclipse') color = '#ff7675';
@@ -258,7 +259,7 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        insights.push(`📅 <b>Next Sky Gazing Event:</b> <span${colorStyle}>${nextEvent.name}</span> (${dateStr}) ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        insights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
