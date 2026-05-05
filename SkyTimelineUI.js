@@ -289,9 +289,6 @@ const SkyTimelineUI = {
     const lunarHtml = lunarInsights.map(formatRow).join("");
     const lunarSection = lunarInsights.length > 0 ? 
       `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog()" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
-
-    const moonIcon = this._getMoonEmoji(moonPhase);
-    const summaryHtml = `SUMMARY_ICON SKY TIMELINE <small style="opacity:0.6;">(${moonIcon} &bull; Vis: ${avgWindowVis}/100)</small>`;
     
     const skyStyles = this._getStyles(trackGradient);
 
@@ -299,12 +296,11 @@ const SkyTimelineUI = {
     hours24.forEach(hourData => {
       nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday);
     });
-
-    return skyStyles +
-      `<details class="sit-rep-details" data-id="sky-timeline">` +
-        `<summary style="color: var(--accent);">${summaryHtml}</summary>` +
-        `<div class="sky-info-content-wrapper">` +
-          `<div class="sky-track" style="margin-top: 15px;">
+    
+    // Return only the content to be injected into the component's details-content div
+    return skyStyles + `
+        <div class="sky-info-content-wrapper">
+          <div class="sky-track" style="margin-top: 15px;">
             ${nodesHtml}
           </div>
           <div class="sky-info-content">
@@ -314,8 +310,7 @@ const SkyTimelineUI = {
               ${lunarSection}
             </div>
           </div>
-        </div>` +
-      `</details>` + this._getDragScript();
+        </div>` + this._getDragScript();
   },
 
   _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday) {
