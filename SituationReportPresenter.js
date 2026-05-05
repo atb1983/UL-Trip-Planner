@@ -261,21 +261,27 @@ const SituationReportPresenter = {
     // 2. Calculate dynamic icons reflecting status/completion
     const sectionIcons = [
       '📋', // Mission Plan (System)
-      '📡', // Live Pulse (System)
+      '📡', // Weather Pulse
+      '🏕️', // Pitch Assistant
+      '🌌', // Sky Timeline
       maxWeatherSeverity > 0 ? '⚠️' : '✅', // Timeline
       isNightMission || isLowVisibility ? '👁️' : '✅', // Visibility
       '🛡️', // Gear Logic
-      '🎒'  // Checklist (Essentials)
+      '🎒', // Checklist (Essentials)
+      '🍎'  // Nutrition
     ];
 
-    // 3. Briefing sections for the primary grid (balanced 3x2 distribution)
+    // 3. Briefing sections for the primary grid (balanced 3x3 distribution)
     const sections = [
       SituationReportView.renderMissionPlan(activity, duration, userWeight, dogComing, dogWeight, getMissionDayLabel(startIdx), intensityIndicator),
       this._preparePulse(weatherObj, isCurrentlyNight, startIdx, isHighIntensity),
+      this._prepareEnvTactics(envTacticsHtml),
+      this._prepareSkyTimeline(skyTimelineHtml),
       SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration),
       this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail),
       SituationReportView.renderGearLogistics(gearLogistics),
-      this._prepareEssentials(result.essentialsList)
+      this._prepareEssentials(result.essentialsList),
+      this._prepareNutritionStandalone(nutrition)
     ].filter(s => !!s);
 
     // Map severity to a thematic color name for CSS classes, 
@@ -296,9 +302,9 @@ const SituationReportPresenter = {
       gearLogistics: gearLogistics,
       essentialsList: essentials,
       advice: getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode }),
-      envTacticsHtml: this._prepareEnvTactics(envTacticsHtml).replace('SUMMARY_ICON', '🏕️'),
-      skyTimelineHtml: this._prepareSkyTimeline(skyTimelineHtml).replace('SUMMARY_ICON', '🌌'),
-      nutritionHtml: this._prepareNutritionStandalone(nutrition).replace('SUMMARY_ICON', '🍎'),
+      envTacticsHtml: "", // Now integrated in briefing grid
+      skyTimelineHtml: "", // Now integrated in briefing grid
+      nutritionHtml: "", // Now integrated in briefing grid
       techSummaryHtml: this._prepareTechnicalSummaryStandalone(journalTechNotes).replace('SUMMARY_ICON', '📝'),
       journalTechNotes: journalTechNotes.trim(),
       actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
