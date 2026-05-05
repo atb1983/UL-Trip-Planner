@@ -104,6 +104,15 @@ function _updateBasicUI(r) { // Global function
   document.getElementById('out-briefing').innerHTML = r.briefingHtml || ""; // Main header card
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
+  // Move detailed weather component into the grid placeholder
+  const placeholder = document.getElementById('weather-card-placeholder');
+  const weatherCard = document.getElementById('weather-card-id');
+  if (placeholder && weatherCard) {
+    placeholder.replaceWith(weatherCard);
+    const gridIcon = document.getElementById('weather-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
+  }
+
   // Inject Standalone Sky Timeline
   const skyTimelineEl = document.getElementById('out-sky-timeline');
   if (skyTimelineEl) {
@@ -175,6 +184,23 @@ function _updateWeatherCard(r) {
   
   const mockBadge = document.getElementById('mock-badge');
   if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
+
+  // 1.5 Update Dynamic Background based on condition
+  const cond = cur.condition.toLowerCase();
+  const card = document.getElementById('weather-card-id');
+  if (card) {
+    let imgUrl = "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80"; // Default
+    if (cond.includes("rain") || cond.includes("drizzle")) imgUrl = "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80";
+    if (cond.includes("clear") || cond.includes("sun")) imgUrl = "https://images.unsplash.com/photo-1470252649358-9c9e6c73f082?auto=format&fit=crop&w=1200&q=80";
+    if (cond.includes("cloud")) imgUrl = "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80";
+    if (cond.includes("fog") || cond.includes("mist")) imgUrl = "https://images.unsplash.com/photo-1485236715568-ddc5ee6ca227?auto=format&fit=crop&w=1200&q=80";
+    
+    card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${imgUrl}')`;
+  }
+
+  // 1.6 Inject technical logic and hazard info from presenter
+  const logicIn = document.getElementById('weather-logic-injection');
+  if (logicIn) logicIn.innerHTML = r.weatherLogicHtml || "";
 
   // 2. Data Population Helper
   const fillCol = (prefix, slot, isNight) => {
