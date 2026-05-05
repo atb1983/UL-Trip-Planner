@@ -1,7 +1,7 @@
-<details class="card" id="weather-card-id" open>
+<details class="sit-rep-details" id="weather-card-id" open>
   <summary>
     <span>
-      <span id="weather-icon-header">🌍</span> <b>FORECAST</b> 
+      <span id="weather-icon-grid">📡</span> <b>FORECAST</b> 
       <small id="weather-header-dates" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
       <span id="mock-badge" class="mock-badge hidden">MOCK DATA</span>
     </span>
@@ -63,19 +63,38 @@
         </div>
       </div>
     </div>
-    <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:10px; font-size: 13px;">📊 VIEW FULL FORECAST</button>
+
+    <div id="weather-logic-injection">
+      <!-- Pulse, Timeline, Visibility, and Gear Logic injected here -->
+    </div>
+
+    <button onclick="openExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:20px; font-size: 13px; width: 100%;">📊 VIEW FULL FORECAST</button>
   </div>
 
   <style>
-    #weather-card-id {
+    #weather-card-id.sit-rep-details {
       background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80');
       background-size: cover;
       background-position: center;
       border-left: 4px solid #3498db;
-      background-attachment: scroll;
-      border-radius: 12px;
-      margin-bottom: 15px;
-      transition: transform 0.2s ease;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+    }
+    #weather-card-id.sit-rep-details[open] {
+      grid-column: span 3;
+      background-image: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)) !important;
+    }
+    #weather-card-id summary {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+    }
+    #weather-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
     }
   </style>
 </details>

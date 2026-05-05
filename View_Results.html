@@ -45,7 +45,9 @@
     <div id="out-briefing"></div> <!-- Main briefing card with score and general info -->
     <div id="out-briefing-grid"></div> <!-- Interactive sections grid -->
 
-    <?!= include('Component_WeatherCard'); ?>
+    <div class="hidden-component-container hidden">
+      <?!= include('Component_WeatherCard'); ?>
+    </div>
     
     <button class="btn-primary next-step-btn" onclick="switchMainTab('gear')">🛡️ REVIEW MY GEAR →</button>
   </div>

@@ -267,7 +267,9 @@ const SituationReportPresenter = {
     const timelineHtml = SituationReportView.renderTimeline(hazardsByDate, dateLabels, weatherObj, duration);
     const visibilityHtml = this._prepareVisibility(weatherObj, startIdx, duration, isNightMission, isLowVisibility, visibilityDetail);
     const gearLogicHtml = SituationReportView.renderGearLogistics(gearLogistics);
-    const consolidatedWeatherCard = SituationReportView.renderSimplifiedWeatherCard(pulseHtml, timelineHtml, visibilityHtml, gearLogicHtml);
+    
+    // Consolidate technical info for injection into the detailed Component_WeatherCard
+    const weatherLogicHtml = pulseHtml + timelineHtml + visibilityHtml + gearLogicHtml;
 
     // 3. Calculate dynamic icons reflecting status/completion for the new consolidated grid layout
     const sectionIcons = [
@@ -278,7 +280,7 @@ const SituationReportPresenter = {
     ];
 
     const sections = [
-      consolidatedWeatherCard,
+      `<div id="weather-card-placeholder"></div>`, // Grid slot for detailed component
       this._prepareEnvTactics(envTacticsHtml),
       this._prepareSkyTimeline(skyTimelineHtml),
       SituationReportView.renderAdviceSection(adviceHtml)
@@ -309,6 +311,7 @@ const SituationReportPresenter = {
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
       },
       gearLogistics: gearLogistics,
+      weatherLogicHtml: weatherLogicHtml,
       essentialsList: essentials,
       advice: adviceList,
       envTacticsHtml: "", // Now integrated in briefing grid
