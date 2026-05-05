@@ -1,7 +1,7 @@
-<details class="sit-rep-details" id="sky-timeline-card-id" open>
+<details class="sit-rep-details" id="sky-timeline-card-id">
   <summary>
     <span>
-      <span id="sky-timeline-icon-grid">🌌</span> <b>SKY TIMELINE</b>
+      <span id="sky-timeline-icon-grid">🌌</span> <b>SKY MAP</b>
       <small id="sky-timeline-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
     </span>
   </summary>
@@ -32,6 +32,11 @@
       justify-content: center;
       text-align: center;
       gap: 4px;
+    }
+    #sky-timeline-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
     }
   </style>
 </details>

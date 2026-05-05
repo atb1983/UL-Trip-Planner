@@ -132,11 +132,12 @@ const SituationReportView = {
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 12px 6px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
-          flex-direction: column; justify-content: center; text-align: center; gap: 4px;
+          padding: 0 10px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          flex-direction: row; justify-content: flex-start; text-align: left; gap: 8px;
+          min-height: 110px; width: 100%;
         }
         details.sit-rep-details[open] summary { 
-          flex-direction: row; justify-content: flex-start; text-align: left; font-size: 18px; padding: 12px 0;
+          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0;
         }
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
         details.sit-rep-details summary::after { display: none; }
@@ -146,13 +147,23 @@ const SituationReportView = {
           border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); transform: rotate(180deg);
         }
         details.sit-rep-details summary:hover { opacity: 0.9; background: rgba(255,255,255,0.05); }
-        details.sit-rep-details summary small { display: none; }
-        details.sit-rep-details[open] summary small { display: inline; font-weight: normal; margin-left: 10px; padding-right: 5px; color: #ffffff; opacity: 0.9; text-transform: none; }
+        
+        .summary-snapshot { font-size: 14px; font-weight: 800; color: var(--accent); margin-left: auto; }
+        
+        details.sit-rep-details[open] summary small { 
+          display: inline !important; font-weight: normal; margin-left: 10px; 
+          padding-right: 5px; color: #ffffff; opacity: 0.6; text-transform: none; 
+          font-size: 14px;
+        }
+        details.sit-rep-details summary small {
+          display: inline; font-weight: normal; margin-left: 8px; opacity: 0.5; text-transform: none; font-size: 11px;
+        }
         details.sit-rep-details { 
            background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12); 
-           border-radius: 8px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
+           border-radius: 10px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
            grid-column: span 1;
            overflow: hidden; position: relative; z-index: 1;
+           cursor: pointer;
         }
         details.sit-rep-details[open] { 
            background: #111 !important; grid-column: span 3; z-index: 100;

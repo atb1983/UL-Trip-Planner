@@ -1,7 +1,7 @@
-<details class="sit-rep-details" id="pitch-assistant-card-id" open>
+<details class="sit-rep-details" id="pitch-assistant-card-id">
   <summary>
     <span>
-      <span id="pitch-assistant-icon-grid">🏕️</span> <b>PITCH ASSISTANT</b>
+      <span id="pitch-assistant-icon-grid">🏕️</span> <b>PITCH GUIDE</b>
       <small id="pitch-assistant-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
     </span>
   </summary>
@@ -16,7 +16,7 @@
       background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=1200&q=80'); /* Default image */
       background-size: cover;
       background-position: center;
-      border-left: 4px solid var(--accent);
+      border-left: 4px solid #e67e22;
       transition: all 0.3s ease;
       grid-column: span 1;
       padding: 0 10px;
@@ -32,6 +32,11 @@
       justify-content: center;
       text-align: center;
       gap: 4px;
+    }
+    #pitch-assistant-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
     }
   </style>
 </details>
