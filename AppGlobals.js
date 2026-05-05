@@ -573,11 +573,15 @@ function getLastMissionState() {
   };
 }
 
+/**
+ * Updates the mission lock state and flags potential staleness on unlock.
+ */
 function setMissionLockState(isLocked) {
-  SessionService.setLocked(isLocked);
-  if (!isLocked) {
+  const currentLock = SessionService.getLocked();
+  if (currentLock && !isLocked) {
     PropertiesService.getUserProperties().setProperty('WAS_LOCKED_BEFORE', 'true');
   }
+  SessionService.setLocked(isLocked);
   return true;
 }
 
