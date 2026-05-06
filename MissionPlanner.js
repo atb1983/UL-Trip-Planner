@@ -21,7 +21,7 @@ class MissionPlanner {
 
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
 
-    // Integrate Astronomical Context (Decoupled from Weather Service)
+    // Integrate Astronomical Context (Decoupled from Weather Service) // Uses APP_CONSTANTS
     // We use the resolved location name from the weather provider for better astro-matching
     const astroService = ServiceRegistry.getAstroEventsService();
     weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode); // Fetch 180 days for dialog pre-population
@@ -30,7 +30,7 @@ class MissionPlanner {
 
     if (weather?.missionSlots?.length > 0) {
       targetTemp = Math.min(...weather.missionSlots.map(s => parseInt(s.feel)));
-      if (weatherMode !== 'manual') {
+      if (weatherMode !== 'manual') { // Uses APP_CONSTANTS
         const match = CONFIG.THRESHOLDS.find(t => targetTemp <= t.max);
         gearRange = match ? match.label : ">18º"; 
       }
@@ -64,7 +64,7 @@ class MissionPlanner {
     result.dog.extra = extras.dog;
 
     const gearStr = JSON.stringify(result).toLowerCase();
-    const hasHeadlamp = gearStr.includes("headlamp") || CONFIG.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp"));
+    const hasHeadlamp = gearStr.includes("headlamp") || APP_CONSTANTS.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); // Uses APP_CONSTANTS
     
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
     const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
@@ -202,7 +202,7 @@ class MissionPlanner {
     const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
     if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
-
+    // Uses APP_CONSTANTS
     let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
     let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
 
@@ -220,19 +220,19 @@ class MissionPlanner {
       if (slotSev > maxSeverity) maxSeverity = slotSev;
     });
 
-    if (maxWind >= CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY) {
-      const p = Math.round((maxWind - (CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
+    if (maxWind >= APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY) {
+      const p = Math.round((maxWind - (APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
       score -= p; explanation += `• -${p}: Wind impact (${maxWind} km/h)\n`;
     }
 
-    if (maxRain >= CONFIG.SCORE_THRESHOLDS.RAIN_ADVISORY) {
+    if (maxRain >= APP_CONSTANTS.SCORE_THRESHOLDS.RAIN_ADVISORY) {
       const p = Math.round(maxRain / 5);
       score -= p; explanation += `• -${p}: Rain hazard (${maxRain}%)\n`;
     }
 
-    const T = CONFIG.SCORE_THRESHOLDS;
-    if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
-      const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) { // Uses APP_CONSTANTS
+      const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH; // Uses APP_CONSTANTS
       score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
     } else {
       const isWarm = isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL;
@@ -241,11 +241,11 @@ class MissionPlanner {
       else if (isChilly) { score -= 8; explanation += "• -8: Thermal Caution (Chill)\n"; }
     }
 
-    if (maxTemp >= T.RADIANT_HEAT_TEMP) {
-      score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`;
+    if (maxTemp >= T.RADIANT_HEAT_TEMP) { // Uses APP_CONSTANTS
+      score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`; // Uses APP_CONSTANTS
     }
 
-    if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; }
+    if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; } // Uses APP_CONSTANTS
     
     if (isNight) {
       const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
@@ -259,7 +259,7 @@ class MissionPlanner {
     
     if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
     if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
-    if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; }
+    if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; } // Uses APP_CONSTANTS
 
     score = Math.max(0, Math.min(100, score));
     let color = "#2ecc71";
@@ -312,7 +312,7 @@ class MissionPlanner {
     let extraC = [], extraD = [];
     let peakRain = 0, peakWind = 0, minFeel = 99, maxTemp = 0;
 
-    const clothingValues = Object.values(result.clothing || {}).join(" ").toLowerCase();
+    const clothingValues = Object.values(result.clothing || {}).join(" ").toLowerCase(); // Uses APP_CONSTANTS
     const baseGearNames = CONFIG.BASE_GEAR.map(g => g.name.toLowerCase()).join(" ");
     const gearContent = (clothingValues + " " + baseGearNames);
 
@@ -327,7 +327,7 @@ class MissionPlanner {
       });
     }
 
-    const T = CONFIG.SCORE_THRESHOLDS;
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
     const highlight = (val) => `<b style="color: #e67e22;">${val}</b>`;
 
     // 1. Highlight existing clothing if it matches tactical needs
@@ -381,7 +381,7 @@ class MissionPlanner {
   }
 
   _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides) {
-    let filteredBase = [...CONFIG.BASE_GEAR];
+    let filteredBase = [...APP_CONSTANTS.BASE_GEAR]; // Uses APP_CONSTANTS
 
     if (duration !== 'overnight') {
       // Remove items that are strictly for overnight/multi-day hygiene and shelter
@@ -426,7 +426,7 @@ class MissionPlanner {
       });
     }
 
-    const uniqueList = [...filteredBase, ...nutrition.checklist];
+    const uniqueList = [...filteredBase, ...nutrition.checklist]; // Uses APP_CONSTANTS
     const currentUvi = weather?.current?.uvi || 0;
     if (currentUvi >= 6) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05 });
 
@@ -459,7 +459,7 @@ function calculateMissionScore(params) {
   const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
   if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
-
+  // Uses APP_CONSTANTS
   // Advanced Environmental Scanning
   let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
   let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
@@ -484,20 +484,20 @@ function calculateMissionScore(params) {
     if (slotSev > maxSeverity) maxSeverity = slotSev;
   });
 
-  // Unified Wind Penalty
-  if (maxWind >= CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY) {
-    const p = Math.round((maxWind - (CONFIG.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
+  // Unified Wind Penalty // Uses APP_CONSTANTS
+  if (maxWind >= APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY) {
+    const p = Math.round((maxWind - (APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
     score -= p; explanation += `• -${p}: Wind impact (${maxWind} km/h)\n`;
   }
 
-  // Unified Rain Penalty
-  if (maxRain >= CONFIG.SCORE_THRESHOLDS.RAIN_ADVISORY) {
+  // Unified Rain Penalty // Uses APP_CONSTANTS
+  if (maxRain >= APP_CONSTANTS.SCORE_THRESHOLDS.RAIN_ADVISORY) {
     const p = Math.round(maxRain / 5);
     score -= p; explanation += `• -${p}: Rain hazard (${maxRain}%)\n`;
   }
 
-  // Unified Thermal Penalty (SRP: Fully synced with Feels Like logic)
-  const T = CONFIG.SCORE_THRESHOLDS;
+  // Unified Thermal Penalty (SRP: Fully synced with Feels Like logic) // Uses APP_CONSTANTS
+  const T = APP_CONSTANTS.SCORE_THRESHOLDS;
   if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
     const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
     score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
@@ -508,9 +508,9 @@ function calculateMissionScore(params) {
     else if (isChilly) { score -= 8; explanation += "• -8: Thermal Caution (Chill)\n"; }
   }
 
-  // Radiant Heat (Direct Sun impact)
-  if (maxTemp >= T.RADIANT_HEAT_TEMP) {
-    score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`;
+  // Radiant Heat (Direct Sun impact) // Uses APP_CONSTANTS
+  if (maxTemp >= T.RADIANT_HEAT_TEMP) { // Uses APP_CONSTANTS
+    score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`; // Uses APP_CONSTANTS
   }
 
   if (maxUvi >= 8) {

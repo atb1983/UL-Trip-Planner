@@ -27,7 +27,7 @@ const ServiceRegistry = {
 
   getGearRepository() {
     if (!this._instances.repo) {
-      this._instances.repo = new GearRepository();
+      this._instances.repo = new GearRepository(CONFIG.DATA_SOURCE, CONFIG.API_CONFIG);
     }
     return this._instances.repo;
   },
@@ -226,6 +226,10 @@ function onOpen() {
       .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
       .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
       .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
+      .addSeparator()
+      // Only show migration option if currently using Sheets
+      ${CONFIG.DATA_SOURCE === 'SHEETS' ? `.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo')` : ''}
+      ${CONFIG.DATA_SOURCE === 'SHEETS' ? `.addSeparator()` : ''}
       .addSeparator()
       .addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches'))
     .addToUi();
@@ -656,8 +660,8 @@ function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humi
 }
 
 function getSheetUrl() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLOTHING);
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for this
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLOTHING); // Uses new CONFIG.SHEETS
   return ss.getUrl() + "#gid=" + (sheet ? sheet.getSheetId() : "");
 }
 
@@ -713,8 +717,8 @@ function importFromExcelFallback() {
     const tempSs = SpreadsheetApp.openById(tempFile.id);
     
     // Sync logic similar to PackWizard import
-    const clothingData = tempSs.getSheetByName(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
-    const sleepData = tempSs.getSheetByName(CONFIG.SHEETS.SLEEP).getDataRange().getValues();
+    const clothingData = tempSs.getSheetByName(CONFIG.SHEETS.CLOTHING).getDataRange().getValues(); // Uses new CONFIG.SHEETS
+    const sleepData = tempSs.getSheetByName(CONFIG.SHEETS.SLEEP).getDataRange().getValues();     // Uses new CONFIG.SHEETS
     
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     ss.getSheetByName(CONFIG.SHEETS.CLOTHING).clear().getRange(1,1,clothingData.length, clothingData[0].length).setValues(clothingData);
@@ -889,7 +893,7 @@ function saveAllGearSettings(overrides, userSettings) {
  */
 function getAllGearItems() {
   const repo = ServiceRegistry.getGearRepository();
-  const masterGear = repo.getMasterGearValues();
+  const masterGear = repo.getMasterGearValues(); // Now uses the configured data source
   if (!masterGear || masterGear.length < 2) return [];
 
   const names = new Set();
@@ -923,8 +927,8 @@ function resetClothingOverride(ruleKey) {
  * RPC for Settings: Compiles the full logic table (Sheet + Overrides)
  */
 function getClothingLogicData() {
-  const repo = ServiceRegistry.getGearRepository();
-  const sheetValues = repo.getClothingValues();
+  const repo = ServiceRegistry.getGearRepository(); // Now uses the configured data source
+  const sheetValues = repo.getClothingValues(); // Now uses the configured data source
   if (!sheetValues || sheetValues.length < 2) return [];
   
   const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
@@ -966,20 +970,25 @@ function getSettingsData() {
  */
 function getSyncedGearNames() {
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const clothingSheet = ss.getSheetByName(CONFIG.SHEETS.CLOTHING);
-    const sleepSheet = ss.getSheetByName(CONFIG.SHEETS.SLEEP);
-    
     let names = [];
-    const extractNames = (sheet) => {
-      if (!sheet) return;
-      const data = sheet.getDataRange().getValues();
-      // Skip header (index 0) and take the first column
-      data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); });
-    };
 
-    extractNames(clothingSheet);
-    extractNames(sleepSheet);
+    if (CONFIG.DATA_SOURCE === 'SHEETS') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const clothingSheet = ss.getSheetByName(CONFIG.SHEETS.CLOTHING);
+      const sleepSheet = ss.getSheetByName(CONFIG.SHEETS.SLEEP);
+      const extractNamesFromSheet = (sheet) => {
+        if (!sheet) return;
+        const data = sheet.getDataRange().getValues();
+        data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); });
+      };
+      extractNamesFromSheet(clothingSheet);
+      extractNamesFromSheet(sleepSheet);
+    } else { // MONGODB
+      const repo = ServiceRegistry.getGearRepository();
+      const clothingData = repo.getClothingValues();
+      const sleepData = repo.getSleepValues();
+      [clothingData, sleepData].forEach(data => data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); }));
+    }
     return [...new Set(names)];
   } catch (e) {
     console.error("Failed to fetch synced gear names: " + e.message);
@@ -1115,6 +1124,58 @@ function deleteTripLog(index) {
     PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
   }
   return true;
+}
+
+/**
+ * MIGRATION UTILITY
+ * Transfers data from Spreadsheet to your MongoDB backend.
+ * Triggered from the System Options menu.
+ */
+function confirmAndMigrateToMongo() {
+  const ui = SpreadsheetApp.getUi();
+  const response = ui.alert('🚀 Confirm Database Migration', 
+    'This will push all current data from "Clothing & Activities", "Sleep System", and "Master Gear" to MongoDB.\n\n' +
+    'Ensure your Node.js server and ngrok tunnel are active.\n\nProceed?', 
+    ui.ButtonSet.YES_NO);
+    
+  if (response === ui.Button.YES) {
+    const report = migrateToMongoDB();
+    ui.alert('Migration Results', report, ui.ButtonSet.OK);
+  }
+}
+
+function migrateToMongoDB() {
+  const categories = [CONFIG.SHEETS.CLOTHING, CONFIG.SHEETS.SLEEP, "Master Gear"];
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let log = "";
+
+  categories.forEach(name => {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      log += `⚠️ Sheet "${name}" not found.\n`;
+      return;
+    }
+
+    const rows = sheet.getDataRange().getValues();
+    try {
+      const response = UrlFetchApp.fetch(`${API_CONFIG.BASE_URL}/gear/seed`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify({ category: name, rows: rows }),
+        muteHttpExceptions: true
+      });
+
+      if (response.getResponseCode() === 200) {
+        log += `✅ ${name}: ${rows.length} rows migrated.\n`;
+      } else {
+        log += `❌ ${name}: Server Error (${response.getContentText().substring(0, 50)}...)\n`;
+      }
+    } catch (e) {
+      log += `❌ ${name}: Connection Failed (${e.message})\n`;
+    }
+  });
+  return log;
 }
 
 /**

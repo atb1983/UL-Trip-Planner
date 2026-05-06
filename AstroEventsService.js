@@ -134,7 +134,7 @@ const AstroEventsService = {
       .slice(0, 50);
     
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    cache.put(specificCacheKey, JSON.stringify(combined), CONFIG.ASTRO.CACHE_TTL);
+    cache.put(specificCacheKey, JSON.stringify(combined), APP_CONSTANTS.ASTRO.CACHE_TTL); // Uses APP_CONSTANTS
     return combined;
   },
 

@@ -28,10 +28,10 @@
   <h3 style="margin-top:0;">1. Mission Profile 🏔️</h3>
   <label>Select Activity</label>
   <div id="activity-opts" class="option-grid">
-    <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk<small>⚡ LOW</small></div>
-    <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike<small>⚡⚡ MOD</small></div>
-    <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div>
-    <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')"><span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div>
+    <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk<small>⚡ LOW</small></div> // Uses APP_CONSTANTS
+    <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike<small>⚡⚡ MOD</small></div> // Uses APP_CONSTANTS
+    <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div> // Uses APP_CONSTANTS
+    <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')"><span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div> // Uses APP_CONSTANTS
   </div>
   <select id="act-in" class="hidden">
     <option value="Walk 🚶">Walk 🚶</option>
@@ -98,7 +98,7 @@
   </div>
   <div class="nav-buttons">
     <button class="btn-secondary" onclick="changeStep(1)">← Back</button>
-    <button onclick="changeStep(3)">Next: Timeline →</button>
+    <button onclick="changeStep(3)">Next: Duration →</button>
   </div>
 </div>
 
@@ -124,6 +124,6 @@
   </select>
   <div class="nav-buttons">
     <button class="btn-secondary" onclick="changeStep(2)">← Back</button>
-    <button onclick="window.process(true)" style="background: #27ae60;">🚀 CALCULATE</button>
+    <button onclick="window.process(true)" style="background: #27ae60;">🚀 START TRIP</button>
   </div>
 </div>

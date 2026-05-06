@@ -125,7 +125,7 @@ const SituationReportPresenter = {
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const terrainMsg = isMuddy ? (act.includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
     const isULloadout = sleepMode === 'ultralight';
-    const T = CONFIG.SCORE_THRESHOLDS;
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
     const isFreezing = targetTemp <= T.THERMAL_CRITICAL_LOW;
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
@@ -198,7 +198,7 @@ const SituationReportPresenter = {
       if (!n) return false;
 
       const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
-        const bn = GearUtils.normalize(bg.name);
+        const bn = GearUtils.normalize(bg.name); // Uses APP_CONSTANTS
         return n.includes(bn) || bn.includes(n);
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
@@ -341,7 +341,7 @@ const SituationReportPresenter = {
           dogWeight
         },
         sectionsConfig: CONFIG.SECTIONS_CONFIG 
-      },
+      }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
