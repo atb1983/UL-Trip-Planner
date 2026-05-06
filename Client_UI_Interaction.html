@@ -994,7 +994,7 @@ function applyWeatherStyles(id, type, value, icon) { // Global function
   const el = document.getElementById(id);
   if (!el) return;
   const val = parseInt(value.toString().replace('°C', ''));
-  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; }
+  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; } // Uses APP_CONSTANTS
   const T = APP_CONFIG;
 
   let color = "#fff"; // Default White

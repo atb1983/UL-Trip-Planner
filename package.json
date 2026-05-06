@@ -4,5 +4,11 @@
   },
   "devDependencies": {
     "@types/google-apps-script": "^2.0.8"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "mongoose": "^9.6.1"
   }
 }

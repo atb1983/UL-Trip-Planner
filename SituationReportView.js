@@ -892,7 +892,7 @@ const SituationReportView = {
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
-    const T = CONFIG.SCORE_THRESHOLDS;
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
     let severity = 0, reasons = [], color = "";
     
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

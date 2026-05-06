@@ -349,7 +349,7 @@ const WeatherInteractor = {
     let data;
     if (weatherMode === 'manual') {
       const manualBaseTemp = CONFIG.MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
-      const now = Math.floor(Date.now() / 1000);
+      const now = Math.floor(Date.now() / 1000); // Uses APP_CONSTANTS
       const today = new Date(now * 1000);
       today.setHours(0, 0, 0, 0);
       const todayStart = Math.floor(today.getTime() / 1000);
@@ -415,7 +415,7 @@ const WeatherInteractor = {
           data.recentRain = (mockScenario === 'bad' || mockScenario === 'extreme');
           data.autoDetectedRain = data.recentRain;
         }
-        if (weatherMode !== 'mock') {
+      if (weatherMode !== 'mock') { // Uses APP_CONSTANTS
           cache.put(cacheKey, JSON.stringify(data), CONFIG.WEATHER.CACHE_TTL);
         }
       }

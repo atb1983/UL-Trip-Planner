@@ -4,17 +4,17 @@
 const NutritionService = {
   calculate(p) {
     const { searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing } = p;
-    const activeHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : CONFIG.HUMAN.ACTIVE_HRS_OVERNIGHT);
-    const restHrs = duration === 'overnight' ? CONFIG.HUMAN.REST_HRS_OVERNIGHT : 0;
+    const activeHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT); // Uses APP_CONSTANTS
+    const restHrs = duration === 'overnight' ? APP_CONSTANTS.HUMAN.REST_HRS_OVERNIGHT : 0; // Uses APP_CONSTANTS
 
     let type = searchAct.includes("run") || searchAct.includes("cycl") ? "aerobic" : (searchAct.includes("hike") ? "standard" : "low");
-    let { hWR, dWR, hCR, dCR } = CONFIG.HYDRATION_RATES[type];
+    let { hWR, dWR, hCR, dCR } = APP_CONSTANTS.HYDRATION_RATES[type]; // Uses APP_CONSTANTS
 
     // Environmental Multiplier (SRP: Impacts both active and rest phases in HEAT)
     const envMult = nutritionTemp >= 35 ? 2.2 : (nutritionTemp >= 28 ? 1.6 : (nutritionTemp > 25 ? 1.3 : 1.0));
     
     // Apply multiplier to active rate as well (Sweat rate increases significantly in heat)
-    const humanWater = ((hWR * envMult * userWeight * activeHrs) + (CONFIG.HUMAN.REST_WATER * envMult * userWeight * restHrs)) / 1000;
+    const humanWater = ((hWR * envMult * userWeight * activeHrs) + (APP_CONSTANTS.HUMAN.REST_WATER * envMult * userWeight * restHrs)) / 1000; // Uses APP_CONSTANTS
     
     // Heat stress increases metabolic rate (heart works harder to cool body)
     const humanCals = Math.round(((hCR * userWeight * activeHrs) + (CONFIG.HUMAN.REST_CAL * userWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
@@ -40,9 +40,9 @@ const NutritionService = {
     let totalDogWater = 0;
     let totalDogCals = 0;
     if (dogComing && dogWeight > 0) {
-      // Include dog resting hydration and heat scaling
-      totalDogWater = ((dWR * envMult * dogWeight * activeHrs) + (CONFIG.DOG.REST_WATER * envMult * dogWeight * restHrs)) / 1000;
-      totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (CONFIG.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
+      // Include dog resting hydration and heat scaling // Uses APP_CONSTANTS
+      totalDogWater = ((dWR * envMult * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_WATER * envMult * dogWeight * restHrs)) / 1000; // Uses APP_CONSTANTS
+      totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0)); // Uses APP_CONSTANTS
       checklist.push({ name: `🐾 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true });
       checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true });
     }

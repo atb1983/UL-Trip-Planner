@@ -2,6 +2,24 @@
  * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
  */
 const CONFIG = {
+  // Set your primary data source: 'SHEETS' or 'MONGODB'
+  DATA_SOURCE: 'SHEETS', // Change to 'MONGODB' when your API is ready
+
+  // API Configuration (only used if DATA_SOURCE is 'MONGODB')
+  API_CONFIG: {
+    BASE_URL: "https://your-api-endpoint.com/api/v1", // Replace with your ngrok tunnel or deployed server URL
+    AUTH_TOKEN: "your_secure_api_token" // Match this in your Node.js .env
+  },
+
+  // Google Sheet Names (only used if DATA_SOURCE is 'SHEETS')
+  SHEETS: {
+    CLOTHING: "Clothing & Activities",
+    SLEEP: "Sleep System",
+    MASTER_GEAR: "Master Gear" // Name of your master gear sheet
+  }
+};
+
+const APP_CONSTANTS = {
   AVG_ITEM_WEIGHT: 0.380, // kg
   GEAR_WEIGHT_ESTIMATES: {
     "01. Clothing - Layer 1 (Thermal)": {
@@ -162,10 +180,6 @@ const CONFIG = {
   },
   ASTRO: {
     CACHE_TTL: 43200 // 12 hours
-  },
-  SHEETS: {
-    CLOTHING: "Clothing & Activities",
-    SLEEP: "Sleep System"
   },
   HUMAN: {
     REST_WATER: 1.4, // Targeted ~1.5L daily baseline at rest for 70kg

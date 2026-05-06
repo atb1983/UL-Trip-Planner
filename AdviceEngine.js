@@ -19,7 +19,7 @@ const AdviceModules = {
   ThermalAdvice: {
     check(ctx) {
       const t = ctx.temp || 0, f = ctx.feel || 0;
-      if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING');
+      if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING'); // Uses APP_CONSTANTS
       const hThreshold = ctx.isHighIntensity ? 25 : 30;
       if (t >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE");
       if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT');

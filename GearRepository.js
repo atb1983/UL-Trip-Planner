@@ -2,24 +2,24 @@
  * GearRepository: Handles all Spreadsheet Data Access and CSV Imports
  */
 class GearRepository {
-  constructor(spreadsheet = SpreadsheetApp.getActiveSpreadsheet()) {
-    this.ss = spreadsheet;
+  constructor(dataSource = CONFIG.DATA_SOURCE, apiConfig = CONFIG.API_CONFIG) {
+    this.dataSource = dataSource;
+    this.apiConfig = apiConfig;
+    this.spreadsheet = SpreadsheetApp.getActiveSpreadsheet(); // Keep reference for SHEET mode
   }
 
-  getClothingValues() { return this._getValues(CONFIG.SHEETS.CLOTHING); }
-  getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }
+  getClothingValues() { return this._getValues(CONFIG.SHEETS.CLOTHING); } // Uses new CONFIG.SHEETS
+  getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }     // Uses new CONFIG.SHEETS
   
   getMasterGearValues() { 
-    // Fallback if CONFIG.SHEETS.MASTER_GEAR is not defined in Config.gs
-    const sheetName = (CONFIG.SHEETS && CONFIG.SHEETS.MASTER_GEAR) ? CONFIG.SHEETS.MASTER_GEAR : "Master Gear";
+    const sheetName = CONFIG.SHEETS.MASTER_GEAR; // Uses new CONFIG.SHEETS
     return this._getValues(sheetName); 
   }
 
   _getValues(sheetName) {
     const cache = CacheService.getScriptCache();
-    // Include the last sync timestamp in the cache key to ensure invalidation after a gear sync.
-    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
-    const cacheKey = `GEAR_DATA_${sheetName}_${syncTs}`;
+    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0"; // Still relevant for cache invalidation
+    const cacheKey = `${this.dataSource}_GEAR_DATA_${sheetName.replace(/\s+/g, '_')}_${syncTs}`;
 
     let cachedData = cache.get(cacheKey);
     if (cachedData) {
@@ -27,12 +27,39 @@ class GearRepository {
       return JSON.parse(cachedData);
     }
 
-    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from spreadsheet...`);
-    const sheet = this.ss.getSheetByName(sheetName);
-    if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
-    const values = sheet.getDataRange().getValues();
-    cache.put(cacheKey, JSON.stringify(values), 3600); // Cache for 1 hour (3600 seconds)
-    return values;
+    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from ${this.dataSource}...`);
+
+    if (this.dataSource === 'SHEETS') {
+      try {
+        const sheet = this.spreadsheet.getSheetByName(sheetName);
+        if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
+        const values = sheet.getDataRange().getValues();
+        cache.put(cacheKey, JSON.stringify(values), 3600); // Cache for 1 hour
+        return values;
+      } catch (e) {
+        console.error(`> [GEAR_REPO] Fetch from Sheet Failed: ${e.message}`);
+        throw new Error(`Failed to read from Google Sheet "${sheetName}". Please ensure it exists and is accessible.`);
+      }
+    } else if (this.dataSource === 'MONGODB') {
+      try {
+        const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/gear?category=${encodeURIComponent(sheetName)}`, {
+          method: "get",
+          headers: { "Authorization": `Bearer ${this.apiConfig.AUTH_TOKEN}` },
+          muteHttpExceptions: true
+        });
+
+        if (response.getResponseCode() !== 200) throw new Error(`API Error: ${response.getContentText()}`);
+        
+        const values = JSON.parse(response.getContentText());
+        cache.put(cacheKey, JSON.stringify(values), 3600);
+        return values;
+      } catch (e) {
+        console.error(`> [GEAR_REPO] Fetch from API Failed: ${e.message}`);
+        throw new Error(`The Gear API is currently offline or unreachable. Please check connection.`);
+      }
+    } else {
+      throw new Error(`Unsupported data source: ${this.dataSource}`);
+    }
   }
 
   fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort") {
@@ -88,7 +115,7 @@ class GearRepository {
   }
 
   fetchSleepGear(mode, searchTmp) {
-    const data = this.getSleepValues();
+    const data = this.getSleepValues(); // Uses new CONFIG.SHEETS
     let tableStart = 1;
     if (mode === "ultralight") {
       const hIndices = data.reduce((acc, row, i) => row[0].toString().includes("Min Temp") ? [...acc, i] : acc, []);
@@ -109,7 +136,7 @@ class GearRepository {
 function importPackWizardCSV(csvInput) {
   try {
     const data = Utilities.parseCsv(csvInput);
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
     let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     sheet.clear();
     
@@ -139,7 +166,7 @@ function importFullPackWizardLibrary(jsonInput) {
   try {
     const pack = JSON.parse(jsonInput);
     const items = pack.items || [];
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
     let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     sheet.clear();
     
