@@ -7,12 +7,12 @@
 const JOURNAL_SECTIONS_CONFIG = [
   { 
     id: 'journal-entry-title-section', label: 'Title', icon: '📝', color: '#3498db', 
-    check: (draft, r) => !!draft.title && !!draft.desc,
+    check: (draft, r) => !!draft.title && draft.title.trim().length > 0,
     getValueIcon: (draft) => draft.title ? '📝' : null 
   },
   { 
     id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#2ecc71', 
-    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || !!draft.locationNotes,
+    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || (!!draft.locationNotes && draft.locationNotes.trim().length > 0),
     getValueIcon: (draft) => ({ 'bad': '😞', 'ok': '😐', 'great': '🤩' }[draft.locationImpression] || null)
   },
   { 
@@ -160,7 +160,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
           <div class="journal-section sec-green" id="location-feedback-section" data-section-id="location-feedback-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
-              <span>📍 Location Feedback</span>
+              <span>📍 Location Feedback (${r.briefing?.location || 'Manual Location'})</span>
               <span class="section-status-icon"></span>
             </span>
             <div class="journal-section-content">
