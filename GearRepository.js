@@ -8,6 +8,12 @@ class GearRepository {
 
   getClothingValues() { return this._getValues(CONFIG.SHEETS.CLOTHING); }
   getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }
+  
+  getMasterGearValues() { 
+    // Fallback if CONFIG.SHEETS.MASTER_GEAR is not defined in Config.gs
+    const sheetName = (CONFIG.SHEETS && CONFIG.SHEETS.MASTER_GEAR) ? CONFIG.SHEETS.MASTER_GEAR : "Master Gear";
+    return this._getValues(sheetName); 
+  }
 
   _getValues(sheetName) {
     const cache = CacheService.getScriptCache();

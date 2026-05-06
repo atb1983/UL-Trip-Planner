@@ -1,41 +1,16 @@
 <script>
 /**
- * Opens the Gear Logic Tuner popup.
- * Allows the user to override a specific suggestion for the current conditions.
+ * Client-side logic for the Gear Logic Tuner.
+ * This script now primarily handles opening the dedicated modal.
  */
 function openLogicTuner(event, element) {
   event.stopPropagation();
   const logicKey = element.getAttribute('data-logic-key');
   const logicType = element.getAttribute('data-logic-type');
   const currentItem = element.querySelector('.strike-label').innerText;
-
-  // Simple prompt for now - allows manual override of the suggestion
-  const newGear = prompt(`Preferred gear for this layer [${logicType.toUpperCase()}] under these conditions?\n\nCurrent: ${currentItem}`, currentItem);
   
-  if (newGear && newGear !== currentItem) {
-    // Get current results to preserve other layers in the rule
-    const currentClothing = { ...lastApiResult.clothing };
-    
-    // Strip HTML/Icons from the values before saving back to logic
-    for (let key in currentClothing) {
-       if (typeof currentClothing[key] === 'string') {
-         currentClothing[key] = currentClothing[key].replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
-       }
-    }
-
-    // Apply the specific change
-    currentClothing[logicType] = newGear;
-
-    // Save to UserProperties via RPC
-    google.script.run
-      .withSuccessHandler(() => {
-        // Refresh the mission to see the new logic in action
-        if (typeof window.process === 'function') window.process(true);
-        if (typeof showToast === 'function') showToast("Logic updated! Rule saved to your preferences.");
-      })
-      .withFailureHandler(err => alert("Failed to update logic: " + err))
-      .updateClothingOverride(logicKey, currentClothing);
-  }
+  // Open the new modal for a prettier and more functional experience
+  window.openLogicTunerModal(logicKey, logicType, currentItem, lastApiResult.clothing);
 }
 
 /**
@@ -43,9 +18,13 @@ function openLogicTuner(event, element) {
  * Typically called from the Settings dialog.
  */
 function loadGearLogicManager() {
-  // Find container within the modal iframe if necessary
-  const modalDoc = document.querySelector('#modal-body iframe')?.contentDocument || document;
-  const container = modalDoc.getElementById('logic-manager-root');
+  // Try finding the container in the current document (standard modal) 
+  // or within the webapp modal structure
+  let container = document.getElementById('logic-manager-root');
+  if (!container) {
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe) container = iframe.contentDocument.getElementById('logic-manager-root');
+  }
   
   if (!container) return;
   container.innerHTML = '<div class="spinner"></div> Loading logic rules...';
@@ -71,5 +50,41 @@ function resetLogicRule(key) {
       })
       .resetClothingOverride(key);
   }
+}
+
+/**
+ * Placeholder for editLogicRule - will open the same modal for editing existing rules.
+ */
+function editLogicRule(key) {
+  // Find the rule in the current logic data
+  google.script.run
+    .withSuccessHandler(rules => {
+      const rule = rules.find(r => r.key === key);
+      if (rule) {
+        // The 'gear' property in the rule contains the full clothing object if it's an override
+        // or a string if it's from the sheet. We need to parse it into an object.
+        let currentClothingObject = {};
+        if (rule.override) {
+          currentClothingObject = rule.override;
+        } else {
+          // If it's a sheet rule, we need to reconstruct the clothing object from the string
+          // This is a simplification; ideally, the sheet would store structured data.
+          // For now, we'll assume the 'gear' string is the value for the 'active' layer.
+          // A more robust solution would involve fetching the full sheet row and parsing all layers.
+          currentClothingObject = { active: rule.gear }; // Default to active layer for sheet data
+        }
+        
+        // We need to determine the specific logicType being edited.
+        // For simplicity, when editing from the manager, we'll assume the 'active' layer
+        // is the primary one being displayed and edited.
+        // A more advanced UI would allow editing all layers.
+        const logicTypeToEdit = 'active'; // Default to 'active' for manager edits
+        window.openLogicTunerModal(rule.key, logicTypeToEdit, currentClothingObject[logicTypeToEdit] || rule.gear, currentClothingObject);
+      } else {
+        showToast("Rule not found for editing.");
+      }
+    })
+    .withFailureHandler(err => alert("Failed to fetch logic data: " + err))
+    .getClothingLogicData();
 }
 </script>
