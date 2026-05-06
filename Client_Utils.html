@@ -21,7 +21,7 @@ const GearUtils = {
  * Features a screen shake and tactical "Datalink" messaging.
  */
 window.fireMissionCommitSequence = function() {
-  console.log("🛰️ [SYSTEM] Mission Parameters Secured.");
+  console.log("🛰️ [SYSTEM] Gear Recommendations Syncing...");
   
   // 1. Confetti Side-Bursts (Gold and Blue)
   if (typeof confetti === 'function') {
@@ -29,10 +29,21 @@ window.fireMissionCommitSequence = function() {
     confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
   }
 
-  // 2. Tactical Toast
-  if (typeof showToast === 'function') {
-    showToast("🛰️ DATALINK ESTABLISHED: Logistics Synchronized.");
-  }
+  if (missionReadyToastFired) return;
+  missionReadyToastFired = true;
+  
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  modalTitle.innerText = "🛰️ GEAR LOADOUT";
+  modalBody.innerHTML = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">GEAR ANALYSIS COMPLETE</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">This is your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
+      <button onclick="closeWebAppModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
   
   // 3. UI "Lock" Behavior: Shake and Pulse
   const resultView = document.getElementById('result-view');
