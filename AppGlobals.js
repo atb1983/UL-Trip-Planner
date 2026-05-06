@@ -658,6 +658,63 @@ function getLastUpdatedTimestamp() {
 }
 
 /**
+ * RPC to check the status of the remote Excel fallback file.
+ */
+function getExcelSyncStatus() {
+  try {
+    const files = DriveApp.getFilesByName("UL Hiking System.xlsx");
+    if (files.hasNext()) {
+      const file = files.next();
+      const date = Utilities.formatDate(file.getLastUpdated(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+      return { exists: true, date: date, name: file.getName() };
+    }
+    return { exists: false, date: null };
+  } catch (e) {
+    return { exists: false, error: e.message };
+  }
+}
+
+/**
+ * Fallback RPC: Imports data from the Excel file in Drive if sheets are missing.
+ * Note: Requires Advanced Drive Service for seamless conversion, 
+ * or utilizes temp file creation logic.
+ */
+function importFromExcelFallback() {
+  try {
+    const files = DriveApp.getFilesByName("UL Hiking System.xlsx");
+    if (!files.hasNext()) throw new Error("Excel file 'UL Hiking System.xlsx' not found in Drive.");
+    
+    const excelFile = files.next();
+    // Convert Excel to Google Sheets (Temporary)
+    const blob = excelFile.getBlob();
+    const resource = {
+      title: "[TEMP] Excel Import",
+      mimeType: MimeType.GOOGLE_SHEETS
+    };
+    
+    // This uses the Drive API to convert the file
+    const tempFile = Drive.Files.insert(resource, blob);
+    const tempSs = SpreadsheetApp.openById(tempFile.id);
+    
+    // Sync logic similar to PackWizard import
+    const clothingData = tempSs.getSheetByName(CONFIG.SHEETS.CLOTHING).getDataRange().getValues();
+    const sleepData = tempSs.getSheetByName(CONFIG.SHEETS.SLEEP).getDataRange().getValues();
+    
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ss.getSheetByName(CONFIG.SHEETS.CLOTHING).clear().getRange(1,1,clothingData.length, clothingData[0].length).setValues(clothingData);
+    ss.getSheetByName(CONFIG.SHEETS.SLEEP).clear().getRange(1,1,sleepData.length, sleepData[0].length).setValues(sleepData);
+    
+    // Cleanup
+    Drive.Files.remove(tempFile.id);
+    setSyncTimestamp();
+    
+    return { success: true, message: "Successfully synced from Excel fallback." };
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
  * Updates the sync timestamp property with the current time.
  */
 function setSyncTimestamp() {

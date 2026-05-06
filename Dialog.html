@@ -64,7 +64,8 @@
         <button class="menu-item danger" onclick="handleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
       </div>
       <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
-        Build: <?!= APP_VERSION ?> | Last Sync: <?!= getLastUpdatedTimestamp() ?>
+        Build: <?!= APP_VERSION ?> | Sync: <?!= getLastUpdatedTimestamp() ?><br>
+        <span id="excel-status-display" style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
       </div>
     </div>
   </div>

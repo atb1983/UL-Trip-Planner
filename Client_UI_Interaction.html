@@ -219,6 +219,7 @@ window.toggleGlobalMenu = function(event) {
     overlay.classList.toggle('hidden');
     if (isOpening) {
       updateStorageUsageIndicator();
+      refreshExcelStatus();
     }
   }
 };
@@ -244,6 +245,25 @@ function updateStorageUsageIndicator() {
     })
     .getStorageUsage();
 };
+
+/**
+ * Fetches and displays the metadata for the Excel fallback file.
+ */
+function refreshExcelStatus() {
+  const display = document.getElementById('excel-status-display');
+  if (!display) return;
+
+  google.script.run
+    .withSuccessHandler(status => {
+      if (status.exists) {
+        display.innerHTML = `📁 <span title="Remote Excel File Found">${status.date}</span>`;
+        display.style.opacity = "1";
+      } else {
+        display.innerHTML = `<span style="color:#ff7675;">📁 Offline</span>`;
+      }
+    })
+    .getExcelSyncStatus();
+}
 
 /**
  * Routes global menu actions to their respective handlers.
