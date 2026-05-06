@@ -726,6 +726,9 @@ function createGearRow(label, value, additionalClass = "") { // Global function
 function handleGlobalError(err) { // Global function
   isProcessing = false;
   document.getElementById('loader').classList.add('hidden');
+  const gearTab = document.getElementById('view-gear-tab');
+  // Ensure mini-spinner is hidden on error as well
+  if (gearTab) gearTab.classList.remove('updating-loadout');
   showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
 }
 
