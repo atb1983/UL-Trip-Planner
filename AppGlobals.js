@@ -939,6 +939,19 @@ function getClothingLogicData() {
   });
 }
 
+/**
+ * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
+ */
+function getGearLogicHtml() {
+  try {
+    const rules = getClothingLogicData();
+    return SituationReportView.renderGearLogicManager(rules);
+  } catch (e) {
+    console.error("Logic Manager HTML Gen Error:", e);
+    return `<div style="padding:20px; color:#ff7675;">Failed to generate logic view.</div>`;
+  }
+}
+
 function getSettingsData() {
   return {
     estimates: MissionPlanner.GEAR_WEIGHT_ESTIMATES,

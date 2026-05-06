@@ -52,6 +52,9 @@ window.addEventListener('load', function() {
 
   google.script.run
     .withSuccessHandler(function(state) {
+      // Pre-fetch logic rules and master gear list while app loads
+      if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
+
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
