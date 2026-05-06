@@ -494,9 +494,19 @@ window.toggleJournalSection = function(titleEl, forceCollapsed = null, skipAnima
   localStorage.setItem(`journal-section-${sectionId}-collapsed`, shouldCollapse);
 
   if (!skipAnimation) {
-    // For smoother animation, set max-height dynamically
+    // Smoother animation: keep overflow hidden during expansion to prevent visual artifacts
+    contentEl.style.overflow = 'hidden';
     contentEl.style.maxHeight = shouldCollapse ? '0' : contentEl.scrollHeight + 'px';
-    contentEl.style.overflow = shouldCollapse ? 'hidden' : 'visible';
+    
+    // Only reset overflow to visible after expansion completes to allow tooltips to show
+    if (!shouldCollapse) {
+      setTimeout(() => {
+        if (!sectionEl.classList.contains('collapsed')) {
+          contentEl.style.maxHeight = 'none';
+          contentEl.style.overflow = 'visible';
+        }
+      }, 350); // Match CSS transition duration
+    }
   }
 };
 
