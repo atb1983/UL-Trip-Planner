@@ -54,11 +54,10 @@ function togglePackItem(el, itemName, skipSync = false) {
  * High-performance batch packing/unpacking.
  * Updates all UI instances for the specific batch in a single pass.
  */
-function _batchTogglePackItems(toProcess, targetState, callback = null) {
+function _batchTogglePackItems(toProcess, targetState, callback = null, skipCelebration = false) {
   if (!toProcess || toProcess.length === 0) return;
   
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const namesToSync = [];
   const namesSet = new Set(); // To track unique official names for server sync
 
   // 1. Prepare State and Mapping
@@ -81,20 +80,12 @@ function _batchTogglePackItems(toProcess, targetState, callback = null) {
     } else {
       delete saved[officialName];
     }
-    namesToSync.push(officialName);
   });
-
-  // 2. Immediate UI Update for ONLY the icons in the current batch
-  toProcess.forEach(icon => {
-    icon.classList.toggle('active', targetState);
-    const packableRow = icon.closest('.gear-item-packable');
-    if (packableRow) packableRow.classList.toggle('packed', targetState);
-    const todoItem = icon.closest('.todo-item'); // For essentials checklist
-    if (todoItem) todoItem.classList.toggle('checked', targetState);
-  });
+  const namesToSync = Array.from(namesSet);
 
   // 3. Commit States
   localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+  _syncUIPackedState(); // Global UI synchronization for all visual instances
   
   if (namesToSync.length > 0) {
     google.script.run
@@ -104,7 +95,7 @@ function _batchTogglePackItems(toProcess, targetState, callback = null) {
   } else if (callback) { callback(); } // Call callback even if no items to sync
 
   // 4. Final Dashboard Refresh
-  if (typeof updateProgressBar === 'function') updateProgressBar();
+  if (typeof updateProgressBar === 'function') updateProgressBar(skipCelebration);
 }
 
 /**
@@ -181,9 +172,10 @@ function packAllRecommendedItems(btnEl) {
   }
 
   if (btnEl) btnEl.classList.add('processing-animation');
+  const isFooterBtn = btnEl && btnEl.id === 'ft-pack-all-btn';
   _batchTogglePackItems(toProcess, target, () => {
     if (btnEl) btnEl.classList.remove('processing-animation');
-  });
+  }, isFooterBtn);
 }
 
 function packAllCategoryItems(categoryKey, btnEl) {
@@ -280,7 +272,7 @@ function _renderCategoryFooter(stats, categoryKey) {
 
   return `
     <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
-      <div class="has-tooltip category-footer-stats" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative;">
+      <div class="has-tooltip category-footer-stats" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
         <span class="footer-packed">✅ ${stats.packed} Packed</span>
         <span class="footer-left">🎒 ${remaining} Left</span>
         <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
@@ -378,7 +370,7 @@ function updateAllFooters() {
   });
 }
 
-function updateProgressBar() {
+function updateProgressBar(skipCelebration = false) {
   if (!lastApiResult || !lastApiResult.totalList) return null;
   
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
@@ -505,7 +497,7 @@ function updateProgressBar() {
   }
 
   // Show "Mission Ready" banner if at 100%
-  _updateMissionStatus(percent);
+  _updateMissionStatus(percent, skipCelebration);
 
   if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
 
