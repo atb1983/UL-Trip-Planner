@@ -105,38 +105,19 @@ const ErrorHandler = {
 };
 
 const SessionService = {
-  saveParams(params) { PropertiesService.getUserProperties().setProperty('LAST_MISSION_STATE', JSON.stringify(params)); },
+  saveParams(params) { 
+    // Mission parameters are now managed client-side in localStorage to minimize PropertiesService usage.
+    // Server-side persistence for raw parameter state is discontinued.
+  },
   
   saveResult(result) {
-    const props = PropertiesService.getUserProperties();
-    // Clean up old chunks and legacy property to ensure storage integrity
-    const oldChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
-    for (let i = 0; i < oldChunks; i++) props.deleteProperty('LAST_RESULT_CHUNK_' + i);
-    props.deleteProperty('LAST_RESULT');
-
-    const str = JSON.stringify(result);
-    const chunkSize = 8000; // Safe margin for 9KB limit
-    const numChunks = Math.ceil(str.length / chunkSize);
-    
-    props.setProperty('LAST_RESULT_CHUNKS', numChunks.toString());
-    for (let i = 0; i < numChunks; i++) {
-      props.setProperty('LAST_RESULT_CHUNK_' + i, str.substring(i * chunkSize, (i + 1) * chunkSize));
-    }
+    // The full result object is now stored client-side in localStorage to avoid quota limits.
+    // Server-side PropertiesService will only store mission parameters and lock state.
   },
 
   getResult() {
-    const props = PropertiesService.getUserProperties();
-    const numChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
-    if (numChunks > 0) {
-      let str = '';
-      for (let i = 0; i < numChunks; i++) {
-        str += props.getProperty('LAST_RESULT_CHUNK_' + i) || '';
-      }
-      try { return JSON.parse(str); } catch (e) { return null; }
-    }
-    // Fallback for legacy single-property results
-    const legacy = props.getProperty('LAST_RESULT');
-    return legacy ? JSON.parse(legacy) : null;
+    // The full result object is now stored client-side. Server does not retain the full result.
+    return null;
   },
 
   setLocked(isLocked) {
@@ -159,7 +140,6 @@ const SessionService = {
 
   clear() {
     const props = PropertiesService.getUserProperties();
-    props.deleteProperty('LAST_MISSION_STATE');
     props.deleteProperty('IS_MISSION_LOCKED');
     props.deleteProperty('MISSION_DEPLOYED_AT');
     props.deleteProperty('PACKED_ITEMS');
@@ -336,10 +316,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     let forceDueToUnlock = false;
 
     // Detect if we just unlocked and the data is older than 30 minutes
-    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true') {
+    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true' && !forceRefresh) { // Only check staleness if not already forcing refresh
        const lastTs = parseInt(props.getProperty('LAST_RESULT_TS') || '0');
        if (Date.now() - lastTs > 1800000) { // 30 mins
-         console.log("> [RPC] Trip recently unlocked and data is stale. Forcing weather refresh.");
          forceDueToUnlock = true;
        }
        props.deleteProperty('WAS_LOCKED_BEFORE');
@@ -350,12 +329,6 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
       SessionService.setLocked(false);
     }
 
-    if (isLocked) {
-      console.log("> [JOURNAL-LOG] Serving locked mission. Skipping new generation.");
-      const frozenResult = SessionService.getResult();
-      if (frozenResult) return frozenResult;
-    }
-    console.log("> [JOURNAL-LOG] Mission not locked. Proceeding to Plan...");
 
     let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
 
@@ -374,8 +347,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     // Store timestamp for staleness check
     props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
-    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg`);
-    SessionService.saveResult(result);
+    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg. Result not saved to PropertiesService (client-side storage).`);
     return result;
   } catch(e) {
     return ErrorHandler.format(e);
@@ -545,8 +517,6 @@ function runPackingSanityCheck() {
 
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
-  const storedState = props.getProperty('LAST_MISSION_STATE');
-  
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
     activity: "walk",
@@ -563,11 +533,8 @@ function getLastMissionState() {
   };
 
   return {
-    params: storedState ? JSON.parse(storedState) : defaults,
-    // Load the last result only if a valid session (params) exists.
-    // If the cache was reset (storedState is null), we force result to null
-    // to ensure the app starts at Step 1.
-    result: storedState ? SessionService.getResult() : null,
+    params: defaults,
+    result: null, // Managed client-side in localStorage
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt()
   };
@@ -589,11 +556,9 @@ function clearMissionState() { SessionService.clear(); }
 
 function clearLastResult() { 
   const props = PropertiesService.getUserProperties();
-  const oldChunks = parseInt(props.getProperty('LAST_RESULT_CHUNKS') || '0');
-  for (let i = 0; i < oldChunks; i++) props.deleteProperty('LAST_RESULT_CHUNK_' + i);
-  props.deleteProperty('LAST_RESULT_CHUNKS');
-  props.deleteProperty('LAST_RESULT'); 
-}
+  // The full result object is no longer stored in PropertiesService.
+  // Only parameters and lock state are managed server-side.
+} 
 
 /**
  * Clears session state and re-opens the main gear dialog.

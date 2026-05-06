@@ -162,6 +162,7 @@ function switchMainTab(tabId) {
 function enterMissionReadyMode() {
   window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
+  localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
   google.script.run
     .withFailureHandler(handleGlobalError)
     .setMissionLockState(true);

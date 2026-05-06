@@ -55,13 +55,16 @@ window.addEventListener('load', function() {
         if (deployedAtEl) deployedAtEl.innerText = state.deployedAt;
       }
 
-      if (!state || (!state.params && !state.result)) {
+      if (!state) {
         if (loader) loader.classList.add('hidden');
         if (setupView) setupView.classList.remove('hidden');
         changeStep(1);
       } else {
-        if (state.params) {
-          const p = state.params;
+        // Restore mission parameters from localStorage, falling back to server defaults
+        const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
+        const p = localParams || state.params;
+
+        if (p) {
           setActivity(p.activity || "Hiking 🏔️");
           document.getElementById('loc-in').value = p.cityInput || "";
           toggleClearBtn();
@@ -76,46 +79,42 @@ window.addEventListener('load', function() {
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
         }
 
-        if (state.result) {
-          const ageMs = Date.now() - (state.result.timestamp || 0);
+        const localResultStr = localStorage.getItem('lastApiResult');
+        const localResult = localResultStr ? JSON.parse(localResultStr) : null;
+
+        if (localResult || state.result) {
+          const r = localResult || state.result;
+          const ageMs = Date.now() - (r.timestamp || 0);
           
           if (window.isMissionLocked) {
-            // Landing Page Choice: If locked, go to "Step 0" Dashboard
-            lastApiResult = state.result;
+            lastApiResult = r;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
-
-            // Restore last active view (Journal vs Dashboard)
             const inJournalMode = localStorage.getItem('journal_mode') === 'true';
             if (inJournalMode) {
               draw(lastApiResult, 'journal');
             } else {
               if (loader) loader.classList.add('hidden');
-              updateActiveMissionSummaryCard(lastApiResult); // Populate the new card
+              updateActiveMissionSummaryCard(lastApiResult); 
               if (setupView) setupView.classList.remove('hidden');
               changeStep(0);
-              displayMissionCompletedStatus(); // Check for completion status on load
+              displayMissionCompletedStatus();
               updateActiveMissionBadgeVisibility();
             }
           } 
-          // Otherwise, auto-refresh or draw based on age
-          else if (ageMs > 2000 || state.result.startDate === undefined) {
+          else if (ageMs > 2000 || r.startDate === undefined) {
             process(true);
           } else {
-            // Hydrate result with deployment timestamp for export record-keeping
-            if (window.isMissionLocked && state.deployedAt) state.result.deployedAt = state.deployedAt;
-            draw(state.result);
+            if (window.isMissionLocked && state.deployedAt && r) r.deployedAt = state.deployedAt;
+            draw(r);
           }
           updateActiveMissionBadgeVisibility();
         } else {
           if (loader) loader.classList.add('hidden');
           if (setupView) setupView.classList.remove('hidden');
-          // If no result, check if a city was previously entered to determine the step
-          // If cityInput is empty, it's a fresh start, go to step 1.
-          // Otherwise, if params exist (e.g., activity selected, but no city), go to step 3 (location).
-          if (state.params && state.params.cityInput) changeStep(3); // User has entered a city, so they were past step 2
-          else changeStep(1); // Fresh start, go to step 1 (mission profile)
-          displayMissionCompletedStatus(); // Clear status if not on step 0 or no mission completed
-          updateActiveMissionSummaryCard(null); // Clear card if no active mission
+          if (p && p.cityInput) changeStep(3);
+          else changeStep(1);
+          displayMissionCompletedStatus();
+          updateActiveMissionSummaryCard(null);
           updateActiveMissionBadgeVisibility();
         }
       }
@@ -152,6 +151,8 @@ window._confirmStartFreshTrip = function() {
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  localStorage.removeItem('last_mission_params');
+  localStorage.removeItem('lastApiResult');
 
   // Silent background cleanup - suppress timeout errors for user convenience
   google.script.run.setMissionLockState(false);
@@ -210,6 +211,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
   console.log(`> [PROCESS] Dispatching RPC with params:`, { activity, location, duration, weatherMode, startDate });
+
+  // Persist current mission parameters to localStorage
+  const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
+  localStorage.setItem('last_mission_params', JSON.stringify(params));
 
   try {
     google.script.run
