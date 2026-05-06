@@ -38,7 +38,7 @@ const JOURNAL_SECTIONS_CONFIG = [
   { 
     id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', 
     check: (draft, r) => !!draft.campsiteSelection || !!draft.shelterPitch || !!draft.campKitchen || !!draft.shelterPerf || !!draft.sleepQuality,
-    getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
+    getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null) // No change here
   },
   { 
     id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, 
@@ -78,7 +78,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   console.log("> [JOURNAL2] renderTripNotesPanel initiated. Mission data available:", !!missionResult);
 
   // Handle missing data state
-  if (!missionResult || Object.keys(missionResult).length === 0) {
+  if (!missionResult || Object.keys(missionResult).length === 0) { // No change here
     panel.innerHTML = `
       <div style="padding: 40px 20px; text-align: center; color: #666; border: 1px dashed #333; border-radius: 12px; margin-top: 20px;">
         <div style="font-size: 30px; margin-bottom: 10px;">📔</div>
@@ -96,7 +96,6 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     const dogComing = !!r.dogComing;
     const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
     const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
-
     const plannedDurationText = r.duration === 'quick' ? '1-3 hrs' : (r.duration === 'day' ? '8 hrs' : '14+ hrs');
     const plannedDistanceText = r.activity === 'Walk 🚶' ? '5-10 km' : (r.activity === 'Hiking 🏔️' ? '15-30 km' : (r.activity === 'Cycling 🚴' ? '40-80 km' : (r.activity === 'Running 🏃' ? '10-20 km' : 'N/A')));
 
@@ -272,7 +271,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 </div>
                 <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
                    <small class="tech-stat-label">🔭 Celestial</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${getAstroSummary(r.weather?.astroEvents)}</div>
+                   <div class="tech-stat-value" style="font-size: 11px;">${r.primaryAstroEventSummary}</div>
                 </div>
               </div>
               <div class="tech-stat-row" style="margin-top: 8px; padding: 10px; background: rgba(230, 126, 34, 0.1); border-left: 2px solid #e67e22; border-style: solid;">
