@@ -1,0 +1,59 @@
+<script>
+/**
+ * Opens the Gear Logic Tuner popup.
+ * Allows the user to override a specific suggestion for the current conditions.
+ */
+function openLogicTuner(event, element) {
+  event.stopPropagation();
+  const logicKey = element.getAttribute('data-logic-key');
+  const logicType = element.getAttribute('data-logic-type');
+  const currentItem = element.querySelector('.strike-label').innerText;
+
+  // Simple prompt for the mockup - in a real UI, this would be a searchable dropdown
+  const newGear = prompt(`Change suggestion for this activity/temp range?\n\nCurrent: ${currentItem}`, currentItem);
+  
+  if (newGear && newGear !== currentItem) {
+    showLoadingOverlay(true); // Assuming you have a loading state
+    
+    // Get the current clothing object to update it
+    google.script.run
+      .withSuccessHandler(() => {
+        // Refresh the mission to see the new logic in action
+        refreshMission();
+        showToast("Logic updated! This item is now your preferred choice for these conditions.");
+      })
+      .updateClothingOverride(logicKey, { [logicType]: newGear });
+  }
+}
+
+/**
+ * Loads and displays the full Gear Logic Manager.
+ * Typically called from the Settings dialog.
+ */
+function loadGearLogicManager() {
+  const container = document.getElementById('logic-manager-root');
+  if (!container) return;
+  
+  container.innerHTML = '<div class="spinner"></div> Loading logic rules...';
+  
+  google.script.run
+    .withSuccessHandler(rules => {
+      // Use the View logic already defined in the server-side SituationReportView
+      google.script.run.withSuccessHandler(html => {
+        container.innerHTML = html;
+      }).renderGearLogicManager(rules);
+    })
+    .getClothingLogicData();
+}
+
+function resetLogicRule(key) {
+  if (confirm("Reset this rule to spreadsheet defaults?")) {
+    google.script.run
+      .withSuccessHandler(() => {
+        loadGearLogicManager();
+        showToast("Rule reset to default.");
+      })
+      .resetClothingOverride(key);
+  }
+}
+</script>

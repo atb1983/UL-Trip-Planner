@@ -102,6 +102,11 @@ class MissionPlanner {
       for (const key in obj) {
         let val = obj[key];
         if (val && val !== "-" && val !== "None" && typeof val === 'string') {
+          // Identify if this is a clothing rule that can be "Tuned"
+          const isTuneable = ['active', 'static', 'shell', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'].includes(key);
+          const logicKey = isTuneable ? `${activity}_${gearRange}_${sleepMode}`.toLowerCase().replace(/\s+/g, '') : null;
+          const logicContext = isTuneable ? { key: logicKey, type: key } : null;
+
           const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
             const isRecommended = part.includes('style="color: #e67e22;"'); 
             const rawName = part.replace(/<[^>]*>?/gm, '').trim();
@@ -111,7 +116,7 @@ class MissionPlanner {
             const est = this._getEstimatedWeight(rawName, CONFIG.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);
-            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended);
+            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended, "", logicContext);
           });
           obj[key] = renderedParts.join(" + ");
         }

@@ -868,6 +868,46 @@ function saveAllGearSettings(overrides, userSettings) {
   return true;
 }
 
+/**
+ * CLOTHING LOGIC OVERRIDES
+ * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear string.
+ */
+function updateClothingOverride(ruleKey, gearData) {
+  const props = PropertiesService.getUserProperties();
+  const overrides = JSON.parse(props.getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+  overrides[ruleKey] = gearData;
+  props.setProperty('CLOTHING_LOGIC_OVERRIDES', JSON.stringify(overrides));
+  return true;
+}
+
+function resetClothingOverride(ruleKey) {
+  const props = PropertiesService.getUserProperties();
+  const overrides = JSON.parse(props.getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+  delete overrides[ruleKey];
+  props.setProperty('CLOTHING_LOGIC_OVERRIDES', JSON.stringify(overrides));
+  return true;
+}
+
+/**
+ * RPC for Settings: Compiles the full logic table (Sheet + Overrides)
+ */
+function getClothingLogicData() {
+  const repo = ServiceRegistry.getGearRepository();
+  const sheetValues = repo.getClothingValues();
+  if (!sheetValues || sheetValues.length < 2) return [];
+  
+  const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+  
+  // Transform sheet rows into Rule objects
+  return sheetValues.slice(1).map(row => {
+    const activity = row[0];
+    const temp = row[1];
+    const loadout = row[2] || "comfort";
+    const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+    return { activity, temp, loadout, key, gear: row[3], override: overrides[key] || null };
+  });
+}
+
 function getSettingsData() {
   return {
     estimates: MissionPlanner.GEAR_WEIGHT_ESTIMATES,

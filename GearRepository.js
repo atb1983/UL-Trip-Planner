@@ -30,6 +30,18 @@ class GearRepository {
   }
 
   fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort") {
+    // 1. Check User Overrides First
+    const overrideKey = `${searchAct}_${searchTmp}_${loadoutMode}`.toLowerCase().replace(/\s+/g, '');
+    const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+    
+    if (overrides[overrideKey]) {
+      console.log(`> [GEAR_REPO] Using User Override for ${overrideKey}`);
+      return {
+        clothing: overrides[overrideKey],
+        dogActive: "-" // Dog logic remains standard or can be added to the override object
+      };
+    }
+
     const data = this.getClothingValues();
     if (data.length === 0) return { clothing: {}, dogActive: "-" };
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
