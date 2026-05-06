@@ -6,6 +6,7 @@ const SituationReportPresenter = {
     const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result, weatherRefreshedOnUnlock } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
+    let primaryAstroEventSummary = 'No special events.'; // Move declaration here to avoid ReferenceError
     const astroEvents = weatherObj?.astroEvents || [];
 
     // Populate Sky Awareness Timeline if forecast data is available
@@ -16,8 +17,7 @@ const SituationReportPresenter = {
       const { activeToday, nextEvent } = SkyTimelineUI._filterAstroEvents(astroEvents, new Date(d1.dt * 1000));
       const primaryEvent = activeToday || nextEvent;
       const filteredAstro = primaryEvent ? [primaryEvent] : [];
-      
-      let primaryAstroEventSummary = 'No special events.';
+
       if (primaryEvent) {
         const eventDate = new Date(primaryEvent.date);
         const formattedDate = eventDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
