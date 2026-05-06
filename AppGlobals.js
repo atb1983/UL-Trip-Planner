@@ -110,14 +110,55 @@ const SessionService = {
     // Server-side persistence for raw parameter state is discontinued.
   },
   
-  saveResult(result) {
-    // The full result object is now stored client-side in localStorage to avoid quota limits.
-    // Server-side PropertiesService will only store mission parameters and lock state.
+  /**
+   * Persists the planned mission result to the user's high-speed cache.
+   * Includes the gear sync timestamp in the key to ensure data integrity.
+   */
+  saveResult(params, result) {
+    try {
+      const cache = CacheService.getUserCache();
+      const key = this._generateCacheKey(params);
+      const data = JSON.stringify(result);
+      
+      // CacheService limit is 100KB per entry.
+      if (data.length < 100000) {
+        cache.put(key, data, 21600); // Cache for 6 hours
+        console.log(`> [CACHE] Result stored. Key: ${key.substring(0, 15)}... Size: ${(data.length / 1024).toFixed(2)}KB`);
+      } else {
+        console.warn("> [CACHE] Result too large for server-side cache. Skipping.");
+      }
+    } catch (e) {
+      console.error("> [CACHE] Save failed:", e.message);
+    }
   },
 
-  getResult() {
-    // The full result object is now stored client-side. Server does not retain the full result.
+  /**
+   * Attempts to retrieve a cached plan for the specific configuration.
+   */
+  getResult(params) {
+    try {
+      const cache = CacheService.getUserCache();
+      const key = this._generateCacheKey(params);
+      const cached = cache.get(key);
+      if (cached) {
+        console.log(`> [CACHE] Hit! Serving cached plan for ${params.cityInput} (${params.sleepMode})`);
+        return JSON.parse(cached);
+      }
+    } catch (e) {
+      console.error("> [CACHE] Retrieval error:", e.message);
+    }
     return null;
+  },
+
+  /**
+   * Internal helper to create a unique fingerprint for a specific mission setup.
+   */
+  _generateCacheKey(p) {
+    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
+    const rawKey = `${p.activity}_${p.cityInput}_${p.weatherMode}_${p.sleepMode}_${p.duration}_${p.startDate}_${p.mockScenario}_${syncTs}`;
+    // Generate a deterministic MD5 hash to ensure key length < 250 characters
+    const signature = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, rawKey);
+    return "PLAN_" + signature.map(byte => (byte < 0 ? byte + 256 : byte).toString(16).padStart(2, '0')).join('');
   },
 
   setLocked(isLocked) {
@@ -334,6 +375,13 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
+
+    // Cache Lookup: Bypass if forceRefresh is active or we just unlocked (requires fresh weather)
+    if (!forceRefresh && !forceDueToUnlock) {
+      const cachedResult = SessionService.getResult(params);
+      if (cachedResult) return cachedResult;
+    }
+
     SessionService.saveParams(params);
 
     const settings = getUserSettings();
@@ -347,7 +395,10 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     // Store timestamp for staleness check
     props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
-    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg. Result not saved to PropertiesService (client-side storage).`);
+    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg.`);
+    
+    // Store in cache for future rapid access
+    SessionService.saveResult(params, result);
     return result;
   } catch(e) {
     return ErrorHandler.format(e);
@@ -519,7 +570,7 @@ function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
-    activity: "walk",
+    activity: "Walk 🚶",
     manualTemp: "gt18",
     cityInput: "",
     weatherMode: "live",
@@ -527,7 +578,7 @@ function getLastMissionState() {
     duration: "day",
     dogComing: false, // Ensures "Solo" is selected
     userWeight: 75,
-    dogWeight: 0,
+    dogWeight: 10,
     startDate: "0",
     mockScenario: "clear"
   };
@@ -616,6 +667,25 @@ function setSyncTimestamp() {
 }
 
 /**
+ * RPC to calculate PropertiesService usage for the current user.
+ */
+function getStorageUsage() {
+  try {
+    const props = PropertiesService.getUserProperties().getProperties();
+    let bytes = 0;
+    for (const key in props) {
+      bytes += key.length + String(props[key]).length;
+    }
+    // Total quota for UserProperties is generally 500KB.
+    const totalQuota = 512000; 
+    const percent = Math.min(100, (bytes / totalQuota) * 100).toFixed(1);
+    return { bytes, percent, totalQuota };
+  } catch (e) {
+    return { bytes: 0, percent: "0.0", error: e.message };
+  }
+}
+
+/**
  * Emergency Reset: Clears Script Cache and User Properties.
  * Use this if you see "TypeError" or "Server Error" after code updates.
  */
@@ -624,6 +694,19 @@ function clearAllCaches() {
     const cache = CacheService.getScriptCache();
     cache.removeAll(); 
     SessionService.clear();
+
+    // Explicitly clear old/redundant user properties that might still consume quota
+    const userProps = PropertiesService.getUserProperties();
+    userProps.deleteProperty('LAST_MISSION_STATE'); // Old storage for mission parameters
+    userProps.deleteProperty('WAS_LOCKED_BEFORE'); // Temporary flag, ensure it's gone
+    // Clear any lingering LAST_RESULT_CHUNK_X properties from previous versions
+    const allUserProps = userProps.getProperties();
+    for (const key in allUserProps) {
+      if (key.startsWith('LAST_RESULT_CHUNK_')) userProps.deleteProperty(key);
+    }
+
+
+    PropertiesService.getScriptProperties().deleteAllProperties();
     
     console.log("> [SYSTEM] Factory Reset complete. Properties and Cache cleared.");
     return { success: true, message: "System reset successful." };

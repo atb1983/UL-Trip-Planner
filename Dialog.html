@@ -52,6 +52,15 @@
         <button class="menu-item" onclick="handleMenuAction('astro')"><span class="menu-icon">🔭</span> Astro Outlook</button>
         <button class="menu-item" onclick="handleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
         <div class="menu-divider"></div>
+        <div id="storage-usage-container" style="padding: 10px 16px; font-size: 10px; background: rgba(255,255,255,0.02); border-radius: 8px; margin: 4px 0;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+             <span style="color: #888; font-weight: 800; letter-spacing: 0.5px;">STORAGE QUOTA</span>
+             <span id="storage-pct" style="color: var(--accent); font-weight: 900;">0%</span>
+          </div>
+          <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden;">
+             <div id="storage-bar" style="height: 100%; width: 0%; background: var(--accent); transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);"></div>
+          </div>
+        </div>
         <button class="menu-item danger" onclick="handleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
       </div>
       <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">

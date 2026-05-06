@@ -10,9 +10,23 @@ class GearRepository {
   getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }
 
   _getValues(sheetName) {
+    const cache = CacheService.getScriptCache();
+    // Include the last sync timestamp in the cache key to ensure invalidation after a gear sync.
+    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
+    const cacheKey = `GEAR_DATA_${sheetName}_${syncTs}`;
+
+    let cachedData = cache.get(cacheKey);
+    if (cachedData) {
+      console.log(`> [GEAR_REPO] Cache Hit for ${sheetName}`);
+      return JSON.parse(cachedData);
+    }
+
+    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from spreadsheet...`);
     const sheet = this.ss.getSheetByName(sheetName);
     if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
-    return sheet.getDataRange().getValues();
+    const values = sheet.getDataRange().getValues();
+    cache.put(cacheKey, JSON.stringify(values), 3600); // Cache for 1 hour (3600 seconds)
+    return values;
   }
 
   fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort") {
