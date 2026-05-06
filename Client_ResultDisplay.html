@@ -45,8 +45,9 @@ function draw(r, targetTab = 'briefing') { // Global function
       setTimeout(() => loader.classList.add('hidden'), 600);
     }
     
-    const gearTab = document.getElementById('view-gear-tab');
-    if (gearTab) gearTab.classList.remove('updating-loadout');
+    const miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) miniLoader.classList.add('hidden');
+
 
     // If loading a locked mission, land directly on the Summary tab
     if (window.isMissionLocked && targetTab === 'briefing') targetTab = 'summary';

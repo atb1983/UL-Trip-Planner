@@ -469,7 +469,7 @@ const SituationReportView = {
       ? `Operational profile: Standard layers.`
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
 
-    const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;">— ${data.gearRange} SETUP</span>`;
+    const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;"> ${data.gearRange} SETUP</span>`;
     const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
 
     return `
@@ -600,9 +600,9 @@ const SituationReportView = {
           list-style: none; display: flex; align-items: center; gap: 5px; color: #ffffff; 
         }
         details.tactical-dive summary::-webkit-details-marker { display: none; }
-        details.tactical-dive summary::marker { display: none; content: ""; } /* Hide default marker */
+        details.tactical-dive summary::marker { display: none; content: ""; }
         .env-tactics-bg {
-          background: linear-gradient(145deg, rgba(15, 15, 15, 0.9), rgba(5, 5, 5, 0.95));
+          background: linear-gradient(145deg, rgba(20, 20, 20, 0.85), rgba(10, 10, 10, 0.9));
           backdrop-filter: blur(10px);
           -webkit-backdrop-filter: blur(10px);
           border-radius: 12px;
