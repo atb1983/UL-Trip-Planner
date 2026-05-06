@@ -226,7 +226,7 @@ function onOpen() {
       .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
       .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
       .addSeparator()
-      .addItem('🧹 Clear Cache & Fix Errors', 'clearAllCaches'))
+      .addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches'))
     .addToUi();
 }
 
@@ -748,28 +748,67 @@ function getStorageUsage() {
  */
 function clearAllCaches() {
   try {
-    const cache = CacheService.getScriptCache();
-    cache.removeAll(); 
-    SessionService.clear();
-
-    // Explicitly clear old/redundant user properties that might still consume quota
-    const userProps = PropertiesService.getUserProperties();
-    userProps.deleteProperty('LAST_MISSION_STATE'); // Old storage for mission parameters
-    userProps.deleteProperty('WAS_LOCKED_BEFORE'); // Temporary flag, ensure it's gone
-    // Clear any lingering LAST_RESULT_CHUNK_X properties from previous versions
-    const allUserProps = userProps.getProperties();
-    for (const key in allUserProps) {
-      if (key.startsWith('LAST_RESULT_CHUNK_')) userProps.deleteProperty(key);
+    // Clear caches
+    try {
+      CacheService.getScriptCache().removeAll();
+      console.log("> [SYSTEM] Script Cache cleared.");
+    } catch (cacheError) {
+      console.warn("> [SYSTEM] Failed to clear Script Cache:", cacheError.message);
+    }
+    try {
+      CacheService.getUserCache().removeAll();
+      console.log("> [SYSTEM] User Cache cleared.");
+    } catch (cacheError) {
+      console.warn("> [SYSTEM] Failed to clear User Cache:", cacheError.message);
     }
 
+    // Clear USER properties (safe loop)
+    const userProps = PropertiesService.getUserProperties();
+    userProps.getKeys().forEach(key => userProps.deleteProperty(key));
 
-    PropertiesService.getScriptProperties().deleteAllProperties();
-    
-    console.log("> [SYSTEM] Factory Reset complete. Properties and Cache cleared.");
-    return { success: true, message: "System reset successful." };
+    // Clear SCRIPT properties selectively (preserve API keys)
+    const scriptProps = PropertiesService.getScriptProperties();
+    const keys = scriptProps.getKeys();
+
+    keys.forEach(key => {
+      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY")  { // preserve important keys
+        scriptProps.deleteProperty(key);
+      }
+    });
+
+    console.log("> [SYSTEM] Reset complete.");
+    return { success: true };
+
   } catch (e) {
     console.error("> [SYSTEM] Reset failed: " + e.message);
-    return ErrorHandler.format(e);
+    throw e;
+  }
+}
+/**
+ * Spreadsheet Menu Wrapper: Shows confirmation and storage usage before clearing.
+ */
+function confirmAndClearAllCaches() {
+  const ui = SpreadsheetApp.getUi();
+  const usage = getStorageUsage();
+  
+  // Format bytes for display
+  const sizeStr = usage.bytes > 1024 
+    ? (usage.bytes / 1024).toFixed(2) + " KB" 
+    : usage.bytes + " bytes";
+    
+  const msg = `This will clear all temporary mission data, cached weather, and system flags.\n\n` +
+              `Current User Storage Usage: ${sizeStr} (${usage.percent}% of quota)\n\n` +
+              `Do you want to proceed with the factory reset?`;
+              
+  const response = ui.alert('🧹 Confirm Factory Reset', msg, ui.ButtonSet.YES_NO);
+  
+  if (response === ui.Button.YES) {
+    const result = clearAllCaches();
+    if (result.success) {
+      ui.alert('✅ Reset Successful', result.message, ui.ButtonSet.OK);
+    } else {
+      ui.alert('❌ Reset Failed', result.error || "An unknown error occurred.", ui.ButtonSet.OK);
+    }
   }
 }
 

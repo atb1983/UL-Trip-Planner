@@ -712,8 +712,23 @@ window.saveCurrentTripLog = function() {
     return;
   }
 
+  // CRITICAL: Prune the mission result for history storage.
+  // We only keep summary data to avoid hitting the 500KB PropertiesService quota.
+  const prunedMissionSummary = {
+    activity: lastApiResult.activity,
+    locationLabel: lastApiResult.weather?.location || lastApiResult.cityInput,
+    weight: lastApiResult.weight,
+    tempUsed: lastApiResult.tempUsed,
+    gearRange: lastApiResult.gearRange,
+    duration: lastApiResult.duration,
+    timestamp: lastApiResult.timestamp,
+    briefing: { 
+      score: { value: lastApiResult.briefing?.score?.value, color: lastApiResult.briefing?.score?.color } 
+    }
+  };
+
   const logEntry = {
-    missionParams: lastApiResult,
+    missionParams: prunedMissionSummary,
     timestamp: Date.now(),
     title: document.getElementById('journal-title').value,
     desc: document.getElementById('journal-desc')?.value,
