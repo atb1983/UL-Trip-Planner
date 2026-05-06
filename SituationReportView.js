@@ -305,10 +305,11 @@ const SituationReportView = {
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null) {
     if (!name || name === "-") return name;
     const activeClass = isPacked ? 'active' : '';
     const packedClass = isPacked ? 'packed' : '';
+    const canTune = !!logicContext;
     
     // Extract clean name for the click handler to avoid HTML breakage
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
@@ -329,15 +330,69 @@ const SituationReportView = {
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
     const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply border and bg
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
-    const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+    
+    // If logicContext exists, we enable the "Tuning" click handler
+    const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}"` : "";
+    const clickHandler = canTune ? `onclick="openLogicTuner(event, this)"` : `onclick="toggleCustomTooltip(event, this)"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
-    return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle}">` +
-             `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
+    return `<span class="gear-item-packable ${packedClass} has-tooltip ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${tuneAttr} style="${itemStyle}">` +
+             `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
+               `${canTune ? '<span class="tune-indicator">⚙️</span>' : ''}` +
              `</div>` +
-             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" ${categoryAttr} title="Pack this item">🎒</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" title="Pack this item">🎒</span>` +
            `</span>`;
+  },
+
+  /**
+   * Renders the Gear Logic Manager table for the Settings UI.
+   */
+  renderGearLogicManager(rules) {
+    const rows = rules.map(r => {
+      const isModified = !!r.override;
+      const gearDisplay = r.override || r.gear;
+      return `
+        <tr class="${isModified ? 'row-modified' : ''}">
+          <td><b>${r.activity}</b></td>
+          <td><span class="badge-temp">${r.temp}</span></td>
+          <td><small>${r.loadout}</small></td>
+          <td class="gear-cell">${gearDisplay}</td>
+          <td>
+            <button class="btn-mini" onclick="editLogicRule('${r.key}')">Edit</button>
+            ${isModified ? `<button class="btn-mini btn-reset" onclick="resetLogicRule('${r.key}')">Reset</button>` : ''}
+          </td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <div class="logic-manager-container">
+        <table class="logic-table">
+          <thead>
+            <tr>
+              <th>Activity</th><th>Temp</th><th>Mode</th><th>Current Suggestion</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <style>
+        .logic-manager-container { margin-top: 20px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; }
+        .logic-table { width: 100%; border-collapse: collapse; font-size: 12px; background: rgba(0,0,0,0.2); }
+        .logic-table th { text-align: left; padding: 10px; background: rgba(255,255,255,0.05); color: #3498db; text-transform: uppercase; }
+        .logic-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .row-modified { background: rgba(230, 126, 34, 0.05); }
+        .row-modified td:first-child::before { content: '●'; color: #e67e22; margin-right: 5px; }
+        .badge-temp { background: #34495e; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .gear-cell { font-style: italic; color: #bdc3c7; }
+        .btn-mini { background: #3498db; border: none; color: white; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+        .btn-reset { background: #e74c3c; margin-left: 4px; }
+        .tuneable-gear { cursor: pointer !important; }
+        .tune-indicator { position: absolute; right: -5px; top: -5px; font-size: 9px; opacity: 0; transition: opacity 0.2s; }
+        .tuneable-gear:hover .tune-indicator { opacity: 0.6; }
+        .tuneable-gear:hover .strike-label { color: #3498db !important; }
+      </style>
+    `;
   },
 
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "") {
