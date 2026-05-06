@@ -36,6 +36,16 @@ window.addEventListener('load', function() {
   document.getElementById('loader').classList.remove('hidden');
   updateLoaderTip();
 
+  // Inject a subtle emergency reset button for when results aren't shown
+  const resetBtn = document.createElement('div');
+  resetBtn.id = 'app-mini-reset-btn';
+  resetBtn.innerHTML = 'RESET';
+  resetBtn.style = 'position: fixed; bottom: 8px; right: 8px; font-size: 9px; opacity: 0.2; cursor: pointer; color: #fff; z-index: 10000; font-weight: 800; letter-spacing: 1px; border: 1px solid rgba(255,255,255,0.2); padding: 2px 5px; border-radius: 4px; transition: opacity 0.2s;';
+  resetBtn.onmouseover = function() { this.style.opacity = '0.8'; };
+  resetBtn.onmouseout = function() { this.style.opacity = '0.2'; };
+  resetBtn.onclick = function() { if (typeof clearCache === 'function') clearCache(); };
+  document.body.appendChild(resetBtn);
+
   // Restore mission lock state from persistency
   window.isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload

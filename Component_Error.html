@@ -7,8 +7,9 @@
     <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;"></pre>
     <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
     <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;"></pre>
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px;">
       <button onclick="copyToClipboard('Error: ' + document.getElementById('error-msg').innerText + '\nLoc: ' + document.getElementById('error-loc').innerText + '\nStack: ' + document.getElementById('error-stack').innerText, 'Error copied!')" style="background:#444; margin:0;">📋 COPY ERROR</button>
+      <button onclick="if(typeof clearCache === 'function') clearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE & RESET</button>
       <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
     </div>
   </div>

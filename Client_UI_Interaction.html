@@ -214,7 +214,35 @@ window._confirmExitMissionReadyMode = function() {
 window.toggleGlobalMenu = function(event) {
   if (event) event.stopPropagation();
   const overlay = document.getElementById('global-menu-overlay');
-  if (overlay) overlay.classList.toggle('hidden');
+  if (overlay) {
+    const isOpening = overlay.classList.contains('hidden');
+    overlay.classList.toggle('hidden');
+    if (isOpening) {
+      updateStorageUsageIndicator();
+    }
+  }
+};
+
+/**
+ * Updates the storage quota indicator in the global menu.
+ */
+function updateStorageUsageIndicator() {
+  const bar = document.getElementById('storage-bar');
+  const pctTxt = document.getElementById('storage-pct');
+  if (!bar || !pctTxt) return;
+
+  google.script.run
+    .withSuccessHandler(usage => {
+      bar.style.width = usage.percent + '%';
+      pctTxt.innerText = usage.percent + '%';
+      
+      // Dynamic color based on urgency
+      const pct = parseFloat(usage.percent);
+      if (pct > 90) bar.style.backgroundColor = '#ff7675'; // Critical
+      else if (pct > 70) bar.style.backgroundColor = '#e67e22'; // Warning
+      else bar.style.backgroundColor = 'var(--accent)'; // Healthy
+    })
+    .getStorageUsage();
 };
 
 /**
@@ -766,6 +794,10 @@ function backToWizard() { // Global function
   // otherwise return to the setup wizard (1)
   changeStep(window.isMissionLocked ? 0 : 1);
 
+  // Restore the setup reset button visibility when returning to wizard
+  const miniReset = document.getElementById('app-mini-reset-btn');
+  if (miniReset) miniReset.style.display = 'block';
+
   updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
   displayMissionCompletedStatus(); // Check for and display completion status
   window.scrollTo(0, 0);
@@ -802,7 +834,7 @@ function clearCache() { // Global function
   google.script.run
     .withSuccessHandler(() => { localStorage.clear(); location.reload(); })
     .withFailureHandler(handleGlobalError)
-    .clearMissionState();
+    .clearAllCaches();
 }
 
 function refreshApp() { // Global function

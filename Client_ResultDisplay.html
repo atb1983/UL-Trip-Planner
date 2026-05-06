@@ -35,6 +35,11 @@ function draw(r, targetTab = 'briefing') { // Global function
     // Reveal views immediately to prevent "stuck" UI if a non-critical sub-component fails
     document.getElementById('result-view').classList.remove('hidden');
     document.getElementById('setup-view').classList.add('hidden');
+     // Hide the setup-only reset button when viewing results
+    const miniReset = document.getElementById('app-mini-reset-btn');
+    if (miniReset) miniReset.style.display = 'none';
+    
+    
     if (loader) {
       loader.classList.add('loader-fade-out');
       setTimeout(() => loader.classList.add('hidden'), 600);
