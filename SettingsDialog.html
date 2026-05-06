@@ -101,6 +101,12 @@
       </div>
     </div>
 
+    <div class="section-group">
+      <h4>🤖 Gear Logic Manager</h4>
+      <p class="hint">Your custom clothing rules. Rules marked with ● override spreadsheet defaults.</p>
+      <div id="logic-manager-root"></div>
+    </div>
+
     <div id="save-message" style="color: #2ecc71; text-align: center; margin-top: 10px; display: none;">Settings saved!</div>
 
     <div class="actions">
@@ -114,6 +120,11 @@
       let currentSettings = {};
       
       const server = window.parent.google ? window.parent.google.script.run : google.script.run;
+
+      // Trigger Logic Manager load if the parent function exists
+      window.onload = function() {
+        if (window.parent && typeof window.parent.loadGearLogicManager === 'function') window.parent.loadGearLogicManager();
+      };
       
       function closeDialog(needsRefresh = false) {
         try {
