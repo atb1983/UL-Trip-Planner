@@ -135,6 +135,12 @@
     padding: 15px 0;
     border-top: 1px dashed rgba(255,255,255,0.1);
   }
+  .journal-section-nav {
+    grid-template-columns: repeat(5, 1fr); /* Force 5 columns per row */
+  }
+  @media (max-width: 768px) { /* Revert to auto-fit for smaller screens */
+    .journal-section-nav { grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); }
+  }
   .section-nav-btn {
     background: rgba(255,255,255,0.05);
     border: 1px solid rgba(255,255,255,0.1);

@@ -16,6 +16,13 @@ const SituationReportPresenter = {
       const { activeToday, nextEvent } = SkyTimelineUI._filterAstroEvents(astroEvents, new Date(d1.dt * 1000));
       const primaryEvent = activeToday || nextEvent;
       const filteredAstro = primaryEvent ? [primaryEvent] : [];
+      
+      let primaryAstroEventSummary = 'No special events.';
+      if (primaryEvent) {
+        const eventDate = new Date(primaryEvent.date);
+        const formattedDate = eventDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        primaryAstroEventSummary = `${primaryEvent.name} (${formattedDate})`;
+      }
 
       try {
         if (d1.hourly && d1.hourly.length > 0) {
@@ -49,7 +56,7 @@ const SituationReportPresenter = {
     const act = activity.toLowerCase();
     const isHighIntensity = act.includes("running") || act.includes("cycling");
 
-    const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook";
+    const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook"; // No change here
     const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
     const isLowVisibility = (check.condition || "").toLowerCase().includes("fog");
@@ -250,7 +257,7 @@ const SituationReportPresenter = {
         `- Condition: ${check.condition || "Clear"}\n` +
         `- Peak Wind: ${maxWind} km/h\n` +
         `- Precip Risk: ${maxRain}%\n\n` +
-        `LOGISTICS:\n` +
+        `- Celestial: ${primaryAstroEventSummary}\n\n` + // Use the new summary
         `- Loadout Weight: ${totalWeight} kg\n` +
         `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
         `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
@@ -329,6 +336,7 @@ const SituationReportPresenter = {
       essentialsList: essentials,
       advice: adviceList,
       journalTechNotes: journalTechNotes.trim(),
+      primaryAstroEventSummary: primaryAstroEventSummary, // Add to result for Client_Journal2.html
       actionButtonLabel: "COMMIT ADVENTURE" // Renamed from Finish/Deploy
     };
   },
@@ -352,7 +360,7 @@ const SituationReportPresenter = {
   _prepareSkyTimelineContent(html) {
     if (!html) return "";
     return html; // Return HTML directly, footer is now added where SkyTimelineUI.render is called
-  },
+  }, // No change here
 
   _prepareEnvTactics(html) {
     if (!html) return "";
