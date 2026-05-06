@@ -21,6 +21,11 @@ function switchMainTab(tabId) {
     return;
   }
 
+  // Persist Journal mode for locked missions
+  if (window.isMissionLocked) {
+    localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
+  }
+
   console.log(`> [UI-NAV] switchMainTab called with tabId: ${tabId}`);
   console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
 
@@ -179,6 +184,7 @@ function exitMissionReadyMode() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
+  localStorage.removeItem('journal_mode');
   localStorage.removeItem('journal_mode');
   google.script.run
     .withFailureHandler(handleGlobalError)

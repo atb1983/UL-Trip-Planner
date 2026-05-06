@@ -83,12 +83,19 @@ window.addEventListener('load', function() {
             // Landing Page Choice: If locked, go to "Step 0" Dashboard
             lastApiResult = state.result;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
-            if (loader) loader.classList.add('hidden');
-            updateActiveMissionSummaryCard(lastApiResult); // Populate the new card
-            if (setupView) setupView.classList.remove('hidden');
-            changeStep(0);
-            displayMissionCompletedStatus(); // Check for completion status on load
-            updateActiveMissionBadgeVisibility();
+
+            // Restore last active view (Journal vs Dashboard)
+            const inJournalMode = localStorage.getItem('journal_mode') === 'true';
+            if (inJournalMode) {
+              draw(lastApiResult, 'journal');
+            } else {
+              if (loader) loader.classList.add('hidden');
+              updateActiveMissionSummaryCard(lastApiResult); // Populate the new card
+              if (setupView) setupView.classList.remove('hidden');
+              changeStep(0);
+              displayMissionCompletedStatus(); // Check for completion status on load
+              updateActiveMissionBadgeVisibility();
+            }
           } 
           // Otherwise, auto-refresh or draw based on age
           else if (ageMs > 2000 || state.result.startDate === undefined) {
@@ -122,7 +129,8 @@ window.addEventListener('load', function() {
  */
 window.resumeActiveTrip = function() {
   if (lastApiResult) {
-    draw(lastApiResult, 'summary');
+    const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
+    draw(lastApiResult, target);
     updateActiveMissionSummaryCard(lastApiResult);
     displayMissionCompletedStatus(); // Clear status if user resumes active trip
     updateActiveMissionBadgeVisibility();
