@@ -128,6 +128,7 @@ class MissionPlanner {
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
+    result.overallReflection = reportData.overallReflection; // Add overallReflection to result
     result.pulseContentHtml = reportData.pulseContentHtml;
     result.timelineContentHtml = reportData.timelineContentHtml;
     result.visibilityContentHtml = reportData.visibilityContentHtml;

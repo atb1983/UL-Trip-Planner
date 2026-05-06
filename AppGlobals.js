@@ -820,6 +820,7 @@ function exportMissionPdf(missionResult) {
           <div class="row"><div class="label">Total Loadout Weight</div><div class="val"><b>${r.weight} kg</b></div></div>
           <div class="row"><div class="label">Tactical Advice</div><div class="val">${(r.gearLogistics?.advice || 'Standard layers.').replace(/<[^>]*>?/gm, '')}</div></div>
           <div class="row"><div class="label">Nutrition (Human)</div><div class="val">${r.nutritionMeta?.totalWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalCals.toLocaleString()} kcal</div></div>
+          ${r.overallReflection ? `<div class="row"><div class="label">Overall Reflection</div><div class="val">${r.overallReflection}</div></div>` : ''}
           ${r.dogComing ? `<div class="row"><div class="label">Nutrition (Dog)</div><div class="val">${r.nutritionMeta?.totalDogWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalDogCals.toLocaleString()} kcal</div></div>` : ''}
         </div>
 

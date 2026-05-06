@@ -11,39 +11,9 @@ const JOURNAL_SECTIONS_CONFIG = [
     getValueIcon: (draft) => draft.title ? '📝' : null 
   },
   { 
-    id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#2ecc71', 
-    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || (!!draft.locationNotes && draft.locationNotes.trim().length > 0),
-    getValueIcon: (draft) => ({ 'bad': '😞', 'ok': '😐', 'great': '🤩' }[draft.locationImpression] || null)
-  },
-  { 
     id: 'visual-memories-section', label: 'Visuals', icon: '📸', color: '#9b59b6', 
     check: (draft, r) => !!draft.photoUrl || !!draft.activityLink,
     getValueIcon: (draft) => draft.photoUrl ? '📸' : null
-  },
-  { 
-    id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', 
-    check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
-    getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
-  },
-  { 
-    id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', 
-    check: (draft, r) => !!r.weather,
-    getValueIcon: (draft, r) => r.weather ? '🌍' : null
-  },
-  { 
-    id: 'pack-weight-analysis-section', label: 'Pack', icon: '⚖️', color: '#e67e22', 
-    check: (draft, r) => !!draft.actualWeight || !!draft.packPerformanceRating,
-    getValueIcon: (draft) => ({ 'heavy': '🎒', 'ideal': '✅', 'technical': '⚡' }[draft.packPerformanceRating] || null)
-  },
-  { 
-    id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', 
-    check: (draft, r) => !!draft.campsiteSelection || !!draft.shelterPitch || !!draft.campKitchen || !!draft.shelterPerf || !!draft.sleepQuality,
-    getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null) // No change here
-  },
-  { 
-    id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, 
-    check: (draft, r) => !!draft.dogBehaviorRating || !!draft.dogHealthRating,
-    getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
   { 
     id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: '#f1c40f', 
@@ -59,9 +29,39 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.water || !!draft.food || !!draft.resourceManagementRating,
     getValueIcon: (draft) => ({ 'critical': '💀', 'ideal': '✅', 'excess': '💧' }[draft.water] || null)
   },
-  { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6', 
-    check: (draft, r) => !!draft.notes || !!draft.challenges,
-    getValueIcon: (draft) => (draft.notes || draft.challenges) ? '📝' : null
+  { 
+    id: 'pack-weight-analysis-section', label: 'Pack', icon: '⚖️', color: '#e67e22', 
+    check: (draft, r) => !!draft.actualWeight || !!draft.packPerformanceRating,
+    getValueIcon: (draft) => ({ 'heavy': '🎒', 'ideal': '✅', 'technical': '⚡' }[draft.packPerformanceRating] || null)
+  },
+  { 
+    id: 'location-feedback-section', label: 'Location', icon: '📍', color: '#2ecc71', 
+    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || (!!draft.locationNotes && draft.locationNotes.trim().length > 0),
+    getValueIcon: (draft) => ({ 'bad': '😞', 'ok': '😐', 'great': '🤩' }[draft.locationImpression] || null)
+  },
+  { 
+    id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', 
+    check: (draft, r) => !!draft.campsiteSelection || !!draft.shelterPitch || !!draft.campKitchen || !!draft.shelterPerf || !!draft.sleepQuality,
+    getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
+  },
+  { 
+    id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, 
+    check: (draft, r) => !!draft.dogBehaviorRating || !!draft.dogHealthRating,
+    getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
+  },
+  { 
+    id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', 
+    check: (draft, r) => !!r.weather,
+    getValueIcon: (draft, r) => r.weather ? '🌍' : null
+  },
+  { 
+    id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', 
+    check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
+    getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
+  },
+  { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6',
+    check: (draft, r) => (!!draft.notes && draft.notes.trim().length > 0) || (!!draft.challenges && draft.challenges.trim().length > 0) || !!draft.overallReflection,
+    getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
   }
 ];
 
@@ -426,18 +426,25 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
               <span>📝 Reflections</span>
               <span class="section-status-icon"></span>
             </span>
+            <div class="journal-section-content">
+              ${renderIconSelector('overall-reflection', 'Overall Reflection', [
+                {val: 'learning', icon: '🧠', label: 'Learning Experience'},
+                {val: 'success', icon: '✅', label: 'Success'},
+                {val: 'epic', icon: '🤩', label: 'Epic Win'}
+              ], draft.overallReflection)}
+
               <div class="log-textarea-group">
                 <label>Highlights & Wins</label>
                 <textarea id="trip-notes" class="log-textarea" placeholder="What went well? Top moments..." rows="3" oninput="updateCharCounter('trip-notes', 500); saveJournalDraft();">${draft.notes || ''}</textarea>
                 <span id="trip-notes-counter" class="char-counter">0/500</span>
               </div>
-            <div class="journal-section-content">
 
               <div class="log-textarea-group">
                 <label>Challenges & Lessons</label>
                 <textarea id="trip-challenges" class="log-textarea" placeholder="What failed? Lessons for next time..." rows="3" oninput="updateCharCounter('trip-challenges', 500); saveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span>
               </div>
+            </span>
             </div>
           </div>
         </div>
@@ -553,6 +560,7 @@ window.saveJournalDraft = function() {
   draft.photoUrl = document.getElementById('trip-photo-url')?.value;
   draft.activityLink = document.getElementById('activity-link')?.value;
   draft.notes = document.getElementById('trip-notes')?.value;
+  draft.overallReflection = document.querySelector('#sel-overall-reflection .icon-option.active')?.getAttribute('data-val');
   draft.challenges = document.getElementById('trip-challenges')?.value;
 
   // Location Feedback
@@ -723,6 +731,7 @@ window.saveCurrentTripLog = function() {
     actualWeight: parseFloat(document.getElementById('log-actual-pack')?.value) || 0,
     activityLink: activityLink,
     photoUrl: document.getElementById('trip-photo-url').value,
+    overallReflection: document.querySelector('#sel-overall-reflection .icon-option.active')?.getAttribute('data-val') || null,
     notes: document.getElementById('trip-notes').value,
     challenges: document.getElementById('trip-challenges')?.value,
 
