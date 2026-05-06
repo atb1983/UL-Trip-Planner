@@ -296,8 +296,8 @@ const SituationReportView = {
    */
   renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
     if (!name || name === "-") return name;
-    const activeClass = (isPacked || isWorn) ? 'active' : '';
-    const packedClass = (isPacked || isWorn) ? 'packed' : '';
+    const activeClass = isPacked ? 'active' : '';
+    const packedClass = isPacked ? 'packed' : '';
     
     // Extract clean name for the click handler to avoid HTML breakage
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();

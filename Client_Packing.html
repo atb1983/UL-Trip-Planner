@@ -239,8 +239,7 @@ function _getCategoryStats(values) {
       // Use item data from totalList if available, otherwise fallback to HTML
       const officialName = item ? item.name : cleanName;
       const weight = item ? item.weight : (parseFloat(part.match(/data-weight="([^"]+)"/)?.[1]) || 0);
-      const isWorn = item ? !!item.isWorn : (part.includes('data-worn="true"'));
-      const isPacked = isWorn || saved[officialName] === true;
+      const isPacked = saved[officialName] === true;
       
       const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
       const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
@@ -382,7 +381,7 @@ function updateProgressBar(skipCelebration = false) {
   // SINGLE SOURCE OF TRUTH: Calculate weights and counts from mission data + checklist state
   items.forEach(item => {
     const isWorn = !!item.isWorn;
-    const isPacked = isWorn || saved[item.name] === true;
+    const isPacked = saved[item.name] === true;
     const w = parseFloat(item.weight || 0);
 
     if (!isWorn) {
@@ -728,8 +727,7 @@ function _syncUIPackedState() {
       if (match) officialName = match.name;
     }
 
-    const isWorn = icon.getAttribute('data-worn') === 'true';
-    const shouldBePacked = isWorn || saved[officialName] === true;
+    const shouldBePacked = saved[officialName] === true;
 
     // Apply state to icon
     icon.classList.toggle('active', shouldBePacked);
@@ -808,8 +806,8 @@ function updateCategoryPackAllIcons() {
  */
 function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
   if (!name || name === "-") return name;
-  const activeClass = (isPacked || isWorn) ? 'active' : '';
-  const packedClass = (isPacked || isWorn) ? 'packed' : '';
+  const activeClass = isPacked ? 'active' : '';
+  const packedClass = isPacked ? 'packed' : '';
   
   // Extract clean name for the click handler to avoid HTML breakage
   const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
