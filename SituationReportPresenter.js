@@ -59,9 +59,13 @@ const SituationReportPresenter = {
     const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook"; // No change here
     const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
-    const isLowVisibility = (check.condition || "").toLowerCase().includes("fog");
+    const isLowVisibility = (check.condition || "").toLowerCase().includes("fog") || (check.condition || "").toLowerCase().includes("mist");
     const missionStartTime = (check && check.dt) || (weatherObj && weatherObj.dt) || (Date.now() / 1000);
-    const sunsetTime = (weatherObj && weatherObj.sunsetRaw) || 0;
+
+    // Use the specific day's sunset if available, fallback to today's
+    const sunsetTime = (weatherObj && weatherObj.days && weatherObj.days[startIdx]) 
+      ? weatherObj.days[startIdx].sunsetRaw 
+      : (weatherObj ? weatherObj.sunsetRaw : 0);
     
     // Differentiate between "Currently Dark" (for UI) and "Mission Involves Darkness" (for safety/score)
     const isCurrentlyNight = weatherObj && !weatherObj.isManual && startIdx === 0 && (missionStartTime > sunsetTime || missionStartTime < (weatherObj.sunriseRaw || 0));
@@ -272,7 +276,21 @@ const SituationReportPresenter = {
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
     // 2. Prepare raw HTML content for individual components
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight);
+    // Calculate remaining daylight for the tactical pulse
+    let daylightRemaining = "";
+    if (weatherObj && !weatherObj.isManual && startIdx === 0 && !isCurrentlyNight && sunsetTime > missionStartTime) {
+      const diffSec = sunsetTime - missionStartTime;
+      const hours = Math.floor(diffSec / 3600);
+      const minutes = Math.floor((diffSec % 3600) / 60);
+      daylightRemaining = `${hours}h ${minutes}m`;
+    }
+
+    const pulseContentHtml = SituationReportView.renderPulseContent(
+      weatherObj.current, 
+      this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), 
+      isCurrentlyNight,
+      daylightRemaining
+    );
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({
       icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (isNightMission ? "NIGHT MISSION" : "VISIBILITY"),

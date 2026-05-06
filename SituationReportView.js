@@ -247,10 +247,13 @@ const SituationReportView = {
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
-          user-select: none; filter: grayscale(1); margin-left: 8px;
+          user-select: none; filter: grayscale(1); margin-left: 8px; 
+          border: 2px solid #e74c3c; /* Red border for unpacked */
+          border-radius: 4px; /* Slightly rounded corners for the border */
+          padding: 2px; /* Add some padding so the border doesn't touch the emoji */
         }
         .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
-        .pack-icon.active { opacity: 1; filter: grayscale(0); }
+        .pack-icon.active { opacity: 1; filter: grayscale(0); border: 2px solid transparent; /* No border when packed */ }
         
         .pack-icon.pack-all { float: left; margin-right: 12px; font-size: 28px; opacity: 0.4; margin-top: -2px; }
         .pack-icon.pack-all.active { opacity: 1; filter: grayscale(0); }
@@ -337,11 +340,12 @@ const SituationReportView = {
            `</span>`;
   },
 
-  renderPulseContent(current, nextChangeText, isNight) {
+  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "") {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
+    const daylightHtml = daylightRemaining ? `<br>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.8;">☀️ Daylight: ${daylightRemaining} remaining</small>` : "";
     const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
-      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>`;
+      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>${daylightHtml}`;
 
     return `
       <div style="margin-top:8px;">${content}</div>

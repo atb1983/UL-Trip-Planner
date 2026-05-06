@@ -48,6 +48,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     const gust = match.wind && match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
     
     const slot = {
+      dt: match.dt,
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
