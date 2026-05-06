@@ -81,6 +81,7 @@ const SituationReportView = {
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">${data.intensityIndicator}</span> <b>${data.activity}</b> (${capitalizedDur})
+          <br>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">👥</span> <b>👤 ${data.crew.userWeight}kg</b>${data.crew.dogComing ? ` + 🐾 <b>${data.crew.dogWeight}kg</b> dog` : ""}
@@ -160,14 +161,16 @@ const SituationReportView = {
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 0 10px; font-size: 12px; font-family: inherit; font-weight: bold; color: #ffffff; text-transform: uppercase;
+          padding: 0 10px; font-size: 14px; font-family: inherit; font-weight: bold; color: rgba(255,255,255,0.7); text-transform: uppercase;
           flex-direction: column; justify-content: center; text-align: center; gap: 4px;
           min-height: 110px; width: 100%;
+          transition: color 0.2s ease;
         }
         details.sit-rep-details[open] summary { 
-          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0; display: flex; flex-direction: row; justify-content: flex-start;
+          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0; display: flex; flex-direction: row; justify-content: flex-start; color: #ffffff;
         }
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
+        details.sit-rep-details:hover summary { color: #ffffff; }
         details.sit-rep-details summary::marker { display: none; content: ""; }
         details.sit-rep-details summary::after { display: none !important; content: none !important; }
         details.sit-rep-details[open] summary::after {
@@ -193,16 +196,21 @@ const SituationReportView = {
            grid-column: span 1;
            width: 100%;
            overflow: hidden; position: relative; z-index: 1;
+           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
            cursor: pointer;
         }
         details.sit-rep-details:nth-child(5) { 
            grid-column: span 2; 
         }
         details.sit-rep-details:hover { 
-           border-color: rgba(52, 152, 219, 0.6);
-           box-shadow: 0 0 25px rgba(52, 152, 219, 0.25), inset 0 0 10px rgba(52, 152, 219, 0.1);
+           border-color: rgba(52, 152, 219, 0.8);
+           box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(52, 152, 219, 0.2);
            transform: translateY(-3px);
            z-index: 2;
+        }
+        details.sit-rep-details:hover summary > span:first-child {
+           transform: scale(1.3);
+           transition: transform 0.2s ease;
         }
         details.sit-rep-details:active {
            transform: scale(0.98); /* Slightly shrink on click */
@@ -757,30 +765,27 @@ const SituationReportView = {
     const gridBorderStyle = (isStorm ? "border: 2px solid #ff7675;" : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);") +
                            ` background: radial-gradient(circle, transparent 60%, rgba(52, 152, 219, 0.05) 61%, transparent 65%), ${shieldArc} radial-gradient(circle, #151515 0%, #050505 100%);`;
 
-    if (isOvernight) {
-      // Context-aware Shelter Logic
-      let sExplanation = "";
-      if (sType.includes("Double-Wall")) sExplanation = `Heavy rain (${rain}%) predicted. A <b>double-wall tent</b> with a bathtub floor prevents splash-back and flooding.`;
-      else if (sType.includes("Standard")) sExplanation = `A standard 3-season <b>tent</b> is recommended. Conditions are moderate with low wind (${windSpeed}km/h), providing a safe balance of protection and comfort.`;
-      else if (sType.includes("Pyramid")) sExplanation = `Refers to a <b>tarp</b> or <b>tent pitch geometry</b>. Enclosed, steep-walled shapes (like Pyramids or Tunnel tents) are highly aerodynamic and provide superior stability in high-wind gale conditions.`;
-      else if (sType.includes("Net")) sExplanation = `A <b>net</b>-based strategy focusing on maximum airflow. Best for hot nights (${temp}ºC) to prevent condensation while keeping insects out.`;
-      else if (sType.includes("Solid Inner")) sExplanation = `A <b>tent</b> with solid fabric walls is recommended to block drafts. This traps a pocket of warm air, protecting you from cold winds or low temperatures.`;
-      else if (sType.includes("Bivy")) sExplanation = `A <b>bivy</b> or flat tarp is a minimalist strategy. Sufficient for these stable, warm conditions to minimize pack weight while maintaining protection.`;
+    // Context-aware Shelter Logic
+    let sExpLong = "";
+    if (sType.includes("Double-Wall")) sExpLong = `Heavy rain (${rain}%) predicted. A <b>double-wall tent</b> with a bathtub floor prevents splash-back and flooding.`;
+    else if (sType.includes("Standard")) sExpLong = `A standard 3-season <b>tent</b> is recommended. Conditions are moderate with low wind (${windSpeed}km/h), providing a safe balance of protection and comfort.`;
+    else if (sType.includes("Pyramid")) sExpLong = `Refers to a <b>tarp</b> or <b>tent pitch geometry</b>. Enclosed, steep-walled shapes (like Pyramids or Tunnel tents) are highly aerodynamic and provide superior stability in high-wind gale conditions.`;
+    else if (sType.includes("Net")) sExpLong = `A <b>net</b>-based strategy focusing on maximum airflow. Best for hot nights (${temp}ºC) to prevent condensation while keeping insects out.`;
+    else if (sType.includes("Solid Inner")) sExpLong = `A <b>tent</b> with solid fabric walls is recommended to block drafts. This traps a pocket of warm air, protecting you from cold winds or low temperatures.`;
+    else if (sType.includes("Bivy")) sExpLong = `A <b>bivy</b> or flat tarp is a minimalist strategy. Sufficient for these stable, warm conditions to minimize pack weight while maintaining protection.`;
 
-      // Context-aware Moon Logic
-      let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>.`;
-      if (p <= 0.1 || p >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
-      else if (isFullMoon) mExplanation += `As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
-      else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`; // Waxing: visible evening
-      else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
+    // Context-aware Moon Logic
+    let mExplanationText = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>.`;
+    if (p <= 0.1 || p >= 0.9) mExplanationText += ` As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
+    else if (isFullMoon) mExplanationText += ` As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
+    else if (p < 0.5) mExplanationText += ` In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
+    else mExplanationText += ` In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-      const summaryHtml = `SUMMARY_ICON PITCH ASSISTANT <small style="opacity:0.6;">(${compass} @ ${windSpeed}km/h)</small>`;
-
-      const content = `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 0 0 12px 0;"></div>` +
+    const content = `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 0 0 12px 0;"></div>` +
         `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
-          `Sunset Alignment: ${compass}` +
+          `${isOvernight ? 'Sunset Alignment' : 'Primary Wind'}: ${compass}` +
           `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">` +
-            `<b>Primary Wind Vector:</b> This indicates the predicted wind direction around sunset. Your shelter ridgeline should align with this vector to minimize drag.` +
+            `<b>Primary Wind Vector:</b> This indicates the predicted wind direction${isOvernight ? ' around sunset' : ''}. Your strategy should account for this to manage wind resistance and cooling.` +
           `</div>` +
         `</div>` +
         `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
@@ -789,7 +794,7 @@ const SituationReportView = {
         `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
-            `💡 Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}${terrainShieldHtml}` +
+            `💡 ${isOvernight ? `Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}` : `Wind is flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Consider this when choosing exposed routes or managing your thermal layers.`}${terrainShieldHtml}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 25px;">` +
@@ -799,14 +804,11 @@ const SituationReportView = {
           `</div>` +
         `</div>`;
       
-      return stormStyles + 
-             `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
-             `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-               `📍 Environmental strategy and technical pitch alignment.` +
-             `</div>`;
-    } else {
-      return ""; // Return empty string if not overnight
-    }
+    return stormStyles + 
+           `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
+           `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
+             `📍 Environmental strategy and technical alignment.` +
+           `</div>`;
   },
   getWeatherEmoji(c, isNight = false) {
     if (!c) return isNight ? '🌙' : '🌡️';
