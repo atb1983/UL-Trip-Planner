@@ -180,7 +180,19 @@ function enterMissionReadyMode() {
  * Unlocks the UI and allows editing gear again, persisting the state.
  */
 function exitMissionReadyMode() {
-  if (!confirm("⚠️ UNLOCK TRIP?\n\nThis will re-enable gear editing and plan modifications. Proceed?")) return;
+  showConfirmDialog(
+    "⚠️ UNLOCK TRIP?",
+    "This will re-enable gear editing and plan modifications. Your current journal draft will be cleared. Proceed?",
+    "YES, UNLOCK",
+    "CANCEL",
+    "_confirmExitMissionReadyMode"
+  );
+}
+
+/**
+ * Executed after user confirms the unlock via custom dialog.
+ */
+window._confirmExitMissionReadyMode = function() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
