@@ -1,8 +1,22 @@
 <script>
 /**
  * Client-side logic for the Gear Logic Tuner.
- * This script now primarily handles opening the dedicated modal.
  */
+
+let cachedLogicHtml = null;
+window.cachedMasterGearList = null;
+
+/**
+ * Triggered on app load to cache rules and gear library.
+ */
+window.preFetchGearLogicData = function() {
+  console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
+  // Cache the rendered Logic Manager table
+  google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml();
+  // Cache the full Master Gear list for the Tuner search
+  google.script.run.withSuccessHandler(items => { window.cachedMasterGearList = items; }).getAllGearItems();
+};
+
 function openLogicTuner(event, element) {
   event.stopPropagation();
   const logicKey = element.getAttribute('data-logic-key');
@@ -18,28 +32,31 @@ function openLogicTuner(event, element) {
  * Typically called from the Settings dialog.
  */
 function loadGearLogicManager() {
-  // Try finding the container in the current document (standard modal) 
-  // or within the webapp modal structure
   let container = document.getElementById('logic-manager-root');
   if (!container) {
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe) container = iframe.contentDocument.getElementById('logic-manager-root');
   }
-  
   if (!container) return;
+
+  // Use cache if available
+  if (cachedLogicHtml) {
+    container.innerHTML = cachedLogicHtml;
+    return;
+  }
+
   container.innerHTML = '<div class="spinner"></div> Loading logic rules...';
-  
   google.script.run
-    .withSuccessHandler(rules => {
-      // Use the View logic defined in SituationReportView.js
-      google.script.run
-        .withSuccessHandler(html => {
-          container.innerHTML = html;
-        })
-        .renderGearLogicManager(rules);
+    .withSuccessHandler(html => {
+      cachedLogicHtml = html;
+      container.innerHTML = html;
     })
-    .getClothingLogicData();
+    .getGearLogicHtml();
 }
+
+window.invalidateLogicCache = function() {
+  cachedLogicHtml = null;
+};
 
 function resetLogicRule(key) {
   if (confirm("Reset this specific logic rule to spreadsheet defaults?")) {

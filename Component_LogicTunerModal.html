@@ -65,6 +65,13 @@
 
   function loadGearAlternatives() {
     const listContainer = document.getElementById('tuner-alternatives-list');
+
+    if (window.cachedMasterGearList) {
+      allGearItems = window.cachedMasterGearList;
+      filterGearAlternatives('');
+      return;
+    }
+
     listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
 
     google.script.run
@@ -136,6 +143,9 @@
 
     google.script.run
       .withSuccessHandler(() => {
+        // Invalidate logic cache so the Manager table updates next time it's opened
+        if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
+        
         if (typeof window.process === 'function') window.process(true); // Refresh mission
         if (typeof showToast === 'function') showToast("Logic updated! Rule saved to your preferences.");
         closeLogicTunerModal();
