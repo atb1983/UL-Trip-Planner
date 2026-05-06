@@ -224,6 +224,7 @@ function onOpen() {
     .addSubMenu(SpreadsheetApp.getUi().createMenu('⚙️ System Options')
       .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
       .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
+      .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
       .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
       .addSeparator()
       .addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches'))
@@ -328,6 +329,21 @@ function showSettingsDialog() {
   } catch (e) {
     // showModalDialog fails when running as a standalone Web App.
     // Return evaluated HTML content string for the client-side to render an overlay.
+    return html.getContent();
+  }
+}
+
+/**
+ * Shows the standalone Gear Logic Manager dialog.
+ */
+function showLogicManagerDialog() {
+  const template = HtmlService.createTemplateFromFile('SettingsDialog');
+  // We flag this so the HTML knows to scroll straight to the Logic Manager
+  template.initialData = { ...getSettingsData(), focusLogic: true };
+  const html = template.evaluate();
+  try {
+    SpreadsheetApp.getUi().showModalDialog(html.setWidth(900).setHeight(750), '🤖 Gear Logic Manager');
+  } catch (e) {
     return html.getContent();
   }
 }
@@ -869,13 +885,28 @@ function saveAllGearSettings(overrides, userSettings) {
 }
 
 /**
+ * Returns a list of all unique gear names from the user's Master Gear sheet.
+ */
+function getAllGearItems() {
+  const repo = ServiceRegistry.getGearRepository();
+  const masterGear = repo.getMasterGearValues();
+  if (!masterGear || masterGear.length < 2) return [];
+
+  const names = new Set();
+  masterGear.slice(1).forEach(row => {
+    if (row[0]) names.add(row[0].toString().trim());
+  });
+  return Array.from(names).sort();
+}
+
+/**
  * CLOTHING LOGIC OVERRIDES
  * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear string.
  */
-function updateClothingOverride(ruleKey, gearData) {
+function updateClothingOverride(ruleKey, clothingObject) {
   const props = PropertiesService.getUserProperties();
   const overrides = JSON.parse(props.getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
-  overrides[ruleKey] = gearData;
+  overrides[ruleKey] = clothingObject; // Store the entire clothing object
   props.setProperty('CLOTHING_LOGIC_OVERRIDES', JSON.stringify(overrides));
   return true;
 }

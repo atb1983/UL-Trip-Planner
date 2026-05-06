@@ -1,0 +1,190 @@
+<div id="logic-tuner-modal" class="modal-overlay hidden">
+  <div class="modal-content" style="max-width: 500px;">
+    <div class="modal-header">
+      <h3 id="logic-tuner-title">⚙️ Tune Gear Suggestion</h3>
+      <span class="modal-close" onclick="closeLogicTunerModal()">&times;</span>
+    </div>
+    <div class="modal-body" style="padding: 15px;">
+      <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
+        Adjust the suggested gear for <b id="tuner-logic-type-display"></b> under these conditions.
+      </p>
+
+      <div class="log-textarea-group" style="margin-bottom: 15px;">
+        <label style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Current Suggestion</label>
+        <input type="text" id="tuner-current-item" class="log-textarea" readonly style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1);">
+      </div>
+
+      <div class="log-textarea-group" style="margin-bottom: 15px;">
+        <label style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Choose Alternative or Type Custom</label>
+        <input type="text" id="tuner-search-input" class="log-textarea" placeholder="Search for gear or type new item..." oninput="filterGearAlternatives(this.value)">
+      </div>
+
+      <div id="tuner-alternatives-list" style="max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(0,0,0,0.2);">
+        <div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>
+      </div>
+
+      <div class="actions" style="margin-top: 20px; display: flex; gap: 10px;">
+        <button class="btn-cancel" onclick="closeLogicTunerModal()" style="flex: 1; margin: 0; background: #444;">Cancel</button>
+        <button class="btn-save" onclick="saveLogicTunerChanges()" style="flex: 2; margin: 0; background: var(--accent);">Save Override</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allGearItems = [];
+  let currentLogicKey = '';
+  let currentLogicType = '';
+  let currentClothingState = {}; // To hold the full clothing object for the rule
+
+  /**
+   * Opens the Gear Logic Tuner modal.
+   * @param {string} logicKey - The unique key for the clothing rule (e.g., "hiking_5-8c_comfort").
+   * @param {string} logicType - The specific clothing layer being tuned (e.g., "active", "shell").
+   * @param {string} currentItem - The currently suggested item for this layer.
+   * @param {object} fullClothingObject - The complete clothing object for the current rule.
+   */
+  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject) {
+    currentLogicKey = logicKey;
+    currentLogicType = logicType;
+    currentClothingState = { ...fullClothingObject }; // Clone to avoid direct modification
+
+    document.getElementById('tuner-logic-type-display').innerText = logicType.toUpperCase();
+    document.getElementById('tuner-current-item').value = currentItem;
+    document.getElementById('tuner-search-input').value = ''; // Clear search input
+    document.getElementById('tuner-search-input').focus();
+
+    document.getElementById('logic-tuner-modal').classList.remove('hidden');
+    loadGearAlternatives();
+  };
+
+  window.closeLogicTunerModal = function() {
+    document.getElementById('logic-tuner-modal').classList.add('hidden');
+    document.getElementById('tuner-alternatives-list').innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
+  };
+
+  function loadGearAlternatives() {
+    const listContainer = document.getElementById('tuner-alternatives-list');
+    listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
+
+    google.script.run
+      .withSuccessHandler(items => {
+        allGearItems = items;
+        filterGearAlternatives(''); // Display all initially
+      })
+      .withFailureHandler(err => {
+        listContainer.innerHTML = `<div style="text-align: center; padding: 20px; color: #ff7675; font-size: 12px;">Error loading gear: ${err.message}</div>`;
+        console.error("Failed to load all gear items:", err);
+      })
+      .getAllGearItems();
+  }
+
+  function filterGearAlternatives(query) {
+    const listContainer = document.getElementById('tuner-alternatives-list');
+    listContainer.innerHTML = '';
+    const lowerQuery = query.toLowerCase();
+
+    const filtered = allGearItems.filter(item => item.toLowerCase().includes(lowerQuery));
+
+    if (filtered.length === 0) {
+      listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">No matching items found. Type a custom name above.</div>';
+      return;
+    }
+
+    filtered.forEach(item => {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'tuner-alternative-item';
+      itemEl.innerText = item;
+      itemEl.onclick = () => selectAlternative(item);
+      listContainer.appendChild(itemEl);
+    });
+  }
+
+  function selectAlternative(item) {
+    document.getElementById('tuner-search-input').value = item;
+    // Optionally, hide the alternatives list after selection
+    document.getElementById('tuner-alternatives-list').innerHTML = '';
+  }
+
+  function saveLogicTunerChanges() {
+    const selectedItem = document.getElementById('tuner-search-input').value.trim();
+    const currentItem = document.getElementById('tuner-current-item').value.trim();
+
+    if (!selectedItem) {
+      showToast("Please select or type a gear item.");
+      return;
+    }
+
+    if (selectedItem === currentItem) {
+      showToast("No change detected.");
+      closeLogicTunerModal();
+      return;
+    }
+
+    // Update the specific layer in the cloned clothing state
+    currentClothingState[currentLogicType] = selectedItem;
+
+    // Strip HTML/Icons from the values before saving back to logic
+    const cleanedClothingState = {};
+    for (let key in currentClothingState) {
+       if (typeof currentClothingState[key] === 'string') {
+         cleanedClothingState[key] = currentClothingState[key].replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
+       } else {
+         cleanedClothingState[key] = currentClothingState[key];
+       }
+    }
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (typeof window.process === 'function') window.process(true); // Refresh mission
+        if (typeof showToast === 'function') showToast("Logic updated! Rule saved to your preferences.");
+        closeLogicTunerModal();
+      })
+      .withFailureHandler(err => {
+        alert("Failed to update logic: " + err);
+        console.error("Logic Tuner Save Error:", err);
+      })
+      .updateClothingOverride(currentLogicKey, cleanedClothingState);
+  }
+</script>
+
+<style>
+  /* Styles for the new modal */
+  #logic-tuner-modal .modal-content {
+    background: #1a1a1a;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+  }
+  #logic-tuner-modal .modal-header {
+    background: #222;
+    border-bottom: 1px solid #333;
+  }
+  #logic-tuner-modal .modal-header h3 {
+    color: var(--accent);
+    font-size: 16px;
+  }
+  #tuner-alternatives-list {
+    margin-top: 10px;
+  }
+  .tuner-alternative-item {
+    padding: 10px 15px;
+    font-size: 14px;
+    color: #eee;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    transition: background 0.2s ease;
+  }
+  .tuner-alternative-item:last-child {
+    border-bottom: none;
+  }
+  .tuner-alternative-item:hover {
+    background: rgba(52, 152, 219, 0.15);
+    color: #fff;
+  }
+  .tuner-alternative-item.selected {
+    background: var(--accent);
+    color: white;
+    font-weight: bold;
+  }
+</style>

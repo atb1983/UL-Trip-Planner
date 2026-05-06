@@ -124,6 +124,10 @@
       // Trigger Logic Manager load if the parent function exists
       window.onload = function() {
         if (window.parent && typeof window.parent.loadGearLogicManager === 'function') window.parent.loadGearLogicManager();
+        
+        if (initialData.focusLogic) {
+          document.getElementById('logic-manager-root').scrollIntoView();
+        }
       };
       
       function closeDialog(needsRefresh = false) {
