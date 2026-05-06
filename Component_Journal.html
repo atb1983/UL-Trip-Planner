@@ -27,11 +27,12 @@
 
   /* Journal Sectioning */
   .journal-section {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed rgba(255, 255, 255, 0.12);
+    background: #1a1a1a; /* Solid background to prevent overlapping transparency issues during animation */
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 12px;
     padding: 15px 15px;
     margin-bottom: 25px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
     transition: background 0.3s ease;
     flex: 1;
     display: flex;
@@ -48,13 +49,13 @@
   .journal-section-content {
     transition: max-height 0.3s ease-in, padding 0.3s ease-in;
   }
-  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.05), transparent); border-left-style: solid; }
-  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.05), transparent); border-left-style: solid; }
+  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.12), #1a1a1a); }
+  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.12), #1a1a1a); }
+  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.12), #1a1a1a); }
+  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.12), #1a1a1a); }
+  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.12), #1a1a1a); }
+  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.12), #1a1a1a); }
+  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.12), #1a1a1a); }
   .journal-section-title { /* Make title clickable and add collapse icon */
     display: flex;
     justify-content: space-between;
