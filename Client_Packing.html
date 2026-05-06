@@ -279,7 +279,7 @@ function _renderCategoryFooter(stats, categoryKey) {
   const tooltip = _renderTooltipContent(stats);
 
   return `
-    <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative;">
+    <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
       <div class="has-tooltip category-footer-stats" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative;">
         <span class="footer-packed">✅ ${stats.packed} Packed</span>
         <span class="footer-left">🎒 ${remaining} Left</span>
