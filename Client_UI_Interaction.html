@@ -302,6 +302,12 @@ window.handleMenuAction = function(action) {
         .withFailureHandler(handleGlobalError)
         .showLunarPhaseDialog();
       break;
+    case 'logicManager':
+      google.script.run
+        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🤖 GEAR LOGIC MANAGER"); })
+        .withFailureHandler(handleGlobalError)
+        .showLogicManagerDialog();
+      break;
     case 'reset':
       clearCache();
       break;
