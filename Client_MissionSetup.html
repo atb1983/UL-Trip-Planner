@@ -205,8 +205,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
         .setMissionLockState(false);
   } else {
     // Subtle UI feedback for loadout change
-    const gearTab = document.getElementById('view-gear-tab');
-    if (gearTab) gearTab.classList.add('updating-loadout');
+    const miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) {
+      miniLoader.classList.remove('hidden');
+    }
   }
 
   const activity = document.getElementById('act-in').value;

@@ -8,6 +8,14 @@
  * Navigation: Switches between the main result views (Briefing, Gear, Checklist, Summary)
  * Merged and fixed to support both bottom nav and mission stepper.
  */
+
+/**
+ * Closes all active tooltips.
+ */
+function closeAllTooltips() {
+  document.querySelectorAll('.has-tooltip.active, .mission-score-badge.active').forEach(el => el.classList.remove('active'));
+}
+
 function switchMainTab(tabId) {
   // Prevent navigation to locked tabs
   // If mission is NOT ready, prevent going to summary or log
@@ -25,6 +33,8 @@ function switchMainTab(tabId) {
   if (window.isMissionLocked) {
     localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
   }
+
+  closeAllTooltips(); // Close any open tooltips when switching tabs
 
   console.log(`> [UI-NAV] switchMainTab called with tabId: ${tabId}`);
   console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
@@ -775,9 +785,8 @@ function createGearRow(label, value, additionalClass = "") { // Global function
 function handleGlobalError(err) { // Global function
   isProcessing = false;
   document.getElementById('loader').classList.add('hidden');
-  const gearTab = document.getElementById('view-gear-tab');
-  // Ensure mini-spinner is hidden on error as well
-  if (gearTab) gearTab.classList.remove('updating-loadout');
+  const miniLoader = document.getElementById('loadout-mini-loader');
+  if (miniLoader) miniLoader.classList.add('hidden');
   showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
 }
 
