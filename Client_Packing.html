@@ -377,6 +377,12 @@ function updateProgressBar(skipCelebration = false) {
   
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
   let packedItemCount = 0; // Count of all packed items (excluding worn)
+  let packedWornWeight = 0;
+  let packedWornCount = 0;
+  let packedConsWeight = 0;
+  let packedConsCount = 0;
+  let packedBaseWeight = 0;
+  let packedBaseCount = 0;
   
   // Total counts for each category (regardless of packed status)
   let totalWornItems = 0;
@@ -393,14 +399,26 @@ function updateProgressBar(skipCelebration = false) {
     if (isWorn) {
       wornWeight += w;
       totalWornItems++;
+      if (isPacked) {
+        packedWornWeight += w;
+        packedWornCount++;
+      }
     } else { // Not worn
       packTotalWeight += w;
       if (isConsumable) {
         consWeight += w;
         totalConsumableItems++;
+        if (isPacked) {
+          packedConsWeight += w;
+          packedConsCount++;
+        }
       } else {
         baseWeight += w;
         totalBaseItems++;
+        if (isPacked) {
+          packedBaseWeight += w;
+          packedBaseCount++;
+        }
       }
       if (isPacked) {
         packedWeight += w;
@@ -457,12 +475,36 @@ function updateProgressBar(skipCelebration = false) {
   const ftPackAllText = document.getElementById('ft-pack-all-text');
   const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
 
-  if (ftWornCount) ftWornCount.innerText = totalWornItems;
-  if (ftWornWeight) ftWornWeight.innerText = wornWeight.toFixed(2);
-  if (ftConsCount) ftConsCount.innerText = totalConsumableItems;
-  if (ftConsWeight) ftConsWeight.innerText = consWeight.toFixed(2);
-  if (ftCarryCount) ftCarryCount.innerText = totalBaseItems;
-  if (ftCarryWeight) ftCarryWeight.innerText = baseWeight.toFixed(2);
+  if (ftWornCount) ftWornCount.innerText = `${packedWornCount}/${totalWornItems}`;
+  if (ftWornWeight) ftWornWeight.innerText = packedWornWeight.toFixed(2);
+
+  const ftWornBar = document.getElementById('ft-worn-progress-bar');
+  if (ftWornBar) {
+    const wornPercent = totalWornItems > 0 ? (packedWornCount / totalWornItems) * 100 : 0;
+    ftWornBar.style.width = wornPercent + '%';
+    ftWornBar.style.backgroundColor = (wornPercent >= 100 && totalWornItems > 0) ? '#3498db' : '#95a5a6';
+  }
+
+  if (ftConsCount) ftConsCount.innerText = `${packedConsCount}/${totalConsumableItems}`;
+  if (ftConsWeight) ftConsWeight.innerText = packedConsWeight.toFixed(2);
+
+  const ftConsBar = document.getElementById('ft-cons-progress-bar');
+  if (ftConsBar) {
+    const consPercent = totalConsumableItems > 0 ? (packedConsCount / totalConsumableItems) * 100 : 0;
+    ftConsBar.style.width = consPercent + '%';
+    ftConsBar.style.backgroundColor = (consPercent >= 100 && totalConsumableItems > 0) ? '#2ecc71' : '#e67e22';
+  }
+
+  if (ftCarryCount) ftCarryCount.innerText = `${packedBaseCount}/${totalBaseItems}`;
+  if (ftCarryWeight) ftCarryWeight.innerText = packedBaseWeight.toFixed(2);
+
+  const ftCarryBar = document.getElementById('ft-carry-progress-bar');
+  if (ftCarryBar) {
+    const carryPercent = totalBaseItems > 0 ? (packedBaseCount / totalBaseItems) * 100 : 0;
+    ftCarryBar.style.width = carryPercent + '%';
+    // Turn green when all base gear is packed
+    ftCarryBar.style.backgroundColor = (carryPercent >= 100 && totalBaseItems > 0) ? '#2ecc71' : '#3498db';
+  }
 
   const isAllPacked = percent >= 100 && packableItemsCount > 0;
   const ulTarget = lastApiResult.ulTarget || 5.0;

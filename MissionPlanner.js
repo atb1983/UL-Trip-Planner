@@ -138,7 +138,8 @@ class MissionPlanner {
 
             return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, currentIsConsumable, currentIsWorn, isRecommended, "", logicContext);
           });
-          obj[key] = renderedParts.join(" + ");
+          // For 'extra' recommended items, join without ' + ' to allow each item to occupy its own row.
+          obj[key] = renderedParts.join(key === 'extra' ? '' : ' + ');
         }
       }
     };
@@ -472,6 +473,13 @@ class MissionPlanner {
           if (Object.values(result.dog || {}).some(dogVal => typeof dogVal === 'string' && dogVal.includes(clean))) {
             itemIsWorn = true;
           }
+
+          // Human clothing items should be worn (except Shell and Extra)
+          const humanWornKeys = ['active', 'static', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'];
+          const isHumanWorn = humanWornKeys.some(k => result.clothing[k] && result.clothing[k].includes(clean));
+          const isHumanPacked = ['shell', 'extra'].some(k => result.clothing[k] && result.clothing[k].includes(clean));
+          if (isHumanWorn) itemIsWorn = true;
+          if (isHumanPacked) itemIsWorn = false;
 
           // Sleep system items should be packed (not worn)
           // Check if the item name (clean) appears in any of the sleep gear values (pad, tent, bag, base, acc)
