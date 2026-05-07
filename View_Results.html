@@ -38,6 +38,11 @@
       <div class="step-circle">4</div>
       <span class="step-label" data-base-label="📓 Journal">📓 Journal</span>
     </div>
+    <div class="mission-step-line" id="mline-4"></div>
+    <div class="mission-step disabled" id="mstep-completed" onclick="switchMainTab('completed')">
+      <div class="step-circle">5</div>
+      <span class="step-label" data-base-label="✅ Done">✅ Done</span>
+    </div>
   </div>
 
   <!-- Tab 1: Briefing & Forecast -->
@@ -211,6 +216,20 @@
       <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Draft Saved</small>
     </div>
     <div id="trip-notes-panel"></div>
+  </div>
+
+  <!-- Tab 5: Completed -->
+  <div id="view-completed-tab" class="result-tab-content hidden">
+    <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover;">
+       <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🏆</div>
+       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">MISSION ACCOMPLISHED</h2>
+       <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete and the technical log has been securely stored in your history.</p>
+       
+       <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
+         <button onclick="downloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px;">📄 DOWNLOAD FINAL REPORT</button>
+         <button onclick="backToWizard()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; height: 55px;">🏠 RETURN TO MISSION CONTROL</button>
+       </div>
+    </div>
   </div>
 
   <!-- Backdrop for mobile slide-in panel -->

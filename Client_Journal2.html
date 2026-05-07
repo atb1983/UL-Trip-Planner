@@ -778,9 +778,8 @@ window.saveCurrentTripLog = function() {
         localStorage.setItem('mission_just_completed', 'true'); // Set the flag
         showToast("🏁 ADVENTURE LOGGED & COMPLETED");
       }
-      setTimeout(() => {
-        if (typeof backToWizard === 'function') backToWizard();
-      }, 1200);
+      // Navigate to the final "Completed" tab
+      if (typeof switchMainTab === 'function') switchMainTab('completed');
     })
     .withFailureHandler(handleGlobalError)
     .saveTripLog(logEntry);
