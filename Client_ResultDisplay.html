@@ -338,6 +338,14 @@ function _updateWeatherCard(r) {
  * Populates the Tactical Pulse card.
  */
 function _updateTacticalPulseCard(r) {
+  const summaryEl = document.getElementById('tactical-pulse-summary');
+  if (summaryEl && r.snapshots) {
+    summaryEl.innerText = `• ${r.snapshots.intel}`;
+    if (r.snapshots.intel.includes("CRITICAL")) summaryEl.style.color = "#ff7675";
+    else if (r.snapshots.intel.includes("ALERTS")) summaryEl.style.color = "#f1c40f";
+    else summaryEl.style.color = "rgba(255,255,255,0.4)";
+  }
+
   const pulseIn = document.getElementById('tactical-pulse-injection');
   if (pulseIn) pulseIn.innerHTML = r.pulseContentHtml || "";
   const timelineIn = document.getElementById('tactical-timeline-injection');
@@ -352,8 +360,11 @@ function _updateTacticalPulseCard(r) {
  * Populates the Pitch Assistant card.
  */
 function _updatePitchAssistantCard(r) {
-  const snap = document.getElementById('pitch-assistant-snapshot');
-  if (snap && r.snapshots) snap.innerText = r.snapshots.pitch;
+  const snap = document.getElementById('pitch-assistant-summary');
+  if (snap && r.snapshots) {
+    snap.innerText = `• ${r.snapshots.pitch}`;
+    snap.style.color = r.snapshots.pitch.includes("MUDDY") ? "#e67e22" : "rgba(255,255,255,0.4)";
+  }
 
   const contentIn = document.getElementById('pitch-assistant-content-injection');
   if (contentIn) contentIn.innerHTML = r.envTacticsContentHtml || "";
@@ -363,8 +374,11 @@ function _updatePitchAssistantCard(r) {
  * Populates the Sky Timeline card.
  */
 function _updateSkyTimelineCard(r) {
-  const snap = document.getElementById('sky-timeline-snapshot');
-  if (snap && r.snapshots) snap.innerText = r.snapshots.sky;
+  const snap = document.getElementById('sky-timeline-summary');
+  if (snap && r.snapshots) {
+    snap.innerText = `• ${r.snapshots.sky}`;
+    snap.style.color = r.snapshots.sky.includes("EVENT") ? "#a29bfe" : "rgba(255,255,255,0.4)";
+  }
 
   const contentIn = document.getElementById('sky-timeline-content-injection');
   if (contentIn) contentIn.innerHTML = r.skyTimelineContentHtml || "";
@@ -374,8 +388,11 @@ function _updateSkyTimelineCard(r) {
  * Populates the Advice & Tips card.
  */
 function _updateAdviceTipsCard(r) {
-  const snap = document.getElementById('advice-tips-snapshot');
-  if (snap && r.snapshots) snap.innerText = r.snapshots.tips;
+  const snap = document.getElementById('advice-tips-summary');
+  if (snap && r.snapshots) {
+    snap.innerText = `• ${r.snapshots.tips}`;
+    snap.style.color = (r.snapshots.tips !== "STABLE") ? "#f1c40f" : "rgba(255,255,255,0.4)";
+  }
 
   const contentIn = document.getElementById('advice-tips-content-injection');
   if (contentIn) contentIn.innerHTML = r.adviceContentHtml || "";

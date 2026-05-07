@@ -169,13 +169,20 @@ const SituationReportView = {
           transition: all 0.2s ease;
           letter-spacing: 1.2px;
         }
-        details.sit-rep-details summary > span:first-child { font-size: 32px; margin-bottom: 5px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        details.sit-rep-details summary > span:first-child { 
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          font-size: inherit; margin-bottom: 5px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+        }
+        details.sit-rep-details summary > span:first-child > span:first-child { font-size: 32px; margin-bottom: 2px; display: block; }
 
         details.sit-rep-details[open] summary { 
-          font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; min-height: 50px; padding: 15px 0; display: flex; flex-direction: row; justify-content: flex-start; color: #ffffff;
+          font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; min-height: 50px; padding: 15px 0; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; color: #ffffff;
           background: transparent !important;
         }
-        details.sit-rep-details[open] summary > span:first-child { font-size: 20px; transform: scale(1); margin-bottom: 0; margin-right: 10px; }
+        details.sit-rep-details[open] summary > span:first-child { 
+          flex-direction: row; font-size: inherit; margin-bottom: 0; margin-right: 10px; 
+        }
+        details.sit-rep-details[open] summary > span:first-child > span:first-child { font-size: 20px; margin-bottom: 0; margin-right: 10px; display: inline-block; }
 
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
         details.sit-rep-details:hover summary { color: rgba(255,255,255,0.8); }
