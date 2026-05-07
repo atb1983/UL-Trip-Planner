@@ -7,6 +7,7 @@
 let isProcessing = false;
 let lastApiResult = null; 
 let missionReadyToastFired = false;
+window.gearRecalculationTriggered = false; // Global flag for gear recalculation
 let completedTabConfettiFired = false; // New flag for confetti
 window.isMissionLocked = false;
 
@@ -182,8 +183,9 @@ window._confirmStartFreshTrip = function() {
   updateActiveMissionBadgeVisibility();
 };
 window.completedTabConfettiFired = false; // Reset on fresh trip
+window.gearRecalculationTriggered = false; // Reset on fresh trip
 
-function process(forceRefresh = false, isSilent = false, targetTab = 'briefing') { // Global function
+function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) { // Global function
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
   
   if (!isSilent) {
@@ -236,7 +238,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
 
   try {
     google.script.run
-      .withSuccessHandler(r => { console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); draw(r, targetTab); })
+      .withSuccessHandler(r => { 
+        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); 
+        draw(r, targetTab); 
+        if (callback) callback(); })
       .withFailureHandler(err => { console.error("> [RPC] getGearData Failed", err); handleGlobalError(err); })
       .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
   } catch (e) {
