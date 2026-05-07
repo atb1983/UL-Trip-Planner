@@ -7,7 +7,7 @@
 <body>
   <script>
     // Single Source of Truth: Injected from Config.gs
-    const APP_CONFIG = <?!= JSON.stringify(CONFIG.SCORE_THRESHOLDS) ?>;
+    const APP_CONFIG = <?!= JSON.stringify(APP_CONSTANTS.SCORE_THRESHOLDS) ?>;
   </script>
 
   <?!= include('Component_Error'); ?>

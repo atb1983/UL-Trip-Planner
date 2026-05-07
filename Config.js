@@ -3,8 +3,8 @@
  */
 const CONFIG = {
   // Set your primary data source: 'SHEETS' or 'MONGODB'
+  //DATA_SOURCE: 'MONGODB', // Change to 'MONGODB' when your API is ready
   DATA_SOURCE: 'SHEETS', // Change to 'MONGODB' when your API is ready
-
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
   API_CONFIG: {
     BASE_URL: "https://your-api-endpoint.com/api/v1", // Replace with your ngrok tunnel or deployed server URL

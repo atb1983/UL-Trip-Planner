@@ -14,7 +14,7 @@ class MissionPlanner {
     const startIdx = parseInt(startDate) || 0;
     
     const userOverrides = JSON.parse(PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES') || '{}');
-    const ulTarget = this.userSettings.ulTarget || CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
+    const ulTarget = this.userSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
 
     // Get currently packed items via service (handles map structure internally)
     const packedItems = PackingService.getPackedItems();
@@ -31,7 +31,7 @@ class MissionPlanner {
     if (weather?.missionSlots?.length > 0) {
       targetTemp = Math.min(...weather.missionSlots.map(s => parseInt(s.feel)));
       if (weatherMode !== 'manual') { // Uses APP_CONSTANTS
-        const match = CONFIG.THRESHOLDS.find(t => targetTemp <= t.max);
+        const match = APP_CONSTANTS.THRESHOLDS.find(t => targetTemp <= t.max);
         gearRange = match ? match.label : ">18º"; 
       }
     }
@@ -69,7 +69,7 @@ class MissionPlanner {
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
     const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, CONFIG.GEAR_WEIGHT_ESTIMATES, userOverrides);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
@@ -113,7 +113,7 @@ class MissionPlanner {
             // Resolve official name from totalList for accurate packed status check
             const itemInTotalList = uniqueList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(rawName));
             const officialName = itemInTotalList ? itemInTotalList.name : rawName; // Use official name for packing status
-            const est = this._getEstimatedWeight(rawName, CONFIG.GEAR_WEIGHT_ESTIMATES, userOverrides);
+            const est = this._getEstimatedWeight(rawName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);
             return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended, "", logicContext);
@@ -201,7 +201,7 @@ class MissionPlanner {
     let explanation = "Base: 100\n";
     const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
-    if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
+    if (isHighIntensity) { score -= APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
     // Uses APP_CONSTANTS
     let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
     let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
@@ -305,7 +305,7 @@ class MissionPlanner {
         }
       }
     }
-    return { weight: CONFIG.AVG_ITEM_WEIGHT, icon: "", category: "General" };
+    return { weight: APP_CONSTANTS.AVG_ITEM_WEIGHT, icon: "", category: "General" };
   }
 
   _determineWeatherBasedExtras(result, weather) {
@@ -313,7 +313,7 @@ class MissionPlanner {
     let peakRain = 0, peakWind = 0, minFeel = 99, maxTemp = 0;
 
     const clothingValues = Object.values(result.clothing || {}).join(" ").toLowerCase(); // Uses APP_CONSTANTS
-    const baseGearNames = CONFIG.BASE_GEAR.map(g => g.name.toLowerCase()).join(" ");
+    const baseGearNames = APP_CONSTANTS.BASE_GEAR.map(g => g.name.toLowerCase()).join(" ");
     const gearContent = (clothingValues + " " + baseGearNames);
 
     if (weather?.missionSlots) {
@@ -458,7 +458,7 @@ function calculateMissionScore(params) {
   let explanation = "Base: 100\n";
   const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
-  if (isHighIntensity) { score -= CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${CONFIG.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
+  if (isHighIntensity) { score -= APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
   // Uses APP_CONSTANTS
   // Advanced Environmental Scanning
   let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;

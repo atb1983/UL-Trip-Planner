@@ -217,21 +217,27 @@ const PackingService = {
 };
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('🏔️ Trip Planner')
+  const ui = SpreadsheetApp.getUi();
+  const optionsMenu = ui.createMenu('⚙️ System Options')
+    .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
+    .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
+    .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
+    .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
+    .addSeparator();
+
+  // Only show migration option if currently using Sheets
+  if (CONFIG.DATA_SOURCE === 'SHEETS') {
+    optionsMenu.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo')
+               .addSeparator();
+  }
+
+  optionsMenu.addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches');
+
+  ui.createMenu('🏔️ Trip Planner')
     .addItem('🏔️ Plan my Adventure', 'showGearDialog')
     .addItem('🔄 Sync My Gear', 'showSyncDialog')
     .addSeparator()
-    .addSubMenu(SpreadsheetApp.getUi().createMenu('⚙️ System Options')
-      .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
-      .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
-      .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
-      .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
-      .addSeparator()
-      // Only show migration option if currently using Sheets
-      ${CONFIG.DATA_SOURCE === 'SHEETS' ? `.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo')` : ''}
-      ${CONFIG.DATA_SOURCE === 'SHEETS' ? `.addSeparator()` : ''}
-      .addSeparator()
-      .addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches'))
+    .addSubMenu(optionsMenu)
     .addToUi();
 }
 
@@ -567,7 +573,7 @@ function toggleMultipleItemsPacked(itemNames, isPacked) {
 function runPackingSanityCheck() {
   try {
     const libraryNames = getSyncedGearNames();
-    const baseNames = (typeof CONFIG !== 'undefined' && CONFIG.BASE_GEAR) ? CONFIG.BASE_GEAR.map(g => g.name) : [];
+    const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
     const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
     
     const validNormNames = [...libraryNames, ...baseNames].map(n => GearUtils.normalize(n));
@@ -875,7 +881,7 @@ function saveUserSettings(settings) {
 
 function getUserSettings() {
   const stored = PropertiesService.getUserProperties().getProperty('USER_APP_SETTINGS');
-  const defaults = { ulTarget: CONFIG.SCORE_THRESHOLDS.UL_TARGET_WEIGHT };
+  const defaults = { ulTarget: APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT };
   return stored ? JSON.parse(stored) : defaults;
 }
 
@@ -958,7 +964,7 @@ function getGearLogicHtml() {
 
 function getSettingsData() {
   return {
-    estimates: MissionPlanner.GEAR_WEIGHT_ESTIMATES,
+    estimates: APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES,
     overrides: getWeightOverrides(),
     userSettings: getUserSettings()
   };
@@ -1158,10 +1164,10 @@ function migrateToMongoDB() {
 
     const rows = sheet.getDataRange().getValues();
     try {
-      const response = UrlFetchApp.fetch(`${API_CONFIG.BASE_URL}/gear/seed`, {
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/seed`, {
         method: "post",
         contentType: "application/json",
-        headers: { "Authorization": `Bearer ${API_CONFIG.AUTH_TOKEN}` },
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
         payload: JSON.stringify({ category: name, rows: rows }),
         muteHttpExceptions: true
       });
