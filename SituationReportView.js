@@ -263,15 +263,15 @@ const SituationReportView = {
         .todo-item.essentials-item .gear-item-packable { flex: 1; }
         .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
         .pack-icon { 
-          cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
+          cursor: pointer; font-size: 24px; opacity: 0.6; transition: all 0.2s ease;
           user-select: none; filter: grayscale(1); margin-left: 8px; 
           border: 2px solid rgba(255,255,255,0.2); /* Gray border for unpacked */
           border-radius: 4px; /* Slightly rounded corners for the border */
           padding: 2px; /* Add some padding so the border doesn't touch the emoji */
         }
-        .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); }
-        .pack-icon.active { opacity: 1; filter: grayscale(0); border: 2px solid transparent; /* No border when packed */ }
-        
+        .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); border-color: rgba(255,255,255,0.5); }
+        .pack-icon.active { opacity: 1; filter: grayscale(0); border-color: transparent; /* No border when packed */ }        
+
         .pack-icon.pack-all { float: left; margin-right: 12px; font-size: 28px; opacity: 0.4; margin-top: -2px; }
         .pack-icon.pack-all.active { opacity: 1; filter: grayscale(0); }
 
@@ -347,8 +347,7 @@ const SituationReportView = {
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
     const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply border and bg
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
-    const grayscaleStyle = isPacked ? 'filter: grayscale(0); opacity: 1;' : 'filter: grayscale(1); opacity: 0.6;';
-
+    const grayscaleStyle = isPacked ? 'opacity: 0.6; filter: grayscale(1);' : '';
     // If logicContext exists, we enable the "Tuning" click handler
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}"` : "";
     const clickHandler = canTune ? `onclick="openLogicTuner(event, this)"` : `onclick="toggleCustomTooltip(event, this)"`;

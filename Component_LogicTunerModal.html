@@ -6,7 +6,7 @@
     </div>
     <div class="modal-body" style="padding: 15px;">
       <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
-        Adjust the suggested gear for <b id="tuner-logic-type-display"></b> under these conditions.
+        Adjust the suggested gear for <b id="tuner-logic-type-display"></b>.
       </p>
 
       <div class="log-textarea-group" style="margin-bottom: 15px;">
@@ -19,8 +19,15 @@
         <input type="text" id="tuner-search-input" class="log-textarea" placeholder="Search for gear or type new item..." oninput="filterGearAlternatives(this.value)">
       </div>
 
-      <div id="tuner-alternatives-list" style="max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(0,0,0,0.2);">
-        <div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>
+      <div class="alternatives-container">
+        <div class="table-header">
+          <div class="header-cell">Item Name</div>
+          <div class="header-cell">Category</div>
+          <div class="header-cell">Range</div>
+        </div>
+        <div id="tuner-alternatives-list" style="max-height: 220px; overflow-y: auto;">
+          <div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading recommendations...</div>
+        </div>
       </div>
 
       <div class="actions" style="margin-top: 20px; display: flex; gap: 10px;">
@@ -65,25 +72,40 @@
 
   function loadGearAlternatives() {
     const listContainer = document.getElementById('tuner-alternatives-list');
+    listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading recommendations...</div>';
 
-    if (window.cachedMasterGearList) {
-      allGearItems = window.cachedMasterGearList;
-      filterGearAlternatives('');
+    // 1. Fetch contextual alternatives first (from Clothing sheet logic)
+    if (lastApiResult && lastApiResult.activity && currentLogicType) {
+      google.script.run
+        .withSuccessHandler(alts => {
+          displayAlternatives(alts);
+          
+          // 2. Load the rest of the gear library for search fallback
+          if (window.cachedMasterGearList) {
+            allGearItems = window.cachedMasterGearList;
+          } else {
+            google.script.run.withSuccessHandler(items => { 
+              window.cachedMasterGearList = items;
+              allGearItems = items;
+            }).getAllGearItems();
+          }
+        })
+        .getClothingAlternatives(lastApiResult.activity, currentLogicType);
+    }
+  }
+
+  function displayAlternatives(alts) {
+    const listContainer = document.getElementById('tuner-alternatives-list');
+    if (!alts || alts.length === 0) {
+      listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">No specific matches. Search the library below.</div>';
       return;
     }
-
-    listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
-
-    google.script.run
-      .withSuccessHandler(items => {
-        allGearItems = items;
-        filterGearAlternatives(''); // Display all initially
-      })
-      .withFailureHandler(err => {
-        listContainer.innerHTML = `<div style="text-align: center; padding: 20px; color: #ff7675; font-size: 12px;">Error loading gear: ${err.message}</div>`;
-        console.error("Failed to load all gear items:", err);
-      })
-      .getAllGearItems();
+    
+    listContainer.innerHTML = '';
+    alts.forEach(alt => {
+      const row = createAlternativeRow(alt.name, alt.category, alt.tempRange);
+      listContainer.appendChild(row);
+    });
   }
 
   function filterGearAlternatives(query) {
@@ -174,23 +196,51 @@
     color: var(--accent);
     font-size: 16px;
   }
-  #tuner-alternatives-list {
+  .alternatives-container {
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(0,0,0,0.2);
     margin-top: 10px;
   }
-  .tuner-alternative-item {
+  .table-header {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    background: rgba(255,255,255,0.05);
     padding: 10px 15px;
-    font-size: 14px;
-    color: #eee;
-    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .header-cell {
+    font-size: 10px;
+    color: #888;
+    text-transform: uppercase;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+  .tuner-alternative-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    padding: 10px 15px;
     border-bottom: 1px solid rgba(255,255,255,0.05);
     transition: background 0.2s ease;
+    cursor: pointer;
   }
-  .tuner-alternative-item:last-child {
-    border-bottom: none;
+  .tuner-alternative-row:last-child { border-bottom: none; }
+  .tuner-alternative-row:hover { background: rgba(52, 152, 219, 0.1); }
+  .tuner-alternative-row.selected { background: rgba(52, 152, 219, 0.2); border-left: 3px solid var(--accent); padding-left: 12px; }
+  
+  .tuner-alternative-row .cell {
+    font-size: 14px;
+    color: #eee;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .tuner-alternative-item:hover {
-    background: rgba(52, 152, 219, 0.15);
-    color: #fff;
+  .tuner-alternative-row .cat, .tuner-alternative-row .range {
+    font-size: 11px;
+    color: #888;
+    text-transform: capitalize;
+    align-self: center;
   }
   .tuner-alternative-item.selected {
     background: var(--accent);
