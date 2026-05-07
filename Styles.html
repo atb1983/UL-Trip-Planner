@@ -1030,10 +1030,33 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     letter-spacing: 0.5px;
   }
 
-  .tracker-weight {
-    font-size: 16px;
-    font-weight: 900;
-    color: #fff;
+  /* New Global Segmented Progress Bar */
+  .global-segmented-weight-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .segmented-bar-wrapper {
+    flex: 1;
+    display: flex;
+    height: 16px; /* Increased size */
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .global-segment-bar {
+    height: 100%;
+    transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .global-segmented-weight-display .tracker-weight-display {
+    min-width: 80px; /* Adjust as needed */
+    text-align: right;
+  }
+  .global-segmented-weight-display .tracker-weight-display .weight-value {
+    font-size: 20px; /* Slightly smaller than main display but still prominent */
   }
 
   /* Integrated Pack All Button */
@@ -1071,19 +1094,36 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     cursor: pointer;
   }
 
-  /* Category Progress Bars in Briefing */
-  .category-progress-container {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.05);
-    height: 4px;
-    border-radius: 2px;
-    margin: -5px 0 12px 0;
-    overflow: hidden;
+  /* Adjust marker for the new global bar */
+  .global-segmented-weight-display .bar-marker {
+    height: calc(100% + 10px); /* Extend slightly above/below the bar */
+    top: -5px;
   }
-  .category-progress-fill {
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  .global-segmented-weight-display .marker-label {
+    top: -20px;
+  }
+  
+  /* Global Progress Bar Legend */
+  .global-progress-legend {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 10px;
+    font-size: 10px;
+    color: #aaa;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-color-box {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
   }
 
   #loader b {
