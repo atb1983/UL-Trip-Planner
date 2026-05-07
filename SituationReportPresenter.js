@@ -197,7 +197,7 @@ const SituationReportPresenter = {
       const n = GearUtils.normalize(item.name);
       if (!n) return false;
 
-      const isBaseGear = CONFIG.BASE_GEAR.some(bg => {
+      const isBaseGear = APP_CONSTANTS.BASE_GEAR.some(bg => {
         const bn = GearUtils.normalize(bg.name); // Uses APP_CONSTANTS
         return n.includes(bn) || bn.includes(n);
       });
@@ -340,7 +340,7 @@ const SituationReportPresenter = {
           dogComing,
           dogWeight
         },
-        sectionsConfig: CONFIG.SECTIONS_CONFIG 
+        sectionsConfig: APP_CONSTANTS.SECTIONS_CONFIG 
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       pulseContentHtml: pulseContentHtml,

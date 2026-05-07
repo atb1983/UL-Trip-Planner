@@ -17,7 +17,7 @@ const NutritionService = {
     const humanWater = ((hWR * envMult * userWeight * activeHrs) + (APP_CONSTANTS.HUMAN.REST_WATER * envMult * userWeight * restHrs)) / 1000; // Uses APP_CONSTANTS
     
     // Heat stress increases metabolic rate (heart works harder to cool body)
-    const humanCals = Math.round(((hCR * userWeight * activeHrs) + (CONFIG.HUMAN.REST_CAL * userWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
+    const humanCals = Math.round(((hCR * userWeight * activeHrs) + (APP_CONSTANTS.HUMAN.REST_CAL * userWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
     
     const hWaterRate = (hWR * envMult * userWeight) / 1000;
     const hCalsRate = Math.round((hCR * userWeight) * (envMult > 1.3 ? 1.15 : 1.0));
