@@ -316,12 +316,18 @@ function _updateWeatherCard(r) {
     document.getElementById('sunrise-today').innerText = w.sunrise;
     document.getElementById('sunset-today').innerText = w.sunset;
 
-    const now = Math.floor(Date.now() / 1000);
-    const total = w.sunsetRaw - w.sunriseRaw;
-    const elapsed = Math.max(0, Math.min(total, now - w.sunriseRaw));
-    const pct = (elapsed / total) * 100;
-    
-    document.getElementById('daylight-progress-fill').style.width = pct + '%';
+    const now = Math.floor(Date.now() / 1000); // Current time in seconds
+    const totalDaylightSeconds = w.sunsetRaw - w.sunriseRaw;
+
+    if (totalDaylightSeconds > 0) {
+      const elapsedDaylightSeconds = Math.max(0, now - w.sunriseRaw);
+      const remainingDaylightSeconds = Math.max(0, totalDaylightSeconds - elapsedDaylightSeconds);
+
+      const h = Math.floor(remainingDaylightSeconds / 3600);
+      const m = Math.floor((remainingDaylightSeconds % 3600) / 60);
+      document.getElementById('daylight-percent-text').innerText = `${h}h ${m}m`;
+      document.getElementById('daylight-progress-fill').style.width = (elapsedDaylightSeconds / totalDaylightSeconds * 100) + '%';
+    }
   }
 }
 
