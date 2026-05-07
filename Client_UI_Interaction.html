@@ -54,11 +54,12 @@ function switchMainTab(tabId) {
       if (window.renderTripNotesPanel && lastApiResult) {
         console.log("> [UI-NAV] Prerequisites met. Invoking renderTripNotesPanel.");
         window.renderTripNotesPanel(lastApiResult);
-      } else if (tabId === 'gear') {
-        // Persist that the gear tab was visited
-        localStorage.setItem('last_visited_gear_tab', 'true');
-        // No longer calling fireMissionCommitSequence here, it's triggered after recalculation
-        // fireMissionCommitSequence(); 
+      } else if (tabId === 'gear') { // Add message for gear tab
+        // Ensure sleep mode is correctly highlighted when navigating to the gear tab
+        const preferredSleep = localStorage.getItem('preferred_sleep_mode') || lastApiResult?.sleepMode || "comfort";
+        setSleepMode(preferredSleep, false); // Re-apply the selection without triggering a refresh
+        // The fireMissionCommitSequence() is now called from draw() when the gear tab is the targetTab
+        // This ensures it only runs once after a fresh plan calculation.
       } else if (tabId === 'completed') {
         if (!window.completedTabConfettiFired) {
           createConfetti();

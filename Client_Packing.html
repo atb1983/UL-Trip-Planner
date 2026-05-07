@@ -492,7 +492,7 @@ function updateProgressBar(skipCelebration = false) {
   if (ftConsBar) {
     const consPercent = totalConsumableItems > 0 ? (packedConsCount / totalConsumableItems) * 100 : 0;
     ftConsBar.style.width = consPercent + '%';
-    ftConsBar.style.backgroundColor = (consPercent >= 100 && totalConsumableItems > 0) ? '#2ecc71' : '#e67e22';
+    ftConsBar.style.backgroundColor = (consPercent >= 100 && totalConsumableItems > 0) ? '#2ecc71' : 'white';
   }
 
   if (ftCarryCount) ftCarryCount.innerText = `${packedBaseCount}/${totalBaseItems}`;
