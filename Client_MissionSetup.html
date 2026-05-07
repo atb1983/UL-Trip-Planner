@@ -7,6 +7,7 @@
 let isProcessing = false;
 let lastApiResult = null; 
 let missionReadyToastFired = false;
+let completedTabConfettiFired = false; // New flag for confetti
 window.isMissionLocked = false;
 
 /**
@@ -180,6 +181,7 @@ window._confirmStartFreshTrip = function() {
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   updateActiveMissionBadgeVisibility();
 };
+window.completedTabConfettiFired = false; // Reset on fresh trip
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing') { // Global function
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
@@ -203,6 +205,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing')
       window.isMissionLocked = false;
       localStorage.removeItem('is_mission_locked');
       localStorage.removeItem('journal_draft'); // New plan, new journal
+      window.completedTabConfettiFired = false; // Reset confetti flag
       google.script.run
         .withFailureHandler(handleGlobalError)
         .setMissionLockState(false);
