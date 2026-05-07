@@ -54,6 +54,11 @@ function switchMainTab(tabId) {
       if (window.renderTripNotesPanel && lastApiResult) {
         console.log("> [UI-NAV] Prerequisites met. Invoking renderTripNotesPanel.");
         window.renderTripNotesPanel(lastApiResult);
+      } else if (tabId === 'gear') {
+        // Persist that the gear tab was visited
+        localStorage.setItem('last_visited_gear_tab', 'true');
+        // No longer calling fireMissionCommitSequence here, it's triggered after recalculation
+        // fireMissionCommitSequence(); 
       } else if (tabId === 'completed') {
         if (!window.completedTabConfettiFired) {
           createConfetti();
@@ -225,7 +230,7 @@ window._confirmExitMissionReadyMode = function() {
   updateActiveMissionBadgeVisibility();
 }
 window.completedTabConfettiFired = false; // Initialize the flag
-
+window.gearRecalculationTriggered = false; // Initialize the flag for gear recalculation
 /**
  * Toggles the global options menu overlay.
  */
@@ -923,7 +928,7 @@ function createConfetti() {
 /**
  * Full-screen Success Sequence
  */
-function fireSuccessSequence() {
+function showGearRecalculationCompleteAlert() {
   if (missionReadyToastFired) return;
   missionReadyToastFired = true;
   
@@ -931,13 +936,13 @@ function fireSuccessSequence() {
   
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
-  modalTitle.innerText = "🚀 TRIP READY";
+  modalTitle.innerText = "⚙️ GEAR OPTIMIZED";
   modalBody.innerHTML = `
     <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🎒</div>
-      <h2 style="color:#2ecc71; margin-bottom:10px; font-weight:900; letter-spacing:1px;">SYSTEMS GO!</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">Everything is packed and verified.<br>You are ready for your adventure.</p>
-      <button onclick="closeWebAppModal(); switchMainTab('summary')" style="background:#2ecc71; margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">VIEW TRIP SUMMARY →</button>
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">⚡</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">GEAR LOADOUT RECALCULATED</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">Your gear recommendations have been optimized for the selected loadout mode.<br>Review your updated checklist.</p>
+      <button onclick="closeWebAppModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">CONTINUE TO GEAR →</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');

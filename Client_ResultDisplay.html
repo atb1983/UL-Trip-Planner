@@ -61,6 +61,14 @@ function draw(r, targetTab = 'briefing') { // Global function
     const preferredSleep = localStorage.getItem('preferred_sleep_mode') || r.sleepMode || "comfort";
     setSleepMode(preferredSleep, false); // Re-apply the selection after DOM is ready
 
+    // If gear recalculation was triggered, hide overlay and show alert
+    if (window.gearRecalculationTriggered) {
+      document.getElementById('gear-recalc-overlay').classList.add('hidden');
+      showGearRecalculationCompleteAlert(); // Show the specific alert
+      window.gearRecalculationTriggered = false; // Reset flag
+      missionReadyToastFired = false; // Allow the next success sequence to fire
+    }
+
     console.log("> [DRAW] Layout visible. Updating sub-components...");
 
     _updateBasicUI(r);
