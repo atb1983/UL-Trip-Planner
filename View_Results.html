@@ -7,8 +7,10 @@
       title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px;"></h2>
     </div>
-    <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
-    <div onclick="toggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
+      <div onclick="toggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+    </div>
   </div>
 </div>
 
@@ -19,22 +21,22 @@
   <div class="mission-stepper" id="mission-progress-bar">
     <div class="mission-step active" id="mstep-briefing" onclick="switchMainTab('briefing')">
       <div class="step-circle">1</div>
-      <span class="step-label" data-base-label="Briefing">📋 Briefing</span>
+      <span class="step-label" data-base-label="📋 Briefing">📋 Briefing</span>
     </div>
     <div class="mission-step-line" id="mline-1"></div>
     <div class="mission-step" id="mstep-gear" onclick="switchMainTab('gear')">
       <div class="step-circle">2</div>
-      <span class="step-label" data-base-label="Gear">🎒 Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
+      <span class="step-label" data-base-label="🎒 Gear">🎒 Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step" id="mstep-summary" onclick="switchMainTab('summary')">
       <div class="step-circle">3</div>
-      <span class="step-label" data-base-label="Ready">🚀 Ready</span>
+      <span class="step-label" data-base-label="🚀 Ready">🚀 Ready</span>
     </div>
     <div class="mission-step-line" id="mline-3"></div>
     <div class="mission-step disabled" id="mstep-journal" onclick="switchMainTab('journal')">
       <div class="step-circle">4</div>
-      <span class="step-label" data-base-label="Journal">📓 Journal</span>
+      <span class="step-label" data-base-label="📓 Journal">📓 Journal</span>
     </div>
   </div>
 
