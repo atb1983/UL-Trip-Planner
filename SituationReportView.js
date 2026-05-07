@@ -265,7 +265,7 @@ const SituationReportView = {
         .pack-icon { 
           cursor: pointer; font-size: 24px; opacity: 0.6; transition: opacity 0.2s, transform 0.2s;
           user-select: none; filter: grayscale(1); margin-left: 8px; 
-          border: 2px solid #e74c3c; /* Red border for unpacked */
+          border: 2px solid rgba(255,255,255,0.2); /* Gray border for unpacked */
           border-radius: 4px; /* Slightly rounded corners for the border */
           padding: 2px; /* Add some padding so the border doesn't touch the emoji */
         }
@@ -549,7 +549,7 @@ const SituationReportView = {
     const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
 
     return `
-      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(26,26,26,0.5), rgba(10,10,10,0.75)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
+      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}
