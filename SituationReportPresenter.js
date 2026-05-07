@@ -59,6 +59,8 @@ const SituationReportPresenter = {
     const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook"; // No change here
     const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
+    const intelSummary = maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (maxWeatherSeverity === 1 ? "⚠️ ALERTS" : "STABLE");
+
     const isLowVisibility = (check.condition || "").toLowerCase().includes("fog") || (check.condition || "").toLowerCase().includes("mist");
     const missionStartTime = (check && check.dt) || (weatherObj && weatherObj.dt) || (Date.now() / 1000);
 
@@ -343,6 +345,12 @@ const SituationReportPresenter = {
         sectionsConfig: APP_CONSTANTS.SECTIONS_CONFIG 
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
+      snapshots: {
+        intel: intelSummary,
+        pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
+        sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
+        tips: (adviceList.length > 1) ? `${adviceList.length - 1} ALERTS` : "STABLE"
+      },
       weather: weatherObj,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
