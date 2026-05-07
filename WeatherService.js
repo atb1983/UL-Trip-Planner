@@ -401,11 +401,13 @@ const WeatherInteractor = {
         current: hourlyList[0].slot
       };
     } else {
+      const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';
       const locKey = this._normalizeLocationKey(location);
-      const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + locKey;
+      // Include provider type in cache key to prevent collision between live and simulation results
+      const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + type + "_" + locKey;
       const cache = CacheService.getScriptCache();
       
-      if (!forceRefresh && weatherMode !== 'mock' && (data = cache.get(cacheKey))) {
+      if (!forceRefresh && type !== 'mock' && (data = cache.get(cacheKey))) {
         data = JSON.parse(data);
       } else {
         const rawData = provider.fetch(locKey, mockScenario);
@@ -415,7 +417,7 @@ const WeatherInteractor = {
           data.recentRain = (mockScenario === 'bad' || mockScenario === 'extreme');
           data.autoDetectedRain = data.recentRain;
         }
-      if (weatherMode !== 'mock') { // Uses APP_CONSTANTS
+        if (type !== 'mock') { // Uses APP_CONSTANTS
           cache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
         }
       }

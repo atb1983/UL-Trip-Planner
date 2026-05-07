@@ -349,7 +349,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
   return `
     <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
       <!-- Activity Watermark Overlay -->
-      ${activityIconOverlay} <!-- Increased opacity for better visibility -->
+      ${activityIconOverlay}
       <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
         <div style="display: flex; flex-direction: column;">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${titleText}${mockBadge}</h3>
