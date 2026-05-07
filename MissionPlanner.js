@@ -96,7 +96,7 @@ class MissionPlanner {
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
     const reportData = SituationReportPresenter.prepare(missionContext);
     console.log("> [JOURNAL-LOG] Presenter returned journal length:", (reportData.journalTechNotes || "").length);
-
+    
     // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete and before rendering
     const wrapInIcons = (obj) => {
       for (const key in obj) {
@@ -116,7 +116,27 @@ class MissionPlanner {
             const est = this._getEstimatedWeight(rawName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);
-            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, est.isConsumable, est.isWorn, isRecommended, "", logicContext);
+
+            let currentIsConsumable = est.isConsumable;
+            let currentIsWorn = est.isWorn;
+
+            // Apply new logic based on the section and key
+            if (obj === result.clothing) { // Clothing section
+              if (['active', 'static', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'].includes(key)) {
+                currentIsWorn = true;
+              } else if (key === 'shell' || key === 'extra') {
+                currentIsWorn = false; // Shell and extra clothing are packed
+              }
+            } else if (obj === result.dog) { // Dog clothing section
+              currentIsWorn = true;
+            } else if (obj === result.sleep) { // Sleep system section
+              currentIsWorn = false; // Sleep system items are packed
+            }
+            // Nutrition & Hydration items are handled by their `est.isConsumable` property from `_getEstimatedWeight`
+            // or when they are explicitly added to `uniqueList` in `_compileFinalGearList`.
+            // We don't need to override `isConsumable` here unless it's a general rule for all items in a section.
+
+            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, currentIsConsumable, currentIsWorn, isRecommended, "", logicContext);
           });
           obj[key] = renderedParts.join(" + ");
         }
@@ -441,8 +461,30 @@ class MissionPlanner {
           return normExisting === normItem;
         })) {
           const est = this._getEstimatedWeight(clean, GEAR_WEIGHT_ESTIMATES, userOverrides);
-          const nameWithIcon = (est.icon && !clean.includes(est.icon)) ? `${clean} ${est.icon}` : clean; 
-          uniqueList.push({ name: nameWithIcon, weight: est.weight, isConsumable: est.isConsumable, isWorn: est.isWorn });
+          const nameWithIcon = (est.icon && !clean.includes(est.icon)) ? `${clean} ${est.icon}` : clean;
+
+          let itemIsConsumable = est.isConsumable;
+          let itemIsWorn = est.isWorn;
+
+          // Apply specific rules based on item context
+          // Dog clothing items should be worn
+          // Check if the item name (clean) appears in any of the dog gear values (active, sleep, extra)
+          if (Object.values(result.dog || {}).some(dogVal => typeof dogVal === 'string' && dogVal.includes(clean))) {
+            itemIsWorn = true;
+          }
+
+          // Sleep system items should be packed (not worn)
+          // Check if the item name (clean) appears in any of the sleep gear values (pad, tent, bag, base, acc)
+          if (Object.values(result.sleep || {}).some(sleepVal => typeof sleepVal === 'string' && sleepVal.includes(clean))) {
+            itemIsWorn = false;
+          }
+
+          // Nutrition & Hydration items are consumable
+          if (est.category && est.category.toLowerCase() === 'nutrition') {
+              itemIsConsumable = true;
+          }
+
+          uniqueList.push({ name: nameWithIcon, weight: est.weight, isConsumable: itemIsConsumable, isWorn: itemIsWorn });
         }
       });
     });
