@@ -235,7 +235,7 @@ const SituationReportPresenter = {
     );
 
     // Granular Intensity Indicator (Walk: 1, Hike: 2, Run/Cycle: 4)
-    const intensityMap = { 'walk': 1, 'hike': 2, 'run': 4, 'cycling': 4 };
+    const intensityMap = { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 };
     const baseAct = act.includes('run') ? 'run' : (act.includes('cycl') ? 'cycling' : (act.includes('hike') ? 'hike' : 'walk')); // Changed cycling from 4 to 3
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
@@ -343,6 +343,7 @@ const SituationReportPresenter = {
         sectionsConfig: APP_CONSTANTS.SECTIONS_CONFIG 
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
+      weather: weatherObj,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,
