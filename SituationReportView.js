@@ -532,7 +532,7 @@ const SituationReportView = {
     const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
 
     return `
-      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(26,26,26,0.85), rgba(10,10,10,0.95)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
+      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(26,26,26,0.5), rgba(10,10,10,0.75)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}
@@ -903,7 +903,7 @@ const SituationReportView = {
       severity = 2;
       color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
 
-      if (r >= T.RAIN_CRITICAL) reasons.push(`⛈️ Heavy Rain (${f}º)`);
+      if (r >= T.RAIN_CRITICAL) reasons.push(`🌧️ High Rain Risk (${r}%)`);
       if (w >= T.WIND_CRITICAL) reasons.push(`🚩 Wind ${windLabel}`);
       else if (w >= T.WIND_ADVISORY) reasons.push(`🚩 Breezy ${windLabel}`);
       if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(`🥵 Heat (${f}º)`);
@@ -914,7 +914,7 @@ const SituationReportView = {
       else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = "#e67e22";
       else color = '#f1c40f';
 
-      if (r >= T.RAIN_ADVISORY) reasons.push(`🌧️ Rain (${f}º)`);
+      if (r >= T.RAIN_ADVISORY) reasons.push(`🌦️ Rain Risk (${r}%)`);
       if (w >= T.WIND_ADVISORY) reasons.push(`🚩 Breezy ${windLabel}`);
       if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push(`❄️ Chill (${f}º)`);
       if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push(`🌡️ Warm (${f}º)`);
