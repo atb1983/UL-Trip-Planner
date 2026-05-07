@@ -376,24 +376,36 @@ function updateProgressBar(skipCelebration = false) {
   const items = _getVisibleMissionItems(lastApiResult);
   
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
-  let packedItemCount = 0;
+  let packedItemCount = 0; // Count of all packed items (excluding worn)
+  
+  // Total counts for each category (regardless of packed status)
+  let totalWornItems = 0;
+  let totalConsumableItems = 0;
+  let totalBaseItems = 0;
   
   // SINGLE SOURCE OF TRUTH: Calculate weights and counts from mission data + checklist state
   items.forEach(item => {
     const isWorn = !!item.isWorn;
+    const isConsumable = !!item.isConsumable || !!item.consumable;
     const isPacked = saved[item.name] === true;
     const w = parseFloat(item.weight || 0);
 
-    if (!isWorn) {
+    if (isWorn) {
+      wornWeight += w;
+      totalWornItems++;
+    } else { // Not worn
       packTotalWeight += w;
-      if (item.isConsumable || item.consumable) consWeight += w;
-      else baseWeight += w;
+      if (isConsumable) {
+        consWeight += w;
+        totalConsumableItems++;
+      } else {
+        baseWeight += w;
+        totalBaseItems++;
+      }
       if (isPacked) {
         packedWeight += w;
         packedItemCount++;
       }
-    } else {
-      wornWeight += w;
     }
   });
 
@@ -417,6 +429,7 @@ function updateProgressBar(skipCelebration = false) {
 
   const packableItemsCount = items.filter(i => !i.isWorn).length;
   const percent = packableItemsCount > 0 ? (packedItemCount / packableItemsCount) * 100 : 0;
+  const remainingPackableItems = packableItemsCount - packedItemCount;
   
   const pBar = document.getElementById('progress-bar');
   if (pBar) pBar.style.width = percent + '%';
@@ -432,14 +445,22 @@ function updateProgressBar(skipCelebration = false) {
   const ftLimitMarker = document.getElementById('ft-limit-marker');
   const ftLegend = document.getElementById('ft-legend');
   const ftWornCount = document.getElementById('ft-worn-count');
-  const ftWornWeight = document.getElementById('ft-worn-weight');
+  const ftWornWeight = document.getElementById('ft-worn-weight'); // This is total worn weight
   const ftConsCount = document.getElementById('ft-cons-count');
-  const ftConsWeight = document.getElementById('ft-cons-weight');
+  const ftConsWeight = document.getElementById('ft-cons-weight'); // This is total consumable weight
+  const ftCarryCount = document.getElementById('ft-carry-count');
+  const ftCarryWeight = document.getElementById('ft-carry-weight'); // This is total base/carry weight
   const ftPackAllBtn = document.getElementById('ft-pack-all-btn');
   const ftPackAllText = document.getElementById('ft-pack-all-text');
   const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
 
-  const remaining = Math.max(0, packableItemsCount - packedItemCount);
+  if (ftWornCount) ftWornCount.innerText = totalWornItems;
+  if (ftWornWeight) ftWornWeight.innerText = wornWeight.toFixed(2);
+  if (ftConsCount) ftConsCount.innerText = totalConsumableItems;
+  if (ftConsWeight) ftConsWeight.innerText = consWeight.toFixed(2);
+  if (ftCarryCount) ftCarryCount.innerText = totalBaseItems;
+  if (ftCarryWeight) ftCarryWeight.innerText = baseWeight.toFixed(2);
+
   const isAllPacked = percent >= 100 && packableItemsCount > 0;
   const ulTarget = lastApiResult.ulTarget || 5.0;
   const missionLimit = 8.0;
@@ -447,14 +468,10 @@ function updateProgressBar(skipCelebration = false) {
   if (ftPct) ftPct.innerText = Math.round(percent) + '%';
   if (ftWeight) ftWeight.innerText = packedWeight.toFixed(2);
   if (ftWornCount) ftWornCount.innerText = items.filter(i => i.isWorn).length;
-  if (ftWornWeight) ftWornWeight.innerText = wornWeight.toFixed(2);
-  if (ftConsCount) ftConsCount.innerText = items.filter(i => !i.isWorn && (i.isConsumable || i.consumable)).length;
-  if (ftConsWeight) ftConsWeight.innerText = consWeight.toFixed(2);
-
   if (ftPackAllBtn) {
     ftPackAllBtn.classList.toggle('active', isAllPacked);
     if (ftPackAllText) {
-      ftPackAllText.innerText = isAllPacked ? "UNPACK ALL" : `PACK ALL (${remaining})`;
+      ftPackAllText.innerText = isAllPacked ? "UNPACK ALL" : `PACK ALL (${remainingPackableItems})`;
     }
     if (ftPackAllIcon) {
       ftPackAllIcon.innerText = isAllPacked ? "🔄" : "🎒";
