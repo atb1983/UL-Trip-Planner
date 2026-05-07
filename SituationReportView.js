@@ -161,56 +161,63 @@ const SituationReportView = {
         }
         details.sit-rep-details summary { 
           outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 0 10px; font-size: 14px; font-family: inherit; font-weight: bold; color: rgba(255,255,255,0.7); text-transform: uppercase;
+          padding: 15px 10px; font-size: 11px; font-family: inherit; font-weight: 800; color: rgba(255,255,255,0.4); text-transform: uppercase;
           flex-direction: column; justify-content: center; text-align: center; gap: 4px;
           min-height: 110px; width: 100%;
-          transition: color 0.2s ease;
+          transition: all 0.2s ease;
+          letter-spacing: 1.2px;
         }
+        details.sit-rep-details summary > span:first-child { font-size: 32px; margin-bottom: 5px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
         details.sit-rep-details[open] summary { 
-          font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; min-height: 50px; padding: 12px 0; display: flex; flex-direction: row; justify-content: flex-start; color: #ffffff;
+          font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; min-height: 50px; padding: 15px 0; display: flex; flex-direction: row; justify-content: flex-start; color: #ffffff;
+          background: transparent !important;
         }
+        details.sit-rep-details[open] summary > span:first-child { font-size: 20px; transform: scale(1); margin-bottom: 0; margin-right: 10px; }
+
         details.sit-rep-details summary::-webkit-details-marker { display: none; }
-        details.sit-rep-details:hover summary { color: #ffffff; }
+        details.sit-rep-details:hover summary { color: rgba(255,255,255,0.8); }
         details.sit-rep-details summary::marker { display: none; content: ""; }
         details.sit-rep-details summary::after { display: none !important; content: none !important; }
         details.sit-rep-details[open] summary::after {
-          display: flex !important; content: '▾' !important; font-size: 16px; margin-left: auto; opacity: 0.9; transition: transform 0.3s; color: inherit;
-          background: rgba(255,255,255,0.15); width: 24px; height: 24px; align-items: center; justify-content: center; 
-          border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); transform: rotate(180deg);
+          display: flex !important; content: '✕' !important; font-size: 12px; margin-left: auto; opacity: 0.5; transition: transform 0.3s; color: #fff;
+          background: rgba(255,255,255,0.1); width: 22px; height: 22px; align-items: center; justify-content: center; 
+          border-radius: 50%; border: 1px solid rgba(255,255,255,0.1);
         }
-        details.sit-rep-details summary:hover { opacity: 0.9; background: rgba(255,255,255,0.05); }
+        details.sit-rep-details summary:hover { background: rgba(255,255,255,0.02); }
         
         .summary-snapshot { font-size: 14px; font-weight: 800; color: var(--accent); margin-left: auto; }
         
         details.sit-rep-details[open] summary small { 
-          display: inline !important; font-weight: normal; margin-left: 10px; 
+          display: inline !important; font-weight: 600; margin-left: 10px; 
           padding-right: 5px; color: #ffffff; opacity: 0.6; text-transform: none; 
-          font-size: 14px;
+          font-size: 13px;
         }
         details.sit-rep-details summary small {
           display: inline; font-weight: normal; margin-left: 8px; opacity: 0.5; text-transform: none; font-size: 11px;
         }
         details.sit-rep-details { 
-           background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12); 
-           border-radius: 10px; margin-bottom: 0; padding: 0 10px; transition: all 0.3s ease;
+           background: #141414; border: 1px solid rgba(255,255,255,0.08); 
+           border-radius: 12px; margin-bottom: 0; padding: 0; transition: all 0.3s ease;
            grid-column: span 1;
            width: 100%;
            overflow: hidden; position: relative; z-index: 1;
-           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+           transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
            cursor: pointer;
+           backdrop-filter: blur(10px);
+           -webkit-backdrop-filter: blur(10px);
         }
         details.sit-rep-details:nth-child(5) { 
            grid-column: span 2; 
         }
         details.sit-rep-details:hover { 
-           border-color: rgba(52, 152, 219, 0.8);
-           box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(52, 152, 219, 0.2);
+           border-color: rgba(255,255,255,0.2);
+           box-shadow: 0 10px 30px rgba(0,0,0,0.5);
            transform: translateY(-3px);
            z-index: 2;
         }
-        details.sit-rep-details:hover summary > span:first-child {
-           transform: scale(1.3);
-           transition: transform 0.2s ease;
+        details.sit-rep-details:hover summary span:first-child {
+           transform: scale(1.15) translateY(-2px);
         }
         details.sit-rep-details:active {
            transform: scale(0.98); /* Slightly shrink on click */
