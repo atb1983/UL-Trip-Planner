@@ -169,21 +169,36 @@
       </div>
 
       <!-- Worn Gear Line -->
-      <div class="worn-items-row">
-        <div class="worn-label">👕 WORN ON BODY: <span id="ft-worn-count">0</span> items</div>
-        <div class="worn-value"><span id="ft-worn-weight">0.00</span>kg</div>
+      <div class="worn-items-row" style="flex-direction: column; gap: 4px; align-items: stretch;">
+        <div style="display: flex; justify-content: space-between; width: 100%;">
+          <div class="worn-label">👕 WORN ON BODY: <span id="ft-worn-count">0</span> items</div>
+          <div class="worn-value"><span id="ft-worn-weight">0.00</span>kg</div>
+        </div>
+        <div class="weight-bar-container" style="height: 3px; background: rgba(255,255,255,0.05); border: none;">
+          <div id="ft-worn-progress-bar" class="weight-fill-bar" style="background: #95a5a6; width: 0%;"></div>
+        </div>
       </div>
 
       <!-- Consumables Row -->
-      <div class="worn-items-row" style="margin-top: 4px;">
-        <div class="worn-label">🍎 CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
-        <div class="worn-value"><span id="ft-cons-weight">0.00</span>kg</div>
+      <div class="worn-items-row" style="flex-direction: column; gap: 4px; align-items: stretch; margin-top: 4px;">
+        <div style="display: flex; justify-content: space-between; width: 100%;">
+          <div class="worn-label">🍎 CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
+          <div class="worn-value"><span id="ft-cons-weight">0.00</span>kg</div>
+        </div>
+        <div class="weight-bar-container" style="height: 3px; background: rgba(255,255,255,0.05); border: none;">
+          <div id="ft-cons-progress-bar" class="weight-fill-bar" style="background: #e67e22; width: 0%;"></div>
+        </div>
       </div>
 
       <!-- Carry/Backpack Row -->
-      <div class="worn-items-row" style="margin-top: 4px;">
-        <div class="worn-label">🎒 CARRY: <span id="ft-carry-count">0</span> items</div>
-        <div class="worn-value"><span id="ft-carry-weight">0.00</span>kg</div>
+      <div class="worn-items-row" style="flex-direction: column; gap: 4px; align-items: stretch; margin-top: 4px;">
+        <div style="display: flex; justify-content: space-between; width: 100%;">
+          <div class="worn-label">🎒 CARRY: <span id="ft-carry-count">0</span> items</div>
+          <div class="worn-value"><span id="ft-carry-weight">0.00</span>kg</div>
+        </div>
+        <div class="weight-bar-container" style="height: 3px; background: rgba(255,255,255,0.05); border: none;">
+          <div id="ft-carry-progress-bar" class="weight-fill-bar" style="background: #3498db; width: 0%;"></div>
+        </div>
       </div>
 
       <div class="tracker-bars">
