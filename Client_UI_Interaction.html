@@ -35,6 +35,9 @@ function switchMainTab(tabId) {
     localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
   }
 
+  // Persist current tab for session continuity
+  localStorage.setItem('last_active_tab', tabId);
+
   closeAllTooltips(); // Close any open tooltips when switching tabs
 
   console.log(`> [UI-NAV] switchMainTab called with tabId: ${tabId}`);
@@ -393,6 +396,7 @@ function setSleepMode(val, triggerRefresh = false) {
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
   localStorage.setItem('preferred_sleep_mode', val);
   if (triggerRefresh) {
+    window.pendingLoadoutAlert = val; // Set flag to trigger specialized alert after refresh
     window.process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
 }
