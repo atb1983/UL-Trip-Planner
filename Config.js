@@ -85,7 +85,7 @@ const APP_CONSTANTS = {
       "pillow": { weight: 0.06, icon: "☁️" },
     },
     "10. Packs": {
-      "daypack": { weight: 0.35, icon: "🎒" },
+      "daypack": { weight: 0.35, icon: "👜" },
       "backpack": { weight: 1.2, icon: "🎒" },
       "pack cover": { weight: 0.08, icon: "☔" },
     },
