@@ -1,0 +1,98 @@
+<div id="logic-tuner-modal" class="modal-overlay hidden">
+  <div class="modal-content" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3 id="logic-tuner-title">⚙️ Tune Gear Suggestion</h3>
+      <span class="modal-close" onclick="closeLogicTuner()">✕</span>
+    </div>
+    <div id="modal-body" style="padding: 20px;">
+      <div style="margin-bottom: 15px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+        <div style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: bold; margin-bottom: 5px;">Current Suggestion:</div>
+        <div id="current-gear-suggestion" style="font-size: 16px; font-weight: bold; color: var(--accent);"></div>
+        <div id="current-gear-meta" style="font-size: 12px; color: #bbb; margin-top: 5px;"></div>
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label for="custom-gear-input" style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: bold; margin-bottom: 5px; display: block;">Type Custom Gear:</label>
+        <input type="text" id="custom-gear-input" placeholder="e.g., My Custom Fleece Jacket" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #1a1a1a; color: #eee; font-size: 14px;">
+      </div>
+
+      <div style="margin-bottom: 15px;">
+        <label style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: bold; margin-bottom: 5px; display: block;">Choose Alternative:</label>
+        <div class="alternative-suggestions-table">
+          <div class="table-header">
+            <div class="header-cell">Item Name</div>
+            <div class="header-cell">Category</div>
+            <div class="header-cell">Temp Range</div>
+          </div>
+          <div id="alternative-suggestions-list" class="table-body">
+            <!-- Alternatives will be loaded here by client-side JS -->
+            <div class="table-row no-alternatives">No alternatives found for this category and temperature.</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button class="btn-secondary" onclick="closeLogicTuner()" style="flex: 1;">Cancel</button>
+        <button class="btn-primary" id="save-logic-override-btn" onclick="saveLogicOverride()" style="flex: 1;">Save Override</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .alternative-suggestions-table {
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(0,0,0,0.2);
+  }
+  .table-header {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    background: rgba(255,255,255,0.05);
+    padding: 10px 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .header-cell {
+    font-size: 10px;
+    color: #bbb;
+    text-transform: uppercase;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+  }
+  .table-body {
+    max-height: 200px; /* Scrollable area for alternatives */
+    overflow-y: auto;
+  }
+  .table-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    padding: 8px 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 13px;
+    color: #eee;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .table-row:last-child {
+    border-bottom: none;
+  }
+  .table-row:hover {
+    background: rgba(255,255,255,0.1);
+  }
+  .table-row.selected {
+    background: rgba(52, 152, 219, 0.2);
+    border-left: 3px solid var(--accent);
+    padding-left: 12px;
+  }
+  .table-row.no-alternatives {
+    text-align: center;
+    font-style: italic;
+    color: #888;
+    padding: 15px;
+    cursor: default;
+  }
+  .table-row.no-alternatives:hover {
+    background: transparent;
+  }
+</style>
