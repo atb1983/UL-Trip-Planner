@@ -77,6 +77,7 @@
         <div class="option-opt has-tooltip" data-value="ultralight" onclick="setSleepMode('ultralight', true)"><span>⚡</span>Ultralight
           <div class="custom-tooltip" style="width: 180px;">Minimalist setup. Requires experience and stable conditions to maintain safety.</div>
         </div>
+        <!-- Client-side: Ensure setSleepMode function correctly adds/removes 'active' class based on the selected mode, and that the 'sleep-mode-in' hidden input is read when calling getGearData on tab switch. -->
       </div>
       <div id="loadout-mini-loader" class="mini-spinner hidden"></div>
     </div>
@@ -182,7 +183,7 @@
       <!-- Consumables Row -->
       <div class="worn-items-row" style="flex-direction: column; gap: 4px; align-items: stretch; margin-top: 4px;">
         <div style="display: flex; justify-content: space-between; width: 100%;">
-          <div class="worn-label">🍎 CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
+          <div class="worn-label">🍶 CONSUMABLES: <span id="ft-cons-count">0</span> items</div>
           <div class="worn-value"><span id="ft-cons-weight">0.00</span>kg</div>
         </div>
         <div class="weight-bar-container" style="height: 3px; background: rgba(255,255,255,0.05); border: none;">

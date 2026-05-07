@@ -950,6 +950,55 @@ function getClothingLogicData() {
 }
 
 /**
+ * RPC to fetch alternative clothing suggestions for a given activity and clothing category.
+ * This is used by the client-side logic tuner to provide alternative options.
+ * @param {string} activity - The activity (e.g., "Hiking").
+ * @param {string} clothingCategoryKey - The specific clothing category key (e.g., "active", "static", "shell").
+ * @returns {Array<Object>} A list of alternative clothing items with their temp ranges.
+ */
+function getClothingAlternatives(activity, clothingCategoryKey) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetValues = repo.getClothingValues(); // Assumes this fetches data from the "Clothing & Activities" sheet
+    if (!sheetValues || sheetValues.length < 2) return [];
+
+    const header = sheetValues[0];
+    const activityColIdx = header.indexOf("Activity");
+    const tempRangeColIdx = header.indexOf("Temp Range");
+    // Convert category key (e.g., "active") to sheet column name (e.g., "Active Clothing")
+    const targetCategoryColName = clothingCategoryKey.charAt(0).toUpperCase() + clothingCategoryKey.slice(1) + " Clothing";
+    const targetCategoryColIdx = header.indexOf(targetCategoryColName);
+
+    if (activityColIdx === -1 || tempRangeColIdx === -1 || targetCategoryColIdx === -1) {
+      console.warn(`Missing expected column in Clothing & Activities sheet for category: ${targetCategoryColName}`);
+      return [];
+    }
+
+    const alternatives = new Map(); // Use a Map to store unique items by name
+
+    sheetValues.slice(1).forEach(row => {
+      if (row[activityColIdx]?.toLowerCase() === activity.toLowerCase()) {
+        const tempRange = row[tempRangeColIdx];
+        const itemsInCell = row[targetCategoryColIdx];
+
+        if (itemsInCell) {
+          itemsInCell.split(" + ").forEach(itemStr => {
+            const cleanName = itemStr.replace(/<[^>]*>?/gm, '').trim();
+            if (cleanName && !alternatives.has(cleanName)) { // Only add if not already present
+              alternatives.set(cleanName, { name: cleanName, category: clothingCategoryKey, tempRange: tempRange });
+            }
+          });
+        }
+      }
+    });
+
+    return Array.from(alternatives.values());
+  } catch (e) {
+    console.error("Error fetching clothing alternatives:", e);
+    return ErrorHandler.format(e);
+  }
+}
+/**
  * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
  */
 function getGearLogicHtml() {
