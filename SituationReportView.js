@@ -124,6 +124,7 @@ const SituationReportView = {
           background: #1a1a1a; border-radius: 12px; padding: 20px;
           box-shadow: 0 8px 32px rgba(0,0,0,0.4);
         }
+        .advice-card { overflow: visible; } /* Allow tooltips to break out */
         .situation-sub-card {
           background: rgba(255,255,255,0.03);
           border: 1px solid rgba(255,255,255,0.1);
@@ -154,6 +155,7 @@ const SituationReportView = {
            border-bottom: 2px solid rgba(52, 152, 219, 0.2); padding-bottom: 5px; margin-bottom: 5px;
            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
+        .briefing-header { overflow: visible; } /* Ensure header doesn't clip */
         .briefing-main-title { display: block; margin-bottom: 2px; }
         .briefing-meta-info {
           font-size: 11px; color: #fff; opacity: 0.6; 
@@ -211,14 +213,14 @@ const SituationReportView = {
            grid-column: span 2; 
         }
         details.sit-rep-details:hover { 
-           border-color: rgba(255,255,255,0.3);
-           box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 15px rgba(52, 152, 219, 0.4);
-           transform: translateY(-5px);
+           border-color: rgba(255,255,255,0.4);
+           box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 20px rgba(52, 152, 219, 0.6);
+           transform: translateY(-8px);
            z-index: 2;
            filter: brightness(1.1);
         }
         details.sit-rep-details:hover summary span:first-child {
-           transform: scale(1.2) translateY(-3px);
+           transform: scale(1.3) translateY(-4px);
         }
         details.sit-rep-details:active {
            transform: scale(0.98); /* Slightly shrink on click */
