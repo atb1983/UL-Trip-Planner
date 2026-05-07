@@ -82,11 +82,11 @@ window.addEventListener('load', function() {
           setActivity(p.activity || "Hiking 🏔️");
           document.getElementById('loc-in').value = p.cityInput || "";
           toggleClearBtn();
-          setForecastSource(p.weatherMode || "live");
+          setForecastSource(p.weatherMode || "live"); // No change here
           setStartDate(p.startDate || "0");
           setDuration(p.duration || "quick");
           const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
-          setSleepMode(preferredSleep, false);
+          // setSleepMode(preferredSleep, false); // Moved to draw() in Client_ResultDisplay.html to ensure DOM is ready
           setMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
           setDogComing(p.dogComing === undefined ? true : p.dogComing);
