@@ -413,11 +413,14 @@ function updateProgressBar(skipCelebration = false) {
   document.querySelectorAll('.pack-icon').forEach(icon => {
     const itemWeight = parseFloat(icon.getAttribute('data-weight') || 0);
     const isActive = icon.classList.contains('active');
+    const isWorn = icon.getAttribute('data-worn') === 'true';
+    const isConsumable = icon.getAttribute('data-cons') === 'true';
     
     const container = icon.closest('.card') || icon.closest('#checklist-container') || icon.closest('.advice-card');
     const catName = container ? (container.querySelector('h3 span:first-child, summary span:first-child')?.innerText || "Mission Gear") : "Gear";
     
-    let tip = isActive ? `Unpack item` : `Pack item`;
+    let action = isWorn ? 'Wear' : (isConsumable ? 'Verify' : 'Pack');
+    let tip = isActive ? `Un${action.toLowerCase()} item` : `${action} item`;
     const projected = isActive ? (packedWeight - itemWeight) : (packedWeight + itemWeight);
     
     tip += `\n⎯⎯⎯⎯\n`;
@@ -852,7 +855,7 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
            `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
            `</div>` +
-           `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="Pack this item">🎒</span>` +
+           `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${isWorn ? '👕' : (isConsumable ? '🍎' : '🎒')}</span>` +
          `</span>`;
 }
 </script>

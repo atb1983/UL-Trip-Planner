@@ -864,11 +864,11 @@ function resetWeightOverrides() {
 /**
  * Updated to support weight, consumable, and worn status.
  */
-function updateSingleWeightOverride(name, weight, isConsumable, isWorn) {
+function updateSingleWeightOverride(name, weight, isConsumable, isWorn, category) {
   const overrides = getWeightOverrides();
   // Clean name to remove icons for consistent mapping in User Properties
   const cleanKey = name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
-  overrides[cleanKey] = { weight, isConsumable, isWorn };
+  overrides[cleanKey] = { weight, isConsumable, isWorn, category };
   saveWeightOverrides(overrides);
 }
 
