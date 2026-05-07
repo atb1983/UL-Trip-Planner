@@ -211,13 +211,14 @@ const SituationReportView = {
            grid-column: span 2; 
         }
         details.sit-rep-details:hover { 
-           border-color: rgba(255,255,255,0.2);
-           box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-           transform: translateY(-3px);
+           border-color: rgba(255,255,255,0.3);
+           box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 15px rgba(52, 152, 219, 0.4);
+           transform: translateY(-5px);
            z-index: 2;
+           filter: brightness(1.1);
         }
         details.sit-rep-details:hover summary span:first-child {
-           transform: scale(1.15) translateY(-2px);
+           transform: scale(1.2) translateY(-3px);
         }
         details.sit-rep-details:active {
            transform: scale(0.98); /* Slightly shrink on click */
