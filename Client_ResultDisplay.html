@@ -240,7 +240,7 @@ function _updateWeatherCard(r) {
 
   // Get the weather card element once
   const weatherCardElement = document.getElementById('weather-card-id');
-  if (!weatherCardElement) {
+  if (!weatherCardElement || !w) {
     console.warn("Weather card element 'weather-card-id' not found. Skipping _updateWeatherCard.");
     return;
   }
@@ -311,7 +311,7 @@ function _updateWeatherCard(r) {
 
   // 5. Daylight Progress Bar
   const dlWrapper = document.getElementById('daylight-progress-wrapper');
-  if (dlWrapper && w.sunriseRaw && w.sunsetRaw) {
+  if (dlWrapper && w.sunriseRaw !== undefined && w.sunsetRaw !== undefined) {
     dlWrapper.classList.remove('hidden');
     document.getElementById('sunrise-today').innerText = w.sunrise;
     document.getElementById('sunset-today').innerText = w.sunset;
@@ -327,6 +327,9 @@ function _updateWeatherCard(r) {
       const m = Math.floor((remainingDaylightSeconds % 3600) / 60);
       document.getElementById('daylight-percent-text').innerText = `${h}h ${m}m`;
       document.getElementById('daylight-progress-fill').style.width = (elapsedDaylightSeconds / totalDaylightSeconds * 100) + '%';
+    } else {
+      document.getElementById('daylight-percent-text').innerText = "0h 0m";
+      document.getElementById('daylight-progress-fill').style.width = '100%';
     }
   }
 }
