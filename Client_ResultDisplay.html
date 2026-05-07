@@ -57,6 +57,10 @@ function draw(r, targetTab = 'briefing') { // Global function
     // Tab navigation
     if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
+    // After the target tab is made visible, ensure the sleep mode selection is applied
+    const preferredSleep = localStorage.getItem('preferred_sleep_mode') || r.sleepMode || "comfort";
+    setSleepMode(preferredSleep, false); // Re-apply the selection after DOM is ready
+
     console.log("> [DRAW] Layout visible. Updating sub-components...");
 
     _updateBasicUI(r);
