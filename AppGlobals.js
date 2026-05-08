@@ -975,9 +975,12 @@ function getClothingAlternatives(activity, clothingCategoryKey) {
     }
 
     const alternatives = new Map(); // Use a Map to store unique items by name
+    const targetActivity = activity.split(' ')[0].toLowerCase(); // e.g. "Hiking" from "Hiking 🏔️"
 
     sheetValues.slice(1).forEach(row => {
-      if (row[activityColIdx]?.toLowerCase() === activity.toLowerCase()) {
+      const sheetActivity = (row[activityColIdx] || "").toString().toLowerCase();
+      // More robust matching: Check if sheet activity name is contained within the app activity label
+      if (sheetActivity.includes(targetActivity)) {
         const tempRange = row[tempRangeColIdx];
         const itemsInCell = row[targetCategoryColIdx];
 
