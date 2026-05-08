@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0a0a0a;
+        --card: #141414;
+        --accent: #f1c40f;
+        --text: #f0f0f0;
+        --border: #2a2a2a;
+      }
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 20px;
+        line-height: 1.5;
+        overflow-x: hidden;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--accent);
+        padding-bottom: 10px;
+        margin-bottom: 25px;
+      }
+      .header h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
+      
+      .add-form { 
+        background: rgba(255,255,255,0.03);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 15px;
+        margin-bottom: 25px;
+      }
+      .input-group { margin-bottom: 15px; }
+      .input-group label { display: block; font-size: 10px; color: #888; text-transform: uppercase; font-weight: 800; margin-bottom: 5px; }
+      .input-group input {
+        width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: #fff; outline: none; font-size: 13px;
+      }
+      .btn-primary {
+        background: var(--accent); color: #000; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; font-size: 13px; width: 100%;
+      }
+      .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(241, 196, 15, 0.3); }
+
+      .place-list { display: flex; flex-direction: column; gap: 12px; }
+      .place-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+      }
+      .place-card:hover { transform: translateX(5px); background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.1); }
+      .place-image {
+        width: 70px; height: 70px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #111;
+      }
+      .place-info { flex: 1; min-width: 0; }
+      .place-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; display: block; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .place-links { font-size: 11px; display: flex; gap: 10px; }
+      .place-links a { color: var(--accent); text-decoration: none; opacity: 0.7; }
+      .place-links a:hover { opacity: 1; }
+      .place-actions { display: flex; gap: 8px; }
+      
+      .btn-select { background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
+      .btn-del { background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.2); color: #ff7675; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
+
+      #loading { text-align: center; padding: 60px; opacity: 0.6; }
+      .spinner-ring { width: 30px; height: 30px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; margin: 0 auto 15px; animation: spin 1s linear infinite; }
+      @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h2>🌟 BUCKET LIST</h2>
+      <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase;">Saved Destinations</div>
+    </div>
+
+    <div class="add-form">
+      <div class="input-group">
+        <label>Add New Place</label>
+        <input type="text" id="newPlaceInput" placeholder="e.g. Mount Fitz Roy, AR" onkeydown="if(event.key==='Enter') BucketList.add()">
+      </div>
+      <button class="btn-primary" id="btnAdd" onclick="BucketList.add()">➕ ADD TO BUCKET LIST</button>
+    </div>
+
+    <div id="loading">
+      <div class="spinner-ring"></div>
+      Consulting the archives...
+    </div>
+    <div id="placeList" class="place-list"></div>
+
+    <script>
+      const BucketList = {
+        state: { places: [] },
+        get server() { return (window.parent && window.parent.google) ? window.parent.google.script.run : google.script.run; },
+
+        init() {
+          this.server
+            .withSuccessHandler(data => {
+              document.getElementById('loading').style.display = 'none';
+              this.state.places = data || [];
+              this.render();
+            })
+            .getFavoritePlaces();
+        },
+
+        render() {
+          const container = document.getElementById('placeList');
+          container.innerHTML = this.state.places.length ? '' : '<div style="text-align:center; padding: 20px; opacity: 0.4;">No places saved yet.</div>';
+          this.state.places.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'place-card';
+            card.innerHTML = `
+              <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=100'}" class="place-image">
+              <div class="place-info">
+                <span class="place-name">${p.name}</span>
+                <div class="place-links">
+                  ${p.wiki ? `<a href="${p.wiki}" target="_blank">Wikipedia</a>` : ''}
+                </div>
+              </div>
+              <div class="place-actions">
+                <button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>
+                <button class="btn-del" onclick="BucketList.delete('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
+              </div>
+            `;
+            container.appendChild(card);
+          });
+        },
+
+        add() {
+          const val = document.getElementById('newPlaceInput').value.trim();
+          if (!val) return;
+          
+          const btn = document.getElementById('btnAdd');
+          btn.disabled = true;
+          btn.innerText = "⏳ VALIDATING...";
+
+          this.server
+            .withSuccessHandler(res => {
+              btn.disabled = false;
+              btn.innerText = "➕ ADD TO BUCKET LIST";
+              if (res.success) {
+                document.getElementById('newPlaceInput').value = '';
+                this.init();
+              } else {
+                alert("Error: " + res.error);
+              }
+            })
+            .validateAndAddFavorite(val);
+        },
+
+        select(name) {
+          if (window.parent && window.parent.selectBucketLocation) {
+            window.parent.selectBucketLocation(name);
+          } else {
+            alert("Selected: " + name);
+          }
+        },
+
+        delete(name) {
+          if (!confirm(`Remove "${name}" from favorites?`)) return;
+          this.server.withSuccessHandler(() => this.init()).deleteFavoritePlace(name);
+        }
+      };
+
+      window.onload = () => BucketList.init();
+    </script>
+  </body>
+</html>
