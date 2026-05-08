@@ -101,7 +101,9 @@ const SituationReportView = {
             ${weatherHtml}
           </div>
         </div>
+        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5;">
           ${planSummary}
+        </div>
       </div>`;
 
     return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
