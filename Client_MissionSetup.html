@@ -102,25 +102,36 @@ window.addEventListener('load', function() {
           const ageMs = Date.now() - (r.timestamp || 0);
           
           if (window.isMissionLocked) {
+            // Determine the target tab based on persisted state or defaults
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (!initialTargetTab) {
+              initialTargetTab = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
+            }
+
             lastApiResult = r;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
-            const inJournalMode = localStorage.getItem('journal_mode') === 'true';
-            if (inJournalMode) {
-              draw(lastApiResult, 'journal');
-            } else {
+            draw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+          } 
+          else if (ageMs > 2000 || r.startDate === undefined) {
+            // Determine the target tab based on persisted state or defaults
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (!initialTargetTab) {
+              initialTargetTab = 'briefing'; // Default to briefing if not locked
+            }
+            process(true, false, initialTargetTab);
+          } else {
+            // Determine the target tab based on persisted state or defaults
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (!initialTargetTab) {
+              initialTargetTab = 'briefing'; // Default to briefing if not locked
+            }
+
               if (loader) loader.classList.add('hidden');
               updateActiveMissionSummaryCard(lastApiResult); 
               if (setupView) setupView.classList.remove('hidden');
               changeStep(0);
               displayMissionCompletedStatus();
               updateActiveMissionBadgeVisibility();
-            }
-          } 
-          else if (ageMs > 2000 || r.startDate === undefined) {
-            process(true);
-          } else {
-            if (window.isMissionLocked && state.deployedAt && r) r.deployedAt = state.deployedAt;
-            draw(r);
           }
           updateActiveMissionBadgeVisibility();
         } else {
@@ -185,7 +196,7 @@ window._confirmStartFreshTrip = function() {
 window.completedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
 
-function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) { // Global function
+function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
   
   if (!isSilent) {
