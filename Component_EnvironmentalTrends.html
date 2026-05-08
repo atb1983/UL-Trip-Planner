@@ -1,0 +1,43 @@
+<details class="sit-rep-details" id="environmental-trends-card-id" style="grid-column: span 3;">
+  <summary>
+    <span style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
+      <span id="environmental-trends-icon-grid" style="font-size: 32px;">📈</span>
+      <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">Environmental Trends</span>
+    </span>
+    <small style="display: inline; font-weight: normal; margin-left: 8px; opacity: 0.5; text-transform: none; font-size: 11px;">Hourly forecast for the mission window.</small>
+  </summary>
+  <div class="details-content" id="environmental-trends-content-injection" style="padding: 15px;">
+    <!-- Graphs will be injected here -->
+  </div>
+  <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px; padding-left: 15px; padding-right: 15px;">
+    📍 Visual representation of key environmental factors over time.
+  </div>
+
+  <style>
+    #environmental-trends-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(26,26,26,0.3) 0%, rgba(10,10,10,0.85) 100%), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid var(--accent);
+      transition: all 0.3s ease;
+      padding: 0 10px;
+      min-height: 110px;
+    }
+    #environmental-trends-card-id.sit-rep-details[open] {
+      background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
+      min-height: auto;
+    }
+    #environmental-trends-card-id summary {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+    }
+    #environmental-trends-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+  </style>
+</details>

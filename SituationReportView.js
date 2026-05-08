@@ -79,8 +79,8 @@ const SituationReportView = {
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">${data.startDay.icon}</span> <b>${data.startDay.name}</b>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${data.intensityIndicator}</span> <b>${data.activity}</b> (${capitalizedDur})
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="font-size: 16px;">🛌</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
           <br>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">

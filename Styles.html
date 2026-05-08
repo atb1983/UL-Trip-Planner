@@ -2092,6 +2092,16 @@ body {
       filter: blur(15px) brightness(0.7);
       transition: filter 0.8s cubic-bezier(0.4, 0, 0.2, 1);
     }
+
+    /* Main Briefing Card Pulse */
+    .advice-card.briefing {
+      animation: pulse-border 3s infinite ease-in-out;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+      50% { border-color: rgba(52, 152, 219, 0.4); box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 15px rgba(52, 152, 219, 0.3); }
+
+    }
     letter-spacing: 0.5px;
     text-transform: uppercase;
     display: inline-flex;
