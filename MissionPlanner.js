@@ -203,9 +203,9 @@ class MissionPlanner {
       
       if (result.weather.days) {
         result.weather.days.forEach((day, idx) => {
-          // Keep hourly data only for the first 24h block (required for Sky Timeline).
-          // Pruning subsequent days significantly reduces payload weight
-          if (idx > 0) delete day.hourly;
+          // Keep hourly data only for the selected mission day block (required for Sky Timeline/Graphs).
+          // Pruning non-mission days significantly reduces payload weight to stay under 50KB.
+          if (idx !== startIdx) delete day.hourly;
         });
       }
 
