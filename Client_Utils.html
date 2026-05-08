@@ -251,7 +251,8 @@ window.generateMissionCardHtml = function(r, options = {}) {
   const { 
     photoUrl = window.ADVENTURE_IMAGES[0], 
     title = "", 
-    isDashboard = false,
+    isDashboard = false, // This is used to determine the ID of the title element
+    reRenderDashboard = false, // New option to trigger dashboard re-render after shuffle
     showShuffle = true,
     actionButtonsHtml = "" 
   } = options;
@@ -366,8 +367,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
           ${countdownHtml}
         </div>
         <div style="display: flex; align-items: center;">
-          ${actionButtonsHtml}
-          ${shuffleBtn}
+          ${actionButtonsHtml} ${showShuffle ? `<button onclick="window.shuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : ''}
         </div>
       </div>
 
