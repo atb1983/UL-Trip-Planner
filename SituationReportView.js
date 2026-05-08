@@ -350,7 +350,7 @@ const SituationReportView = {
     const grayscaleStyle = isPacked ? 'opacity: 0.6; filter: grayscale(1);' : '';
     // If logicContext exists, we enable the "Tuning" click handler
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}"` : "";
-    const clickHandler = canTune ? `onclick="openLogicTuner(event, this)"` : `onclick="toggleCustomTooltip(event, this)"`;
+    const clickHandler = canTune ? `onclick="openLogicTuner(event, this)" data-section="${logicContext.section}"` : `onclick="toggleCustomTooltip(event, this)"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} has-tooltip ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${tuneAttr} style="${itemStyle};">` +

@@ -42,19 +42,22 @@
   let allGearItems = [];
   let currentLogicKey = '';
   let currentLogicType = '';
+  let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
 
   /**
    * Opens the Gear Logic Tuner modal.
    * @param {string} logicKey - The unique key for the clothing rule (e.g., "hiking_5-8c_comfort").
    * @param {string} logicType - The specific clothing layer being tuned (e.g., "active", "shell").
-   * @param {string} currentItem - The currently suggested item for this layer.
+   * @param {string} currentItem - The currently suggested item for this layer. (e.g., "active", "pad", "dogActive").
    * @param {object} fullClothingObject - The complete clothing object for the current rule.
    * @param {string} gearRange - Optional temperature range description.
+   * @param {string} logicSection - The section this item belongs to (e.g., "clothing", "sleep", "dog").
    */
-  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "") {
+  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing") {
     currentLogicKey = logicKey;
     currentLogicType = logicType;
+    currentLogicSection = logicSection; // Store the section
     currentClothingState = { ...fullClothingObject }; // Clone to avoid direct modification
 
     document.getElementById('tuner-logic-type-display').innerText = logicType.toUpperCase();
@@ -78,7 +81,7 @@
     listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading recommendations...</div>';
 
     // 1. Fetch contextual alternatives first (from Clothing sheet logic)
-    if (lastApiResult && lastApiResult.activity && currentLogicType) {
+    if (lastApiResult && lastApiResult.activity && currentLogicType && currentLogicSection) {
       google.script.run
         .withSuccessHandler(alts => {
           displayAlternatives(alts);
@@ -93,7 +96,7 @@
             }).getAllGearItems();
           }
         })
-        .getClothingAlternatives(lastApiResult.activity, currentLogicType);
+        .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType); // Call the new generic RPC
     }
   }
 
@@ -179,7 +182,7 @@
         alert("Failed to update logic: " + err);
         console.error("Logic Tuner Save Error:", err);
       })
-      .updateClothingOverride(currentLogicKey, cleanedClothingState);
+      .updateGearOverride(currentLogicSection, currentLogicKey, cleanedClothingState); // Call the new generic RPC
   }
 </script>
 
