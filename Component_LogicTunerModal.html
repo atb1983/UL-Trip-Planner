@@ -6,7 +6,7 @@
     </div>
     <div class="modal-body" style="padding: 15px;">
       <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
-        Adjust the suggested gear for <b id="tuner-logic-type-display"></b>.
+        Fine-tune the recommendation for <b id="tuner-logic-type-display" style="color: var(--accent);"></b>.
       </p>
 
       <div class="log-textarea-group" style="margin-bottom: 15px;">
@@ -181,70 +181,66 @@
 </script>
 
 <style>
-  /* Styles for the new modal */
   #logic-tuner-modal .modal-content {
     background: #1a1a1a;
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 12px;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.8);
   }
   #logic-tuner-modal .modal-header {
-    background: #222;
-    border-bottom: 1px solid #333;
+    background: #252525;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
   }
   #logic-tuner-modal .modal-header h3 {
     color: var(--accent);
     font-size: 16px;
+    letter-spacing: 0.5px;
+    font-weight: 800;
   }
   .alternatives-container {
     border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
-    background: rgba(0,0,0,0.2);
-    margin-top: 10px;
+    background: #111;
+    margin-top: 12px;
   }
   .table-header {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
-    background: rgba(255,255,255,0.05);
-    padding: 10px 15px;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.03);
+    padding: 12px 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
   }
   .header-cell {
-    font-size: 10px;
-    color: #888;
+    font-size: 9px;
+    color: #555;
     text-transform: uppercase;
     font-weight: 900;
-    letter-spacing: 0.5px;
+    letter-spacing: 1px;
   }
   .tuner-alternative-row {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
     padding: 10px 15px;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
-    transition: background 0.2s ease;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    transition: all 0.2s ease;
     cursor: pointer;
   }
   .tuner-alternative-row:last-child { border-bottom: none; }
-  .tuner-alternative-row:hover { background: rgba(52, 152, 219, 0.1); }
-  .tuner-alternative-row.selected { background: rgba(52, 152, 219, 0.2); border-left: 3px solid var(--accent); padding-left: 12px; }
-  
+  .tuner-alternative-row:hover { background: rgba(255,255,255,0.04); color: var(--accent); }
+  .tuner-alternative-row.selected { background: rgba(52, 152, 219, 0.15); border-left: 4px solid var(--accent); padding-left: 11px; }
+
   .tuner-alternative-row .cell {
-    font-size: 14px;
+    font-size: 13px;
     color: #eee;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .tuner-alternative-row .cat, .tuner-alternative-row .range {
-    font-size: 11px;
-    color: #888;
+    font-size: 10px;
+    color: #777;
     text-transform: capitalize;
     align-self: center;
-  }
-  .tuner-alternative-item.selected {
-    background: var(--accent);
-    color: white;
-    font-weight: bold;
   }
 </style>
