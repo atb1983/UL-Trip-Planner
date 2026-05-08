@@ -836,6 +836,16 @@ function openExternal(type) { // Global function
 }
 
 function backToWizard() { // Global function
+  // 1. Clear packed state completely as requested when replanning
+  localStorage.removeItem('gear_checklist_state');
+  // Reset local Api Result packed status if applicable
+  if (lastApiResult) localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult));
+  
+  google.script.run.withFailureHandler(handleGlobalError).clearChecklistState();
+
+  // Reactive UI update to reflect cleared state immediately
+  if (typeof updateProgressBar === 'function') updateProgressBar(true);
+
   // Reset tab state to Briefing for next mission
   if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');

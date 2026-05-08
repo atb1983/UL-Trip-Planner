@@ -143,6 +143,75 @@ const SituationReportView = {
            position: absolute; top: -30px; right: -15px; font-size: 180px; opacity: 0.04; 
            pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
         }
+        .gear-item-packable { 
+           cursor: pointer; 
+           transition: all 0.2s ease;
+        }
+        .gear-item-packable:hover {
+           background-color: rgba(255,255,255,0.08) !important;
+        }
+        
+        /* Gear Action Popover */
+        .gear-action-popover {
+           position: fixed;
+           background: rgba(30, 30, 30, 0.85);
+           backdrop-filter: blur(12px);
+           -webkit-backdrop-filter: blur(12px);
+           border: 1px solid rgba(255,255,255,0.15);
+           border-radius: 12px;
+           box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+           z-index: 11000; /* Higher than modal-overlay (10000) */
+           padding: 12px;
+           width: 260px;
+           pointer-events: auto;
+           animation: popover-entrance 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+           display: flex;
+           flex-direction: column;
+           gap: 8px;
+        }
+        @keyframes popover-entrance {
+           from { opacity: 0; transform: scale(0.9) translateY(10px); }
+           to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .popover-header {
+           border-bottom: 1px solid rgba(255,255,255,0.1);
+           padding-bottom: 8px;
+           margin-bottom: 4px;
+        }
+        .popover-title { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .popover-weight { font-size: 11px; color: #888; margin-top: 2px; }
+        
+        .popover-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .popover-action-btn {
+           background: rgba(255,255,255,0.05);
+           border: 1px solid rgba(255,255,255,0.1);
+           border-radius: 8px;
+           padding: 8px 0;
+           display: flex;
+           flex-direction: column;
+           align-items: center;
+           gap: 4px;
+           cursor: pointer;
+           transition: all 0.2s;
+        }
+        .popover-action-btn:hover { background: rgba(52, 152, 219, 0.2); border-color: var(--accent); }
+        .popover-action-btn.active { background: var(--accent); border-color: #fff; }
+        .popover-action-btn span { font-size: 18px; }
+        .popover-action-btn small { font-size: 8px; font-weight: 800; text-transform: uppercase; color: #aaa; }
+        .popover-action-btn.active small { color: #fff; }
+        
+        .popover-rec-badge {
+           background: rgba(230, 126, 34, 0.1);
+           border: 1px solid rgba(230, 126, 34, 0.3);
+           border-radius: 6px;
+           padding: 6px;
+           font-size: 10px;
+           color: #e67e22;
+           display: flex;
+           align-items: center;
+           gap: 6px;
+           margin-top: 4px;
+        }
         .mission-score-badge {
           position: absolute; top: 12px; right: 12px;
           font-size: 10px; padding: 3px 6px;
@@ -329,34 +398,30 @@ const SituationReportView = {
     const canTune = !!logicContext;
     
     // Extract clean name for the click handler to avoid HTML breakage
-    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
+    // Escape double quotes for data attributes
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
     const displayText = displayName || name;
     
-    let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
-    if (category) tooltipContent += `<br>Category: ${category}`;
-    if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
-    if (isWorn) tooltipContent += `<br>👕 Worn Item`;
-    if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
-
     const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
     const categoryColor = isEssentialsCategory ? (this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other']) : 'transparent';
     const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
     
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply border and bg
+    const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,0.1);`; // Added dashed bottom border for affordance
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     const grayscaleStyle = isPacked ? 'opacity: 0.6; filter: grayscale(1);' : '';
-    // If logicContext exists, we enable the "Tuning" click handler
-    const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}"` : "";
-    const clickHandler = canTune ? `onclick="openLogicTuner(event, this)" data-section="${logicContext.section}"` : `onclick="toggleCustomTooltip(event, this)"`;
+    
+    // Popover Context attributes
+    const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
+    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
+    const clickHandler = `onclick="openGearActionPopover(event, this)"`;
 
     const normName = GearUtils.normalize(cleanNameForJs);
-    return `<span class="gear-item-packable ${packedClass} has-tooltip ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${tuneAttr} style="${itemStyle};">` +
+    return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};">` +
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
-               `${canTune ? '<span class="tune-indicator">⚙️</span>' : ''}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}" style="${grayscaleStyle}">${isWorn ? '👕' : (isConsumable ? '🍶' : '🎒')}</span>` +
            `</span>`;
@@ -545,19 +610,22 @@ const SituationReportView = {
   },
 
   renderGearLogisticsSummary(data) {
-    const isStandard = data.clothing.includes("Standard layers");
-    const tacticsLine = (data.advice === "No tactical adjustments.")
+    const hasWarnings = data.advice && data.advice !== "No tactical adjustments.";
+    const tacticsLine = !hasWarnings
       ? `Operational profile: Standard layers.`
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
+
+    const warningIndicator = hasWarnings ? '<span style="color:#f1c40f; margin-left: 6px; font-size: 14px;" title="Tactical Alerts Active">⚠️</span>' : '';
+    const openAttr = hasWarnings ? 'open' : '';
 
     const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;"> ${data.gearRange} SETUP</span>`;
     const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
 
     return `
-      <details class="gear-logic-collapsible" style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
+      <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}${warningIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
