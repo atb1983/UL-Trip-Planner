@@ -2,6 +2,8 @@
 /**
  * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
  */
+window.currentJournalPhaseIdx = 0;
+window.journalWizardConfig = null;
 
 // Define sections for navigation and completion status globally
 const JOURNAL_SECTIONS_CONFIG = [
@@ -10,6 +12,12 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.title && draft.title.trim().length > 0,
     getValueIcon: (draft) => draft.title ? '📝' : null 
   },
+  {
+    id: 'tags-section', label: 'Tags', icon: '🏷️', color: '#9b59b6',
+    check: (draft, r) => draft.tags && draft.tags.length > 0,
+    getValueIcon: (draft) => draft.tags && draft.tags.length > 0 ? '🏷️' : null
+  },
+
   { 
     id: 'visual-memories-section', label: 'Visuals', icon: '📸', color: '#9b59b6', 
     check: (draft, r) => !!draft.photoUrl || !!draft.activityLink,
@@ -51,8 +59,9 @@ const JOURNAL_SECTIONS_CONFIG = [
   },
   { 
     id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: '#3498db', 
-    check: (draft, r) => !!r.weather,
-    getValueIcon: (draft, r) => r.weather ? '🌍' : null
+    check: (draft, r) => true, // Telemetry is auto-completed
+    getValueIcon: (draft, r) => r.weather ? '🌍' : null,
+    isTelemetry: true
   },
   { 
     id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: '#3498db', 
@@ -66,6 +75,122 @@ const JOURNAL_SECTIONS_CONFIG = [
 ];
 
 /**
+ * One-Tap Vibe Mode: Quick selection that updates the draft and preview.
+ */
+window.quickVibeLog = function(vibe) {
+  window.setJournalOption('trip', vibe);
+  showToast(`Mission marked as ${vibe.toUpperCase()}!`);
+  
+  // If it's a simple mission, jump straight to the summary
+  if (window.journalWizardConfig?.isSimpleMission) {
+    window.goToJournalPhase(window.journalWizardConfig.activePhases.length - 1);
+  }
+};
+
+/**
+ * Progressive Disclosure: Navigation logic.
+ */
+window.changeJournalPhase = function(delta) {
+  const newIdx = window.currentJournalPhaseIdx + delta;
+  if (newIdx >= 0 && newIdx < window.journalWizardConfig.activePhases.length) {
+    window.goToJournalPhase(newIdx);
+  }
+};
+
+window.goToJournalPhase = function(idx) {
+  window.currentJournalPhaseIdx = idx;
+  window.updateJournalWizardUI();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.updateJournalWizardUI = function() {
+  const config = window.journalWizardConfig;
+  if (!config) return;
+
+  const currentPhase = config.activePhases[window.currentJournalPhaseIdx];
+  
+  // Update visibility of sections
+  document.querySelectorAll('.journal-section').forEach(sec => {
+    const sid = sec.getAttribute('data-section-id');
+    const isVisible = currentPhase.sections.includes(sid) || sid === 'journal-narrative-section';
+    sec.style.display = isVisible ? 'flex' : 'none';
+  });
+
+  // Special handling for Telemetry styling
+  document.querySelectorAll('.journal-section').forEach(sec => {
+    const sid = sec.getAttribute('data-section-id');
+    const config = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
+    if (config?.isTelemetry) sec.classList.add('telemetry-mode');
+  });
+
+  // Update Stepper
+  const stepper = document.getElementById('journal-wizard-stepper');
+  if (stepper) {
+    stepper.innerHTML = config.activePhases.map((p, i) => `
+      <div class="journal-step ${i === window.currentJournalPhaseIdx ? 'active' : ''}" onclick="window.goToJournalPhase(${i})">
+        <span class="journal-step-icon">${p.icon}</span>
+        <span class="journal-step-label">${p.title}</span>
+      </div>
+    `).join('');
+  }
+
+  // Update Buttons
+  const btnBack = document.getElementById('btn-journal-prev');
+  const btnNext = document.getElementById('btn-journal-next');
+  if (btnBack) btnBack.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
+  if (btnNext) {
+    const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
+    btnNext.innerHTML = isLast ? '🏁 FINISH ADVENTURE' : 'NEXT STEP ⮕';
+    btnNext.onclick = isLast ? () => window.saveCurrentTripLog() : () => window.changeJournalPhase(1);
+    btnNext.style.background = isLast ? '#2ecc71' : 'var(--accent)';
+  }
+
+  window.updateSocialPreview();
+};
+
+/**
+ * Real-time dopamine loop: Updates a visual card preview as they type.
+ */
+window.updateSocialPreview = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  const previewTitle = document.getElementById('preview-card-title');
+  const previewImg = document.getElementById('preview-card-img');
+  const previewVibe = document.getElementById('preview-card-vibe');
+  
+  if (previewTitle) previewTitle.innerText = draft.title || "Adventure Log";
+  if (previewImg && draft.photoUrl) previewImg.style.backgroundImage = `url('${draft.photoUrl}')`;
+  
+  const vibeEmoji = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[draft.trip] || '🏔️';
+  if (previewVibe) previewVibe.innerText = vibeEmoji;
+
+  const previewTags = document.getElementById('preview-card-tags');
+  if (previewTags && draft.tags) {
+    previewTags.innerHTML = draft.tags.map(t => `<span style="font-size: 9px; background: rgba(162, 155, 254, 0.1); color: #a29bfe; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(162, 155, 254, 0.2);">${t}</span>`).join('');
+  }
+};
+
+/**
+ * Sharing Handlers: Fixes Uncaught TypeError by providing global definitions.
+ */
+window.shareAdventureNarrative = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (!lastApiResult) return showToast("No trip data available to share.");
+  
+  google.script.run
+    .withSuccessHandler(text => { if (text) copyToClipboard(text, "Social summary copied! 📋"); })
+    .getShortAdventureNarrative(draft, lastApiResult);
+};
+
+window.shareAdventure = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (!lastApiResult) return showToast("No mission data available.");
+
+  google.script.run
+    .withSuccessHandler(html => { if (html) showWebAppModal(html, "📲 SOCIAL CARD PREVIEW"); })
+    .generateSocialShareHtml(draft, lastApiResult);
+};
+
+/**
  * Main entry point to render the journal interface.
  */
 window.renderTripNotesPanel = function(missionResult, logEntry = null) {
@@ -74,6 +199,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     console.error("> [JOURNAL2] CRITICAL: trip-notes-panel DOM element NOT found.");
     return;
   }
+
+  window.journalWizardConfig = missionResult.journalConfig;
 
   console.log("> [JOURNAL2] renderTripNotesPanel initiated. Mission data available:", !!missionResult);
 
@@ -102,8 +229,15 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     const getAstroSummary = (events) => (events && events.length > 0) ? events.map(e => e.name).join(', ') : 'No special events.';
     const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
 
-    const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+    let draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     
+    // Anchor: If the draft belongs to a different mission iteration, clear it to start fresh
+    // This allows the journal to survive a 'Finish' but reset when a 'New Trip' is planned.
+    if (draft.missionTimestamp && r.timestamp && draft.missionTimestamp !== r.timestamp) {
+      console.log("> [JOURNAL] New mission detected (ID mismatch). Clearing stale draft.");
+      draft = {}; 
+    }
+
     // Requirement: Pre-populate Visual Memories with summary bg image URL if empty
     if (!draft.photoUrl) {
       draft.photoUrl = localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
@@ -129,34 +263,31 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
         ${window.generateMissionCardHtml ? window.generateMissionCardHtml(r, {
           photoUrl: photoUrl,
           title: draft.title || "",
+          tags: draft.tags || [],
           isDashboard: false,
           actionButtonsHtml: '',
           showShuffle: true
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         
-        <div class="journal-sticky-header" style="position: sticky; top: -1px; z-index: 100; background: #1a1a1a; box-shadow: 0 4px 20px rgba(0,0,0,0.4); border-bottom: 1px solid rgba(255,255,255,0.1);">
-          <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
-             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Toolkit</div>
-                <div id="journal-progress-container" style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
-                   <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                      <div id="journal-progress-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s ease;"></div>
-                   </div>
-                   <span id="journal-progress-text" style="font-size: 9px; font-weight: 900; color: #2ecc71;">0%</span>
-                </div>
-             </div>
-             <button onclick="window.shareAdventureNarrative()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(162, 155, 254, 0.1); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; border-radius: 6px;">📲 SHARE</button>
-             <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; margin-right: 10px;">Draft Saved</small>
-             <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
-          </div>
-
-          <div class="journal-section-nav" id="journal-section-nav" style="margin: 0; padding: 12px 10px; border-top: none;">
-            <!-- Section navigation buttons will be rendered here -->
-          </div>
+        <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
+           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Rating</div>
+              <div id="journal-progress-container" style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+                 <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                    <div id="journal-progress-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s ease;"></div>
+                 </div>
+                 <span id="journal-progress-text" style="font-size: 9px; font-weight: 900; color: #2ecc71;">0%</span>
+              </div>
+           </div>
+           <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; margin-right: 10px;">Draft Saved</small>
+           <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
         </div>
 
-        <div id="journal-narrative-preview-container" style="padding: 0 20px 20px 20px;"></div>
+        <div class="journal-section-nav" id="journal-section-nav" style="margin: 15px 10px 20px 10px; padding: 15px 0; border-top: 1px dashed rgba(255,255,255,0.1);">
+          <!-- Section navigation buttons will be rendered here -->
+        </div>
 
+  
         <div id="journal-fields-container" style="padding: 0 20px;">
           <div class="journal-section sec-blue" id="journal-entry-title-section" data-section-id="journal-entry-title-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
@@ -177,6 +308,30 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                        placeholder="Quick summary of the day's vibe..."
                        oninput="updateCharCounter('journal-desc', 140); debouncedSaveJournalDraft();">${draft.desc || ''}</textarea>
                 <span id="journal-desc-counter" class="char-counter">0/140</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="journal-section sec-purple" id="tags-section" data-section-id="tags-section">
+            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+              <span>🏷️ Tags</span>
+              <span class="section-status-icon"></span>
+            </span>
+            <div class="journal-section-content">
+              <div class="log-textarea-group" style="margin-bottom: 15px;">
+                <label>Add Tags (e.g., #newplace, #bikepacking)</label>
+                <input type="text" id="tag-input" class="log-textarea" style="padding: 12px; min-height: auto;"
+                       placeholder="Type a tag and press Enter" onkeydown="handleTagInput(event)">
+              </div>
+              <div id="tags-display" class="tags-display-container">
+                <!-- Tags will be rendered here -->
+              </div>
+              <div id="tag-suggestions" class="tag-suggestions-container">
+                <span class="tag-suggestion-item" onclick="addTag('bikepacking')">#bikepacking</span>
+                <span class="tag-suggestion-item" onclick="addTag('newplace')">#newplace</span>
+                <span class="tag-suggestion-item" onclick="addTag('ultralight')">#ultralight</span>
+                <span class="tag-suggestion-item" onclick="addTag('winter')">#winter</span>
+                <span class="tag-suggestion-item" onclick="addTag('solo')">#solo</span>
               </div>
             </div>
           </div>
@@ -230,8 +385,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                      class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}" 
                      style="width: 100%; border-radius: 8px; margin-top: 10px;"
                      onerror="this.classList.add('hidden')">
-              </div>
-              <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
+              </div> 
+              <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0; max-width: 350px;">
                 <label>🔗 Activity Link (e.g., Strava)</label>
                 <input type="text" id="activity-link" class="log-textarea" style="padding: 12px; min-height: auto;"
                        placeholder="Paste link to Strava, GaiaGPS, etc." value="${draft.activityLink || ''}"
@@ -271,29 +426,30 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
               <span class="section-status-icon"></span>
             </span>
             <div class="journal-section-content">
-              <div class="tech-receipt" style="background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.2); border-radius: 8px; padding: 20px; font-family: 'Courier New', Courier, monospace; position: relative; overflow: hidden;">
-                <div style="position: absolute; top: 10px; right: 10px; font-size: 10px; opacity: 0.3; text-transform: uppercase;">Verified Data</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; border-bottom: 1px dashed rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 15px;">
-                  <div>
-                    <small style="font-size: 9px; opacity: 0.5;">OBSERVATION:</small>
-                    <div style="font-size: 13px; color: var(--accent); font-weight: bold;">${r.weather?.lastUpdated || 'N/A'}</div>
-                  </div>
-                  <div>
-                    <small style="font-size: 9px; opacity: 0.5;">SKY:</small>
-                    <div style="font-size: 13px;">${weatherSummary}</div>
-                  </div>
-                  <div>
-                    <small style="font-size: 9px; opacity: 0.5;">SOLAR:</small>
-                    <div style="font-size: 13px;">🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}</div>
-                  </div>
-                  <div>
-                    <small style="font-size: 9px; opacity: 0.5;">LUNAR:</small>
-                    <div style="font-size: 13px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
-                  </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(52, 152, 219, 0.1); border-left: 2px solid #3498db; border-style: solid;">
+                   <small class="tech-stat-label">🕒 Observation</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.lastUpdated || 'N/A'}</div>
                 </div>
-                <div>
-                  <small style="font-size: 9px; opacity: 0.5;">CELESTIAL EVENT:</small>
-                  <div style="font-size: 12px; color: #a29bfe;">${r.primaryAstroEventSummary}</div>
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+                   <small class="tech-stat-label">🌤️ Conditions</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${weatherSummary}</div>
+                </div>
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(241, 196, 15, 0.1); border-left: 2px solid #f1c40f; border-style: solid;">
+                   <small class="tech-stat-label">🌅 Solar (SR/SS)</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.sunrise} / ${r.weather?.sunset}</div>
+                </div>
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 2px solid #e74c3c; border-style: solid;">
+                   <small class="tech-stat-label">🌡️ Thermal (H/L)</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div>
+                </div>
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(162, 155, 254, 0.1); border-left: 2px solid #a29bfe; border-style: solid;">
+                   <small class="tech-stat-label">🌙 Lunar</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
+                </div>
+                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
+                   <small class="tech-stat-label">🔭 Celestial</small>
+                   <div class="tech-stat-value" style="font-size: 11px;">${r.primaryAstroEventSummary}</div>
                 </div>
               </div>
               <div class="tech-stat-row" style="margin-top: 8px; padding: 10px; background: rgba(230, 126, 34, 0.1); border-left: 2px solid #e67e22; border-style: solid;">
@@ -462,18 +618,12 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
               <div class="log-textarea-group">
                 <label>Highlights & Wins</label>
-                <div class="quick-tag-row" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none;">
-                  ${['🏔️ Summit', '🦌 Wildlife', '🌅 Sunset', '☕ Coffee', '🧘 Peace', '🏃 PB'].map(tag => `<button class="quick-tag-chip" onclick="addQuickTag('trip-notes', '${tag}')">${tag}</button>`).join('')}
-                </div>
                 <textarea id="trip-notes" class="log-textarea" placeholder="What went well? Top moments..." rows="3" oninput="updateCharCounter('trip-notes', 500); debouncedSaveJournalDraft();">${draft.notes || ''}</textarea>
                 <span id="trip-notes-counter" class="char-counter">0/500</span>
               </div>
 
               <div class="log-textarea-group">
                 <label>Challenges & Lessons</label>
-                <div class="quick-tag-row" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none;">
-                  ${['🩹 Blister', '🌧️ Soaked', '📉 Bonk', '🧭 Lost', '🦟 Bugs', '🔋 Low Power'].map(tag => `<button class="quick-tag-chip" onclick="addQuickTag('trip-challenges', '${tag}')">${tag}</button>`).join('')}
-                </div>
                 <textarea id="trip-challenges" class="log-textarea" placeholder="What failed? Lessons for next time..." rows="3" oninput="updateCharCounter('trip-challenges', 500); debouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span>
               </div>
@@ -482,9 +632,23 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           </div>
         </div>
 
+         <div id="journal-narrative-preview-container" style="padding: 0 20px; margin-bottom: 15px;">
+           <div class="journal-section sec-blue" id="journal-narrative-section" data-section-id="journal-narrative-section">
+              <span class="journal-section-title" onclick="window.toggleJournalSection(this)">
+                <span>📖 Live Narrative Preview</span>
+                <span class="section-status-icon"></span>
+              </span>
+              <div class="journal-section-content" id="journal-narrative-content-box" style="padding: 15px 0;">
+                <div class="narrative-preview-box" style="background: linear-gradient(145deg, rgba(52, 152, 219, 0.08), rgba(0,0,0,0.2)); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 12px; padding: 18px; position: relative; overflow: hidden; animation: tabFadeIn 0.5s ease-out;">
+                  <div id="narrative-text-display" style="font-size: 16px; line-height: 1.7; color: #f0f0f0; font-family: 'Georgia', serif; font-style: italic; text-shadow: 0 1px 2px rgba(0,0,0,0.5);"></div>
+                </div>
+              </div>
+           </div>
+        </div>
+
+    
         <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
-          <button onclick="window.downloadJournalOnlyPdf(event)" style="margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); height: 55px; border-radius: 12px; font-size: 14px; font-weight: 800; letter-spacing: 1px; width: 100%;">📄 EXPORT JOURNAL REPORT</button>
-          <button onclick="window.saveCurrentTripLog()" style="margin: 0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH & COMPLETE ADVENTURE</button>
+          <button id="btn-finish-adventure" onclick="window.saveCurrentTripLog(event)" style="margin: 0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH ADVENTURE</button>
         </div>
       </div>
     `;
@@ -495,6 +659,10 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     updateCharCounter('journal-desc', 140);
     updateCharCounter('location-notes', 200);
     updateCharCounter('trip-notes', 500);
+    
+    // Initialize tags
+    if (draft.tags) renderTags(draft.tags);
+
 
   // Initialize section collapse states
   JOURNAL_SECTIONS_CONFIG.forEach(section => {
@@ -559,6 +727,9 @@ window.populateGoodDefaults = function() {
   if (lastApiResult) {
     window.renderTripNotesPanel(lastApiResult);
     showToast("✨ Applied Ideal Defaults");
+    // Re-render tags after populating defaults
+    const updatedDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+    if (updatedDraft.tags) renderTags(updatedDraft.tags);
     updateAdventureNarrativePreview();
   }
 };
@@ -567,22 +738,26 @@ window.populateGoodDefaults = function() {
  * Updates the live narrative preview by calling the server.
  */
 window.updateAdventureNarrativePreview = function() {
-  const container = document.getElementById('journal-narrative-preview-container');
-  if (!container || !lastApiResult) return;
+  const contentBox = document.getElementById('journal-narrative-content-box');
+  const section = document.getElementById('journal-narrative-section');
+  if (!contentBox || !lastApiResult) return;
   
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   
   google.script.run
     .withSuccessHandler(narrative => {
       if (!narrative) {
-        container.innerHTML = "";
+        section.classList.add('hidden');
         return;
       }
-      container.innerHTML = `
-        <div class="narrative-preview-box" style="background: linear-gradient(145deg, rgba(52, 152, 219, 0.08), rgba(0,0,0,0.2)); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 12px; padding: 18px; position: relative; overflow: hidden; animation: tabFadeIn 0.5s ease-out;">
-          <div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1.5px; display: flex; align-items: center; gap: 6px;">📖 <span style="background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 8px;">LIVE NARRATIVE</span></div>
-          <div style="font-size: 15px; line-height: 1.7; color: #f0f0f0; font-family: 'Georgia', serif; font-style: italic; text-shadow: 0 1px 2px rgba(0,0,0,0.5);">${narrative}</div>
-        </div><div style="height: 15px; background: linear-gradient(to bottom, rgba(52, 152, 219, 0.05), transparent); margin-top: -12px; border-radius: 0 0 12px 12px; opacity: 0.5;"></div>`;
+      section.classList.remove('hidden'); // No change here
+      document.getElementById('narrative-text-display').innerHTML = narrative;
+
+      // Update max-height for smooth transition if currently expanded
+      if (!section.classList.contains('collapsed')) {
+        const content = section.querySelector('.journal-section-content');
+        if (content) content.style.maxHeight = content.scrollHeight + 'px';
+      }
     })
     .getAdventureNarrative(draft, lastApiResult);
 };
@@ -678,18 +853,6 @@ window.updateJournalSectionVisuals = function() {
 };
 
 /**
- * Appends a quick tag to a textarea.
- */
-window.addQuickTag = function(targetId, tag) {
-  const el = document.getElementById(targetId);
-  if (!el) return;
-  const current = el.value.trim();
-  el.value = (current ? current + ' ' : '') + tag + ' ';
-  el.focus();
-  window.saveJournalDraft(); // Direct save for immediate feedback
-};
-
-/**
  * Debounce utility function.
  */
 const debounce = (func, delay) => {
@@ -705,6 +868,12 @@ window.debouncedSaveJournalDraft = debounce(() => window.saveJournalDraft(), 100
 
 window.saveJournalDraft = function() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  
+  // Persist the mission ID so the draft knows which trip it belongs to
+  if (typeof lastApiResult !== 'undefined' && lastApiResult?.timestamp) {
+    draft.missionTimestamp = lastApiResult.timestamp;
+  }
+
   draft.title = document.getElementById('journal-title')?.value;
   draft.desc = document.getElementById('journal-desc')?.value;
   draft.photoUrl = document.getElementById('trip-photo-url')?.value;
@@ -712,6 +881,7 @@ window.saveJournalDraft = function() {
   draft.notes = document.getElementById('trip-notes')?.value;
   draft.overallReflection = document.querySelector('#sel-overall-reflection .icon-option.active')?.getAttribute('data-val');
   draft.challenges = document.getElementById('trip-challenges')?.value;
+  draft.tags = JSON.parse(localStorage.getItem('journal_draft') || '{}').tags || []; // Ensure tags are saved
 
   // Location Feedback
   draft.locationImpression = document.querySelector('#sel-location-impression .icon-option.active')?.getAttribute('data-val');
@@ -768,6 +938,7 @@ window.saveJournalDraft = function() {
     renderJournalSectionNav(lastApiResult, draft, JOURNAL_SECTIONS_CONFIG);
   }
   updateJournalSectionVisuals();
+  window.updateSocialPreview(); // Ensure social preview updates in real-time
   updateAdventureNarrativePreview(); // Trigger live narrative update
 };
 
@@ -826,6 +997,41 @@ window.updateJournalPhotoPreview = function() {
 };
 
 /**
+ * Exports only the journal report as a PDF.
+ */
+window.downloadJournalOnlyPdf = function(event) {
+  if (!lastApiResult) return alert("No adventure data to export.");
+  const btn = event.target;
+  if (btn.disabled || btn.innerText.includes("⏳")) return;
+
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ GENERATING PDF...";
+  btn.disabled = true;
+
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  cleanResult.journal = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  
+  google.script.run
+    .withSuccessHandler(base64 => {
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
+      const link = document.createElement('a');
+      link.href = url;
+      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
+      const title = cleanResult.journal.title || (lastApiResult.weather?.location || "Adventure");
+      link.download = `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`;
+      link.click();
+
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
+    .exportJournalOnlyPdf(cleanResult);
+};
+
+/**
  * Export Trip to PDF (Re-added for Journal context)
  */
 window.downloadTripReport = function(event) {
@@ -858,8 +1064,17 @@ window.downloadTripReport = function(event) {
     .exportMissionPdf(cleanResult);
 };
 
-window.saveCurrentTripLog = function() {
+window.saveCurrentTripLog = function(event) {
   if (!lastApiResult) return alert("No trip data to save.");
+
+  const btn = (event && event.target) || document.getElementById('btn-finish-adventure');
+  const originalText = btn ? btn.innerText : '🏁 FINISH ADVENTURE';
+  
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = "⏳ LOGGING ADVENTURE...";
+    btn.style.opacity = "0.7";
+  }
 
   const activityLink = document.getElementById('activity-link').value.trim();
   if (activityLink && !window.isValidUrl(activityLink)) {
@@ -867,23 +1082,12 @@ window.saveCurrentTripLog = function() {
     return;
   }
 
-  // CRITICAL: Prune the mission result for history storage.
-  // We only keep summary data to avoid hitting the 500KB PropertiesService quota.
-  const prunedMissionSummary = {
-    activity: lastApiResult.activity,
-    locationLabel: lastApiResult.weather?.location || lastApiResult.cityInput,
-    weight: lastApiResult.weight,
-    tempUsed: lastApiResult.tempUsed,
-    gearRange: lastApiResult.gearRange,
-    duration: lastApiResult.duration,
-    timestamp: lastApiResult.timestamp,
-    briefing: { 
-      score: { value: lastApiResult.briefing?.score?.value, color: lastApiResult.briefing?.score?.color } 
-    }
-  };
+  // Use the full lastApiResult as missionParams, as it's already pruned for RPC limits.
+  // This ensures all necessary data for history and PDF is available.
+  const fullMissionDataForLog = JSON.parse(JSON.stringify(lastApiResult)); // Deep copy to avoid mutation issues
 
   const logEntry = {
-    missionParams: prunedMissionSummary,
+    missionParams: fullMissionDataForLog, // Store the full (already pruned) mission result
     timestamp: Date.now(),
     title: document.getElementById('journal-title').value,
     desc: document.getElementById('journal-desc')?.value,
@@ -924,49 +1128,274 @@ window.saveCurrentTripLog = function() {
     dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val') || null,
     dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val') || null,
     season: window.getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
+    // Explicitly add totalList, weather, briefing, and other top-level mission parameters
+    // from fullMissionDataForLog to the top level of logEntry for easier access in history view.
+    totalList: fullMissionDataForLog.totalList || [],
+    weather: fullMissionDataForLog.weather || {},
+    briefing: fullMissionDataForLog.briefing || {},
+    ulTarget: fullMissionDataForLog.ulTarget,
+    sleepMode: fullMissionDataForLog.sleepMode,
+    dogComing: fullMissionDataForLog.dogComing,
+    userWeight: fullMissionDataForLog.userWeight,
+    dogWeight: fullMissionDataForLog.dogWeight,
   };
 
   google.script.run
-    .withSuccessHandler(() => { 
-      localStorage.removeItem('journal_draft');
+    .withSuccessHandler(() => {
+      window.isMissionCompleted = true;
+      localStorage.setItem('is_mission_completed', 'true');
+
+      // Persist answers: Do NOT remove the draft yet. 
+      // This allows immediate PDF exports to find the data.
       if (typeof createConfetti === 'function') createConfetti();
       
       if (typeof showToast === 'function') {
         localStorage.setItem('mission_just_completed', 'true'); // Set the flag
         showToast("🏁 ADVENTURE LOGGED & COMPLETED");
       }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = originalText;
+        btn.style.opacity = "1";
+      }
+
       // Navigate to the final "Completed" tab
       if (typeof switchMainTab === 'function') switchMainTab('completed');
     })
-    .withFailureHandler(handleGlobalError)
+    .withFailureHandler(err => {
+      handleGlobalError(err);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = originalText;
+        btn.style.opacity = "1";
+      }
+    })
     .saveTripLog(logEntry);
 };
 
-window.showPastLogs = function() {
-  alert("History feature not yet implemented in this simplified version.");
-  // const overlay = document.getElementById('trip-logs-overlay');
-  // const container = document.getElementById('logs-list-container');
-  // container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.6;">⌛ Loading History...</div>';
-  // overlay.classList.remove('hidden');
-  // google.script.run.withSuccessHandler(renderTripLogs).withFailureHandler(handleGlobalError).getTripLogs();
-};
-
 window.closePastLogs = function() { 
-  // document.getElementById('trip-logs-overlay').classList.add('hidden'); 
+  document.getElementById('trip-logs-overlay').classList.add('hidden'); 
 };
 
+/**
+ * Renders the list of past trip logs.
+ */
 window.renderTripLogs = function(logs) {
-  // Simplified for now
-  alert("Rendering past logs is not fully implemented in this simplified version.");
+  const container = document.getElementById('logs-list-container');
+  if (!container) return;
+
+  if (!logs || logs.length === 0) {
+    container.innerHTML = `
+      <div class="logs-empty-state">
+        <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
+        <p style="font-size: 16px; font-weight: bold;">No Past Missions Logged Yet!</p>
+        <p style="font-size: 12px; color: #888;">Complete a trip to see it appear here.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = '';
+  logs.forEach((logEntry, index) => {
+    const missionSummary = logEntry.missionParams;
+
+    // Use the full missionParams directly, as it now contains all necessary data
+    const pseudoResult = {
+      ...missionSummary, // This is the full lastApiResult structure
+      // Overlay/add journal-specific fields that might be at the top level of logEntry
+      activityLink: logEntry.activityLink,
+      title: logEntry.title,
+      tags: logEntry.tags,
+      briefing: {
+        ...missionSummary.briefing,
+        activityIcon: (missionSummary.activity || '🥾').split(' ')[0], // Ensure icon is correctly derived
+        modeLabel: "Logged",
+        updateInfo: `Logged: ${new Date(logEntry.timestamp).toLocaleDateString()}`
+      },
+      weather: { ...missionSummary.weather, location: missionSummary.weather?.location || missionSummary.cityInput }
+    };
+
+    const cardHtml = window.generateMissionCardHtml(pseudoResult, { // Pass the richer pseudoResult
+      photoUrl: logEntry.photoUrl || pseudoResult.photoUrl,
+      title: logEntry.title,
+      tags: logEntry.tags,
+      isDashboard: false,
+      showShuffle: false,
+      actionButtonsHtml: `
+        <button onclick="window.loadLogEntry(${index}, event)" class="history-btn-icon" title="View Details">👁️</button>
+        <button onclick="window.deleteTripLog(${index}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
+      `
+    });
+
+    const logCard = document.createElement('div');
+    logCard.className = 'trip-log-history-card';
+    logCard.innerHTML = cardHtml;
+    container.appendChild(logCard);
+  });
 };
 
+/**
+ * Loads and displays the full details of a selected trip log entry.
+ */
 window.loadLogEntry = function(sortedIndex, event) {
-  alert("Loading log entries is not fully implemented in this simplified version.");
+  if (event) event.stopPropagation();
+  const logs = google.script.run.withSuccessHandler(allLogs => {
+    const logEntry = allLogs[sortedIndex];
+    if (!logEntry) {
+      showToast("Log entry not found.");
+      return;
+    }
+
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+
+    modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
+    modalBody.innerHTML = _renderLogDetailsHtml(logEntry);
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }).withFailureHandler(handleGlobalError).getTripLogs();
 };
 
 window.deleteTripLog = function(index, event) {
-  alert("Deleting log entries is not fully implemented in this simplified version.");
+  if (event) event.stopPropagation();
+  showConfirmDialog(
+    "DELETE TRIP LOG?",
+    "This action cannot be undone. Are you sure you want to delete this trip log?",
+    "YES, DELETE",
+    "CANCEL",
+    `_confirmDeleteTripLog(${index})`
+  );
 };
+
+window._confirmDeleteTripLog = function(index) {
+  google.script.run
+    .withSuccessHandler(() => {
+      showToast("Trip log deleted.");
+      google.script.run.withSuccessHandler(renderTripLogs).withFailureHandler(handleGlobalError).getTripLogs();
+    })
+    .withFailureHandler(handleGlobalError)
+    .deleteTripLog(index);
+};
+
+/**
+ * Renders the full details of a log entry into HTML, similar to the PDF structure.
+ */
+function _renderLogDetailsHtml(logEntry) {
+  const r = logEntry.missionParams; // Mission parameters
+  const j = logEntry; // Journal data is the logEntry itself
+
+  const loc = r.locationLabel || "Manual Location";
+  const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const act = r.activity || "Mission";
+
+  const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
+
+  // Reconstruct weather data for display if available
+  const weatherSummary = j.weather?.current?.condition ? `${j.weather.current.condition} (${j.weather.current.temp}°C)` : "N/A";
+  const hazardsSummary = j.hazardsSummary || "No specific hazards noted."; // Assuming hazardsSummary is stored
+
+  // Placeholder for detailed weather/astro if not stored in logEntry
+  const detailedWeatherHtml = j.detailedWeatherHtml || `<div style="text-align: center; color: #888; font-size: 12px; padding: 10px;">Detailed weather data not stored in log.</div>`;
+  const detailedAstroHtml = j.detailedAstroHtml || `<div style="text-align: center; color: #888; font-size: 12px; padding: 10px;">Detailed astronomical data not stored in log.</div>`;
+
+    return `
+      <div style="padding: 20px; background: #1a1a1a; color: #eee; font-size: 14px; line-height: 1.6;">
+        ${window.generateMissionCardHtml(r, {
+          photoUrl: j.photoUrl,
+          title: j.title,
+          tags: j.tags,
+          isDashboard: false,
+          showShuffle: false,
+          actionButtonsHtml: ''
+        })}
+      <div style="margin-top: 20px;">
+        <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;"> Journal Entries</h3>
+        <div class="journal-grid-full" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+          <div>
+            <h4 style="color: #f1c40f; margin-top: 0;">✨ Vibe & Conditions</h4>
+            <p><strong>Overall Experience:</strong> ${fmtVal(j.trip)}</p>
+            <p><strong>Forecast Accuracy:</strong> ${fmtVal(j.fcst)}</p>
+            <p><strong>Thermal Comfort:</strong> ${fmtVal(j.comfort)}</p>
+          </div>
+          <div>
+            <h4 style="color: #e74c3c; margin-top: 0;">⚙️ Technical Performance</h4>
+            <p><strong>Terrain Difficulty:</strong> ${fmtVal(j.terrainRating)}</p>
+            <p><strong>Gear Performance:</strong> ${fmtVal(j.gearRating)}</p>
+            <p><strong>Navigation Accuracy:</strong> ${fmtVal(j.navigationRating)}</p>
+          </div>
+          <div>
+            <h4 style="color: #2ecc71; margin-top: 0;">💧 Resources & Fuel</h4>
+            <p><strong>Water Consumption:</strong> ${fmtVal(j.waterStatus)}</p>
+            <p><strong>Food Supply:</strong> ${fmtVal(j.foodStatus)}</p>
+            <p><strong>Resource Management:</strong> ${fmtVal(j.resourceManagementRating)}</p>
+          </div>
+          <div>
+            <h4 style="color: #e67e22; margin-top: 0;">⚖️ Pack Weight Analysis</h4>
+            <p><strong>Actual Weight:</strong> ${j.actualWeight || '--'} kg</p>
+            <p><strong>Pack Performance:</strong> ${fmtVal(j.packPerformanceRating)}</p>
+          </div>
+          <div>
+            <h4 style="color: #3498db; margin-top: 0;">📍 Location Feedback</h4>
+            <p><strong>Overall Impression:</strong> ${fmtVal(j.locationImpression)}</p>
+            <p><strong>Ease of Finding:</strong> ${fmtVal(j.locationEase)}</p>
+            <p><strong>Recommendation:</strong> ${fmtVal(j.locationRecommend)}</p>
+            ${j.locationNotes ? `<p><strong>Notes:</strong> ${j.locationNotes}</p>` : ''}
+          </div>
+          <div>
+            <h4 style="color: #3498db; margin-top: 0;">🏃 Activity Logistics</h4>
+            <p><strong>Distance:</strong> ${j.actualDist || '--'} km</p>
+            <p><strong>Duration:</strong> ${j.actualDur || '--'} hrs</p>
+            <p><strong>Mission Intensity:</strong> ${fmtVal(j.actualIntensity)}</p>
+          </div>
+          ${r.duration === 'overnight' ? `
+          <div>
+            <h4 style="color: #8b5cf6; margin-top: 0;">⛺ Overnight Experience</h4>
+            <p><strong>Campsite Selection:</strong> ${fmtVal(j.campsiteSelection)}</p>
+            <p><strong>Shelter Pitch:</strong> ${fmtVal(j.shelterPitch)}</p>
+            <p><strong>Camp Kitchen:</strong> ${fmtVal(j.campKitchen)}</p>
+            <p><strong>Shelter Performance:</strong> ${fmtVal(j.shelterPerf)}</p>
+            <p><strong>Sleep Quality:</strong> ${fmtVal(j.sleepQuality)}</p>
+          </div>` : ''}
+          ${r.dogComing ? `
+          <div>
+            <h4 style="color: #9b59b6; margin-top: 0;">🐾 Canine Companion</h4>
+            <p><strong>Dog Behavior:</strong> ${fmtVal(j.dogBehaviorRating)}</p>
+            <p><strong>Health & Energy:</strong> ${fmtVal(j.dogHealthRating)}</p>
+          </div>` : ''}
+          <div>
+            <h4 style="color: #95a5a6; margin-top: 0;">📝 Reflections</h4>
+            <p><strong>Overall Reflection:</strong> ${fmtVal(j.overallReflection)}</p>
+            ${j.notes ? `<p><strong>Highlights & Wins:</strong> ${j.notes}</p>` : ''}
+            ${j.challenges ? `<p><strong>Challenges & Lessons:</strong> ${j.challenges}</p>` : ''}
+          </div>
+        </div>
+      </div>
+      ${j.tags && j.tags.length > 0 ? `
+        <div style="margin-top: 20px;">
+          <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">🏷️ Tags</h3>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            ${j.tags.map(tag => `<span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 6px 10px; border-radius: 15px; font-size: 12px; border: 1px solid rgba(162, 155, 254, 0.3);">${tag}</span>`).join('')}
+          </div>
+        </div>` : ''}
+      <div style="margin-top: 20px;">
+        <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">📦 Equipment Checklist</h3>
+        <div class="gear-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+          ${(j.totalList || []).map(item => `
+            <div style="background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+              <span>${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')} ${item.name}</span>
+              <span style="font-family: monospace; opacity: 0.7;">${item.weight.toFixed(3)}kg</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div style="margin-top: 30px; text-align: center; font-size: 10px; opacity: 0.5;">
+        Trip Planner &bull; Logged on ${date}
+      </div>
+    </div>
+  `;
+};
+
 
 /**
  * Global UI Rendering Helpers
@@ -1004,6 +1433,11 @@ window.shuffleJournalPhoto = function() {
   }
 };
 
+
+/**
+ * Quickly populates the journal draft with 'Good' or 'Ideal' default values.
+ */
+ 
 // Add event listener for full-page refresh protection
 window.addEventListener('beforeunload', function (e) {
   const draft = localStorage.getItem('journal_draft');
@@ -1014,4 +1448,145 @@ window.addEventListener('beforeunload', function (e) {
     e.returnValue = '';
   }
 });
+
+/**
+ * Handles adding a tag from the input field.
+ */
+window.handleTagInput = function(event) {
+  if (event.key === 'Enter' || event.keyCode === 13) {
+    event.preventDefault();
+    const input = document.getElementById('tag-input');
+    let tagText = input.value.trim();
+    if (tagText) {
+      if (!tagText.startsWith('#')) tagText = '#' + tagText;
+      window.addTag(tagText.toLowerCase());
+      input.value = '';
+    }
+  }
+};
+
+/**
+ * Adds a tag to the draft and updates the UI.
+ */
+window.addTag = function(tagText) {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (!draft.tags) draft.tags = [];
+  if (!draft.tags.includes(tagText)) {
+    draft.tags.push(tagText);
+    localStorage.setItem('journal_draft', JSON.stringify(draft));
+    window.renderTags(draft.tags);
+    window.debouncedSaveJournalDraft();
+
+    // --- Interactive Tags Logic: Expand relevant phases when tags are added ---
+    if (window.journalWizardConfig && window.journalWizardConfig.activePhases) {
+      const phases = window.journalWizardConfig.activePhases;
+      let targetPhaseIdx = -1;
+
+      if (tagText === '#rainy') {
+        targetPhaseIdx = phases.findIndex(p => p.id === 'environment');
+        if (targetPhaseIdx !== -1 && targetPhaseIdx !== window.currentJournalPhaseIdx) {
+          window.goToJournalPhase(targetPhaseIdx);
+          showToast("🌧️ Conditions changed to #rainy. Loading Environment settings.");
+        }
+      } else if (tagText === '#emergency') {
+        targetPhaseIdx = phases.findIndex(p => p.id === 'performance');
+        if (targetPhaseIdx !== -1 && targetPhaseIdx !== window.currentJournalPhaseIdx) {
+          window.goToJournalPhase(targetPhaseIdx);
+          showToast("🚨 Safety alert triggered via #emergency tag!");
+        }
+      }
+    }
+  }
+};
+
+/**
+ * Removes a tag from the draft and updates the UI.
+ */
+window.removeTag = function(tagText) {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (draft.tags) {
+    draft.tags = draft.tags.filter(tag => tag !== tagText);
+    localStorage.setItem('journal_draft', JSON.stringify(draft));
+    window.renderTags(draft.tags);
+    window.debouncedSaveJournalDraft();
+  }
+};
+
+/**
+ * Renders the tags as bubbles in the UI.
+ */
+window.renderTags = function(tags) {
+  const tagsDisplay = document.getElementById('tags-display');
+  if (tagsDisplay) {
+    tagsDisplay.innerHTML = tags.map(tag => `
+      <span class="tag-bubble">
+        ${tag} <span class="tag-remove-btn" onclick="window.removeTag('${tag}')">✕</span>
+      </span>`).join('');
+  }
+};
+
+
+
 </script>
+
+<style>
+/* Styles for the new Tags section */
+.tags-display-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  min-height: 30px; /* Ensure space even if no tags */
+}
+
+.tag-bubble {
+  background: rgba(162, 155, 254, 0.15);
+  color: #a29bfe;
+  padding: 6px 10px;
+  border-radius: 15px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(162, 155, 254, 0.3);
+}
+
+.tag-remove-btn {
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: bold;
+  font-size: 10px;
+  margin-left: 5px;
+  transition: color 0.2s;
+}
+
+.tag-remove-btn:hover {
+  color: #ff7675;
+}
+
+.tag-suggestions-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 15px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+}
+
+.tag-suggestion-item {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.6);
+  padding: 5px 10px;
+  border-radius: 15px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tag-suggestion-item:hover {
+  background: rgba(52, 152, 219, 0.1);
+  color: #3498db;
+  border-color: #3498db;
+}
+</style>
