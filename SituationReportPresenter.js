@@ -303,12 +303,21 @@ const SituationReportPresenter = {
     const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
 
+    const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
+
     // Generate graph HTML
     let temperatureGraphHtml = "";
     let rainGraphHtml = "";
     let windGraphHtml = "";
-    if (weatherObj && weatherObj.days && weatherObj.days[startIdx] && weatherObj.days[startIdx].hourly) {
-      const hourlyDataForGraphs = weatherObj.days[startIdx].hourly;
+    
+    // Robust hourly data lookup: try selected day first, fallback to first available block in forecast
+    let hourlyDataForGraphs = weatherObj?.days?.[startIdx]?.hourly;
+    if ((!hourlyDataForGraphs || hourlyDataForGraphs.length === 0) && weatherObj?.days) {
+        const dayWithHourly = weatherObj.days.find(d => d.hourly && d.hourly.length > 0);
+        if (dayWithHourly) hourlyDataForGraphs = dayWithHourly.hourly;
+    }
+
+    if (hourlyDataForGraphs && hourlyDataForGraphs.length > 0) {
       temperatureGraphHtml = JournalService._generateTemperatureGraphSvg(hourlyDataForGraphs);
       rainGraphHtml = JournalService._generateRainGraphSvg(hourlyDataForGraphs);
       windGraphHtml = JournalService._generateWindGraphSvg(hourlyDataForGraphs);
@@ -375,6 +384,7 @@ const SituationReportPresenter = {
       temperatureGraphHtml: temperatureGraphHtml,
       rainGraphHtml: rainGraphHtml,
       windGraphHtml: windGraphHtml,
+      environmentalTrendsBg: environmentalTrendsBg, // New: Pass dynamic background
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
@@ -540,6 +550,49 @@ const SituationReportPresenter = {
       return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain: maxR, maxWind: maxW };
     }
     return { hazardSlot: check, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain: 0, maxWind: 0 };
+  },
+
+  /**
+   * Determines the background image URL for the Environmental Trends card based on dominant weather hazard.
+   * @param {Object} weatherObj - The full weather object.
+   * @param {Object} check - The primary weather check slot.
+   * @param {string} duration - Mission duration.
+   * @param {number} startIdx - Start day index.
+   * @param {boolean} isHighIntensity - Whether the activity is high intensity.
+   * @returns {string} URL for the background image.
+   */
+  _getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity) {
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    let imageUrl = 'https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80'; // Default: generic tech/data
+
+    let maxRain = 0, maxWind = 0, minTemp = 999, maxTemp = -999;
+    const filteredSlots = weatherObj?.days?.[startIdx]?.hourly || [];
+
+    if (filteredSlots.length > 0) {
+        filteredSlots.forEach(slot => {
+            if (!slot) return;
+            maxRain = Math.max(maxRain, parseInt(slot.rain ?? 0));
+            maxWind = Math.max(maxWind, parseInt(slot.wind ?? 0));
+            minTemp = Math.min(minTemp, parseInt(slot.temp ?? 0));
+            maxTemp = Math.max(maxTemp, parseInt(slot.temp ?? 0));
+        });
+    } else {
+        maxRain = parseInt(check.rain ?? 0);
+        maxWind = parseInt(check.wind ?? 0);
+        minTemp = parseInt(check.temp ?? 0);
+        maxTemp = parseInt(check.temp ?? 0);
+    }
+
+    if (maxRain >= T.RAIN_CRITICAL) imageUrl = 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80'; // Heavy Rain
+    else if (maxWind >= T.WIND_CRITICAL) imageUrl = 'https://images.unsplash.com/photo-1508849789987-4e5333c12b78?auto=format&fit=crop&w=1200&q=80'; // High Wind
+    else if (minTemp <= T.THERMAL_CRITICAL_LOW) imageUrl = 'https://images.unsplash.com/photo-1517299321609-52687b731673?auto=format&fit=crop&w=1200&q=80'; // Extreme Cold
+    else if (maxTemp >= T.THERMAL_CRITICAL_HIGH) imageUrl = 'https://images.unsplash.com/photo-1532105956626-9569c0360201?auto=format&fit=crop&w=1200&q=80'; // Extreme Heat
+    else if (maxRain >= T.RAIN_ADVISORY) imageUrl = 'https://images.unsplash.com/photo-1530569228994-71b562727b8b?auto=format&fit=crop&w=1200&q=80'; // Moderate Rain
+    else if (maxWind >= T.WIND_ADVISORY) imageUrl = 'https://images.unsplash.com/photo-1508849789987-4e5333c12b78?auto=format&fit=crop&w=1200&q=80'; // Moderate Wind
+    else if (minTemp < T.THERMAL_ADVISORY_LOW) imageUrl = 'https://images.unsplash.com/photo-1517299321609-52687b731673?auto=format&fit=crop&w=1200&q=80'; // Cold Advisory
+    else if (maxTemp > T.THERMAL_ADVISORY_HIGH_NORMAL) imageUrl = 'https://images.unsplash.com/photo-1532105956626-9569c0360201?auto=format&fit=crop&w=1200&q=80'; // Warm Advisory
+
+    return imageUrl;
   },
 
   _preparePulse(weatherObj, isNight, startIdx, isHighIntensity) {
