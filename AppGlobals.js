@@ -981,133 +981,7 @@ function getSyncedGearNames() {
  * @returns {string} Base64 encoded PDF data.
  */
 function exportMissionPdf(missionResult) {
-  try {
-    const r = missionResult;
-    const loc = r.weather?.location || r.cityInput || "Manual Location";
-    const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    const act = r.activity || "Mission";
-    const j = r.journal || {};
-
-    // Helper to format journal ratings/choices for PDF
-    const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
-
-    // Build a high-density, printable HTML structure containing comprehensive trip data
-    let html = `
-      <html>
-      <head>
-        <style>
-          body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 25px; line-height: 1.4; font-size: 10px; }
-          .header { border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-bottom: 15px; display: table; width: 100%; }
-          .title-group { display: table-cell; vertical-align: bottom; }
-          .title { font-size: 18px; font-weight: bold; color: #2c3e50; margin: 0; }
-          .subtitle { font-size: 10px; color: #7f8c8d; text-transform: uppercase; letter-spacing: 0.5px; }
-          .section { margin-top: 15px; }
-          .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 4px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
-          .row { border-bottom: 1px solid #f0f0f0; padding: 6px 0; display: table; width: 100%; }
-          .label { display: table-cell; font-weight: bold; color: #555; width: 130px; }
-          .val { display: table-cell; }
-          .score-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 10px; border-left: 6px solid ${r.briefing?.score?.color || '#3498db'}; background: #fafafa; }
-          .gear-grid { display: table; width: 100%; }
-          .gear-row { display: table-row; }
-          .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
-          .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
-          .summary-box { background: #fdfdfd; border: 1px solid #eee; padding: 10px; font-size: 10px; border-radius: 4px; }
-          .journal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px; }
-          .journal-item { margin-bottom: 5px; border-bottom: 1px solid #f9f9f9; padding-bottom: 3px; }
-          .journal-label { font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase; }
-          .journal-val { font-size: 10px; color: #333; }
-          .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="title-group">
-            <div class="title">${(j.title || loc).toUpperCase()}</div>
-            <div class="subtitle">${act} &bull; ${r.duration} &bull; ${date}</div>
-          </div>
-        </div>
-
-        <div class="score-card">
-          <div style="font-size: 14px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
-          <div style="font-size: 10px; margin-top: 4px; white-space: pre-line;">${r.briefing?.score?.explanation || ''}</div>
-        </div>
-
-        <div class="section">
-          <div class="section-title">Environment & Outlook</div>
-          <div class="row"><div class="label">Conditions</div><div class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}&deg;C)</div></div>
-          <div class="row"><div class="label">Solar Windows</div><div class="val">Sunrise: ${r.weather?.sunrise} / Sunset: ${r.weather?.sunset}</div></div>
-          <div class="row"><div class="label">Target Thermal</div><div class="val">${r.tempUsed}&deg;C (Feels) &mdash; ${r.gearRange} Loadout Profile</div></div>
-        </div>
-
-        <div class="section">
-          <div class="section-title">Trip Logistics</div>
-          <div class="row"><div class="label">Total Loadout Weight</div><div class="val"><b>${r.weight} kg</b></div></div>
-          <div class="row"><div class="label">Tactical Advice</div><div class="val">${(r.gearLogistics?.advice || 'Standard layers.').replace(/<[^>]*>?/gm, '')}</div></div>
-          <div class="row"><div class="label">Nutrition (Human)</div><div class="val">${r.nutritionMeta?.totalWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalCals.toLocaleString()} kcal</div></div>
-          ${r.overallReflection ? `<div class="row"><div class="label">Overall Reflection</div><div class="val">${r.overallReflection}</div></div>` : ''}
-          ${r.dogComing ? `<div class="row"><div class="label">Nutrition (Dog)</div><div class="val">${r.nutritionMeta?.totalDogWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalDogCals.toLocaleString()} kcal</div></div>` : ''}
-        </div>
-
-        <div class="section">
-          <div class="section-title">Journal Reflections</div>
-          ${j.desc ? `<div style="margin-bottom: 10px; font-style: italic; color: #555;">"${j.desc}"</div>` : ''}
-          
-          <table style="width: 100%; border-collapse: collapse;">
-            <tr>
-              <td style="width: 50%; vertical-align: top; padding-right: 15px;">
-                <div class="journal-item"><div class="journal-label">Vibe</div><div class="journal-val">${fmtVal(j.trip)}</div></div>
-                <div class="journal-item"><div class="journal-label">Forecast Accuracy</div><div class="journal-val">${fmtVal(j.fcst)}</div></div>
-                <div class="journal-item"><div class="journal-label">Comfort</div><div class="journal-val">${fmtVal(j.comfort)}</div></div>
-                <div class="journal-item"><div class="journal-label">Terrain</div><div class="journal-val">${fmtVal(j.terrainRating)}</div></div>
-                <div class="journal-item"><div class="journal-label">Gear Performance</div><div class="journal-val">${fmtVal(j.gearRating)}</div></div>
-              </td>
-              <td style="width: 50%; vertical-align: top;">
-                <div class="journal-item"><div class="journal-label">Actual Distance</div><div class="journal-val">${j.dist || 'N/A'} km</div></div>
-                <div class="journal-item"><div class="journal-label">Actual Weight</div><div class="journal-val">${j.actualWeight || 'N/A'} kg</div></div>
-                <div class="journal-item"><div class="journal-label">Water Status</div><div class="journal-val">${fmtVal(j.water)}</div></div>
-                <div class="journal-item"><div class="journal-label">Food Status</div><div class="journal-val">${fmtVal(j.food)}</div></div>
-                <div class="journal-item"><div class="journal-label">Overall Win</div><div class="journal-val">${fmtVal(j.overallReflection)}</div></div>
-              </td>
-            </tr>
-          </table>
-
-          ${j.notes ? `<div style="margin-top: 10px;"><div class="journal-label">Highlights</div><div class="journal-val">${j.notes}</div></div>` : ''}
-          ${j.challenges ? `<div style="margin-top: 10px;"><div class="journal-label">Lessons Learned</div><div class="journal-val">${j.challenges}</div></div>` : ''}
-          ${j.locationNotes ? `<div style="margin-top: 10px;"><div class="journal-label">Location Notes</div><div class="journal-val">${j.locationNotes}</div></div>` : ''}
-        </div>
-
-        <div class="section">
-          <div class="section-title">Complete Equipment Checklist</div>
-          <div class="gear-grid">
-            ${(r.totalList || []).map(item => `
-              <div class="gear-row">
-                <div class="gear-cell">&bull; ${item.name}</div>
-                <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-        
-        ${r.journalTechNotes ? `
-        <div class="section">
-          <div class="section-title">Technical Mission Summary</div>
-          <div class="summary-box" style="white-space: pre-line;">${r.journalTechNotes}</div>
-        </div>` : ''}
-
-        <div class="footer">
-          UL Adventure Planner &bull; ${APP_VERSION} &bull; Generated from live trip parameters
-        </div>
-      </body>
-      </html>
-    `;
-
-    // Convert HTML to PDF Blob and return Base64 string for client download
-    const blob = Utilities.newBlob(html, "text/html", "Mission_Report.html").getAs("application/pdf");
-    return Utilities.base64Encode(blob.getBytes());
-  } catch (e) {
-    console.error("PDF Export Error: " + e.message);
-    return ErrorHandler.format(e);
-  }
+  return JournalService.exportPdf(missionResult);
 }
 
 /**
@@ -1115,17 +989,14 @@ function exportMissionPdf(missionResult) {
  * @param {Object} logEntry - The trip log data.
  */
 function saveTripLog(logEntry) {
-  const logs = getTripLogs();
-  logs.push(logEntry);
-  PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
+  return JournalService.saveLog(logEntry);
 }
 
 /**
  * Retrieves all stored trip logs.
  */
 function getTripLogs() {
-  const stored = PropertiesService.getUserProperties().getProperty('TRIP_LOGS');
-  return stored ? JSON.parse(stored) : [];
+  return JournalService.getLogs();
 }
 
 /**
@@ -1133,12 +1004,7 @@ function getTripLogs() {
  * @param {number} index - The index of the log to delete.
  */
 function deleteTripLog(index) {
-  const logs = getTripLogs();
-  if (index >= 0 && index < logs.length) {
-    logs.splice(index, 1);
-    PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
-  }
-  return true;
+  return JournalService.deleteLog(index);
 }
 
 /**
@@ -1236,18 +1102,7 @@ function resetFavoritesToDefault() {
  * @returns {string} The URL of the first Wikipedia article, or empty string if not found.
  */
 function searchWikipedia(query) {
-  try {
-    const encodedQuery = encodeURIComponent(query);
-    const url = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodedQuery}&limit=1&format=json`;
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    const data = JSON.parse(response.getContentText());
-    if (data && data[3] && data[3].length > 0) {
-      return data[3][0]; // Returns the URL of the first result
-    }
-  } catch (e) {
-    console.error("Wikipedia search failed: " + e.message);
-  }
-  return "";
+  return JournalService.searchWikipedia(query);
 }
 
 /**
@@ -1257,23 +1112,7 @@ function searchWikipedia(query) {
  * @returns {string} The URL of a random image, or empty string if not found.
  */
 function searchUnsplash(query) {
-  const unsplashKey = PropertiesService.getScriptProperties().getProperty("UNSPLASH_KEY");
-  if (!unsplashKey) {
-    console.warn("UNSPLASH_KEY is not set in Script Properties. Unsplash image search will not work.");
-    return "";
-  }
-  try {
-    const encodedQuery = encodeURIComponent(query);
-    const url = `https://api.unsplash.com/search/photos?query=${encodedQuery}&per_page=1&client_id=${unsplashKey}`;
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    const data = JSON.parse(response.getContentText());
-    if (data && data.results && data.results.length > 0) {
-      return data.results[0].urls.regular; // Returns the regular size image URL
-    }
-  } catch (e) {
-    console.error("Unsplash search failed: " + e.message);
-  }
-  return "";
+  return JournalService.searchUnsplash(query);
 }
 
 /**
