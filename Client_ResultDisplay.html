@@ -32,17 +32,21 @@ function draw(r, targetTab = 'briefing') { // Global function
     
     const loader = document.getElementById('loader');
 
-    // Reveal views immediately to prevent "stuck" UI if a non-critical sub-component fails
-    document.getElementById('result-view').classList.remove('hidden');
+    const resultView = document.getElementById('result-view');
+    resultView.classList.add('view-blur-transition');
+    resultView.classList.remove('hidden');
     document.getElementById('setup-view').classList.add('hidden');
+
      // Hide the setup-only reset button when viewing results
     const miniReset = document.getElementById('app-mini-reset-btn');
     if (miniReset) miniReset.style.display = 'none';
     
-    
     if (loader) {
       loader.classList.add('loader-fade-out');
-      setTimeout(() => loader.classList.add('hidden'), 600);
+      setTimeout(() => {
+        loader.classList.add('hidden');
+        resultView.classList.remove('view-blur-transition');
+      }, 600);
     }
     
     const miniLoader = document.getElementById('loadout-mini-loader');

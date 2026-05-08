@@ -10,6 +10,7 @@ let missionReadyToastFired = false;
 window.gearRecalculationTriggered = false; // Global flag for gear recalculation
 let completedTabConfettiFired = false; // New flag for confetti
 window.isMissionLocked = false;
+window.isMissionCompleted = false;
 
 /**
  * Injects a randomized Adventure Fact or UL Tip into the loader.
@@ -50,6 +51,7 @@ window.addEventListener('load', function() {
 
   // Restore mission lock state from persistency
   window.isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
+  window.isMissionCompleted = localStorage.getItem('is_mission_completed') === 'true';
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
   google.script.run
@@ -104,13 +106,24 @@ window.addEventListener('load', function() {
           if (window.isMissionLocked) {
             // Determine the target tab based on persisted state or defaults
             let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (window.isMissionCompleted) initialTargetTab = 'completed';
             if (!initialTargetTab) {
               initialTargetTab = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
             }
 
             lastApiResult = r;
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
-            draw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+            // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
+            if (window.isMissionCompleted) {
+              if (loader) loader.classList.add('hidden');
+              updateActiveMissionSummaryCard(lastApiResult); 
+              if (setupView) setupView.classList.remove('hidden');
+              changeStep(0);
+              displayMissionCompletedStatus();
+              updateActiveMissionBadgeVisibility();
+            } else {
+              draw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+            }
           } 
           else if (ageMs > 2000 || r.startDate === undefined) {
             // Determine the target tab based on persisted state or defaults
@@ -163,9 +176,13 @@ window.resumeActiveTrip = function() {
 };
 
 window.startFreshTrip = function() {
+  const msg = window.isMissionCompleted 
+    ? "Are you ready to start a fresh adventure?" 
+    : "This will unlock and reset your current plan to defaults. Are you sure you want to proceed?";
+
   showConfirmDialog(
     "START NEW MISSION?",
-    "This will unlock and reset your current plan to defaults. Are you sure you want to proceed?",
+    msg,
     "YES, START NEW",
     "CANCEL",
     "_confirmStartFreshTrip" // Pass name as string to ensure reliability in GAS
@@ -173,11 +190,24 @@ window.startFreshTrip = function() {
 };
 
 window._confirmStartFreshTrip = function() {
+  // Capture completion state before resetting globals
+  const wasCompleted = window.isMissionCompleted;
+
   window.isMissionLocked = false; 
   localStorage.removeItem('is_mission_locked');
+
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
-  localStorage.removeItem('last_mission_params');
+
+  // Preserve wizard preferences (weight, activity, etc.) if the previous trip was completed.
+  // If it was a forced mid-mission reset, we clear them to respect the "reset to defaults" warning.
+  if (!wasCompleted) {
+    localStorage.removeItem('last_mission_params');
+  }
+
   localStorage.removeItem('lastApiResult');
   
   // Clear persistent journal section states for fresh trip
@@ -204,6 +234,7 @@ window.gearRecalculationTriggered = false; // Reset on fresh trip
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
   
+  let progressInterval;
   if (!isSilent) {
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
@@ -217,6 +248,16 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       if (loaderMessage) loaderMessage.innerText = "Loading Trip...";
       if (loaderSubMessage) {
         loaderSubMessage.innerText = (weatherMode === 'mock') ? "Simulating weather and astronomical events..." : "Fetching live weather and celestial data...";
+      }
+
+      const progressBar = document.getElementById('main-loader-progress');
+      if (progressBar) {
+        progressBar.style.width = '0%';
+        let p = 0;
+        progressInterval = setInterval(() => {
+          p += (100 - p) * 0.12; // Smooth asymptotic progress
+          progressBar.style.width = p + '%';
+        }, 200);
       }
 
       // New calculations clear any existing deployment locks
@@ -254,11 +295,18 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 
   try {
     google.script.run
-      .withSuccessHandler(r => { 
+      .withSuccessHandler(r => {
+        if (progressInterval) clearInterval(progressInterval);
+        const progressBar = document.getElementById('main-loader-progress');
+        if (progressBar) progressBar.style.width = '100%';
+
         console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); 
         draw(r, targetTab); 
         if (callback) callback(); })
-      .withFailureHandler(err => { console.error("> [RPC] getGearData Failed", err); handleGlobalError(err); })
+      .withFailureHandler(err => {
+        if (progressInterval) clearInterval(progressInterval);
+        console.error("> [RPC] getGearData Failed", err); handleGlobalError(err);
+      })
       .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
@@ -280,6 +328,33 @@ function updateActiveMissionSummaryCard(r) {
   }
   container.classList.remove('hidden');
 
+  // UI Controls for Dashboard State
+  const btnResume = document.getElementById('btn-resume-trip');
+  const btnNew = document.getElementById('btn-new-trip');
+  const dbTitle = document.getElementById('dashboard-title');
+  const dbSub = document.getElementById('dashboard-subtext');
+
+  if (window.isMissionCompleted) {
+    if (btnResume) btnResume.classList.add('hidden');
+    if (dbTitle) dbTitle.innerText = "MISSION LOGGED";
+    if (dbSub) dbSub.innerText = "Your adventure is complete and secured.";
+    if (btnNew) {
+      btnNew.style.background = "linear-gradient(135deg, #27ae60, #2ecc71)";
+      btnNew.style.color = "#fff";
+      btnNew.style.border = "none";
+      btnNew.style.fontWeight = "800";
+    }
+  } else {
+    if (btnResume) btnResume.classList.remove('hidden');
+    if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
+    if (dbSub) dbSub.innerText = "You have an active trip in progress.";
+    if (btnNew) {
+      btnNew.style.background = "rgba(231, 76, 60, 0.1)";
+      btnNew.style.color = "#ff7675";
+      btnNew.style.border = "1px solid rgba(231, 76, 60, 0.3)";
+    }
+  }
+
   // Hydrate activity link from journal draft if available to ensure it shows in the card
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
@@ -291,6 +366,8 @@ function updateActiveMissionSummaryCard(r) {
   
   container.innerHTML = window.generateMissionCardHtml(r, {
     photoUrl: photoUrl,
+    title: draft.title || "",
+    tags: draft.tags || [],
     activityLink: draft.activityLink, // Pass activity link from draft
     isDashboard: true,
     showShuffle: true,
@@ -309,7 +386,7 @@ function startDashboardCountdown(r) {
   if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
   
   const updateTimer = () => {
-    const el = document.getElementById('dashboard-mission-countdown');
+    const el = document.getElementById('dashboard-mission-countdown'); // No change here
     if (!el) {
       clearInterval(dashboardCountdownInterval);
       return;

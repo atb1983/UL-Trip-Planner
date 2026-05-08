@@ -1,6 +1,12 @@
 <div id="loader" class="loader-overlay hidden">
   <div class="loader-content">
     <div class="spinner-ring" style="width: 44px; height: 44px; border-width: 2px; margin-bottom: 24px;"></div>
+    
+    <!-- Main System Progress -->
+    <div style="width: 200px; height: 4px; background: rgba(255,255,255,0.05); border-radius: 10px; margin: 0 auto 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+      <div id="main-loader-progress" style="width: 0%; height: 100%; background: var(--accent); transition: width 0.4s ease; box-shadow: 0 0 12px var(--accent);"></div>
+    </div>
+
     <div style="font-size: 12px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 2.5px; margin-bottom: 10px; animation: pulse 2.5s infinite ease-in-out;">
       Preparing Adventure
     </div>
