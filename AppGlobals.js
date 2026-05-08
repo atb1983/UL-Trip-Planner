@@ -213,6 +213,27 @@ const PackingService = {
     const map = {};
     items.forEach(item => { if (item) map[item] = true; });
     this.setPackedMap(map);
+  },
+  /**
+   * Sanity Check: Removes items from the packed list that no longer exist 
+   */
+  runSanityCheck() {
+    try {
+      const repo = ServiceRegistry.getGearRepository();
+      const libraryNames = repo.getSyncedGearNames();
+      const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
+      const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
+      
+      const validNormNames = [...libraryNames, ...baseNames].map(n => GearUtils.normalize(n));
+      const packed = this.getPackedItems();
+      
+      const cleaned = packed.filter(itemName => {
+        const norm = GearUtils.normalize(itemName);
+        return validNormNames.includes(norm) || dynamicKeywords.some(k => norm.includes(k));
+      });
+
+      if (packed.length !== cleaned.length) this.setPackedItems(cleaned);
+    } catch (e) { console.error("Sanity check failed: " + e.message); }
   }
 };
 
@@ -435,111 +456,21 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
  * RPC to fetch astronomical events for the UI.
  */
 function getAstroEventsData(location = null, mode = null) {
-  try {
-    // Prioritize passed parameters for "Fast-Path" execution
-    let weatherMode = mode || "live";
-    let targetLoc = location;
-    const state = getLastMissionState();
-
-    // Only fall back to slow session lookup if parameters are missing
-    if (!location || !mode) {
-      weatherMode = mode || state.params?.weatherMode || "live";
-      targetLoc = location || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
-    }
-
-    const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
-
-    const service = ServiceRegistry.getAstroEventsService();
-    // Fetch for a wide 180-day window for the standalone outlook
-    const rawEvents = service.fetchEvents(targetLoc, new Date(), 180, weatherMode) || [];
-
-    // CRITICAL: google.script.run cannot serialize Date objects. 
-    // Defensive mapping to ensure a clean, flat JSON structure
-    const events = rawEvents.map(ev => {
-      const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
-      return {
-        name: String(ev.name || "Unknown Event"),
-        date: isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(),
-        type: String(ev.type || "other"),
-        zhr: Number(ev.zhr || 0),
-        dist: ev.dist ? Number(ev.dist) : null,
-        link: String(ev.link || "")
-      };
-    });
-
-    console.log(`> [ASTRO] RPC Success: Sending ${events.length} events for ${targetLoc}`);
-
-    // Return both the events and the location name for the UI
-    return { events, location: targetLoc, coords: coords };
-  } catch (e) {
-    return ErrorHandler.format(e);
-  }
+  return WeatherCoordinator.getAstroEvents(location, mode);
 }
 
 /**
  * RPC to fetch lunar phase data for the UI.
  */
 function getLunarForecastData(location = null, mode = null) {
-  try {
-    console.log(`> [RPC] getLunarForecastData initiated for ${location || 'Session Loc'}`);
-    let forecast = [];
-    let weatherMode = mode;
-    let targetLoc = location;
-
-    if (!weatherMode) {
-      const state = getLastMissionState();
-      weatherMode = state.params?.weatherMode || "live";
-      if (!targetLoc) targetLoc = (weatherMode === 'mock') ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London");
-    }
-
-    const nowTs = Math.floor(Date.now() / 1000);
-    // Generate 60 days of lunar data
-    for (let i = 0; i < 60; i++) {
-      const dt = nowTs + (i * 86400);
-      const date = new Date(dt * 1000);
-      // Rough approximation consistent with WeatherInteractor logic
-      const phase = (dt % 2551443) / 2551443;
-
-      // Approximate moonrise/set based on phase
-      // Phase 0 (New) rises at ~06:00, Phase 0.5 (Full) rises at ~18:00
-      const riseHour = (6 + (phase * 24)) % 24;
-      const setHour = (riseHour + 12) % 24;
-      
-      const formatTime = (h) => {
-        const hh = Math.floor(h);
-        const mm = Math.floor((h - hh) * 60);
-        return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
-      };
-
-      forecast.push({
-        date: date.toISOString(),
-        phase: phase,
-        moonrise: formatTime(riseHour),
-        moonset: formatTime(setHour)
-      });
-    }
-
-    // Ensure targetLoc is normalized for return if still null
-    if (!targetLoc) targetLoc = "London";
-
-    return { forecast, location: targetLoc };
-  } catch (e) {
-    return ErrorHandler.format(e);
-  }
+  return WeatherCoordinator.getLunarForecast(location, mode);
 }
 
 /**
  * RPC to add an astronomical event to the user's default Google Calendar.
  */
 function addAstroEventToCalendar(name, dateString, description = "") {
-  try {
-    const date = new Date(dateString);
-    // Create an all-day event for the celestial peak
-    CalendarApp.getDefaultCalendar().createAllDayEvent(name, date, { description: description });
-    return true;
-  } catch (e) {
-    throw new Error("Calendar Integration Failed: " + e.message);
-  }
+  return WeatherCoordinator.addAstroEventToCalendar(name, dateString, description);
 }
 
 /**
@@ -571,25 +502,7 @@ function toggleMultipleItemsPacked(itemNames, isPacked) {
  * in the user's library, base gear, or valid dynamic categories (nutrition/safety).
  */
 function runPackingSanityCheck() {
-  try {
-    const libraryNames = getSyncedGearNames();
-    const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
-    const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
-    
-    const validNormNames = [...libraryNames, ...baseNames].map(n => GearUtils.normalize(n));
-    const packed = PackingService.getPackedItems();
-    
-    const cleaned = packed.filter(itemName => {
-      const norm = GearUtils.normalize(itemName);
-      if (validNormNames.includes(norm)) return true;
-      // Keep items that match dynamic mission keywords
-      return dynamicKeywords.some(k => norm.includes(k));
-    });
-
-    if (packed.length !== cleaned.length) {
-      PackingService.setPackedItems(cleaned);
-    }
-  } catch (e) { console.error("Sanity check failed: " + e.message); }
+  PackingService.runSanityCheck();
 }
 
 function getLastMissionState() {
@@ -652,17 +565,11 @@ function getMissionDayLabel(idx) {
 }
 
 function verifyOpenWeatherKey() {
-  const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-  if (!key) return "Missing Key";
-  try {
-    // Reverted to legacy 2.5 check
-    const response = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?q=London&appid=${key}`, { muteHttpExceptions: true });
-    return response.getResponseCode() === 200 ? "Valid Key" : "Invalid Key";
-  } catch (e) { return ErrorHandler.format(e); }
+  return WeatherCoordinator.verifyOpenWeatherKey();
 }
 
 function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
-  return SituationReportView.renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
+  return WeatherCoordinator.renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
 }
 
 function getSheetUrl() {
@@ -934,20 +841,7 @@ function resetGearOverride(section, ruleKey) {
  * RPC for Settings: Compiles the full logic table (Sheet + Overrides)
  */
 function getClothingLogicData() {
-  const repo = ServiceRegistry.getGearRepository(); // Now uses the configured data source
-  const sheetValues = repo.getClothingValues(); // Now uses the configured data source
-  if (!sheetValues || sheetValues.length < 2) return [];
-  
-  const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
-  
-  // Transform sheet rows into Rule objects
-  return sheetValues.slice(1).map(row => {
-    const activity = row[0];
-    const temp = row[1];
-    const loadout = row[2] || "comfort";
-    const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
-    return { activity, temp, loadout, key, gear: row[3], override: overrides[key] || null };
-  });
+  return GearLogicService.getClothingLogicData();
 }
 
 /**

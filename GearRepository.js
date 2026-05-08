@@ -141,6 +141,31 @@ class GearRepository {
       dogSleep: row[7] || "-"
     };
   }
+
+  /**
+   * Returns a list of all gear names from the repository.
+   */
+  getSyncedGearNames() {
+    try {
+      let names = [];
+      if (this.dataSource === 'SHEETS') {
+        const extractNames = (sheetName) => {
+          const values = this._getValues(sheetName);
+          values.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); });
+        };
+        extractNames(CONFIG.SHEETS.CLOTHING);
+        extractNames(CONFIG.SHEETS.SLEEP);
+      } else {
+        const clothingData = this.getClothingValues();
+        const sleepData = this.getSleepValues();
+        [clothingData, sleepData].forEach(data => data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); }));
+      }
+      return [...new Set(names)];
+    } catch (e) {
+      console.error("Failed to fetch synced gear names: " + e.message);
+      return [];
+    }
+  }
 }
 
 /**
