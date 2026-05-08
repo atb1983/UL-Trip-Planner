@@ -303,15 +303,28 @@ const SituationReportPresenter = {
     const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
 
+    // Generate graph HTML
+    let temperatureGraphHtml = "";
+    let rainGraphHtml = "";
+    let windGraphHtml = "";
+    if (weatherObj && weatherObj.days && weatherObj.days[startIdx] && weatherObj.days[startIdx].hourly) {
+      const hourlyDataForGraphs = weatherObj.days[startIdx].hourly;
+      temperatureGraphHtml = JournalService._generateTemperatureGraphSvg(hourlyDataForGraphs);
+      rainGraphHtml = JournalService._generateRainGraphSvg(hourlyDataForGraphs);
+      windGraphHtml = JournalService._generateWindGraphSvg(hourlyDataForGraphs);
+    }
+
+
     // 3. Prepare the grid HTML for the interactive cards
     const sections = [
       `<div id="weather-card-placeholder"></div>`, // Weather Card
       `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card      
+      `<div id="environmental-trends-card-placeholder"></div>`, // Environmental Trends Card
       `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['🛡️', '📡', '🏕️', '🌌', '💡']);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['🛡️', '📡', '📈', '🏕️', '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -359,6 +372,9 @@ const SituationReportPresenter = {
       envTacticsContentHtml: envTacticsContentHtml,
       skyTimelineContentHtml: skyTimelineContentHtml,
       adviceContentHtml: adviceContentHtml,
+      temperatureGraphHtml: temperatureGraphHtml,
+      rainGraphHtml: rainGraphHtml,
+      windGraphHtml: windGraphHtml,
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,

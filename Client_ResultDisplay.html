@@ -94,6 +94,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updatePitchAssistantCard(r);
     _updateSkyTimelineCard(r);
     _updateAdviceTipsCard(r);
+    _updateEnvironmentalTrendsCard(r); // New call for environmental trends
     _updateWeatherCard(r);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
@@ -177,6 +178,15 @@ function _updateBasicUI(r) { // Global function
     placeholder.replaceWith(weatherCard);
     const gridIcon = document.getElementById('weather-icon-grid');
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '📡';
+  }
+
+  // Move Environmental Trends component into the grid placeholder
+  const envTrendsPlaceholder = document.getElementById('environmental-trends-card-placeholder');
+  const envTrendsCard = document.getElementById('environmental-trends-card-id');
+  if (envTrendsPlaceholder && envTrendsCard) {
+    envTrendsPlaceholder.replaceWith(envTrendsCard);
+    const gridIcon = document.getElementById('environmental-trends-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '📈';
   }
 
   // Move Pitch Assistant component into the grid placeholder
@@ -424,6 +434,20 @@ function _updateAdviceTipsCard(r) {
 
   const contentIn = document.getElementById('advice-tips-content-injection');
   if (contentIn) contentIn.innerHTML = r.adviceContentHtml || "";
+}
+
+/**
+ * Populates the Environmental Trends card with graphs.
+ */
+function _updateEnvironmentalTrendsCard(r) {
+  const contentIn = document.getElementById('environmental-trends-content-injection');
+  if (contentIn) {
+    let html = ``;
+    if (r.temperatureGraphHtml) html += `<div style="margin-bottom: 20px;">${r.temperatureGraphHtml}</div>`;
+    if (r.rainGraphHtml) html += `<div style="margin-bottom: 20px;">${r.rainGraphHtml}</div>`;
+    if (r.windGraphHtml) html += `<div style="margin-bottom: 20px;">${r.windGraphHtml}</div>`;
+    contentIn.innerHTML = html || `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">No hourly data available for trends.</div>`;
+  }
 }
 
 /**

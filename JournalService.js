@@ -601,7 +601,7 @@ const JournalService = {
     const tempRange = maxTemp - minTemp;
 
     const width = 500; // SVG width
-    const height = 120; // SVG height
+    const height = 150; // Increased height for legend
     const padding = 20; // Padding for axes
 
     // Points for the temperature line
@@ -649,24 +649,198 @@ const JournalService = {
         <!-- Grid lines -->
         ${[...new Set(tempLabels)].sort((a, b) => a - b).map(t => {
           const y = height - padding - ((t - minTemp) / tempRange) * (height - 2 * padding);
-          return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="#eee" stroke-width="0.5" stroke-dasharray="2,2" />`;
+          return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
         }).join('')}
         ${hourlyData.map((h, i) => {
           if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
             const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="#eee" stroke-width="0.5" stroke-dasharray="2,2" />`;
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
           }
           return '';
         }).join('')}
-        <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#ccc" stroke-width="1" />
-        <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="#ccc" stroke-width="1" />
+        <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+        <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
 
         <!-- Temperature line -->
         <polyline points="${points}" fill="none" stroke="url(#tempGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 
+        <!-- Legend -->
+        ${this._generateGraphLegend('tempGradient', padding, height - padding + 30, width - 2 * padding, ['Hot', 'Mild', 'Cold'])}
+
         <!-- Labels -->
         ${timeLabelsSvg}
         ${tempLabelsSvg}
+      </svg>`;
+  },
+
+  /**
+   * Helper to generate a common legend for graphs.
+   * @param {string} gradientId - The ID of the linear gradient to use.
+   * @param {number} x - X position of the legend bar.
+   * @param {number} y - Y position of the legend bar.
+   * @param {number} width - Width of the legend bar.
+   * @param {Array<string>} labels - Labels for the start, middle, and end of the gradient.
+   * @returns {string} SVG string for the legend.
+   */
+  _generateGraphLegend(gradientId, x, y, width, labels) {
+    const legendHeight = 8;
+    return `
+      <g class="legend">
+        <rect x="${x}" y="${y}" width="${width}" height="${legendHeight}" fill="url(#${gradientId})" rx="4" ry="4" />
+        <text x="${x}" y="${y + legendHeight + 10}" font-size="8" fill="#777" text-anchor="start">${labels[0]}</text>
+        <text x="${x + width / 2}" y="${y + legendHeight + 10}" font-size="8" fill="#777" text-anchor="middle">${labels[1]}</text>
+        <text x="${x + width}" y="${y + legendHeight + 10}" font-size="8" fill="#777" text-anchor="end">${labels[2]}</text>
+      </g>
+    `;
+  },
+
+  /**
+   * Generates an SVG string for a rain probability line graph.
+   * @param {Array<Object>} hourlyData - Array of hourly weather slots.
+   * @returns {string} SVG string.
+   */
+  _generateRainGraphSvg(hourlyData) {
+    if (!hourlyData || hourlyData.length < 2) {
+      return `<div style="text-align: center; color: #999; font-size: 9px; padding: 10px;">Rain probability graph data insufficient.</div>`;
+    }
+
+    const rainProbs = hourlyData.map(h => h.slot.rain);
+    const maxRain = Math.max(...rainProbs);
+
+    const width = 500;
+    const height = 150; // Increased height for legend
+    const padding = 20;
+
+    const points = hourlyData.map((h, i) => {
+      const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+      const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding); // Rain is 0-100%
+      return `${x},${y}`;
+    }).join(' ');
+
+    const numTimeLabels = Math.min(hourlyData.length, 6);
+    const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
+    const timeLabelsSvg = hourlyData.map((h, i) => {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        return `<text x="${x}" y="${height - padding + 15}" font-size="8" fill="#777" text-anchor="middle">${h.time}</text>`;
+      }
+      return '';
+    }).join('');
+
+    const rainLabels = [0, 50, 100];
+    const rainLabelsSvg = rainLabels.map(r => {
+      const y = height - padding - (r / 100) * (height - 2 * padding);
+      return `<text x="${padding - 5}" y="${y + 3}" font-size="8" fill="#777" text-anchor="end">${r}%</text>`;
+    }).join('');
+
+    return `
+      <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
+        <defs>
+          <linearGradient id="rainGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#3498db" />
+            <stop offset="50%" stop-color="#2ecc71" />
+            <stop offset="100%" stop-color="#f1c40f" />
+          </linearGradient>
+        </defs>
+        <!-- Grid lines -->
+        ${rainLabels.map(r => {
+          const y = height - padding - (r / 100) * (height - 2 * padding);
+          return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+        }).join('')}
+        ${hourlyData.map((h, i) => {
+          if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+            const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+          }
+          return '';
+        }).join('')}
+        <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+        <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+
+        <!-- Rain probability line -->
+        <polyline points="${points}" fill="none" stroke="url(#rainGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Legend -->
+        ${this._generateGraphLegend('rainGradient', padding, height - padding + 30, width - 2 * padding, ['Low Rain', 'Moderate Rain', 'High Rain'])}
+
+        <!-- Labels -->
+        ${timeLabelsSvg}
+        ${rainLabelsSvg}
+      </svg>`;
+  },
+
+  /**
+   * Generates an SVG string for a wind speed line graph.
+   * @param {Array<Object>} hourlyData - Array of hourly weather slots.
+   * @returns {string} SVG string.
+   */
+  _generateWindGraphSvg(hourlyData) {
+    if (!hourlyData || hourlyData.length < 2) {
+      return `<div style="text-align: center; color: #999; font-size: 9px; padding: 10px;">Wind speed graph data insufficient.</div>`;
+    }
+
+    const windSpeeds = hourlyData.map(h => h.slot.wind);
+    const maxWind = Math.max(...windSpeeds) + 5; // Add some padding
+
+    const width = 500;
+    const height = 150; // Increased height for legend
+    const padding = 20;
+
+    const points = hourlyData.map((h, i) => {
+      const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+      const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
+      return `${x},${y}`;
+    }).join(' ');
+
+    const numTimeLabels = Math.min(hourlyData.length, 6);
+    const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
+    const timeLabelsSvg = hourlyData.map((h, i) => {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        return `<text x="${x}" y="${height - padding + 15}" font-size="8" fill="#777" text-anchor="middle">${h.time}</text>`;
+      }
+      return '';
+    }).join('');
+
+    const windLabels = [0, Math.round(maxWind / 2), Math.round(maxWind * 0.8)];
+    const windLabelsSvg = windLabels.map(w => {
+      const y = height - padding - (w / maxWind) * (height - 2 * padding);
+      return `<text x="${padding - 5}" y="${y + 3}" font-size="8" fill="#777" text-anchor="end">${w}km/h</text>`;
+    }).join('');
+
+    return `
+      <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
+        <defs>
+          <linearGradient id="windGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#e74c3c" />
+            <stop offset="50%" stop-color="#f1c40f" />
+            <stop offset="100%" stop-color="#3498db" />
+          </linearGradient>
+        </defs>
+        <!-- Grid lines -->
+        ${windLabels.map(w => {
+          const y = height - padding - (w / maxWind) * (height - 2 * padding);
+          return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+        }).join('')}
+        ${hourlyData.map((h, i) => {
+          if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+            const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+          }
+          return '';
+        }).join('')}
+        <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+        <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
+
+        <!-- Wind speed line -->
+        <polyline points="${points}" fill="none" stroke="url(#windGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Legend -->
+        ${this._generateGraphLegend('windGradient', padding, height - padding + 30, width - 2 * padding, ['High Wind', 'Moderate Wind', 'Low Wind'])}
+
+        <!-- Labels -->
+        ${timeLabelsSvg}
+        ${windLabelsSvg}
       </svg>`;
   }
 };
