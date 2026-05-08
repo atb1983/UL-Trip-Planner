@@ -6,7 +6,7 @@
       body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background: #1a1a1a; color: #eee; }
       h3 { margin-top: 0; color: #3498db; }
       .hint { font-size: 0.85em; color: #888; margin-bottom: 20px; line-height: 1.4; }
-      .settings-container { max-height: 520px; overflow-y: auto; border: 1px solid #333; padding: 10px; border-radius: 8px; background: #222; }
+      .settings-container { max-height: 480px; overflow-y: auto; border: 1px solid #333; padding: 10px; border-radius: 8px; background: #222; }
       .row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #333; }
       .row:hover { background: rgba(255,255,255,0.03); border-radius: 4px; }
       .row:last-child { border-bottom: none; }
@@ -32,8 +32,17 @@
       .clear-search:hover { color: #fff; }
       input:focus { border-color: #3498db; }
       input::placeholder { color: #555; }
-      .check-group { display: flex; gap: 8px; font-size: 0.75em; color: #888; align-items: center; }
-      .check-group label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
+      /* Modern Icon Toggle Styling */
+      .icon-toggle-group { display: flex; gap: 10px; align-items: center; margin-right: 15px; }
+      .icon-toggle {
+        width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.2s;
+        font-size: 16px; grayscale: 1; opacity: 0.4;
+      }
+      .icon-toggle.active { background: rgba(52, 152, 219, 0.2); border-color: var(--accent); grayscale: 0; opacity: 1; }
+      .icon-toggle.active.worn { background: rgba(149, 165, 166, 0.2); border-color: #95a5a6; }
+      .icon-toggle.active.cons { background: rgba(230, 126, 34, 0.2); border-color: #e67e22; }
+
       .unit { font-size: 0.8em; color: #666; margin-left: 5px; width: 20px; }
       .actions { margin-top: 20px; display: flex; gap: 10px; }
       button { flex: 1; padding: 12px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
@@ -164,9 +173,11 @@
             htmlContent += `
               <div class="row">
                 <div class="label-group"><span class="icon">${item.icon}</span><span class="name" data-original-name="${key}">${key}</span></div>
-                <div class="check-group">
-                  <label title="Consumable"><input type="checkbox" id="cons-${key}" ${isCons ? 'checked' : ''}> Cons</label>
-                  <label title="Worn on body"><input type="checkbox" id="worn-${key}" ${isWorn ? 'checked' : ''}> Worn</label>
+                <div class="icon-toggle-group">
+                  <div class="icon-toggle cons ${isCons ? 'active' : ''}" id="toggle-cons-${key}" onclick="togglePropertyIcon(this, 'cons-${key}')" title="Mark as Consumable (Food/Water/Fuel)">🍶</div>
+                  <div class="icon-toggle worn ${isWorn ? 'active' : ''}" id="toggle-worn-${key}" onclick="togglePropertyIcon(this, 'worn-${key}')" title="Mark as Worn Gear (Doesn't count to pack weight)">👕</div>
+                  <input type="checkbox" id="cons-${key}" ${isCons ? 'checked' : ''} style="display:none;">
+                  <input type="checkbox" id="worn-${key}" ${isWorn ? 'checked' : ''} style="display:none;">
                 </div>
                 <input type="number" step="0.001" placeholder="${item.weight}" value="${weightVal}" id="input-${key}">
                 <span class="unit">kg</span>
@@ -176,6 +187,11 @@
         container.innerHTML = htmlContent;
       }
 
+      function togglePropertyIcon(el, targetId) {
+        const cb = document.getElementById(targetId);
+        cb.checked = !cb.checked;
+        el.classList.toggle('active', cb.checked);
+      }
       // Run initialization immediately using injected data
       initializeUI(initialData);
 
