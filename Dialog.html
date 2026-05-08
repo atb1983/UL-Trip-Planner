@@ -126,6 +126,11 @@
         btn.disabled = true;
       }
 
+      // Inject latest journal draft for PDF inclusion
+      const cleanResult = JSON.parse(JSON.stringify(result));
+      const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+      cleanResult.journal = draft;
+
       google.script.run
         .withSuccessHandler(base64 => {
           const byteCharacters = atob(base64);
@@ -134,7 +139,9 @@
           const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
           const link = document.createElement('a');
           link.href = url;
-          link.download = `Trip_Report_${(result.weather?.location || "Mission").replace(/\s+/g, '_')}.pdf`;
+          const dateStr = new Date(result.timestamp || Date.now()).toISOString().split('T')[0];
+          const actName = (result.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
+          link.download = `Trip_Report_${actName}_${dateStr}.pdf`;
           link.click();
           if (btn) { btn.innerText = originalText; btn.disabled = false; }
         })
@@ -142,7 +149,7 @@
           alert("PDF Export failed: " + err.message);
           if (btn) { btn.innerText = originalText; btn.disabled = false; }
         })
-        .exportMissionPdf(result);
+        .exportMissionPdf(cleanResult);
     }
   </script>
 </body>

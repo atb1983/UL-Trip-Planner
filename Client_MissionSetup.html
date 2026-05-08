@@ -179,6 +179,11 @@ window._confirmStartFreshTrip = function() {
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
   localStorage.removeItem('last_mission_params');
   localStorage.removeItem('lastApiResult');
+  
+  // Clear persistent journal section states for fresh trip
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+  });
 
   // Silent background cleanup - suppress timeout errors for user convenience
   google.script.run.setMissionLockState(false);

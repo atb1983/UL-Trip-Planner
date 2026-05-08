@@ -104,14 +104,18 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     
+    // Requirement: Pre-populate Visual Memories with summary bg image URL if empty
+    if (!draft.photoUrl) {
+      draft.photoUrl = localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
+      localStorage.setItem('journal_draft', JSON.stringify(draft));
+    }
+
     // Ensure the summary card picks up the activity link from the current draft
     r.activityLink = draft.activityLink || "";
 
     // Defensive photo selection
-    let photoUrl = draft.photoUrl;
-    if (!photoUrl && window.ADVENTURE_IMAGES && window.ADVENTURE_IMAGES.length > 0) {
-      photoUrl = window.ADVENTURE_IMAGES[0];
-    }
+    let photoUrl = draft.photoUrl || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
+
     const renderRating = (id, label, icon, currentVal) => `
       <div class="rating-row">
         <label>${label}</label>
@@ -130,7 +134,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           showShuffle: true
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         
-        <div class="journal-section-nav" id="journal-section-nav" style="margin: 0 -20px 25px -20px; padding: 15px 20px; border-top: 1px dashed rgba(255,255,255,0.1);">
+        <div class="journal-section-nav" id="journal-section-nav" style="margin: 15px 10px 25px 10px; padding: 15px 0; border-top: 1px dashed rgba(255,255,255,0.1);">
           <!-- Section navigation buttons will be rendered here -->
         </div>
 
@@ -292,6 +296,11 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                   <input type="range" id="log-actual-pack" class="log-slider" min="0" max="20" step="0.1" value="${draft.actualWeight || parseFloat(r.weight) || 5.0}" oninput="document.getElementById('log-actual-pack-val').innerText = this.value + 'kg'; saveJournalDraft();">
                   <div style="position: absolute; top: 0; left: ${(r.ulTarget / 20 * 100)}%; width: 2px; height: 100%; background: #2ecc71; z-index: 1; pointer-events: none; border-radius: 1px;" title="UL Target: ${r.ulTarget}kg"></div>
                   <div style="position: absolute; top: 0; left: ${(parseFloat(r.weight) / 20 * 100)}%; width: 2px; height: 100%; background: var(--accent); z-index: 1; pointer-events: none; border-radius: 1px;" title="Planned: ${r.weight}kg"></div>
+                </div>
+                <!-- Slider Legend -->
+                <div class="slider-legend" style="display:flex; justify-content:space-between; margin-top:2px; font-size:9px; opacity:0.6; text-transform:uppercase; font-weight:800; letter-spacing:0.5px;">
+                   <span style="color:#2ecc71;">● UL Target (${r.ulTarget}kg)</span>
+                   <span style="color:var(--accent);">● Planned (${r.weight}kg)</span>
                 </div>
               </div>
             <div class="journal-section-content">
@@ -467,8 +476,14 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   JOURNAL_SECTIONS_CONFIG.forEach(section => {
     const sectionEl = document.getElementById(section.id);
     if (sectionEl) {
-      const isCollapsed = localStorage.getItem(`journal-section-${section.id}-collapsed`) === 'true';
-      toggleJournalSection(sectionEl.querySelector('.journal-section-title'), isCollapsed || (section.defaultCollapsed || false), true); // Ensure defaultCollapsed is a boolean
+      let isCollapsed = localStorage.getItem(`journal-section-${section.id}-collapsed`);
+      if (isCollapsed === null) {
+        // First time initialization: Minimize except journal entry title
+        isCollapsed = (section.id !== 'journal-entry-title-section');
+      } else {
+        isCollapsed = (isCollapsed === 'true');
+      }
+      toggleJournalSection(sectionEl.querySelector('.journal-section-title'), isCollapsed, true);
     }
   });
     renderJournalSectionNav(r, draft, JOURNAL_SECTIONS_CONFIG); // Render navigation buttons
@@ -477,6 +492,48 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   } catch (err) {
     console.error("> [JOURNAL2] CRITICAL RENDER ERROR:", err);
     panel.innerHTML = `<div class="card" style="color:#ff7675; border-color:#ff7675;">⚠️ Failed to render Journal: ${err.message}</div>`;
+  }
+};
+
+/**
+ * Quickly populates the journal draft with 'Good' or 'Ideal' default values.
+ */
+window.populateGoodDefaults = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  
+  // Basic Vibe
+  draft.trip = 'epic'; draft.fcst = 'spoton'; draft.comfort = 'perfect';
+  
+  // Tech Performance
+  draft.terrainRating = 'moderate'; draft.gearRating = 'perfect'; draft.navigationRating = 'pro';
+  
+  // Resources & Pack
+  draft.water = 'ideal'; draft.food = 'ideal'; draft.resourceManagementRating = 'excellent';
+  draft.packPerformanceRating = 'ideal';
+  
+  // Location
+  draft.locationImpression = 'great'; draft.locationEase = 'easy'; draft.locationRecommend = 'yes';
+  
+  // Reflections
+  draft.overallReflection = 'success';
+  
+  // Overnight logic
+  if (lastApiResult && lastApiResult.duration === 'overnight') {
+    draft.campsiteSelection = 'optimal'; draft.shelterPitch = 'bomber';
+    draft.campKitchen = 'dialed'; draft.shelterPerf = 'impervious'; draft.sleepQuality = 'recharged';
+  }
+  
+  // Dog logic
+  if (lastApiResult && lastApiResult.dogComing) {
+    draft.dogBehaviorRating = 'good'; draft.dogHealthRating = 'beast';
+  }
+
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+  
+  // Refresh the entire panel to show selected icons immediately
+  if (lastApiResult) {
+    window.renderTripNotesPanel(lastApiResult);
+    showToast("✨ Applied Ideal Defaults");
   }
 };
 
@@ -514,6 +571,22 @@ window.toggleJournalSection = function(titleEl, forceCollapsed = null, skipAnima
       }, 350); // Match CSS transition duration
     }
   }
+};
+
+/**
+ * Navigates to a specific journal section, ensuring it is expanded automatically.
+ */
+window.navigateToJournalSection = function(sectionId) {
+  const sectionEl = document.getElementById(sectionId);
+  if (!sectionEl) return;
+  
+  // Expand the section if it is currently collapsed
+  if (sectionEl.classList.contains('collapsed')) {
+    const titleEl = sectionEl.querySelector('.journal-section-title');
+    if (titleEl) window.toggleJournalSection(titleEl, false);
+  }
+  
+  sectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 /**
@@ -649,10 +722,15 @@ window.renderJournalSectionNav = function(r, draft, sectionsConfig) {
   const navContainer = document.getElementById('journal-section-nav');
   if (!navContainer) return;
 
-  navContainer.innerHTML = sectionsConfig.map(section => {
+  const quickFillBtn = `
+    <button class="section-nav-btn" style="border-color: #f1c40f; background: rgba(241, 196, 15, 0.05);" onclick="window.populateGoodDefaults()">
+      <span>✨</span><small>Quick Fill</small>
+    </button>`;
+
+  navContainer.innerHTML = quickFillBtn + sectionsConfig.map(section => {
     if (section.conditional && !section.conditional(r)) return ''; // Skip section if its conditional is not met
     const isCompleted = section.check(draft, r);
-    return `<button class="section-nav-btn ${isCompleted ? 'completed' : ''}" style="border-color: ${section.color};" onclick="document.getElementById('${section.id}').scrollIntoView({ behavior: 'smooth', block: 'start' });"><span>${section.icon}</span><small>${section.label}</small>${isCompleted ? '<span class="completion-icon">✅</span>' : ''}</button>`;
+    return `<button class="section-nav-btn ${isCompleted ? 'completed' : ''}" style="border-color: ${section.color};" onclick="window.navigateToJournalSection('${section.id}')"><span>${section.icon}</span><small>${section.label}</small>${isCompleted ? '<span class="completion-icon">✅</span>' : ''}</button>`;
   }).join('');
 };
 
@@ -774,6 +852,8 @@ window.saveCurrentTripLog = function() {
   google.script.run
     .withSuccessHandler(() => { 
       localStorage.removeItem('journal_draft');
+      if (typeof createConfetti === 'function') createConfetti();
+      
       if (typeof showToast === 'function') {
         localStorage.setItem('mission_just_completed', 'true'); // Set the flag
         showToast("🏁 ADVENTURE LOGGED & COMPLETED");
