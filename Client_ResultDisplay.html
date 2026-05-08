@@ -72,6 +72,18 @@ function draw(r, targetTab = 'briefing') { // Global function
     console.log("> [DRAW] Layout visible. Updating sub-components...");
 
     _updateBasicUI(r);
+
+    // Update backgrounds for Ready and Completed tabs to match current trip photo
+    const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+    const photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
+    if (photoUrl) {
+      const readyCard = document.getElementById('ready-mission-summary-card');
+      if (readyCard) readyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
+      
+      const completedCard = document.querySelector('#view-completed-tab .card');
+      if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
+    }
+    
     _updateGearSections(r);
     _updateNutrition(r);
     _updateTacticalPulseCard(r);

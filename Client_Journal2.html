@@ -135,7 +135,17 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         
         <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
-           <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Toolkit</div>
+           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Toolkit</div>
+              <div id="journal-progress-container" style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+                 <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                    <div id="journal-progress-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s ease;"></div>
+                 </div>
+                 <span id="journal-progress-text" style="font-size: 9px; font-weight: 900; color: #2ecc71;">0%</span>
+              </div>
+           </div>
+           <button onclick="window.shareAdventureNarrative()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(162, 155, 254, 0.1); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; border-radius: 6px;">📲 SHARE</button>
+           <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; margin-right: 10px;">Draft Saved</small>
            <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
         </div>
 
@@ -156,7 +166,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 <label>Adventure Title</label>
                 <input type="text" id="journal-title" class="log-textarea" style="padding: 12px; min-height: auto;"
                        placeholder="A memorable title for your adventure..." value="${draft.title || ''}"
-                       oninput="updateCharCounter('journal-title', 50); debouncedSaveJournalDraft(); updateJournalHeaderTitle(this.value);">
+                       oninput="updateCharCounter('journal-title', 50); debouncedSaveJournalDraft();">
                 <span id="journal-title-counter" class="char-counter">0/50</span>
               </div>
               <div class="log-textarea-group" style="margin-top: 25px; margin-bottom: 0;">
@@ -465,8 +475,9 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           </div>
         </div>
 
-        <div style="margin-top: 10px;">
-          <button onclick="saveCurrentTripLog()" style="margin:0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH & COMPLETE ADVENTURE</button>
+        <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
+          <button onclick="window.downloadJournalOnlyPdf(event)" style="margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); height: 55px; border-radius: 12px; font-size: 14px; font-weight: 800; letter-spacing: 1px; width: 100%;">📄 EXPORT JOURNAL REPORT</button>
+          <button onclick="window.saveCurrentTripLog()" style="margin: 0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH & COMPLETE ADVENTURE</button>
         </div>
       </div>
     `;
@@ -494,7 +505,6 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   });
     renderJournalSectionNav(r, draft, JOURNAL_SECTIONS_CONFIG); // Render navigation buttons
     updateJournalSectionVisuals(); // Update completion glow and status icons
-    updateJournalHeaderTitle(draft.title || ""); // Set initial header title
     updateAdventureNarrativePreview(); // Initial narrative load
 
   } catch (err) {
@@ -562,10 +572,10 @@ window.updateAdventureNarrativePreview = function() {
         return;
       }
       container.innerHTML = `
-        <div class="narrative-preview-box" style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 12px; padding: 15px; animation: tabFadeIn 0.5s ease-out;">
-          <div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px;">📖 THE STORY SO FAR...</div>
-          <div style="font-size: 14px; line-height: 1.6; color: #eee; font-style: italic;">"${narrative}"</div>
-        </div>`;
+        <div class="narrative-preview-box" style="background: linear-gradient(145deg, rgba(52, 152, 219, 0.08), rgba(0,0,0,0.2)); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 12px; padding: 18px; position: relative; overflow: hidden; animation: tabFadeIn 0.5s ease-out;">
+          <div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1.5px; display: flex; align-items: center; gap: 6px;">📖 <span style="background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 8px;">LIVE NARRATIVE</span></div>
+          <div style="font-size: 15px; line-height: 1.7; color: #f0f0f0; font-family: 'Georgia', serif; font-style: italic; text-shadow: 0 1px 2px rgba(0,0,0,0.5);">${narrative}</div>
+        </div><div style="height: 15px; background: linear-gradient(to bottom, rgba(52, 152, 219, 0.05), transparent); margin-top: -12px; border-radius: 0 0 12px 12px; opacity: 0.5;"></div>`;
     })
     .getAdventureNarrative(draft, lastApiResult);
 };
@@ -629,13 +639,21 @@ window.updateJournalSectionVisuals = function() {
   if (!lastApiResult) return;
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   
+  let completedSections = 0;
+  let totalSections = 0;
+
   JOURNAL_SECTIONS_CONFIG.forEach(section => {
+    const isConditionalHidden = section.conditional && !section.conditional(lastApiResult);
+    if (isConditionalHidden) return;
+
+    totalSections++;
     const sectionEl = document.getElementById(section.id);
     if (!sectionEl) return;
     
     // 1. Completion Glow
     const isCompleted = section.check(draft, lastApiResult);
     sectionEl.classList.toggle('completed', isCompleted);
+    if (isCompleted) completedSections++;
     
     // 2. Status Icon (Selected value)
     const statusIconEl = sectionEl.querySelector('.section-status-icon');
@@ -643,6 +661,13 @@ window.updateJournalSectionVisuals = function() {
       statusIconEl.innerText = section.getValueIcon(draft, lastApiResult) || "";
     }
   });
+
+  // 3. Update Progress Bar
+  const pct = Math.round((completedSections / totalSections) * 100);
+  const pBar = document.getElementById('journal-progress-bar');
+  const pText = document.getElementById('journal-progress-text');
+  if (pBar) pBar.style.width = pct + '%';
+  if (pText) pText.innerText = pct + '%';
 };
 
 /**
@@ -728,11 +753,6 @@ window.setJournalOption = function(id, val) {
     container.querySelectorAll('.icon-option').forEach(opt => opt.classList.toggle('active', opt.getAttribute('data-val') === val));
     window.debouncedSaveJournalDraft();
   }
-};
-
-window.updateJournalHeaderTitle = function(val) {
-  const el = document.getElementById('journal-header-title');
-  if (el) el.innerText = val || (typeof lastApiResult !== 'undefined' ? lastApiResult?.weather?.location : "") || "Adventure";
 };
 
 window.updateCharCounter = function(id, max) {

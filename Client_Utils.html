@@ -218,24 +218,28 @@ window.isValidUrl = function(string) {
 }
 
 window.shuffleAdventurePhoto = function(isDashboard = true) {
-  let newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
-  const inputId = isDashboard ? 'active-mission-photo-url' : 'trip-photo-url';
-  const currentPhotoEl = document.getElementById(inputId);
-  let currentPhotoUrl = currentPhotoEl ? currentPhotoEl.value : '';
-
-  // Ensure the new photo is different from the current one if possible
-  while (newPhotoUrl === currentPhotoUrl && window.ADVENTURE_IMAGES.length > 1) {
-    newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
-  }
+  const newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
   
-  if (currentPhotoEl) currentPhotoEl.value = newPhotoUrl;
-  
-  const containerId = isDashboard ? 'active-mission-summary-card' : 'out-briefing';
-  const bgDiv = document.querySelector(`#${containerId} .active-mission-bg`);
-  if (bgDiv) bgDiv.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
-  
+  // Sync with state persistence
   localStorage.setItem('active_mission_photo_url', newPhotoUrl);
-}
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.photoUrl = newPhotoUrl;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+
+  // Update all hidden inputs globally
+  document.querySelectorAll('#active-mission-photo-url, #trip-photo-url').forEach(el => el.value = newPhotoUrl);
+
+  // Update all visible header cards
+  const summaryBg = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
+  document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = summaryBg);
+  
+  // Specifically target the Ready and Completed tab cards (darker style)
+  const darkBg = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${newPhotoUrl}')`;
+  const readyCard = document.getElementById('ready-mission-summary-card');
+  if (readyCard) readyCard.style.backgroundImage = darkBg;
+  const completedCard = document.querySelector('#view-completed-tab .card');
+  if (completedCard) completedCard.style.backgroundImage = darkBg;
+};
 
 /**
  * Shared Component: Generates the HTML for the Mission Summary Card.
@@ -389,11 +393,6 @@ window.updateActiveMissionHeaderTitle = function(val) {
   if (el) el.innerText = val || lastApiResult?.weather?.location || "Adventure";
 }
 
-window.updateActiveMissionPhotoPreview = function() {
-  const url = document.getElementById('active-mission-photo-url')?.value;
-  const preview = document.getElementById('active-mission-bg');
-  if (preview && url) {
-    preview.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${url}')`;
-  }
-}
+window.updateActiveMissionPhotoPreview = function() { /* This function is no longer needed as shuffleAdventurePhoto handles all updates */ };
+
 </script>

@@ -1002,12 +1002,21 @@ function getAdventureNarrative(journalData, missionData) {
 }
 
 /**
- * RPC to generate a preview of the adventure narrative.
+ * RPC to generate a short, emoji-rich version of the adventure narrative for social sharing.
  * @param {Object} journalData - The current journal draft.
  * @param {Object} missionData - The last mission result.
  */
-function getAdventureNarrative(journalData, missionData) {
-  return JournalService.generateAdventureNarrative(journalData, missionData);
+function getShortAdventureNarrative(journalData, missionData) {
+  return JournalService.generateShortAdventureNarrative(journalData, missionData);
+}
+
+/**
+ * RPC to export only the journal report as a PDF.
+ * @param {Object} missionResult - The mission result data including journal.
+ * @returns {string} Base64 encoded PDF data.
+ */
+function exportJournalOnlyPdf(missionResult) {
+  return JournalService.exportJournalPdf(missionResult);
 }
 
 /**
