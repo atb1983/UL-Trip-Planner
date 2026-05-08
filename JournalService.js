@@ -41,6 +41,7 @@ const JournalService = {
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const act = r.activity || "Mission";
       const j = r.journal || {};
+      const narrative = this.generateAdventureNarrative(j, r);
 
       // Helper to format journal ratings/choices for PDF
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
@@ -90,6 +91,8 @@ const JournalService = {
           <div class="section">
             <div class="section-title">Journal Reflections</div>
             ${j.desc ? `<div style="margin-bottom: 10px; font-style: italic; color: #555;">"${j.desc}"</div>` : ''}
+            ${narrative ? `<div style="margin-bottom: 15px; line-height: 1.5; color: #333; background: #f9f9f9; padding: 12px; border-radius: 6px; border: 1px solid #eee;"><b>Adventure Narrative:</b> ${narrative}</div>` : ''}
+            
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td style="width: 50%; vertical-align: top; padding-right: 15px;">
@@ -98,7 +101,8 @@ const JournalService = {
                   <div class="journal-item"><div class="journal-label">Gear Performance</div><div class="journal-val">${fmtVal(j.gearRating)}</div></div>
                 </td>
                 <td style="width: 50%; vertical-align: top;">
-                  <div class="journal-item"><div class="journal-label">Actual Distance</div><div class="journal-val">${j.dist || 'N/A'} km</div></div>
+                  <div class="journal-item"><div class="journal-label">Actual Distance</div><div class="journal-val">${j.dist ? j.dist + ' km' : 'N/A'}</div></div>
+                  <div class="journal-item"><div class="journal-label">Actual Weight</div><div class="journal-val">${j.actualWeight ? j.actualWeight + ' kg' : 'N/A'}</div></div>
                   <div class="journal-item"><div class="journal-label">Water Status</div><div class="journal-val">${fmtVal(j.water)}</div></div>
                   <div class="journal-item"><div class="journal-label">Overall Win</div><div class="journal-val">${fmtVal(j.overallReflection)}</div></div>
                 </td>
@@ -129,6 +133,69 @@ const JournalService = {
       console.error("PDF Export Error: " + e.message);
       return ErrorHandler.format(e);
     }
+  },
+
+  /**
+   * Automatically constructs a readable narrative from structured journal data.
+   */
+  generateAdventureNarrative(j, r) {
+    if (!j || Object.keys(j).length < 3) return ""; // Require minimum data for a quality narrative
+    
+    const parts = [];
+    const rData = r || {};
+    
+    // 1. Vibe & Experience
+    const vibeMap = { 'meh': 'was a challenging day of grit', 'good': 'was a solid, rewarding journey', 'epic': 'was an absolute legend of an adventure' };
+    if (j.trip) parts.push(`This trip ${vibeMap[j.trip] || 'was a great experience'}.`);
+
+    // 2. Weather & Comfort
+    const cond = [];
+    if (j.fcst === 'spoton') cond.push("the forecast was exceptionally accurate");
+    else if (j.fcst === 'close') cond.push("conditions stayed mostly true to the plan");
+    else if (j.fcst === 'wrong') cond.push("the elements were more unpredictable than expected");
+    
+    if (j.comfort === 'perfect') cond.push("maintaining a perfect thermal equilibrium");
+    else if (j.comfort === 'cold') cond.push("pushing through some significant cold");
+    else if (j.comfort === 'hot') cond.push("managing through high-heat exposure");
+    
+    if (cond.length > 0) parts.push("Atmospherically, " + cond.join(' and ') + ".");
+
+    // 3. Technical Performance
+    const tech = [];
+    const terrainMap = { 'easy': 'the route was smooth and fast', 'moderate': 'the terrain offered a balanced challenge', 'brutal': 'the terrain was extremely technical and demanding' };
+    if (j.terrainRating) tech.push(terrainMap[j.terrainRating]);
+
+    const gearMap = { 'fail': 'some gear reached its limits', 'good': 'the equipment proved reliable', 'perfect': 'the gear loadout performed with flawless precision' };
+    if (j.gearRating) tech.push(gearMap[j.gearRating]);
+
+    if (tech.length > 0) parts.push("On the technical side, " + tech.join(', while ') + ".");
+
+    // 4. Resource & Pack Management
+    const resourceMap = { 'critical': 'I cut it close with water and fuel', 'ideal': 'hydration and calories were perfectly balanced', 'excess': 'I finished with a comfortable margin of resources' };
+    if (j.water || j.food) parts.push(`Regarding sustainment, ${resourceMap[j.water] || 'supplies were adequate'}.`);
+
+    const weightMap = { 'heavy': 'a bit heavy', 'ideal': 'perfectly balanced', 'technical': 'lean and efficient' };
+    if (j.packPerformanceRating) parts.push(`The pack felt ${weightMap[j.packPerformanceRating]} at the actual weight of ${j.actualWeight || '--'}kg.`);
+
+    // 5. Overnight Logic
+    if (rData.duration === 'overnight' && j.sleepQuality) {
+      const sleepMap = { 'fragmented': 'somewhat restless', 'restorative': 'good', 'recharged': 'highly restorative' };
+      const shelterMap = { 'compromised': 'some shelter challenges', 'solid': 'a solid setup', 'impervious': 'a bomber pitch' };
+      parts.push(`The camp phase featured ${shelterMap[j.shelterPerf] || 'a standard setup'} and ${sleepMap[j.sleepQuality] || 'adequate'} rest.`);
+    }
+
+    // 6. Movement & Statistics
+    if (j.dist || j.dur) {
+      parts.push(`Final metrics logged ${j.dist || '--'}km in approximately ${j.dur || '--'} hours.`);
+    }
+
+    // 7. Overall Reflection
+    const winMap = { 'learning': 'was a valuable learning experience', 'success': 'stands as a clear success', 'epic': 'was a defining win for the log' };
+    if (j.overallReflection) {
+      parts.push(`Ultimately, this mission ${winMap[j.overallReflection] || 'was a great addition to the history'}.`);
+    }
+
+    return parts.join(' ');
   },
 
   /**
