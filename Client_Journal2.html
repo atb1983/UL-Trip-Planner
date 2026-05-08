@@ -488,6 +488,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   });
     renderJournalSectionNav(r, draft, JOURNAL_SECTIONS_CONFIG); // Render navigation buttons
     updateJournalSectionVisuals(); // Update completion glow and status icons
+    updateJournalHeaderTitle(draft.title || ""); // Set initial header title
 
   } catch (err) {
     console.error("> [JOURNAL2] CRITICAL RENDER ERROR:", err);

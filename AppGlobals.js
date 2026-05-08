@@ -993,6 +993,24 @@ function saveTripLog(logEntry) {
 }
 
 /**
+ * RPC to generate a preview of the adventure narrative.
+ * @param {Object} journalData - The current journal draft.
+ * @param {Object} missionData - The last mission result.
+ */
+function getAdventureNarrative(journalData, missionData) {
+  return JournalService.generateAdventureNarrative(journalData, missionData);
+}
+
+/**
+ * RPC to generate a preview of the adventure narrative.
+ * @param {Object} journalData - The current journal draft.
+ * @param {Object} missionData - The last mission result.
+ */
+function getAdventureNarrative(journalData, missionData) {
+  return JournalService.generateAdventureNarrative(journalData, missionData);
+}
+
+/**
  * Retrieves all stored trip logs.
  */
 function getTripLogs() {
