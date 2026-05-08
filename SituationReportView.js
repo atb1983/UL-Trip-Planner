@@ -368,15 +368,20 @@ const SituationReportView = {
   renderGearLogicManager(rules) {
     const rows = rules.map(r => {
       const isModified = !!r.override;
-      const gearDisplay = r.override || r.gear;
+      const gearDisplay = (r.override || r.gear || "-").replace(/<[^>]*>?/gm, '').trim();
+      
+      // Heuristic for type icons in the manager table
+      const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt'].some(k => r.key.toLowerCase().includes(k));
+      const typeIcon = isWorn ? '<span title="Wearable Item">👕</span>' : '<span title="Packable Item">🎒</span>';
+
       return `
         <tr class="${isModified ? 'row-modified' : ''}">
-          <td><b>${r.activity}</b></td>
-          <td><span class="badge-temp">${r.temp}</span></td>
-          <td><small>${r.loadout}</small></td>
-          <td class="gear-cell">${gearDisplay}</td>
-          <td>
-            <button class="btn-mini" onclick="editLogicRule('${r.key}')">Edit</button>
+          <td style="white-space:nowrap;"><b>${r.activity}</b></td>
+          <td style="white-space:nowrap;"><span class="badge-temp">${r.temp}</span></td>
+          <td style="white-space:nowrap; text-transform:capitalize;"><small>${r.loadout}</small></td>
+          <td class="gear-cell">${typeIcon} ${gearDisplay}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button class="btn-mini" onclick="editLogicRule('${r.key}')">⚙️</button>
             ${isModified ? `<button class="btn-mini btn-reset" onclick="resetLogicRule('${r.key}')">Reset</button>` : ''}
           </td>
         </tr>`;

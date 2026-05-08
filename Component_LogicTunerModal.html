@@ -6,7 +6,7 @@
     </div>
     <div class="modal-body" style="padding: 15px;">
       <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
-        Fine-tune the recommendation for <b id="tuner-logic-type-display" style="color: var(--accent);"></b>.
+        Adjust the <b id="tuner-logic-type-display" style="color: var(--accent);"></b> layer for <b id="tuner-context-display" style="color:#eee;"></b>.
       </p>
 
       <div class="log-textarea-group" style="margin-bottom: 15px;">
@@ -21,7 +21,7 @@
 
       <div class="alternatives-container">
         <div class="table-header">
-          <div class="header-cell">Item Name</div>
+          <div class="header-cell"><span>⚙️</span> Item Name</div>
           <div class="header-cell">Category</div>
           <div class="header-cell">Range</div>
         </div>
@@ -50,13 +50,16 @@
    * @param {string} logicType - The specific clothing layer being tuned (e.g., "active", "shell").
    * @param {string} currentItem - The currently suggested item for this layer.
    * @param {object} fullClothingObject - The complete clothing object for the current rule.
+   * @param {string} gearRange - Optional temperature range description.
    */
-  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject) {
+  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "") {
     currentLogicKey = logicKey;
     currentLogicType = logicType;
     currentClothingState = { ...fullClothingObject }; // Clone to avoid direct modification
 
     document.getElementById('tuner-logic-type-display').innerText = logicType.toUpperCase();
+    const range = gearRange || lastApiResult?.gearRange || "Unknown Range";
+    document.getElementById('tuner-context-display').innerText = `${lastApiResult?.activity || 'Trip'} (${range})`;
     document.getElementById('tuner-current-item').value = currentItem;
     document.getElementById('tuner-search-input').value = ''; // Clear search input
     document.getElementById('tuner-search-input').focus();
@@ -103,7 +106,7 @@
     
     listContainer.innerHTML = '';
     alts.forEach(alt => {
-      const row = createAlternativeRow(alt.name, alt.category, alt.tempRange);
+      const row = createAlternativeRow(alt.name, alt.category, alt.tempRange, alt.icon);
       listContainer.appendChild(row);
     });
   }

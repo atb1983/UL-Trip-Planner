@@ -965,12 +965,13 @@ function getClothingAlternatives(activity, clothingCategoryKey) {
     const header = sheetValues[0];
     const activityColIdx = header.indexOf("Activity");
     const tempRangeColIdx = header.indexOf("Temp Range");
-    // Convert category key (e.g., "active") to sheet column name (e.g., "Active Clothing")
-    const targetCategoryColName = clothingCategoryKey.charAt(0).toUpperCase() + clothingCategoryKey.slice(1) + " Clothing";
-    const targetCategoryColIdx = header.indexOf(targetCategoryColName);
+    
+    // More flexible column matching for categories (e.g. "active" matches "Active Clothing" or "Active")
+    const categorySearch = clothingCategoryKey.toLowerCase();
+    const targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(categorySearch));
 
     if (activityColIdx === -1 || tempRangeColIdx === -1 || targetCategoryColIdx === -1) {
-      console.warn(`Missing expected column in Clothing & Activities sheet for category: ${targetCategoryColName}`);
+      console.warn(`Missing expected column in Clothing & Activities sheet for category keyword: ${clothingCategoryKey}`);
       return [];
     }
 
@@ -987,8 +988,12 @@ function getClothingAlternatives(activity, clothingCategoryKey) {
         if (itemsInCell) {
           itemsInCell.split(" + ").forEach(itemStr => {
             const cleanName = itemStr.replace(/<[^>]*>?/gm, '').trim();
+            // Auto-detect icons for the tuner
+            const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag'].some(k => clothingCategoryKey.includes(k));
+            const typeIcon = isWorn ? '👕' : '🎒';
+
             if (cleanName && !alternatives.has(cleanName)) { // Only add if not already present
-              alternatives.set(cleanName, { name: cleanName, category: clothingCategoryKey, tempRange: tempRange });
+              alternatives.set(cleanName, { name: cleanName, category: clothingCategoryKey, tempRange: tempRange, icon: typeIcon });
             }
           });
         }
