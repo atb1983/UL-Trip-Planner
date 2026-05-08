@@ -986,16 +986,20 @@ function exportMissionPdf(missionResult) {
     const loc = r.weather?.location || r.cityInput || "Manual Location";
     const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     const act = r.activity || "Mission";
+    const j = r.journal || {};
+
+    // Helper to format journal ratings/choices for PDF
+    const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
     // Build a high-density, printable HTML structure containing comprehensive trip data
     let html = `
       <html>
       <head>
         <style>
-          body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 25px; line-height: 1.4; font-size: 11px; }
+          body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 25px; line-height: 1.4; font-size: 10px; }
           .header { border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-bottom: 15px; display: table; width: 100%; }
           .title-group { display: table-cell; vertical-align: bottom; }
-          .title { font-size: 20px; font-weight: bold; color: #2c3e50; margin: 0; }
+          .title { font-size: 18px; font-weight: bold; color: #2c3e50; margin: 0; }
           .subtitle { font-size: 10px; color: #7f8c8d; text-transform: uppercase; letter-spacing: 0.5px; }
           .section { margin-top: 15px; }
           .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 4px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
@@ -1008,13 +1012,17 @@ function exportMissionPdf(missionResult) {
           .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
           .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
           .summary-box { background: #fdfdfd; border: 1px solid #eee; padding: 10px; font-size: 10px; border-radius: 4px; }
+          .journal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px; }
+          .journal-item { margin-bottom: 5px; border-bottom: 1px solid #f9f9f9; padding-bottom: 3px; }
+          .journal-label { font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase; }
+          .journal-val { font-size: 10px; color: #333; }
           .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
         </style>
       </head>
       <body>
         <div class="header">
           <div class="title-group">
-            <div class="title">${loc.toUpperCase()}</div>
+            <div class="title">${(j.title || loc).toUpperCase()}</div>
             <div class="subtitle">${act} &bull; ${r.duration} &bull; ${date}</div>
           </div>
         </div>
@@ -1032,12 +1040,40 @@ function exportMissionPdf(missionResult) {
         </div>
 
         <div class="section">
-          <div class="section-title">Mission Logistics</div>
+          <div class="section-title">Trip Logistics</div>
           <div class="row"><div class="label">Total Loadout Weight</div><div class="val"><b>${r.weight} kg</b></div></div>
           <div class="row"><div class="label">Tactical Advice</div><div class="val">${(r.gearLogistics?.advice || 'Standard layers.').replace(/<[^>]*>?/gm, '')}</div></div>
           <div class="row"><div class="label">Nutrition (Human)</div><div class="val">${r.nutritionMeta?.totalWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalCals.toLocaleString()} kcal</div></div>
           ${r.overallReflection ? `<div class="row"><div class="label">Overall Reflection</div><div class="val">${r.overallReflection}</div></div>` : ''}
           ${r.dogComing ? `<div class="row"><div class="label">Nutrition (Dog)</div><div class="val">${r.nutritionMeta?.totalDogWater.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalDogCals.toLocaleString()} kcal</div></div>` : ''}
+        </div>
+
+        <div class="section">
+          <div class="section-title">Journal Reflections</div>
+          ${j.desc ? `<div style="margin-bottom: 10px; font-style: italic; color: #555;">"${j.desc}"</div>` : ''}
+          
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="width: 50%; vertical-align: top; padding-right: 15px;">
+                <div class="journal-item"><div class="journal-label">Vibe</div><div class="journal-val">${fmtVal(j.trip)}</div></div>
+                <div class="journal-item"><div class="journal-label">Forecast Accuracy</div><div class="journal-val">${fmtVal(j.fcst)}</div></div>
+                <div class="journal-item"><div class="journal-label">Comfort</div><div class="journal-val">${fmtVal(j.comfort)}</div></div>
+                <div class="journal-item"><div class="journal-label">Terrain</div><div class="journal-val">${fmtVal(j.terrainRating)}</div></div>
+                <div class="journal-item"><div class="journal-label">Gear Performance</div><div class="journal-val">${fmtVal(j.gearRating)}</div></div>
+              </td>
+              <td style="width: 50%; vertical-align: top;">
+                <div class="journal-item"><div class="journal-label">Actual Distance</div><div class="journal-val">${j.dist || 'N/A'} km</div></div>
+                <div class="journal-item"><div class="journal-label">Actual Weight</div><div class="journal-val">${j.actualWeight || 'N/A'} kg</div></div>
+                <div class="journal-item"><div class="journal-label">Water Status</div><div class="journal-val">${fmtVal(j.water)}</div></div>
+                <div class="journal-item"><div class="journal-label">Food Status</div><div class="journal-val">${fmtVal(j.food)}</div></div>
+                <div class="journal-item"><div class="journal-label">Overall Win</div><div class="journal-val">${fmtVal(j.overallReflection)}</div></div>
+              </td>
+            </tr>
+          </table>
+
+          ${j.notes ? `<div style="margin-top: 10px;"><div class="journal-label">Highlights</div><div class="journal-val">${j.notes}</div></div>` : ''}
+          ${j.challenges ? `<div style="margin-top: 10px;"><div class="journal-label">Lessons Learned</div><div class="journal-val">${j.challenges}</div></div>` : ''}
+          ${j.locationNotes ? `<div style="margin-top: 10px;"><div class="journal-label">Location Notes</div><div class="journal-val">${j.locationNotes}</div></div>` : ''}
         </div>
 
         <div class="section">
@@ -1059,7 +1095,7 @@ function exportMissionPdf(missionResult) {
         </div>` : ''}
 
         <div class="footer">
-          UL Adventure Planner &bull; ${APP_VERSION} &bull; Generated from live mission parameters
+          UL Adventure Planner &bull; ${APP_VERSION} &bull; Generated from live trip parameters
         </div>
       </body>
       </html>
