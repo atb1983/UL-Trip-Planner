@@ -446,6 +446,21 @@ function _updateEnvironmentalTrendsCard(r) {
     if (r.temperatureGraphHtml) html += `<div style="margin-bottom: 20px;">${r.temperatureGraphHtml}</div>`;
     if (r.rainGraphHtml) html += `<div style="margin-bottom: 20px;">${r.rainGraphHtml}</div>`;
     if (r.windGraphHtml) html += `<div style="margin-bottom: 20px;">${r.windGraphHtml}</div>`;
+
+    const card = document.getElementById('environmental-trends-card-id');
+    if (card && r.environmentalTrendsBg) {
+      card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${r.environmentalTrendsBg}')`;
+      card.setAttribute('data-bg-img', r.environmentalTrendsBg); // Store for open state
+      // Update open state background as well
+      if (card.open) card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, url('${r.environmentalTrendsBg}')`;
+    }
+    // Add event listener for toggle to manage background on open/close
+    card.ontoggle = () => {
+      const bgImg = card.getAttribute('data-bg-img');
+      if (card.open) card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, url('${bgImg}')`;
+      else card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${bgImg}')`;
+    };
+
     contentIn.innerHTML = html || `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">No hourly data available for trends.</div>`;
   }
 }
