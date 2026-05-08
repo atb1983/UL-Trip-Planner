@@ -49,12 +49,14 @@ class MissionPlanner {
     };
 
     const searchTmp = gearRange.replace(/\s+/g, '').toLowerCase();
-    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode);
+    const overrideKey = `${activity}_${gearRange}_${sleepMode}`.toLowerCase().replace(/\s+/g, '');
+
+    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode, overrideKey);
     Object.assign(result.clothing, clothRes.clothing); // Use assign to preserve default keys
     result.dog.active = clothRes.dogActive;
 
     if (duration === 'overnight') {
-      const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp);
+      const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp, overrideKey);
       Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;
     }
@@ -104,8 +106,17 @@ class MissionPlanner {
         if (val && val !== "-" && val !== "None" && typeof val === 'string') {
           // Identify if this is a clothing rule that can be "Tuned"
           const isTuneable = ['active', 'static', 'shell', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'].includes(key);
-          const logicKey = isTuneable ? `${activity}_${gearRange}_${sleepMode}`.toLowerCase().replace(/\s+/g, '') : null;
-          const logicContext = isTuneable ? { key: logicKey, type: key } : null;
+          const isTuneableSleep = ['pad', 'tent', 'bag', 'base', 'acc'].includes(key);
+          const isTuneableDog = ['active', 'sleep', 'extra'].includes(key);
+
+          let logicContext = null;
+          if (isTuneable) { // Clothing
+            logicContext = { key: overrideKey, type: key, section: 'clothing' };
+          } else if (isTuneableSleep) { // Sleep System
+            logicContext = { key: overrideKey, type: key, section: 'sleep' };
+          } else if (isTuneableDog) { // Dog Gear
+            logicContext = { key: overrideKey, type: key, section: 'dog' };
+          }
 
           const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
             const isRecommended = part.includes('style="color: #e67e22;"'); 
@@ -116,7 +127,7 @@ class MissionPlanner {
             const est = this._getEstimatedWeight(rawName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
             // Check packed status using the official name
             const isPacked = packedItems.includes(officialName);
-
+            
             let currentIsConsumable = est.isConsumable;
             let currentIsWorn = est.isWorn;
 

@@ -62,16 +62,20 @@ class GearRepository {
     }
   }
 
-  fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort") {
+  _getGearLogicOverrides(section, ruleKey) {
+    const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
+    const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty(propKey) || '{}');
+    return overrides[ruleKey] || null;
+  }
+
+  fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort", overrideKey) {
     // 1. Check User Overrides First
-    const overrideKey = `${searchAct}_${searchTmp}_${loadoutMode}`.toLowerCase().replace(/\s+/g, '');
-    const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
-    
-    if (overrides[overrideKey]) {
+    const override = this._getGearLogicOverrides('clothing', overrideKey);
+    if (override) {
       console.log(`> [GEAR_REPO] Using User Override for ${overrideKey}`);
       return {
-        clothing: overrides[overrideKey],
-        dogActive: "-" // Dog logic remains standard or can be added to the override object
+        clothing: override,
+        dogActive: override.dogActive || "-" // Allow dogActive to be part of clothing override if needed
       };
     }
 
@@ -114,7 +118,16 @@ class GearRepository {
     };
   }
 
-  fetchSleepGear(mode, searchTmp) {
+  fetchSleepGear(mode, searchTmp, overrideKey) {
+    const override = this._getGearLogicOverrides('sleep', overrideKey);
+    if (override) {
+      console.log(`> [GEAR_REPO] Using User Override for sleep: ${overrideKey}`);
+      return {
+        sleep: override,
+        dogSleep: override.dogSleep || "-"
+      };
+    }
+
     const data = this.getSleepValues(); // Uses new CONFIG.SHEETS
     let tableStart = 1;
     if (mode === "ultralight") {

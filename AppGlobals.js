@@ -913,20 +913,21 @@ function getAllGearItems() {
  * CLOTHING LOGIC OVERRIDES
  * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear string.
  */
-function updateClothingOverride(ruleKey, clothingObject) {
+function updateGearOverride(section, ruleKey, gearObject) {
   const props = PropertiesService.getUserProperties();
-  const overrides = JSON.parse(props.getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
-  overrides[ruleKey] = clothingObject; // Store the entire clothing object
-  props.setProperty('CLOTHING_LOGIC_OVERRIDES', JSON.stringify(overrides));
+  const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
+  const overrides = JSON.parse(props.getProperty(propKey) || '{}');
+  overrides[ruleKey] = gearObject; // Store the entire gear object
+  props.setProperty(propKey, JSON.stringify(overrides));
   return true;
 }
 
-function resetClothingOverride(ruleKey) {
+function resetGearOverride(section, ruleKey) {
   const props = PropertiesService.getUserProperties();
-  const overrides = JSON.parse(props.getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+  const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
+  const overrides = JSON.parse(props.getProperty(propKey) || '{}');
   delete overrides[ruleKey];
-  props.setProperty('CLOTHING_LOGIC_OVERRIDES', JSON.stringify(overrides));
-  return true;
+  props.setProperty(propKey, JSON.stringify(overrides));
 }
 
 /**
@@ -950,28 +951,36 @@ function getClothingLogicData() {
 }
 
 /**
- * RPC to fetch alternative clothing suggestions for a given activity and clothing category.
+ * RPC to fetch alternative gear suggestions for a given activity, section, and gear category.
  * This is used by the client-side logic tuner to provide alternative options.
+ * @param {string} section - The gear section (e.g., "clothing", "sleep", "dog").
  * @param {string} activity - The activity (e.g., "Hiking").
- * @param {string} clothingCategoryKey - The specific clothing category key (e.g., "active", "static", "shell").
+ * @param {string} gearCategoryKey - The specific gear category key (e.g., "active", "pad", "dogActive").
  * @returns {Array<Object>} A list of alternative clothing items with their temp ranges.
  */
-function getClothingAlternatives(activity, clothingCategoryKey) {
+function getGearAlternatives(section, activity, gearCategoryKey) {
   try {
     const repo = ServiceRegistry.getGearRepository();
-    const sheetValues = repo.getClothingValues(); // Assumes this fetches data from the "Clothing & Activities" sheet
+    let sheetValues;
+
+    if (section === 'clothing' || section === 'dog') { // Dog clothing is often in the same sheet as human clothing
+      sheetValues = repo.getClothingValues();
+    } else if (section === 'sleep') {
+      sheetValues = repo.getSleepValues();
+    } else {
+      console.warn(`Unsupported section for alternatives: ${section}`);
+      return [];
+    }
+
     if (!sheetValues || sheetValues.length < 2) return [];
 
     const header = sheetValues[0];
     const activityColIdx = header.indexOf("Activity");
     const tempRangeColIdx = header.indexOf("Temp Range");
-    
-    // More flexible column matching for categories (e.g. "active" matches "Active Clothing" or "Active")
-    const categorySearch = clothingCategoryKey.toLowerCase();
-    const targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(categorySearch));
+    const targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(gearCategoryKey.toLowerCase())); // More flexible search
 
     if (activityColIdx === -1 || tempRangeColIdx === -1 || targetCategoryColIdx === -1) {
-      console.warn(`Missing expected column in Clothing & Activities sheet for category keyword: ${clothingCategoryKey}`);
+      console.warn(`Missing expected column in sheet for category keyword: ${gearCategoryKey}`);
       return [];
     }
 
@@ -988,12 +997,16 @@ function getClothingAlternatives(activity, clothingCategoryKey) {
         if (itemsInCell) {
           itemsInCell.split(" + ").forEach(itemStr => {
             const cleanName = itemStr.replace(/<[^>]*>?/gm, '').trim();
-            // Auto-detect icons for the tuner
-            const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag'].some(k => clothingCategoryKey.includes(k));
-            const typeIcon = isWorn ? '👕' : '🎒';
-
+            let typeIcon = '🎒'; // Default to packable
+            if (section === 'clothing' || (section === 'dog' && gearCategoryKey === 'active')) {
+              typeIcon = '👕'; // Wearable
+            } else if (section === 'sleep') {
+              typeIcon = '🛌'; // Sleep item
+            }
+            // Consumable icon is not directly determined here, but can be added if needed.
+            
             if (cleanName && !alternatives.has(cleanName)) { // Only add if not already present
-              alternatives.set(cleanName, { name: cleanName, category: clothingCategoryKey, tempRange: tempRange, icon: typeIcon });
+              alternatives.set(cleanName, { name: cleanName, category: gearCategoryKey, tempRange: tempRange, icon: typeIcon });
             }
           });
         }
@@ -1006,6 +1019,7 @@ function getClothingAlternatives(activity, clothingCategoryKey) {
     return ErrorHandler.format(e);
   }
 }
+
 /**
  * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
  */
