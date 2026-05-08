@@ -111,7 +111,7 @@ const JournalService = {
                 <div class="grid-cell"><div class="label">Wind & Rain</div><div class="val">🚩 ${r.weather?.current?.wind || '0'} km/h | 🌧️ ${r.weather?.current?.rain || '0'}%</div></div>
               </div>
               <div class="grid-row">
-                <div class="grid-cell"><div class="label">Solar Path</div><div class="val">🌅 ${r.weather?.sunrise} | 🌇 ${r.weather?.sunset}</div></div>
+                <div class="grid-cell"><div class="label">Solar Path</div><div class="val">🌄 ${r.weather?.sunrise} | 🌇 ${r.weather?.sunset}</div></div>
                 <div class="grid-cell"><div class="label">Moon & Astro</div><div class="val">🌙 ${this._getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</div></div>
               </div>
             </div>
