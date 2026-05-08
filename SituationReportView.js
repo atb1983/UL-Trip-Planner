@@ -285,6 +285,8 @@ const SituationReportView = {
            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
            cursor: pointer;
            backdrop-filter: blur(10px);
+                      box-shadow: 0 8px 32px rgba(0,0,0,0.3); /* Consistent glassmorphism shadow */
+
            -webkit-backdrop-filter: blur(10px);
         }
         details.sit-rep-details:nth-child(5) { 
@@ -292,7 +294,7 @@ const SituationReportView = {
         }
         details.sit-rep-details:hover { 
            border-color: rgba(255,255,255,0.4);
-           box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 20px rgba(52, 152, 219, 0.6);
+           box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 20px rgba(52, 152, 219, 0.4); /* Softer glow */
            transform: translateY(-8px);
            z-index: 2;
            filter: brightness(1.1);
