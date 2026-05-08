@@ -294,7 +294,7 @@ function updateActiveMissionSummaryCard(r) {
     activityLink: draft.activityLink, // Pass activity link from draft
     isDashboard: true,
     showShuffle: true,
-    onShuffle: 'updateActiveMissionSummaryCard(lastApiResult)' // Re-render the card after shuffle
+    reRenderDashboard: true // Indicate that dashboard should be re-rendered
   });
 
   // Initiate Countdown Timer

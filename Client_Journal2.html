@@ -731,6 +731,11 @@ window.saveJournalDraft = function() {
   draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
   draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
 
+  // Update the journal header title dynamically
+  const journalHeaderTitleEl = document.getElementById('journal-header-title');
+  if (journalHeaderTitleEl) {
+    journalHeaderTitleEl.innerText = draft.title || lastApiResult?.weather?.location?.toUpperCase() || "ADVENTURE";
+  }
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   // Find both indicators (the one in the tab header and any dynamic ones)
