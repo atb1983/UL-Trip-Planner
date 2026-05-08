@@ -134,23 +134,25 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           showShuffle: true
         }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         
-        <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
-           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-              <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Toolkit</div>
-              <div id="journal-progress-container" style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
-                 <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
-                    <div id="journal-progress-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s ease;"></div>
-                 </div>
-                 <span id="journal-progress-text" style="font-size: 9px; font-weight: 900; color: #2ecc71;">0%</span>
-              </div>
-           </div>
-           <button onclick="window.shareAdventureNarrative()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(162, 155, 254, 0.1); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; border-radius: 6px;">📲 SHARE</button>
-           <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; margin-right: 10px;">Draft Saved</small>
-           <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
-        </div>
+        <div class="journal-sticky-header" style="position: sticky; top: -1px; z-index: 100; background: #1a1a1a; box-shadow: 0 4px 20px rgba(0,0,0,0.4); border-bottom: 1px solid rgba(255,255,255,0.1);">
+          <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
+             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Toolkit</div>
+                <div id="journal-progress-container" style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+                   <div style="width: 40px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                      <div id="journal-progress-bar" style="width: 0%; height: 100%; background: #2ecc71; transition: width 0.5s ease;"></div>
+                   </div>
+                   <span id="journal-progress-text" style="font-size: 9px; font-weight: 900; color: #2ecc71;">0%</span>
+                </div>
+             </div>
+             <button onclick="window.shareAdventureNarrative()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(162, 155, 254, 0.1); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; border-radius: 6px;">📲 SHARE</button>
+             <small id="log-autosave-msg" style="font-size: 10px; opacity: 0; transition: opacity 0.5s; color: #2ecc71; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; margin-right: 10px;">Draft Saved</small>
+             <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
+          </div>
 
-        <div class="journal-section-nav" id="journal-section-nav" style="margin: 15px 10px 20px 10px; padding: 15px 0; border-top: 1px dashed rgba(255,255,255,0.1);">
-          <!-- Section navigation buttons will be rendered here -->
+          <div class="journal-section-nav" id="journal-section-nav" style="margin: 0; padding: 12px 10px; border-top: none;">
+            <!-- Section navigation buttons will be rendered here -->
+          </div>
         </div>
 
         <div id="journal-narrative-preview-container" style="padding: 0 20px 20px 20px;"></div>
@@ -269,30 +271,29 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
               <span class="section-status-icon"></span>
             </span>
             <div class="journal-section-content">
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(52, 152, 219, 0.1); border-left: 2px solid #3498db; border-style: solid;">
-                   <small class="tech-stat-label">🕒 Observation</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.lastUpdated || 'N/A'}</div>
+              <div class="tech-receipt" style="background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.2); border-radius: 8px; padding: 20px; font-family: 'Courier New', Courier, monospace; position: relative; overflow: hidden;">
+                <div style="position: absolute; top: 10px; right: 10px; font-size: 10px; opacity: 0.3; text-transform: uppercase;">Verified Data</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; border-bottom: 1px dashed rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 15px;">
+                  <div>
+                    <small style="font-size: 9px; opacity: 0.5;">OBSERVATION:</small>
+                    <div style="font-size: 13px; color: var(--accent); font-weight: bold;">${r.weather?.lastUpdated || 'N/A'}</div>
+                  </div>
+                  <div>
+                    <small style="font-size: 9px; opacity: 0.5;">SKY:</small>
+                    <div style="font-size: 13px;">${weatherSummary}</div>
+                  </div>
+                  <div>
+                    <small style="font-size: 9px; opacity: 0.5;">SOLAR:</small>
+                    <div style="font-size: 13px;">🌅 ${r.weather?.sunrise} / 🌇 ${r.weather?.sunset}</div>
+                  </div>
+                  <div>
+                    <small style="font-size: 9px; opacity: 0.5;">LUNAR:</small>
+                    <div style="font-size: 13px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
+                  </div>
                 </div>
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
-                   <small class="tech-stat-label">🌤️ Conditions</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${weatherSummary}</div>
-                </div>
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(241, 196, 15, 0.1); border-left: 2px solid #f1c40f; border-style: solid;">
-                   <small class="tech-stat-label">🌅 Solar (SR/SS)</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${r.weather?.sunrise} / ${r.weather?.sunset}</div>
-                </div>
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 2px solid #e74c3c; border-style: solid;">
-                   <small class="tech-stat-label">🌡️ Thermal (H/L)</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div>
-                </div>
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(162, 155, 254, 0.1); border-left: 2px solid #a29bfe; border-style: solid;">
-                   <small class="tech-stat-label">🌙 Lunar</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${getLunarDisplay(r.weather?.moonPhase)}</div>
-                </div>
-                <div class="tech-stat-row" style="margin-bottom: 0; padding: 10px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2); border-style: solid;">
-                   <small class="tech-stat-label">🔭 Celestial</small>
-                   <div class="tech-stat-value" style="font-size: 11px;">${r.primaryAstroEventSummary}</div>
+                <div>
+                  <small style="font-size: 9px; opacity: 0.5;">CELESTIAL EVENT:</small>
+                  <div style="font-size: 12px; color: #a29bfe;">${r.primaryAstroEventSummary}</div>
                 </div>
               </div>
               <div class="tech-stat-row" style="margin-top: 8px; padding: 10px; background: rgba(230, 126, 34, 0.1); border-left: 2px solid #e67e22; border-style: solid;">
@@ -461,12 +462,18 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
               <div class="log-textarea-group">
                 <label>Highlights & Wins</label>
+                <div class="quick-tag-row" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none;">
+                  ${['🏔️ Summit', '🦌 Wildlife', '🌅 Sunset', '☕ Coffee', '🧘 Peace', '🏃 PB'].map(tag => `<button class="quick-tag-chip" onclick="addQuickTag('trip-notes', '${tag}')">${tag}</button>`).join('')}
+                </div>
                 <textarea id="trip-notes" class="log-textarea" placeholder="What went well? Top moments..." rows="3" oninput="updateCharCounter('trip-notes', 500); debouncedSaveJournalDraft();">${draft.notes || ''}</textarea>
                 <span id="trip-notes-counter" class="char-counter">0/500</span>
               </div>
 
               <div class="log-textarea-group">
                 <label>Challenges & Lessons</label>
+                <div class="quick-tag-row" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none;">
+                  ${['🩹 Blister', '🌧️ Soaked', '📉 Bonk', '🧭 Lost', '🦟 Bugs', '🔋 Low Power'].map(tag => `<button class="quick-tag-chip" onclick="addQuickTag('trip-challenges', '${tag}')">${tag}</button>`).join('')}
+                </div>
                 <textarea id="trip-challenges" class="log-textarea" placeholder="What failed? Lessons for next time..." rows="3" oninput="updateCharCounter('trip-challenges', 500); debouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span>
               </div>
@@ -668,6 +675,18 @@ window.updateJournalSectionVisuals = function() {
   const pText = document.getElementById('journal-progress-text');
   if (pBar) pBar.style.width = pct + '%';
   if (pText) pText.innerText = pct + '%';
+};
+
+/**
+ * Appends a quick tag to a textarea.
+ */
+window.addQuickTag = function(targetId, tag) {
+  const el = document.getElementById(targetId);
+  if (!el) return;
+  const current = el.value.trim();
+  el.value = (current ? current + ' ' : '') + tag + ' ';
+  el.focus();
+  window.saveJournalDraft(); // Direct save for immediate feedback
 };
 
 /**
