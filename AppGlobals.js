@@ -485,6 +485,14 @@ function toggleItemPacked(itemName, isPacked) {
 }
 
 /**
+ * RPC to clear all packed items.
+ */
+function clearChecklistState() {
+  PackingService.setPackedMap({});
+  return true;
+}
+
+/**
  * RPC to toggle the packed status of multiple gear items at once.
  */
 function toggleMultipleItemsPacked(itemNames, isPacked) {

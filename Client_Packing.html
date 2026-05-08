@@ -891,13 +891,119 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply both border and background
   const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
   const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
 
   const normName = GearUtils.normalize(cleanNameForJs);
-  return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="toggleCustomTooltip(event, this)" style="${itemStyle};">` +
+  return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionPopover(event, this)" ${contextAttr} style="${itemStyle};">` +
            `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
            `</div>` +
            `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${isWorn ? '👕' : (isConsumable ? '🍶' : '🎒')}</span>` +
          `</span>`;
+}
+
+/**
+ * Opens a quick action popover for a gear item.
+ */
+window.openGearActionPopover = function(event, el) {
+  event.stopPropagation();
+  console.log("> [POPOVER] Triggered for element:", el.getAttribute('data-name'));
+  
+  // Close any existing popover
+  const existing = document.querySelector('.gear-action-popover');
+  if (existing) existing.remove();
+  
+  const name = el.getAttribute('data-name');
+  const escapedName = name.replace(/'/g, "\\'");
+  const weight = parseFloat(el.getAttribute('data-weight') || 0);
+  const isWorn = el.getAttribute('data-worn') === 'true';
+  const isCons = el.getAttribute('data-cons') === 'true';
+  const isRec = el.getAttribute('data-rec') === 'true';
+  const logicKey = el.getAttribute('data-logic-key');
+  const logicType = el.getAttribute('data-logic-type');
+  const logicSection = el.getAttribute('data-section');
+  
+  const popover = document.createElement('div');
+  popover.className = 'gear-action-popover';
+  
+  const recHtml = isRec ? `<div class="popover-rec-badge">🛡️ <b>Recommended</b><br>Suggested for current weather.</div>` : '';
+  
+  popover.innerHTML = `
+    <div class="popover-header">
+      <div class="popover-title">${name}</div>
+      <div class="popover-weight">Est: ${weight.toFixed(2)}kg</div>
+    </div>
+    <div class="popover-actions">
+      <div class="popover-action-btn ${isWorn ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'worn')" title="Wear this item">
+        <span>👕</span><small>Worn</small>
+      </div>
+      <div class="popover-action-btn ${isCons ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'cons')" title="Mark as consumable">
+        <span>🍶</span><small>Cons</small>
+      </div>
+      <div class="popover-action-btn ${(!isWorn && !isCons) ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'carry')" title="Pack in backpack">
+        <span>🎒</span><small>Carry</small>
+      </div>
+      <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight}, ${isCons}, ${isWorn})" title="Change item weight">
+        <span>⚖️</span><small>Weight</small>
+      </div>
+      <div class="popover-action-btn" onclick="openLogicTunerFromPopover(event, '${logicKey}', '${logicType}', '${logicSection}', '${escapedName}')" 
+           style="${logicKey ? '' : 'opacity:0.3; pointer-events:none;'}">
+        <span>⚙️</span><small>Tune</small>
+      </div>
+    </div>
+    ${recHtml}
+  `;
+  
+  document.body.appendChild(popover);
+  const popoverWidth = 260;
+  const popoverHeight = 160; // Estimated height for boundary check
+  
+  // Responsive positioning
+  const rect = el.getBoundingClientRect();
+  
+  // Flip popover to show above element if near bottom of screen
+  let top = rect.bottom + 8;
+  if (top + popoverHeight > window.innerHeight) {
+    top = rect.top - popoverHeight - 8;
+  }
+  
+  popover.style.top = top + 'px';
+  popover.style.left = Math.max(10, Math.min(window.innerWidth - popoverWidth - 10, (rect.left + (rect.width/2) - (popoverWidth/2)))) + 'px';
+  
+  console.log("> [POPOVER] Rendered at:", popover.style.top, popover.style.left);
+
+  const closeHandler = (e) => {
+    if (!popover.contains(e.target) && !el.contains(e.target)) {
+      popover.remove();
+      document.removeEventListener('click', closeHandler);
+    }
+  };
+  setTimeout(() => document.addEventListener('click', closeHandler), 50);
+}
+
+function openLogicTunerFromPopover(event, key, type, section, currentItem) {
+  event.stopPropagation();
+  document.querySelector('.gear-action-popover')?.remove();
+  window.openLogicTunerModal(key, type, currentItem, lastApiResult[section], lastApiResult.gearRange, section);
+}
+
+function updateGearProperty(name, property) {
+  let isWorn = (property === 'worn');
+  let isCons = (property === 'cons');
+  
+  let currentWeight = 0;
+  if (lastApiResult && lastApiResult.totalList) {
+    const item = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(name));
+    if (item) currentWeight = item.weight;
+  }
+
+  showToast(`Updating ${name}...`);
+  google.script.run
+    .withSuccessHandler(() => {
+      document.querySelector('.gear-action-popover')?.remove();
+      window.process(true, true, localStorage.getItem('last_active_tab') || 'gear'); // Silent refresh
+    })
+    .withFailureHandler(handleGlobalError)
+    .updateSingleWeightOverride(name, currentWeight, isCons, isWorn);
 }
 </script>
