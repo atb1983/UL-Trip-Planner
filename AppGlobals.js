@@ -244,6 +244,7 @@ function onOpen() {
     .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
     .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
     .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
+    .addItem('🌟 Bucket List', 'showBucketListDialog')
     .addSeparator();
 
   // Only show migration option if currently using Sheets
@@ -255,7 +256,7 @@ function onOpen() {
   optionsMenu.addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches');
 
   ui.createMenu('🏔️ Trip Planner')
-    .addItem('🏔️ Plan my Adventure', 'showGearDialog')
+    .addItem('🏔️ Plan Trip', 'showGearDialog')
     .addItem('🔄 Sync My Gear', 'showSyncDialog')
     .addSeparator()
     .addSubMenu(optionsMenu)
@@ -268,7 +269,7 @@ function onOpen() {
  */
 function doGet() {
   return HtmlService.createTemplateFromFile('Dialog')
-    .evaluate().setTitle('UL Adventure Planner')
+    .evaluate().setTitle('Trip Planner')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -280,7 +281,7 @@ function showGearDialog() {
       .setWidth(1100)
       .setHeight(850);
 
-  SpreadsheetApp.getUi().showModalDialog(html, 'Adventure Planner');
+  SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
 }
 
 function showAstroEventsDialog(loc = null) {
