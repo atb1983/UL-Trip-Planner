@@ -77,11 +77,13 @@ const SituationReportView = {
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${data.startDay.icon}</span> <b>${data.startDay.name}</b>
+          <span style="font-size: 16px;">🛌</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
         </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 16px;">🛌</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
-          <br>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">${data.activityIcon || '🥾'}</span> <b>${data.intensityIndicator}</b>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">🗓️</span> <b>${data.startDay.name}</b>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">👥</span> <b>👤 ${data.crew.userWeight}kg</b>${data.crew.dogComing ? ` + 🐾 <b>${data.crew.dogWeight}kg</b> dog` : ""}
@@ -216,8 +218,20 @@ const SituationReportView = {
         }
         .mission-score-badge {
           position: absolute; top: 12px; right: 12px;
-          font-size: 10px; padding: 3px 6px;
-          white-space: nowrap; z-index: 5;
+          font-size: 10px; padding: 4px 8px;
+          white-space: nowrap; z-index: 100;
+          background: rgba(0,0,0,0.6); border-radius: 6px;
+          cursor: help;
+        }
+        .score-tooltip {
+          position: absolute; top: 110%; right: 0; 
+          width: 240px; padding: 12px; background: #1a1a1a; 
+          border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+          color: #fff; font-size: 11px; font-weight: normal; text-transform: none;
+          box-shadow: 0 10px 40px rgba(0,0,0,0.9);
+          display: none; z-index: 10001; pointer-events: none;
+          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          white-space: normal;
         }
         .briefing-header { padding-top: 45px; margin-bottom: 12px; position: relative; }
         .briefing-header-text { 
