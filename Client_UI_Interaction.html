@@ -18,6 +18,9 @@ function closeAllTooltips() {
 }
 
 function switchMainTab(tabId) {
+  // Capture the previous tab before updating state to determine navigation origin
+  const previousTab = localStorage.getItem('last_active_tab');
+
   // Prevent navigation to locked tabs
   // If mission is NOT ready, prevent going to summary or log
   if (!window.isMissionLocked && (tabId === 'summary' || tabId === 'journal' || tabId === 'completed')) {
@@ -70,7 +73,9 @@ function switchMainTab(tabId) {
       const preferredSleep = localStorage.getItem('preferred_sleep_mode') || lastApiResult?.sleepMode || "comfort";
       setSleepMode(preferredSleep, false); 
 
-      if (!missionReadyToastFired && !window.isMissionLocked) {
+      // Only trigger the intro sequence if moving from briefing to gear.
+      // This prevents the modal from firing on initial app load if 'gear' was the last active tab.
+      if (!missionReadyToastFired && !window.isMissionLocked && previousTab === 'briefing') {
         fireMissionCommitSequence(); // Shows recommendation intro if not already seen
         missionReadyToastFired = true; // Set the flag after showing
       }
