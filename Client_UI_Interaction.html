@@ -399,7 +399,6 @@ function setSleepMode(val, triggerRefresh = false) {
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
   localStorage.setItem('preferred_sleep_mode', val);
   if (triggerRefresh) {
-    window.pendingLoadoutAlert = val; // Set flag to trigger specialized alert after refresh
     window.process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
 }
@@ -978,7 +977,6 @@ function _updateMissionStatus(percent, skipCelebration = false) {
     `;
   } else {
     statusDiv.innerHTML = "";
-    missionReadyToastFired = false; // Reset so it can fire again if re-packed
   }
 }
 
