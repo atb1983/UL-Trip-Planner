@@ -147,7 +147,7 @@
             
             // Step 2: Update with location-based distances in the background
             const userPos = await this.getUserLocation();
-            if (userPos && this.state.places && this.state.places.length > 0) {
+            if (userPos && this.state.places && this.state.places.length > 0 && !this.state.filterQuery) { // Only sort by distance if no filter is active
               console.log("> [BUCKET] Location found. Calculating distances...");
               this.state.places.forEach(p => {
                 if (p.lat && p.lon) p.distance = this.calculateDistance(userPos.lat, userPos.lon, p.lat, p.lon);
@@ -227,14 +227,14 @@
             card.style.alignItems = 'stretch';
             
             const selectBtn = isSelectionDisabled ? '' : `<button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>`;
-            const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat}" data-lon="${p.lon}" title="View on Google Maps">🗺️</button>`;
+            const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat}" data-lon="${p.lon}" title="View on Google Maps" ${(!p.lat || !p.lon) ? 'disabled' : ''}>🗺️</button>`;
             const distHtml = p.distance ? `<div class="place-distance">📍 ${p.distance.toFixed(0)} km away</div>` : '';
             
             card.innerHTML = `
               <div style="display:flex; align-items:center; gap:15px;">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=100'}" class="place-image">
                 <div class="place-info">
-                  <span class="place-name" title="${p.name}">${p.name}</span>
+                  <span class="place-name" title="${p.name}">${p.name}</span> 
                   ${distHtml}
                   <div class="place-details">${p.details || 'Destination summary pending...'}</div>
                   <div class="place-links">
@@ -243,11 +243,11 @@
                 </div>
                 <div class="place-actions">
                   ${selectBtn}
-                  ${mapBtn} 
-                  <button class="btn-del" data-name="${p.name.replace(/'/g, "\\'")}">🗑️</button>
+                  ${mapBtn}
+                  <button class="btn-del" data-name="${p.name.replace(/'/g, "\\'")}">🗑️</button> 
                 </div>
               </div>
-              <textarea class="place-note" placeholder="Add a personal note to this location..." data-name="${p.name.replace(/'/g, "\\'")}">$</{p.note || ''}</textarea>
+              <textarea class="place-note" placeholder="Add a personal note to this location..." data-name="${p.name.replace(/'/g, "\\'")}">${p.note || ''}</textarea>
             `;
             container.appendChild(card);
           });
@@ -319,7 +319,7 @@
         confirmDelete(name) { // This method is called by the parent's showConfirmDialog
           this.server.withSuccessHandler(() => {
             this.init();
-            this.showToast(`Removed ${name}`);
+            this.showToast(`Removed "${name}"`);
           }).deleteFavoritePlace(name);
         },
 
@@ -337,13 +337,19 @@
         // Add New Place
         const newPlaceInput = document.getElementById('newPlaceInput');
         const btnAdd = document.getElementById('btnAdd');
-        if (newPlaceInput) {
-          newPlaceInput.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') BucketList.add();
-          });
+        
+        // Event listener for adding a new place
+        if (newPlaceInput && btnAdd) {
+          const addPlaceHandler = (event) => {
+            if (event.type === 'click' || (event.type === 'keydown' && event.key === 'Enter')) {
+              BucketList.add();
+            }
+          };
+          newPlaceInput.addEventListener('keydown', addPlaceHandler);
+          btnAdd.addEventListener('click', addPlaceHandler);
         }
-        if (btnAdd) btnAdd.addEventListener('click', () => BucketList.add());
 
+        // Event listeners for search filter
         // Search Filter
         const placeSearchInput = document.getElementById('placeSearchInput');
         const clearSearchBtn = document.getElementById('clearSearch');
@@ -351,7 +357,7 @@
         if (clearSearchBtn) clearSearchBtn.addEventListener('click', () => BucketList.clearSearch());
 
         // Event delegation for dynamically added elements (map, delete, save note)
-        document.getElementById('placeList').addEventListener('click', (event) => {
+        document.getElementById('placeList')?.addEventListener('click', (event) => {
           const target = event.target;
           if (target.classList.contains('btn-map')) {
             BucketList.showOnMap(target.dataset.name, parseFloat(target.dataset.lat), parseFloat(target.dataset.lon));
@@ -359,7 +365,7 @@
             BucketList.delete(target.dataset.name);
           }
         });
-        document.getElementById('placeList').addEventListener('change', (event) => {
+        document.getElementById('placeList')?.addEventListener('change', (event) => {
           const target = event.target;
           if (target.classList.contains('place-note')) {
             BucketList.saveNote(target.dataset.name, target.value);
