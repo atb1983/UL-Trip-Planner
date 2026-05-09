@@ -874,6 +874,11 @@ function getSyncedGearNames() {
  * @param {Object} missionResult - The mission result data including journalTechNotes.
  * @returns {string} Base64 encoded PDF data.
  */
+/**
+ * Export mission result to PDF format
+ * @param {Object} missionResult - The mission result data to be exported
+ * @returns {Promise} A promise that resolves with the exported PDF data
+ */
 function exportMissionPdf(missionResult) {
   return JournalService.exportPdf(missionResult);
 }
