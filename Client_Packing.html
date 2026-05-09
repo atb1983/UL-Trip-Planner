@@ -480,6 +480,9 @@ function updateProgressBar(skipCelebration = false) {
   document.getElementById('ft-carry-count').innerText = `(${packedBaseCount}/${totalBaseItems})`;
   document.getElementById('ft-carry-weight').innerText = packedBaseWeight.toFixed(2);
 
+  const baseWeightDisplay = document.getElementById('ft-base-weight');
+  if (baseWeightDisplay) baseWeightDisplay.innerText = packedBaseWeight.toFixed(2);
+
   // Segmented Bar Weight Distribution Logic
   const maxScale = Math.max(12, packTotalWeight * 1.1, (packedWeight + packedWornWeight) * 1.1);
   const carrySeg = document.getElementById('ft-carry-segment');
