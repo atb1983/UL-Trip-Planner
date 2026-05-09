@@ -1144,8 +1144,14 @@ window.saveCurrentTripLog = function(event) {
     .withSuccessHandler(() => {
       window.isMissionCompleted = true;
       localStorage.setItem('is_mission_completed', 'true');
+      
+      // decommission active mission status
+      window.isMissionLocked = false;
+      localStorage.removeItem('is_mission_locked');
+      localStorage.removeItem('last_active_tab');
+      google.script.run.clearMissionState(); 
 
-      // Persist answers: Do NOT remove the draft yet. 
+      // Persist answers: Do NOT remove the draft yet.
       // This allows immediate PDF exports to find the data.
       if (typeof createConfetti === 'function') createConfetti();
       
