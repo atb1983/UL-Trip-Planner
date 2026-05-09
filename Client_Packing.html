@@ -1065,7 +1065,7 @@ function updateGearProperty(name, property) {
 /**
  * Trip-Specific Custom Items Management
  */
-window.openCustomItemDialog = function(editId = null, sectionKey = null, initialStep = 1) {
+window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 'quick') {
   let item = null;
   if (editId) {
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
@@ -1079,7 +1079,7 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, initial
   modalTitle.innerText = editId ? "✏️ EDIT CUSTOM ITEM" : "✚ ADD CUSTOM ITEM";
   window._customItemCategory = item ? item.category : "";
   window._selectedCustIcon = item ? item.icon : "📦";
-  window._customItemWizardStep = initialStep;
+  window._customItemWizardStep = 1;
   
   const categorySuggestions = {
     'clothing': ['Active', 'Static', 'Shell', 'Bottom', 'Shoes', 'Gloves', 'Accessories', 'Socks'],
@@ -1096,8 +1096,8 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, initial
     <div style="padding: 20px;">
       <!-- Mode Toggle -->
       <div class="segmented-control" style="margin-bottom: 20px; max-width: 200px; margin-left: auto;">
-        <button class="tab-btn ${mode === 'quick' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', 'quick', '${sectionKey || ''}')" style="font-size: 10px; padding: 6px;">QUICK</button>
-        <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', 'pro', '${sectionKey || ''}')" style="font-size: 10px; padding: 6px;">PRO</button>
+                <button class="tab-btn ${mode === 'quick' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', '${sectionKey || ''}', 'quick')" style="font-size: 10px; padding: 6px;">QUICK</button>
+        <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', '${sectionKey || ''}', 'pro')" style="font-size: 10px; padding: 6px;">PRO</button>
       </div>
 
       <input type="hidden" id="cust-id" value="${editId || ''}">
