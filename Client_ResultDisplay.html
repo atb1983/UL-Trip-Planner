@@ -84,6 +84,18 @@ function draw(r, targetTab = 'briefing') { // Global function
       const readyCard = document.getElementById('ready-mission-summary-card');
       if (readyCard) readyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
       
+      // Inject dynamic text for "TRIP READY" card
+      const tripStartInfoEl = document.getElementById('trip-start-info');
+      if (tripStartInfoEl && r.briefing?.startDay?.name) {
+        tripStartInfoEl.innerHTML = `Your adventure begins <b>${r.briefing.startDay.name}</b>.`;
+      } else if (tripStartInfoEl) {
+        tripStartInfoEl.innerHTML = `Your adventure is ready to begin.`;
+      }
+
+      const journalInstructionEl = document.getElementById('journal-instruction');
+      if (journalInstructionEl) {
+        journalInstructionEl.innerText = `Once your adventure is complete, return here to fill in your detailed trip journal.`;
+      }
       const completedCard = document.querySelector('#view-completed-tab .card');
       if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
     }
