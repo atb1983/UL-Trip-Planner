@@ -922,10 +922,10 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     width: calc(100% - 30px);
     max-width: 660px;
     background: #111;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-top: 3px solid var(--accent);
     border-radius: 12px;
-    padding: 10px 16px 14px 16px;
+    padding: 8px 15px 10px 15px;
     box-shadow: 0 -10px 40px rgba(0,0,0,0.8);
     display: flex;
     flex-direction: column;
@@ -945,36 +945,54 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     box-shadow: 0 4px 20px rgba(0,0,0,0.4); /* Less intense shadow for non-sticky */
   }
 
-  .tracker-legend {
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    text-align: center;
-    margin: 2px 0 0 0;
-  }
-
-  .tracker-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .tracker-btn-group { display: flex; align-items: center; gap: 8px; }
-
-  .tracker-weight-display { text-align: center; flex: 1; }
-  .tracker-weight-display small { display: block; font-size: 9px; opacity: 0.4; font-weight: 800; letter-spacing: 1px; margin-bottom: -2px; }
-  .tracker-weight-display .weight-value { font-size: 24px; font-weight: 900; color: #fff; line-height: 1; }
-  .tracker-weight-display .unit { font-size: 12px; opacity: 0.4; margin-left: 2px; }
-
-  .worn-items-row {
+  .tracker-header {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    background: rgba(255,255,255,0.03);
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #95a5a6;
-    border: 1px solid rgba(255,255,255,0.02);
+    gap: 12px;
+    margin-bottom: 2px;
   }
 
-  .tracker-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+  .tracker-legend {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .segmented-bar {
+    display: flex;
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .weight-segment { height: 100%; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+  .carry-bg { background: var(--accent); box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
+  .cons-bg { background: #e67e22; }
+  .worn-bg { background: #95a5a6; }
+
+  .telemetry-chips { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .telemetry-chip {
+    flex: 1;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 6px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .telemetry-chip small { opacity: 0.4; font-family: monospace; font-weight: normal; }
+
+  .tracker-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .packing-count-bar { width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.4s ease; }
 
   .weight-bar-container {
