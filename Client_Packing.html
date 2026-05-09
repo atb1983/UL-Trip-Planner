@@ -1013,16 +1013,16 @@ window._renderUnifiedDialog = function() {
   const escapedName = d.name.replace(/'/g, "\\'");
   
   let html = `<div style="padding: 20px;">
-      <div class="stepper" style="margin-bottom: 15px; gap: 8px; justify-content: center;">
+      <div class="stepper" style="margin-bottom: 12px; gap: 8px; justify-content: center;">
         ${[1,2,3].map(i => `<div class="dot ${i === step ? 'active' : ''}" style="width: 8px; height: 8px;"></div>`).join('')}
       </div>
 
       <div id="step-1" class="${step !== 1 ? 'hidden' : ''}">`;
 
   if (s.mode === 'edit') {
-    const imgHtml = (d.imgUrl && window.isValidUrl(d.imgUrl)) ? `<img src="${d.imgUrl}" onclick="window.showLargeImageModal('${d.imgUrl}', '${escapedName}')" style="width:100%; max-height:120px; object-fit:cover; border-radius:12px; margin-bottom:12px; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
+    const imgHtml = (d.imgUrl && window.isValidUrl(d.imgUrl)) ? `<img src="${d.imgUrl}" onclick="window.showLargeImageModal('${d.imgUrl}', '${escapedName}')" style="width:100%; max-height:100px; object-fit:cover; border-radius:12px; margin-bottom:12px; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
     html += `
-      <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 12px;">
+      <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px; margin-bottom: 10px;">
         <div class="popover-title" style="font-size: 16px;">${d.icon} ${d.name}</div>
         <div class="popover-weight" style="font-size: 12px; opacity:0.7;">Mass: <b>${d.weight.toFixed(3)}kg</b></div>
       </div>
@@ -1030,51 +1030,64 @@ window._renderUnifiedDialog = function() {
   }
 
   html += `
-        <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px;">
+        <div class="log-textarea-group" style="margin-bottom: 15px;">
+          <label style="font-size: 11px; font-weight: 700; color: #666;">📂 MISSION SECTION</label>
+          <div id="unified-section-btns" class="option-grid" style="grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 5px;">
+            <div class="option-opt ${d.section === 'clothing' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('clothing')" style="padding: 10px 0; font-size: 9px;"><span style="font-size: 18px; margin:0;">🧥</span>CLOTH</div>
+            <div class="option-opt ${d.section === 'dog' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('dog')" style="padding: 10px 0; font-size: 9px;"><span style="font-size: 18px; margin:0;">🐾</span>DOG</div>
+            <div class="option-opt ${d.section === 'sleep' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('sleep')" style="padding: 10px 0; font-size: 9px;"><span style="font-size: 18px; margin:0;">🛌</span>SLEEP</div>
+            <div class="option-opt ${d.section === 'nutrition' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('nutrition')" style="padding: 10px 0; font-size: 9px;"><span style="font-size: 18px; margin:0;">🍎</span>NUTRI</div>
+            <div class="option-opt ${d.section === 'essentials' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('essentials')" style="padding: 10px 0; font-size: 9px;"><span style="font-size: 18px; margin:0;">📦</span>ESSEN</div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px;">
           <div class="log-textarea-group" style="flex: 0 0 50px; margin:0; position: relative;">
-            <label style="font-size: 9px;">ICON</label>
+            <label style="font-size: 11px; font-weight: 700; color: #666;">ICON</label>
             <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:4px; height:40px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;">${d.icon}</div>
             <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:240px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; padding:12px;">
               ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:18px;">${i}</span>`).join('')}
             </div>
           </div>
           <div class="log-textarea-group" style="flex: 1; margin:0;">
-            <label style="font-size: 9px;">🏷️ ITEM NAME</label>
+            <label style="font-size: 11px; font-weight: 700; color: #666;">🏷️ ITEM NAME</label>
             <input type="text" id="unified-name" class="log-textarea" style="margin-top:4px; height:40px; font-size:14px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window._handleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
             <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
           </div>
         </div>
-        <div class="slider-group" style="margin-top: 5px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
-          <label style="font-size: 9px; display:flex; justify-content:space-between; align-items: center; margin-bottom: 5px;">
-            <span>⚖️ MASS (GRAMS)</span>
-            <div style="display:flex; align-items:center; gap:6px;">
-               <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size:11px; opacity:0.7; background:rgba(255,255,255,0.05); padding:1px 5px; border-radius:4px; border:1px solid rgba(255,255,255,0.1);" title="Auto-estimate weight">✨</span>
-               <b id="unified-weight-display" style="color:var(--accent); font-family:monospace; font-size: 13px;">${Math.round(d.weight * 1000)}g</b>
-            </div>
-          </label>
-          <input type="range" id="unified-weight" min="0" max="2000" step="5" value="${Math.round(d.weight * 1000)}" 
-                 class="log-slider" style="margin: 5px 0; height: 6px;"
-                 oninput="document.getElementById('unified-weight-display').innerText = this.value + 'g'">
+
+        <div class="slider-group" style="margin-top: 5px; background: rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+           <div style="display:flex; align-items:center; gap:10px;">
+             <span style="font-size: 10px; font-weight: 900; color: #555; white-space:nowrap; letter-spacing: 0.5px;">WEIGHT</span>
+             <input type="range" id="unified-weight" min="0" max="5000" step="5" value="${Math.round(d.weight * 1000)}" 
+                    class="log-slider" style="margin: 0; height: 6px; flex: 1;"
+                    oninput="document.getElementById('unified-weight-num').value = this.value; window._unifiedState.data.weight = this.value/1000;">
+             <div style="display:flex; align-items:center; gap:4px; background: rgba(0,0,0,0.2); padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+                <input type="number" id="unified-weight-num" value="${Math.round(d.weight * 1000)}" 
+                       style="width: 42px; height: 18px; border: none; background:none; color: var(--accent); font-family: monospace; font-size: 13px; font-weight: 800; text-align: right; outline: none;"
+                       oninput="document.getElementById('unified-weight').value = this.value; window._unifiedState.data.weight = this.value/1000;"><small style="font-size: 9px; color: #555; font-weight: 800;">G</small>
+             </div>
+             <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size:12px; opacity:0.6; padding: 2px;" title="Auto-estimate">✨</span>
+           </div>
         </div>
       </div>
 
       <div id="step-2" class="${step !== 2 ? 'hidden' : ''}">
         <div class="log-textarea-group" style="margin-bottom: 12px;">
-          <label style="font-size: 9px;">📂 TARGET MISSION SECTION</label>
-          <select id="unified-section" class="log-textarea" style="margin-top:4px; height:38px; padding: 0 10px; font-size:12px; background: rgba(255,255,255,0.03);">
-            <option value="clothing" ${d.section === 'clothing' ? 'selected' : ''}>🧥 Clothing</option>
-            <option value="dog" ${d.section === 'dog' ? 'selected' : ''}>🐾 Dog Clothing</option>
-            <option value="sleep" ${d.section === 'sleep' ? 'selected' : ''}>🛌 Sleep System</option>
-            <option value="nutrition" ${d.section === 'nutrition' ? 'selected' : ''}>🍎 Nutrition</option>
-            <option value="essentials" ${d.section === 'essentials' ? 'selected' : ''}>📦 Essentials & Extras</option>
+          <label style="font-size: 11px; font-weight: 700; color: #666;"> CATEGORY TAG</label>
+          <select id="unified-cat" class="log-textarea" style="margin-top:4px; height:38px; font-size:12px; padding: 0 10px;">
+            <option value="Base Gear" ${d.category === 'Base Gear' ? 'selected' : ''}>⚙️ Base Gear</option>
+            <option value="Clothing" ${d.category === 'Clothing' ? 'selected' : ''}>🧥 Clothing</option>
+            <option value="Safety" ${d.category === 'Safety' ? 'selected' : ''}>🩹 Safety</option>
+            <option value="Electronics" ${d.category === 'Electronics' ? 'selected' : ''}>🔋 Electronics</option>
+            <option value="Tools" ${d.category === 'Tools' ? 'selected' : ''}>🛠️ Tools</option>
+            <option value="Nutrition" ${d.category === 'Nutrition' ? 'selected' : ''}>🍎 Nutrition</option>
+            <option value="Sleep" ${d.category === 'Sleep' ? 'selected' : ''}>🛌 Sleep</option>
+            <option value="Luxury" ${d.category === 'Luxury' ? 'selected' : ''}>🌟 Luxury</option>
+            <option value="Other" ${d.category === 'Other' ? 'selected' : ''}>📦 Other</option>
           </select>
         </div>
-        <div class="log-textarea-group" style="margin-bottom: 12px;">
-          <label style="font-size: 9px;">📋 CATEGORY TAG</label>
-          <input type="text" id="unified-cat" class="log-textarea" style="margin-top:4px; height:38px; font-size:12px;" value="${d.category}" placeholder="e.g. Safety, Base Gear...">
-        </div>
         <div class="log-textarea-group">
-          <label style="font-size: 9px;">⚙️ LOGISTICS TYPE</label>
+          <label style="font-size: 11px; font-weight: 700; color: #666;">⚙️ LOGISTICS TYPE</label>
           <div style="display: flex; gap: 6px; margin-top: 6px;">
             <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🎒</span>Pack</div>
             <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>👕</span>Wear</div>
@@ -1084,37 +1097,47 @@ window._renderUnifiedDialog = function() {
       </div>
 
       <div id="step-3" class="${step !== 3 ? 'hidden' : ''}">
-        <div style="display: flex; gap: 10px; margin-bottom: 12px;">
-          <div class="log-textarea-group" style="flex: 1; margin: 0;">
-            <label style="font-size: 9px;">🖼️ IMAGE URL</label>
+        <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px;">
+          <div class="log-textarea-group" style="flex: 1; margin: 0; min-width: 0;">
+            <label style="font-size: 11px; font-weight: 700; color: #666;">🖼️ IMAGE URL</label>
             <div style="display:flex; gap: 5px; margin-top:4px;">
-              <input type="text" id="unified-img" class="log-textarea" style="height:38px; font-size: 12px;" value="${d.imgUrl}" placeholder="https://..." oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
-              <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent(document.getElementById('unified-name').value + ' ' + document.getElementById('unified-cat').value) + '&tbm=isch', '_blank')" 
-                      style="width: 38px; height: 38px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px;" title="Search Google Images">🔍</button>
+              <input type="text" id="unified-img" class="log-textarea" style="height:40px; font-size: 12px; flex: 1; min-width: 0;" value="${d.imgUrl}" placeholder="https://..." oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
+              <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent((document.getElementById('unified-name')?.value || window._unifiedState.data.name) + ' ' + window._unifiedState.data.category) + '&tbm=isch', '_blank')" 
+                      style="width: 40px; height: 40px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;" title="Search Google Images">🔍</button>
             </div>
           </div>
-          <div style="width: 55px; height: 55px; background: rgba(0,0,0,0.3); border-radius: 10px; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-top: 18px;">
+          <div style="width: 55px; height: 55px; background: rgba(0,0,0,0.3); border-radius: 10px; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-bottom: 2px;">
             <img id="unified-preview-small" src="${d.imgUrl}" class="${d.imgUrl ? '' : 'hidden'}" style="width: 100%; height: 100%; object-fit: cover;">
             <span class="${d.imgUrl ? 'hidden' : ''}" style="opacity: 0.2;">📸</span>
           </div>
         </div>
         <div class="log-textarea-group">
-          <label style="font-size: 9px;">📝 COMPONENT NOTES</label>
+          <label style="font-size: 11px; font-weight: 700; color: #666; display: flex; justify-content: space-between; align-items: center;">
+            <span>📝 COMPONENT NOTES</span>
+            <span onclick="window._autoSuggestTechnicalNotes()" style="cursor:pointer; background: rgba(52, 152, 219, 0.1); padding: 2px 6px; border-radius: 4px; color: var(--accent); font-size: 9px;" title="Auto-suggest specs based on item type">✨ SUGGEST SPECS</span>
+          </label>
           <textarea id="unified-desc" class="log-textarea" rows="2" style="margin-top:4px; padding: 10px; font-size:12px;" placeholder="Technical specs, model...">${d.desc}</textarea>
         </div>
-        <label style="display: flex; align-items: center; gap: 10px; margin-top: 10px; cursor: pointer; color: #666; font-size: 10px; font-weight: 800; text-transform: uppercase;">
-          <input type="checkbox" id="unified-sync" style="width: 18px; height: 18px;" ${d.sync ? 'checked' : ''}> Save to Master Library
+        <label style="display: flex; align-items: center; gap: 10px; margin-top: 10px; cursor: pointer; color: #666; font-size: 11px; font-weight: 800; text-transform: uppercase; line-height: normal;">
+          <input type="checkbox" id="unified-sync" style="width: 18px; height: 18px; margin: 0;" ${d.sync ? 'checked' : ''}> 
+          <span style="padding-top: 2px;">Save to Master Library</span>
         </label>
       </div>
 
-      <div style="display: flex; gap: 10px; margin-top: 20px; align-items: center;">
-        ${step > 1 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step--; window._renderUnifiedDialog()" style="flex: 0.5; background: rgba(255,255,255,0.05); border: 1px solid #333; margin:0; height: 45px; font-size: 12px;">BACK</button>` : ''}
-        ${step < 3 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step++; window._renderUnifiedDialog()" style="flex: 1; background: #333; margin:0; height: 45px; font-size: 12px; border: 1px solid #444;">NEXT PHASE →</button>` : ''}
-        <button id="unified-main-submit" onclick="window._submitUnifiedItem()" 
-                style="flex: 2; background: ${s.mode === 'edit' ? 'var(--accent)' : '#2ecc71'}; margin:0; font-weight:900; height: 45px; letter-spacing: 1.5px; box-shadow: 0 4px 15px ${s.mode === 'edit' ? 'rgba(52, 152, 219, 0.4)' : 'rgba(46, 204, 113, 0.4)'};"
-                ${!d.name.trim() ? 'disabled' : ''}>
-          ${s.mode === 'edit' ? '⚡ UPDATE ITEM' : '🚀 ADD ITEM'}
-        </button>
+      <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; gap: 10px; align-items: center;">
+          ${step > 1 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step--; window._renderUnifiedDialog()" style="flex: 1; background: #2a2a2a; border: 1px solid #444; margin:0; height: 45px; font-size: 12px;">← BACK</button>` : ''}
+          ${step < 3 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step++; window._renderUnifiedDialog()" style="flex: 2; background: #333; margin:0; height: 45px; font-size: 12px; border: 1px solid #444; font-weight: 800;">NEXT PHASE ⮕</button>` : ''}
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+          ${d.id ? `<button onclick="window._deleteUnifiedItem('${d.id}', '${escapedName}')" style="flex: 0 0 45px; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; margin:0; height: 45px; display: flex; align-items: center; justify-content: center; font-size: 16px;" title="Delete Item">🗑️</button>` : ''}
+          <button id="unified-main-submit" onclick="window._submitUnifiedItem()" 
+                  style="flex: 1; background: ${s.mode === 'edit' ? 'var(--accent)' : '#2ecc71'}; margin:0; font-weight:900; height: 45px; letter-spacing: 1.5px; border: none; box-shadow: 0 4px 15px ${s.mode === 'edit' ? 'rgba(52, 152, 219, 0.2)' : 'rgba(46, 204, 113, 0.2)'};"
+                  ${!d.name.trim() ? 'disabled' : ''}>
+            ${s.mode === 'edit' ? '⚡ UPDATE COMPONENT' : '🚀 INTEGRATE ITEM'}
+          </button>
+        </div>
       </div>
     </div>`;
 
@@ -1199,6 +1222,51 @@ window._selectUnifiedLibraryItem = function(idx) {
   if (dropdown) dropdown.classList.add('hidden');
   
   window._renderUnifiedDialog();
+};
+
+window._handleSectionAutoCategory = function(val) {
+  const s = window._unifiedState;
+  const mapping = {
+    'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing' },
+    'dog': { cat: 'Clothing', icon: '🐾', type: 'worn', section: 'dog' },
+    'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep' },
+    'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition' },
+    'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials' }
+  };
+
+  if (mapping[val]) {
+    s.data.category = mapping[val].cat;
+    s.data.icon = mapping[val].icon;
+    s.data.type = mapping[val].type;
+    s.data.section = mapping[val].section;
+  }
+  window._renderUnifiedDialog();
+};
+
+window._autoSuggestTechnicalNotes = function() {
+  const name = (document.getElementById('unified-name')?.value || window._unifiedState.data.name).toLowerCase();
+  const descEl = document.getElementById('unified-desc');
+  if (!name || !descEl) return;
+
+  const patterns = [
+    { keys: ["battery", "powerbank", "phone", "charger"], spec: "10000mAh | USB-C PD" },
+    { keys: ["tent", "tarp", "bivy"], spec: "3-Season | 15D Silnylon" },
+    { keys: ["quilt", "bag"], spec: "20°F Limit | 850 Fill" },
+    { keys: ["pad", "mat"], spec: "R-Value: 4.2" },
+    { keys: ["stove", "burner"], spec: "Canister | Titanium" },
+    { keys: ["headlamp", "flashlight", "torch"], spec: "400 Lumens | IPX8" },
+    { keys: ["filter"], spec: "0.1 Micron | Hollow Fiber" }
+  ];
+
+  const found = patterns.find(p => p.keys.some(k => name.includes(k)));
+  if (found) {
+    const current = descEl.value.trim();
+    descEl.value = current ? current + " | " + found.spec : found.spec;
+    window._unifiedState.data.desc = descEl.value;
+    showToast("Technical specs suggested ✨");
+  } else {
+    showToast("No tech patterns matched.");
+  }
 };
 
 window._saveUnifiedStep = function() {
