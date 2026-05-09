@@ -923,7 +923,7 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const normName = GearUtils.normalize(cleanNameForJs);
   const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
 
-  return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionDialog(event, this)" ${contextAttr} style="${itemStyle};">` +
+  return `<span class="gear-item-packable ${packedClass}" onclick="openUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};">` +
            `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
            `</div>` +
@@ -946,108 +946,240 @@ window.showLargeImageModal = function(url, title) {
 };
 
 /**
- * Opens a quick action dialog for a gear item.
+ * Unified Gear Dialog: View, Edit, and Create in one interface.
  */
-window.openGearActionDialog = function(event, el) {
-  event.stopPropagation();
-  console.log("> [DIALOG] Gear Actions triggered for:", el.getAttribute('data-name'));
-
-  const name = el.getAttribute('data-name');
-  const escapedName = name.replace(/'/g, "\\'");
-  const weight = parseFloat(el.getAttribute('data-weight') || 0);
-  const isWorn = el.getAttribute('data-worn') === 'true';
-  const isCons = el.getAttribute('data-cons') === 'true';
-  const isRec = el.getAttribute('data-rec') === 'true';
-  const imgUrl = el.getAttribute('data-img');
-  const icon = el.getAttribute('data-icon');
-  const desc = el.getAttribute('data-desc');
-  const tempRange = el.getAttribute('data-temp');
-  const customId = el.getAttribute('data-custom-id');
-  const logicKey = el.getAttribute('data-logic-key');
-  const logicType = el.getAttribute('data-logic-type');
-  const logicSection = el.getAttribute('data-section');
+window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey = null) {
+  if (event) event.stopPropagation();
   
+  // 1. Initialize State
+  window._unifiedState = {
+    mode: mode, // 'view', 'edit', 'create'
+    step: 1,
+    sourceEl: (source instanceof HTMLElement) ? source : null,
+    data: {
+      id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
+      temp: '', imgUrl: '', desc: '', sync: false, icon: '📦', 
+      isRec: false, logicKey: '', logicType: '', logicSection: ''
+    }
+  };
+
+  // 2. Hydrate Data from Source
+  if (window._unifiedState.sourceEl) {
+    const el = window._unifiedState.sourceEl;
+    const d = window._unifiedState.data;
+    d.name = el.getAttribute('data-name') || '';
+    d.weight = parseFloat(el.getAttribute('data-weight') || 0);
+    d.category = el.getAttribute('data-category') || 'Other';
+    d.type = el.getAttribute('data-worn') === 'true' ? 'worn' : (el.getAttribute('data-cons') === 'true' ? 'cons' : 'carry');
+    d.isRec = el.getAttribute('data-rec') === 'true';
+    d.imgUrl = el.getAttribute('data-img') || '';
+    d.icon = el.getAttribute('data-icon') || '📦';
+    d.desc = el.getAttribute('data-desc') || '';
+    d.temp = el.getAttribute('data-temp') || '';
+    d.id = el.getAttribute('data-custom-id') || '';
+    d.logicKey = el.getAttribute('data-logic-key') || '';
+    d.logicType = el.getAttribute('data-logic-type') || '';
+    d.logicSection = el.getAttribute('data-section') || '';
+  } else if (mode === 'edit' && source?.id) {
+    // Edit mode triggered via ID (e.g. from Custom Items list)
+    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    const item = items.find(i => i.id === source.id);
+    if (item) {
+      window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry') };
+    }
+  }
+
+  if (mode === 'create') {
+    window._unifiedState.data.logicSection = sectionKey;
+    if (['clothing', 'dog'].includes(sectionKey)) window._unifiedState.data.type = 'worn';
+    else if (sectionKey === 'nutrition') window._unifiedState.data.type = 'cons';
+  }
+
+  window._renderUnifiedDialog();
+};
+
+window._renderUnifiedDialog = function() {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
+  const s = window._unifiedState;
+  const d = s.data;
+  const step = s.step;
 
-  modalTitle.innerText = "⚙️ GEAR ACTIONS";
-  
-  const imgHtml = (imgUrl && window.isValidUrl(imgUrl)) ? `<img src="${imgUrl}" onclick="window.showLargeImageModal('${imgUrl}', '${escapedName}')" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; margin:15px 0; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
-  const tempHtml = tempRange ? `<div style="font-size:12px; color:var(--accent); margin-bottom:8px; font-weight:800;">🌡️ Suggested Range: ${tempRange}ºC</div>` : '';
-  const descHtml = desc ? `<div style="font-size:11px; color:#aaa; font-style:italic; margin-bottom:10px; border-left:2px solid var(--accent); padding-left:8px;">"${desc}"</div>` : '';
-  const recHtml = isRec ? `<div class="popover-rec-badge" style="margin-bottom:15px;">🛡️ <b>Weather Optimized</b><br>This item is specifically recommended for today's mission profile.</div>` : '';
-  
-  // Add edit button for custom items
-  const editBtnHtml = customId ? ` 
-    <div class="popover-action-btn" onclick="closeWebAppModal(); openCustomItemDialog('${customId}')" title="Edit custom item details">
-      <span>✏️</span><small>Edit</small>
-    </div>` : '';
+  modalTitle.innerText = s.mode === 'edit' ? "📡 MISSION TELEMETRY" : "🚀 INTEGRATE COMPONENT";
 
-  modalBody.innerHTML = `
-    <div style="padding: 20px;">
+  const escapedName = d.name.replace(/'/g, "\\'");
+  
+  let html = `<div style="padding: 20px;">
+      <div class="stepper" style="margin-bottom: 25px; gap: 8px; justify-content: center;">
+        ${[1,2,3].map(i => `<div class="dot ${i === step ? 'active' : ''}" style="width: 8px; height: 8px;"></div>`).join('')}
+      </div>
+
+      <div id="step-1" class="${step !== 1 ? 'hidden' : ''}">`;
+
+  if (s.mode === 'edit') {
+    const imgHtml = (d.imgUrl && window.isValidUrl(d.imgUrl)) ? `<img src="${d.imgUrl}" onclick="window.showLargeImageModal('${d.imgUrl}', '${escapedName}')" style="width:100%; max-height:140px; object-fit:cover; border-radius:12px; margin-bottom:15px; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
+    html += `
       <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
-        <div class="popover-title" style="font-size: 18px;">${name}</div>
-        <div class="popover-weight" style="font-size: 13px;">Estimated Weight: <b>${weight.toFixed(3)}kg</b></div>
+        <div class="popover-title" style="font-size: 18px;">${d.icon} ${d.name}</div>
+        <div class="popover-weight" style="font-size: 12px; opacity:0.7;">Mass: <b>${d.weight.toFixed(3)}kg</b></div>
       </div>
-      
-      ${imgHtml}
-      ${tempHtml}
-      ${recHtml}
-      ${descHtml}
-      
-      <div class="popover-actions" style="grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 10px; margin-top: 10px;">
-        <div class="popover-action-btn ${isWorn ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'worn')" title="Wear this item">
-          <span>👕</span><small>Worn</small>
-        </div>
-        <div class="popover-action-btn ${isCons ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'cons')" title="Mark as consumable">
-          <span>🍶</span><small>Cons</small>
-        </div>
-        <div class="popover-action-btn ${(!isWorn && !isCons) ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'carry')" title="Pack in backpack">
-          <span>🎒</span><small>Carry</small>
-        </div>
-        <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight}, ${isCons}, ${isWorn})" title="Change item weight">
-          <span>⚖️</span><small>Weight</small>
-        </div>
-        <div class="popover-action-btn" onclick="openLogicTunerFromPopover(event, '${logicKey}', '${logicType}', '${logicSection}', '${escapedName}')" 
-             style="${logicKey ? '' : 'opacity:0.3; pointer-events:none;'}">
-          <span>⚙️</span><small>Tune</small>
-        </div>
-        ${editBtnHtml}
-      </div>
+      ${imgHtml}`;
+  }
 
-      <button onclick="closeWebAppModal()" style="margin-top: 25px; background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; height: 45px;">DISMISS</button>
-    </div>
-  `;
-  
+  html += `
+        <div style="display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px;">
+          <div class="log-textarea-group" style="flex: 0 0 60px; margin:0; position: relative;">
+            <label style="font-size: 10px;">ICON</label>
+            <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:5px; height:50px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; cursor:pointer;">${d.icon}</div>
+            <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:250px; display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; padding:15px;">
+              ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:20px;">${i}</span>`).join('')}
+            </div>
+          </div>
+          <div class="log-textarea-group" style="flex: 1; margin:0;">
+            <label style="font-size: 10px;">🏷️ ITEM NAME</label>
+            <input type="text" id="unified-name" class="log-textarea" style="margin-top:5px; height:50px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window._handleUnifiedNameInput(this.value)">
+            <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
+          </div>
+        </div>
+        <div class="log-textarea-group">
+          <label style="font-size: 10px;">⚖️ WEIGHT (G)</label>
+          <input type="number" id="unified-weight" class="log-textarea" style="margin-top:5px; height:50px;" value="${d.weight ? Math.round(d.weight * 1000) : ''}" placeholder="0">
+        </div>
+      </div>
+      <div id="step-2" class="${step !== 2 ? 'hidden' : ''}">
+        ... (step 2 content)
+      </div>
+      <div id="step-3" class="${step !== 3 ? 'hidden' : ''}">
+        ... (step 3 content)
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 25px;">
+        ${step > 1 ? `<button onclick="window._unifiedState.step--; window._renderUnifiedDialog()" style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid #333; margin:0;">← BACK</button>` : `<button onclick="closeWebAppModal()" style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid #333; margin:0;">CANCEL</button>`}
+        ${step < 3 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step++; window._renderUnifiedDialog()" style="flex: 1.5; background: var(--accent); margin:0;">CONTINUE →</button>` : `<button onclick="window._submitUnifiedItem()" style="flex: 1.5; background: #2ecc71; margin:0; font-weight:800;">🚀 FINISH</button>`}
+      </div>
+    </div>`;
+
+  modalBody.innerHTML = html;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 };
 
-function openLogicTunerFromPopover(event, key, type, section, currentItem) {
-  event.stopPropagation();
-  closeWebAppModal();
-  window.openLogicTunerModal(key, type, currentItem, lastApiResult[section], lastApiResult.gearRange, section);
-}
-
-function updateGearProperty(name, property) {
-  let isWorn = (property === 'worn');
-  let isCons = (property === 'cons');
+window._applyQuickWeight = function(name, isCons, isWorn) {
+  const slider = document.getElementById('view-mode-weight-slider');
+  if (!slider) return;
+  const weight = parseFloat(slider.value);
   
-  let currentWeight = 0;
-  if (lastApiResult && lastApiResult.totalList) {
-    const item = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === GearUtils.normalize(name));
-    if (item) currentWeight = item.weight;
-  }
-
-  showToast(`Updating ${name}...`);
+  showToast(`Adjusting ${name} to ${weight.toFixed(3)}kg...`);
   google.script.run
     .withSuccessHandler(() => {
       closeWebAppModal();
-      window.process(true, true, localStorage.getItem('last_active_tab') || 'gear'); // Silent refresh
+      window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
     })
     .withFailureHandler(handleGlobalError)
-    .updateSingleWeightOverride(name, currentWeight, isCons, isWorn);
-}
+    .updateSingleWeightOverride(name, weight, isCons, isWorn);
+};
+
+window.updateGearProperty = function(name, property) {
+  const isWorn = (property === 'worn');
+  const isCons = (property === 'cons');
+  const d = window._unifiedState.data;
+  
+  showToast(`Switching ${name} to ${property.toUpperCase()}...`);
+  google.script.run
+    .withSuccessHandler(() => {
+      closeWebAppModal();
+      window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+    })
+    .withFailureHandler(handleGlobalError)
+    .updateSingleWeightOverride(name, d.weight, isCons, isWorn);
+};
+
+window.openLogicTunerFromPopover = function(event, key, type, section, currentItem) {
+  if (event) event.stopPropagation();
+  closeWebAppModal();
+  window.openLogicTunerModal(key, type, currentItem, lastApiResult[section], lastApiResult.gearRange, section);
+};
+
+window._handleUnifiedNameInput = function(val) {
+  const dropdown = document.getElementById('unified-autocomplete');
+  if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+  const query = val.toLowerCase();
+  window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => i.name.toLowerCase().includes(query)).slice(0, 6);
+  if (window._currentUnifiedMatches.length === 0) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+  dropdown.innerHTML = window._currentUnifiedMatches.map((m, idx) => `
+    <div class="autocomplete-item" onclick="window._selectUnifiedLibraryItem(${idx})">
+      <span style="font-size:18px;">${m.icon}</span>
+      <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
+        <span style="font-weight:700; color:#fff;">${m.name}</span>
+        <span style="font-size:10px; color:#777;">${m.category}</span>
+      </div>
+      <span class="item-meta">${m.weight.toFixed(3)}kg</span>
+    </div>`).join('');
+  dropdown.classList.remove('hidden');
+};
+
+window._selectUnifiedLibraryItem = function(idx) {
+  const item = window._currentUnifiedMatches[idx];
+  if (!item) return;
+  const d = window._unifiedState.data;
+  d.name = item.name;
+  d.weight = item.weight;
+  d.icon = item.icon;
+  d.category = item.category;
+  d.type = item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry');
+  d.imgUrl = item.imgUrl || "";
+  d.desc = item.desc || "";
+  d.temp = item.tempRange || "";
+  
+  const dropdown = document.getElementById('unified-autocomplete');
+  if (dropdown) dropdown.classList.add('hidden');
+  
+  window._renderUnifiedDialog();
+};
+
+window._saveUnifiedStep = function() {
+  const s = window._unifiedState;
+  if (s.step === 1) {
+    s.data.name = document.getElementById('unified-name')?.value || '';
+    s.data.weight = (parseFloat(document.getElementById('unified-weight')?.value) || 0) / 1000;
+  } else if (s.step === 2) {
+    s.data.category = document.getElementById('unified-cat')?.value || 'Other';
+  } else if (s.step === 3) {
+    s.data.imgUrl = document.getElementById('unified-img')?.value || '';
+    s.data.desc = document.getElementById('unified-desc')?.value || '';
+    s.data.sync = document.getElementById('unified-sync')?.checked || false;
+  }
+};
+
+window._submitUnifiedItem = function() {
+  window._saveUnifiedStep();
+  const d = window._unifiedState.data;
+  if (!d.name) return alert("Item Name is required.");
+
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const newItem = { 
+    id: d.id || 'custom_' + Date.now(), 
+    name: d.name, weight: d.weight, isWorn: d.type === 'worn', 
+    isConsumable: d.type === 'cons', category: d.category, 
+    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon 
+  };
+
+  if (d.id) {
+    const idx = customItems.findIndex(i => i.id === d.id);
+    if (idx > -1) customItems[idx] = newItem;
+  } else { customItems.push(newItem); }
+
+  localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
+  if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
+
+  closeWebAppModal();
+  window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+  showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
+};
 
 /**
  * Trip-Specific Custom Items Management

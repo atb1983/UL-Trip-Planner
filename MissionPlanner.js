@@ -138,7 +138,7 @@ class MissionPlanner {
             // or when they are explicitly added to `uniqueList` in `_compileFinalGearList`.
             // We don't need to override `isConsumable` here unless it's a general rule for all items in a section.
 
-            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, currentIsConsumable, currentIsWorn, isRecommended, "", logicContext);
+            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, currentIsConsumable, currentIsWorn, isRecommended, "", logicContext, est.imgUrl, est.desc, est.tempRange);
           });
           // For 'extra' recommended items, join without ' + ' to allow each item to occupy its own row.
           obj[key] = renderedParts.join(key === 'extra' ? '' : ' + ');
