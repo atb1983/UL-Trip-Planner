@@ -72,14 +72,30 @@
       .place-actions { display: flex; gap: 8px; }
       
       .btn-select { background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
+      .btn-map { background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.2); color: #3498db; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
       .btn-del { background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.2); color: #ff7675; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
+
+      .place-distance { font-size: 10px; color: #888; margin-bottom: 4px; font-weight: 500; }
+      .place-details { font-size: 11px; opacity: 0.6; margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+      .place-note { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: #eee; font-size: 11px; margin-top: 12px; outline: none; resize: none; font-family: inherit; }
+      .place-note:focus { border-color: var(--accent); background: rgba(0,0,0,0.5); }
 
       #loading { text-align: center; padding: 60px; opacity: 0.6; }
       .spinner-ring { width: 30px; height: 30px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; margin: 0 auto 15px; animation: spin 1s linear infinite; }
       @keyframes spin { 100% { transform: rotate(360deg); } }
+
+      .toast {
+        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+        background: #333; color: #fff; padding: 10px 20px; border-radius: 8px;
+        font-size: 13px; z-index: 1000; display: none;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-bottom: 2px solid var(--accent);
+      }
     </style>
   </head>
   <body>
+    <!-- Hidden state flag from server template -->
+    <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
+
     <div class="header">
       <h2>🌟 BUCKET LIST</h2>
       <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase;">Saved Destinations</div>
@@ -88,9 +104,17 @@
     <div class="add-form">
       <div class="input-group">
         <label>Add New Place</label>
-        <input type="text" id="newPlaceInput" placeholder="e.g. Mount Fitz Roy, AR" onkeydown="if(event.key==='Enter') BucketList.add()">
+        <input type="text" id="newPlaceInput" placeholder="e.g. Mount Fitz Roy, AR">
       </div>
-      <button class="btn-primary" id="btnAdd" onclick="BucketList.add()">➕ ADD TO BUCKET LIST</button>
+      <button class="btn-primary" id="btnAdd">➕ ADD TO BUCKET LIST</button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="input-group" style="margin-bottom: 20px; position: relative;">
+      <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; pointer-events: none;">🔍</span>
+      <input type="text" id="placeSearchInput" placeholder="Search by name or note..." style="width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 40px 10px 35px; color: #fff; outline: none; font-size: 13px;">
+      <span id="clearSearch" 
+            style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #888; font-weight: bold; display: none; font-size: 18px;">&times;</span>
     </div>
 
     <div id="loading">
@@ -98,40 +122,132 @@
       Consulting the archives...
     </div>
     <div id="placeList" class="place-list"></div>
+    <div id="toast" class="toast"></div>
 
     <script>
-      const BucketList = {
-        state: { places: [] },
+      // Attached to window to prevent ReferenceErrors during iframe initialization
+      window.BucketList = {
+        state: { places: [], filterQuery: '' },
         get server() { return (window.parent && window.parent.google) ? window.parent.google.script.run : google.script.run; },
 
-        init() {
-          this.server
-            .withSuccessHandler(data => {
-              document.getElementById('loading').style.display = 'none';
-              this.state.places = data || [];
+        async init() {
+          document.getElementById('loading').style.display = 'block';
+          try {
+            // Step 1: Fetch the list immediately. Do not block on location yet.
+            const places = await new Promise((resolve, reject) => {
+              this.server.withSuccessHandler(resolve).withFailureHandler(reject).getFavoritePlaces();
+            });
+            
+             document.getElementById('loading').style.display = 'none';
+            
+            if (places) {
+              this.state.places = places;
+              this.render(); // Render immediately with defaults or saved items
+            }
+            
+            // Step 2: Update with location-based distances in the background
+            const userPos = await this.getUserLocation();
+            if (userPos && this.state.places && this.state.places.length > 0) {
+              console.log("> [BUCKET] Location found. Calculating distances...");
+              this.state.places.forEach(p => {
+                if (p.lat && p.lon) p.distance = this.calculateDistance(userPos.lat, userPos.lon, p.lat, p.lon);
+              });
+              
+              // Sort by distance and re-render
+              this.state.places.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
               this.render();
-            })
-            .getFavoritePlaces();
+            }
+
+          } catch (e) {
+            console.error("BucketList Init Error:", e);
+            document.getElementById('loading').innerHTML = '<div style="color:#ff7675; font-size:12px;">⚠️ Archive access failed. Please try again.</div>';
+          }
+        },
+
+        getUserLocation() {
+          return new Promise(resolve => {
+            let resolved = false;
+            const fallback = () => {
+              if (resolved) return;
+              resolved = true;
+              this.server.withSuccessHandler(res => {
+                if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
+                else resolve(null);
+              }).withFailureHandler(() => resolve(null)).getIpLocation();
+            };
+
+            if (!navigator.geolocation) { fallback(); return; }
+            navigator.geolocation.getCurrentPosition(
+              pos => { resolved = true; resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }); },
+              () => fallback(),
+              { timeout: 4000 } // Reduced timeout to prevent UI hang
+            );
+            // Final failsafe to resolve the promise
+            setTimeout(() => { if(!resolved) fallback(); }, 4500);
+          });
+        },
+
+        calculateDistance(lat1, lon1, lat2, lon2) {
+          const R = 6371;
+          const dLat = (lat2 - lat1) * Math.PI / 180;
+          const dLon = (lon2 - lon1) * Math.PI / 180;
+          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+          const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+          return R * c;
+        },
+
+        filter(query) {
+          this.state.filterQuery = query;
+          document.getElementById('clearSearch').style.display = query ? 'block' : 'none';
+          this.render();
+        },
+
+        clearSearch() {
+          const input = document.getElementById('placeSearchInput');
+          input.value = '';
+          this.filter('');
+          this.render();
         },
 
         render() {
           const container = document.getElementById('placeList');
-          container.innerHTML = this.state.places.length ? '' : '<div style="text-align:center; padding: 20px; opacity: 0.4;">No places saved yet.</div>';
-          this.state.places.forEach(p => {
+          const isSelectionDisabled = document.getElementById('selectionDisabled').value === "true";
+          
+          const filtered = this.state.places.filter(p => 
+            p.name.toLowerCase().includes(this.state.filterQuery.toLowerCase()) ||
+            (p.note && p.note.toLowerCase().includes(this.state.filterQuery.toLowerCase()))
+          );
+
+          container.innerHTML = filtered.length ? '' : '<div style="text-align:center; padding: 20px; opacity: 0.4;">No matching destinations found.</div>';
+          
+          filtered.forEach(p => {
             const card = document.createElement('div');
             card.className = 'place-card';
+            card.style.flexDirection = 'column';
+            card.style.alignItems = 'stretch';
+            
+            const selectBtn = isSelectionDisabled ? '' : `<button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>`;
+            const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat}" data-lon="${p.lon}" title="View on Google Maps">🗺️</button>`;
+            const distHtml = p.distance ? `<div class="place-distance">📍 ${p.distance.toFixed(0)} km away</div>` : '';
+            
             card.innerHTML = `
-              <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=100'}" class="place-image">
-              <div class="place-info">
-                <span class="place-name">${p.name}</span>
-                <div class="place-links">
-                  ${p.wiki ? `<a href="${p.wiki}" target="_blank">Wikipedia</a>` : ''}
+              <div style="display:flex; align-items:center; gap:15px;">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=100'}" class="place-image">
+                <div class="place-info">
+                  <span class="place-name" title="${p.name}">${p.name}</span>
+                  ${distHtml}
+                  <div class="place-details">${p.details || 'Destination summary pending...'}</div>
+                  <div class="place-links">
+                    ${p.wiki ? `<a href="${p.wiki}" target="_blank">Wikipedia</a>` : ''}
+                  </div>
+                </div>
+                <div class="place-actions">
+                  ${selectBtn}
+                  ${mapBtn} 
+                  <button class="btn-del" data-name="${p.name.replace(/'/g, "\\'")}">🗑️</button>
                 </div>
               </div>
-              <div class="place-actions">
-                <button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>
-                <button class="btn-del" onclick="BucketList.delete('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
-              </div>
+              <textarea class="place-note" placeholder="Add a personal note to this location..." data-name="${p.name.replace(/'/g, "\\'")}">$</{p.note || ''}</textarea>
             `;
             container.appendChild(card);
           });
@@ -142,21 +258,36 @@
           if (!val) return;
           
           const btn = document.getElementById('btnAdd');
+          const input = document.getElementById('newPlaceInput');
           btn.disabled = true;
+          input.disabled = true;
           btn.innerText = "⏳ VALIDATING...";
+
+          const resetUI = () => {
+            btn.disabled = false;
+            input.disabled = false;
+            btn.innerText = "➕ ADD TO BUCKET LIST";
+          };
 
           this.server
             .withSuccessHandler(res => {
-              btn.disabled = false;
-              btn.innerText = "➕ ADD TO BUCKET LIST";
+              resetUI();
               if (res.success) {
-                document.getElementById('newPlaceInput').value = '';
+                input.value = '';
                 this.init();
-              } else {
-                alert("Error: " + res.error);
-              }
+              } else { alert("Location Error: " + res.error); }
             })
+            .withFailureHandler(err => { resetUI(); alert("System Error: " + err); })
             .validateAndAddFavorite(val);
+        },
+
+        showOnMap(name, lat, lon) {
+          if (lat && lon) {
+            const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+            window.open(url, '_blank');
+          } else {
+            this.showToast(`No coordinates available for ${name}.`);
+          }
         },
 
         select(name) {
@@ -168,12 +299,73 @@
         },
 
         delete(name) {
-          if (!confirm(`Remove "${name}" from favorites?`)) return;
-          this.server.withSuccessHandler(() => this.init()).deleteFavoritePlace(name);
+          if (window.parent && window.parent.showConfirmDialog) {
+            window.parent.showConfirmDialog(
+              "REMOVE FAVORITE?",
+              `Are you sure you want to remove "${name}" from your bucket list?`,
+              "YES, REMOVE",
+              "CANCEL",
+              `BucketList.confirmDelete('${name.replace(/'/g, "\\'")}')`
+            );
+          }
+        },
+
+        saveNote(name, note) {
+          this.server.withSuccessHandler(() => {
+            this.showToast(`Note updated for ${name}`);
+          }).updateFavoriteNote(name, note);
+        },
+
+        confirmDelete(name) { // This method is called by the parent's showConfirmDialog
+          this.server.withSuccessHandler(() => {
+            this.init();
+            this.showToast(`Removed ${name}`);
+          }).deleteFavoritePlace(name);
+        },
+
+        showToast(msg) {
+          const toast = document.getElementById('toast');
+          toast.innerText = msg; toast.style.display = 'block';
+          setTimeout(() => { toast.style.display = 'none'; }, 3000);
         }
       };
+      
+      // Attach event listeners after DOM is loaded
+      document.addEventListener('DOMContentLoaded', () => {
+        window.BucketList.init();
 
-      window.onload = () => BucketList.init();
+        // Add New Place
+        const newPlaceInput = document.getElementById('newPlaceInput');
+        const btnAdd = document.getElementById('btnAdd');
+        if (newPlaceInput) {
+          newPlaceInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') BucketList.add();
+          });
+        }
+        if (btnAdd) btnAdd.addEventListener('click', () => BucketList.add());
+
+        // Search Filter
+        const placeSearchInput = document.getElementById('placeSearchInput');
+        const clearSearchBtn = document.getElementById('clearSearch');
+        if (placeSearchInput) placeSearchInput.addEventListener('input', (event) => BucketList.filter(event.target.value));
+        if (clearSearchBtn) clearSearchBtn.addEventListener('click', () => BucketList.clearSearch());
+
+        // Event delegation for dynamically added elements (map, delete, save note)
+        document.getElementById('placeList').addEventListener('click', (event) => {
+          const target = event.target;
+          if (target.classList.contains('btn-map')) {
+            BucketList.showOnMap(target.dataset.name, parseFloat(target.dataset.lat), parseFloat(target.dataset.lon));
+          } else if (target.classList.contains('btn-del')) {
+            BucketList.delete(target.dataset.name);
+          }
+        });
+        document.getElementById('placeList').addEventListener('change', (event) => {
+          const target = event.target;
+          if (target.classList.contains('place-note')) {
+            BucketList.saveNote(target.dataset.name, target.value);
+          }
+        });
+      });
     </script>
   </body>
 </html>

@@ -74,7 +74,10 @@
     <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">📍</span>
   </div>
   
-  <button onclick="openBucketListModal()" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%;">🌟 OPEN BUCKET LIST</button>
+  <button id="btn-open-bucket" onclick="openBucketListModal(this)" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%; transition: all 0.2s;">🌟 OPEN BUCKET LIST</button>
+
+  <!-- Recent Locations History -->
+  <div id="recent-locations" class="recent-locations-container hidden"></div>
 
   <label>Forecast Source</label>
   <div id="forecast-opts" class="option-grid">

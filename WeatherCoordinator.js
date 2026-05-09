@@ -110,7 +110,37 @@ const WeatherCoordinator = {
     return SituationReportView.renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
   },
 
-  reverseGeocode(lat, lon) {
+  /**
+   * Fetches approximate location data based on the caller's IP.
+   */
+  getIpLocation() {
+    const key = PropertiesService.getScriptProperties().getProperty("IPGEOLOCATION_KEY");
+    if (!key) return null;
+    try {
+      const response = UrlFetchApp.fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${key}`, { 
+        muteHttpExceptions: true,
+        timeout: 5000 // Ensure we don't hang the entire app if the API is slow
+      });
+      if (response.getResponseCode() === 200) return JSON.parse(response.getContentText());
+    } catch (e) { console.warn("IP Geolocation failed:", e.message); }
+    return null;
+  },
+
+  reverseGeocode(lat, lon, query = null) {
+    // If a query (string) is provided instead of coordinates, we use the provider's fetch to verify it
+    if (query && !lat && !lon) {
+      try {
+        const provider = WeatherInteractor.getProvider('live');
+        const data = provider.fetch(query);
+        if (data && data.current) {
+          return {
+            name: `${data.current.name}, ${data.current.sys.country}`,
+            lat: data.current.coord.lat,
+            lon: data.current.coord.lon
+          };
+        }
+      } catch (e) { return null; }
+    }
     return WeatherInteractor.reverseGeocode(lat, lon);
   }
 };
