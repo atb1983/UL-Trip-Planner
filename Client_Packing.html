@@ -27,6 +27,12 @@ function togglePackItem(el, itemName, skipSync = false) {
     const iconName = icon.getAttribute('data-name');
     if (iconName === itemName) {
       icon.classList.toggle('active', isPacked);
+      
+      // Swap icon emoji instead of grayscaling
+      const isWorn = icon.getAttribute('data-worn') === 'true';
+      const isCons = icon.getAttribute('data-cons') === 'true';
+      icon.innerText = isPacked ? '✅' : (isWorn ? '👕' : (isCons ? '🍶' : '🎒'));
+
       const packableRow = icon.closest('.gear-item-packable');
       if (packableRow) packableRow.classList.toggle('packed', isPacked);
       const todoItem = icon.closest('.todo-item');
@@ -794,6 +800,11 @@ function _syncUIPackedState() {
     // Apply state to icon
     icon.classList.toggle('active', shouldBePacked);
     
+    // Swap icon emoji instead of grayscaling
+    const isWorn = icon.getAttribute('data-worn') === 'true';
+    const isCons = icon.getAttribute('data-cons') === 'true';
+    icon.innerText = shouldBePacked ? '✅' : (isWorn ? '👕' : (isCons ? '🍶' : '🎒'));
+
     // Apply state to parent containers for strike-through
     const row = icon.closest('.gear-item-packable');
     if (row) row.classList.toggle('packed', shouldBePacked);
@@ -894,11 +905,13 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
 
   const normName = GearUtils.normalize(cleanNameForJs);
+  const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+
   return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionPopover(event, this)" ${contextAttr} style="${itemStyle};">` +
            `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
            `</div>` +
-           `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${isWorn ? '👕' : (isConsumable ? '🍶' : '🎒')}</span>` +
+           `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
          `</span>`;
 }
 
