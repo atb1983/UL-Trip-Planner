@@ -276,7 +276,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
 
   const statusParts = [];
   if (isDeployed) statusParts.push(`🗓️ Deployed: ${r.deployedAt}`);
-  else if (!isMock) statusParts.push(`🗓️ Outlook: ${r.briefing?.modeLabel || 'Live'}`);
+  else if (!isMock) statusParts.push(`🗓️ ${r.briefing?.modeLabel || 'Live'}`);
   statusParts.push(season);
   if (updateInfo) statusParts.push(updateInfo);
 
