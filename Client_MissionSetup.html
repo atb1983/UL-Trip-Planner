@@ -199,6 +199,7 @@ window._confirmStartFreshTrip = function() {
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
 
+  missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
 
@@ -265,6 +266,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       localStorage.removeItem('is_mission_locked');
       localStorage.removeItem('journal_draft'); // New plan, new journal
       window.completedTabConfettiFired = false; // Reset confetti flag
+      missionReadyToastFired = false; // Reset introductory gear dialog flag
       google.script.run
         .withFailureHandler(handleGlobalError)
         .setMissionLockState(false);
