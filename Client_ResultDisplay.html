@@ -499,7 +499,7 @@ function _getGearSectionsConfig(r) {
       id: 'out-dog', cardId: 'dog-card-section', key: 'dog', visible: r.dogComing,
       rows: [
         { l: "🐕 Active", v: r.dog?.active }, { l: "💤 Static", v: r.dog?.sleep },
-        { l: "➕ EXTRA", v: r.dog?.extra, cond: (v) => v && v !== "-" }
+        { l: "✚ EXTRA", v: r.dog?.extra, cond: (v) => v && v !== "-" }
       ]
     }
   ];

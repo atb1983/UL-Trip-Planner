@@ -289,7 +289,7 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒', '➕', '🌌', '💡']);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒', '✚', '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -310,7 +310,7 @@ const SituationReportPresenter = {
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
-        sectionIcons: ['📡', '🛡️', '📈', '🏕️', '🎒', '➕', '🌌', '💡'],
+        sectionIcons: ['📡', '🛡️', '📈', '🏕️', '🎒', '✚', '🌌', '💡'],
         activity,
         duration,
         intensityIndicator,

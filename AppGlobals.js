@@ -674,6 +674,51 @@ function getAllGearItems() {
 }
 
 /**
+ * Returns full objects for all gear items in the user's Master Gear sheet.
+ */
+function getGearLibraryFull() {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const masterGear = repo.getMasterGearValues(); 
+    if (!masterGear || masterGear.length < 2) return [];
+
+    return masterGear.slice(1).map(row => ({
+      name: row[0] ? row[0].toString().trim() : "",
+      weight: parseFloat(row[1]) || 0,
+      category: row[2] || "Other",
+      isConsumable: row[3] === true || row[3] === "TRUE",
+      isWorn: row[4] === true || row[4] === "TRUE",
+      icon: row[5] || "📦",
+      desc: row[6] || "",
+      tempRange: row[7] || "",
+      imgUrl: row[8] || ""
+    })).filter(i => !!i.name);
+  } catch (e) {
+    console.error("Failed to fetch rich gear library:", e.message);
+    return [];
+  }
+}
+
+/**
+ * Appends a custom item to the user's Master Gear sheet for future trips.
+ */
+function saveCustomItemToLibrary(item) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Item Name", "Weight", "Category", "Consumable", "Worn", "Icon", "Description", "Temp Range", "Image URL"]);
+    }
+    
+    sheet.appendRow([item.name, item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
+    return true;
+  } catch (e) {
+    console.error("Library sync failed: " + e.message);
+    return false;
+  }
+}
+
+/**
  * CLOTHING LOGIC OVERRIDES
  * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear string.
  */
