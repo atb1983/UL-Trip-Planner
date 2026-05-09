@@ -1046,6 +1046,19 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
   .tracker-review-btn:hover { border-color: var(--accent); }
 
   /* New: Tracker Row for main stats */
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: rgba(255, 255, 255, 0.08) !important; /* Subtle background */
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tracker-review-btn:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: var(--accent) !important;
+    transform: translateY(-1px);
+  }
   .tracker-row {
     display: flex;
     justify-content: space-between;
