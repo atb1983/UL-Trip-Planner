@@ -523,8 +523,11 @@ function updateProgressBar(skipCelebration = false) {
   }
 
   if (ftLegend) { ftLegend.innerText = statusText; ftLegend.style.color = statusColor; }
-  if (ftWeightBar) ftWeightBar.style.backgroundColor = statusColor;
-  if (ftWeight) ftWeight.style.color = statusColor;
+  // Color the whole weight value container so "kg" matches the number
+  if (ftWeight) {
+    const weightContainer = ftWeight.closest('.weight-value');
+    if (weightContainer) weightContainer.style.color = statusColor;
+  }
   if (dashboard) dashboard.style.borderColor = (packedWeight > ulTarget) ? statusColor : 'var(--accent)';
 
   // Update Main Pack All Button Label with live progress
