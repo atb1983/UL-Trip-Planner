@@ -317,6 +317,9 @@ window.handleMenuAction = function(action) {
         .withFailureHandler(handleGlobalError)
         .showLunarPhaseDialog();
       break;
+    case 'bucketList':
+      openBucketListModal();
+      break;
     case 'logicManager':
       google.script.run
         .withSuccessHandler(html => { if (html) showWebAppModal(html, "🤖 GEAR LOGIC MANAGER"); })
@@ -440,7 +443,8 @@ function _handleTooltipToggle(event, el, className) {
   if (event) event.stopPropagation();
   
   // Ensure only ONE tooltip is active globally
-  document.querySelectorAll('.active').forEach(activeEl => {
+  // Targeted selector ensures we don't accidentally deselect navigation buttons or packed items
+  document.querySelectorAll('.has-tooltip.active, .mission-score-badge.active').forEach(activeEl => {
     if (activeEl !== el) activeEl.classList.remove('active');
   });
   el.classList.toggle('active');
