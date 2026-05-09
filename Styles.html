@@ -54,7 +54,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Custom Instant Tooltip */
+    /* Tooltip */
     .score-tooltip {
       visibility: hidden;
       width: 240px;
@@ -65,14 +65,20 @@
       border-radius: 8px;
       padding: 12px;
       position: absolute;
-      z-index: 1000;
-      top: 130%; /* Position below the badge instead of above to prevent cutoff */
-      right: 0; /* Align to the right of the badge */
+      z-index: 999999;
+
+      top: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+
       opacity: 0;
-      transition: opacity 0.2s ease, top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transition:
+        opacity 0.2s ease,
+        top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
       font-size: 13px;
       line-height: 1.5;
-      white-space: pre-line; /* Preserves \n from JS */
+      white-space: pre-line;
       box-shadow: 0 8px 24px rgba(0,0,0,0.6);
       pointer-events: none;
     }
@@ -103,7 +109,7 @@
       border-radius: 8px;
       padding: 10px;
       position: absolute;
-      z-index: 1000;
+      z-index: 10001;
       bottom: 115%; /* Show above the element */
       left: 50%;
       transform: translateX(-50%);

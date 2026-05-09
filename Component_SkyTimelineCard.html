@@ -1,11 +1,11 @@
 <details class="sit-rep-details" id="sky-timeline-card-id">
   <summary>
-    <span>
-      <span style="display: flex; flex-direction: column; align-items: center; justify-content: center;"></span>
-      <span id="sky-timeline-icon-grid" style="font-size: 32px;">🌌</span> <b id="sky-timeline-title">SKY MAP</b>
-      <small id="sky-timeline-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
-      <span id="sky-timeline-lock-icon" style="margin-left: auto; font-size: 18px; display: none;">🔒</span>
-    </span>
+    <div class="summary-wrapper">
+      <span id="sky-timeline-icon-grid" class="summary-icon">🌌</span>
+      <b id="sky-timeline-title">SKY MAP</b>
+      <small id="sky-timeline-summary" class="summary-status"></small>
+      <span id="sky-timeline-lock-icon" class="lock-icon" style="display: none;">🔒</span>
+    </div>
     <div id="sky-timeline-locked-message" style="font-size: 11px; opacity: 0.7; margin-top: 5px; display: none;"></div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
@@ -34,16 +34,61 @@
       background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
       min-height: auto; /* Allow to expand when open */
     }
+
     #sky-timeline-card-id summary {
+      display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 4px;
+      padding: 15px;
+      transition: all 0.3s ease;
     }
+
+    #sky-timeline-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #sky-timeline-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #sky-timeline-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(162, 155, 254, 0.3);
+    }
+    #sky-timeline-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(162, 155, 254, 0.6));
+    }
+
     #sky-timeline-card-id[open] summary {
       flex-direction: row;
       justify-content: flex-start;
       text-align: left;
     }
+    #sky-timeline-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #sky-timeline-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #sky-timeline-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #sky-timeline-card-id[open] .summary-status { margin-left: 8px; }
   </style>
 </details>
