@@ -135,24 +135,9 @@ const JournalService = {
               </div>
             </div>
 
-            ${astroEvents.length > 0 ? `
-            <div style="margin-top: 10px;">
-              <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Celestial Outlook & Sky Map</div>
-              <div class="gear-grid">
-                ${astroEvents.slice(0, 5).map(ev => {
-                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
-                  return `
-                  <div class="gear-row">
-                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
-                    <div class="gear-cell"><b>${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
-                  </div>`;
-                }).join('')}
-              </div>
-            </div>` : ''}
-
             ${hourlyData.length > 0 ? `
               <div style="margin-top: 15px;">
-                <div class="section-title" style="margin-bottom: 8px;">Meteorological Intel & Trends</div>
+                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Tactical Pitch & Environmental Trends</div>
                 <div style="display: table; width: 100%;">
                   <div style="display: table-row;">
                     <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
@@ -161,6 +146,40 @@ const JournalService = {
                   </div>
                 </div>
               </div>` : ''}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Celestial Outlook & Sky Map</div>
+            ${astroEvents.length > 0 ? `
+              <div class="gear-grid">
+                ${astroEvents.slice(0, 1).map(ev => {
+                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  return `
+                  <div class="gear-row">
+                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                    <div class="gear-cell"><b>Primary Event: ${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
+                  </div>`;
+                }).join('')}
+              </div>` : ''}
+            <div style="margin-top: 10px; background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
+              <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
+              ${r.skyTimelineContentHtml || ''}
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">5-Day Mission Forecast</div>
+            <div class="gear-grid">
+              ${(r.weather?.days || []).map(day => `
+                <div class="gear-row">
+                  <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
+                  <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
+                  <div class="gear-cell" style="width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
+                  <div class="gear-cell" style="width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
+                  <div class="gear-cell" style="opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
+                </div>
+              `).join('')}
+            </div>
           </div>
 
           ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
@@ -373,24 +392,9 @@ const JournalService = {
               </div>
             </div>
 
-            ${astroEvents.length > 0 ? `
-            <div style="margin-top: 10px;">
-              <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Celestial Outlook & Sky Map</div>
-              <div class="gear-grid">
-                ${astroEvents.slice(0, 5).map(ev => {
-                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
-                  return `
-                  <div class="gear-row">
-                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
-                    <div class="gear-cell"><b>${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
-                  </div>`;
-                }).join('')}
-              </div>
-            </div>` : ''}
-
             ${hourlyData.length > 0 ? `
               <div style="margin-top: 15px;">
-                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Environmental Intelligence Trends</div>
+                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Tactical Pitch & Environmental Trends</div>
                 <div style="display: table; width: 100%;">
                   <div style="display: table-row;">
                     <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
@@ -399,6 +403,40 @@ const JournalService = {
                   </div>
                 </div>
               </div>` : ''}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Celestial Outlook & Sky Map</div>
+            ${astroEvents.length > 0 ? `
+              <div class="gear-grid">
+                ${astroEvents.slice(0, 1).map(ev => {
+                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  return `
+                  <div class="gear-row">
+                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                    <div class="gear-cell"><b>Primary Event: ${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
+                  </div>`;
+                }).join('')}
+              </div>` : ''}
+            <div style="margin-top: 10px; background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
+              <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
+              ${r.skyTimelineContentHtml || ''}
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">5-Day Mission Forecast</div>
+            <div class="gear-grid">
+              ${(r.weather?.days || []).map(day => `
+                <div class="gear-row">
+                  <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
+                  <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
+                  <div class="gear-cell" style="width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
+                  <div class="gear-cell" style="width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
+                  <div class="gear-cell" style="opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
+                </div>
+              `).join('')}
+            </div>
           </div>
 
           <div class="section">
@@ -443,11 +481,8 @@ const JournalService = {
             </div>
           </div>
 
-          ${r.advice && r.advice.length > 0 ? `
           ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
           <div class="section">
-            <div class="section-title">Mission Advice & Rocket Tips</div>
-            ${r.advice.map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b>${a.text}</div>`).join('')}
             <div class="section-title">Mission Tactics & Rocket Tips</div>
             ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
             ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
