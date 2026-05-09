@@ -118,9 +118,12 @@ const JournalService = {
           <div class="score-card">
             <div style="font-size: 14px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
             <div style="font-size: 10px; margin-top: 4px; white-space: pre-line;">${r.briefing?.score?.explanation || ''}</div>
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 8px; color: #666;">
+              <b>Hazard Summary:</b> ${hazardsSummary}
+            </div>
           </div>
           <div class="section">
-            <div class="section-title">Environmental Context</div>
+            <div class="section-title">Environmental Intelligence & Pitch Guide</div>
             <div class="grid">
               <div class="grid-row">
                 <div class="grid-cell"><div class="label">Conditions</div><div class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}°C, feels ${r.weather?.current?.feel}°C)</div></div>
@@ -128,7 +131,7 @@ const JournalService = {
               </div>
               <div class="grid-row">
                 <div class="grid-cell"><div class="label">Moon & Astro</div><div class="val">🌙 ${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</div></div>
-                <div class="grid-cell"><div class="label">Pitch Strategy</div><div class="val">${r.snapshots?.pitch || 'Standard Site Selection'}</div></div>
+                <div class="grid-cell"><div class="label">Pitch Strategy</div><div class="val">${r.snapshots?.pitch || 'Standard Site Selection'} &bull; ${r.snapshots?.intel || 'Clear visibility'}</div></div>
               </div>
             </div>
 
@@ -228,6 +231,7 @@ const JournalService = {
       const hourlyData = r.weather?.days?.[0]?.hourly || [];
       const startIdx = parseInt(r.startDate) || 0;
       const astroEvents = r.weather?.astroEvents || [];
+      const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
       
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
@@ -440,9 +444,13 @@ const JournalService = {
           </div>
 
           ${r.advice && r.advice.length > 0 ? `
+          ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
           <div class="section">
             <div class="section-title">Mission Advice & Rocket Tips</div>
             ${r.advice.map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b>${a.text}</div>`).join('')}
+            <div class="section-title">Mission Tactics & Rocket Tips</div>
+            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
+            ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
 
           <div class="section">
