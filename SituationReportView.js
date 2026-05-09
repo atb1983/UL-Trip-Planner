@@ -137,7 +137,7 @@ const SituationReportView = {
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
     const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,0.1);`; // Added dashed bottom border for affordance
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
-    const wornTag = isWorn ? `<span style="opacity:0.4; font-size:10px; margin-left:4px;" title="Worn on Body">👕</span>` : "";
+    const wornTag = (isWorn && !displayText.includes('👕')) ? `<span style="opacity:0.4; font-size:10px; margin-left:4px;" title="Worn on Body">👕</span>` : "";
     
     // Popover Context attributes
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
