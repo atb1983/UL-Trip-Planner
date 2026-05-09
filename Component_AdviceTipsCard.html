@@ -1,11 +1,10 @@
 <details class="sit-rep-details" id="advice-tips-card-id">
   <summary>
-    <span>
-          <span style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
-
-      <span id="advice-tips-icon-grid" style="font-size: 32px;">💡</span> <b>MISSION TIPS</b>
-      <small id="advice-tips-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
-    </span>
+    <div class="summary-wrapper">
+      <span id="advice-tips-icon-grid" class="summary-icon">💡</span>
+      <b id="advice-tips-title">MISSION TIPS</b>
+      <small id="advice-tips-summary" class="summary-status"></small>
+    </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
     <div id="advice-tips-content-injection">
@@ -30,16 +29,61 @@
       background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
       min-height: auto; /* Allow to expand when open */
     }
+
     #advice-tips-card-id summary {
+      display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 4px;
+      padding: 15px;
+      transition: all 0.3s ease;
     }
+
+    #advice-tips-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #advice-tips-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #advice-tips-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(241, 196, 15, 0.3);
+    }
+    #advice-tips-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(241, 196, 15, 0.6));
+    }
+
     #advice-tips-card-id[open] summary {
       flex-direction: row;
       justify-content: flex-start;
       text-align: left;
     }
+    #advice-tips-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #advice-tips-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #advice-tips-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #advice-tips-card-id[open] .summary-status { margin-left: 8px; }
   </style>
 </details>
