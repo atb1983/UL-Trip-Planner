@@ -1,5 +1,8 @@
 <details class="sit-rep-details" id="sky-timeline-card-id">
   <summary>
+    <div onclick="event.stopPropagation(); toggleSkyTimelineFullScreen()" class="sky-fullscreen-btn" title="Full Screen View">
+      <span></span>
+    </div>
     <div class="summary-wrapper">
       <span id="sky-timeline-icon-grid" class="summary-icon">🌌</span>
       <b id="sky-timeline-title">SKY MAP</b>
@@ -9,9 +12,6 @@
     <div id="sky-timeline-locked-message" style="font-size: 11px; opacity: 0.7; margin-top: 5px; display: none;"></div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
-    <button onclick="toggleSkyTimelineFullScreen()" style="margin-bottom: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #a29bfe; font-size: 12px; padding: 8px 15px; border-radius: 8px; width: auto; display: block; margin-left: auto; margin-right: auto;">
-      <span style="font-size: 16px; vertical-align: middle;">↔️</span> FULL SCREEN
-    </button>
     <div id="sky-timeline-content-injection">
       <!-- Sky Timeline HTML will be injected here -->
     </div>
@@ -90,5 +90,32 @@
       font-size: 14px;
     }
     #sky-timeline-card-id[open] .summary-status { margin-left: 8px; }
+
+    .sky-fullscreen-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      color: #a29bfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s ease;
+    }
+    .sky-fullscreen-btn:hover {
+      background: rgba(162, 155, 254, 0.2);
+      transform: scale(1.1);
+      border-color: #a29bfe;
+    }
+    .sky-fullscreen-btn span { font-size: 14px; }
+    #sky-timeline-card-id[open] .sky-fullscreen-btn {
+      right: 48px; /* Shift to the left of the 'X' button when card is open */
+    }
   </style>
 </details>
