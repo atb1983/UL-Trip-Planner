@@ -243,6 +243,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
     const loader = document.getElementById('loader');
+      loader.classList.remove('loader-fade-out');
       loader.classList.remove('hidden');
       updateLoaderTip();
       const loaderMessage = document.getElementById('loader-message');
