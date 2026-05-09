@@ -236,7 +236,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
   
   let progressInterval;
+  if (isProcessing) return;
+
   if (!isSilent) {
+    isProcessing = true;
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
     const loader = document.getElementById('loader');
@@ -298,6 +301,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   try {
     google.script.run
       .withSuccessHandler(r => {
+        isProcessing = false;
         if (progressInterval) clearInterval(progressInterval);
         const progressBar = document.getElementById('main-loader-progress');
         if (progressBar) progressBar.style.width = '100%';
