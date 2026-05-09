@@ -117,7 +117,7 @@ const SituationReportView = {
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null) {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "") {
     if (!name || name === "-") return name;
     const activeClass = isPacked ? 'active' : '';
     const packedClass = isPacked ? 'packed' : '';
@@ -140,8 +140,8 @@ const SituationReportView = {
     
     // Popover Context attributes
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
-    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}"`;
-    const clickHandler = `onclick="openGearActionDialog(event, this)"`;
+    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}" data-img="${img}" data-desc="${desc.replace(/"/g, '&quot;')}" data-temp="${temp}"`;
+    const clickHandler = `onclick="openUnifiedGearDialog(event, this, 'edit')"`;
 
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
     const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
