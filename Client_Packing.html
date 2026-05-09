@@ -525,8 +525,13 @@ function updateProgressBar(skipCelebration = false) {
   if (ftLegend) { ftLegend.innerText = statusText; ftLegend.style.color = statusColor; }
   // Color the whole weight value container so "kg" matches the number
   if (ftWeight) {
-    const weightContainer = ftWeight.closest('.weight-value');
-    if (weightContainer) weightContainer.style.color = statusColor;
+    const weightValueSpan = ftWeight.closest('.weight-value');
+    if (weightValueSpan) {
+      weightValueSpan.style.color = statusColor;
+      // Ensure the 'kg' unit also gets the color
+      const unitSpan = weightValueSpan.querySelector('.unit');
+      if (unitSpan) unitSpan.style.color = statusColor;
+    }
   }
   if (dashboard) dashboard.style.borderColor = (packedWeight > ulTarget) ? statusColor : 'var(--accent)';
 
