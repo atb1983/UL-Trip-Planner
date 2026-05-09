@@ -1653,14 +1653,8 @@ window._renderCustomItemsForSection = function(sectionKey) {
     const isPacked = savedPacked[item.name] === true;
     const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
     
-    if (sectionKey === 'essentials') {
-      html += `<div class="todo-item essentials-item ${item.category?.toLowerCase() || 'other'} ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''}" data-category="${item.category || 'other'}" data-worn="${item.isWorn}">` +
-                renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange) +
-              `</div>`;
-    } else {
-      const itemHtml = renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange);
-      html += createGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
-    }
+    const itemHtml = renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange);
+    html += createGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
   });
   return html;
 };

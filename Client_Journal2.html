@@ -2,6 +2,34 @@
 /**
  * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
  */
+
+/**
+ * Repository Pattern: Manages persistence in Local Storage.
+ */
+class LocalJournalRepository {
+  constructor() {
+    this.STORAGE_KEY = 'mission_history_logs';
+  }
+
+  getAll() {
+    return JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
+  }
+
+  save(logEntry) {
+    const logs = this.getAll();
+    logs.unshift(logEntry); // Add new entry to top
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(logs));
+  }
+
+  delete(index) {
+    const logs = this.getAll();
+    logs.splice(index, 1);
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(logs));
+  }
+}
+
+const journalRepo = new LocalJournalRepository();
+
 window.currentJournalPhaseIdx = 0;
 window.journalWizardConfig = null;
 
@@ -1084,7 +1112,17 @@ window.saveCurrentTripLog = function(event) {
 
   // Use the full lastApiResult as missionParams, as it's already pruned for RPC limits.
   // This ensures all necessary data for history and PDF is available.
-  const fullMissionDataForLog = JSON.parse(JSON.stringify(lastApiResult)); // Deep copy to avoid mutation issues
+  const fullMissionDataForLog = JSON.parse(JSON.stringify(lastApiResult)); 
+
+  // CRITICAL: Remove massive HTML properties to stay under size limits and ensure 
+  // storage quota isn't hit by redundant UI strings.
+  const htmlKeys = [
+    'briefingHtml', 'sectionsHtml', 'gearSummaryHtml', 'pulseContentHtml', 
+    'timelineContentHtml', 'visibilityContentHtml', 'gearLogicContentHtml', 
+    'envTacticsContentHtml', 'skyTimelineContentHtml', 'adviceContentHtml', 
+    'techSummaryHtml', 'adviceHtml'
+  ];
+  htmlKeys.forEach(k => delete fullMissionDataForLog[k]);
 
   const logEntry = {
     missionParams: fullMissionDataForLog, // Store the full (already pruned) mission result
@@ -1139,55 +1177,45 @@ window.saveCurrentTripLog = function(event) {
     userWeight: fullMissionDataForLog.userWeight,
     dogWeight: fullMissionDataForLog.dogWeight,
   };
+  
+  // Persist strictly to Local Browser Storage
+  journalRepo.save(logEntry);
 
-  google.script.run
-    .withSuccessHandler(() => {
-      window.isMissionCompleted = true;
-      localStorage.setItem('is_mission_completed', 'true');
-      
-      // decommission active mission status
-      window.isMissionLocked = false;
-      localStorage.removeItem('is_mission_locked');
-      localStorage.removeItem('last_active_tab');
-      google.script.run.clearMissionState(); 
+  window.isMissionCompleted = true;
+  localStorage.setItem('is_mission_completed', 'true');
+  
+  // Decommission active mission status
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('last_active_tab');
+  google.script.run.clearMissionState(); 
 
-      // Persist answers: Do NOT remove the draft yet.
-      // This allows immediate PDF exports to find the data.
-      if (typeof createConfetti === 'function') createConfetti();
-      
-      if (typeof showToast === 'function') {
-        localStorage.setItem('mission_just_completed', 'true'); // Set the flag
-        showToast("🏁 ADVENTURE LOGGED & COMPLETED");
-      }
+  if (typeof createConfetti === 'function') createConfetti();
+  
+  if (typeof showToast === 'function') {
+    localStorage.setItem('mission_just_completed', 'true');
+    showToast("🏁 ADVENTURE SECURED LOCALLY");
+  }
 
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = originalText;
-        btn.style.opacity = "1";
-      }
+  if (btn) {
+    btn.disabled = false;
+    btn.innerText = originalText;
+    btn.style.opacity = "1";
+  }
 
-      // Navigate to the final "Completed" tab
-      if (typeof switchMainTab === 'function') switchMainTab('completed');
-    })
-    .withFailureHandler(err => {
-      handleGlobalError(err);
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = originalText;
-        btn.style.opacity = "1";
-      }
-    })
-    .saveTripLog(logEntry);
+  // Navigate to the final "Completed" tab
+  if (typeof switchMainTab === 'function') switchMainTab('completed');
 };
 
 window.closePastLogs = function() { 
-  document.getElementById('trip-logs-overlay').classList.add('hidden'); 
+  document.getElementById('trip-logs-overlay').classList.add('hidden');
 };
 
 /**
  * Renders the list of past trip logs.
  */
-window.renderTripLogs = function(logs) {
+window.renderTripLogs = function() {
+  const logs = journalRepo.getAll();
   const container = document.getElementById('logs-list-container');
   if (!container) return;
 

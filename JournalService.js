@@ -2,34 +2,14 @@
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
  */
 const JournalService = {
-  /**
-   * Saves a trip log entry to User Properties.
-   */
+  // Server-side storage disabled per technical requirement.
+  // Use LocalJournalRepository in the browser instead.
   saveLog(logEntry) {
-    const logs = this.getLogs();
-    logs.push(logEntry);
-    PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
-    return true;
+    return false; 
   },
-
-  /**
-   * Retrieves all stored trip logs.
-   */
-  getLogs() {
-    const stored = PropertiesService.getUserProperties().getProperty('TRIP_LOGS');
-    return stored ? JSON.parse(stored) : [];
-  },
-
-  /**
-   * Deletes a specific trip log entry by index.
-   */
+  getLogs() { return []; },
   deleteLog(index) {
-    const logs = this.getLogs();
-    if (index >= 0 && index < logs.length) {
-      logs.splice(index, 1);
-      PropertiesService.getUserProperties().setProperty('TRIP_LOGS', JSON.stringify(logs));
-    }
-    return true;
+    return false;
   },
 
   /**
