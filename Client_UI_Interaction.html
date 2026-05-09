@@ -717,9 +717,10 @@ function renderEmbeddedSettings() { // Global function
  */
 function toggleSettingsCategory(headerEl) { // Global function
   const block = headerEl.closest('.settings-category-block');
+  if (!block) return;
   const content = block.querySelector('.settings-category-block-content');
   headerEl.classList.toggle('collapsed');
-  content.classList.toggle('collapsed');
+  if (content) content.classList.toggle('collapsed');
 }
 
 function filterEmbeddedSettings(query) {

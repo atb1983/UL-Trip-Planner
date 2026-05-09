@@ -95,7 +95,7 @@
         <span>🧥 Clothing</span>
         <span style="display: flex; align-items: center; gap: 10px;">
           <span id="clothing-weather-icon" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
-          <span onclick="openCustomItemDialog(null, 'quick', 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span onclick="openCustomItemDialog(null, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
           <span id="pack-all-clothing-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
         </span>
       </h3>
@@ -105,7 +105,7 @@
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🐕 Dog Clothing</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openCustomItemDialog(null, 'quick', 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span onclick="openCustomItemDialog(null, 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
           <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
         </span>
       </h3>
@@ -116,7 +116,7 @@
       <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🛌 Sleep System</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openCustomItemDialog(null, 'quick', 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span onclick="openCustomItemDialog(null, 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
           <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
         </span>
       </h3>
@@ -128,7 +128,7 @@
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>💧 Nutrition & Hydration</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openCustomItemDialog(null, 'quick', 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span onclick="openCustomItemDialog(null, 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
           <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
         </span>
       </h3>
@@ -140,7 +140,7 @@
         <span>📦 ESSENTIALS & EXTRAS</span>
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
           <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
-          <span onclick="openCustomItemDialog(null, 'quick', 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5)); margin-right: 5px;" title="Add custom item for this trip">✚</span>
+          <span onclick="openCustomItemDialog(null, 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5)); margin-right: 5px;" title="Add custom item for this trip">✚</span>
           <span id="toggle-all-pack-icon" class="pack-icon" onclick="toggleAllPackItems(this)" title="Toggle all items">🎒</span>
         </span>
       </h3>

@@ -166,7 +166,10 @@ function packAllRecommendedItems(btnEl) {
   });
 
   // Fix: Check if there's truly anything left to pack among visible items
-  const anyUnpacked = relevantIcons.some(i => !i.classList.contains('active') && !i.closest('.todo-item, .gear-item-packable').classList.contains('packed'));
+  const anyUnpacked = relevantIcons.some(i => {
+    const container = i.closest('.todo-item, .gear-item-packable');
+    return !i.classList.contains('active') && (!container || !container.classList.contains('packed'));
+  });
   const target = anyUnpacked;
   const toProcess = relevantIcons.filter(icon => icon.classList.contains('active') !== target);
   
@@ -1062,13 +1065,11 @@ function updateGearProperty(name, property) {
 /**
  * Trip-Specific Custom Items Management
  */
-window.openCustomItemDialog = function(editId = null, mode = 'quick', sectionKey = null) {
+window.openCustomItemDialog = function(editId = null, sectionKey = null, initialStep = 1) {
   let item = null;
   if (editId) {
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
     item = items.find(i => i.id === editId);
-    // If editing and item has pro fields, default to pro mode
-    if (item && (item.imgUrl || item.desc)) mode = 'pro';
   }
 
   const modalTitle = document.getElementById('modal-title');
@@ -1077,8 +1078,8 @@ window.openCustomItemDialog = function(editId = null, mode = 'quick', sectionKey
 
   modalTitle.innerText = editId ? "✏️ EDIT CUSTOM ITEM" : "✚ ADD CUSTOM ITEM";
   window._customItemCategory = item ? item.category : "";
-  window._customItemMode = mode;
   window._selectedCustIcon = item ? item.icon : "📦";
+  window._customItemWizardStep = initialStep;
   
   const categorySuggestions = {
     'clothing': ['Active', 'Static', 'Shell', 'Bottom', 'Shoes', 'Gloves', 'Accessories', 'Socks'],
@@ -1112,7 +1113,7 @@ window.openCustomItemDialog = function(editId = null, mode = 'quick', sectionKey
         </div>
         <div class="log-textarea-group" style="flex: 1; margin:0; position: relative;">
           <label style="font-size: 10px;">🏷️ Item Name</label>
-          <input type="text" id="cust-name" class="log-textarea" placeholder="e.g. Umbrella" style="margin-top:4px; height:44px;" value="${item ? item.name : ''}" oninput="window._handleCustNameInput(this.value)" onblur="window._autoEstimateWeight()" autocomplete="off">
+            <input type="text" id="cust-name" class="log-textarea" placeholder="e.g. Umbrella" style="margin-top:4px; height:44px;" value="${item ? item.name : ''}" oninput="window._handleCustNameInput(this.value); window._updateWizardActionState();" onblur="window._autoEstimateWeight()" autocomplete="off">
           <div id="cust-autocomplete-results" class="autocomplete-dropdown hidden"></div>
         </div>
       </div>
@@ -1274,6 +1275,10 @@ window._selectLibraryItem = function(idx) {
   if (document.getElementById('cust-temp')) document.getElementById('cust-temp').value = item.tempRange || "";
   if (document.getElementById('cust-desc')) document.getElementById('cust-desc').value = item.desc || "";
   document.getElementById('cust-autocomplete-results').classList.add('hidden');
+  
+  // Jump to Step 4 for final details/finish
+  window._customItemWizardStep = 4;
+  window._renderWizardStep(); // Render the new step
 };
 
 window._autoEstimateWeight = function() {
