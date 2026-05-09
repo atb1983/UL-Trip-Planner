@@ -546,7 +546,11 @@ function toggleTripNotes() { // Global function
 function openQuickReview() {
   if (!lastApiResult) return;
   
-  const items = _getVisibleMissionItems(lastApiResult);
+  // Combine mission library items with trip-specific custom gear
+  const items = [..._getVisibleMissionItems(lastApiResult)];
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  customItems.forEach(ci => items.push({ name: ci.name, weight: ci.weight, isWorn: !!ci.isWorn }));
+
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   const leftToPack = items.filter(i => !i.isWorn && saved[i.name] !== true);
 

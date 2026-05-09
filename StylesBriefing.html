@@ -31,28 +31,6 @@
      background-color: rgba(255,255,255,0.08) !important;
   }
   
-  /* Gear Action Popover */
-  .gear-action-popover {
-     position: fixed;
-     background: rgba(30, 30, 30, 0.85);
-     backdrop-filter: blur(12px);
-     -webkit-backdrop-filter: blur(12px);
-     border: 1px solid rgba(255,255,255,0.15);
-     border-radius: 12px;
-     box-shadow: 0 10px 40px rgba(0,0,0,0.8);
-     z-index: 11000; /* Higher than modal-overlay (10000) */
-     padding: 12px;
-     width: 260px;
-     pointer-events: auto;
-     animation: popover-entrance 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-     display: flex;
-     flex-direction: column;
-     gap: 8px;
-  }
-  @keyframes popover-entrance {
-     from { opacity: 0; transform: scale(0.9) translateY(10px); }
-     to { opacity: 1; transform: scale(1) translateY(0); }
-  }
   .popover-header {
      border-bottom: 1px solid rgba(255,255,255,0.1);
      padding-bottom: 8px;
