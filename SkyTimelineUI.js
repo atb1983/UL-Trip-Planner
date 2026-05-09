@@ -166,7 +166,7 @@ const SkyTimelineUI = {
                     `</span>`);
       if (maxNightClouds >= 100) insights.push(`☁️ <b>Total Obscuration:</b> 100% cloud cover forecast during night hours.`);
 
-      const moonName = this._getMoonPhaseName(moonPhase);
+      const moonName = EnvironmentUtils.getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
 
       // Calculate Lunar Visibility Score (factors moon phase illumination and cloud cover)

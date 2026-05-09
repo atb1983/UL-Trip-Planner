@@ -1217,4 +1217,27 @@ function displayMissionCompletedStatus() {
     statusEl.innerHTML = ''; // Clear content if not completed
   }
 }
+
+/**
+ * Toggles the Sky Timeline between the card view and full-screen overlay.
+ */
+window.toggleSkyTimelineFullScreen = function() {
+  const overlay = document.getElementById('sky-timeline-fullscreen-overlay');
+  const body = document.getElementById('fullscreen-sky-timeline-body');
+  const content = document.getElementById('sky-timeline-content-injection');
+
+  if (!overlay || !body || !content) return;
+
+  const isOpening = overlay.classList.contains('hidden');
+  if (isOpening) {
+    body.appendChild(content); // Move timeline to the full-screen container
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden'; // Lock background scrolling
+  } else {
+    const originalContainer = document.getElementById('sky-timeline-card-id').querySelector('.details-content');
+    if (originalContainer) originalContainer.appendChild(content); // Move back to the card
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+};
 </script>
