@@ -11,7 +11,7 @@ const SituationReportView = {
    * Renders a "Pack All" toggle icon for section headers.
    */
   renderPackAllIcon(sectionId) {
-    return `<span class="pack-icon pack-all" onclick="togglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
+    return `<span class="pack-icon pack-all" onclick="event.stopPropagation(); togglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
   },
   
   CATEGORY_COLORS: {
@@ -599,7 +599,11 @@ const SituationReportView = {
 
   renderEssentialsContent(essentialsList) {
     if (!essentialsList || essentialsList.length === 0) return "";
-    const items = essentialsList.slice(0, 8).map(i => `<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.03); display: flex; justify-content: space-between;"><span>• ${i.name}</span> <b style="opacity: 0.5;">${i.weight.toFixed(2)}kg</b></div>`).join('');
+    // Optimized to use the standardized packable item renderer for consistent UI/UX including category-colored vertical lines
+    const items = essentialsList.slice(0, 8).map(i => {
+      const isPacked = false; // Initial state for briefing view, sync happens via client-side logic
+      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn);
+    }).join('');
     return `
       <div style="margin-top:8px;">${items}</div>
       <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">

@@ -289,7 +289,7 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒', '✚', '🌌', '💡']);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
