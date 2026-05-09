@@ -149,9 +149,21 @@
 
     <!-- Mission Control Dashboard -->
     <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
-      <div id="ft-sticky-toggle" class="sticky-toggle-btn" onclick="toggleDashboardSticky(event)" style="right: 12px; top: 8px;">📌</div>
-      
-      <div id="ft-legend" class="tracker-legend">● STATUS: ULTRALIGHT</div>
+ <!-- Top bar -->
+  <div class="dashboard-topbar">
+
+    <div id="ft-legend" class="tracker-legend">
+      ● STATUS: ULTRALIGHT
+    </div>
+
+    <div
+      id="ft-sticky-toggle"
+      class="sticky-toggle-btn"
+      onclick="toggleDashboardSticky(event)">
+      📌
+    </div>
+
+  </div>
 
       <div class="tracker-header">
         <button id="ft-pack-all-btn" class="tracker-pack-all-btn has-tooltip" onclick="packAllRecommendedItems(this)" style="flex: 0.9;">

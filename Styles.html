@@ -548,9 +548,7 @@
       border-radius: 6px;
     }
     
-    /* Improved Missing Gear Styling */🗑️ REMOVE CACHE & RESET
-Build: v1.3.74-2024.04.26 | Last Sync: Never
-🔗 OPEN PACKWIZARD
+    /* Improved Missing Gear Styling *
     .todo-item.missing-gear { border-left: 4px solid #f39c12; }
     .missing-icon { 
       color: #f39c12; 
@@ -951,6 +949,7 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 2px;
+    margin-top: 32px;
   }
 
   .tracker-legend {
@@ -958,8 +957,26 @@ Build: v1.3.74-2024.04.26 | Last Sync: Never
     font-weight: 900;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    margin-bottom: 4px;
+    margin-top: 0;
   }
+
+  .dashboard-topbar {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+
+  /* Top right */
+.sticky-toggle-btn {
+  cursor: pointer;
+}
+
 
   .segmented-bar {
     display: flex;
