@@ -5,6 +5,7 @@
 
 let cachedLogicHtml = null;
 window.cachedMasterGearList = null;
+window.cachedRichGearLibrary = null;
 
 /**
  * Triggered on app load to cache rules and gear library.
@@ -15,6 +16,8 @@ window.preFetchGearLogicData = function() {
   google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml();
   // Cache the full Master Gear list for the Tuner search
   google.script.run.withSuccessHandler(items => { window.cachedMasterGearList = items; }).getAllGearItems();
+  // Cache the rich objects for the Custom Item dialog
+  google.script.run.withSuccessHandler(items => { window.cachedRichGearLibrary = items; }).getGearLibraryFull();
 };
 
 function openLogicTuner(event, element) {

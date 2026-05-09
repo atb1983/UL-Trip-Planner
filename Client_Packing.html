@@ -883,20 +883,21 @@ function updateCategoryPackAllIcons() {
  * Wraps a gear item name with a packable icon for the UI tables.
  * Client-side version of SituationReportView.renderPackableItem
  */
-function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "") {
+function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", imgUrl = "", desc = "", customId = "", tempRange = "") {
   if (!name || name === "-") return name;
   const activeClass = isPacked ? 'active' : '';
   const packedClass = isPacked ? 'packed' : '';
   
   // Extract clean name for the click handler to avoid HTML breakage
-  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').trim();
+  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/&amp;/g, '&').trim(); // Handle HTML entities
   const escapedName = cleanNameForJs.replace(/'/g, "\\'");
   const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
   const displayText = displayName || name;
   
   let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
   if (category) tooltipContent += `<br>Category: ${category}`;
-  if (isConsumable) tooltipContent += `<br>⚡ Consumable`;
+  if (tempRange) tooltipContent += `<br>🌡️ Range: ${tempRange}ºC`;
+  if (isConsumable) tooltipContent += `<br>🍶 Consumable`;
   if (isWorn) tooltipContent += `<br>👕 Worn Item`;
   if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
 
@@ -904,11 +905,11 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const categoryColor = isEssentialsCategory ? (CATEGORY_COLORS[category] || CATEGORY_COLORS['other']) : 'transparent';
   const categoryBg = isEssentialsCategory ? (CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']) : 'transparent';
   
-  const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
+  const recommendedStyle = isRecommended ? 'color: var(--accent); font-weight: 800;' : '';
   const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply both border and background
   const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
   const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
-  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
+  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
   const normName = GearUtils.normalize(cleanNameForJs);
   const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
@@ -920,6 +921,20 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
            `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
          `</span>`;
 }
+
+window.showLargeImageModal = function(url, title) {
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = title.toUpperCase();
+  modalBody.innerHTML = `
+    <div style="padding: 10px; text-align: center;">
+      <img src="${url}" style="max-width: 100%; max-height: 70vh; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+};
 
 /**
  * Opens a quick action popover for a gear item.
@@ -938,6 +953,11 @@ window.openGearActionPopover = function(event, el) {
   const isWorn = el.getAttribute('data-worn') === 'true';
   const isCons = el.getAttribute('data-cons') === 'true';
   const isRec = el.getAttribute('data-rec') === 'true';
+  const imgUrl = el.getAttribute('data-img');
+  const icon = el.getAttribute('data-icon');
+  const desc = el.getAttribute('data-desc');
+  const tempRange = el.getAttribute('data-temp');
+  const customId = el.getAttribute('data-custom-id');
   const logicKey = el.getAttribute('data-logic-key');
   const logicType = el.getAttribute('data-logic-type');
   const logicSection = el.getAttribute('data-section');
@@ -945,14 +965,27 @@ window.openGearActionPopover = function(event, el) {
   const popover = document.createElement('div');
   popover.className = 'gear-action-popover';
   
+  const imgHtml = (imgUrl && window.isValidUrl(imgUrl)) ? `<img src="${imgUrl}" onclick="window.showLargeImageModal('${imgUrl}', '${escapedName}')" style="width:100%; height:80px; object-fit:cover; border-radius:6px; margin:8px 0; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
+  const tempHtml = tempRange ? `<div style="font-size:10px; color:var(--accent); margin-bottom:4px;">🌡️ Range: ${tempRange}ºC</div>` : '';
+  const descHtml = desc ? `<div style="font-size:11px; color:#aaa; font-style:italic; margin-bottom:10px; border-left:2px solid var(--accent); padding-left:8px;">"${desc}"</div>` : '';
   const recHtml = isRec ? `<div class="popover-rec-badge">🛡️ <b>Recommended</b><br>Suggested for current weather.</div>` : '';
   
+  // Add edit button for custom items
+  const editBtnHtml = customId ? ` 
+    <div class="popover-action-btn" onclick="document.querySelector('.gear-action-popover')?.remove(); openCustomItemDialog('${customId}')" title="Edit custom item details">
+      <span>✏️</span><small>Edit</small>
+    </div>` : '';
+
   popover.innerHTML = `
     <div class="popover-header">
       <div class="popover-title">${name}</div>
       <div class="popover-weight">Est: ${weight.toFixed(2)}kg</div>
     </div>
-    <div class="popover-actions">
+    ${imgHtml}
+    ${tempHtml}
+    ${descHtml}
+    <div class="popover-actions" style="grid-template-columns: ${editBtnHtml ? '1fr 1fr 1fr 1fr 1fr' : '1fr 1fr 1fr 1fr'};">
+      ${editBtnHtml}
       <div class="popover-action-btn ${isWorn ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'worn')" title="Wear this item">
         <span>👕</span><small>Worn</small>
       </div>
@@ -962,7 +995,7 @@ window.openGearActionPopover = function(event, el) {
       <div class="popover-action-btn ${(!isWorn && !isCons) ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'carry')" title="Pack in backpack">
         <span>🎒</span><small>Carry</small>
       </div>
-      <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight}, ${isCons}, ${isWorn})" title="Change item weight">
+      <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight * 1000}, ${isCons}, ${isWorn})" title="Change item weight">
         <span>⚖️</span><small>Weight</small>
       </div>
       <div class="popover-action-btn" onclick="openLogicTunerFromPopover(event, '${logicKey}', '${logicType}', '${logicSection}', '${escapedName}')" 
@@ -1029,68 +1062,328 @@ function updateGearProperty(name, property) {
 /**
  * Trip-Specific Custom Items Management
  */
-function openCustomItemDialog() {
+window.openCustomItemDialog = function(editId = null, mode = 'quick', sectionKey = null) {
+  let item = null;
+  if (editId) {
+    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    item = items.find(i => i.id === editId);
+    // If editing and item has pro fields, default to pro mode
+    if (item && (item.imgUrl || item.desc)) mode = 'pro';
+  }
+
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
 
-  modalTitle.innerText = "✚ ADD CUSTOM ITEM";
+  modalTitle.innerText = editId ? "✏️ EDIT CUSTOM ITEM" : "✚ ADD CUSTOM ITEM";
+  window._customItemCategory = item ? item.category : "";
+  window._customItemMode = mode;
+  window._selectedCustIcon = item ? item.icon : "📦";
+  
+  const categorySuggestions = {
+    'clothing': ['Active', 'Static', 'Shell', 'Bottom', 'Shoes', 'Gloves', 'Accessories', 'Socks'],
+    'sleep': ['Shelter', 'Pad', 'Bag', 'Base', 'Accessories'],
+    'dog': ['Dog Active', 'Dog Sleep', 'Dog Extra'],
+    'nutrition': ['Water', 'Food', 'Electrolytes'],
+    'essentials': ['Safety', 'Base Gear', 'Tools', 'Electronics', 'Luxury'],
+    'default': ['Active', 'Static', 'Shell', 'Bottom', 'Tent', 'Pad', 'Bag', 'Tools', 'Electronics', 'Safety', 'Nutrition']
+  };
+
+  const suggestions = categorySuggestions[sectionKey] || categorySuggestions['default'];
+
   modalBody.innerHTML = `
-    <div style="padding: 25px;">
-      <div class="log-textarea-group">
-        <label>Item Name</label>
-        <input type="text" id="cust-name" class="log-textarea" placeholder="e.g. 📷 Sony A7IV or 🌂 Umbrella" style="margin-top:5px;">
+    <div style="padding: 20px;">
+      <!-- Mode Toggle -->
+      <div class="segmented-control" style="margin-bottom: 20px; max-width: 200px; margin-left: auto;">
+        <button class="tab-btn ${mode === 'quick' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', 'quick', '${sectionKey || ''}')" style="font-size: 10px; padding: 6px;">QUICK</button>
+        <button class="tab-btn ${mode === 'pro' ? 'active' : ''}" onclick="window.openCustomItemDialog('${editId || ''}', 'pro', '${sectionKey || ''}')" style="font-size: 10px; padding: 6px;">PRO</button>
       </div>
-      <div class="log-textarea-group" style="margin-top:20px;">
-        <label>Weight (kg)</label>
-        <input type="number" id="cust-weight" class="log-textarea" placeholder="0.00" step="0.01" style="margin-top:5px;">
+
+      <input type="hidden" id="cust-id" value="${editId || ''}">
+      
+      <!-- Name & Icon Row with Autocomplete -->
+      <div style="display: flex; gap: 12px; margin-bottom: 15px; align-items: flex-end;">
+        <div class="log-textarea-group" style="flex: 0 0 60px; margin:0; position: relative;">
+          <label style="font-size: 10px;">⚙️ Icon</label>
+          <div id="cust-icon-selector" onclick="window._toggleIconPicker(event)" style="margin-top:4px; height:44px; background:rgba(255,255,255,0.05); border:1px solid #333; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:24px; cursor:pointer;">${window._selectedCustIcon}</div>
+          <div id="cust-icon-grid" class="hidden" style="position:absolute; top:100%; left:0; width:220px; background:#222; border:1px solid #444; border-radius:10px; z-index:100; padding:10px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; margin-top:5px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+            ${['🎒', '👕', '🍶', '📦', '⛺', '📏', '🧣', '👟', '🧤', '👓', '🔦', '🩹', '🔪', '🔋', '📸', '🌂', '🧴', '🧼', '🧥', '👖', '🧦', '🐕'].map(i => `<span onclick="window._selectCustIcon('${i}')" style="cursor:pointer; font-size:18px;">${i}</span>`).join('')}
+          </div>
+        </div>
+        <div class="log-textarea-group" style="flex: 1; margin:0; position: relative;">
+          <label style="font-size: 10px;">🏷️ Item Name</label>
+          <input type="text" id="cust-name" class="log-textarea" placeholder="e.g. Umbrella" style="margin-top:4px; height:44px;" value="${item ? item.name : ''}" oninput="window._handleCustNameInput(this.value)" onblur="window._autoEstimateWeight()" autocomplete="off">
+          <div id="cust-autocomplete-results" class="autocomplete-dropdown hidden"></div>
+        </div>
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 25px;">
-        <div class="option-opt" id="cust-opt-carry" onclick="window._setCustType('carry')" style="padding:15px 5px;"><span>🎒</span>Pack</div>
-        <div class="option-opt" id="cust-opt-worn" onclick="window._setCustType('worn')" style="padding:15px 5px;"><span>👕</span>Worn</div>
+
+      <!-- Weight & Category Row -->
+      <div style="display: flex; gap: 12px; margin-bottom: 15px;">
+        <div class="log-textarea-group" style="flex: 0 0 100px; margin:0;">
+          <label style="font-size: 10px;">⚖️ Weight (g)</label>
+          <div style="position: relative;">
+            <input type="number" id="cust-weight" class="log-textarea" placeholder="0" step="1" style="margin-top:4px; height:44px;" value="${item ? item.weight * 1000 : ''}">
+            <span id="cust-weight-hint" style="position: absolute; right: 10px; top: 18px; font-size: 9px; color: var(--accent); opacity: 0; transition: opacity 0.3s; pointer-events: none; font-weight: 800;">g</span>
+          </div>
+        </div>
+        <div class="log-textarea-group" style="flex: 1; margin:0; margin-top: 0;">
+          <label style="font-size: 10px;">📂 Category</label>
+          <div id="cust-cat-display" class="tags-display-container" style="margin-top:4px; min-height: 28px; display: flex; align-items: center;">
+            ${window._customItemCategory ? `<span class="tag-bubble">${window._customItemCategory} <span class="tag-remove-btn" onclick="window._setCustCat('')">✕</span></span>` : ""}
+          </div>
+          <input type="text" id="cust-cat-input" class="log-textarea" placeholder="+ Category..." style="margin-top:4px; height: 36px; padding: 0 12px; font-size: 12px;" onkeydown="window._handleCustCatInput(event)" value="">
+        </div>
       </div>
-      <div id="cust-cons-toggle" style="margin-top: 15px; display: flex; align-items: center; gap: 10px; opacity: 0.5; pointer-events: none;">
-        <input type="checkbox" id="cust-is-cons" style="width: 20px; height: 20px; margin: 0;">
-        <label style="margin: 0; font-size: 13px; text-transform: none;">This is a consumable (Food/Water)</label>
+
+      <div class="tag-suggestions-container" style="margin-top:0; border:none; padding:0; gap:5px; margin-bottom: 15px;">
+         ${suggestions.map(c => `
+           <span class="tag-suggestion-item" onclick="window._setCustCat('${c}')" style="font-size: 9px; padding: 3px 8px;">${c}</span>
+         `).join('')}
       </div>
-      <button onclick="window._submitCustomItem()" style="background: var(--accent); margin-top: 30px; height: 50px; font-weight: 800;">ADD TO TRIP</button>
+
+      <div id="pro-fields" class="${mode === 'quick' ? 'hidden' : ''}" style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1);">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px;">
+          <div class="log-textarea-group" style="margin:0;">
+            <label style="font-size: 10px;">⚙️ Usage Type</label>
+            <div style="display: flex; gap: 4px; margin-top: 4px;">
+              <div class="option-opt" id="cust-opt-carry" onclick="window._setCustType('carry')" style="flex:1; padding:8px 0; height: 44px; font-size: 11px;"><span style="font-size: 16px; margin:0;">🎒</span></div>
+              <div class="option-opt" id="cust-opt-worn" onclick="window._setCustType('worn')" style="flex:1; padding:8px 0; height: 44px; font-size: 11px;"><span style="font-size: 16px; margin:0;">👕</span></div>
+              <div class="option-opt" id="cust-opt-cons" onclick="window._setCustType('cons')" style="flex:1; padding:8px 0; height: 44px; font-size: 11px;"><span style="font-size: 16px; margin:0;">🍶</span></div>
+            </div>
+          </div>
+          <div class="log-textarea-group" style="margin:0;">
+            <label style="font-size: 10px;">🌡️ Temp Range</label>
+            <select id="cust-temp" class="log-textarea" style="margin-top:4px; height:44px; padding:0 10px; font-size:12px;">
+              <option value="">Any Range</option>
+              <option value="gt18" ${item?.tempRange === 'gt18' ? 'selected' : ''}>Above 18°C</option>
+              <option value="12 to 18" ${item?.tempRange === '12 to 18' ? 'selected' : ''}>12 to 18°C</option>
+              <option value="8 to 12" ${item?.tempRange === '8 to 12' ? 'selected' : ''}>8 to 12°C</option>
+              <option value="5 to 8" ${item?.tempRange === '5 to 8' ? 'selected' : ''}>5 to 8°C</option>
+              <option value="0 to 5" ${item?.tempRange === '0 to 5' ? 'selected' : ''}>0 to 5°C</option>
+              <option value="lt0" ${item?.tempRange === 'lt0' ? 'selected' : ''}>Below 0°C</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="log-textarea-group" style="margin-bottom: 12px; display: flex; gap: 10px; align-items: flex-end;">
+          <div style="flex: 1;">
+            <label style="font-size: 10px;">🖼️ Image URL</label>
+            <input type="text" id="cust-img-url" class="log-textarea" placeholder="https://..." style="margin-top:4px;" value="${item ? (item.imgUrl || '') : ''}" oninput="window._updateImgPreview(this.value)">
+          </div>
+          <div id="cust-img-preview-box" style="width: 44px; height: 44px; border-radius: 6px; background: #000; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+             <img id="cust-img-preview" src="${item?.imgUrl || ''}" style="width:100%; height:100%; object-fit:cover; display: ${item?.imgUrl ? 'block' : 'none'};">
+             <span id="cust-img-placeholder" style="font-size: 16px; opacity: 0.2; display: ${item?.imgUrl ? 'none' : 'block'};">📸</span>
+          </div>
+        </div>
+
+        <div class="log-textarea-group" style="margin-bottom: 12px;">
+          <label style="font-size: 10px;">📝 Description</label>
+          <textarea id="cust-desc" class="log-textarea" rows="2" placeholder="Notes about this item..." style="margin-top:4px;">${item ? (item.desc || '') : ''}</textarea>
+        </div>
+        
+        <label style="display: flex; align-items: center; gap: 8px; margin-top: 15px; cursor: pointer; text-transform: none; color: #aaa; font-weight: normal; font-size: 12px;">
+          <input type="checkbox" id="cust-sync-library" style="width: 18px; height: 18px; margin: 0;"> Save to Master Library for future trips
+        </label>
+      </div>
+
+      <div id="cust-error" style="color: #ff7675; font-size: 11px; font-weight: bold; margin-top: 15px; min-height: 16px; text-align: center; opacity: 0; transition: opacity 0.3s;"></div>
+
+      <button onclick="window._submitCustomItem()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">${editId ? '⚡ UPDATE ITEM' : '🚀 ADD TO TRIP'}</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-  window._setCustType('carry'); // Default
+  
+  // Automatic Usage Type Logic
+  if (!editId) {
+    if (sectionKey === 'clothing') window._setCustType('worn');
+    else if (sectionKey === 'nutrition') window._setCustType('cons');
+    else if (sectionKey === 'dog') window._setCustType('worn');
+    else window._setCustType('carry');
+  }
+
+  if (item) {
+    window._setCustType(item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'));
+    window._setCustCat(item.category);
+  }
 }
+
+window._toggleIconPicker = function(e) {
+  e.stopPropagation();
+  document.getElementById('cust-icon-grid').classList.toggle('hidden');
+};
+
+window._selectCustIcon = function(icon) {
+  window._selectedCustIcon = icon;
+  document.getElementById('cust-icon-selector').innerText = icon;
+  document.getElementById('cust-icon-grid').classList.add('hidden');
+};
+
+window._updateImgPreview = function(url) {
+  const img = document.getElementById('cust-img-preview');
+  const placeholder = document.getElementById('cust-img-placeholder');
+  if (url && isValidUrl(url)) {
+    img.src = url;
+    img.style.display = 'block';
+    placeholder.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    placeholder.style.display = 'block';
+  }
+};
+
+window._handleCustNameInput = function(val) {
+  const dropdown = document.getElementById('cust-autocomplete-results');
+  if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+
+  const query = val.toLowerCase();
+  window._currentMatches = window.cachedRichGearLibrary
+    .filter(i => i.name.toLowerCase().includes(query))
+    .slice(0, 6);
+
+  if (window._currentMatches.length === 0) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+
+  dropdown.innerHTML = window._currentMatches.map((m, idx) => `
+    <div class="autocomplete-item" onclick="window._selectLibraryItem(${idx})">
+      <span style="font-size:18px;">${m.icon}</span>
+      <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
+        <span style="font-weight:700; color:#fff;">${m.name}</span>
+        <span style="font-size:10px; color:#777;">${m.category}</span>
+      </div>
+      <span class="item-meta">${m.weight.toFixed(2)}kg</span>
+    </div>
+  `).join('');
+  dropdown.classList.remove('hidden');
+};
+
+window._selectLibraryItem = function(idx) {
+  const item = window._currentMatches[idx];
+  if (!item) return;
+  document.getElementById('cust-name').value = item.name;
+  document.getElementById('cust-weight').value = item.weight;
+  window._selectCustIcon(item.icon);
+  window._setCustCat(item.category);
+  window._setCustType(item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'));
+  const imgEl = document.getElementById('cust-img-url');
+  if (imgEl) { imgEl.value = item.imgUrl || ""; window._updateImgPreview(item.imgUrl || ""); }
+  if (document.getElementById('cust-temp')) document.getElementById('cust-temp').value = item.tempRange || "";
+  if (document.getElementById('cust-desc')) document.getElementById('cust-desc').value = item.desc || "";
+  document.getElementById('cust-autocomplete-results').classList.add('hidden');
+};
+
+window._autoEstimateWeight = function() {
+  const nameEl = document.getElementById('cust-name');
+  const weightEl = document.getElementById('cust-weight');
+  const hintEl = document.getElementById('cust-weight-hint');
+  if (!nameEl || !weightEl || weightEl.value.trim() !== "") return;
+  
+  const name = nameEl.value.toLowerCase();
+  let est = 100; // Default to 100g
+  if (name.includes("tent")) est = 950;
+  else if (name.includes("quilt") || name.includes("bag")) est = 700;
+  else if (name.includes("pad")) est = 450;
+  else if (name.includes("jacket") || name.includes("puffy") || name.includes("fleece")) est = 350;
+  else if (name.includes("stove") || name.includes("electronics") || name.includes("powerbank")) est = 250;
+  else if (name.includes("water") || name.includes("food")) est = 500;
+
+  weightEl.value = est.toFixed(0);
+  if (hintEl) {
+    hintEl.style.opacity = "1";
+    setTimeout(() => { hintEl.style.opacity = "0"; }, 1500);
+  }
+};
+
+window._handleCustCatInput = function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    window._setCustCat(e.target.value);
+    e.target.value = '';
+  }
+};
+
+window._setCustCat = function(cat) {
+  const clean = cat.trim();
+  window._customItemCategory = clean;
+  const display = document.getElementById('cust-cat-display');
+  if (display) {
+    display.innerHTML = clean ? `<span class="tag-bubble">${clean} <span class="tag-remove-btn" onclick="window._setCustCat('')">✕</span></span>` : "";
+  }
+};
 
 window._setCustType = function(type) {
   document.getElementById('cust-opt-carry').classList.toggle('active', type === 'carry');
   document.getElementById('cust-opt-worn').classList.toggle('active', type === 'worn');
-  const consWrap = document.getElementById('cust-cons-toggle');
-  consWrap.style.opacity = type === 'carry' ? '1' : '0.3';
-  consWrap.style.pointerEvents = type === 'carry' ? 'auto' : 'none';
-  if (type === 'worn') document.getElementById('cust-is-cons').checked = false;
+  document.getElementById('cust-opt-cons').classList.toggle('active', type === 'cons');
 };
 
 window._submitCustomItem = function() {
+  const editId = document.getElementById('cust-id').value;
   const name = document.getElementById('cust-name').value.trim();
-  const weight = parseFloat(document.getElementById('cust-weight').value) || 0;
+  const weight = (parseFloat(document.getElementById('cust-weight').value) || 0) / 1000; // Convert grams to kg
   const isWorn = document.getElementById('cust-opt-worn').classList.contains('active');
-  const isConsumable = document.getElementById('cust-is-cons').checked;
+  const isConsumable = document.getElementById('cust-opt-cons').classList.contains('active');
+  const category = window._customItemCategory || "Other";
+  const imgUrl = document.getElementById('cust-img-url').value.trim();
+  const desc = document.getElementById('cust-desc').value.trim();
+  const tempRange = document.getElementById('cust-temp').value;
+  const syncToLibrary = document.getElementById('cust-sync-library')?.checked;
 
-  if (!name) return alert("Please enter an item name.");
+  const errorEl = document.getElementById('cust-error');
+  if (!name) {
+    if (errorEl) { errorEl.innerText = "⚠️ Please provide an item name."; errorEl.style.opacity = "1"; }
+    return;
+  }
 
   const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-  customItems.push({ id: 'custom_' + Date.now(), name, weight, isWorn, isConsumable });
+  const newItem = { 
+    id: editId || 'custom_' + Date.now(), 
+    name, weight, isWorn, isConsumable, 
+    category, imgUrl, desc, tempRange,
+    icon: window._selectedCustIcon 
+  };
+  
+  if (editId) {
+    const idx = customItems.findIndex(i => i.id === editId);
+    if (idx > -1) {
+      const oldName = customItems[idx].name;
+      // Migrate packed state if name changed
+      if (name !== oldName) {
+        const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+        if (saved[oldName] !== undefined) {
+          saved[name] = saved[oldName];
+          delete saved[oldName];
+          localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+        }
+      }
+      customItems[idx] = newItem;
+    }
+  } else {
+    customItems.push(newItem);
+  }
+
+  if (syncToLibrary) {
+    google.script.run
+      .withSuccessHandler(success => {
+        if (success) showToast("Synced to Master Library");
+      })
+      .saveCustomItemToLibrary(newItem);
+  }
+  
   localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
   
   closeWebAppModal();
   _renderAllCustomItems();
   updateProgressBar();
-  showToast(`Added ${name}`);
+  showToast(editId ? `Updated ${name}` : `Added ${name}`);
 }
 
 function editCustomItem(id) {
-  // Simplified for this request: deletion/re-addition is standard for custom items
-  // but we can extend this to the modal later if needed.
-  showToast("To edit, please remove and re-add the item.");
+  openCustomItemDialog(id);
 }
 
 function _renderAllCustomItems() {
@@ -1107,11 +1400,11 @@ function _renderAllCustomItems() {
   
   customItems.forEach(item => {
     const isPacked = savedPacked[item.name] === true;
-    const defaultIcon = item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦");
+    const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
     html += `<div class="todo-item ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''} ${item.isConsumable ? 'consumable' : ''}" style="margin-bottom: 2px; display: flex; align-items: stretch; animation: row-entrance 0.3s ease-out;">` +
               `<span class="custom-item-edit" onclick="editCustomItem('${item.id}')" title="Edit item">✏️</span>` +
               `<span class="custom-item-delete" onclick="removeCustomItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')" title="Remove item">✕</span>` +
-              renderClientPackableItem(item.name, isPacked, item.weight, defaultIcon, "other", item.isConsumable, item.isWorn, false) +
+              renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Other", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange) +
             `</div>`;
   });
   container.innerHTML = html + `</div>`;
@@ -1127,3 +1420,30 @@ function removeCustomItem(id, name) {
   updateProgressBar();
 }
 </script>
+
+<style>
+  .autocomplete-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: #1e1e1e; border: 1px solid #444;
+    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
+    z-index: 2000; max-height: 220px; overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .autocomplete-item {
+    padding: 12px 15px; border-bottom: 1px solid #333;
+    cursor: pointer; display: flex; align-items: center; gap: 12px;
+    font-size: 14px; transition: background 0.2s;
+  }
+  .autocomplete-item:hover { background: rgba(52, 152, 219, 0.15); color: var(--accent); }
+  .autocomplete-item .item-meta { font-size: 10px; color: #777; margin-left: auto; font-family: monospace; }
+
+  .btn-cust-submit {
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .btn-cust-submit:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.2);
+    box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+  }
+  .btn-cust-submit:active { transform: translateY(0) scale(0.98); }
+</style>

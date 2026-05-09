@@ -131,7 +131,7 @@ const SituationReportView = {
     const displayText = displayName || name;
     
     const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
-    const categoryColor = isEssentialsCategory ? (this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other']) : 'transparent';
+    const categoryColor = isEssentialsCategory ? (this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other']) : 'var(--accent)'; // Default to accent for custom items
     const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
     
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
@@ -140,7 +140,7 @@ const SituationReportView = {
     
     // Popover Context attributes
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
-    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
+    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}"`;
     const clickHandler = `onclick="openGearActionPopover(event, this)"`;
 
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
