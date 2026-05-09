@@ -888,7 +888,7 @@ function createGearRow(label, value, additionalClass = "") { // Global function
   if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
     finalClass += " extra-hazard-row";
   }
-  if (label && label.includes('➕ EXTRA')) {
+  if (label && label.includes('✚ EXTRA')) {
     finalClass += " gear-row-extra";
   }
   return `<div class="${finalClass}"><span class="label">${label}:</span><b>${value}</b></div>`;
