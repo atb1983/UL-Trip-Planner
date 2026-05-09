@@ -341,10 +341,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
       <div style="display: flex; align-items: center; gap: 5px;">
         <span style="font-size: 14px;">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}
       </div>
-      <div style="display: flex; align-items: center; gap: 5px;">
-        <span style="font-size: 14px;">${r.briefing.intensityIndicator || '🥾'}</span> ${activityLabel}
-        ${durationDisplay}
-      </div>
+      ${durationDisplay}
       <div style="display: flex; align-items: center; gap: 5px;">
         <span style="font-size: 14px;">👥</span> 👤 ${r.briefing.crew?.userWeight}kg${r.briefing.crew?.dogComing ? ` + 🐾 ${r.briefing.crew?.dogWeight}kg` : ""}
       </div>
@@ -379,7 +376,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
           <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b id="${isDashboard ? 'active-mission-weight' : ''}" style="font-size: 14px;">⚖️ ${weight}kg</b>
             <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
           </div>
-          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">MODE</small><b id="${isDashboard ? 'active-mission-sleep-mode' : ''}" style="font-size: 14px; color: ${modeColor};">${sleepMode}</b></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">INTENSITY</small><b id="${isDashboard ? 'active-mission-intensity' : ''}" style="font-size: 14px;">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b></div>
         </div>
         ${r.weather ? weatherSummaryHtml : ''} <!-- Render weather summary if r.weather exists -->
       </div>
