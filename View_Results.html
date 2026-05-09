@@ -149,18 +149,19 @@
 
     <!-- Mission Control Dashboard -->
     <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
-      <div id="ft-sticky-toggle" class="sticky-toggle-btn" onclick="toggleDashboardSticky(event)" style="right: 12px; top: 8px;">📌</div>
+      <div id="ft-sticky-toggle" class="sticky-toggle-btn" onclick="toggleDashboardSticky(event)">📌</div>
       
-      <div id="ft-legend" class="tracker-legend">● STATUS: ULTRALIGHT</div>
+      <div id="ft-legend" class="tracker-legend">● TRIP STATUS: ULTRALIGHT</div>
 
       <div class="tracker-header">
         <button id="ft-pack-all-btn" class="tracker-pack-all-btn" onclick="packAllRecommendedItems(this)" style="flex: 1.2;">
           <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK ALL</span> <span id="ft-pack-pct" style="opacity:0.6; margin-left:4px;">0%</span>
         </button>
         
-        <div class="tracker-weight-display" style="flex: 1;">
+        <div class="tracker-weight-display has-tooltip" style="flex: 1;" onclick="toggleCustomTooltip(event, this)">
           <small>PACK WEIGHT</small>
-          <div class="weight-value" style="font-size: 22px;"><span id="ft-current-weight">0.00</span><span class="unit">kg</span></div>
+          <div class="weight-value" style="font-size: 22px; transition: color 0.4s ease;"><span id="ft-current-weight">0.00</span><span class="unit">kg</span></div>
+          <div class="custom-tooltip" style="width: 180px;"><b>Pack Mass:</b> Sum of all items in your backpack (Carry + Consumables). Worn items are excluded.</div>
         </div>
 
         <div style="flex: 0.8; display: flex; justify-content: flex-end;">
@@ -169,7 +170,7 @@
       </div>
 
       <div class="tracker-bars">
-        <div class="segmented-bar">
+        <div class="segmented-bar has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help;">
           <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
           <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
           <div id="ft-worn-segment" class="weight-segment worn-bg" style="width: 0%"></div>
@@ -177,18 +178,22 @@
           <div id="ft-limit-marker" class="bar-marker marker-limit" title="Mission Limit">
             <span class="marker-label">Limit</span>
           </div>
+          <div class="custom-tooltip" style="width: 180px;"><b>Mass Distribution:</b> Blue = Carry, Orange = Consumables, Grey = Worn.</div>
         </div>
       </div>
 
       <div class="telemetry-chips">
-        <div class="telemetry-chip carry-color">
+        <div class="telemetry-chip carry-color has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help;">
           <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 140px;"><b>Carry Mass:</b> Total fixed gear inside your pack.</div>
         </div>
-        <div class="telemetry-chip cons-color">
+        <div class="telemetry-chip cons-color has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help;">
           <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 140px;"><b>Consumables:</b> Weight of Water, Food, and Fuel.</div>
         </div>
-        <div class="telemetry-chip worn-color">
+        <div class="telemetry-chip worn-color has-tooltip" onclick="toggleCustomTooltip(event, this)" style="cursor: help;">
           <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 140px;"><b>Worn Mass:</b> Total weight of clothes and gear worn on body.</div>
         </div>
       </div>
     </div>
