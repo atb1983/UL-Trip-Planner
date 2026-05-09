@@ -199,11 +199,17 @@ function packAllCategoryItems(categoryKey, btnEl) {
   if (!container || !lastApiResult) return;
 
   // Target ONLY individual items inside this specific table
-  const icons = Array.from(container.querySelectorAll('.pack-icon:not(.pack-all)'));
-  const anyUnpacked = icons.some(i => !i.classList.contains('active'));
+  const allIconsInContainer = Array.from(container.querySelectorAll('.pack-icon:not(.pack-all)'));
+  // Filter for visible icons only, as hidden unpacked items should not influence the "pack all" logic
+  const visibleIcons = allIconsInContainer.filter(icon => {
+    const parentRow = icon.closest('.todo-item, .gear-item-packable');
+    return parentRow && window.getComputedStyle(parentRow).display !== 'none';
+  });
+
+  const anyUnpacked = visibleIcons.some(i => !i.classList.contains('active'));
   const target = anyUnpacked; // If any are unpacked, pack them; otherwise unpack all.
   
-  const toProcess = icons.filter(icon => icon.classList.contains('active') !== target);
+  const toProcess = visibleIcons.filter(icon => icon.classList.contains('active') !== target);
   if (toProcess.length === 0) return;
 
   _batchTogglePackItems(toProcess, target);
