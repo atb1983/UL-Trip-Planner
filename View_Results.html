@@ -162,15 +162,17 @@
  <!-- Top bar -->
   <div class="dashboard-topbar">
 
-    <div id="ft-legend" class="tracker-legend">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="toggleCustomTooltip(event, this)">
       ● STATUS: ULTRALIGHT
+      <div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Evaluates if your current pack weight is within your target or exceeds safety limits.</div>
     </div>
 
     <div
       id="ft-sticky-toggle"
-      class="sticky-toggle-btn"
+      class="sticky-toggle-btn has-tooltip"
       onclick="toggleDashboardSticky(event)">
       📌
+      <div class="custom-tooltip" style="width: 140px; right: 0; left: auto; transform: none;"><b>Pin Dashboard:</b> Toggles between floating sticky mode and standard document flow.</div>
     </div>
 
   </div>
@@ -200,7 +202,7 @@
         </div>
       </div>
 
-      <div class="tracker-bars">
+      <div class="tracker-bars has-tooltip" onclick="toggleCustomTooltip(event, this)">
         <div class="segmented-bar">
           <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
           <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
@@ -210,17 +212,21 @@
             <span class="marker-label">Limit</span>
           </div>
         </div>
+        <div class="custom-tooltip" style="width: 200px;"><b>Mass Distribution:</b><br><span style="color:var(--accent)">■</span> Carry (Pack)<br><span style="color:#e67e22">■</span> Consumables<br><span style="color:#95a5a6">■</span> Worn Gear</div>
       </div>
 
       <div class="telemetry-chips">
-               <div class="telemetry-chip worn-color">
+        <div class="telemetry-chip worn-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
           <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 150px;"><b>Worn Weight:</b> Items carried on your body. These do not contribute to pack weight.</div>
         </div>
-        <div class="telemetry-chip carry-color">
+        <div class="telemetry-chip carry-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
           <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 150px;"><b>Carry Weight:</b> Static gear inside your pack (Base Weight).</div>
         </div>
-        <div class="telemetry-chip cons-color">
+        <div class="telemetry-chip cons-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
           <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
+          <div class="custom-tooltip" style="width: 150px;"><b>Consumable Weight:</b> Items that deplete over time (Food, Water, Fuel).</div>
         </div>
 
       </div>
