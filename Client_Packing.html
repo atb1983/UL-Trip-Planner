@@ -385,8 +385,6 @@ function updateAllFooters() {
 function updateProgressBar(skipCelebration = false) {
   if (!lastApiResult || !lastApiResult.totalList) return null;
   
-  _renderAllCustomItems(); // Ensure trip-specific rows are rendered
-
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   const items = [..._getVisibleMissionItems(lastApiResult)];
   
@@ -958,12 +956,13 @@ window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey
     sourceEl: (source instanceof HTMLElement) ? source : null,
     data: {
       id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
-      temp: '', imgUrl: '', desc: '', sync: false, icon: '📦', 
-      isRec: false, logicKey: '', logicType: '', logicSection: ''
+      temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
+      section: sectionKey || 'essentials', 
+      isRec: false, logicKey: '', logicType: '', logicSection: sectionKey
     }
   };
 
-  // 2. Hydrate Data from Source
+  // 2. Hydrate Data
   if (window._unifiedState.sourceEl) {
     const el = window._unifiedState.sourceEl;
     const d = window._unifiedState.data;
@@ -980,12 +979,16 @@ window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey
     d.logicKey = el.getAttribute('data-logic-key') || '';
     d.logicType = el.getAttribute('data-logic-type') || '';
     d.logicSection = el.getAttribute('data-section') || '';
+    // If editing an existing item, try to find its saved section
+    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    const saved = items.find(i => i.id === d.id || i.name === d.name);
+    if (saved?.section) d.section = saved.section;
+
   } else if (mode === 'edit' && source?.id) {
-    // Edit mode triggered via ID (e.g. from Custom Items list)
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
     const item = items.find(i => i.id === source.id);
     if (item) {
-      window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry') };
+      window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'), section: item.section || 'essentials' };
     }
   }
 
@@ -1005,90 +1008,101 @@ window._renderUnifiedDialog = function() {
   const d = s.data;
   const step = s.step;
 
-  modalTitle.innerText = s.mode === 'edit' ? "📡 MISSION TELEMETRY" : "🚀 INTEGRATE COMPONENT";
+  modalTitle.innerText = "🛠️ ITEM EDITOR";
 
   const escapedName = d.name.replace(/'/g, "\\'");
   
   let html = `<div style="padding: 20px;">
-      <div class="stepper" style="margin-bottom: 25px; gap: 8px; justify-content: center;">
+      <div class="stepper" style="margin-bottom: 15px; gap: 8px; justify-content: center;">
         ${[1,2,3].map(i => `<div class="dot ${i === step ? 'active' : ''}" style="width: 8px; height: 8px;"></div>`).join('')}
       </div>
 
       <div id="step-1" class="${step !== 1 ? 'hidden' : ''}">`;
 
   if (s.mode === 'edit') {
-    const imgHtml = (d.imgUrl && window.isValidUrl(d.imgUrl)) ? `<img src="${d.imgUrl}" onclick="window.showLargeImageModal('${d.imgUrl}', '${escapedName}')" style="width:100%; max-height:140px; object-fit:cover; border-radius:12px; margin-bottom:15px; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
+    const imgHtml = (d.imgUrl && window.isValidUrl(d.imgUrl)) ? `<img src="${d.imgUrl}" onclick="window.showLargeImageModal('${d.imgUrl}', '${escapedName}')" style="width:100%; max-height:120px; object-fit:cover; border-radius:12px; margin-bottom:12px; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
     html += `
-      <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
-        <div class="popover-title" style="font-size: 18px;">${d.icon} ${d.name}</div>
+      <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; margin-bottom: 12px;">
+        <div class="popover-title" style="font-size: 16px;">${d.icon} ${d.name}</div>
         <div class="popover-weight" style="font-size: 12px; opacity:0.7;">Mass: <b>${d.weight.toFixed(3)}kg</b></div>
       </div>
       ${imgHtml}`;
   }
 
   html += `
-        <div style="display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px;">
-          <div class="log-textarea-group" style="flex: 0 0 60px; margin:0; position: relative;">
-            <label style="font-size: 10px;">ICON</label>
-            <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:5px; height:45px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer;">${d.icon}</div>
-            <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:250px; display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; padding:15px;">
-              ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:20px;">${i}</span>`).join('')}
+        <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px;">
+          <div class="log-textarea-group" style="flex: 0 0 50px; margin:0; position: relative;">
+            <label style="font-size: 9px;">ICON</label>
+            <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:4px; height:40px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;">${d.icon}</div>
+            <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:240px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; padding:12px;">
+              ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:18px;">${i}</span>`).join('')}
             </div>
           </div>
           <div class="log-textarea-group" style="flex: 1; margin:0;">
-            <label style="font-size: 10px;">🏷️ ITEM NAME</label>
-            <input type="text" id="unified-name" class="log-textarea" style="margin-top:5px; height:45px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window._handleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
+            <label style="font-size: 9px;">🏷️ ITEM NAME</label>
+            <input type="text" id="unified-name" class="log-textarea" style="margin-top:4px; height:40px; font-size:14px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window._handleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
             <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
           </div>
         </div>
-        <div class="slider-group" style="margin-top: 10px;">
-          <label style="font-size: 10px; display:flex; justify-content:space-between; align-items: center;">
-            <span>⚖️ WEIGHT (GRAMS)</span>
-            <div style="display:flex; align-items:center; gap:8px;">
-               <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size:12px; opacity:0.8; background:rgba(255,255,255,0.05); padding:2px 6px; border-radius:4px; border:1px solid rgba(255,255,255,0.1);" title="Auto-estimate weight based on name">✨</span>
-               <b id="unified-weight-display" style="color:var(--accent); font-family:monospace;">${Math.round(d.weight * 1000)}g</b>
+        <div class="slider-group" style="margin-top: 5px; background: rgba(255,255,255,0.02); padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+          <label style="font-size: 9px; display:flex; justify-content:space-between; align-items: center; margin-bottom: 5px;">
+            <span>⚖️ MASS (GRAMS)</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+               <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size:11px; opacity:0.7; background:rgba(255,255,255,0.05); padding:1px 5px; border-radius:4px; border:1px solid rgba(255,255,255,0.1);" title="Auto-estimate weight">✨</span>
+               <b id="unified-weight-display" style="color:var(--accent); font-family:monospace; font-size: 13px;">${Math.round(d.weight * 1000)}g</b>
             </div>
           </label>
           <input type="range" id="unified-weight" min="0" max="2000" step="5" value="${Math.round(d.weight * 1000)}" 
-                 class="log-slider" style="margin: 10px 0;"
+                 class="log-slider" style="margin: 5px 0; height: 6px;"
                  oninput="document.getElementById('unified-weight-display').innerText = this.value + 'g'">
         </div>
       </div>
 
       <div id="step-2" class="${step !== 2 ? 'hidden' : ''}">
-        <div class="log-textarea-group" style="margin-bottom: 15px;">
-          <label style="font-size: 10px;">📂 CATEGORY</label>
-          <input type="text" id="unified-cat" class="log-textarea" style="margin-top:5px; height:40px;" value="${d.category}" placeholder="e.g. Safety, Base Gear...">
-          <div class="tag-suggestions-container" style="margin-top: 8px; border:none; padding:0;">
-            ${['Active', 'Static', 'Safety', 'Tools', 'Sleep'].map(c => `<span class="tag-suggestion-item" onclick="document.getElementById('unified-cat').value='${c}'">${c}</span>`).join('')}
-          </div>
+        <div class="log-textarea-group" style="margin-bottom: 12px;">
+          <label style="font-size: 9px;">📂 TARGET MISSION SECTION</label>
+          <select id="unified-section" class="log-textarea" style="margin-top:4px; height:38px; padding: 0 10px; font-size:12px; background: rgba(255,255,255,0.03);">
+            <option value="clothing" ${d.section === 'clothing' ? 'selected' : ''}>🧥 Clothing</option>
+            <option value="dog" ${d.section === 'dog' ? 'selected' : ''}>🐾 Dog Clothing</option>
+            <option value="sleep" ${d.section === 'sleep' ? 'selected' : ''}>🛌 Sleep System</option>
+            <option value="nutrition" ${d.section === 'nutrition' ? 'selected' : ''}>🍎 Nutrition</option>
+            <option value="essentials" ${d.section === 'essentials' ? 'selected' : ''}>📦 Essentials & Extras</option>
+          </select>
+        </div>
+        <div class="log-textarea-group" style="margin-bottom: 12px;">
+          <label style="font-size: 9px;">📋 CATEGORY TAG</label>
+          <input type="text" id="unified-cat" class="log-textarea" style="margin-top:4px; height:38px; font-size:12px;" value="${d.category}" placeholder="e.g. Safety, Base Gear...">
         </div>
         <div class="log-textarea-group">
-          <label style="font-size: 10px;">⚙️ LOGISTICS TYPE</label>
-          <div style="display: flex; gap: 8px; margin-top: 8px;">
-            <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()" style="flex:1; padding: 10px 0;"><span>🎒</span><small>Pack</small></div>
-            <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()" style="flex:1; padding: 10px 0;"><span>👕</span><small>Wear</small></div>
-            <div class="option-opt ${d.type === 'cons' ? 'active' : ''}" onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()" style="flex:1; padding: 10px 0;"><span>🍶</span><small>Cons</small></div>
+          <label style="font-size: 9px;">⚙️ LOGISTICS TYPE</label>
+          <div style="display: flex; gap: 6px; margin-top: 6px;">
+            <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🎒</span>Pack</div>
+            <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>👕</span>Wear</div>
+            <div class="option-opt ${d.type === 'cons' ? 'active' : ''}" onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🍶</span>Cons</div>
           </div>
         </div>
       </div>
 
       <div id="step-3" class="${step !== 3 ? 'hidden' : ''}">
-        <div style="display: flex; gap: 12px; margin-bottom: 15px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 12px;">
           <div class="log-textarea-group" style="flex: 1; margin: 0;">
-            <label style="font-size: 10px;">🖼️ IMAGE URL</label>
-            <input type="text" id="unified-img" class="log-textarea" style="margin-top:5px; height:40px;" value="${d.imgUrl}" placeholder="https://..." oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
+            <label style="font-size: 9px;">🖼️ IMAGE URL</label>
+            <div style="display:flex; gap: 5px; margin-top:4px;">
+              <input type="text" id="unified-img" class="log-textarea" style="height:38px; font-size: 12px;" value="${d.imgUrl}" placeholder="https://..." oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
+              <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent(document.getElementById('unified-name').value + ' ' + document.getElementById('unified-cat').value) + '&tbm=isch', '_blank')" 
+                      style="width: 38px; height: 38px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px;" title="Search Google Images">🔍</button>
+            </div>
           </div>
-          <div style="width: 55px; height: 55px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-top: 18px;">
+          <div style="width: 55px; height: 55px; background: rgba(0,0,0,0.3); border-radius: 10px; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-top: 18px;">
             <img id="unified-preview-small" src="${d.imgUrl}" class="${d.imgUrl ? '' : 'hidden'}" style="width: 100%; height: 100%; object-fit: cover;">
             <span class="${d.imgUrl ? 'hidden' : ''}" style="opacity: 0.2;">📸</span>
           </div>
         </div>
         <div class="log-textarea-group">
-          <label style="font-size: 10px;">📝 COMPONENT NOTES</label>
-          <textarea id="unified-desc" class="log-textarea" rows="2" style="margin-top:5px; padding: 10px;" placeholder="Performance notes, brand, model...">${d.desc}</textarea>
+          <label style="font-size: 9px;">📝 COMPONENT NOTES</label>
+          <textarea id="unified-desc" class="log-textarea" rows="2" style="margin-top:4px; padding: 10px; font-size:12px;" placeholder="Technical specs, model...">${d.desc}</textarea>
         </div>
-        <label style="display: flex; align-items: center; gap: 10px; margin-top: 15px; cursor: pointer; color: #888; font-size: 11px; font-weight: 800; text-transform: uppercase;">
+        <label style="display: flex; align-items: center; gap: 10px; margin-top: 10px; cursor: pointer; color: #666; font-size: 10px; font-weight: 800; text-transform: uppercase;">
           <input type="checkbox" id="unified-sync" style="width: 18px; height: 18px;" ${d.sync ? 'checked' : ''}> Save to Master Library
         </label>
       </div>
@@ -1099,7 +1113,7 @@ window._renderUnifiedDialog = function() {
         <button id="unified-main-submit" onclick="window._submitUnifiedItem()" 
                 style="flex: 2; background: ${s.mode === 'edit' ? 'var(--accent)' : '#2ecc71'}; margin:0; font-weight:900; height: 45px; letter-spacing: 1.5px; box-shadow: 0 4px 15px ${s.mode === 'edit' ? 'rgba(52, 152, 219, 0.4)' : 'rgba(46, 204, 113, 0.4)'};"
                 ${!d.name.trim() ? 'disabled' : ''}>
-          ${s.mode === 'edit' ? '⚡ UPDATE COMPONENT' : '🚀 INTEGRATE ITEM'}
+          ${s.mode === 'edit' ? '⚡ UPDATE ITEM' : '🚀 ADD ITEM'}
         </button>
       </div>
     </div>`;
@@ -1211,7 +1225,8 @@ window._submitUnifiedItem = function() {
     id: d.id || 'custom_' + Date.now(), 
     name: d.name, weight: d.weight, isWorn: d.type === 'worn', 
     isConsumable: d.type === 'cons', category: d.category, 
-    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon 
+    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon,
+    section: d.section || 'essentials'
   };
 
   if (d.id) {
@@ -1556,30 +1571,29 @@ function editCustomItem(id) {
   openCustomItemDialog(id);
 }
 
-function _renderAllCustomItems() {
-  const container = document.getElementById('custom-items-container');
-  if (!container) return;
-  
+window._renderCustomItemsForSection = function(sectionKey) {
   const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const sectionCustoms = customItems.filter(ci => ci.section === sectionKey);
   const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   
-  if (customItems.length === 0) { container.innerHTML = ''; return; }
+  if (sectionCustoms.length === 0) return "";
 
-  let html = `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1);">` +
-             `<small style="font-size: 9px; opacity: 0.5; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; display: block;">Trip-Specific Items</small>`;
-  html += `<div class="essentials-grid">`;
-
-  customItems.forEach(item => {
+  let html = "";
+  sectionCustoms.forEach(item => {
     const isPacked = savedPacked[item.name] === true;
     const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
-    html += `<div class="todo-item essentials-item ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''} ${item.isConsumable ? 'consumable' : ''}" style="animation: row-entrance 0.3s ease-out;">` +
-              `<span class="custom-item-edit" onclick="editCustomItem('${item.id}')" title="Edit item">✏️</span>` +
-              `<span class="custom-item-delete" onclick="removeCustomItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')" title="Remove item">✕</span>` +
-              renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Other", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange) +
-            `</div>`;
+    
+    if (sectionKey === 'essentials') {
+      html += `<div class="todo-item essentials-item ${item.category?.toLowerCase() || 'other'} ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''}" data-category="${item.category || 'other'}" data-worn="${item.isWorn}">` +
+                renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange) +
+              `</div>`;
+    } else {
+      const itemHtml = renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange);
+      html += createGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
+    }
   });
-  container.innerHTML = html + `</div></div>`;
-}
+  return html;
+};
 
 function removeCustomItem(id, name) {
   if (!confirm(`Remove "${name}" from this trip?`)) return;

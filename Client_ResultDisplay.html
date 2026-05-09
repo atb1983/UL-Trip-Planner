@@ -568,6 +568,8 @@ function _updateGearSections(r) { // Global function
       if (showRow) htmlContent += createGearRow(row.l, (row.v && row.v !== "None") ? row.v : "-");
     });
 
+    htmlContent += window._renderCustomItemsForSection(sec.key);
+
     const statsValues = _getStatsValuesFromSection(sec);
     const stats = _getCategoryStats(statsValues);
     el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${_renderCategoryFooter(stats, sec.key)}</div>`;
@@ -607,6 +609,8 @@ function _updateNutrition(r) { // Global function
     html += renderNutRow("🐾 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
     html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
   }
+
+  html += window._renderCustomItemsForSection('nutrition');
 
   html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
   
@@ -698,6 +702,8 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
     });
     html += `</div>`;
   });
+
+  html += window._renderCustomItemsForSection('essentials');
 
   cont.innerHTML = html;
 
