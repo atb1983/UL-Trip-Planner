@@ -373,13 +373,37 @@ window.showGearConfigModal = function() {
     .showSettingsDialog();
 };
 
-window.openBucketListModal = function() {
+window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
+  const originalHtml = btnEl ? btnEl.innerHTML : null;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = '⌛ LOADING BUCKET LIST...';
+  }
+
   google.script.run
     .withSuccessHandler(html => {
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
       if (html) showWebAppModal(html, "🌟 BUCKET LIST");
     })
-    .withFailureHandler(handleGlobalError)
-    .showBucketListDialog();
+    .withFailureHandler(err => {
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
+      handleGlobalError(err);
+    })
+    .showBucketListDialog(isSelectionDisabled);
+};
+
+/**
+ * Interface for BucketListDialog to pass back a selection.
+ */
+window.selectBucketLocation = function(name) {
+  const input = document.getElementById('loc-in');
+  if (input) {
+    input.value = name;
+    toggleClearBtn();
+    highlightLocationField();
+    window.saveToLocationHistory(name);
+  }
+  closeWebAppModal();
 };
 
 /**
@@ -750,6 +774,7 @@ function useCurrentLocation() { // Global function
           loader.classList.add('hidden');
           gpsBtn.classList.remove('pulsing-gps');
           highlightLocationField();
+          window.saveToLocationHistory(cityName);
         })
         .withFailureHandler((err) => {
           locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
@@ -757,6 +782,7 @@ function useCurrentLocation() { // Global function
           loader.classList.add('hidden');
           gpsBtn.classList.remove('pulsing-gps');
           highlightLocationField();
+          window.saveToLocationHistory(locIn.value);
         })
         .reverseGeocode(lat, lon);
     },
@@ -771,23 +797,55 @@ function useCurrentLocation() { // Global function
 function changeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
   const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
-  if (stepNumber > currentStep) {
-    if (currentStep === 2) {
-      const loc = document.getElementById('loc-in').value.trim();
-      if (!loc) {
-        alert("Please provide a location.");
-        highlightLocationField();
-        return;
-      }
+
+  // Requirement: Validate location manually typed in Step 2 when clicking Next
+  if (stepNumber > currentStep && currentStep === 2) {
+    const loc = document.getElementById('loc-in').value.trim();
+    if (!loc) {
+      alert("Please provide a location.");
+      highlightLocationField();
+      return;
     }
+
+    const loader = document.getElementById('step-2-loader');
+    if (loader) {
+      loader.classList.remove('hidden');
+      const b = loader.querySelector('b');
+      if (b) b.innerText = "VALIDATING...";
+    }
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (loader) loader.classList.add('hidden');
+        if (res.success) {
+          // Update with the verified official name
+          document.getElementById('loc-in').value = res.name;
+          window.saveToLocationHistory(res.name);
+          _applyStepTransition(stepNumber);
+        } else {
+          alert("Location Error: " + res.error);
+          highlightLocationField();
+        }
+      })
+      .withFailureHandler(err => {
+        if (loader) loader.classList.add('hidden');
+        alert("System Error: " + err);
+      })
+      .validateLocation(loc);
+    return;
   }
   
+  _applyStepTransition(stepNumber);
+}
+
+function _applyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
-  // Stepper is irrelevant on Step 0 Landing Page
   const stepper = document.getElementById('setup-stepper');
   if (stepper) stepper.style.display = (stepNumber === 0) ? 'none' : 'flex';
+
+  if (stepNumber === 2) window.renderRecentLocations();
 
   document.querySelectorAll('.dot').forEach((dot, idx) => {
     dot.classList.toggle('active', idx === (stepNumber - 1));
@@ -1017,6 +1075,48 @@ function copyToClipboard(text, msg) {
   document.body.removeChild(textArea);
   if (msg) alert(msg);
 }
+
+/**
+ * Recent Locations Management Logic
+ */
+window.saveToLocationHistory = function(name) {
+  if (!name || name.includes("NaN")) return;
+  let history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
+  history = history.filter(loc => loc.toLowerCase() !== name.toLowerCase());
+  history.unshift(name);
+  if (history.length > 5) history = history.slice(0, 5);
+  localStorage.setItem('recent_locations', JSON.stringify(history));
+  window.renderRecentLocations();
+};
+
+window.renderRecentLocations = function() {
+  const container = document.getElementById('recent-locations');
+  if (!container) return;
+  const history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
+  
+  if (history.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  container.classList.remove('hidden');
+  container.innerHTML = `
+    <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Visited</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      ${history.map(loc => `<div class="recent-loc-chip" onclick="window.useRecentLocation('${loc.replace(/'/g, "\\'")}')"><span>📍</span> ${loc}</div>`).join('')}
+    </div>
+  `;
+};
+
+window.useRecentLocation = function(name) {
+  const input = document.getElementById('loc-in');
+  if (input) {
+    input.value = name;
+    toggleClearBtn();
+    highlightLocationField();
+    window.saveToLocationHistory(name);
+  }
+};
 
 function applyWeatherStyles(id, type, value, icon) { // Global function
   const el = document.getElementById(id);

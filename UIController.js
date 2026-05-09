@@ -15,7 +15,7 @@ function onOpen() {
     .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
     .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
     .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
-    .addItem('🌟 Bucket List', 'showBucketListDialog')
+    .addItem('🌟 Bucket List Manager', 'showBucketListManagementDialog')
     .addSeparator();
 
   if (CONFIG.DATA_SOURCE === 'SHEETS') {
@@ -95,6 +95,17 @@ function showSyncDialog() {
   try { SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library'); } catch (e) { return html.getContent(); }
 }
 
-function showBucketListDialog() {
-  return HtmlService.createTemplateFromFile('BucketListDialog').evaluate().getContent();
+/**
+ * Launches the Bucket List dialog. 
+ * @param {boolean} isSelectionDisabled - If true, hides/disables the 'Select' button.
+ */
+function showBucketListDialog(isSelectionDisabled = false) {
+  const template = HtmlService.createTemplateFromFile('BucketListDialog');
+  template.isSelectionDisabled = isSelectionDisabled;
+  const html = template.evaluate().setWidth(600).setHeight(700);
+  try { SpreadsheetApp.getUi().showModalDialog(html, '🌟 My Bucket List'); } catch (e) { return html.getContent(); }
+}
+
+function showBucketListManagementDialog() {
+  return showBucketListDialog(true);
 }

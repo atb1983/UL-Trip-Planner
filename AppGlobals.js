@@ -943,33 +943,163 @@ function getFavoritePlaces() {
   const stored = props.getProperty('FAVORITE_PLACES');
   if (stored) return JSON.parse(stored);
   
-  // Return some defaults for first-time users
-  return [
-    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80" },
-    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80" },
-    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80" }
+  const defaults = [
+    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80", lat: 37.8651, lon: -119.5383 },
+    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80", lat: 45.9237, lon: 6.8694 },
+    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80", lat: -51.0, lon: -73.0 }
   ];
+
+  // Requirement: Placeholder locations should be based on the IP location
+  const ipLoc = WeatherCoordinator.getIpLocation();
+  if (ipLoc && ipLoc.city) {
+    const localPlaceholder = { name: `${ipLoc.city}, ${ipLoc.country_code2}`, wiki: "", img: "https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=400&q=80", lat: parseFloat(ipLoc.latitude), lon: parseFloat(ipLoc.longitude) };
+    return [localPlaceholder, ...defaults];
+  }
+  
+  return defaults;
 }
 
 function saveFavoritePlace(place) {
   const places = getFavoritePlaces();
-  const existing = places.findIndex(p => p.name === place.name);
+  const target = place.name.trim().toLowerCase();
+  const existing = places.findIndex(p => p.name.trim().toLowerCase() === target);
   if (existing > -1) places[existing] = place;
   else places.push(place);
   PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
   return true;
 }
 
+function updateFavoriteNote(name, note) {
+  const places = getFavoritePlaces();
+  const target = name.trim().toLowerCase();
+  const idx = places.findIndex(p => p.name.trim().toLowerCase() === target);
+  if (idx > -1) {
+    places[idx].note = note;
+    PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
+    return true;
+  }
+  return false;
+}
+
+function validateLocation(query) {
+  try {
+    if (!query || query.trim().length < 2) throw new Error("Location name is too short.");
+    
+    // Use the existing reverse lookup system
+    const data = WeatherCoordinator.reverseGeocode(null, null, query);
+    if (!data || !data.name || data.name.includes("NaN")) throw new Error("Could not verify location.");
+    
+    return { success: true, name: data.name, lat: data.lat, lon: data.lon };
+  } catch (e) {
+    console.error(`> [BUCKET] Validation failed for "${query}": ${e.message}`);
+    // Return object instead of throwing to prevent client-side "validating..." hang
+    return { success: false, error: e.message };
+  }
+}
+
+/**
+ * Orchestrates validation and data enrichment (Wiki/Image) for a new place.
+ */
+function validateAndAddFavorite(query) {
+  try {
+    const validation = validateLocation(query);
+    if (!validation.success) return validation;
+
+    const { name, lat, lon } = validation;
+    // Requirement: Improved thumbnails and location details
+    const enriched = enrichLocationData(name);
+    
+    const success = saveFavoritePlace({ 
+      name, 
+      wiki: enriched.wiki || "", 
+      img: enriched.img || "", 
+      details: enriched.details || "",
+      lat, lon 
+    });
+    return { success: success, name: name };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
 function deleteFavoritePlace(name) {
   const places = getFavoritePlaces();
-  const filtered = places.filter(p => p.name !== name);
+  // Improved matching to handle comma/space inconsistencies
+  const target = name.trim().toLowerCase();
+  const filtered = places.filter(p => p.name.trim().toLowerCase() !== target);
+  
   PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
   return true;
+}
+
+/**
+ * Fetches comprehensive location metadata (title, URL, image, and summary) from Wikipedia.
+ */
+function enrichLocationData(name) {
+  try {
+    // 1. Discovery: Get the specific Wikipedia title
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name)}&limit=1&namespace=0&format=json`;
+    const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
+    if (searchRes.getResponseCode() !== 200) return {};
+    
+    const searchData = JSON.parse(searchRes.getContentText());
+    if (!searchData[1] || searchData[1].length === 0) return {};
+    
+    const title = searchData[1][0];
+    const wikiUrl = searchData[3][0];
+
+    // 2. Query details: Image and Extract
+    const queryUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro&explaintext&exchars=120&pithumbsize=600&format=json&origin=*`;
+    const queryRes = UrlFetchApp.fetch(queryUrl, { muteHttpExceptions: true });
+    let img = "";
+    let details = "";
+
+    if (queryRes.getResponseCode() === 200) {
+      const qData = JSON.parse(queryRes.getContentText());
+      const pages = qData.query.pages;
+      const pageId = Object.keys(pages)[0];
+      if (pageId !== "-1") {
+        const page = pages[pageId];
+        img = page.thumbnail ? page.thumbnail.source : "";
+        details = page.extract || "";
+      }
+    }
+    return { wiki: wikiUrl, img: img || searchUnsplash(name), details: details };
+  } catch (e) { return {}; }
 }
 
 function resetFavoritesToDefault() {
   PropertiesService.getUserProperties().deleteProperty('FAVORITE_PLACES');
   return getFavoritePlaces();
+}
+
+/**
+ * Specifically fetches the primary image thumbnail from a Wikipedia page.
+ */
+function getWikipediaPageImage(query) {
+  try {
+    // 1. Use opensearch to find the most relevant article title first.
+    // Searching for "Madrid, ES" directly might fail, but opensearch finds "Madrid".
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json`;
+    const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
+    if (searchRes.getResponseCode() !== 200) return "";
+    
+    const searchData = JSON.parse(searchRes.getContentText());
+    if (!searchData[1] || searchData[1].length === 0) return "";
+    
+    const bestTitle = searchData[1][0];
+
+    // 2. Fetch the primary thumbnail for the discovered title.
+    const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(bestTitle)}&prop=pageimages&format=json&pithumbsize=600&origin=*`;
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (response.getResponseCode() === 200) {
+      const data = JSON.parse(response.getContentText());
+      const pages = data.query.pages;
+      const pageId = Object.keys(pages)[0];
+      if (pageId !== "-1" && pages[pageId].thumbnail) return pages[pageId].thumbnail.source;
+    }
+  } catch (e) { console.warn("Wiki Image search failed:", e.message); }
+  return "";
 }
 
 /**
