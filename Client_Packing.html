@@ -375,8 +375,16 @@ function updateAllFooters() {
 function updateProgressBar(skipCelebration = false) {
   if (!lastApiResult || !lastApiResult.totalList) return null;
   
+  _renderAllCustomItems(); // Ensure trip-specific rows are rendered
+
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const items = _getVisibleMissionItems(lastApiResult);
+  const items = [..._getVisibleMissionItems(lastApiResult)];
+  
+  // Integrate Custom Trip Items into calculations
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  customItems.forEach(ci => {
+    items.push({ name: ci.name, weight: ci.weight, isCustom: true, isWorn: !!ci.isWorn, isConsumable: !!ci.isConsumable });
+  });
   
   let packedWeight = 0, packTotalWeight = 0, baseWeight = 0, consWeight = 0, wornWeight = 0;
   let packedItemCount = 0; // Count of all packed items (excluding worn)
@@ -1015,5 +1023,94 @@ function updateGearProperty(name, property) {
     })
     .withFailureHandler(handleGlobalError)
     .updateSingleWeightOverride(name, currentWeight, isCons, isWorn);
+}
+
+/**
+ * Trip-Specific Custom Items Management
+ */
+function openCustomItemDialog() {
+  const name = prompt("Enter custom item name (e.g. 📷 Leica Q2):");
+  if (!name) return;
+  const weightStr = prompt("Enter weight in kg (e.g. 0.73):", "0.10");
+  const weight = parseFloat(weightStr);
+  if (isNaN(weight)) { alert("Invalid weight. Please enter a number."); return; }
+
+  const isWorn = confirm(`Are you WEARING "${name}"?\n(Worn items are excluded from pack weight)`);
+  const isConsumable = !isWorn && confirm(`Is "${name}" a CONSUMABLE?\n(Food, water, or fuel)`);
+  
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  customItems.push({ id: 'custom_' + Date.now(), name, weight, isWorn, isConsumable });
+  localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
+  
+  _renderAllCustomItems();
+  updateProgressBar();
+}
+
+function editCustomItem(id) {
+  let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const itemIndex = items.findIndex(i => i.id === id);
+  if (itemIndex === -1) return;
+  const item = items[itemIndex];
+
+  const oldName = item.name;
+  const newName = prompt("Edit item name:", item.name);
+  if (!newName) return;
+  
+  const weightStr = prompt("Edit weight in kg:", item.weight);
+  const newWeight = parseFloat(weightStr);
+  if (isNaN(newWeight)) { alert("Invalid weight."); return; }
+
+  const newIsWorn = confirm(`Are you WEARING "${newName}"?\n(Worn items are excluded from pack weight)`);
+  const newIsConsumable = !newIsWorn && confirm(`Is "${newName}" a CONSUMABLE?\n(Food, water, or fuel)`);
+
+  // Migrate packed state if name changed
+  if (newName !== oldName) {
+    const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+    if (saved[oldName] !== undefined) {
+      saved[newName] = saved[oldName];
+      delete saved[oldName];
+      localStorage.setItem('gear_checklist_state', JSON.stringify(saved));
+    }
+  }
+
+  items[itemIndex] = { ...item, name: newName, weight: newWeight, isWorn: newIsWorn, isConsumable: newIsConsumable };
+  localStorage.setItem('custom_gear_items', JSON.stringify(items));
+  
+  _renderAllCustomItems();
+  updateProgressBar();
+}
+
+function _renderAllCustomItems() {
+  const container = document.getElementById('custom-items-container');
+  if (!container) return;
+  
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  if (customItems.length === 0) { container.innerHTML = ''; return; }
+
+  let html = `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1);">` +
+             `<small style="font-size: 9px; opacity: 0.5; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; display: block;">Trip-Specific Items</small>`;
+  
+  customItems.forEach(item => {
+    const isPacked = savedPacked[item.name] === true;
+    const defaultIcon = item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦");
+    html += `<div class="todo-item ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''} ${item.isConsumable ? 'consumable' : ''}" style="margin-bottom: 2px; display: flex; align-items: stretch; animation: row-entrance 0.3s ease-out;">` +
+              `<span class="custom-item-edit" onclick="editCustomItem('${item.id}')" title="Edit item">✏️</span>` +
+              `<span class="custom-item-delete" onclick="removeCustomItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')" title="Remove item">✕</span>` +
+              renderClientPackableItem(item.name, isPacked, item.weight, defaultIcon, "other", item.isConsumable, item.isWorn, false) +
+            `</div>`;
+  });
+  container.innerHTML = html + `</div>`;
+}
+
+function removeCustomItem(id, name) {
+  if (!confirm(`Remove "${name}" from this trip?`)) return;
+  let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  items = items.filter(i => i.id !== id);
+  localStorage.setItem('custom_gear_items', JSON.stringify(items));
+  
+  _renderAllCustomItems();
+  updateProgressBar();
 }
 </script>

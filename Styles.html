@@ -2191,4 +2191,19 @@ body {
     gap: 5px;
   }
   .recent-loc-chip:hover { background: rgba(52, 152, 219, 0.2); transform: translateY(-2px); border-color: var(--accent); }
+
+  /* Custom Trip Items */
+  .custom-item-edit, .custom-item-delete {
+    opacity: 0.3;
+    cursor: pointer;
+    font-size: 12px;
+    color: #eee;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+  }
+  .custom-item-edit { padding: 0 4px 0 12px; }
+  .custom-item-delete { padding: 0 12px 0 4px; }
+  .custom-item-edit:hover { opacity: 1; color: var(--accent); transform: scale(1.2); }
+  .custom-item-delete:hover { opacity: 1; color: #ff7675; transform: scale(1.2); }
 </style>

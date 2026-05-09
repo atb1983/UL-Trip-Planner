@@ -93,8 +93,9 @@
     <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
-        <span style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: flex; align-items: center; gap: 10px;">
           <span id="clothing-weather-icon" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+          <span onclick="openCustomItemDialog()" class="pack-icon" style="font-size: 14px; opacity: 0.8;" title="Add custom item for this trip">➕</span>
           <span id="pack-all-clothing-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
         </span>
       </h3>
@@ -103,7 +104,10 @@
     <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🐕 Dog Clothing</span>
-        <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="openCustomItemDialog()" clear ass="pack-icon" style="font-size: 14px; opacity: 0.8;" title="Add custom item for this trip">➕</span>
+          <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+        </span>
       </h3>
       <div id="out-dog"></div>
     </div>
@@ -111,7 +115,10 @@
    <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
       <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🛌 Sleep System</span>
-        <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="openCustomItemDialog()" class="pack-icon" style="font-size: 14px; opacity: 0.8;" title="Add custom item for this trip">➕</span>
+          <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+        </span>
       </h3>
       <div id="out-sleep"></div>
     </div>
@@ -120,7 +127,8 @@
     <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>💧 Nutrition & Hydration</span>
-        <span style="display: flex; align-items: center; gap: 8px;">
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="openCustomItemDialog()" class="pack-icon" style="font-size: 14px; opacity: 0.8;" title="Add custom item for this trip">➕</span>
           <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
         </span>
       </h3>
@@ -132,6 +140,7 @@
         <span>📦 ESSENTIALS & EXTRAS</span>
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
           <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+          <span onclick="openCustomItemDialog()" class="pack-icon" style="font-size: 14px; opacity: 0.8; margin-right: 5px;" title="Add custom item for this trip">➕</span>
           <span id="toggle-all-pack-icon" class="pack-icon" onclick="toggleAllPackItems(this)" title="Toggle all items">🎒</span>
         </span>
       </h3>
@@ -141,6 +150,7 @@
         <button class="filter-btn" data-filter="base" onclick="filterEssentials('base', this)"><span>⚙️</span> Base Gear</button>
       </div>
       <div id="checklist-container" style="margin-top: 15px;"></div>
+      <div id="custom-items-container"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
     </div>
     <button id="btn-mission-ready" class="next-step-btn" onclick="enterMissionReadyMode()" style="margin-bottom: 20px;">🚀 TRIP READY: START ADVENTURE</button>
