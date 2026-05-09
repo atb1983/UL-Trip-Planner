@@ -121,9 +121,6 @@ function toggleAllPackItems(headerIcon) {
     const packIcon = itemEl.querySelector('.pack-icon');
     const itemName = packIcon.getAttribute('data-name');
     if (!itemName) return;
-
-    if (itemEl.getAttribute('data-worn') === 'true') return;
-
     // Only toggle if the current state is different from the target state
     if (packIcon.classList.contains('active') !== targetPackedState) {
       itemsToToggle.push({ el: packIcon, name: itemName });
@@ -454,15 +451,16 @@ function updateProgressBar(skipCelebration = false) {
     icon.title = tip;
   });
 
-  const packableItemsCount = items.filter(i => !i.isWorn).length;
-  const percent = packableItemsCount > 0 ? (packedItemCount / packableItemsCount) * 100 : 0;
-  const remainingPackableItems = packableItemsCount - packedItemCount;
+  const totalVisibleItemsCount = items.length;
+  const totalPackedVisibleItems = packedItemCount + packedWornCount;
+  const percent = totalVisibleItemsCount > 0 ? (totalPackedVisibleItems / totalVisibleItemsCount) * 100 : 0;
+  const remainingVisibleItems = totalVisibleItemsCount - totalPackedVisibleItems;
   
   const pBar = document.getElementById('progress-bar');
   if (pBar) pBar.style.width = percent + '%';
   
   const gearProgressPct = document.getElementById('gear-progress-pct');
-  if (gearProgressPct) gearProgressPct.innerText = packableItemsCount > 0 ? `(${Math.round(percent)}%)` : "";
+  if (gearProgressPct) gearProgressPct.innerText = totalVisibleItemsCount > 0 ? `(${Math.round(percent)}%)` : "";
 
   // Update Mission Control Dashboard Elements
   const dashboard = document.getElementById('gear-packing-dashboard');
@@ -481,7 +479,7 @@ function updateProgressBar(skipCelebration = false) {
   const ftPackAllText = document.getElementById('ft-pack-all-text');
   const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
 
-  if (ftWornCount) ftWornCount.innerText = `${packedWornCount}/${totalWornItems}`;
+  if (ftWornCount) ftWornCount.innerText = `(${packedWornCount}/${totalWornItems})`;
   if (ftWornWeight) ftWornWeight.innerText = packedWornWeight.toFixed(2);
 
   const ftWornBar = document.getElementById('ft-worn-progress-bar');
@@ -491,7 +489,7 @@ function updateProgressBar(skipCelebration = false) {
     ftWornBar.style.backgroundColor = (wornPercent >= 100 && totalWornItems > 0) ? '#3498db' : '#95a5a6';
   }
 
-  if (ftConsCount) ftConsCount.innerText = `${packedConsCount}/${totalConsumableItems}`;
+  if (ftConsCount) ftConsCount.innerText = `(${packedConsCount}/${totalConsumableItems})`;
   if (ftConsWeight) ftConsWeight.innerText = packedConsWeight.toFixed(2);
 
   const ftConsBar = document.getElementById('ft-cons-progress-bar');
@@ -501,7 +499,7 @@ function updateProgressBar(skipCelebration = false) {
     ftConsBar.style.backgroundColor = 'white'; // Forced to white regardless of completion
   }
 
-  if (ftCarryCount) ftCarryCount.innerText = `${packedBaseCount}/${totalBaseItems}`;
+  if (ftCarryCount) ftCarryCount.innerText = `(${packedBaseCount}/${totalBaseItems})`;
   if (ftCarryWeight) ftCarryWeight.innerText = packedBaseWeight.toFixed(2);
 
   const ftCarryBar = document.getElementById('ft-carry-progress-bar');
@@ -512,17 +510,16 @@ function updateProgressBar(skipCelebration = false) {
     ftCarryBar.style.backgroundColor = (carryPercent >= 100 && totalBaseItems > 0) ? '#2ecc71' : '#FA8072'; // Salmon color
   }
 
-  const isAllPacked = percent >= 100 && packableItemsCount > 0;
+  const isAllPacked = percent >= 100 && totalVisibleItemsCount > 0;
   const ulTarget = lastApiResult.ulTarget || 5.0;
   const missionLimit = 8.0;
 
   if (ftPct) ftPct.innerText = Math.round(percent) + '%';
   if (ftWeight) ftWeight.innerText = packedWeight.toFixed(2);
-  if (ftWornCount) ftWornCount.innerText = items.filter(i => i.isWorn).length;
   if (ftPackAllBtn) {
     ftPackAllBtn.classList.toggle('active', isAllPacked);
     if (ftPackAllText) {
-      ftPackAllText.innerText = isAllPacked ? "UNPACK ALL" : `PACK ALL (${remainingPackableItems})`;
+      ftPackAllText.innerText = isAllPacked ? "UNPACK ALL" : `PACK ALL (${remainingVisibleItems})`;
     }
     if (ftPackAllIcon) {
       ftPackAllIcon.innerText = isAllPacked ? "🔄" : "🎒";
@@ -554,13 +551,23 @@ function updateProgressBar(skipCelebration = false) {
   // Update Main Pack All Button Label with live progress
   const packAllBtn = document.getElementById('btn-pack-all');
   if (packAllBtn) {
-    if (percent >= 100 && packableItemsCount > 0) {
-      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+    if (percent >= 100 && totalVisibleItemsCount > 0) {
+      packAllBtn.innerHTML = `🔄 UNPACK ALL GEAR (${totalPackedVisibleItems}/${totalVisibleItemsCount})`;
       packAllBtn.classList.add('packed-success');
     } else {
-      packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${packedItemCount}/${packableItemsCount})`;
+      packAllBtn.innerHTML = `🎒 PACK ALL GEAR (${totalPackedVisibleItems}/${totalVisibleItemsCount})`;
       packAllBtn.classList.remove('packed-success');
     }
+
+    // Apply color based on percentage for the "TRIP READY" button
+    packAllBtn.classList.remove('btn-ready-green', 'btn-ready-orange');
+    if (percent > 50) {
+      packAllBtn.classList.add('btn-ready-green');
+    } else {
+      packAllBtn.classList.add('btn-ready-orange');
+    }
+
+
   }
 
   // Show "Mission Ready" banner if at 100%
@@ -583,9 +590,9 @@ function updateProgressBar(skipCelebration = false) {
       worn: parseFloat(wornWeight.toFixed(3))
     },
     counts: {
-      packed: packedItemCount,
-      totalPackable: packableItemsCount,
-      worn: items.filter(i => i.isWorn).length
+      packed: totalPackedVisibleItems,
+      totalPackable: totalVisibleItemsCount,
+      worn: totalWornItems
     },
     readiness: {
       percent: Math.round(percent),
@@ -901,6 +908,7 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
   const itemStyle = `border-left: 3px solid ${categoryColor}; background-color: ${categoryBg}; padding: 10px 0 10px ${isEssentialsCategory ? '12px' : '4px'}; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Apply both border and background
   const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
+  const wornTag = isWorn ? `<span style="opacity:0.4; font-size:10px; margin-left:4px;" title="Worn on Body">👕</span>` : "";
   const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
   const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
 
@@ -909,7 +917,7 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
 
   return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionPopover(event, this)" ${contextAttr} style="${itemStyle};">` +
            `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
-             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
+             `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}${wornTag}` +
            `</div>` +
            `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
          `</span>`;

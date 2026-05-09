@@ -70,7 +70,10 @@ function switchMainTab(tabId) {
       const preferredSleep = localStorage.getItem('preferred_sleep_mode') || lastApiResult?.sleepMode || "comfort";
       setSleepMode(preferredSleep, false); 
 
-      fireMissionCommitSequence(); // Shows recommendation intro if not already seen
+      if (!missionReadyToastFired && !window.isMissionLocked) {
+        fireMissionCommitSequence(); // Shows recommendation intro if not already seen
+        missionReadyToastFired = true; // Set the flag after showing
+      }
     }
   }
   document.querySelectorAll('.result-tab-content').forEach(content => {
@@ -183,6 +186,27 @@ function switchMainTab(tabId) {
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
 function enterMissionReadyMode() {
+  const stats = updateProgressBar(); // Get current packing stats
+  const percentPacked = stats.readiness.percent;
+  const remainingItems = stats.counts.totalPackable - stats.counts.packed;
+
+  if (percentPacked < 100) {
+    window.showConfirmDialog(
+      "⚠️ UNCHECKED ITEMS",
+      `You still have ${remainingItems} item(s) unchecked in your gear list. Are you sure you want to proceed with the mission?`,
+      "YES, PROCEED",
+      "CANCEL",
+      "_confirmEnterMissionReadyMode"
+    );
+  } else {
+    _confirmEnterMissionReadyMode();
+  }
+}
+
+/**
+ * Locks the UI for the adventure and moves to the summary tab, persisting the state.
+ */
+window._confirmEnterMissionReadyMode = function() {
   window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
