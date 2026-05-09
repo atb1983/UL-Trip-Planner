@@ -679,6 +679,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
     // Add Category Header
     const color = CATEGORY_COLORS[catKey] || CATEGORY_COLORS['other'];
     html += `<div class="checklist-category-header" style="color: ${color}; border-bottom: 1px solid rgba(255,255,255,0.05); margin: 18px 0 8px 5px; padding-bottom: 4px; font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8;">${labelMap[catKey]}</div>`;
+    html += `<div class="essentials-grid">`;
 
     items.forEach(item => {
       const isCons = !!(item.consumable || item.isConsumable);
@@ -695,6 +696,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
               `</div>`;
       globalIdx++;
     });
+    html += `</div>`;
   });
 
   cont.innerHTML = html;

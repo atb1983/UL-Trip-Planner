@@ -923,8 +923,8 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const normName = GearUtils.normalize(cleanNameForJs);
   const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
 
-  return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionPopover(event, this)" ${contextAttr} style="${itemStyle};">` +
-           `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
+  return `<span class="gear-item-packable ${packedClass}" onclick="openGearActionDialog(event, this)" ${contextAttr} style="${itemStyle};">` +
+           `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">` +
              `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
            `</div>` +
            `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
@@ -946,16 +946,12 @@ window.showLargeImageModal = function(url, title) {
 };
 
 /**
- * Opens a quick action popover for a gear item.
+ * Opens a quick action dialog for a gear item.
  */
-window.openGearActionPopover = function(event, el) {
+window.openGearActionDialog = function(event, el) {
   event.stopPropagation();
-  console.log("> [POPOVER] Triggered for element:", el.getAttribute('data-name'));
-  
-  // Close any existing popover
-  const existing = document.querySelector('.gear-action-popover');
-  if (existing) existing.remove();
-  
+  console.log("> [DIALOG] Gear Actions triggered for:", el.getAttribute('data-name'));
+
   const name = el.getAttribute('data-name');
   const escapedName = name.replace(/'/g, "\\'");
   const weight = parseFloat(el.getAttribute('data-weight') || 0);
@@ -971,80 +967,65 @@ window.openGearActionPopover = function(event, el) {
   const logicType = el.getAttribute('data-logic-type');
   const logicSection = el.getAttribute('data-section');
   
-  const popover = document.createElement('div');
-  popover.className = 'gear-action-popover';
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = "⚙️ GEAR ACTIONS";
   
-  const imgHtml = (imgUrl && window.isValidUrl(imgUrl)) ? `<img src="${imgUrl}" onclick="window.showLargeImageModal('${imgUrl}', '${escapedName}')" style="width:100%; height:80px; object-fit:cover; border-radius:6px; margin:8px 0; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
-  const tempHtml = tempRange ? `<div style="font-size:10px; color:var(--accent); margin-bottom:4px;">🌡️ Range: ${tempRange}ºC</div>` : '';
+  const imgHtml = (imgUrl && window.isValidUrl(imgUrl)) ? `<img src="${imgUrl}" onclick="window.showLargeImageModal('${imgUrl}', '${escapedName}')" style="width:100%; max-height:180px; object-fit:cover; border-radius:12px; margin:15px 0; border:1px solid rgba(255,255,255,0.1); cursor:zoom-in;">` : '';
+  const tempHtml = tempRange ? `<div style="font-size:12px; color:var(--accent); margin-bottom:8px; font-weight:800;">🌡️ Suggested Range: ${tempRange}ºC</div>` : '';
   const descHtml = desc ? `<div style="font-size:11px; color:#aaa; font-style:italic; margin-bottom:10px; border-left:2px solid var(--accent); padding-left:8px;">"${desc}"</div>` : '';
-  const recHtml = isRec ? `<div class="popover-rec-badge">🛡️ <b>Recommended</b><br>Suggested for current weather.</div>` : '';
+  const recHtml = isRec ? `<div class="popover-rec-badge" style="margin-bottom:15px;">🛡️ <b>Weather Optimized</b><br>This item is specifically recommended for today's mission profile.</div>` : '';
   
   // Add edit button for custom items
   const editBtnHtml = customId ? ` 
-    <div class="popover-action-btn" onclick="document.querySelector('.gear-action-popover')?.remove(); openCustomItemDialog('${customId}')" title="Edit custom item details">
+    <div class="popover-action-btn" onclick="closeWebAppModal(); openCustomItemDialog('${customId}')" title="Edit custom item details">
       <span>✏️</span><small>Edit</small>
     </div>` : '';
 
-  popover.innerHTML = `
-    <div class="popover-header">
-      <div class="popover-title">${name}</div>
-      <div class="popover-weight">Est: ${weight.toFixed(2)}kg</div>
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <div class="popover-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 15px;">
+        <div class="popover-title" style="font-size: 18px;">${name}</div>
+        <div class="popover-weight" style="font-size: 13px;">Estimated Weight: <b>${weight.toFixed(3)}kg</b></div>
+      </div>
+      
+      ${imgHtml}
+      ${tempHtml}
+      ${recHtml}
+      ${descHtml}
+      
+      <div class="popover-actions" style="grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 10px; margin-top: 10px;">
+        <div class="popover-action-btn ${isWorn ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'worn')" title="Wear this item">
+          <span>👕</span><small>Worn</small>
+        </div>
+        <div class="popover-action-btn ${isCons ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'cons')" title="Mark as consumable">
+          <span>🍶</span><small>Cons</small>
+        </div>
+        <div class="popover-action-btn ${(!isWorn && !isCons) ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'carry')" title="Pack in backpack">
+          <span>🎒</span><small>Carry</small>
+        </div>
+        <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight}, ${isCons}, ${isWorn})" title="Change item weight">
+          <span>⚖️</span><small>Weight</small>
+        </div>
+        <div class="popover-action-btn" onclick="openLogicTunerFromPopover(event, '${logicKey}', '${logicType}', '${logicSection}', '${escapedName}')" 
+             style="${logicKey ? '' : 'opacity:0.3; pointer-events:none;'}">
+          <span>⚙️</span><small>Tune</small>
+        </div>
+        ${editBtnHtml}
+      </div>
+
+      <button onclick="closeWebAppModal()" style="margin-top: 25px; background: rgba(255,255,255,0.05); border: 1px solid #333; color: #888; height: 45px;">DISMISS</button>
     </div>
-    ${imgHtml}
-    ${tempHtml}
-    ${descHtml}
-    <div class="popover-actions" style="grid-template-columns: ${editBtnHtml ? '1fr 1fr 1fr 1fr 1fr' : '1fr 1fr 1fr 1fr'};">
-      ${editBtnHtml}
-      <div class="popover-action-btn ${isWorn ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'worn')" title="Wear this item">
-        <span>👕</span><small>Worn</small>
-      </div>
-      <div class="popover-action-btn ${isCons ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'cons')" title="Mark as consumable">
-        <span>🍶</span><small>Cons</small>
-      </div>
-      <div class="popover-action-btn ${(!isWorn && !isCons) ? 'active' : ''}" onclick="updateGearProperty('${escapedName}', 'carry')" title="Pack in backpack">
-        <span>🎒</span><small>Carry</small>
-      </div>
-      <div class="popover-action-btn" onclick="quickUpdateWeight(event, '${escapedName}', ${weight * 1000}, ${isCons}, ${isWorn})" title="Change item weight">
-        <span>⚖️</span><small>Weight</small>
-      </div>
-      <div class="popover-action-btn" onclick="openLogicTunerFromPopover(event, '${logicKey}', '${logicType}', '${logicSection}', '${escapedName}')" 
-           style="${logicKey ? '' : 'opacity:0.3; pointer-events:none;'}">
-        <span>⚙️</span><small>Tune</small>
-      </div>
-    </div>
-    ${recHtml}
   `;
   
-  document.body.appendChild(popover);
-  const popoverWidth = 260;
-  const popoverHeight = 160; // Estimated height for boundary check
-  
-  // Responsive positioning
-  const rect = el.getBoundingClientRect();
-  
-  // Flip popover to show above element if near bottom of screen
-  let top = rect.bottom + 8;
-  if (top + popoverHeight > window.innerHeight) {
-    top = rect.top - popoverHeight - 8;
-  }
-  
-  popover.style.top = top + 'px';
-  popover.style.left = Math.max(10, Math.min(window.innerWidth - popoverWidth - 10, (rect.left + (rect.width/2) - (popoverWidth/2)))) + 'px';
-  
-  console.log("> [POPOVER] Rendered at:", popover.style.top, popover.style.left);
-
-  const closeHandler = (e) => {
-    if (!popover.contains(e.target) && !el.contains(e.target)) {
-      popover.remove();
-      document.removeEventListener('click', closeHandler);
-    }
-  };
-  setTimeout(() => document.addEventListener('click', closeHandler), 50);
-}
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+};
 
 function openLogicTunerFromPopover(event, key, type, section, currentItem) {
   event.stopPropagation();
-  document.querySelector('.gear-action-popover')?.remove();
+  closeWebAppModal();
   window.openLogicTunerModal(key, type, currentItem, lastApiResult[section], lastApiResult.gearRange, section);
 }
 
@@ -1061,7 +1042,7 @@ function updateGearProperty(name, property) {
   showToast(`Updating ${name}...`);
   google.script.run
     .withSuccessHandler(() => {
-      document.querySelector('.gear-action-popover')?.remove();
+      closeWebAppModal();
       window.process(true, true, localStorage.getItem('last_active_tab') || 'gear'); // Silent refresh
     })
     .withFailureHandler(handleGlobalError)
@@ -1408,17 +1389,18 @@ function _renderAllCustomItems() {
 
   let html = `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1);">` +
              `<small style="font-size: 9px; opacity: 0.5; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; display: block;">Trip-Specific Items</small>`;
-  
+  html += `<div class="essentials-grid">`;
+
   customItems.forEach(item => {
     const isPacked = savedPacked[item.name] === true;
     const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
-    html += `<div class="todo-item ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''} ${item.isConsumable ? 'consumable' : ''}" style="margin-bottom: 2px; display: flex; align-items: stretch; animation: row-entrance 0.3s ease-out;">` +
+    html += `<div class="todo-item essentials-item ${isPacked ? 'checked' : ''} ${item.isWorn ? 'worn' : ''} ${item.isConsumable ? 'consumable' : ''}" style="animation: row-entrance 0.3s ease-out;">` +
               `<span class="custom-item-edit" onclick="editCustomItem('${item.id}')" title="Edit item">✏️</span>` +
               `<span class="custom-item-delete" onclick="removeCustomItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')" title="Remove item">✕</span>` +
               renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Other", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange) +
             `</div>`;
   });
-  container.innerHTML = html + `</div>`;
+  container.innerHTML = html + `</div></div>`;
 }
 
 function removeCustomItem(id, name) {
