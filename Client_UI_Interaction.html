@@ -948,11 +948,14 @@ function backToWizard() { // Global function
   // Reactive UI update to reflect cleared state immediately
   if (typeof updateProgressBar === 'function') updateProgressBar(true);
 
+  const wasCompleted = window.isMissionCompleted;
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+
   // Reset tab state to Briefing for next mission
   if (typeof switchMainTab === 'function') switchMainTab('briefing');
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
-  
   // If mission is locked (Dashboard mode), return to Dashboard (0), 
   // otherwise return to the setup wizard (1)
   changeStep(window.isMissionLocked ? 0 : 1);
