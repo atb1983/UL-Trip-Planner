@@ -1,12 +1,12 @@
 <details class="sit-rep-details" id="weather-card-id">
   <summary>
-    <span>
-      <span style="display: flex; flex-direction: column; align-items: center; justify-content: center;"></span>
-      <span id="weather-icon-grid" style="font-size: 32px;">📡</span> <b>FORECAST</b>
-    </span>
-    <div class="summary-snapshot">
-      <span id="weather-snapshot-icon">☁️</span>
-      <span id="weather-snapshot-temp">--°C</span>
+    <div class="summary-wrapper">
+      <span id="weather-icon-grid" class="summary-icon">📡</span>
+      <b id="weather-title">FORECAST</b>
+      <div class="summary-snapshot">
+        <span id="weather-snapshot-icon">☁️</span>
+        <span id="weather-snapshot-temp">--°C</span>
+      </div>
     </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
@@ -84,16 +84,61 @@
       grid-column: span 3;
       background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)), var(--card-bg-img) !important;
     }
+
     #weather-card-id summary {
+      display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 4px;
+      padding: 15px;
+      transition: all 0.3s ease;
     }
+
+    #weather-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #weather-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #weather-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(52, 152, 219, 0.3);
+    }
+    #weather-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.6));
+    }
+
     #weather-card-id[open] summary {
       flex-direction: row;
       justify-content: flex-start;
       text-align: left;
     }
+    #weather-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #weather-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #weather-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #weather-card-id[open] .summary-snapshot { margin-left: auto; }
   </style>
 </details>
