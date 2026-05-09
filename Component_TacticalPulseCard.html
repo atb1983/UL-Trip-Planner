@@ -1,10 +1,10 @@
 <details class="sit-rep-details" id="tactical-pulse-card-id">
   <summary>
-    <span>
-      <span style="display: flex; flex-direction: column; align-items: center; justify-content: center;"></span>
-      <span id="tactical-pulse-icon-grid"  style="font-size: 32px;">🛡️</span> <b>TRIP INTEL</b>
-      <small id="tactical-pulse-summary" style="font-weight:normal; opacity:0.6; margin-left:8px; font-size:14px;"></small>
-    </span>
+    <div class="summary-wrapper">
+      <span id="tactical-pulse-icon-grid" class="summary-icon">🛡️</span>
+      <b id="tactical-pulse-title">TRIP INTEL</b>
+      <small id="tactical-pulse-summary" class="summary-status"></small>
+    </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
     <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
@@ -42,16 +42,61 @@
       background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
       min-height: auto;
     }
+
     #tactical-pulse-card-id summary {
+      display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 4px;
+      padding: 15px;
+      transition: all 0.3s ease;
     }
+
+    #tactical-pulse-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #tactical-pulse-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #tactical-pulse-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(231, 76, 60, 0.3);
+    }
+    #tactical-pulse-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(-5deg);
+      filter: drop-shadow(0 0 10px rgba(231, 76, 60, 0.6));
+    }
+
     #tactical-pulse-card-id[open] summary {
       flex-direction: row;
       justify-content: flex-start;
       text-align: left;
     }
+    #tactical-pulse-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #tactical-pulse-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #tactical-pulse-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #tactical-pulse-card-id[open] .summary-status { margin-left: 8px; }
   </style>
 </details>
