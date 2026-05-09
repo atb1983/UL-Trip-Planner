@@ -950,6 +950,7 @@ function getFavoritePlaces() {
   ];
 
   // Requirement: Placeholder locations should be based on the IP location
+  // NOTE: In Google Apps Script, UrlFetchApp runs on Google's servers, so this will return a Google data center IP, not the end-user's.
   const ipLoc = WeatherCoordinator.getIpLocation();
   if (ipLoc && ipLoc.city) {
     const localPlaceholder = { name: `${ipLoc.city}, ${ipLoc.country_code2}`, wiki: "", img: "https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=400&q=80", lat: parseFloat(ipLoc.latitude), lon: parseFloat(ipLoc.longitude) };
