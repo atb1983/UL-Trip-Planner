@@ -690,7 +690,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
       );
 
       // Use direct div instead of createGearRow to avoid prefix repetition
-      html += `<div class="todo-item essentials-item ${catKey} ${isChecked ? 'checked' : ''}" data-category="${catKey}" style="animation-delay: ${globalIdx * 0.04}s;">` +
+      html += `<div class="todo-item essentials-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}" data-category="${catKey}" data-worn="${isWorn}" style="animation-delay: ${globalIdx * 0.04}s;">` +
                 `${itemHtml}` +
               `</div>`;
       globalIdx++;
