@@ -59,7 +59,7 @@ const WeatherCoordinator = {
       for (let i = 0; i < 60; i++) {
         const dt = nowTs + (i * 86400);
         const date = new Date(dt * 1000);
-        const phase = (dt % 2551443) / 2551443;
+        const phase = EnvironmentUtils.calculateMoonPhase(dt);
         const riseHour = (6 + (phase * 24)) % 24;
         const setHour = (riseHour + 12) % 24;
         

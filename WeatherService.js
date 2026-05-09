@@ -476,8 +476,7 @@ const WeatherInteractor = {
 
     return {
       location: current.name, cityId: current.id, dt: current.dt,
-      recentRain: this._detectRecentPrecipitation(current),
-      moonPhase: (current.dt % 2551443) / 2551443,
+      moonPhase: EnvironmentUtils.calculateMoonPhase(current.dt),
       moonrise: "N/A",
       moonset: "N/A",
       sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,

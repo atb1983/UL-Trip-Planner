@@ -91,6 +91,7 @@ const SituationReportPresenter = {
     }
 
     const visibilityDetail = crossesIntoNight ? "Mission extends into darkness." : (isCurrentlyNight ? "Ambient light is zero." : "Fog reduces contrast.");
+    const nightContext = { isCurrentlyNight, isNightMission, visibilityDetail };
 
     const score = MissionPlanner.calculateScore({
        isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
@@ -196,11 +197,11 @@ const SituationReportPresenter = {
 
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
     const essentials = totalList.filter(item => {
-      const n = GearUtils.normalize(item.name);
+      const n = CommonUtils.normalizeGearName(item.name);
       if (!n) return false;
 
       const isBaseGear = APP_CONSTANTS.BASE_GEAR.some(bg => {
-        const bn = GearUtils.normalize(bg.name); // Uses APP_CONSTANTS
+        const bn = CommonUtils.normalizeGearName(bg.name); // Uses APP_CONSTANTS
         return n.includes(bn) || bn.includes(n);
       });
       const isSafetyExtra = ["sunscreen", "repellent", "tweezers", "bivy", "satellite"].some(k => n.includes(k));
@@ -242,64 +243,15 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
-    // 1. Generate Journal Technical Notes first so it's ready for inclusion in sections and icon logic
-    let journalTechNotes = "";
-    console.log("> [JOURNAL-LOG] Starting text assembly for location:", location);
-    try {
-      const totalWeight = (totalList || []).reduce((acc, item) => acc + (Number(item.weight) || 0), 0).toFixed(2);
-      const formattedDate = dateLabels[0].date;
-      const missionTitle = `${formattedDate} | ${location} | ${activity.toUpperCase()}`;
-      
-      // Remove generic placeholders for the final log to keep it clean per request
-      const finalTactical = tacticalAdvice === "No tactical adjustments." ? "" : tacticalAdvice.replace(/<[^>]*>?/gm, '').trim();
-
-      journalTechNotes = `[TITLE: ${missionTitle}]\n` +
-        `[MISSION LOG: ${location.toUpperCase()}]\n` +
-        `Date: ${dateLabels[0].date} (${dateLabels[0].weekday})\n` +
-        `Objective: ${activity.toUpperCase()} (${duration})\n` +
-        `Safety Score: ${score.value}/100\n` +
-        `Thermal Target: ${targetTemp}ºC (${gearRange} Profile)\n\n` +
-        `WEATHER SUMMARY:\n` +
-        `- Condition: ${check.condition || "Clear"}\n` +
-        `- Peak Wind: ${maxWind} km/h\n` +
-        `- Precip Risk: ${maxRain}%\n\n` +
-        `- Celestial: ${primaryAstroEventSummary}\n\n` + // Use the new summary
-        `- Loadout Weight: ${totalWeight} kg\n` +
-        `- Water Required: ${nutrition.humanWater.toFixed(1)}L\n` +
-        `- Energy Required: ${nutrition.humanCals} kcal\n\n` +
-        (finalTactical ? `TACTICAL NOTES:\n${finalTactical}` : "");
-      console.log("> [JOURNAL-LOG] Final string assembly successful.");
-    } catch (e) {
-      console.error("Journal Gen Error:", e);
-      journalTechNotes = "Log generation failed. Please check mission parameters.";
-    }
-
-    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
+    const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice);
+    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: nightContext.isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
-    // 2. Prepare raw HTML content for individual components
-    // Calculate remaining daylight for the tactical pulse
-    let daylightRemaining = "";
-    if (weatherObj && !weatherObj.isManual && startIdx === 0 && !isCurrentlyNight && sunsetTime > missionStartTime) {
-      const diffSec = sunsetTime - missionStartTime;
-      const hours = Math.floor(diffSec / 3600);
-      const minutes = Math.floor((diffSec % 3600) / 60);
-      daylightRemaining = `${hours}h ${minutes}m`;
-    }
-
-    const pulseContentHtml = SituationReportView.renderPulseContent(
-      weatherObj.current, 
-      this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), 
-      isCurrentlyNight,
-      daylightRemaining
-    );
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, isHighIntensity), nightContext.isCurrentlyNight, this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, sunsetTime, missionStartTime));
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
-    const visibilityContentHtml = SituationReportView.renderVisibilityContent({
-      icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (isNightMission ? "NIGHT MISSION" : "VISIBILITY"),
-      color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail
-    });
+    const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (nightContext.isNightMission ? "NIGHT MISSION" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
-    const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, isOvernightTrip, check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
+    const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
     const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
 
@@ -318,9 +270,9 @@ const SituationReportPresenter = {
     }
 
     if (hourlyDataForGraphs && hourlyDataForGraphs.length > 0) {
-      temperatureGraphHtml = JournalService._generateTemperatureGraphSvg(hourlyDataForGraphs);
-      rainGraphHtml = JournalService._generateRainGraphSvg(hourlyDataForGraphs);
-      windGraphHtml = JournalService._generateWindGraphSvg(hourlyDataForGraphs);
+      temperatureGraphHtml = VisualizationService.generateTemperatureGraphSvg(hourlyDataForGraphs);
+      rainGraphHtml = VisualizationService.generateRainGraphSvg(hourlyDataForGraphs);
+      windGraphHtml = VisualizationService.generateWindGraphSvg(hourlyDataForGraphs);
     }
 
 
@@ -351,7 +303,7 @@ const SituationReportPresenter = {
           condition: check.condition || "Clear",
           icon: SituationReportView.getWeatherEmoji(check.condition, isCurrentlyNight)
         },
-        moonEmoji: SituationReportView.getMoonEmoji(weatherObj.moonPhase),
+        moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
         sectionIcons: ['🛡️', '📡', '🏕️', '🌌', '💡'], // Icons for the new consolidated grid layout
@@ -628,5 +580,38 @@ const SituationReportPresenter = {
     if (score >= 40) return "Significant hazards predicted. Exercise caution.";
     if (score < 40) return "Critical risks detected. Reconsider your plans.";
     return "Status unknown.";
+  },
+
+  _compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstro, totalList, nutrition, advice) {
+    const dateStr = dateLabels.map(d => d.date).join(" / ");
+    let notes = `MISSION LOG: ${activity.toUpperCase()}\n`;
+    notes += `Location: ${location} | Window: ${dateStr} (${duration})\n`;
+    notes += `Safety Score: ${score.value}/100\n`;
+    notes += `------------------------------------------\n`;
+    notes += `METRICS:\n`;
+    notes += `- Target Feel: ${targetTemp}°C (${gearRange})\n`;
+    notes += `- Current: ${check.temp}°C, ${check.condition}\n`;
+    notes += `- Peaks: Wind ${maxWind}km/h | Rain ${maxRain}%\n`;
+    notes += `- Celestial: ${primaryAstro}\n\n`;
+    notes += `TACTICS:\n${advice.replace(/<[^>]*>?/gm, '')}\n\n`;
+    notes += `LOGISTICS:\n`;
+    notes += `- Pack Weight: ${totalList.reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2)}kg\n`;
+    notes += `- Hydration: ${nutrition.humanWater.toFixed(1)}L\n`;
+    notes += `- Nutrition: ${nutrition.humanCals.toLocaleString()} kcal\n`;
+    return notes;
+  },
+
+  /**
+   * Calculates remaining daylight until sunset.
+   */
+  _calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, sunsetTime, missionStartTime) {
+    if (isCurrentlyNight || !sunsetTime || missionStartTime >= sunsetTime) return "";
+    
+    const diffMs = (sunsetTime - missionStartTime) * 1000;
+    if (diffMs <= 0) return "";
+    
+    const hours = Math.floor(diffMs / 3600000);
+    const mins = Math.round((diffMs % 3600000) / 60000);
+    return `${hours}h ${mins}m`;
   }
 };

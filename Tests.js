@@ -8,11 +8,11 @@ function runAllPackingTests() {
 
   // 1. Test GearUtils.normalize
   // Verifies that UI decorative elements don't break the data matching
-  tester.group("GearUtils Normalization", () => {
-    tester.assert(GearUtils.normalize("<b>Tent</b> ⛺") === "tent", "Should strip HTML and Emojis");
-    tester.assert(GearUtils.normalize("UL Windbreaker") === "windbreaker", "Should strip 'UL' modifier");
-    tester.assert(GearUtils.normalize("  Heavy   Socks  ") === "socks", "Should collapse whitespace and strip modifiers");
-    tester.assert(GearUtils.normalize(null) === "", "Should handle null gracefully");
+  tester.group("CommonUtils Normalization", () => {
+    tester.assert(CommonUtils.normalizeGearName("<b>Tent</b> ⛺") === "tent", "Should strip HTML and Emojis");
+    tester.assert(CommonUtils.normalizeGearName("UL Windbreaker") === "windbreaker", "Should strip 'UL' modifier");
+    tester.assert(CommonUtils.normalizeGearName("  Heavy   Socks  ") === "socks", "Should collapse whitespace and strip modifiers");
+    tester.assert(CommonUtils.normalizeGearName(null) === "", "Should handle null gracefully");
   });
 
   // 2. Test Packing Logic (State Management)
@@ -53,8 +53,8 @@ function runAllPackingTests() {
   // 3. Test Keyword Persistence
   tester.group("Dynamic Item Keywords", () => {
     // Verifies that dynamic mission items are correctly identified by the sanity check
-    tester.assert(GearUtils.normalize("💧 Water (Human): 1.5L").includes("water"), "Keyword 'water' should match normalized hydration");
-    tester.assert(GearUtils.normalize("🍎 Food (Human)").includes("food"), "Keyword 'food' should match normalized nutrition");
+    tester.assert(CommonUtils.normalizeGearName("💧 Water (Human): 1.5L").includes("water"), "Keyword 'water' should match normalized hydration");
+    tester.assert(CommonUtils.normalizeGearName("🍎 Food (Human)").includes("food"), "Keyword 'food' should match normalized nutrition");
   });
 
   // 4. Test UI Rendering Attributes
