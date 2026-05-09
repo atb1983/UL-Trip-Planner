@@ -451,7 +451,7 @@ class MissionPlanner {
 
     const uniqueList = [...filteredBase, ...nutrition.checklist]; // Uses APP_CONSTANTS
     const currentUvi = weather?.current?.uvi || 0;
-    if (currentUvi >= 6) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05 });
+    if (currentUvi >= 6) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05, categoryType: 'safety' });
 
     const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), ...Object.values(result.dog || {})];
     rawItems.forEach(val => {
@@ -468,12 +468,15 @@ class MissionPlanner {
 
           let itemIsConsumable = est.isConsumable;
           let itemIsWorn = est.isWorn;
+          let catType = 'other';
+          const cleanLower = clean.toLowerCase();
 
           // Apply specific rules based on item context
           // Dog clothing items should be worn
           // Check if the item name (clean) appears in any of the dog gear values (active, sleep, extra)
           if (Object.values(result.dog || {}).some(dogVal => typeof dogVal === 'string' && dogVal.includes(clean))) {
             itemIsWorn = true;
+            catType = 'dog';
           }
 
           // Human clothing items should be worn (except Shell and Extra)
@@ -482,19 +485,33 @@ class MissionPlanner {
           const isHumanPacked = ['shell', 'extra'].some(k => result.clothing[k] && result.clothing[k].includes(clean));
           if (isHumanWorn) itemIsWorn = true;
           if (isHumanPacked) itemIsWorn = false;
+          if (isHumanWorn || isHumanPacked) catType = 'clothing';
 
           // Sleep system items should be packed (not worn)
           // Check if the item name (clean) appears in any of the sleep gear values (pad, tent, bag, base, acc)
           if (Object.values(result.sleep || {}).some(sleepVal => typeof sleepVal === 'string' && sleepVal.includes(clean))) {
             itemIsWorn = false;
+            catType = 'sleep';
           }
 
           // Nutrition & Hydration items are consumable
-          if (est.category && est.category.toLowerCase() === 'nutrition') {
+          if (est.category && est.category.toLowerCase().includes('nutrition')) {
               itemIsConsumable = true;
+              catType = 'nutrition';
           }
 
-          uniqueList.push({ name: nameWithIcon, weight: est.weight, isConsumable: itemIsConsumable, isWorn: itemIsWorn });
+          // Fallback mapping for core essentials categories
+          if (catType === 'other' && est.category) {
+            const lowCat = est.category.toLowerCase();
+            if (lowCat.includes('safety')) catType = 'safety';
+            else if (lowCat.includes('base')) catType = 'base';
+          }
+
+          uniqueList.push({ 
+            name: nameWithIcon, weight: est.weight, 
+            isConsumable: itemIsConsumable, isWorn: itemIsWorn,
+            categoryType: catType
+          });
         }
       });
     });

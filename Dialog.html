@@ -132,6 +132,7 @@
       const cleanResult = JSON.parse(JSON.stringify(result));
       const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
       cleanResult.journal = draft;
+      cleanResult.photoUrl = draft.photoUrl || localStorage.getItem('active_mission_photo_url');
 
       google.script.run
         .withSuccessHandler(base64 => {

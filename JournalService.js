@@ -40,65 +40,99 @@ const JournalService = {
       const loc = r.weather?.location || r.cityInput || "Manual Location";
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const act = r.activity || "Mission";
-      const j = r.journal || {};
       const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
       const hourlyData = r.weather?.days?.[0]?.hourly || [];
       const wikiLink = this.searchWikipedia(loc);
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
-      const narrative = this.generateAdventureNarrative(j, r);
       const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
 
-      // Helper to format journal ratings/choices for PDF
-      const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
-      const getRatingIcons = (val) => val ? '★'.repeat(parseInt(val)) + '☆'.repeat(5 - parseInt(val)) : 'N/A';
+      // Filter checklist for packed or worn items only as requested
+      const packedMap = PackingService.getPackedMap();
+      const checklistItems = (r.totalList || []).filter(item => item.isWorn || packedMap[item.name]);
+      
+      // Define mission-aligned category order and colors
+      const categories = [
+        { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
+        { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
+        { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
+        { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
+        { id: 'safety', label: '🩹 Safety', color: '#e74c3c' },
+        { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
+        { id: 'other', label: '📦 Other', color: '#95a5a6' }
+      ];
+
+      const grouped = {};
+      checklistItems.forEach(item => {
+        const cat = item.categoryType || 'other';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(item);
+      });
+
+      const photoUrl = r.photoUrl || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80";
 
       let html = `
         <html>
         <head>
           <style>
             body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 30px; line-height: 1.4; font-size: 10px; }
-            .header { border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-bottom: 15px; display: table; width: 100%; }
-            .title-group { display: table-cell; vertical-align: bottom; }
-            .meta-links { font-size: 8px; color: #7f8c8d; margin-top: 5px; }
-            .meta-links a { color: #3498db; text-decoration: none; margin-right: 10px; }
-            .title { font-size: 18px; font-weight: bold; color: #2c3e50; margin: 0; }
-            .subtitle { font-size: 10px; color: #7f8c8d; text-transform: uppercase; letter-spacing: 0.5px; }
+            
+            /* Mission Card Replication */
+            .mission-card {
+              position: relative; border-radius: 12px; overflow: hidden; margin-bottom: 20px;
+              background: #000; color: white; padding: 30px 25px;
+              background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('${photoUrl}');
+              background-size: cover; background-position: center;
+            }
+            .card-title { font-size: 22px; font-weight: bold; margin-bottom: 4px; text-transform: uppercase; }
+            .card-meta { font-size: 10px; opacity: 0.8; text-transform: uppercase; letter-spacing: 1px; }
+            .chip-container { display: flex; gap: 15px; margin-top: 25px; }
+            .chip { background: rgba(255,255,255,0.15); padding: 8px 12px; border-radius: 8px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+            .chip-label { display: block; font-size: 7px; opacity: 0.7; text-transform: uppercase; font-weight: 800; }
+            .chip-val { font-size: 13px; font-weight: 900; }
+            .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
+
             .section { margin-top: 15px; }
             .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 4px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
             .grid { display: table; width: 100%; border-collapse: collapse; }
             .grid-row { display: table-row; }
             .grid-cell { display: table-cell; padding: 5px; border-bottom: 1px solid #f0f0f0; width: 50%; vertical-align: top; }
-            .row { border-bottom: 1px solid #f0f0f0; padding: 6px 0; display: table; width: 100%; }
             .label { display: table-cell; font-weight: bold; color: #777; width: 130px; font-size: 8px; text-transform: uppercase; }
             .val { display: table-cell; }
             .score-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 10px; border-left: 6px solid ${r.briefing?.score?.color || '#3498db'}; background: #fafafa; }
-            .journal-grid-full { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px; }
             .gear-grid { display: table; width: 100%; }
             .gear-row { display: table-row; }
             .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
             .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
             .gear-icon { width: 20px; text-align: center; }
-            .summary-box { background: #fdfdfd; border: 1px solid #eee; padding: 10px; font-size: 10px; border-radius: 4px; }
-            .journal-item { margin-bottom: 5px; border-bottom: 1px solid #f9f9f9; padding-bottom: 3px; }
-            .journal-item-grid { display: flex; flex-direction: column; gap: 5px; }
-            .journal-label { font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase; }
-            .journal-val { font-size: 10px; color: #333; }
             .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
           </style>
         </head>
         <body>
-          <div class="header">
-            <div class="title-group">
-              <div class="title">${(j.title || loc).toUpperCase()}</div>
-              <div class="subtitle">${act} &bull; ${r.duration} &bull; ${date}</div>
-              <div class="meta-links">
-                ${mapsLink ? `<a href="${mapsLink}">📍 View on Google Maps</a>` : ''}
-                ${wikiLink ? `<a href="${wikiLink}">📖 Wikipedia</a>` : ''}
+          <div class="mission-card">
+            <div class="watermark">${r.briefing?.activityIcon || '🥾'}</div>
+            <div class="card-title">VERIFIED LOADOUT: ${loc}</div>
+            <div class="card-meta">${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
+            
+            <div class="chip-container">
+              <div class="chip">
+                <span class="chip-label">Safety Score</span>
+                <span class="chip-val" style="color: ${r.briefing?.score?.color || '#2ecc71'}">${r.briefing?.score?.value}/100</span>
+              </div>
+              <div class="chip">
+                <span class="chip-label">Pack Weight</span>
+                <span class="chip-val">${r.weight}kg</span>
+              </div>
+              <div class="chip">
+                <span class="chip-label">UL Target</span>
+                <span class="chip-val">${r.ulTarget}kg</span>
               </div>
             </div>
+            <div style="margin-top: 15px; font-size: 8px; opacity: 0.6;">
+              ${mapsLink ? `📍 Mission Datalink: ${mapsLink}` : ''}
+            </div>
           </div>
-          ${j.photoUrl ? `<img src="${j.photoUrl}" style="width: 100%; max-height: 250px; object-fit: cover; border-radius: 8px; margin-bottom: 15px;">` : ''}
+
           <div class="score-card">
             <div style="font-size: 14px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
             <div style="font-size: 10px; margin-top: 4px; white-space: pre-line;">${r.briefing?.score?.explanation || ''}</div>
@@ -130,121 +164,28 @@ const JournalService = {
               </div>
             </div>
           </div>
-          <div class="section">
-            <div class="section-title">Journal Reflections</div>
-            ${j.desc ? `<div style="margin-bottom: 10px; font-style: italic; color: #555;">"${j.desc}"</div>` : ''}
-            ${narrative ? `<div style="margin-bottom: 15px; line-height: 1.5; color: #333; background: #f9f9f9; padding: 12px; border-radius: 6px; border: 1px solid #eee;"><b>Adventure Narrative:</b> ${narrative}</div>` : ''}
-            
-            <div class="journal-grid-full">
-              <div>
-                <div class="section-title" style="margin-top: 0;">Vibe & Conditions</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Overall Experience</div><div class="journal-val">${fmtVal(j.trip)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Forecast Accuracy</div><div class="journal-val">${fmtVal(j.fcst)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Thermal Comfort</div><div class="journal-val">${fmtVal(j.comfort)}</div></div>
-                </div>
-              </div>
-              <div>
-                <div class="section-title" style="margin-top: 0;">Technical Performance</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Terrain Difficulty</div><div class="journal-val">${fmtVal(j.terrainRating)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Gear Performance</div><div class="journal-val">${fmtVal(j.gearRating)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Navigation Accuracy</div><div class="journal-val">${fmtVal(j.navigationRating)}</div></div>
-                </div>
-              </div>
-              <div>
-                <div class="section-title">Resources & Fuel</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Water Consumption</div><div class="journal-val">${fmtVal(j.water)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Food Supply</div><div class="journal-val">${fmtVal(j.food)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Resource Management</div><div class="journal-val">${fmtVal(j.resourceManagementRating)}</div></div>
-                </div>
-              </div>
-              <div>
-                <div class="section-title">Pack Weight Analysis</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Actual Weight</div><div class="journal-val">${j.actualWeight || '--'} kg</div></div>
-                  <div class="journal-item"><div class="journal-label">Pack Performance</div><div class="journal-val">${fmtVal(j.packPerformanceRating)}</div></div>
-                </div>
-              </div>
-              <div>
-                <div class="section-title">Location Feedback</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Overall Impression</div><div class="journal-val">${fmtVal(j.locationImpression)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Ease of Finding</div><div class="journal-val">${fmtVal(j.locationEase)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Recommendation</div><div class="journal-val">${fmtVal(j.locationRecommend)}</div></div>
-                  ${j.locationNotes ? `<div class="journal-item"><div class="journal-label">Notes</div><div class="journal-val">${j.locationNotes}</div></div>` : ''}
-                </div>
-              </div>
-              <div>
-                <div class="section-title">Activity Logistics</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Distance</div><div class="journal-val">${j.dist || '--'} km</div></div>
-                  <div class="journal-item"><div class="journal-label">Duration</div><div class="journal-val">${j.dur || '--'} hrs</div></div>
-                  <div class="journal-item"><div class="journal-label">Mission Intensity</div><div class="journal-val">${fmtVal(j.intensity)}</div></div>
-                </div>
-              </div>
-              <div>
-                <div class="section-title">Environmental Performance</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Last Updated</div><div class="journal-val">${r.weather?.lastUpdated || 'N/A'}</div></div>
-                  <div class="journal-item"><div class="journal-label">Conditions</div><div class="journal-val">${weatherSummary}</div></div>
-                  <div class="journal-item"><div class="journal-label">Solar (SR/SS)</div><div class="journal-val">${r.weather?.sunrise} / ${r.weather?.sunset}</div></div>
-                  <div class="journal-item"><div class="journal-label">Thermal (H/L)</div><div class="journal-val">${mDay1?.peak?.temp}°C / ${mDay1?.cold?.temp}°C</div></div>
-                  <div class="journal-item"><div class="journal-label">Lunar Phase</div><div class="journal-val">${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Celestial Event</div><div class="journal-val">${r.primaryAstroEventSummary}</div></div>
-                  <div class="journal-item"><div class="journal-label">Hazard Snapshot</div><div class="journal-val">${hazardsSummary}</div></div>
-                </div>
-              </div>
-              ${r.duration === 'overnight' ? `
-              <div>
-                <div class="section-title">Overnight Experience</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Campsite Selection</div><div class="journal-val">${fmtVal(j.campsiteSelection)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Shelter Pitch Quality</div><div class="journal-val">${fmtVal(j.shelterPitch)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Camp Kitchen Efficiency</div><div class="journal-val">${fmtVal(j.campKitchen)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Shelter Performance</div><div class="journal-val">${fmtVal(j.shelterPerf)}</div></div>
-                  <div class="journal-item"><div class="journal-label">Sleep Quality</div><div class="journal-val">${fmtVal(j.sleepQuality)}</div></div>
-                </div>
-              </div>` : ''}
-              ${r.dogComing ? `
-              <div>
-                <div class="section-title">Canine Companion</div>
-                <div class="journal-item-grid">
-                   <div class="journal-item"><div class="journal-label">Dog Behavior</div><div class="journal-val">${fmtVal(j.dogBehaviorRating)}</div></div>
-                   <div class="journal-item"><div class="journal-label">Health & Energy</div><div class="journal-val">${fmtVal(j.dogHealthRating)}</div></div>
-                </div>
-              </div>` : ''}
-              <div>
-                <div class="section-title">Reflections</div>
-                <div class="journal-item-grid">
-                  <div class="journal-item"><div class="journal-label">Overall Reflection</div><div class="journal-val">${fmtVal(j.overallReflection)}</div></div>
-                  ${j.notes ? `<div class="journal-item"><div class="journal-label">Highlights & Wins</div><div class="journal-val">${j.notes}</div></div>` : ''}
-                  ${j.challenges ? `<div class="journal-item"><div class="journal-label">Challenges & Lessons</div><div class="journal-val">${j.challenges}</div></div>` : ''}
-                </div>
-              </div>
-            </div>
 
-            ${j.tags && j.tags.length > 0 ? `
-              <div style="margin-top: 20px;">
-                <div class="section-title">Mission Tags</div>
-                <div style="margin-top: 8px;">
-                  ${j.tags.map(t => `<span style="background:#eee; padding: 4px 8px; border-radius: 4px; margin-right: 5px; font-size: 9px; color: #555;">${t}</span>`).join('')}
-                </div>
-              </div>` : ''}
-          </div>
           <div class="section">
-            <div class="section-title">Equipment Checklist</div>
-            <div class="gear-grid">
-              ${(r.totalList || []).map(item => `
-                <div class="gear-row">
-                  <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
-                  <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
-                  <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
-                </div>
-              `).join('')}
-            </div>
+            <div class="section-title">Verified Equipment Loadout</div>
+            ${categories.map(cat => {
+              const items = grouped[cat.id] || [];
+              if (items.length === 0) return "";
+              return `
+                <div style="margin-bottom: 15px;">
+                  <div style="color: ${cat.color}; font-weight: bold; font-size: 9px; border-bottom: 1px solid ${cat.color}; margin-bottom: 5px; padding-bottom: 2px;">${cat.label.toUpperCase()}</div>
+                  <div class="gear-grid">
+                    ${items.map(item => `
+                      <div class="gear-row">
+                        <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
+                        <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
+                        <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>`;
+            }).join('')}
           </div>
+
           <div class="footer">
             Trip Planner &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Generated from live trip parameters
           </div>
@@ -264,83 +205,276 @@ const JournalService = {
    */
   exportJournalPdf(r) {
     try {
-      const loc = r.weather?.location || r.cityInput || "Manual Location";
+      const loc = r.weather?.location || r.cityInput || "The Wild";
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const j = r.journal || {};
-      const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
-      const hourlyData = r.weather?.days?.[0]?.hourly || [];
+      const act = r.activity || "Mission";
+
       const wikiLink = this.searchWikipedia(loc);
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
       const narrative = this.generateAdventureNarrative(j, r);
+      const hourlyData = r.weather?.days?.[0]?.hourly || [];
+      const startIdx = parseInt(r.startDate) || 0;
+      
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
-      const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
-      const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
+
+      // Use the same grouped gear logic as the mission report for consistency
+      const packedMap = PackingService.getPackedMap();
+      const checklistItems = (r.totalList || []).filter(item => item.isWorn || packedMap[item.name]);
+      
+      // Calculate Weight Distribution for the segmented bar
+      const baseW = checklistItems.filter(i => !i.isWorn && !i.isConsumable).reduce((s, i) => s + (i.weight || 0), 0);
+      const consW = checklistItems.filter(i => !i.isWorn && i.isConsumable).reduce((s, i) => s + (i.weight || 0), 0);
+      const wornW = checklistItems.filter(i => i.isWorn).reduce((s, i) => s + (i.weight || 0), 0);
+      const totalW = baseW + consW + wornW;
+      
+      const carryPct = totalW > 0 ? (baseW / totalW * 100) : 0;
+      const consPct = totalW > 0 ? (consW / totalW * 100) : 0;
+      const wornPct = totalW > 0 ? (wornW / totalW * 100) : 0;
+
+      const categories = [
+        { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
+        { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
+        { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
+        { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
+        { id: 'safety', label: '🩹 Safety', color: '#e74c3c' },
+        { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
+        { id: 'other', label: '📦 Other', color: '#95a5a6' }
+      ];
+
+      const grouped = {};
+      checklistItems.forEach(item => {
+        const cat = item.categoryType || 'other';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(item);
+      });
+
+      const photoUrl = r.photoUrl || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
+
+      const tripDays = r.weather?.days || [];
+      const diaryDays = (r.duration === 'overnight') ? tripDays.slice(startIdx, startIdx + 2) : [tripDays[startIdx]];
 
       let html = `
         <html>
         <head>
           <style>
-            body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 30px; line-height: 1.4; font-size: 11px; }
-            .header { border-bottom: 2px solid #3498db; padding-bottom: 8px; margin-bottom: 15px; }
-            .title { font-size: 20px; font-weight: bold; color: #2c3e50; margin: 0; }
-            .subtitle { font-size: 11px; color: #7f8c8d; text-transform: uppercase; }
-            .meta-links { font-size: 9px; margin-top: 5px; }
-            .meta-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
-            .section { margin-top: 20px; }
-            .journal-grid-full { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px; }
-            .journal-item-grid { display: flex; flex-direction: column; gap: 5px; }
-            .tags-container { margin-top: 10px; }
-            .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 5px 12px; font-weight: bold; margin-bottom: 10px; }
-            .journal-grid { display: table; width: 100%; border-collapse: collapse; }
-            .journal-row { display: table-row; }
-            .journal-cell { display: table-cell; padding: 8px; border-bottom: 1px solid #eee; width: 50%; }
-            .label { font-weight: bold; color: #7f8c8d; font-size: 9px; text-transform: uppercase; margin-bottom: 2px; }
-            .narrative-box { background: #fdfdfd; border: 1px solid #eee; padding: 15px; border-radius: 8px; font-style: italic; line-height: 1.6; }
+            body { font-family: 'Helvetica', Arial, sans-serif; color: #333; padding: 30px; line-height: 1.4; font-size: 10px; }
+            
+            .mission-card {
+              position: relative; border-radius: 12px; overflow: hidden; margin-bottom: 20px;
+              background: #000; color: white; padding: 30px 25px;
+              background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('${photoUrl}');
+              background-size: cover; background-position: center;
+            }
+            .card-title { font-size: 22px; font-weight: bold; margin-bottom: 4px; text-transform: uppercase; }
+            .card-meta { font-size: 10px; opacity: 0.8; text-transform: uppercase; letter-spacing: 1px; }
+            .chip-container { display: flex; gap: 15px; margin-top: 25px; }
+            .chip { background: rgba(255,255,255,0.15); padding: 8px 12px; border-radius: 8px; text-align: center; border: 1px solid rgba(255,255,255,0.2); }
+            .chip-label { display: block; font-size: 8px; opacity: 0.7; text-transform: uppercase; font-weight: 800; }
+            .chip-val { font-size: 13px; font-weight: 900; }
+            .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
+
+            .section { margin-top: 25px; }
+            .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
+            .narrative-box { background: #fdfdfd; border: 1px solid #eee; padding: 15px; border-radius: 8px; font-style: italic; line-height: 1.6; font-size: 11px; color: #444; border-left: 4px solid var(--accent); }
+            
+            .journal-grid-full { display: table; width: 100%; margin-top: 10px; border-collapse: collapse; }
+            .journal-item { margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #f9f9f9; display: flex; justify-content: space-between; }
+            .journal-label { font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase; }
+            .journal-val { color: #333; font-weight: 600; }
+
+            .gear-grid { display: table; width: 100%; }
+            .gear-row { display: table-row; }
+            .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
+            .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
+            .grid { display: table; width: 100%; border-collapse: collapse; }
+            .grid-row { display: table-row; }
+            .grid-cell { display: table-cell; padding: 6px; border-bottom: 1px solid #f0f0f0; width: 50%; vertical-align: top; }
+            .label { font-weight: bold; color: #777; width: 130px; font-size: 8px; text-transform: uppercase; display: inline-block; margin-right: 5px; }
+            .val { color: #333; font-weight: 500; }
+            .score-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 15px; border-left: 6px solid ${r.briefing?.score?.color || '#3498db'}; background: #fafafa; }
+            .advice-card { padding: 10px; border-left: 3px solid #f1c40f; background: #fffdf0; margin-bottom: 8px; border-radius: 4px; border: 1px solid #eee; border-left-width: 4px; }
+            
+            .pdf-segmented-bar { display: table; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; background: #eee; border: 1px solid #ddd; }
+            .pdf-segment { display: table-cell; height: 100%; }
+            .carry-bg { background: #3498db; }
+            .cons-bg { background: #e67e22; }
+            .worn-bg { background: #95a5a6; }
+            .legend-container { display: table; width: 100%; margin-top: 8px; }
+            .legend-item { display: table-cell; font-size: 8px; color: #666; font-weight: bold; width: 33%; }
+            .legend-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; }
+
+            .diary-page { page-break-before: always; padding: 20px; }
+            .diary-header { font-size: 16px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; color: #2c3e50; text-transform: uppercase; }
+            .diary-content { height: 750px; border: 1px solid #eee; border-radius: 8px; background-image: linear-gradient(#e8e8e1 1px, transparent 1px); background-size: 100% 25px; padding-top: 25px; line-height: 25px; }
+            .gear-icon { width: 20px; text-align: center; }
+            .footer { margin-top: 40px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 10px; }
           </style>
         </head>
         <body>
-          <div class="header">
-            <div class="title">${(j.title || "Adventure Log").toUpperCase()}</div>
-            <div class="subtitle">${loc} &bull; ${date}</div>
-            <div class="meta-links">
-              ${mapsLink ? `<a href="${mapsLink}">📍 Google Maps</a>` : ''}
-              ${wikiLink ? `<a href="${wikiLink}">📖 Wikipedia</a>` : ''}
+          <div class="mission-card">
+            <div class="watermark">📓</div>
+            <div class="card-title">${(j.title || "Adventure Log").toUpperCase()}</div>
+            <div class="card-meta">${loc} &bull; ${act.toUpperCase()} &bull; ${date}</div>
+            
+            <div class="chip-container">
+              <div class="chip">
+                <span class="chip-label">Final Outcome</span>
+                <span class="chip-val" style="color: #2ecc71;">${fmtVal(j.overallReflection)}</span>
+              </div>
+              <div class="chip">
+                <span class="chip-label">Measured Weight</span>
+                <span class="chip-val">${j.actualWeight || r.weight}kg</span>
+              </div>
+              <div class="chip">
+                <span class="chip-label">Distance</span>
+                <span class="chip-val">${j.dist || '--'}km</span>
+              </div>
             </div>
           </div>
-          ${j.photoUrl ? `<img src="${j.photoUrl}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px; margin-bottom: 20px;">` : ''}
+
+          <div class="score-card">
+            <div style="font-size: 13px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
+            <div style="font-size: 10px; margin-top: 4px; white-space: pre-line; color: #555;">${r.briefing?.score?.explanation || ''}</div>
+          </div>
           
           <div class="section">
-            <div class="section-title">Adventure Summary</div>
-            <div class="narrative-box">${narrative || 'No narrative generated yet.'}</div>
+            <div class="section-title">Mission Intelligence & Performance Narrative</div>
+            <div class="narrative-box">${narrative || 'No journal narrative recorded.'}</div>
           </div>
-          ${hourlyData.length > 0 ? `
-            <div class="section">
-              <div class="section-title">Temperature Trend</div>
-              ${VisualizationService.generateTemperatureGraphSvg(hourlyData)}
-            </div>` : ''}
 
           <div class="section">
-            <div class="section-title">Entry Details</div>
-            <div class="journal-grid">
-              <div class="journal-row">
-                <div class="journal-cell"><div class="label">Experience Vibe</div><div>${fmtVal(j.trip)}</div></div>
-                <div class="journal-cell"><div class="label">Thermal Comfort</div><div>${fmtVal(j.comfort)}</div></div>
+            <div class="section-title">Environmental Intelligence</div>
+            <div class="grid">
+              <div class="grid-row">
+                <div class="grid-cell"><span class="label">Atmosphere</span><span class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}°C, feels ${r.weather?.current?.feel}°C)</span></div>
+                <div class="grid-cell"><span class="label">Peak Window</span><span class="val">🚩 ${r.weather?.current?.wind || '0'} km/h | 🌧️ ${r.weather?.current?.rain || '0'}%</span></div>
               </div>
-              <div class="journal-row">
-                <div class="journal-cell"><div class="label">Actual Distance</div><div>${j.dist || '--'} km</div></div>
-                <div class="journal-cell"><div class="label">Measured Weight</div><div>${j.actualWeight || '--'} kg</div></div>
+              <div class="grid-row">
+                <div class="grid-cell"><span class="label">Celestial</span><span class="val">🌙 ${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</span></div>
+                <div class="grid-cell"><span class="label">Pitch Guide</span><span class="val">${r.snapshots?.pitch || 'Standard Site Selection'}</span></div>
               </div>
-              <div class="journal-row">
-                <div class="journal-cell"><div class="label">Terrain Difficulty</div><div>${fmtVal(j.terrainRating)}</div></div>
-                <div class="journal-cell"><div class="label">Gear Performance</div><div>${fmtVal(j.gearRating)}</div></div>
+            </div>
+            ${hourlyData.length > 0 ? `
+              <div style="margin-top: 15px;">
+                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">24H Temperature Trend Profile</div>
+                ${VisualizationService.generateTemperatureGraphSvg(hourlyData)}
+              </div>` : ''}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Tactical Gear Logic & Sustenance</div>
+            <div class="grid">
+              <div class="grid-row">
+                <div class="grid-cell">
+                  <div class="label">Operational Profile</div>
+                  <div class="val" style="margin-top: 4px;"><b>${r.gearLogistics?.gearRange || 'Standard'} Setup</b> optimized for ${r.gearLogistics?.minTemp || '--'}° feel${r.gearLogistics?.sleepTxt || ''}.</div>
+                </div>
+                <div class="grid-cell">
+                  <div class="label">Tactics</div>
+                  <div class="val" style="margin-top: 4px;">${r.gearLogistics?.advice || 'No tactical adjustments required.'}</div>
+                </div>
+              </div>
+              <div class="grid-row">
+                <div class="grid-cell">
+                  <div class="label">Metabolic Intake</div>
+                  <div class="val" style="margin-top: 4px;">${r.nutritionMeta?.totalWater?.toFixed(1)}L Hydration &bull; ${r.nutritionMeta?.totalCals?.toLocaleString()} kcal Requirement</div>
+                </div>
+                <div class="grid-cell">
+                  <div class="label">Sustainment Rates</div>
+                  <div class="val" style="margin-top: 4px;">${r.nutritionMeta?.hWaterRate?.toFixed(2)}L/hr | ${r.nutritionMeta?.hCalsRate} kcal/hr (Active)</div>
+                </div>
               </div>
             </div>
           </div>
-          ${j.notes ? `<div class="section"><div class="section-title">Highlights</div><div style="padding: 0 10px;">${j.notes}</div></div>` : ''}
-          ${j.challenges ? `<div class="section"><div class="section-title">Challenges</div><div style="padding: 0 10px;">${j.challenges}</div></div>` : ''}
-          ${j.tags && j.tags.length > 0 ? `
-            <div class="section"><div class="section-title">Tags</div><div class="tags-container">${j.tags.map(tag => `<span style="background: #e0e0e0; color: #555; padding: 4px 8px; border-radius: 4px; margin-right: 5px; font-size: 10px;">${tag}</span>`).join('')}</div></div>
-          ` : ''}
+
+          <div class="section">
+            <div class="section-title">Verified Mass Distribution</div>
+            <div style="padding: 10px; background: #fafafa; border-radius: 8px; border: 1px solid #eee;">
+              <div class="pdf-segmented-bar">
+                <div class="pdf-segment carry-bg" style="width: ${carryPct}%"></div>
+                <div class="pdf-segment cons-bg" style="width: ${consPct}%"></div>
+                <div class="pdf-segment worn-bg" style="width: ${wornPct}%"></div>
+              </div>
+              <div class="legend-container">
+                <div class="legend-item"><span class="legend-dot carry-bg"></span> Carry: ${baseW.toFixed(2)}kg (${carryPct.toFixed(0)}%)</div>
+                <div class="legend-item"><span class="legend-dot cons-bg"></span> Cons: ${consW.toFixed(2)}kg (${consPct.toFixed(0)}%)</div>
+                <div class="legend-item"><span class="legend-dot worn-bg"></span> Worn: ${wornW.toFixed(2)}kg (${wornPct.toFixed(0)}%)</div>
+              </div>
+            </div>
+          </div>
+
+          ${r.advice && r.advice.length > 0 ? `
+          <div class="section">
+            <div class="section-title">Mission Advice & Rocket Tips</div>
+            ${r.advice.map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b>${a.text}</div>`).join('')}
+          </div>` : ''}
+
+          <div class="section">
+            <div class="section-title">Journal Reflections</div>
+            <div class="journal-grid-full">
+              <div>
+                <div class="journal-item"><span class="journal-label">Vibe</span><span class="journal-val">${fmtVal(j.trip)}</span></div>
+                <div class="journal-item"><span class="journal-label">Thermal Comfort</span><span class="journal-val">${fmtVal(j.comfort)}</span></div>
+                <div class="journal-item"><span class="journal-label">Forecast Accuracy</span><span class="journal-val">${fmtVal(j.fcst)}</span></div>
+              </div>
+              <div>
+                <div class="journal-item"><span class="journal-label">Gear Performance</span><span class="journal-val">${fmtVal(j.gearRating)}</span></div>
+                <div class="journal-item"><span class="journal-label">Terrain Difficulty</span><span class="journal-val">${fmtVal(j.terrainRating)}</span></div>
+                <div class="journal-item"><span class="journal-label">Navigation</span><span class="journal-val">${fmtVal(j.navigationRating)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          ${j.notes || j.challenges ? `
+          <div class="section">
+            <div class="section-title">Highlights & Challenges</div>
+            <div class="grid">
+              <div class="grid-row">
+                <div class="grid-cell"><div class="label">Highs</div><div class="val">${j.notes || 'None recorded.'}</div></div>
+                <div class="grid-cell"><div class="label">Lows</div><div class="val">${j.challenges || 'None recorded.'}</div></div>
+              </div>
+            </div>
+          </div>` : ''}
+
+          <div class="section">
+            <div class="section-title">Final Equipment Loadout</div>
+            ${categories.map(cat => {
+              const items = grouped[cat.id] || [];
+              if (items.length === 0) return "";
+              return `
+                <div style="margin-bottom: 12px;">
+                  <div style="color: ${cat.color}; font-weight: bold; font-size: 8px; border-bottom: 1px solid ${cat.color}; margin-bottom: 4px; padding-bottom: 2px;">${cat.label.toUpperCase()}</div>
+                  <div class="gear-grid">
+                    ${items.map(item => `
+                      <div class="gear-row">
+                        <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
+                        <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
+                        <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+
+          ${diaryDays.map((day, idx) => {
+            const dStr = new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+            const dayMeta = day.peak ? `METEO: ${day.peak.temp}C / ${day.cold.temp}C • ${day.condition}` : "METEO: STABLE";
+            return `
+              <div class="diary-page">
+                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${dStr}</div>
+                <div class="diary-content"></div>
+                <div style="font-size: 8px; color: #aaa; margin-top: 10px; text-align: right; font-family: monospace;">
+                  ${dayMeta}
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <div class="footer">
+            Adventure Journal &bull; Trip Planner ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : ''} &bull; Historically archived on ${date}
+          </div>
         </body>
         </html>`;
 
