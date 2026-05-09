@@ -1,0 +1,59 @@
+<details class="sit-rep-details" id="extras-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="extras-icon-grid" class="summary-icon">➕</span>
+      <b id="extras-title">MISSION EXTRAS</b>
+      <small id="extras-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="extras-content-injection">
+      <!-- Recommended Extras HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #extras-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #e67e22;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+    }
+    #extras-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+    #extras-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    #extras-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(230, 126, 34, 0.3);
+    }
+    #extras-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(230, 126, 34, 0.6));
+    }
+    #extras-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
+    #extras-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
+    #extras-card-id[open] .summary-icon { font-size: 20px; }
+    #extras-card-id[open] .sit-rep-details { grid-column: span 3; }
+  </style>
+</details>

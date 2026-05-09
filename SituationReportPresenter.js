@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, nutrition, result, weatherRefreshedOnUnlock } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
     let primaryAstroEventSummary = 'No special events.'; // Move declaration here to avoid ReferenceError
@@ -254,6 +254,8 @@ const SituationReportPresenter = {
     const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
     const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
+    const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
+    const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -282,10 +284,12 @@ const SituationReportPresenter = {
       `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card      
       `<div id="environmental-trends-card-placeholder"></div>`, // Environmental Trends Card
       `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
+      `<div id="essentials-card-placeholder"></div>`, // Essentials Card
+      `<div id="extras-card-placeholder"></div>`, // Extras Card
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['🛡️', '📡', '📈', '🏕️', '🌌', '💡']);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒', '➕', '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -306,7 +310,7 @@ const SituationReportPresenter = {
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
-        sectionIcons: ['🛡️', '📡', '🏕️', '🌌', '💡'], // Icons for the new consolidated grid layout
+        sectionIcons: ['📡', '🛡️', '📈', '🏕️', '🎒', '➕', '🌌', '💡'],
         activity,
         duration,
         intensityIndicator,
@@ -333,6 +337,8 @@ const SituationReportPresenter = {
       envTacticsContentHtml: envTacticsContentHtml,
       skyTimelineContentHtml: skyTimelineContentHtml,
       adviceContentHtml: adviceContentHtml,
+      essentialsContentHtml: essentialsContentHtml,
+      extrasContentHtml: extrasContentHtml,
       temperatureGraphHtml: temperatureGraphHtml,
       rainGraphHtml: rainGraphHtml,
       windGraphHtml: windGraphHtml,

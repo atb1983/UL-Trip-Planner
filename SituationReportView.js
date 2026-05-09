@@ -597,6 +597,46 @@ const SituationReportView = {
     return isNight ? '🌙' : '🌡️';
   },
 
+  renderEssentialsContent(essentialsList) {
+    if (!essentialsList || essentialsList.length === 0) return "";
+    const items = essentialsList.slice(0, 8).map(i => `<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.03); display: flex; justify-content: space-between;"><span>• ${i.name}</span> <b style="opacity: 0.5;">${i.weight.toFixed(2)}kg</b></div>`).join('');
+    return `
+      <div style="margin-top:8px;">${items}</div>
+      <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
+        📍 Primary equipment and survival essentials for this mission.
+      </div>
+    `;
+  },
+
+  renderExtrasContent(clothingExtra, dogExtra, packedItems = []) {
+    const hasC = clothingExtra && clothingExtra !== "-";
+    const hasD = dogExtra && dogExtra !== "-";
+    if (!hasC && !hasD) return `<div style="opacity: 0.5; font-style: italic; font-size: 12px; padding: 10px 0;">No additional gear required for these conditions.</div>`;
+
+    const parseAndRender = (str, label, color) => {
+      if (!str || str === "-") return "";
+      const parts = str.split(" + ");
+      const rendered = parts.map(p => {
+        const cleanName = p.replace(/<[^>]*>?/gm, '').trim();
+        const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(CommonUtils.normalizeGearName(cleanName));
+        return this.renderPackableItem(cleanName, isPacked, 0, "", "other", false, false, true);
+      }).join('');
+      return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
+    };
+
+    let html = `<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">`;
+    if (hasC) html += parseAndRender(clothingExtra, "👕 Human Extras", "var(--accent)");
+    if (hasD) html += parseAndRender(dogExtra, "🐾 Canine Extras", "#9b59b6");
+    html += `</div>`;
+
+    return `
+      ${html}
+      <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
+        📍 Context-aware recommendations triggered by weather peaks or duration.
+      </div>
+    `;
+  },
+
   renderAdviceSectionContent(adviceHtml) {
     if (!adviceHtml) return "";
     return `
