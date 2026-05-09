@@ -40,16 +40,6 @@ const SituationReportView = {
     'other': 'rgba(155, 89, 182, 0.05)'
   },
 
-  getMoonEmoji(p) {
-    if (p < 0.05 || p > 0.95) return "🌑";
-    if (p < 0.25) return "🌒";
-    if (p < 0.45) return "🌓";
-    if (p < 0.55) return "🌕";
-    if (p < 0.75) return "🌖";
-    if (p < 0.95) return "🌘";
-    return "🌑";
-  },
-
   renderBriefing(data) {
     const commonStyles = this._getBriefingStyles();
     const cur = data.currentWeather;
@@ -121,289 +111,7 @@ const SituationReportView = {
   },
 
   _getBriefingStyles() {
-    return `
-      <style>
-        .advice-card { 
-          position: relative; margin-bottom: 20px; 
-          background: #1a1a1a; border-radius: 12px; padding: 20px;
-          box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-        }
-        .advice-card { overflow: visible; } /* Allow tooltips to break out */
-        .situation-sub-card {
-          background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.1);
-          border-radius: 8px;
-          padding: 8px 10px;
-          display: flex;
-          flex-direction: column;
-        }
-        .briefing-sections-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 15px;
-          margin-top: 20px;
-        }
-        .briefing-bg-overlay { 
-           position: absolute; top: -30px; right: -15px; font-size: 180px; opacity: 0.04; 
-           pointer-events: none; transform: rotate(15deg); filter: blur(2px); z-index: 0;
-        }
-        .gear-item-packable { 
-           cursor: pointer; 
-           transition: all 0.2s ease;
-        }
-        .gear-item-packable:hover {
-           background-color: rgba(255,255,255,0.08) !important;
-        }
-        
-        /* Gear Action Popover */
-        .gear-action-popover {
-           position: fixed;
-           background: rgba(30, 30, 30, 0.85);
-           backdrop-filter: blur(12px);
-           -webkit-backdrop-filter: blur(12px);
-           border: 1px solid rgba(255,255,255,0.15);
-           border-radius: 12px;
-           box-shadow: 0 10px 40px rgba(0,0,0,0.8);
-           z-index: 11000; /* Higher than modal-overlay (10000) */
-           padding: 12px;
-           width: 260px;
-           pointer-events: auto;
-           animation: popover-entrance 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-           display: flex;
-           flex-direction: column;
-           gap: 8px;
-        }
-        @keyframes popover-entrance {
-           from { opacity: 0; transform: scale(0.9) translateY(10px); }
-           to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .popover-header {
-           border-bottom: 1px solid rgba(255,255,255,0.1);
-           padding-bottom: 8px;
-           margin-bottom: 4px;
-        }
-        .popover-title { font-size: 13px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .popover-weight { font-size: 11px; color: #888; margin-top: 2px; }
-        
-        .popover-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-        .popover-action-btn {
-           background: rgba(255,255,255,0.05);
-           border: 1px solid rgba(255,255,255,0.1);
-           border-radius: 8px;
-           padding: 8px 0;
-           display: flex;
-           flex-direction: column;
-           align-items: center;
-           gap: 4px;
-           cursor: pointer;
-           transition: all 0.2s;
-        }
-        .popover-action-btn:hover { background: rgba(52, 152, 219, 0.2); border-color: var(--accent); }
-        .popover-action-btn.active { background: var(--accent); border-color: #fff; }
-        .popover-action-btn span { font-size: 18px; }
-        .popover-action-btn small { font-size: 8px; font-weight: 800; text-transform: uppercase; color: #aaa; }
-        .popover-action-btn.active small { color: #fff; }
-        
-        .popover-rec-badge {
-           background: rgba(230, 126, 34, 0.1);
-           border: 1px solid rgba(230, 126, 34, 0.3);
-           border-radius: 6px;
-           padding: 6px;
-           font-size: 10px;
-           color: #e67e22;
-           display: flex;
-           align-items: center;
-           gap: 6px;
-           margin-top: 4px;
-        }
-        .mission-score-badge {
-          position: absolute; top: 12px; right: 12px;
-          font-size: 10px; padding: 4px 8px;
-          white-space: nowrap; z-index: 100;
-          background: rgba(0,0,0,0.6); border-radius: 6px;
-          cursor: help;
-        }
-        .score-tooltip {
-          position: absolute; top: 110%; right: 0; 
-          width: 240px; padding: 12px; background: #1a1a1a; 
-          border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
-          color: #fff; font-size: 11px; font-weight: normal; text-transform: none;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.9);
-          display: none; z-index: 10001; pointer-events: none;
-          backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-          white-space: normal;
-        }
-        .briefing-header { padding-top: 45px; margin-bottom: 12px; position: relative; }
-        .briefing-header-text { 
-           grid-column: span 5; color: #3498db; font-size: 20px; 
-           font-family: inherit; font-weight: bold; text-transform: uppercase; text-align: left; 
-           border-bottom: 2px solid rgba(52, 152, 219, 0.2); padding-bottom: 5px; margin-bottom: 5px;
-           text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-        }
-        .briefing-header { overflow: visible; } /* Ensure header doesn't clip */
-        .briefing-main-title { display: block; margin-bottom: 2px; }
-        .briefing-meta-info {
-          font-size: 11px; color: #fff; opacity: 0.6; 
-          text-transform: none; letter-spacing: 0.5px; font-weight: normal; 
-        }
-        details.sit-rep-details summary { 
-          outline: none; cursor: pointer; list-style: none; display: flex; align-items: center; 
-          padding: 15px 10px; font-size: 11px; font-family: inherit; font-weight: 800; color: rgba(255,255,255,0.4); text-transform: uppercase;
-          flex-direction: column; justify-content: center; text-align: center; gap: 4px;
-          min-height: 110px; width: 100%;
-          transition: all 0.2s ease;
-          letter-spacing: 1.2px;
-        }
-        details.sit-rep-details summary > span:first-child { 
-          display: flex; flex-direction: column; align-items: center; justify-content: center;
-          font-size: inherit; margin-bottom: 5px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
-        }
-        details.sit-rep-details summary > span:first-child > span:first-child { font-size: 32px; margin-bottom: 2px; display: block; }
-
-        details.sit-rep-details[open] summary { 
-          font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; min-height: 50px; padding: 15px 0; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; color: #ffffff;
-          background: transparent !important;
-        }
-        details.sit-rep-details[open] summary > span:first-child { 
-          flex-direction: row; font-size: inherit; margin-bottom: 0; margin-right: 10px; 
-        }
-        details.sit-rep-details[open] summary > span:first-child > span:first-child { font-size: 20px; margin-bottom: 0; margin-right: 10px; display: inline-block; }
-
-        details.sit-rep-details summary::-webkit-details-marker { display: none; }
-        details.sit-rep-details:hover summary { color: rgba(255,255,255,0.8); }
-        details.sit-rep-details summary::marker { display: none; content: ""; }
-        details.sit-rep-details summary::after { display: none !important; content: none !important; }
-        details.sit-rep-details[open] summary::after {
-          display: flex !important; content: '✕' !important; font-size: 12px; margin-left: auto; opacity: 0.5; transition: transform 0.3s; color: #fff;
-          background: rgba(255,255,255,0.1); width: 22px; height: 22px; align-items: center; justify-content: center; 
-          border-radius: 50%; border: 1px solid rgba(255,255,255,0.1);
-        }
-        details.sit-rep-details summary:hover { background: rgba(255,255,255,0.02); }
-        
-        .summary-snapshot { font-size: 14px; font-weight: 800; color: var(--accent); margin-left: auto; }
-        
-        details.sit-rep-details[open] summary small { 
-          display: inline !important; font-weight: 600; margin-left: 10px; 
-          padding-right: 5px; color: #ffffff; opacity: 0.6; text-transform: none; 
-          font-size: 13px;
-        }
-        details.sit-rep-details summary small {
-          display: inline; font-weight: normal; margin-left: 8px; opacity: 0.5; text-transform: none; font-size: 11px;
-        }
-        details.sit-rep-details { 
-           background: #141414; border: 1px solid rgba(255,255,255,0.08); 
-           border-radius: 12px; margin-bottom: 0; padding: 0; transition: all 0.3s ease;
-           grid-column: span 1;
-           width: 100%;
-           overflow: hidden; position: relative; z-index: 1;
-           transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-           cursor: pointer;
-           backdrop-filter: blur(10px);
-                      box-shadow: 0 8px 32px rgba(0,0,0,0.3); /* Consistent glassmorphism shadow */
-
-           -webkit-backdrop-filter: blur(10px);
-        }
-        details.sit-rep-details:nth-child(5) { 
-           grid-column: span 2; 
-        }
-        details.sit-rep-details:hover { 
-           border-color: rgba(255,255,255,0.4);
-           box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 20px rgba(52, 152, 219, 0.4); /* Softer glow */
-           transform: translateY(-8px);
-           z-index: 2;
-           filter: brightness(1.1);
-        }
-        details.sit-rep-details:hover summary span:first-child {
-           transform: scale(1.3) translateY(-4px);
-        }
-        details.sit-rep-details:active {
-           transform: scale(0.98); /* Slightly shrink on click */
-           box-shadow: 0 0 15px rgba(52, 152, 219, 0.15), inset 0 0 5px rgba(52, 152, 219, 0.05);
-           transition: transform 0.1s ease-out, box-shadow 0.1s ease-out; /* Quick transition for active state */
-        }
-        details.sit-rep-details[open] { 
-           grid-column: span 3 !important; z-index: 100;
-           opacity: 1 !important;
-           box-shadow: 0 15px 50px rgba(0,0,0,1);
-           border-color: rgba(255,255,255,0.25);
-        }
-        details.sit-rep-details.locked-card {
-          opacity: 0.4;
-          filter: grayscale(1);
-          cursor: not-allowed;
-          pointer-events: none; /* Disable default details toggle */
-          border-color: rgba(255,255,255,0.05) !important;
-        }
-        /* Stability and Dimming during animation */
-        .briefing-sections-grid:has(details[open]) details:not([open]) { opacity: 0.3; filter: grayscale(1); pointer-events: none; }
-        
-        @keyframes row-entrance {
-          from { opacity: 0; transform: translateX(-12px); }
-          to { opacity: 1; transform: translateX(0); }
-        }
-
-        .todo-item.essentials-item {
-          display: flex; align-items: stretch; padding: 0; border-bottom: 1px solid rgba(255,255,255,0.05); 
-          font-size: inherit; animation: row-entrance 0.4s ease-out backwards;
-          background: transparent; margin-bottom: 0;
-        }
-        .todo-item.essentials-item .gear-item-packable { flex: 1; }
-        .gear-item-packable { display: inline-flex; align-items: center; gap: 4px; transition: all 0.3s ease; }
-        .pack-icon { 
-          cursor: pointer; font-size: 24px; opacity: 0.6; transition: all 0.2s ease;
-          user-select: none; filter: grayscale(1); margin-left: 8px; 
-          border: 2px solid rgba(255,255,255,0.2); /* Gray border for unpacked */
-          border-radius: 4px; /* Slightly rounded corners for the border */
-          padding: 2px; /* Add some padding so the border doesn't touch the emoji */
-        }
-        .pack-icon:hover { opacity: 1; transform: scale(1.2); filter: grayscale(0); border-color: rgba(255,255,255,0.5); }
-        .pack-icon.active { opacity: 1; filter: grayscale(0); border-color: transparent; /* No border when packed */ }        
-
-        .pack-icon.pack-all { float: left; margin-right: 12px; font-size: 28px; opacity: 0.4; margin-top: -2px; }
-        .pack-icon.pack-all.active { opacity: 1; filter: grayscale(0); }
-
-        h3 .pack-icon { font-size: 32px; opacity: 0.8; vertical-align: middle; }
-        h3 .pack-all { float: left; margin-right: 15px; margin-top: -2px; }
-        
-        .gear-item-packable .custom-tooltip { bottom: 125%; left: 50%; transform: translateX(-50%); }
-
-        @keyframes grid-glow-night { 0%, 100% { box-shadow: 0 0 5px rgba(162, 155, 254, 0.2); } 50% { box-shadow: 0 0 15px rgba(162, 155, 254, 0.5); } }
-        @keyframes grid-glow-storm { 0%, 100% { box-shadow: 0 0 5px rgba(255, 118, 117, 0.3); } 50% { box-shadow: 0 0 20px rgba(255, 118, 117, 0.6); } }
-        .rose-glow-night { animation: grid-glow-night 3s infinite ease-in-out; border: 1px solid rgba(162, 155, 254, 0.3) !important; }
-        .rose-glow-storm { animation: grid-glow-storm 1.5s infinite ease-in-out; border: 1px solid rgba(255, 118, 117, 0.5) !important; }
-        @keyframes pulse-success { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.9; } }
-
-        .essentials-check { width: 18px; height: 18px; cursor: pointer; accent-color: #2ecc71; margin-right: 10px; }
-        .essentials-check:checked + span { opacity: 0.5; text-decoration: line-through; }
-
-        .category-footer {
-          margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1);
-          display: flex; justify-content: flex-end; font-size: 10px;
-          text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6; gap: 15px;
-        }
-        
-        .weight-legend {
-           font-size: 11px; opacity: 1; display: flex; gap: 20px; margin-top: 15px;
-           border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;
-           justify-content: center;
-        }
-        .weight-legend span { cursor: help; position: relative; display: inline-flex; align-items: center; transition: opacity 0.2s; }
-        .weight-legend span:hover { opacity: 1; }
-        .weight-legend span::before { content: '▬'; margin-right: 8px; font-weight: bold; font-size: 18px; }
-        .weight-legend .blue-line::before { color: #3498db; text-shadow: 0 0 5px #3498db; }
-        .weight-legend .green-line::before { color: #2ecc71; text-shadow: 0 0 5px #2ecc71; }
-
-        .sky-track { display: flex; gap: 4px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -ms-overflow-style: none; }
-        .sky-track::-webkit-scrollbar { display: none; }
-        .sky-node { flex: 0 0 42px; display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 6px 2px; border: 1px solid rgba(255,255,255,0.05); }
-        .sky-node.day { background: linear-gradient(to bottom, #1e3a8a22, transparent); }
-        .sky-node.night { background: linear-gradient(to bottom, #00000044, transparent); }
-        .sky-node .time { font-size: 9px; font-weight: 800; margin-bottom: 4px; opacity: 0.5; }
-        .sky-node .icon { font-size: 18px; margin-bottom: 2px; }
-        .sky-node .exposure { font-size: 8px; font-weight: 900; text-transform: uppercase; }
-        .sky-insight { font-size: 13px; line-height: 1.4; color: #cbd5e0; margin-top: 8px; font-style: italic; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px; }
-      </style>
-    `;
+    return include('StylesBriefing');
   },
 
   /**
@@ -436,7 +144,7 @@ const SituationReportView = {
     const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}"`;
     const clickHandler = `onclick="openGearActionPopover(event, this)"`;
 
-    const normName = GearUtils.normalize(cleanNameForJs);
+    const normName = CommonUtils.normalizeGearName(cleanNameForJs);
     return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};">` +
              `<div style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
@@ -664,44 +372,24 @@ const SituationReportView = {
   },
 
   renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
-
+    const compass = EnvironmentUtils.getCardinalDirection(windDeg);
+    const lee = EnvironmentUtils.getLeeSideContext(windDeg);
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    const idx = Math.round(windDeg / 45) % 8; // Wind direction index (0-7)
-    const compass = directions[idx];
 
-    // Terrain Shield: Calculation for the protected (lee) side of topographic features
-    const leeIdx = (idx + 4) % 8;
-    const leeCompass = directions[leeIdx];
-    const leeSideName = {
-      'N': 'North', 'NE': 'North-East', 'E': 'East', 'SE': 'South-East',
-      'S': 'South', 'SW': 'South-West', 'W': 'West', 'NW': 'North-West'
-    }[leeCompass];
+    const terrainShieldHtml = windSpeed >= 15 ? `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 14px; color: #a29bfe;">🛡️ <b>Terrain Shield:</b> Seeking the <b>${lee.fullName} (${lee.compass})</b> side of a hill or ridge will provide maximum protection from the ${windSpeed}km/h inflow.</div>` : "";
 
-    const terrainShieldHtml = windSpeed >= 15 ? 
-      `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 14px; color: #a29bfe;">` +
-        `🛡️ <b>Terrain Shield:</b> Seeking the <b>${leeSideName} (${leeCompass})</b> side of a hill or ridge will provide maximum protection from the ${windSpeed}km/h inflow.` +
-      `</div>` : "";
-    
     // Granular Moon Phase mapping
-    const isFullMoon = moonPhase > 0.4 && moonPhase <= 0.6;
-    const p = moonPhase;
-    let mE = "🌑", mN = "New Moon";
-    if (p > 0.05 && p <= 0.2) { mE = "🌒"; mN = "Waxing Crescent"; }
-    else if (p > 0.2 && p <= 0.3) { mE = "🌓"; mN = "First Quarter"; }
-    else if (p > 0.3 && p <= 0.45) { mE = "🌔"; mN = "Waxing Gibbous"; }
-    else if (p > 0.45 && p <= 0.55) { mE = "🌕"; mN = "Full Moon"; }
-    else if (p > 0.55 && p <= 0.7) { mE = "🌖"; mN = "Waning Gibbous"; }
-    else if (p > 0.7 && p <= 0.8) { mE = "🌗"; mN = "Last Quarter"; }
-    else if (p > 0.8 && p <= 0.95) { mE = "🌘"; mN = "Waning Crescent"; }
-
+    const isFullMoon = EnvironmentUtils.isHighAmbientLight(moonPhase);
+    const mE = EnvironmentUtils.getMoonEmoji(moonPhase);
+    const mN = EnvironmentUtils.getMoonPhaseName(moonPhase);
     // Context-aware Moon Logic for Tooltip
     let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>. `;
-    if (p <= 0.1 || p >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
+    if (moonPhase <= 0.1 || moonPhase >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
     else if (isFullMoon) mExplanation += `As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
-    else if (p < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
-    else mExplanation += `In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
+    else if (moonPhase < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
+    else mExplanation += ` In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-      const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(p * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
+    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(moonPhase * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
 
     const hazardColor = "#ff7675"; // Warning Red
     const advisoryColor = "#f1c40f"; // Advisory Yellow
@@ -715,17 +403,8 @@ const SituationReportView = {
     else if (windSpeed >= 15 || temp < 10) sType = "Solid Inner Tent (Draft Protection)"; // Moderate wind or cold
     else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
-    // Context-aware Shelter Logic for Tooltip
-    let sExplanation = "";
-    if (sType.includes("Double-Wall")) sExplanation = `Heavy rain (${rain}%) predicted. A <b>double-wall tent</b> with a bathtub floor prevents splash-back and flooding.`;
-    else if (sType.includes("Standard")) sExplanation = `Standard 3-season <b>tent</b> recommended. Moderate wind (${windSpeed}km/h) and temps don't require specialized aerodynamic shapes.`;
-    else if (sType.includes("Pyramid")) sExplanation = `Enclosed, steep-walled <b>Pyramid</b> or Tunnel shapes are highly aerodynamic. Best for stability in high-wind gale conditions.`;
-    else if (sType.includes("Net")) sExplanation = `<b>Net</b> strategy for max airflow. Best for hot nights (${temp}ºC) to prevent condensation while stopping insects.`;
-    else if (sType.includes("Solid Inner")) sExplanation = `<b>Solid wall tent</b> traps warm air and blocks drafts, protecting from wind chill or low temps.`;
-    else if (sType.includes("Bivy")) sExplanation = `Minimalist <b>bivy/tarp</b> setup. Stable, warm conditions allow for significant weight savings here.`;
-
     const isDynamic = sType !== "Standard Tent (3-Season)"; // Highlight if not standard
-    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">${sExplanation}</div></div>` : "";
+    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? '#e67e22' : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">Shelter recommendation based on predicted precipitation and wind force.</div></div>` : "";
 
     // Ground Stakes Logic (based on wind speed)
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
@@ -733,97 +412,27 @@ const SituationReportView = {
     const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? '#e67e22' : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
-    const isCondensationRisk = humidity >= 85 && temp < 10; // Use 'temp' from arguments
+    const isCondensationRisk = humidity >= 85 && temp < 10;
     const isBugsSeason = month >= 3 && month <= 8 && temp > 10;
     const isTickSeason = month >= 2 && month <= 9 && temp > 4;
     const isHeatStress = temp >= 30;
     const isColdExposure = temp <= 4;
+    const isStorm = windSpeed >= 40;
 
-    // Additional tactical advice based on conditions
     let envAdvice = "";
     if (isCondensationRisk) {
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: #a29bfe;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #a29bfe);">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;"><b>Topographical Hazard:</b> High humidity (${humidity}%) and cold air settling in low points create "thermal sinks." Avoid riverbeds and depressions to prevent severe condensation and thermal loss.</div></div>`;
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">⛰️</span><span style="margin-left: 18px;">Pitch on a rise.</span></small><div class="custom-tooltip" style="width:200px;">Cold air behaves like water, flowing downhill into "sinks." Pitching on a slight rise keeps you in warmer, drier air.</div></div>`;
-      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">⛺</span> <b>Ventilation:</b><br><span style="margin-left: 18px;">Leave doors open.</span></small><div class="custom-tooltip" style="width:200px;"><b>Active Airflow:</b> High humidity (${humidity}%) and cold air create condensation risks. Leaving the vestibule open allows moist breath to escape before it turns into "internal rain."</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: #a29bfe;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #a29bfe);">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create sinks. Avoid riverbeds.</div></div>`;
     }
-    if (isColdExposure && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">🥶</span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Store water bottles inverted to prevent freezing at the cap. Consider a pee bottle to avoid leaving the warmth of your sleeping bag.</div></div>`;
-    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Anchor with rocks.</span></small><div class="custom-tooltip" style="width:200px;">Supplement stakes with large rocks or logs, especially on guylines. Lower your tent pitch if possible to reduce wind profile.</div></div>`;
-    if (rain >= 50 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">🌧️</span> <b>Heavy Rain:</b><br><span style="margin-left: 18px;">Dig a trench.</span></small><div class="custom-tooltip" style="width:200px;">In prolonged heavy rain, a small trench around your tent can divert water away from the footprint and prevent pooling.</div></div>`;
-    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Active biological hazard. Use mesh protection and avoid tall, unventilated grass where swarms gather.</div></div>`;
-    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Ticks are active above 7ºC. Check gaiters and body for hitchhikers when moving through brush.</div></div>`;
-    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ff7675);">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Direct sun on a tent can increase interior temps by 10ºC+. Deep shade is critical for thermal recovery.</div></div>`;
-    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Tie small strings to your guylines to divert water runoff to the ground before it reaches the bivy or inner tent.</div></div>`;
+    if (isColdExposure && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">🥶</span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Invert bottles to prevent freezing at the cap.</div></div>`;
+    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Anchor with rocks.</span></small><div class="custom-tooltip" style="width:200px;">Supplement stakes with rocks.</div></div>`;
+    if (rain >= 50 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">🌧️</span> <b>Heavy Rain:</b><br><span style="margin-left: 18px;">Dig a trench.</span></small><div class="custom-tooltip" style="width:200px;">Divert water from pooling.</div></div>`;
+    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f1c40f);">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Use mesh protection.</div></div>`;
+    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Check gear and body.</div></div>`;
+    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${hazardColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ff7675);">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Seek deep shade for recovery.</div></div>`;
+    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Divert water runoff.</div></div>`;
+    if (recentRain && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Reduced stake power.</div></div>`;
 
-    if (recentRain && isOvernight) envAdvice += `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${advisoryColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #3498db);">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.</div></div>`;
-
-    const isStorm = windSpeed >= 40;
-    const stormStyles = `
-      <style>
-        @keyframes info-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
-        @keyframes shield-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
-        @keyframes storm-glow { 0%, 100% { border-color: #ff7675; box-shadow: 0 0 5px rgba(255,118,117,0.3); } 50% { border-color: #ff4757; box-shadow: 0 0 15px rgba(255,118,117,0.6); } }
-        details.tactical-dive summary { 
-          outline: none; cursor: pointer; font-weight: bold; font-size: 11px;
-          list-style: none; display: flex; align-items: center; gap: 5px; color: #ffffff; 
-        }
-        details.tactical-dive summary::-webkit-details-marker { display: none; }
-        details.tactical-dive summary::marker { display: none; content: ""; }
-        .env-tactics-bg {
-          background: linear-gradient(145deg, rgba(20, 20, 20, 0.85), rgba(10, 10, 10, 0.9));
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          border-radius: 12px;
-          padding: 20px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-        } /* Background for the expanded tactics section */
-        
-        .pitch-assistant-details {
-          background: rgba(0, 0, 0, 0.4);
-          backdrop-filter: blur(5px);
-          -webkit-backdrop-filter: blur(5px);
-          border-radius: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          padding: 5px 10px;
-        }
-
-        .wind-rose-instrument {
-          display: grid; 
-          grid-template-columns: repeat(5, 45px); 
-          grid-template-rows: repeat(5, 45px); 
-          gap: 6px; 
-          justify-content: center;
-          align-content: center;
-          text-align: center; 
-          margin: 15px auto; 
-          padding: 30px; 
-          position: relative;
-          background: radial-gradient(circle, transparent 60%, rgba(52, 152, 219, 0.05) 61%, transparent 65%),
-                      radial-gradient(circle, #151515 0%, #050505 100%);
-          border-radius: 50%;
-          width: 300px;
-          max-width: 100%;
-          aspect-ratio: 1 / 1;
-        }
-        .wind-rose-instrument > div { transition: transform 0.2s ease, color 0.2s ease; }
-        .wind-rose-instrument > div:hover {
-          color: var(--accent) !important; 
-          transform: scale(1.2); 
-          z-index: 10; 
-        }
-        @keyframes cardinal-reveal { 0% { transform: scale(0.8) rotate(-15deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
-        .cardinal-label {
-           font-family: inherit; font-weight: 800; font-size: 20px; 
-           text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
-           animation: cardinal-reveal 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
-        }
-        .env-details-container > div:last-child { 
-          border-bottom: none !important; 
-          margin-bottom: 0 !important; 
-          padding-bottom: 0 !important; 
-        }
-      </style>
-    `;
+    const stormStyles = include('StylesEnvTactics');
 
     // 5x5 Wind Rose Grid Mapping: [0-24 indices]
     // Mapping cardinal directions and center (-1) to specific grid slots
@@ -844,11 +453,11 @@ const SituationReportView = {
         tooltip = `<b>Shelter Site</b><br>Oriented rear-towards-${compass} for stability.`;
         interactive = true;
       } else if (val === -2) {
-        const isMoonPos = isOvernight && (gridIdx === 3);
+        const isMoonPos = isOvernight && (gridIdx === 3); 
         if (isMoonPos) {
           content = mE;
           style = (isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);') + ' font-size: 24px;';
-          tooltip = `<b>${mN}</b><br>${Math.round(p * 100)}% cycle<br>⬆️ ${moonrise} ⬇️ ${moonset}`;
+          tooltip = `<b>${mN}</b><br>${Math.round(moonPhase * 100)}% cycle<br>⬆️ ${moonrise} ⬇️ ${moonset}`;
           interactive = true;
         } else if (gridIdx === 11 && isBugsSeason) {
           content = "🦟";
@@ -882,10 +491,10 @@ const SituationReportView = {
           interactive = true;
         }
       } else {
-        const isWindOrigin = val === idx; // Corrected variable reference to resolve ReferenceError
+        const isWindOrigin = val === (Math.round((windDeg || 0) / 45) % 8);
         const isCardinal = [0, 2, 4, 6].includes(val);
         
-        content = directions[val]; // Default content is the cardinal direction
+        content = EnvironmentUtils.getCardinalDirection(val * 45); 
         tooltip = `<b>${directions[val]}</b>`; // Default tooltip
 
         if (isWindOrigin) {
@@ -943,9 +552,9 @@ const SituationReportView = {
 
     // Context-aware Moon Logic
     let mExplanationText = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>.`;
-    if (p <= 0.1 || p >= 0.9) mExplanationText += ` As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
+    if (moonPhase <= 0.1 || moonPhase >= 0.9) mExplanationText += ` As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
     else if (isFullMoon) mExplanationText += ` As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
-    else if (p < 0.5) mExplanationText += ` In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
+    else if (moonPhase < 0.5) mExplanationText += ` In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
     else mExplanationText += ` In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
     const content = `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 0 0 12px 0;"></div>` +
@@ -1002,9 +611,7 @@ const SituationReportView = {
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
     const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
     let severity = 0, reasons = [], color = "";
-    
-    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    const compass = directions[Math.round((slot.windDeg || 0) / 45) % 8];
+    const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
     const windLabel = `(${compass} @ ${w}km/h)`;
 
     if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {

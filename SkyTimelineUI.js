@@ -377,7 +377,7 @@ const SkyTimelineUI = {
     if (isCold) icon = "❄️";
     
     if (isNight && !isRainy && !isStormy && !isFoggy) {
-      const moon = this._getMoonEmoji(moonPhase);
+      const moon = EnvironmentUtils.getMoonEmoji(moonPhase);
       if (isCloudy || isPartlyCloudy) {
         const moonOpacity = isPartlyCloudy ? 0.6 : 0.25;
         icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
@@ -421,26 +421,6 @@ const SkyTimelineUI = {
 
   _formatTime(dt) {
     return new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  },
-
-  _getMoonEmoji(p) {
-    if (p < 0.05 || p > 0.95) return "🌑";
-    if (p < 0.25) return "🌒";
-    if (p < 0.45) return "🌓";
-    if (p < 0.55) return "🌔";
-    if (p < 0.75) return "🌖";
-    if (p < 0.95) return "🌘";
-    return "🌑";
-  },
-
-  _getMoonPhaseName(p) {
-    if (p < 0.05 || p > 0.95) return "New Moon";
-    if (p < 0.25) return "Waxing Crescent";
-    if (p < 0.45) return "First Quarter";
-    if (p < 0.55) return "Full Moon";
-    if (p < 0.75) return "Last Quarter";
-    if (p < 0.95) return "Waning Crescent";
-    return "New Moon";
   },
 
   /**

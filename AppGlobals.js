@@ -4,10 +4,13 @@
 const APP_VERSION = "v1.4.0-2024.04.28"; // UI: Integrated Checklist into Briefing
 
 /**
- * GearUtils: Shared utility methods for gear processing.
+ * CommonUtils: Shared utility methods for string processing and HTML manipulation.
  */
-const GearUtils = {
-  normalize(s) {
+const CommonUtils = {
+  /**
+   * Normalizes a gear name for matching by stripping HTML, emojis, and common modifiers.
+   */
+  normalizeGearName(s) {
     if (!s) return "";
     return s.toString()
       .replace(/<[^>]*>?/gm, '') // Strip HTML tags
@@ -16,6 +19,18 @@ const GearUtils = {
       .replace(/\s+/g, ' ') // Collapse extra whitespace
       .trim()
       .toLowerCase();
+  },
+
+  stripHtml(s) {
+    return s ? s.toString().replace(/<[^>]*>?/gm, '') : "";
+  },
+
+  stripEmojis(s) {
+    return s ? s.toString().replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') : "";
+  },
+
+  capitalize(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
   }
 };
 
@@ -73,18 +88,6 @@ const InputValidator = {
     return { ...params, cityInput: trimmedLoc };
   }
 };
-
-/**
- * Includes a file's content into the template.
- * Using createTemplateFromFile ensures nested includes are also evaluated.
- */
-function include(filename) {
-  try {
-    return HtmlService.createTemplateFromFile(filename).evaluate().getContent();
-  } catch (e) {
-    return `<!-- Error including ${filename}: ${e.message} -->`;
-  }
-}
 
 /**
  * AppGlobals: RPC Entry points, Error Handling, and Session Management
@@ -224,11 +227,11 @@ const PackingService = {
       const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
       const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
       
-      const validNormNames = [...libraryNames, ...baseNames].map(n => GearUtils.normalize(n));
+      const validNormNames = [...libraryNames, ...baseNames].map(n => CommonUtils.normalizeGearName(n));
       const packed = this.getPackedItems();
       
       const cleaned = packed.filter(itemName => {
-        const norm = GearUtils.normalize(itemName);
+        const norm = CommonUtils.normalizeGearName(itemName);
         return validNormNames.includes(norm) || dynamicKeywords.some(k => norm.includes(k));
       });
 
@@ -237,161 +240,6 @@ const PackingService = {
   }
 };
 
-function onOpen() {
-  const ui = SpreadsheetApp.getUi();
-  const optionsMenu = ui.createMenu('⚙️ System Options')
-    .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
-    .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
-    .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
-    .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
-    .addItem('🌟 Bucket List', 'showBucketListDialog')
-    .addSeparator();
-
-  // Only show migration option if currently using Sheets
-  if (CONFIG.DATA_SOURCE === 'SHEETS') {
-    optionsMenu.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo')
-               .addSeparator();
-  }
-
-  optionsMenu.addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches');
-
-  ui.createMenu('🏔️ Trip Planner')
-    .addItem('🏔️ Plan Trip', 'showGearDialog')
-    .addItem('🔄 Sync My Gear', 'showSyncDialog')
-    .addSeparator()
-    .addSubMenu(optionsMenu)
-    .addToUi();
-}
-
-/**
- * Web App Entry Point.
- * Serves the UI from Dialog.html.
- */
-function doGet() {
-  return HtmlService.createTemplateFromFile('Dialog')
-    .evaluate().setTitle('Trip Planner')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-}
-
-function showGearDialog() {
-  // Using the exact casing 'Dialog' is critical.
-  const html = HtmlService.createTemplateFromFile('Dialog')
-      .evaluate()
-      .setWidth(1100)
-      .setHeight(850);
-
-  SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
-}
-
-function showAstroEventsDialog(loc = null) {
-  const template = HtmlService.createTemplateFromFile('AstroEventsDialog');
-  
-  // Auto-detect location for initial UI state, matching Step 2 logic
-  const state = getLastMissionState();
-  const weatherMode = state.params?.weatherMode || "live";
-  let target = loc;
-
-  if (weatherMode === 'mock') target = "Mock City";
-  else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
-
-  // Extract coordinates for Stellarium links (defaults to Madrid for fresh starts)
-  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
-  template.initialCoords = JSON.stringify(coords);
-
-  // Pass already fetched astro events if available for instant loading
-  const lastResult = state.result;
-  const initialEvents = lastResult?.weather?.astroEvents || [];
-  template.events = JSON.stringify(initialEvents);
-
-  template.initialLocation = target;
-  template.weatherMode = weatherMode;
-
-  const html = template.evaluate()
-      .setWidth(750)
-      .setHeight(650);
-
-  try {
-    SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook');
-  } catch (e) {
-    return html.getContent();
-  }
-}
-
-function showLunarPhaseDialog(loc = null) {
-  const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
-
-  // Auto-detect location for initial UI state, matching Step 2 logic
-  const state = getLastMissionState();
-  const weatherMode = state.params?.weatherMode || "live";
-  let target = loc;
-
-  if (weatherMode === 'mock') target = "Mock City";
-  else if (!target) target = state.result?.weather?.location || state.params?.cityInput || "London";
-
-  // Extract coordinates for Stellarium links (defaults to Madrid for fresh starts)
-  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
-  template.initialCoords = JSON.stringify(coords);
-
-  // Pass already fetched astro events if available from the last mission result
-  const lastResult = getLastMissionState().result;
-  const initialEvents = lastResult?.weather?.astroEvents || []; // Ensure it's an array
-  template.events = JSON.stringify(initialEvents); // Renamed variable
-
-  template.initialLocation = target;
-  template.weatherMode = weatherMode;
-
-  const html = template.evaluate()
-      .setWidth(750)
-      .setHeight(650);
-
-  try {
-    SpreadsheetApp.getUi().showModalDialog(html, 'Lunar Phase Forecast');
-  } catch (e) {
-    return html.getContent();
-  }
-}
-
-function showSettingsDialog() {
-  const template = HtmlService.createTemplateFromFile('SettingsDialog');
-  template.initialData = getSettingsData();
-  const html = template.evaluate();
-  try {
-    SpreadsheetApp.getUi().showModalDialog(html.setWidth(850).setHeight(750), 'Gear Weight Settings');
-  } catch (e) {
-    // showModalDialog fails when running as a standalone Web App.
-    // Return evaluated HTML content string for the client-side to render an overlay.
-    return html.getContent();
-  }
-}
-
-/**
- * Shows the standalone Gear Logic Manager dialog.
- */
-function showLogicManagerDialog() {
-  const template = HtmlService.createTemplateFromFile('SettingsDialog');
-  // We flag this so the HTML knows to scroll straight to the Logic Manager
-  template.initialData = { ...getSettingsData(), focusLogic: true };
-  const html = template.evaluate();
-  try {
-    SpreadsheetApp.getUi().showModalDialog(html.setWidth(900).setHeight(750), '🤖 Gear Logic Manager');
-  } catch (e) {
-    return html.getContent();
-  }
-}
-
-function showSyncDialog() {
-  const template = HtmlService.createTemplateFromFile('SyncDialog');
-  const html = template.evaluate()
-      .setWidth(500)
-      .setHeight(450);
-
-  try {
-    SpreadsheetApp.getUi().showModalDialog(html, 'Sync PackWizard Library');
-  } catch (e) {
-    return html.getContent();
-  }
-}
 
 /**
  * Main RPC bridge called from Dialog.html
