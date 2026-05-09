@@ -469,46 +469,26 @@ function updateProgressBar(skipCelebration = false) {
   const ftWeightBar = document.getElementById('ft-weight-bar');
   const ftLimitMarker = document.getElementById('ft-limit-marker');
   const ftLegend = document.getElementById('ft-legend');
-  const ftWornCount = document.getElementById('ft-worn-count');
-  const ftWornWeight = document.getElementById('ft-worn-weight'); // This is total worn weight
-  const ftConsCount = document.getElementById('ft-cons-count');
-  const ftConsWeight = document.getElementById('ft-cons-weight'); // This is total consumable weight
-  const ftCarryCount = document.getElementById('ft-carry-count');
-  const ftCarryWeight = document.getElementById('ft-carry-weight'); // This is total base/carry weight
   const ftPackAllBtn = document.getElementById('ft-pack-all-btn');
   const ftPackAllText = document.getElementById('ft-pack-all-text');
   const ftPackAllIcon = document.getElementById('ft-pack-all-icon');
 
-  if (ftWornCount) ftWornCount.innerText = `(${packedWornCount}/${totalWornItems})`;
-  if (ftWornWeight) ftWornWeight.innerText = packedWornWeight.toFixed(2);
+  document.getElementById('ft-worn-count').innerText = `(${packedWornCount}/${totalWornItems})`;
+  document.getElementById('ft-worn-weight').innerText = packedWornWeight.toFixed(2);
+  document.getElementById('ft-cons-count').innerText = `(${packedConsCount}/${totalConsumableItems})`;
+  document.getElementById('ft-cons-weight').innerText = packedConsWeight.toFixed(2);
+  document.getElementById('ft-carry-count').innerText = `(${packedBaseCount}/${totalBaseItems})`;
+  document.getElementById('ft-carry-weight').innerText = packedBaseWeight.toFixed(2);
 
-  const ftWornBar = document.getElementById('ft-worn-progress-bar');
-  if (ftWornBar) {
-    const wornPercent = totalWornItems > 0 ? (packedWornCount / totalWornItems) * 100 : 0;
-    ftWornBar.style.width = wornPercent + '%';
-    ftWornBar.style.backgroundColor = (wornPercent >= 100 && totalWornItems > 0) ? '#3498db' : '#95a5a6';
-  }
+  // Segmented Bar Weight Distribution Logic
+  const maxScale = Math.max(12, packTotalWeight * 1.1, (packedWeight + packedWornWeight) * 1.1);
+  const carrySeg = document.getElementById('ft-carry-segment');
+  const consSeg = document.getElementById('ft-cons-segment');
+  const wornSeg = document.getElementById('ft-worn-segment');
 
-  if (ftConsCount) ftConsCount.innerText = `(${packedConsCount}/${totalConsumableItems})`;
-  if (ftConsWeight) ftConsWeight.innerText = packedConsWeight.toFixed(2);
-
-  const ftConsBar = document.getElementById('ft-cons-progress-bar');
-  if (ftConsBar) {
-    const consPercent = totalConsumableItems > 0 ? (packedConsCount / totalConsumableItems) * 100 : 0;
-    ftConsBar.style.width = consPercent + '%';
-    ftConsBar.style.backgroundColor = 'white'; // Forced to white regardless of completion
-  }
-
-  if (ftCarryCount) ftCarryCount.innerText = `(${packedBaseCount}/${totalBaseItems})`;
-  if (ftCarryWeight) ftCarryWeight.innerText = packedBaseWeight.toFixed(2);
-
-  const ftCarryBar = document.getElementById('ft-carry-progress-bar');
-  if (ftCarryBar) {
-    const carryPercent = totalBaseItems > 0 ? (packedBaseCount / totalBaseItems) * 100 : 0;
-    ftCarryBar.style.width = carryPercent + '%';
-    // Turn green when all base gear is packed
-    ftCarryBar.style.backgroundColor = (carryPercent >= 100 && totalBaseItems > 0) ? '#2ecc71' : '#FA8072'; // Salmon color
-  }
+  if (carrySeg) carrySeg.style.width = (packedBaseWeight / maxScale * 100) + '%';
+  if (consSeg) consSeg.style.width = (packedConsWeight / maxScale * 100) + '%';
+  if (wornSeg) wornSeg.style.width = (packedWornWeight / maxScale * 100) + '%';
 
   const isAllPacked = percent >= 100 && totalVisibleItemsCount > 0;
   const ulTarget = lastApiResult.ulTarget || 5.0;
@@ -527,8 +507,7 @@ function updateProgressBar(skipCelebration = false) {
   }
 
   // Weight Bar Logic
-  const maxScale = Math.max(12, baseWeight * 1.2, packedWeight * 1.2);
-  if (ftWeightBar) ftWeightBar.style.width = (packedWeight / maxScale * 100) + '%';
+  // ... carrySeg and consSeg handle total packed weight together
   if (ftLimitMarker) ftLimitMarker.style.left = (missionLimit / maxScale * 100) + '%';
 
   // Professional Color Transitions
