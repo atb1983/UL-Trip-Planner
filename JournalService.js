@@ -21,6 +21,7 @@ const JournalService = {
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const act = r.activity || "Mission";
       const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
+      const astroEvents = r.weather?.astroEvents || [];
       const hourlyData = r.weather?.days?.[0]?.hourly || [];
       const wikiLink = this.searchWikipedia(loc);
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
@@ -86,6 +87,7 @@ const JournalService = {
             .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
             .gear-icon { width: 20px; text-align: center; }
             .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
+            .advice-card { padding: 8px; border-left: 4px solid #f1c40f; background: #fffdf0; margin-bottom: 8px; border-radius: 4px; border: 1px solid #eee; }
           </style>
         </head>
         <body>
@@ -126,15 +128,45 @@ const JournalService = {
               </div>
               <div class="grid-row">
                 <div class="grid-cell"><div class="label">Moon & Astro</div><div class="val">🌙 ${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</div></div>
+                <div class="grid-cell"><div class="label">Pitch Strategy</div><div class="val">${r.snapshots?.pitch || 'Standard Site Selection'}</div></div>
               </div>
             </div>
+
+            ${astroEvents.length > 0 ? `
+            <div style="margin-top: 10px;">
+              <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Celestial Outlook & Sky Map</div>
+              <div class="gear-grid">
+                ${astroEvents.slice(0, 5).map(ev => {
+                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  return `
+                  <div class="gear-row">
+                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                    <div class="gear-cell"><b>${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
+
             ${hourlyData.length > 0 ? `
               <div style="margin-top: 15px;">
-                <div class="section-title" style="margin-bottom: 8px;">Temperature Trend</div>
-                ${VisualizationService.generateTemperatureGraphSvg(hourlyData)}
+                <div class="section-title" style="margin-bottom: 8px;">Meteorological Intel & Trends</div>
+                <div style="display: table; width: 100%;">
+                  <div style="display: table-row;">
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateRainGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Rain Probability</div></div>
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateWindGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Wind Speed</div></div>
+                  </div>
+                </div>
               </div>` : ''}
-            ${r.snapshots?.pitch ? `<div style="margin-top: 8px; font-size: 9px; color: #666;"><b>Pitch Guide:</b> ${r.snapshots.pitch}</div>` : ''}
           </div>
+
+          ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
+          <div class="section">
+            <div class="section-title">Mission Tactics & Rocket Tips</div>
+            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
+            ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
+          </div>` : ''}
+
           <div class="section">
             <div class="section-title">Trip Logistics</div>
             <div class="grid">
@@ -195,6 +227,7 @@ const JournalService = {
       const narrative = this.generateAdventureNarrative(j, r);
       const hourlyData = r.weather?.days?.[0]?.hourly || [];
       const startIdx = parseInt(r.startDate) || 0;
+      const astroEvents = r.weather?.astroEvents || [];
       
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
@@ -335,10 +368,32 @@ const JournalService = {
                 <div class="grid-cell"><span class="label">Pitch Guide</span><span class="val">${r.snapshots?.pitch || 'Standard Site Selection'}</span></div>
               </div>
             </div>
+
+            ${astroEvents.length > 0 ? `
+            <div style="margin-top: 10px;">
+              <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Celestial Outlook & Sky Map</div>
+              <div class="gear-grid">
+                ${astroEvents.slice(0, 5).map(ev => {
+                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  return `
+                  <div class="gear-row">
+                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                    <div class="gear-cell"><b>${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
+
             ${hourlyData.length > 0 ? `
               <div style="margin-top: 15px;">
-                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">24H Temperature Trend Profile</div>
-                ${VisualizationService.generateTemperatureGraphSvg(hourlyData)}
+                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 5px;">Environmental Intelligence Trends</div>
+                <div style="display: table; width: 100%;">
+                  <div style="display: table-row;">
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateRainGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Rain Probability</div></div>
+                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateWindGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Wind Speed</div></div>
+                  </div>
+                </div>
               </div>` : ''}
           </div>
 
