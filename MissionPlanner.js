@@ -79,6 +79,7 @@ class MissionPlanner {
       startDate: startDate,
       cityInput: cityInput,
       totalList: uniqueList, // Renamed from uniqueList to totalList to match SituationReportPresenter's parameter name
+      packedItems: packedItems,
       nutrition: nutrition,
       result: result,
       deployedAt: params.deployedAt || null,
