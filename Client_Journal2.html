@@ -1453,7 +1453,10 @@ window.renderTripLogs = function(query = '') {
 
   logs.forEach((logEntry, index) => {
     if (viewMode === 'list') {
-      const date = new Date(logEntry.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        const dateObj = new Date(logEntry.timestamp);
+        const day = dateObj.toLocaleDateString('en-GB', { day: '2-digit' });
+        const mon = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+
       const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
       const score = logEntry.missionParams?.briefing?.score?.value || '--';
       const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
@@ -1465,17 +1468,17 @@ window.renderTripLogs = function(query = '') {
       const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
       // Use measured actual weight if available, otherwise fallback to sum of packable items
       const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-      const statsHtml = showDetails ? ` &bull; 📦 ${itemCount} &bull; ⚖️ ${totalWeight.toFixed(2)}kg` : '';
+        const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
 
       const row = document.createElement('div');
       row.className = 'trip-log-list-row';
       row.onclick = (e) => window.loadLogEntry(logEntry.originalIndex, e);
       row.innerHTML = `
-        <div class="row-date">${date}</div>
+          <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div>
         <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
         <div class="row-info">
           <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'} ${reflectionEmoji}</div>
-          <div class="row-meta">${vibe} &bull; ${intensityIcon} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h${statsHtml}</div>
+            <div class="row-meta">${vibe} &bull; ${intensityIcon} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h &bull; ${statsHtml}</div>
         </div>
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
