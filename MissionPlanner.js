@@ -162,7 +162,11 @@ class MissionPlanner {
     result.visibilityContentHtml = reportData.visibilityContentHtml;
     result.gearLogicContentHtml = reportData.gearLogicContentHtml;
     result.envTacticsContentHtml = reportData.envTacticsContentHtml;
-    result.skyTimelineContentHtml = reportData.skyTimelineContentHtml;
+    result.celestialOutlookContentHtml = reportData.celestialOutlookContentHtml;
+    result.envTrendsContentHtml = reportData.envTrendsContentHtml;
+    result.forecastContentHtml = reportData.forecastContentHtml;
+    result.equipmentLoadoutHtml = reportData.equipmentLoadoutHtml;
+    result.nutritionSummaryHtml = reportData.nutritionSummaryHtml;
     result.adviceContentHtml = reportData.adviceContentHtml;
     result.techSummaryHtml = reportData.techSummaryHtml;
     result.essentialsList = reportData.essentialsList;

@@ -6,7 +6,8 @@ const SituationReportPresenter = {
     const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     let skyTimelineHtml = ""; // Initialize early to prevent ReferenceError
-    let primaryAstroEventSummary = 'No special events.'; // Move declaration here to avoid ReferenceError
+    let primaryAstroEventSummary = 'No special events.';
+    let primaryEvent = null;
     const astroEvents = weatherObj?.astroEvents || [];
 
     // Populate Sky Awareness Timeline if forecast data is available
@@ -15,7 +16,7 @@ const SituationReportPresenter = {
       
       // Filter to only the single closest relevant astro event for the timeline summary
       const { activeToday, nextEvent } = SkyTimelineUI._filterAstroEvents(astroEvents, new Date(d1.dt * 1000));
-      const primaryEvent = activeToday || nextEvent;
+      primaryEvent = activeToday || nextEvent;
       const filteredAstro = primaryEvent ? [primaryEvent] : [];
 
       if (primaryEvent) {
@@ -252,10 +253,14 @@ const SituationReportPresenter = {
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (nightContext.isNightMission ? "NIGHT MISSION" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
-    const skyTimelineContentHtml = this._prepareSkyTimelineContent(skyTimelineHtml); // This already returns content
+    
+    const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
+    const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
+    
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra);
+    const forecastContentHtml = SituationReportView.renderForecastContent(weatherObj.days || []);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -277,6 +282,32 @@ const SituationReportPresenter = {
       windGraphHtml = VisualizationService.generateWindGraphSvg(hourlyDataForGraphs);
     }
 
+    const envTrendsContentHtml = SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml);
+
+    // Prepare Grouped Loadout for PDF and persistent Gear view
+    const categories = [
+      { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
+      { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
+      { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
+      { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
+      { id: 'safety', label: '🩹 Safety', color: '#e74c3c' },
+      { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
+      { id: 'other', label: '📦 Other', color: '#95a5a6' }
+    ];
+    const grouped = {};
+    const packedMap = PackingService.getPackedMap();
+    totalList.forEach(item => {
+      const isVerified = item.isWorn || packedMap[item.name];
+      if (!isVerified) return;
+      const cat = item.categoryType || 'other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(item);
+    });
+
+    const totalPackWeight = totalList.reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
+    const ulTarget = context.ulTarget || 5.0;
+    const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
+    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, totalPackWeight, ulTarget);
 
     // 3. Prepare the grid HTML for the interactive cards
     const sections = [
@@ -335,13 +366,14 @@ const SituationReportPresenter = {
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       envTacticsContentHtml: envTacticsContentHtml,
-      skyTimelineContentHtml: skyTimelineContentHtml,
+      celestialOutlookContentHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
       extrasContentHtml: extrasContentHtml,
-      temperatureGraphHtml: temperatureGraphHtml,
-      rainGraphHtml: rainGraphHtml,
-      windGraphHtml: windGraphHtml,
+      envTrendsContentHtml: envTrendsContentHtml,
+      equipmentLoadoutHtml: equipmentLoadoutHtml,
+      nutritionSummaryHtml: nutritionSummaryHtml,
+      forecastContentHtml: forecastContentHtml,
       environmentalTrendsBg: environmentalTrendsBg, // New: Pass dynamic background
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
