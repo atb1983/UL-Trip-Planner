@@ -254,6 +254,12 @@ const SituationReportPresenter = {
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: nightContext.isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
+    const warningCount = adviceList.filter(a => a.type !== 'tip').length;
+    const tipCount = adviceList.filter(a => a.type === 'tip').length;
+
+    const intelSummary = maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `${warningCount} WARNING${warningCount > 1 ? 'S' : ''}` : "STABLE");
+    const tipsSummary = tipCount > 0 ? `${tipCount} TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE";
+
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, sunsetTime, missionStartTime) : missionArrivalText;
     const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, isHighIntensity), nightContext.isCurrentlyNight, daylightInfo, startIdx > 0);
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
@@ -366,7 +372,7 @@ const SituationReportPresenter = {
         intel: intelSummary,
         pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
         sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-        tips: (adviceList.length > 1) ? `${adviceList.length - 1} ALERTS` : "STABLE"
+        tips: tipsSummary
       },
       weather: weatherObj,
       pulseContentHtml: pulseContentHtml,
