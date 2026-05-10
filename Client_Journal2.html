@@ -804,6 +804,10 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <button id="btn-journal-next" onclick="window.handleJournalNext()" class="btn-wizard primary">NEXT PHASE ⮕</button>
         </div>
       </div>
+
+      <!-- Back to Top Button -->
+      <button id="back-to-top-btn" class="back-to-top-btn hidden" onclick="window.scrollToTop()">⬆️</button>
+
     `;
 
     // Generate Stepper HTML
@@ -889,6 +893,10 @@ window.populateGoodDefaults = function() {
     // Re-render tags after populating defaults
     const updatedDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     if (updatedDraft.tags) renderTags(updatedDraft.tags);
+
+    // --- NEW: Navigate to the Review step ---
+    const reviewPhaseIndex = window.journalWizardConfig.activePhases.findIndex(p => p.id === 'review');
+    if (reviewPhaseIndex !== -1) window.goToJournalPhase(reviewPhaseIndex);
     updateAdventureNarrativePreview();
   }
 };
