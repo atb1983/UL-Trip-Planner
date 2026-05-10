@@ -639,15 +639,18 @@ const SituationReportView = {
             <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 8px;">${dateStr}</div>
             <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
               <b>Primary Event: ${primaryEvent.name}</b> 
-              ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}
+              ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}
             </div>
           </div>
         </div>`;
     }
     return `
       ${eventHtml}
-      <div style="background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
-        <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
+      <div style="background: #000; border-radius: 8px; padding: 10px; overflow: hidden; position: relative;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+          <div style="font-size: 7px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">24H Sky Awareness Timeline</div>
+          <div onclick="window.toggleSkyTimelineFullScreen()" style="cursor: pointer; font-size: 14px; opacity: 0.7;" title="Expand to Full Screen View">⛶</div>
+        </div>
         ${skyTimelineHtml}
       </div>
     `;

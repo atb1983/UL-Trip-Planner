@@ -180,7 +180,7 @@ function _updateBasicUI(r) { // Global function
   if (tacticalPulsePlaceholder && tacticalPulseCard) {
     tacticalPulsePlaceholder.replaceWith(tacticalPulseCard);
     const gridIcon = document.getElementById('tactical-pulse-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '🛡️';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '🛡️';
   }
 
   // Move detailed Meteo component into the grid placeholder
@@ -189,7 +189,7 @@ function _updateBasicUI(r) { // Global function
   if (placeholder && weatherCard) {
     placeholder.replaceWith(weatherCard);
     const gridIcon = document.getElementById('weather-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '📡';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
   }
 
   // Move Environmental Trends component into the grid placeholder
@@ -207,7 +207,7 @@ function _updateBasicUI(r) { // Global function
   if (pitchAssistantPlaceholder && pitchAssistantCard) {
     pitchAssistantPlaceholder.replaceWith(pitchAssistantCard);
     const gridIcon = document.getElementById('pitch-assistant-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '🏕️';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[3] || '🏕️';
   }
 
   // Move Sky Timeline component into the grid placeholder
@@ -216,7 +216,7 @@ function _updateBasicUI(r) { // Global function
   if (skyTimelinePlaceholder && skyTimelineCard) {
     skyTimelinePlaceholder.replaceWith(skyTimelineCard);
     const gridIcon = document.getElementById('sky-timeline-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[3] || '🌌';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[6] || '🌌';
   }
 
   // Move Advice & Tips component into the grid placeholder
@@ -225,7 +225,7 @@ function _updateBasicUI(r) { // Global function
   if (adviceTipsPlaceholder && adviceTipsCard) {
     adviceTipsPlaceholder.replaceWith(adviceTipsCard);
     const gridIcon = document.getElementById('advice-tips-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '💡';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[7] || '💡';
   }
 
   // Inject Environmental Tactics (Windrose/Pitch Assistant)
