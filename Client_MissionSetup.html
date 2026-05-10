@@ -327,7 +327,6 @@ function updateActiveMissionSummaryCard(r) {
     }
     return;
   }
-  container.classList.remove('hidden');
 
   // UI Controls for Dashboard State
   const btnResume = document.getElementById('btn-resume-trip');
@@ -336,6 +335,7 @@ function updateActiveMissionSummaryCard(r) {
   const dbSub = document.getElementById('dashboard-subtext');
 
   if (window.isMissionCompleted) {
+    if (container) container.classList.add('hidden'); // Hide card for completed trips
     if (btnResume) btnResume.classList.add('hidden');
     if (dbTitle) dbTitle.innerText = "MISSION LOGGED";
     if (dbSub) dbSub.innerText = "Your adventure is complete and secured.";
@@ -346,6 +346,7 @@ function updateActiveMissionSummaryCard(r) {
       btnNew.style.fontWeight = "800";
     }
   } else {
+    if (container) container.classList.remove('hidden');
     if (btnResume) btnResume.classList.remove('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
     if (dbSub) dbSub.innerText = "You have an active trip in progress.";

@@ -27,6 +27,11 @@ function switchMainTab(tabId) {
     showToast("🔒 Complete gear checklist to proceed.");
     return;
   }
+  // If mission IS finished, prevent going back to summary or journal
+  if (window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal')) {
+    showToast("🔒 Adventure is archived. View final report in Done tab.");
+    return;
+  }
   // If mission IS ready, prevent going back to briefing or gear
   if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
     showToast("🔒 Mission is deployed and locked.");
@@ -88,8 +93,13 @@ function switchMainTab(tabId) {
   // Apply content locking classes to prevent interaction with verified tabs
   const briefingTab = document.getElementById('view-briefing-tab');
   const gearTab = document.getElementById('view-gear-tab');
+  const summaryTab = document.getElementById('view-summary-tab');
+  const journalTab = document.getElementById('view-journal-tab');
+
   if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isMissionLocked);
   if (gearTab) gearTab.classList.toggle('locked-tab', window.isMissionLocked);
+  if (summaryTab) summaryTab.classList.toggle('locked-tab', window.isMissionCompleted);
+  if (journalTab) journalTab.classList.toggle('locked-tab', window.isMissionCompleted);
 
   // 2. Synchronize Mission Stepper State
   const steps = ['briefing', 'gear', 'summary', 'journal', 'completed'];
@@ -102,7 +112,8 @@ function switchMainTab(tabId) {
 
     // Determine if a step should be disabled
     const shouldBeDisabled = (!window.isMissionLocked && (step === 'summary' || step === 'journal' || step === 'completed')) || // Lock summary/journal if not ready
-                             (window.isMissionLocked && (step === 'briefing' || step === 'gear')); // Lock briefing/gear if ready
+                             (window.isMissionLocked && (step === 'briefing' || step === 'gear')) || // Lock briefing/gear if ready
+                             (window.isMissionCompleted && (step === 'summary' || step === 'journal')); // Lock summary/journal if finished
 
     const labelSpan = stepEl.querySelector('.step-label');
     if (shouldBeDisabled) {
@@ -124,8 +135,9 @@ function switchMainTab(tabId) {
 
     // Status Coloring Logic (Independent of Locking)
     const isReadyStage = window.isMissionLocked && (step === 'briefing' || step === 'gear');
+    const isFinishedStage = window.isMissionCompleted && (step === 'summary' || step === 'journal' || step === 'completed');
     
-    if (isReadyStage) {
+    if (isReadyStage || isFinishedStage) {
       stepEl.classList.add('completed'); // Turn green to show verified status
     } else if (!shouldBeDisabled) {
       if (idx < currentIdx) stepEl.classList.add('completed');
@@ -143,7 +155,7 @@ function switchMainTab(tabId) {
     const iconSpan = btn.querySelector('span');
     if (iconSpan) {
       const isBriefingOrGear = onClick.includes("'briefing'") || onClick.includes("'gear'");
-      const isSummaryOrLog = onClick.includes("'summary'") || onClick.includes("'journal'");
+        const isPostGear = onClick.includes("'summary'") || onClick.includes("'journal'") || onClick.includes("'completed'");
       let baseIcon = iconSpan.getAttribute('data-base-icon');
       if (!baseIcon) {
         baseIcon = iconSpan.innerText;
@@ -151,14 +163,34 @@ function switchMainTab(tabId) {
       }
 
       // Apply lock icon based on mission state
-      const isLockedTab = (!window.isMissionLocked && isSummaryOrLog) || (window.isMissionLocked && isBriefingOrGear);
+      const isLockedTab = (!window.isMissionLocked && isPostGear) || (window.isMissionLocked && isBriefingOrGear) || (window.isMissionCompleted && (onClick.includes("'summary'") || onClick.includes("'journal'")));
       
       if (isLockedTab) {
         iconSpan.innerText = '🔒';
-        // If it's a "Ready" tab (green), give the nav item a success tint
-        if (window.isMissionLocked && isBriefingOrGear) btn.style.color = '#2ecc71';
+          let lockReason = "Complete gear checklist to proceed.";
+        if (window.isMissionCompleted) {
+          lockReason = "Adventure is archived. View final report in Done tab.";
+        } else if (window.isMissionLocked) {
+          lockReason = "Mission is deployed and locked.";
+        }
+
+        iconSpan.innerHTML = `🔒<div class="custom-tooltip" style="width:180px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">${lockReason}</div>`;
+        iconSpan.classList.add('has-tooltip');
+        iconSpan.style.cursor = 'help';
+        iconSpan.setAttribute('onclick', 'toggleCustomTooltip(event, this)');
       } else {
         iconSpan.innerText = baseIcon;
+        iconSpan.classList.remove('has-tooltip', 'active');
+        iconSpan.style.cursor = '';
+        iconSpan.removeAttribute('onclick');
+      }
+
+      // Status Coloring Logic (Bottom Nav)
+      if (window.isMissionLocked && isBriefingOrGear) {
+        btn.style.color = '#2ecc71'; // Stage 3: Briefing/Gear are verified
+      } else if (window.isMissionCompleted && (onClick.includes("'summary'") || onClick.includes("'journal'") || onClick.includes("'completed'"))) {
+        btn.style.color = '#2ecc71'; // Stage 5: Ready/Journal/Done are verified/archived
+      } else {
         btn.style.color = '';
       }
     }
