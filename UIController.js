@@ -100,7 +100,7 @@ function showSyncDialog() {
  * @param {boolean} isSelectionDisabled - If true, hides/disables the 'Select' button.
  */
 function showBucketListDialog(isSelectionDisabled = false) {
-  const template = HtmlService.createTemplateFromFile('BucketListDialog');
+  const template = HtmlService.createTemplateFromFile('BucketListDialog2');
   template.isSelectionDisabled = isSelectionDisabled;
   const html = template.evaluate().setWidth(600).setHeight(700);
   try { SpreadsheetApp.getUi().showModalDialog(html, '🌟 My Bucket List'); } catch (e) { return html.getContent(); }
