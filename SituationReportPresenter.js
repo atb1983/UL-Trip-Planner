@@ -369,6 +369,7 @@ const SituationReportPresenter = {
         tips: (adviceList.length > 1) ? `${adviceList.length - 1} ALERTS` : "STABLE"
       },
       weather: weatherObj,
+      skyTimelineHtml: skyTimelineHtml,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,

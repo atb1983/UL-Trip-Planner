@@ -337,7 +337,6 @@ function updateActiveMissionSummaryCard(r) {
 
   // UI Controls for Dashboard State
   const btnResume = document.getElementById('btn-resume-trip');
-  const btnNew = document.getElementById('btn-new-trip');
   const dbTitle = document.getElementById('dashboard-title');
   const dbSub = document.getElementById('dashboard-subtext');
 
@@ -345,23 +344,11 @@ function updateActiveMissionSummaryCard(r) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
     if (btnResume) btnResume.classList.add('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP LOGGED";
-    if (dbSub) dbSub.innerText = "Your adventure is complete and secured.";
-    if (btnNew) {
-      btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
-      btnNew.style.setProperty('color', '#fff', 'important');
-      btnNew.style.border = "none";
-      btnNew.style.fontWeight = "800";
-    }
+    if (dbSub) dbSub.innerText = "Your adventure is complete and secured."; // No change here
   } else {
     if (container) container.classList.remove('hidden');
-    if (btnResume) btnResume.classList.remove('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
     if (dbSub) dbSub.innerText = "You have an active trip in progress.";
-    if (btnNew) {
-      btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
-      btnNew.style.setProperty('color', '#ff7675', 'important');
-      btnNew.style.border = "1px solid rgba(231, 76, 60, 0.3)";
-    }
   }
 
   // Hydrate activity link from journal draft if available to ensure it shows in the card
@@ -372,6 +359,16 @@ function updateActiveMissionSummaryCard(r) {
     photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
+
+  // Add "Resume Active Trip" overlay
+  let resumeOverlayHtml = '';
+  if (window.isMissionLocked && !window.isMissionCompleted) {
+    resumeOverlayHtml = `
+      <div style="position: absolute; inset: 0; background: rgba(46, 204, 113, 0.2); border-radius: 12px; display: flex; align-items: center; justify-content: center; z-index: 3; pointer-events: none;">
+        <span style="font-size: 18px; font-weight: 900; color: #2ecc71; text-shadow: 0 0 10px rgba(46, 204, 113, 0.8); letter-spacing: 1px;">RESUME ACTIVE TRIP</span>
+      </div>
+    `;
+  }
   
   container.innerHTML = window.generateMissionCardHtml(r, {
     photoUrl: photoUrl,
@@ -381,7 +378,7 @@ function updateActiveMissionSummaryCard(r) {
     isDashboard: true,
     showShuffle: true,
     reRenderDashboard: true // Indicate that dashboard should be re-rendered
-  });
+  }) + resumeOverlayHtml; // Append the overlay
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);
@@ -477,30 +474,56 @@ function startDashboardCountdown(r) {
   if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
   
   const updateTimer = () => {
-    const el = document.getElementById('dashboard-mission-countdown'); // No change here
+    const el = document.getElementById('dashboard-mission-countdown');
     if (!el) {
       clearInterval(dashboardCountdownInterval);
       return;
     }
 
-    if (!r.weather || !r.weather.sunriseRaw || !r.weather.sunsetRaw) {
-      el.style.display = 'none';
-      return;
-    }
-
+    const startDateIndex = parseInt(r.startDate);
     const now = Math.floor(Date.now() / 1000);
-    const w = r.weather;
-    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
 
-    if (isDay) {
-      const diff = w.sunsetRaw - now;
-      const h = Math.floor(diff / 3600);
-      const m = Math.floor((diff % 3600) / 60);
-      el.innerHTML = `☀️ DAYLIGHT LEFT: <b>${h}h ${m}m</b>`;
-      el.style.color = 'var(--sun)';
+    if (startDateIndex > 0 && r.weather && r.weather.days && r.weather.days[startDateIndex]) {
+        // Trip starts in the future, show countdown
+        const tripStartTimestamp = r.weather.days[startDateIndex].dt;
+        const timeRemaining = tripStartTimestamp - now;
+
+        if (timeRemaining <= 0) {
+            el.innerHTML = `🚀 TRIP STARTED!`;
+            el.style.color = '#2ecc71';
+        } else {
+            const days = Math.floor(timeRemaining / (3600 * 24));
+            const hours = Math.floor((timeRemaining % (3600 * 24)) / 3600);
+            const minutes = Math.floor((timeRemaining % 3600) / 60);
+
+            let countdownText = ``;
+            if (days > 0) countdownText += `${days}d `;
+            if (hours > 0 || days > 0) countdownText += `${hours}h `; // Show hours if days exist or hours are non-zero
+            countdownText += `${minutes}m`;
+
+            el.innerHTML = `⏳ STARTS IN: <b>${countdownText}</b>`;
+            el.style.color = 'var(--accent)'; // Or a different color for countdown
+        }
     } else {
-      el.innerHTML = `🌙 DAYLIGHT OVER (NIGHT OPS)`;
-      el.style.color = '#a29bfe';
+        // Trip starts today, show daylight left/night ops
+        if (!r.weather || !r.weather.sunriseRaw || !r.weather.sunsetRaw) {
+            el.style.display = 'none';
+            return;
+        }
+
+        const w = r.weather;
+        const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
+
+        if (isDay) {
+            const diff = w.sunsetRaw - now;
+            const h = Math.floor(diff / 3600);
+            const m = Math.floor((diff % 3600) / 60);
+            el.innerHTML = `☀️ DAYLIGHT LEFT: <b>${h}h ${m}m</b>`;
+            el.style.color = 'var(--sun)';
+        } else {
+            el.innerHTML = `🌙 DAYLIGHT OVER (NIGHT OPS)`;
+            el.style.color = '#a29bfe';
+        }
     }
   };
 

@@ -1,8 +1,12 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
-      <div onclick="returnToDashboard()" class="header-btn" title="Dashboard" style="font-size: 10px; padding: 4px 6px;">🏠</div>
-      <div id="btn-replan-header" onclick="backToWizard()" class="header-btn" title="Edit Plan" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN</div>
+      <div onclick="returnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+        <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
+      </div>
+      <div id="btn-replan-header" onclick="backToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
+        <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
+      </div>
     </div>
     <div onclick="openExternal('maps')" style="flex: 2 1 0; text-align: center; padding: 0 10px; cursor: pointer;"
       title="Open in Google Maps">
