@@ -98,7 +98,7 @@
   </head>
   <body>
     <!-- Hidden state flag from server template -->
-    <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
+    <input type="hidden" id="selectionDisabled" value="<?= (typeof isSelectionDisabled !== 'undefined') ? isSelectionDisabled : false ?>">
 
     <div class="header">
       <h2>🌟 SAVED LOCATIONS</h2>
@@ -142,12 +142,9 @@
               this.server.withSuccessHandler(resolve).withFailureHandler(reject).getFavoritePlaces();
             });
             
-             document.getElementById('loading').style.display = 'none';
-            
-            if (places) {
-              this.state.places = places;
-              this.render(); // Render immediately with defaults or saved items
-            }
+            this.state.places = Array.isArray(places) ? places : [];
+            document.getElementById('loading').style.display = 'none';
+            this.render(); // Render immediately with defaults or saved items
             
             // Step 2: Update with location-based distances in the background
             const userPos = await this.getUserLocation();
