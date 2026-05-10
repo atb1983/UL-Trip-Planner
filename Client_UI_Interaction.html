@@ -247,9 +247,7 @@ window._confirmEnterMissionReadyMode = function() {
   window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
-  google.script.run
-    .withFailureHandler(handleGlobalError)
-    .setMissionLockState(true);
+  // Server-side setMissionLockState is now a no-op, state is client-side
 
   // Set immediate UI feedback for deployment time
   const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -283,10 +281,7 @@ window._confirmExitMissionReadyMode = function() {
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
   localStorage.removeItem('journal_mode');
-  localStorage.removeItem('journal_mode');
-  google.script.run
-    .withFailureHandler(handleGlobalError)
-    .setMissionLockState(false);
+  // Server-side setMissionLockState is now a no-op, state is client-side
   
   switchMainTab('gear'); // Navigate directly to gear for editing
   showToast("🔓 Trip unlocked for editing.");
@@ -314,24 +309,11 @@ window.toggleGlobalMenu = function(event) {
  * Updates the storage quota indicator in the global menu.
  */
 function updateStorageUsageIndicator() {
-  const bar = document.getElementById('storage-bar');
-  const pctTxt = document.getElementById('storage-pct');
-  if (!bar || !pctTxt) return;
-
-  google.script.run
-    .withSuccessHandler(usage => {
-      bar.style.width = usage.percent + '%';
-      pctTxt.innerText = usage.percent + '%';
-      
-      // Dynamic color based on urgency
-      const pct = parseFloat(usage.percent);
-      if (pct > 90) bar.style.backgroundColor = '#ff7675'; // Critical
-      else if (pct > 70) bar.style.backgroundColor = '#e67e22'; // Warning
-      else bar.style.backgroundColor = 'var(--accent)'; // Healthy
-    })
-    .getStorageUsage();
+  // UserProperties are no longer used for state, so this indicator is obsolete.
+  // Hide the container or remove it from the HTML if it's no longer needed.
+  const container = document.getElementById('storage-usage-container');
+  if (container) container.style.display = 'none';
 };
-
 /**
  * Fetches and displays the metadata for the Excel fallback file.
  */
@@ -728,12 +710,14 @@ function renderEmbeddedSettings() { // Global function
   const anchor = document.getElementById('embedded-settings-anchor');
   anchor.innerHTML = `<div style="text-align:center; padding:30px; opacity:0.6;">⌛ Loading Settings...</div>`;
   
-  google.script.run.withSuccessHandler(data => {
+  google.script.run.withSuccessHandler(serverData => {
     // Define categoryColors here to ensure it's available
-    cachedSettingsData = data;
-    const estimates = data.estimates;
-    const overrides = data.overrides;
-    const userSettings = data.userSettings;
+    cachedSettingsData = serverData;
+    const estimates = serverData.estimates;
+    
+    const overrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
+    const ulTarget = parseFloat(localStorage.getItem('preferred_ul_target') || serverData.userSettings.ulTarget);
+    
     const categoryColors = ['#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#e74c3c', '#f1c40f', '#27ae60', '#d35400', '#8e44ad', '#16a085'];
 
     let html = `
@@ -741,7 +725,7 @@ function renderEmbeddedSettings() { // Global function
         <span class="label-text" style="color: var(--accent); font-size: 14px; font-weight: 800;">🎯 ULTRA LIGHT TARGET</span>
         <div style="display:flex; align-items:center; gap:8px;">
           <div class="input-badge" style="padding: 4px 10px; height: 32px;">
-            <input id="embed-ul-target" type="number" step="0.1" value="${userSettings.ulTarget}" 
+            <input id="embed-ul-target" type="number" step="0.1" value="${ulTarget}" 
                    style="width: 40px; font-size: 16px; text-align: center;">
             <span class="unit-text" style="font-size: 10px;">kg</span>
           </div>
@@ -872,13 +856,17 @@ function saveEmbeddedSettings() { // Global function
     });
   });
 
-  const settings = { ulTarget: parseFloat(document.getElementById('embed-ul-target').value) };
-  google.script.run
-    .withFailureHandler(handleGlobalError)
-    .withSuccessHandler(() => {
-    switchMainTab('checklist');
-    window.process(true, false, 'gear'); // Refresh data and ensure we stay on the 'gear' tab
-  }).saveAllGearSettings(overrides, settings);
+  const ulTarget = document.getElementById('embed-ul-target').value;
+
+  // Save strictly to Client-Side Local Storage
+  localStorage.setItem('gear_weight_overrides', JSON.stringify(overrides));
+  localStorage.setItem('preferred_ul_target', ulTarget);
+
+  showToast("Gear Configuration Updated Locally");
+
+  // UX: Close and refresh result with new data
+  closeWebAppModal();
+  window.process(true, false, 'gear');
 }
 
 function useCurrentLocation() { // Global function
@@ -1048,6 +1036,7 @@ window.returnToDashboard = function() {
   closeAllTooltips();
   // Ensure the dashboard card is fresh
   if (typeof updateActiveMissionSummaryCard === 'function' && lastApiResult) {
+    localStorage.setItem('show_dashboard_on_load', 'true'); // Persist dashboard view preference
     updateActiveMissionSummaryCard(lastApiResult);
   }
   
@@ -1067,6 +1056,7 @@ function backToWizard() { // Global function
   // Per request: "Resume active trip" should only show after completing the wizard.
   if (!window.isMissionLocked) {
     localStorage.removeItem('lastApiResult');
+    localStorage.removeItem('show_dashboard_on_load'); // Clear dashboard preference if replanning
     lastApiResult = null;
 
     // 1. Clear packed state completely as requested when replanning
@@ -1075,6 +1065,7 @@ function backToWizard() { // Global function
     google.script.run.withFailureHandler(handleGlobalError).clearChecklistState();
   } else {
     // If locked, we are likely returning to dashboard from a finished state.
+    localStorage.setItem('show_dashboard_on_load', 'true'); // Persist dashboard view preference
     // We keep lastApiResult so the summary card can be displayed.
     if (typeof updateActiveMissionSummaryCard === 'function') {
       updateActiveMissionSummaryCard(lastApiResult);
@@ -1130,13 +1121,11 @@ function openGearSheet() { // Global function
 }
 
 function clearCache() { // Global function
-  if (!confirm("Clear all data and results?")) return;
+  if (!confirm("Clear all local data and results?")) return;
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
-  google.script.run
-    .withSuccessHandler(() => { localStorage.clear(); location.reload(); })
-    .withFailureHandler(handleGlobalError)
-    .clearAllCaches();
+  localStorage.clear(); // Clear all client-side data
+  location.reload(); // Reload the app to reflect changes
 }
 
 function refreshApp() { // Global function

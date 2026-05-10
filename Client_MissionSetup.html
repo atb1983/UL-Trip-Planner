@@ -56,20 +56,17 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
-      // Synchronize lock state from server to ensure deployment persistence
-      window.isMissionLocked = state.isLocked; 
-      localStorage.setItem('is_mission_locked', window.isMissionLocked);
-
       if (window.isMissionLocked && state.deployedAt) {
         if (state.result) state.result.deployedAt = state.deployedAt;
         const deployedAtEl = document.getElementById('deployed-at-time');
         if (deployedAtEl) deployedAtEl.innerText = state.deployedAt;
       }
 
-      if (!state) {
-        if (loader) loader.classList.add('hidden');
+      if (!state || !state.params) { // Check for state.params as a more robust indicator
+        if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
-        changeStep(1);
+        const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
+        changeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
@@ -111,6 +108,7 @@ window.addEventListener('load', function() {
             if (window.isMissionCompleted) {
               if (loader) loader.classList.add('hidden');
               updateActiveMissionSummaryCard(lastApiResult); 
+              const setupView = document.getElementById('setup-view');
               if (setupView) setupView.classList.remove('hidden');
               changeStep(0);
               refreshDashboardExtras();
@@ -145,9 +143,10 @@ window.addEventListener('load', function() {
           updateActiveMissionBadgeVisibility();
         } else {
           if (loader) loader.classList.add('hidden');
+          const setupView = document.getElementById('setup-view');
           if (setupView) setupView.classList.remove('hidden');
           if (p && p.cityInput) changeStep(3);
-          else changeStep(1);
+          else changeStep(1); // Default to step 1 if no city input
           refreshDashboardExtras();
           displayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
@@ -201,6 +200,7 @@ window._confirmStartFreshTrip = function() {
   missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  localStorage.removeItem('show_dashboard_on_load'); // Clear dashboard preference
   localStorage.removeItem('nearby_inspiration_cache');
   localStorage.removeItem('user_location_name');
   localStorage.removeItem('user_location_coords');
@@ -224,6 +224,7 @@ window._confirmStartFreshTrip = function() {
 
   // Optimistic UI transition: ensure setup screens are visible and jump to step 1
   document.getElementById('result-view').classList.add('hidden');
+  const setupView = document.getElementById('setup-view');
   document.getElementById('setup-view').classList.remove('hidden');
 
   // Jump to profile creation
@@ -276,7 +277,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       missionReadyToastFired = false; // Reset introductory gear dialog flag
       google.script.run
         .withFailureHandler(handleGlobalError)
-        .setMissionLockState(false);
   } else {
     // Subtle UI feedback for loadout change
     const miniLoader = document.getElementById('loadout-mini-loader');
@@ -296,7 +296,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const startDate = document.getElementById('start-date-in').value;
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
-  console.log(`> [PROCESS] Dispatching RPC with params:`, { activity, location, duration, weatherMode, startDate });
+  // Gather local data to keep server stateless
+  const overrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
+  const settings = { ulTarget: parseFloat(localStorage.getItem('preferred_ul_target') || 5.0) };
 
   // Persist current mission parameters to localStorage
   const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
@@ -317,7 +319,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         if (progressInterval) clearInterval(progressInterval);
         console.error("> [RPC] getGearData Failed", err); handleGlobalError(err);
       })
-      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario);
+      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings);
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
     handleGlobalError(e);
