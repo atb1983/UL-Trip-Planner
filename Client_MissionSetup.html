@@ -326,8 +326,18 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
  */
 function updateActiveMissionSummaryCard(r) {
   const container = document.getElementById('active-mission-summary-card');
+  const btnNew = document.getElementById('btn-new-trip');
+  const warningBadge = document.getElementById('new-trip-warning-badge');
+
   if (!container || !r) {
     if (container) container.classList.add('hidden');
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'rgba(46, 204, 113, 0.1)', 'important');
+      btnNew.style.setProperty('color', '#2ecc71', 'important');
+      btnNew.style.setProperty('border', '1px solid rgba(46, 204, 113, 0.3)', 'important');
+      btnNew.style.setProperty('font-weight', 'bold', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'none';
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
@@ -336,19 +346,31 @@ function updateActiveMissionSummaryCard(r) {
   }
 
   // UI Controls for Dashboard State
-  const btnResume = document.getElementById('btn-resume-trip');
   const dbTitle = document.getElementById('dashboard-title');
   const dbSub = document.getElementById('dashboard-subtext');
 
   if (window.isMissionCompleted) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
-    if (btnResume) btnResume.classList.add('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP LOGGED";
     if (dbSub) dbSub.innerText = "Your adventure is complete and secured."; // No change here
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
+      btnNew.style.setProperty('color', '#fff', 'important');
+      btnNew.style.setProperty('border', 'none', 'important');
+      btnNew.style.setProperty('font-weight', '800', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'none';
   } else {
     if (container) container.classList.remove('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
     if (dbSub) dbSub.innerText = "You have an active trip in progress.";
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
+      btnNew.style.setProperty('color', '#ff7675', 'important');
+      btnNew.style.setProperty('border', '1px solid rgba(231, 76, 60, 0.3)', 'important');
+      btnNew.style.setProperty('font-weight', '800', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'flex';
   }
 
   // Hydrate activity link from journal draft if available to ensure it shows in the card
