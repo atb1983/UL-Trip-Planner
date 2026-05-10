@@ -1088,6 +1088,55 @@ function getFavoritePlaces() {
   return defaults;
 }
 
+/**
+ * RPC to fetch nearby interesting locations for the inspiration engine.
+ */
+function fetchNearbyLocations(lat, lon) {
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=50&format=json&origin=*`;
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (response.getResponseCode() !== 200) return [];
+    
+    const data = JSON.parse(response.getContentText());
+    const results = data.query.geosearch || [];
+    if (results.length === 0) return [];
+
+    // Batch fetch thumbnails and short extracts
+    const titles = results.map(r => r.title).join('|');
+    const enrichedUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles)}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
+    const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
+    const enrichedData = JSON.parse(enrichedRes.getContentText());
+    const pages = enrichedData.query.pages || {};
+
+    const items = results.map(r => {
+      const page = Object.values(pages).find(p => p.pageid === r.pageid) || {};
+      const name = r.title;
+      const details = page.extract || "Nearby location for technical exploration.";
+      
+      // Nature prioritization keywords
+      const natureKeywords = ["park", "reserve", "forest", "mountain", "nature", "trail", "lake", "river", "valley", "wilderness", "conservation", "wildlife", "summit", "canyon"];
+      const lowerText = (name + " " + details).toLowerCase();
+      const priority = natureKeywords.some(k => lowerText.includes(k)) ? 1 : 0;
+
+      return {
+        name: name,
+        lat: r.lat,
+        lon: r.lon,
+        img: page.thumbnail ? page.thumbnail.source : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
+        details: details,
+        wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
+        isLocal: true,
+        priority: priority
+      };
+    });
+
+    return items.sort((a, b) => b.priority - a.priority).slice(0, 20);
+  } catch (e) {
+    console.error("> [RPC] Nearby fetch failed:", e.message);
+    return [];
+  }
+}
+
 function saveFavoritePlace(place) {
   const places = getFavoritePlaces();
   const target = place.name.trim().toLowerCase();

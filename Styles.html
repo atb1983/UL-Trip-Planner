@@ -2338,6 +2338,16 @@ body {
       border-color: #fff !important;
     }
 
+    @keyframes spin-refresh {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .refresh-btn-small.spinning {
+      animation: spin-refresh 1s linear infinite;
+      pointer-events: none;
+      opacity: 1 !important;
+    }
+
   /* Custom Trip Items */
   .custom-item-edit, .custom-item-delete {
     opacity: 0.3;
