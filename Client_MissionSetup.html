@@ -4,13 +4,7 @@
  * Handles application initialization, state restoration, and mission setup wizard logic.
  */
 
-let isProcessing = false;
-let lastApiResult = null; 
-let missionReadyToastFired = false;
-window.gearRecalculationTriggered = false; // Global flag for gear recalculation
-let completedTabConfettiFired = false; // New flag for confetti
-window.isMissionLocked = false;
-window.isMissionCompleted = false;
+window.completedTabConfettiFired = false;
 
 /**
  * Injects a randomized Adventure Fact or UL Tip into the loader.

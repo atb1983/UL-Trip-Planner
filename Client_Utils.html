@@ -3,6 +3,15 @@
  * Shared Client-Side Utilities and Constants
  * Centralized to ensure UI consistency across all modules.
  */
+
+// Shared Global State (Declared first to avoid ReferenceErrors in components)
+let lastApiResult = null;
+let isProcessing = false;
+let missionReadyToastFired = false;
+window.isMissionLocked = false;
+window.isMissionCompleted = false;
+window.gearRecalculationTriggered = false;
+
 const GearUtils = {
   normalize(s) {
     if (!s) return "";

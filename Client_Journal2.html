@@ -136,6 +136,79 @@ window.goToJournalPhase = function(idx) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
+/**
+ * Aggregates all ratings and highlights into a final summary before committing.
+ */
+window.populateReviewSection = function() {
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  const container = document.getElementById('review-content-summary');
+  if (!container) return;
+
+  const r = (typeof lastApiResult !== 'undefined' ? lastApiResult : null) || {}; 
+
+  let html = `<div class="review-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">`;
+  
+  const ratings = [
+    { label: 'Vibe', val: draft.trip, map: { meh: '😞 Meh', good: '🙂 Good', epic: '🤩 Epic' } },
+    { label: 'Forecast', val: draft.fcst, map: { wrong: '❌ Wrong', close: '🌤️ Close', spoton: '✅ Spot On' } },
+    { label: 'Comfort', val: draft.comfort, map: { cold: '🥶 Cold', perfect: '✅ Perfect', hot: '🥵 Hot' } },
+    { label: 'Terrain', val: draft.terrainRating, map: { easy: '🛣️ Easy', moderate: '🥾 Moderate', brutal: '🧗 Brutal' } },
+    { label: 'Gear', val: draft.gearRating, map: { fail: '❌ Fail', good: '🛠️ Okay', perfect: '💎 Solid' } },
+    { label: 'Pack', val: draft.packPerformanceRating, map: { heavy: '🎒 Heavy', ideal: '✅ Ideal', technical: '⚡ Tech' } },
+    { label: 'Success', val: draft.overallReflection, map: { learning: '🧠 Learning', success: '✅ Success', epic: '🤩 Epic Win' } }
+  ];
+
+  ratings.forEach(rItem => {
+    if (rItem.val) {
+      html += `
+        <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+          <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">${rItem.label}</small>
+          <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${rItem.map[rItem.val] || rItem.val}</div>
+        </div>`;
+    }
+  });
+
+  const plannedWeight = parseFloat(r.weight) || 0;
+  const actualWeight = parseFloat(draft.actualWeight) || 0;
+  if (actualWeight > 0) {
+    const weightDiff = (actualWeight - plannedWeight).toFixed(2);
+    const diffColor = weightDiff > 0 ? '#ff7675' : (weightDiff < 0 ? '#2ecc71' : '#eee');
+    html += `
+      <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+        <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">Actual Weight</small>
+        <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${actualWeight.toFixed(2)}kg <span style="color:${diffColor}; font-size:11px;">(${weightDiff > 0 ? '+' : ''}${weightDiff}kg)</span></div>
+      </div>`;
+  }
+
+  const plannedDistText = r.activity === 'Walk 🚶' ? '5-10 km' : (r.activity === 'Hiking 🏔️' ? '15-30 km' : (r.activity === 'Cycling 🚴' ? '40-80 km' : (r.activity === 'Running 🏃' ? '10-20 km' : 'N/A')));
+  const actualDist = parseFloat(draft.dist) || 0;
+  if (actualDist > 0) {
+    html += `
+      <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+        <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">Distance</small>
+        <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${actualDist.toFixed(1)}km <span style="color:#666; font-size:10px;">(Planned: ${plannedDistText})</span></div>
+      </div>`;
+  }
+
+  html += `</div>`;
+  
+  if (draft.notes || draft.challenges) {
+     html += `<div style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 10px;">`;
+     if (draft.notes) html += `<div style="margin-bottom: 8px;"><small style="color:#666; font-size:9px; text-transform:uppercase;">🔥 Highs</small><p style="margin:2px 0; font-size:12px; font-style:italic; color:#bdc3c7;">"${draft.notes}"</p></div>`;
+     if (draft.challenges) html += `<div><small style="color:#666; font-size:9px; text-transform:uppercase;">🧗 Challenges</small><p style="margin:2px 0; font-size:12px; font-style:italic; color:#bdc3c7;">"${draft.challenges}"</p></div>`;
+     html += `</div>`;
+  }
+
+  html += `
+    <div style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: var(--accent); font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📄 EXPORT PDF</button>
+      <button onclick="window.shareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
+    </div>
+  `;
+
+  container.innerHTML = html;
+};
+
 window.updateJournalWizardUI = function() {
   const config = window.journalWizardConfig;
   if (!config) return;
@@ -799,10 +872,19 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
     
         <!-- Wizard Navigation Footer -->
-        <div class="journal-wizard-footer">
-          <button id="btn-journal-prev" onclick="window.changeJournalPhase(-1)" class="btn-wizard secondary">⬅ BACK</button>
-          <button id="btn-journal-next" onclick="window.handleJournalNext()" class="btn-wizard primary">NEXT PHASE ⮕</button>
-        </div>
+<div class="journal-wizard-footer">
+  <button id="btn-journal-prev"
+          onclick="window.changeJournalPhase(-1)"
+          class="btn-wizard secondary">
+    ← Back
+  </button>
+
+  <button id="btn-journal-next"
+          onclick="window.handleJournalNext()"
+          class="btn-wizard primary">
+    Next Phase →
+  </button>
+</div>
       </div>
 
       <!-- Back to Top Button -->
@@ -868,6 +950,9 @@ window.populateGoodDefaults = function() {
   
   // Reflections
   draft.overallReflection = 'success';
+
+  // Ideal Tags
+  draft.tags = ['#epic', '#ultralight', '#missioncomplete'];
   
   // Intro Expansion
   draft.title = "Epic Adventure in " + (lastApiResult?.weather?.location || "the Wild");

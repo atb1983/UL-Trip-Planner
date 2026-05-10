@@ -125,7 +125,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     }
     
     updateActiveMissionBadgeVisibility();
-    if (typeof updateProgressBar === 'function') updateProgressBar();
+    if (typeof updateProgressBar === 'function') updateProgressBar(true);
     
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {

@@ -2206,4 +2206,38 @@ body {
   .custom-item-delete { padding: 0 12px 0 4px; }
   .custom-item-edit:hover { opacity: 1; color: var(--accent); transform: scale(1.2); }
   .custom-item-delete:hover { opacity: 1; color: #ff7675; transform: scale(1.2); }
+
+  .journal-wizard-footer {
+  display: flex;
+  justify-content: space-between; /* pushes buttons apart */
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+  margin-left: 10px;
+  margin-right: 10px;
+}
+
+.btn-wizard {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.btn-wizard.secondary {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.btn-wizard.primary {
+  background: #2563eb;
+  color: white;
+}
+
+.btn-wizard:hover {
+  transform: translateY(-1px);
+}
 </style>
