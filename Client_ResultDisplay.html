@@ -104,7 +104,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updateNutrition(r);
     _updateTacticalPulseCard(r);
     _updatePitchAssistantCard(r);
-    _updateSkyTimelineCard(r);
+    _updateCelestialOutlookCard(r);
     _updateAdviceTipsCard(r);
     _updateEnvironmentalTrendsCard(r); // New call for environmental trends
     _updateWeatherCard(r);
@@ -421,7 +421,7 @@ function _updatePitchAssistantCard(r) {
 /**
  * Populates the Sky Timeline card.
  */
-function _updateSkyTimelineCard(r) {
+function _updateCelestialOutlookCard(r) {
   const snap = document.getElementById('sky-timeline-summary');
   if (snap && r.snapshots) {
     snap.innerText = `• ${r.snapshots.sky}`;
@@ -429,7 +429,7 @@ function _updateSkyTimelineCard(r) {
   }
 
   const contentIn = document.getElementById('sky-timeline-content-injection');
-  if (contentIn) contentIn.innerHTML = r.skyTimelineContentHtml || "";
+  if (contentIn) contentIn.innerHTML = r.celestialOutlookHtml || "";
 }
 
 /**
