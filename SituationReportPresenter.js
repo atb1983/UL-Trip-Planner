@@ -352,6 +352,7 @@ const SituationReportPresenter = {
         activity,
         duration,
         intensityIndicator,
+        sleepMode,
         startDay: getMissionDayLabel(startIdx),
         crew: {
           userWeight,

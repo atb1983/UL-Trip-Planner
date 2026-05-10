@@ -92,7 +92,7 @@
       border-color: transparent transparent rgba(255,255,255,0.2) transparent; /* Arrow pointing up */
     }
     .mission-score-badge:hover .score-tooltip,
-    .mission-score-badge.active .score-tooltip {
+    .mission-score-badge.tooltip-open .score-tooltip {
       visibility: visible;
       opacity: 1;
       top: 120%; /* Move to final visible position below badge */
@@ -144,7 +144,7 @@
 
     .has-tooltip { position: relative; }
     .has-tooltip:hover .custom-tooltip,
-    .has-tooltip.active .custom-tooltip {
+    .has-tooltip.tooltip-open .custom-tooltip {
       visibility: visible;
       opacity: 1;
       bottom: 125%;

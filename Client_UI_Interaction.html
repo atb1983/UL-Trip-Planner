@@ -14,7 +14,7 @@
  * Closes all active tooltips.
  */
 function closeAllTooltips() {
-  document.querySelectorAll('.has-tooltip.active, .mission-score-badge.active').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
 }
 
 function switchMainTab(tabId) {
@@ -569,12 +569,12 @@ function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-t
 function _handleTooltipToggle(event, el, className) {
   if (event) event.stopPropagation();
   
-  // Ensure only ONE tooltip is active globally
+  // Ensure only ONE tooltip is open globally
   // Targeted selector ensures we don't accidentally deselect navigation buttons or packed items
-  document.querySelectorAll('.has-tooltip.active, .mission-score-badge.active').forEach(activeEl => {
-    if (activeEl !== el) activeEl.classList.remove('active');
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
+    if (activeEl !== el) activeEl.classList.remove('tooltip-open');
   });
-  el.classList.toggle('active');
+  el.classList.toggle('tooltip-open');
 }
 
 function clearLocation() { // Global function
