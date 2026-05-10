@@ -173,17 +173,19 @@ window.resumeActiveTrip = function() {
 };
 
 window.startFreshTrip = function() {
-  const msg = window.isMissionCompleted 
-    ? "Are you ready to start a fresh adventure?" 
-    : "This will unlock and reset your current plan to defaults. Are you sure you want to proceed?";
-
-  showConfirmDialog(
-    "START NEW MISSION?",
-    msg,
-    "YES, START NEW",
-    "CANCEL",
-    "_confirmStartFreshTrip" // Pass name as string to ensure reliability in GAS
-  );
+  // If there's an active, locked mission, we confirm before resetting.
+  // If the mission is completed or not yet locked, we start the fresh trip directly.
+  if (window.isMissionLocked && !window.isMissionCompleted) {
+    showConfirmDialog(
+      "START NEW MISSION?",
+      "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
+      "YES, START NEW",
+      "CANCEL",
+      "_confirmStartFreshTrip"
+    );
+  } else {
+    window._confirmStartFreshTrip();
+  }
 };
 
 window._confirmStartFreshTrip = function() {
