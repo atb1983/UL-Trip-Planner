@@ -1120,35 +1120,6 @@ function validateLocation(query) {
 }
 
 /**
- * Orchestrates validation and data enrichment (Wiki/Image) for a new place.
- */
-function validateAndAddFavorite(query) {
-  try {
-    console.log(`> [BUCKET] Validating and enriching: "${query}"`);
-    const validation = validateLocation(query);
-    if (!validation.success) return validation;
-
-    const { name, lat, lon } = validation;
-    
-    // Enrich with details and images from external systems (Wiki/DuckDuckGo)
-    // We pass both the official name and coordinates for better discovery
-    const enriched = enrichLocationData(name, lat, lon);
-    
-    const success = saveFavoritePlace({ 
-      name, 
-      wiki: enriched.wiki || "", 
-      voyage: enriched.voyage || "",
-      img: enriched.img || "", 
-      details: enriched.details || "",
-      lat, lon 
-    });
-    return { success: success, name: name };
-  } catch (e) {
-    return { success: false, error: e.message };
-  }
-}
-
-function deleteFavoritePlace(name) {
   const places = getFavoritePlaces();
   // Improved matching to handle comma/space inconsistencies
   const target = name.trim().toLowerCase();
@@ -1158,72 +1129,29 @@ function deleteFavoritePlace(name) {
   return true;
 }
 
-/**
- * Fetches comprehensive location metadata (title, URL, image, and summary) from Wikipedia.
- */
-function enrichLocationData(name, lat = null, lon = null) {
-  try {
-    // 1. Primary: Use DuckDuckGo (Superior at parsing natural language like "Madrid, ES")
-    const ddg = _enrichFallbackDuckDuckGo(name);
-    
-    let img = ddg.img || "";
-    let details = ddg.details || "";
-    let wikiUrl = ddg.url || "";
-
-    // 2. Secondary Fallback: Wikipedia (Only if DuckDuckGo summary is sparse)
-    if (!details || details.length < 50 || !img) {
-      const cleanName = name.split(',')[0].trim();
-      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanName)}&limit=1&namespace=0&format=json`;
-      const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
-      
-      if (searchRes.getResponseCode() === 200) {
-        const searchData = JSON.parse(searchRes.getContentText());
-        if (searchData[1] && searchData[1].length > 0) {
-          const title = searchData[1][0];
-          if (!wikiUrl) wikiUrl = searchData[3][0];
-
-          const queryUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro&explaintext&exchars=150&pithumbsize=600&format=json&origin=*`;
-          const queryRes = UrlFetchApp.fetch(queryUrl, { muteHttpExceptions: true });
-          if (queryRes.getResponseCode() === 200) {
-            const qData = JSON.parse(queryRes.getContentText());
-            const page = qData.query.pages[Object.keys(qData.query.pages)[0]];
-            if (page && page.pageid !== -1) {
-              if (!img) img = page.thumbnail ? page.thumbnail.source : "";
-              if (!details) details = page.extract || "";
-            }
-          }
-        }
-      }
-    }
-
-    // 3. Final Aggregation with Unsplash fallback for the image
-    return { 
-      wiki: wikiUrl, 
-      voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
-      img: img || searchUnsplash(name), 
-      details: details || "No detailed summary available for this location." 
-    };
-  } catch (e) {
-    console.error("> [BUCKET] Enrichment failed:", e.message);
-    return { wiki: "", img: searchUnsplash(name), details: "" };
-  }
+function deleteFavoritePlace(name) {
+  const places = getFavoritePlaces();
+  const target = name.trim().toLowerCase();
+  const filtered = places.filter(p => p.name.trim().toLowerCase() !== target);
+  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
+  return true;
 }
 
 /**
- * Private helper: Uses DuckDuckGo Instant Answer API for free location snippets and images.
+ * RPC Proxy for DuckDuckGo Instant Answer API.
  */
-function _enrichFallbackDuckDuckGo(query) {
+function searchDuckDuckGo(query) {
   try {
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) return { img: "", details: "" };
+    if (res.getResponseCode() !== 200) return {};
     const data = JSON.parse(res.getContentText());
     return { 
       img: data.Image || "", 
       details: data.AbstractText || "",
       url: data.AbstractURL || ""
     };
-  } catch (e) { return { img: "", details: "", url: "" }; }
+  } catch (e) { return {}; }
 }
 
 function resetFavoritesToDefault() {
