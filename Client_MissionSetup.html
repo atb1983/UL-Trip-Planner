@@ -417,7 +417,7 @@ function refreshDashboardExtras() {
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
   // Show management/inspiration only when idle (Not in a locked active mission)
-  const isMissionActive = window.isMissionLocked && !window.isMissionCompleted;
+  const isMissionActive = (window.isMissionLocked && !window.isMissionCompleted);
   mgmtGrid.style.display = isMissionActive ? 'none' : 'grid';
   featuredContainer.style.display = isMissionActive ? 'none' : 'block';
   if (isMissionActive) return;

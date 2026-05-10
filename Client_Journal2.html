@@ -3,33 +3,6 @@
  * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
  */
 
-/**
- * Repository Pattern: Manages persistence in Local Storage.
- */
-class LocalJournalRepository {
-  constructor() {
-    this.STORAGE_KEY = 'mission_history_logs';
-  }
-
-  getAll() {
-    return JSON.parse(localStorage.getItem(this.STORAGE_KEY) || '[]');
-  }
-
-  save(logEntry) {
-    const logs = this.getAll();
-    logs.unshift(logEntry); // Add new entry to top
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(logs));
-  }
-
-  delete(index) {
-    const logs = this.getAll();
-    logs.splice(index, 1);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(logs));
-  }
-}
-
-const journalRepo = new LocalJournalRepository();
-
 window.currentJournalPhaseIdx = 0;
 window.journalWizardConfig = null;
 
@@ -1420,7 +1393,7 @@ window.closePastLogs = function() {
  */
 window.renderTripLogs = function(query = '') {
   const viewMode = localStorage.getItem('logs_view_mode') || 'card';
-  const showDetails = localStorage.getItem('logs_show_details') === 'true';
+  const showDetails = true; // Always show stats
   
   // Sync toggle buttons
   document.querySelectorAll('.view-mode-btn').forEach(btn => {
@@ -1442,6 +1415,8 @@ window.renderTripLogs = function(query = '') {
 
   const container = document.getElementById('logs-list-container');
   if (!container) return;
+
+  container.classList.toggle('view-mode-list', viewMode === 'list');
 
   if (!allLogs || (allLogs.length === 0 && !query)) {
     container.innerHTML = `
@@ -1482,21 +1457,25 @@ window.renderTripLogs = function(query = '') {
       const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
       const score = logEntry.missionParams?.briefing?.score?.value || '--';
       const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+      const reflectionEmoji = { 'learning': '🧠', 'success': '✅', 'epic': '🏆' }[logEntry.overallReflection] || '';
+      const intensity = logEntry.actualIntensity || 'moderate';
+      const intensityIcon = { 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[intensity] || '🥾';
 
       // Gear Stats Calculation (Pack Weight & Item Count)
       const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
       // Use measured actual weight if available, otherwise fallback to sum of packable items
       const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-      const statsHtml = showDetails ? ` &bull; 📦 ${itemCount} items &bull; ⚖️ ${totalWeight.toFixed(2)}kg` : '';
+      const statsHtml = showDetails ? ` &bull; 📦 ${itemCount} &bull; ⚖️ ${totalWeight.toFixed(2)}kg` : '';
 
       const row = document.createElement('div');
       row.className = 'trip-log-list-row';
+      row.onclick = (e) => window.loadLogEntry(logEntry.originalIndex, e);
       row.innerHTML = `
         <div class="row-date">${date}</div>
-        <div class="row-icon">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
+        <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
         <div class="row-info">
-          <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'}</div>
-          <div class="row-meta">${vibe} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h${statsHtml}</div>
+          <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'} ${reflectionEmoji}</div>
+          <div class="row-meta">${vibe} &bull; ${intensityIcon} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h${statsHtml}</div>
         </div>
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
@@ -1505,7 +1484,8 @@ window.renderTripLogs = function(query = '') {
           <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
       container.appendChild(row);
-      return;
+   
+    return;
     }
 
     const missionSummary = logEntry.missionParams;
@@ -1536,7 +1516,8 @@ window.renderTripLogs = function(query = '') {
         <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
         <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
         <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📄</button>
-      `
+      `,
+      isPastLog: true // Indicate this is a past log
     });
 
     const logCard = document.createElement('div');
@@ -1671,7 +1652,8 @@ function _renderLogDetailsHtml(logEntry) {
           tags: j.tags,
           isDashboard: false,
           showShuffle: false,
-          actionButtonsHtml: ''
+          actionButtonsHtml: '',
+          isPastLog: true // Indicate this is a past log
         })}
       <div style="margin-top: 20px;">
         <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;"> Journal Entries</h3>

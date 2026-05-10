@@ -452,7 +452,7 @@ window.showPastLogs = function() {
   const overlay = document.getElementById('trip-logs-overlay');
   if (overlay) {
     overlay.classList.remove('hidden');
-    window.renderTripLogs();
+    window.renderTripLogs(); // This function is now in Client_PastTripLogs.js
   }
 };
 
