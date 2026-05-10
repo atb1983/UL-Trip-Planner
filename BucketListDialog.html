@@ -259,32 +259,81 @@
           });
         },
 
-        add() {
+        async add() {
           const val = document.getElementById('newPlaceInput').value.trim();
           if (!val) return;
           
           const btn = document.getElementById('btnAdd');
           const input = document.getElementById('newPlaceInput');
-          btn.disabled = true;
-          input.disabled = true;
-          btn.innerText = "⏳ VALIDATING...";
+          
+          try {
+            btn.disabled = true;
+            input.disabled = true;
+            
+            // 1. Validate via Server
+            btn.innerText = "⏳ VALIDATING...";
+            const validation = await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
+            if (!validation.success) throw new Error(validation.error);
 
-          const resetUI = () => {
+            const { name, lat, lon } = validation;
+
+            // 2. Enrich Metadata via Proxies
+            btn.innerText = "✨ ENRICHING...";
+            const enriched = await this.enrichMetadata(name);
+
+            // 3. Save to History
+            btn.innerText = "💾 SAVING...";
+            await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).saveFavoritePlace({
+              name, lat, lon,
+              img: enriched.img,
+              details: enriched.details,
+              wiki: enriched.wiki,
+              voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`
+            }));
+
+            input.value = '';
+            this.init();
+            this.showToast(`✨ ${name} added!`);
+          } catch (e) {
+            alert("Failed to add location: " + e.message);
+          } finally {
             btn.disabled = false;
             input.disabled = false;
             btn.innerText = "✚ ADD TO BUCKET LIST";
-          };
+          }
+        },
 
-          this.server
-            .withSuccessHandler(res => {
-              resetUI();
-              if (res.success) {
-                input.value = '';
-                this.init();
-              } else { alert("Location Error: " + res.error); }
-            })
-            .withFailureHandler(err => { resetUI(); alert("System Error: " + err); })
-            .validateAndAddFavorite(val);
+        async enrichMetadata(name) {
+          const result = { img: "", details: "", wiki: "" };
+          
+          try {
+            // Try DuckDuckGo first for natural language parsing
+            const ddg = await new Promise(res => this.server.withSuccessHandler(res).searchDuckDuckGo(name));
+            result.img = ddg.img || "";
+            result.details = ddg.details || "";
+            result.wiki = ddg.url || "";
+
+            // Fallback to Wikipedia for summary if DDG was sparse
+            if (result.details.length < 50) {
+               const wikiUrl = await new Promise(res => this.server.withSuccessHandler(res).searchWikipedia(name));
+               if (wikiUrl) {
+                 result.wiki = wikiUrl;
+                 // Fetching deeper summary from wiki would require another RPC, 
+                 // for now we prioritize reliability.
+               }
+            }
+
+            // Final fallback for Image: Unsplash (High quality visuals)
+            if (!result.img) {
+              const unsplashImg = await new Promise(res => this.server.withSuccessHandler(res).searchUnsplash(name));
+              result.img = unsplashImg || "";
+            }
+          } catch (e) {
+            console.warn("Enrichment failed, using defaults:", e);
+          }
+          
+          if (!result.details) result.details = "Destination summary pending further exploration.";
+          return result;
         },
 
         getGuide(name, btn) {
