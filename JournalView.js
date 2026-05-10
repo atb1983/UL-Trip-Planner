@@ -132,24 +132,21 @@ const JournalView = {
           </div>
         </div>
 
-        <div class="journal-input-row">
-          <div class="journal-input-item">
-            <label>Terrain Difficulty</label>
-            <select class="journal-select" onchange="updateJournalField('terrainRating', this.value)">
-              <option value="">Select...</option>
-              <option value="easy" ${j.terrainRating === 'easy' ? 'selected' : ''}>🛣️ Easy</option>
-              <option value="moderate" ${j.terrainRating === 'moderate' ? 'selected' : ''}>🥾 Moderate</option>
-              <option value="brutal" ${j.terrainRating === 'brutal' ? 'selected' : ''}>🧗 Brutal</option>
-            </select>
+        <div class="journal-rating-section">
+          <label>Terrain Difficulty</label>
+          <div class="emoji-toggle-group">
+            <button class="emoji-btn ${j.terrainRating === 'easy' ? 'active' : ''}" onclick="updateJournalField('terrainRating', 'easy')">🛣️ <span>Easy</span></button>
+            <button class="emoji-btn ${j.terrainRating === 'moderate' ? 'active' : ''}" onclick="updateJournalField('terrainRating', 'moderate')">🥾 <span>Moderate</span></button>
+            <button class="emoji-btn ${j.terrainRating === 'brutal' ? 'active' : ''}" onclick="updateJournalField('terrainRating', 'brutal')">🧗 <span>Brutal</span></button>
           </div>
-          <div class="journal-input-item">
-            <label>Navigation Experience</label>
-            <select class="journal-select" onchange="updateJournalField('navigationRating', this.value)">
-              <option value="">Select...</option>
-              <option value="smooth" ${j.navigationRating === 'smooth' ? 'selected' : ''}>📍 Smooth</option>
-              <option value="challenging" ${j.navigationRating === 'challenging' ? 'selected' : ''}>🗺️ Challenging</option>
-              <option value="lost" ${j.navigationRating === 'lost' ? 'selected' : ''}>😵 Lost / Error</option>
-            </select>
+        </div>
+
+        <div class="journal-rating-section">
+          <label>Navigation Experience</label>
+          <div class="emoji-toggle-group">
+            <button class="emoji-btn ${j.navigationRating === 'smooth' ? 'active' : ''}" onclick="updateJournalField('navigationRating', 'smooth')">📍 <span>Smooth</span></button>
+            <button class="emoji-btn ${j.navigationRating === 'challenging' ? 'active' : ''}" onclick="updateJournalField('navigationRating', 'challenging')">🗺️ <span>Challenging</span></button>
+            <button class="emoji-btn ${j.navigationRating === 'lost' ? 'active' : ''}" onclick="updateJournalField('navigationRating', 'lost')">😵 <span>Lost</span></button>
           </div>
         </div>
       </div>
@@ -192,6 +189,7 @@ const JournalView = {
         .emoji-toggle-group { display: flex; gap: 10px; }
         .emoji-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; cursor: pointer; transition: all 0.2s; color: #777; font-weight: 700; font-size: 10px; }
         .emoji-btn.active { background: rgba(52, 152, 219, 0.15); border-color: #3498db; color: #fff; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.2); }
+        .journal-rating-section { margin-bottom: 15px; }
         .journal-textarea { width: 100%; min-height: 100px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; font-size: 13px; line-height: 1.6; outline: none; resize: vertical; }
         .narrative-sticky-card { position: sticky; top: 20px; background: #151515; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; overflow: hidden; }
         .narrative-preview-body { padding: 25px; font-size: 14px; line-height: 1.8; color: #ccc; font-style: italic; max-height: 450px; overflow-y: auto; }
