@@ -1351,7 +1351,6 @@ window.saveCurrentTripLog = function(event) {
     overallReflection: document.querySelector('#sel-overall-reflection .icon-option.active')?.getAttribute('data-val') || null,
     notes: document.getElementById('trip-notes').value,
     challenges: document.getElementById('trip-challenges')?.value,
-    tags: JSON.parse(localStorage.getItem('journal_draft') || '{}').tags || [],
 
     // Location Feedback
     locationImpression: document.querySelector('#sel-location-impression .icon-option.active')?.getAttribute('data-val'),
@@ -1420,11 +1419,14 @@ window.closePastLogs = function() {
  * Renders the list of past trip logs.
  */
 window.renderTripLogs = function(query = '') {
-  let logs = journalRepo.getAll();
+  const allLogs = journalRepo.getAll();
+  // Map entries with their original index to ensure actions (view/delete) target the correct record
+  let logs = allLogs.map((log, idx) => ({ ...log, originalIndex: idx }));
+
   const container = document.getElementById('logs-list-container');
   if (!container) return;
 
-  if (!logs || (logs.length === 0 && !query)) {
+  if (!allLogs || (allLogs.length === 0 && !query)) {
     container.innerHTML = `
       <div class="logs-empty-state">
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
@@ -1469,7 +1471,7 @@ window.renderTripLogs = function(query = '') {
       tags: logEntry.tags,
       briefing: {
         ...missionSummary.briefing,
-        activityIcon: (missionSummary.activity || '🥾').split(' ')[0], // Ensure icon is correctly derived
+        activityIcon: missionSummary.briefing?.activityIcon || (missionSummary.activity || '🥾').split(' ')[1] || '🥾',
         modeLabel: "Logged",
         updateInfo: `Logged: ${new Date(logEntry.timestamp).toLocaleDateString()}`
       },
@@ -1483,9 +1485,9 @@ window.renderTripLogs = function(query = '') {
       isDashboard: false,
       showShuffle: false,
       actionButtonsHtml: `
-        <button onclick="window.loadLogEntry(${index}, event)" class="history-btn-icon" title="View Details">👁️</button>
-        <button onclick="window.deleteTripLog(${index}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
-        <button onclick="window.downloadHistoryLogPdf(${index}, event)" class="history-btn-icon" title="Download PDF">📄</button>
+        <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
+        <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
+        <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📄</button>
       `
     });
 
@@ -1507,23 +1509,22 @@ window.filterTripLogs = function(val) {
 /**
  * Loads and displays the full details of a selected trip log entry.
  */
-window.loadLogEntry = function(sortedIndex, event) {
+window.loadLogEntry = function(originalIndex, event) {
   if (event) event.stopPropagation();
-  const logs = google.script.run.withSuccessHandler(allLogs => {
-    const logEntry = allLogs[sortedIndex];
-    if (!logEntry) {
-      showToast("Log entry not found.");
-      return;
-    }
+  const logs = journalRepo.getAll();
+  const logEntry = logs[originalIndex];
+  if (!logEntry) {
+    showToast("Log entry not found.");
+    return;
+  }
 
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
-    if (!modalTitle || !modalBody) return;
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
 
-    modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
-    modalBody.innerHTML = _renderLogDetailsHtml(logEntry);
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-  }).withFailureHandler(handleGlobalError).getTripLogs();
+  modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
+  modalBody.innerHTML = _renderLogDetailsHtml(logEntry);
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 };
 
 window.deleteTripLog = function(index, event) {
@@ -1538,13 +1539,9 @@ window.deleteTripLog = function(index, event) {
 };
 
 window._confirmDeleteTripLog = function(index) {
-  google.script.run
-    .withSuccessHandler(() => {
-      showToast("Trip log deleted.");
-      google.script.run.withSuccessHandler(renderTripLogs).withFailureHandler(handleGlobalError).getTripLogs();
-    })
-    .withFailureHandler(handleGlobalError)
-    .deleteTripLog(index);
+  journalRepo.delete(index);
+  showToast("Trip log deleted.");
+  window.renderTripLogs();
 };
 
 /**
@@ -1559,26 +1556,26 @@ window.downloadHistoryLogPdf = function(index, event) {
     return;
   }
 
-  const btn = event.target;
-  const originalText = btn.innerHTML;
+  const btn = event.currentTarget;
+  const originalHtml = btn.innerHTML;
   btn.innerHTML = '⏳';
   btn.disabled = true;
 
   const cleanResult = JSON.parse(JSON.stringify(logEntry.missionParams));
-  cleanResult.journal = logEntry; // Pass the full logEntry as journal data
-  cleanResult.photoUrl = logEntry.photoUrl || cleanResult.photoUrl; // Ensure correct photo URL
+  cleanResult.journal = logEntry; 
+  cleanResult.photoUrl = logEntry.photoUrl || cleanResult.photoUrl;
 
   google.script.run
     .withSuccessHandler(base64 => {
       if (typeof base64 === 'object' && base64.error) {
         alert("PDF Export failed: " + base64.error);
       } else {
-        _downloadPdfFromBase64(base64, `Journal_Report_${logEntry.title || logEntry.missionParams.locationLabel}.pdf`);
+        _downloadPdfFromBase64(base64, `Journal_Report_${(logEntry.title || logEntry.missionParams.locationLabel).replace(/\s+/g, '_')}.pdf`);
       }
-      btn.innerHTML = originalText;
+      btn.innerHTML = originalHtml;
       btn.disabled = false;
     })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalText; btn.disabled = false; })
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalHtml; btn.disabled = false; })
     .exportJournalOnlyPdf(cleanResult);
 };
 
