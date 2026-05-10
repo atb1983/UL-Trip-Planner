@@ -173,9 +173,9 @@ window.resumeActiveTrip = function() {
 };
 
 window.startFreshTrip = function() {
-  // If there's an active, locked mission, we confirm before resetting.
-  // If the mission is completed or not yet locked, we start the fresh trip directly.
-  if (window.isMissionLocked && !window.isMissionCompleted) {
+  // If there's an active mission (either locked or currently planned), confirm before resetting.
+  // Completed missions are archived and can be reset without warning.
+  if (lastApiResult && !window.isMissionCompleted) {
     showConfirmDialog(
       "START NEW MISSION?",
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
