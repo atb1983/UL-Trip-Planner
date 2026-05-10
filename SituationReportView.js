@@ -3,8 +3,9 @@
  */
 const SituationReportView = {
   renderCard(text, type = 'info', title = '') {
-    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid #e67e22;">${title}</div>` : '';
-    return `<div class="advice-card advice-${type}" style="border-left: 4px solid #e67e22; margin-bottom: 24px;">${titleHtml}${text}</div>`;
+    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid #e67e22; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
+    // Added 'dashboard-card-animate' class for the entrance animation
+    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid #e67e22; margin-bottom: 24px; position: relative; overflow: hidden;">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -38,80 +39,6 @@ const SituationReportView = {
     'safety': 'rgba(231, 76, 60, 0.05)',
     'base': 'rgba(52, 152, 219, 0.05)',
     'other': 'rgba(155, 89, 182, 0.05)'
-  },
-
-  renderBriefing(data) {
-    const commonStyles = this._getBriefingStyles();
-    const cur = data.currentWeather;
-    const weatherHtml = cur ? `
-      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
-        <span style="font-size: 32px;">${cur.icon}</span>
-        <div style="display: flex; flex-direction: column; line-height: 1.1;">
-          <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
-          ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
-        </div>
-      </div>` : '';
-
-    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
-      ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
-      <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
-    </span>`;
-
-    const actEmoji = data.activityIcon || "🥾";
-    const isDeployed = !!data.deployedAt;
-    const titleText = isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE";
-    const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
-    const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
-
-    const loadoutEmoji = data.sleepMode === 'ultralight' ? '🪶' : '🧳';
-    const planSummary = `
-      <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${loadoutEmoji}</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${data.activityIcon || '🥾'}</span> <b>${data.intensityIndicator}</b>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">🗓️</span> <b>${data.startDay.name}</b>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">👥</span> <b>👤 ${data.crew.userWeight}kg</b>${data.crew.dogComing ? ` + 🐾 <b>${data.crew.dogWeight}kg</b> dog` : ""}
-        </div>
-      </div>`;
-
-    const briefingTitle = `
-      <div class="briefing-header">
-        <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 5; margin-bottom: 12px;">
-          <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
-            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
-            <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
-          </div>
-          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-            ${missionScoreBadge}
-            ${weatherHtml}
-          </div>
-        </div>
-        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5;">
-          ${planSummary}
-        </div>
-      </div>`;
-
-    return commonStyles + this.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
-  },
-
-  /**
-   * Renders the interactive grid of mission sections as a standalone component.
-   */
-  renderBriefingGrid(sections, sectionIcons) {
-    if (!sections || sections.length === 0) return "";
-    const gridItems = sections.map((s, i) => s.replace('SUMMARY_ICON', sectionIcons[i] || '⭕')).join('');
-    return `<div class="briefing-sections-grid">${gridItems}</div>`;
-  },
-
-  _getBriefingStyles() {
-    return include('StylesBriefing');
   },
 
   /**

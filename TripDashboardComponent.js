@@ -1,0 +1,116 @@
+/**
+ * TripDashboardComponent: Orchestrates the high-level Dashboard UI.
+ * Handles the Briefing header, the main sections grid, and dashboard-wide animations.
+ */
+const TripDashboardComponent = {
+  /**
+   * Renders the primary dashboard header (Briefing).
+   */
+  renderBriefing(data) {
+    const commonStyles = this._getBriefingStyles();
+    const animStyles = this._getAnimationStyles();
+    const cur = data.currentWeather;
+    
+    const weatherHtml = cur ? `
+      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
+        <span style="font-size: 32px;">${cur.icon}</span>
+        <div style="display: flex; flex-direction: column; line-height: 1.1;">
+          <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
+          ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
+        </div>
+      </div>` : '';
+
+    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="toggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
+      ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
+      <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
+    </span>`;
+
+    const actEmoji = data.activityIcon || "🥾";
+    const isDeployed = !!data.deployedAt;
+    const titleText = isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE";
+    const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
+    const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
+
+    const loadoutEmoji = data.sleepMode === 'ultralight' ? '🪶' : '🧳';
+    const planSummary = `
+      <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">${loadoutEmoji}</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">${data.activityIcon || '🥾'}</span> <b>${data.intensityIndicator}</b>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">🗓️</span> <b>${data.startDay.name}</b>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 16px;">👥</span> <b>👤 ${data.crew.userWeight}kg</b>${data.crew.dogComing ? ` + 🐾 <b>${data.crew.dogWeight}kg</b> dog` : ""}
+        </div>
+      </div>`;
+
+    const briefingTitle = `
+      <div class="briefing-header" style="position: relative;">
+        <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
+        <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 5; margin-bottom: 12px;">
+          <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
+            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
+            <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+            ${missionScoreBadge}
+            ${weatherHtml}
+          </div>
+        </div>
+        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5;">
+          ${planSummary}
+        </div>
+      </div>`;
+
+    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
+  },
+
+  /**
+   * Renders the main interactive grid of dashboard sections.
+   */
+  renderGrid(sections, sectionIcons) {
+    if (!sections || sections.length === 0) return "";
+    const gridItems = sections.map((s, i) => s.replace('SUMMARY_ICON', sectionIcons[i] || '⭕')).join('');
+    return `<div class="briefing-sections-grid">${gridItems}</div>`;
+  },
+
+  _getAnimationStyles() {
+    return `
+      <style>
+        @keyframes dashboardFadeInUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes floatIcon {
+          0% { transform: translateY(0px) rotate(0deg); }
+          50% { transform: translateY(-15px) rotate(5deg); }
+          100% { transform: translateY(0px) rotate(0deg); }
+        }
+        @keyframes floatIconReverse {
+          0% { transform: translateY(0px) rotate(-15deg); }
+          50% { transform: translateY(-10px) rotate(-10deg); }
+          100% { transform: translateY(0px) rotate(-15deg); }
+        }
+        .dashboard-card-animate {
+          animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
+        }
+        .briefing-sections-grid > div:nth-child(1) { animation-delay: 0.1s; }
+        .briefing-sections-grid > div:nth-child(2) { animation-delay: 0.15s; }
+        .briefing-sections-grid > div:nth-child(3) { animation-delay: 0.2s; }
+        .briefing-sections-grid > div:nth-child(4) { animation-delay: 0.25s; }
+        .briefing-sections-grid > div:nth-child(5) { animation-delay: 0.3s; }
+        .briefing-sections-grid > div:nth-child(6) { animation-delay: 0.35s; }
+        .briefing-sections-grid > div:nth-child(7) { animation-delay: 0.4s; }
+        .briefing-sections-grid > div:nth-child(8) { animation-delay: 0.45s; }
+        .briefing-bg-overlay { animation: floatIcon 12s ease-in-out infinite; }
+        .briefing-bg-overlay-secondary { animation: floatIconReverse 18s ease-in-out infinite; }
+      </style>`;
+  },
+
+  _getBriefingStyles() { return include('StylesBriefing'); }
+};
