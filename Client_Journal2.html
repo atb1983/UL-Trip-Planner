@@ -266,63 +266,6 @@ window.updateJournalWizardUI = function() {
 };
 
 /**
- * Haptic Feedback: Plays a subtle technical beep and flashes the UI.
- */
-window.playJournalSuccessFeedback = function() {
-  // 1. Visual Flash
-  const card = document.querySelector('.log-editor-card');
-  if (card) {
-    card.classList.add('phase-advance-flash');
-    setTimeout(() => card.classList.remove('phase-advance-flash'), 400);
-  }
-
-  // 2. Technical Audio Tone (880Hz Sine wave, 100ms)
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    gain.gain.setValueAtTime(0.05, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.1);
-  } catch (e) { console.warn("Audio feedback blocked by browser policy."); }
-};
-
-/**
- * Auto-Advance: Automatically moves to the next phase if all required fields
- * in the current phase are filled.
- */
-window.checkAutoAdvance = function() {
-  const config = window.journalWizardConfig;
-  if (!config) return;
-
-  const currentPhase = config.activePhases[window.currentJournalPhaseIdx];
-  const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
-  if (isLast) return;
-
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  
-  // Don't auto-advance if the user is currently focused on a text input to avoid jarring jumps
-  const activeEl = document.activeElement;
-  if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
-
-  const isPhaseComplete = currentPhase.sections.every(sid => {
-    const cfg = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
-    return cfg ? cfg.check(draft, lastApiResult) : true;
-  });
-
-  if (isPhaseComplete) {
-    console.log(`> [JOURNAL-AUTO] Phase ${currentPhase.id} complete. Auto-advancing...`);
-    window.playJournalSuccessFeedback();
-    setTimeout(() => window.changeJournalPhase(1), 500); 
-  }
-};
-
-/**
  * Wizard Logic: Handle Next Button click.
  */
 window.handleJournalNext = function() {
@@ -1214,9 +1157,6 @@ window.saveJournalDraft = function() {
   updateJournalSectionVisuals();
   window.updateSocialPreview(); // Ensure social preview updates in real-time
   updateAdventureNarrativePreview(); // Trigger live narrative update
-
-  // Check for auto-advance eligibility
-  window.checkAutoAdvance();
 };
 
 window.setJournalOption = function(id, val) {
