@@ -1565,7 +1565,7 @@ window.loadLogEntry = function(originalIndex, event) {
   if (!modalTitle || !modalBody) return;
 
   modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
-  modalBody.innerHTML = _renderLogDetailsHtml(logEntry);
+  modalBody.innerHTML = _renderLogDetailsHtml(logEntry, originalIndex);
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 };
 
@@ -1629,23 +1629,48 @@ window.downloadHistoryLogPdf = function(index, event) {
 /**
  * Renders the full details of a log entry into HTML, similar to the PDF structure.
  */
-function _renderLogDetailsHtml(logEntry) {
+function _renderLogDetailsHtml(logEntry, index) {
   const r = logEntry.missionParams; // Mission parameters
   const j = logEntry; // Journal data is the logEntry itself
 
-  const loc = r.locationLabel || "Manual Location";
   const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const act = r.activity || "Mission";
-
   const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
-  // Reconstruct weather data for display if available
-  const weatherSummary = j.weather?.current?.condition ? `${j.weather.current.condition} (${j.weather.current.temp}°C)` : "N/A";
-  const hazardsSummary = j.hazardsSummary || "No specific hazards noted."; // Assuming hazardsSummary is stored
+  // Group items by category for the checklist to match Gear Tab organization
+  const checklistItems = j.totalList || [];
+  const grouped = {};
+  checklistItems.forEach(item => {
+    const cat = item.categoryType || 'other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(item);
+  });
 
-  // Placeholder for detailed weather/astro if not stored in logEntry
-  const detailedWeatherHtml = j.detailedWeatherHtml || `<div style="text-align: center; color: #888; font-size: 12px; padding: 10px;">Detailed weather data not stored in log.</div>`;
-  const detailedAstroHtml = j.detailedAstroHtml || `<div style="text-align: center; color: #888; font-size: 12px; padding: 10px;">Detailed astronomical data not stored in log.</div>`;
+  const categoryConfigs = [
+    { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
+    { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
+    { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
+    { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
+    { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
+    { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
+    { id: 'other', label: '📦 Other', color: '#95a5a6' }
+  ];
+
+  const checklistHtml = categoryConfigs.map(cat => {
+    const items = grouped[cat.id] || [];
+    if (items.length === 0) return "";
+    return `
+      <div style="margin-bottom: 18px;">
+        <div style="color: ${cat.color}; font-weight: 900; font-size: 10px; border-bottom: 1px solid ${cat.color}33; margin-bottom: 8px; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 1px;">${cat.label}</div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          ${items.map(item => `
+            <div style="background: rgba(255,255,255,0.02); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; border-left: 3px solid ${cat.color};">
+              <span style="font-size: 13px; color: #fff;">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')} ${item.name}</span>
+              <span style="font-family: monospace; font-size: 11px; opacity: 0.4;">${item.weight.toFixed(3)}kg</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
 
     return `
       <div style="padding: 20px; background: #1a1a1a; color: #eee; font-size: 14px; line-height: 1.6;">
@@ -1729,17 +1754,15 @@ function _renderLogDetailsHtml(logEntry) {
         </div>` : ''}
       <div style="margin-top: 20px;">
         <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">📦 Equipment Checklist</h3>
-        <div class="gear-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
-          ${(j.totalList || []).map(item => `
-            <div style="background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-              <span>${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')} ${item.name}</span>
-              <span style="font-family: monospace; opacity: 0.7;">${item.weight.toFixed(3)}kg</span>
-            </div>
-          `).join('')}
-        </div>
+        ${checklistHtml}
       </div>
       <div style="margin-top: 30px; text-align: center; font-size: 10px; opacity: 0.5;">
         Trip Planner &bull; Logged on ${date}
+      </div>
+
+      <div style="margin-top: 30px; display: flex; gap: 12px;">
+        <button onclick="window.downloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📄 DOWNLOAD MISSION PDF</button>
+        <button onclick="closeWebAppModal()" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
       </div>
     </div>
   `;
