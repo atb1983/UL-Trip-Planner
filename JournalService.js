@@ -450,7 +450,7 @@ const JournalService = {
               </div>` : ''}
             <div style="margin-top: 10px; background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
               <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
-              ${r.skyTimelineContentHtml || ''}
+              ${r.celestialOutlookHtml || ''}
             </div>
           </div>
 
