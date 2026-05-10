@@ -575,48 +575,6 @@ const JournalService = {
     }
   },
 
-          ${diaryDays.map((day, idx) => {
-            const dStr = new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-            const dayMeta = day.peak ? `METEO: ${day.peak.temp}C / ${day.cold.temp}C • ${day.condition}` : "METEO: STABLE";
-            const prompts = [
-              { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
-              { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
-              { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
-              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
-            ];
-
-            return `
-              <div class="diary-page">
-                <div class="diary-header">📓 ADVENTURE LOG: DAY ${idx + 1} &bull; ${dStr}</div>
-                <div class="diary-content">
-                  <div style="padding: 0 20px;">
-                    ${prompts.map(step => `
-                      <div class="diary-section">
-                        <div class="diary-section-title">${step.t}</div>
-                        <div class="diary-prompt">${step.p}</div>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-                <div style="font-size: 8px; color: #aaa; margin-top: 10px; text-align: right; font-family: monospace;">
-                  ${dayMeta}
-                </div>
-              </div>
-            `;
-          }).join('')}
-
-          <div class="footer">
-            Adventure Journal &bull; Trip Planner ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : ''} &bull; Historically archived on ${date}
-          </div>
-        </body>
-        </html>`;
-
-      const blob = Utilities.newBlob(html, "text/html", "Journal_Report.html").getAs("application/pdf");
-      return Utilities.base64Encode(blob.getBytes());
-    } catch (e) {
-      return ErrorHandler.format(e);
-    }
-  },
 
   /**
    * Automatically constructs a readable narrative from structured journal data.
