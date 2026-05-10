@@ -928,6 +928,47 @@ function exportJournalOnlyPdf(missionResult) {
 }
 
 /**
+ * RPC to generate an AI-powered adventure guide for a location.
+ */
+function generateAdventureGuide(name) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("OPENAI_API_KEY");
+  if (!apiKey) return { success: false, error: "OpenAI API Key is missing. Please add it to Script Properties." };
+
+  const prompt = `As a technical ultralight mountain guide, generate a detailed 3-day adventure itinerary for ${name}. 
+  Include: 
+  1. Daily milestones (Est. Distance, Elevation, Difficulty).
+  2. Water window analysis (When to filter/carry).
+  3. Technical gear alerts (Micro-spikes, high-vis, bear canisters, etc).
+  4. Camping selection tactics for this terrain.
+  Format as high-density, professional HTML. Use <h3> headers, <b> for highlights, and relevant emojis. 
+  Wrap everything in a <div style="font-family: sans-serif; color: #eee; line-height: 1.6; padding: 20px;">.`;
+
+  try {
+    const response = UrlFetchApp.fetch("https://api.openai.com/v1/chat/completions", {
+      method: "post",
+      contentType: "application/json",
+      headers: { "Authorization": `Bearer ${apiKey}` },
+      payload: JSON.stringify({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: "You are a professional wilderness guide planning high-performance missions." },
+          { role: "user", content: prompt }
+        ],
+        temperature: 0.7
+      }),
+      muteHttpExceptions: true
+    });
+
+    const data = JSON.parse(response.getContentText());
+    if (response.getResponseCode() !== 200) throw new Error(data.error?.message || "API Failure");
+
+    return { success: true, html: data.choices[0].message.content };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
+/**
  * Retrieves all stored trip logs.
  */
 function getTripLogs() {
@@ -1003,17 +1044,38 @@ function getFavoritePlaces() {
   if (stored) return JSON.parse(stored);
   
   const defaults = [
-    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80", lat: 37.8651, lon: -119.5383 },
-    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80", lat: 45.9237, lon: 6.8694 },
-    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80", lat: -51.0, lon: -73.0 }
+    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", voyage: "https://en.wikivoyage.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80", lat: 37.8651, lon: -119.5383, note: "The crown jewel of the Sierra Nevada." },
+    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", voyage: "https://en.wikivoyage.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80", lat: 45.9237, lon: 6.8694, note: "Gateway to Mont Blanc and the high Alps." },
+    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", voyage: "https://en.wikivoyage.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80", lat: -51.0, lon: -73.0, note: "Patagonian wilderness at its finest." }
   ];
 
-  // Requirement: Placeholder locations should be based on the IP location
-  // NOTE: In Google Apps Script, UrlFetchApp runs on Google's servers, so this will return a Google data center IP, not the end-user's.
   const ipLoc = WeatherCoordinator.getIpLocation();
   if (ipLoc && ipLoc.city) {
-    const localPlaceholder = { name: `${ipLoc.city}, ${ipLoc.country_code2}`, wiki: "", img: "https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=400&q=80", lat: parseFloat(ipLoc.latitude), lon: parseFloat(ipLoc.longitude) };
-    return [localPlaceholder, ...defaults];
+    const localPlaces = [
+      { 
+        name: `${ipLoc.city}, ${ipLoc.country_code2}`, 
+        wiki: "", 
+        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(ipLoc.city)}`,
+        img: "https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=400&q=80", 
+        lat: parseFloat(ipLoc.latitude), 
+        lon: parseFloat(ipLoc.longitude),
+        note: "Explore your current base of operations."
+      }
+    ];
+
+    // Add a broader regional placeholder (Province/State)
+    if (ipLoc.state_prov && ipLoc.state_prov !== ipLoc.city) {
+      localPlaces.push({
+        name: `${ipLoc.state_prov}, ${ipLoc.country_code2}`,
+        wiki: "",
+        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(ipLoc.state_prov)}`,
+        img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80",
+        lat: parseFloat(ipLoc.latitude) + 0.05,
+        lon: parseFloat(ipLoc.longitude) - 0.05,
+        note: "Discover wilderness in your wider region."
+      });
+    }
+    return [...localPlaces, ...defaults];
   }
   
   return defaults;
@@ -1075,6 +1137,7 @@ function validateAndAddFavorite(query) {
     const success = saveFavoritePlace({ 
       name, 
       wiki: enriched.wiki || "", 
+      voyage: enriched.voyage || "",
       img: enriched.img || "", 
       details: enriched.details || "",
       lat, lon 
@@ -1100,48 +1163,49 @@ function deleteFavoritePlace(name) {
  */
 function enrichLocationData(name, lat = null, lon = null) {
   try {
-    // 1. Clean the name: Wikipedia likes "Madrid" better than "Madrid, ES"
-    const cleanName = name.split(',')[0].trim();
-
-    // 2. Discovery: Get the specific Wikipedia title
-    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanName)}&limit=1&namespace=0&format=json`;
-    const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
-    if (searchRes.getResponseCode() !== 200) return _enrichFallbackDuckDuckGo(name);
+    // 1. Primary: Use DuckDuckGo (Superior at parsing natural language like "Madrid, ES")
+    const ddg = _enrichFallbackDuckDuckGo(name);
     
-    const searchData = JSON.parse(searchRes.getContentText());
-    if (!searchData[1] || searchData[1].length === 0) return {};
-    
-    const title = searchData[1][0];
-    const wikiUrl = searchData[3][0];
+    let img = ddg.img || "";
+    let details = ddg.details || "";
+    let wikiUrl = ddg.url || "";
 
-    // 3. Query details: Image and Extract
-    const queryUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro&explaintext&exchars=120&pithumbsize=600&format=json&origin=*`;
-    const queryRes = UrlFetchApp.fetch(queryUrl, { muteHttpExceptions: true });
-    let img = "";
-    let details = "";
+    // 2. Secondary Fallback: Wikipedia (Only if DuckDuckGo summary is sparse)
+    if (!details || details.length < 50 || !img) {
+      const cleanName = name.split(',')[0].trim();
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanName)}&limit=1&namespace=0&format=json`;
+      const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
+      
+      if (searchRes.getResponseCode() === 200) {
+        const searchData = JSON.parse(searchRes.getContentText());
+        if (searchData[1] && searchData[1].length > 0) {
+          const title = searchData[1][0];
+          if (!wikiUrl) wikiUrl = searchData[3][0];
 
-    if (queryRes.getResponseCode() === 200) {
-      const qData = JSON.parse(queryRes.getContentText());
-      const pages = qData.query.pages;
-      const pageId = Object.keys(pages)[0];
-      if (pageId !== "-1") {
-        const page = pages[pageId];
-        img = page.thumbnail ? page.thumbnail.source : "";
-        details = page.extract || "";
+          const queryUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro&explaintext&exchars=150&pithumbsize=600&format=json&origin=*`;
+          const queryRes = UrlFetchApp.fetch(queryUrl, { muteHttpExceptions: true });
+          if (queryRes.getResponseCode() === 200) {
+            const qData = JSON.parse(queryRes.getContentText());
+            const page = qData.query.pages[Object.keys(qData.query.pages)[0]];
+            if (page && page.pageid !== -1) {
+              if (!img) img = page.thumbnail ? page.thumbnail.source : "";
+              if (!details) details = page.extract || "";
+            }
+          }
+        }
       }
     }
 
-    // 4. Secondary Fallback: If Wiki has no image or text, try DuckDuckGo (Free, no key)
-    if (!img || !details) {
-      const ddg = _enrichFallbackDuckDuckGo(name);
-      if (!img) img = ddg.img;
-      if (!details) details = ddg.details;
-    }
-
-    return { wiki: wikiUrl, img: img || searchUnsplash(name), details: details };
-  } catch (e) { 
+    // 3. Final Aggregation with Unsplash fallback for the image
+    return { 
+      wiki: wikiUrl, 
+      voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
+      img: img || searchUnsplash(name), 
+      details: details || "No detailed summary available for this location." 
+    };
+  } catch (e) {
     console.error("> [BUCKET] Enrichment failed:", e.message);
-    return _enrichFallbackDuckDuckGo(name); 
+    return { wiki: "", img: searchUnsplash(name), details: "" };
   }
 }
 
@@ -1154,8 +1218,12 @@ function _enrichFallbackDuckDuckGo(query) {
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return { img: "", details: "" };
     const data = JSON.parse(res.getContentText());
-    return { img: data.Image || "", details: data.AbstractText || "" };
-  } catch (e) { return { img: "", details: "" }; }
+    return { 
+      img: data.Image || "", 
+      details: data.AbstractText || "",
+      url: data.AbstractURL || ""
+    };
+  } catch (e) { return { img: "", details: "", url: "" }; }
 }
 
 function resetFavoritesToDefault() {
