@@ -209,6 +209,7 @@ window._confirmStartFreshTrip = function() {
   }
 
   localStorage.removeItem('lastApiResult');
+  lastApiResult = null;
   
   // Clear persistent journal section states for fresh trip
   Object.keys(localStorage).forEach(key => {
