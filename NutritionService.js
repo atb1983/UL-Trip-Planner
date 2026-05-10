@@ -29,12 +29,12 @@ const NutritionService = {
     const electrolyteTabs = Math.ceil(humanWater * tabsPerLiter);
 
     const checklist = [
-      { name: `💧 Water (Human): ${humanWater.toFixed(1)}L`, weight: humanWater, consumable: true },
-      { name: `🍎 Food (Human): ${humanCals.toLocaleString()} kcal`, weight: parseFloat((humanCals / 4000).toFixed(2)), consumable: true },
+      { name: `💧 Water (Human): ${humanWater.toFixed(1)}L`, weight: humanWater, consumable: true, categoryType: 'nutrition' },
+      { name: `🍎 Food (Human): ${humanCals.toLocaleString()} kcal`, weight: parseFloat((humanCals / 4000).toFixed(2)), consumable: true, categoryType: 'nutrition' },
     ];
 
     if (electrolyteTabs > 0) {
-      checklist.push({ name: `⚡ Electrolytes: ${electrolyteTabs} tabs`, weight: electrolyteTabs * 0.005, consumable: true });
+      checklist.push({ name: `⚡ Electrolytes: ${electrolyteTabs} tabs`, weight: electrolyteTabs * 0.005, consumable: true, categoryType: 'nutrition' });
     }
 
     let totalDogWater = 0;
@@ -42,9 +42,9 @@ const NutritionService = {
     if (dogComing && dogWeight > 0) {
       // Include dog resting hydration and heat scaling // Uses APP_CONSTANTS
       totalDogWater = ((dWR * envMult * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_WATER * envMult * dogWeight * restHrs)) / 1000; // Uses APP_CONSTANTS
-      totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0)); // Uses APP_CONSTANTS
-      checklist.push({ name: `🐾 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true });
-      checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true });
+      totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
+      checklist.push({ name: `🐾 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true, categoryType: 'nutrition' });
+      checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true, categoryType: 'nutrition' });
     }
 
     return { 

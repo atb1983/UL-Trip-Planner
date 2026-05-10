@@ -20,13 +20,25 @@ const JournalService = {
       const loc = r.weather?.location || r.cityInput || "Manual Location";
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const act = r.activity || "Mission";
-      const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
-      const astroEvents = r.weather?.astroEvents || [];
-      const hourlyData = r.weather?.days?.[0]?.hourly || [];
-      const wikiLink = this.searchWikipedia(loc);
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
-      const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
+
+      /**
+       * Enhanced thematic 'dress' helper.
+       * Global regex handling (/g) naturally styles all occurrences (nested or flat) 
+       * without needing functional recursion.
+       */
+      const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
+        if (!h) return '';
+        let content = h;
+        // Fallback: If component lacks a details tag, wrap it to ensure theme application
+        if (!content.includes('<details')) {
+          content = `<div style="border-left: 5px solid ${color}; background-color: ${bg}; padding: 12px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 12px;">${content}</div>`;
+        }
+        return content.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg}; margin-bottom: 12px;"`)
+                .replace(/SUMMARY_ICON/g, '📍')
+                .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
+      };
 
       // Filter checklist for packed or worn items only as requested
       const packedMap = PackingService.getPackedMap();
@@ -34,21 +46,47 @@ const JournalService = {
       
       // Define mission-aligned category order and colors
       const categories = [
-        { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-        { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
-        { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-        { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
-        { id: 'safety', label: '🩹 Safety', color: '#e74c3c' },
-        { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
-        { id: 'other', label: '📦 Other', color: '#95a5a6' }
+        { id: 'clothing', label: '🧥 CLOTHING', color: '#e67e22' },
+        { id: 'dog', label: '🐾 CANINE GEAR', color: '#9b59b6' },
+        { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: '#8b5cf6' },
+        { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: '#2ecc71' },
+        { id: 'safety', label: '🩹 SAFETY & MEDICAL', color: '#e74c3c' },
+        { id: 'base', label: '⚙️ BASE GEAR', color: '#3498db' },
+        { id: 'other', label: '📦 OTHER', color: '#95a5a6' }
       ];
 
       const grouped = {};
       checklistItems.forEach(item => {
-        const cat = item.categoryType || 'other';
+        let cat = item.categoryType || 'other';
+        // Robust fallback categorization for the PDF grouping
+        const n = (item.name || "").toLowerCase();
+        if (cat === 'other') {
+          if (n.includes('dog') || n.includes('canine')) cat = 'dog';
+          else if (n.includes('quilt') || n.includes('bag') || n.includes('pad') || n.includes('tent')) cat = 'sleep';
+          else if (n.includes('water') || n.includes('food') || n.includes('kcal')) cat = 'nutrition';
+          else if (n.includes('aid') || n.includes('sos') || n.includes('bivy')) cat = 'safety';
+        }
         if (!grouped[cat]) grouped[cat] = [];
         grouped[cat].push(item);
       });
+
+      const loadoutHtml = categories.map(cat => {
+        const items = grouped[cat.id] || [];
+        if (items.length === 0) return "";
+        return `
+          <div style="margin-bottom: 12px;">
+            <div style="color: ${cat.color}; font-weight: bold; font-size: 8px; border-bottom: 1px solid ${cat.color}44; margin-bottom: 5px; padding-bottom: 2px;">${cat.label}</div>
+            <div class="gear-grid">
+              ${items.map(item => `
+                <div class="gear-row">
+                  <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
+                  <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:7px;">(Worn)</span>' : ''}</div>
+                  <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }).join('');
 
       const photoUrl = r.photoUrl || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80";
 
@@ -88,13 +126,23 @@ const JournalService = {
             .gear-icon { width: 20px; text-align: center; }
             .footer { margin-top: 30px; font-size: 8px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 8px; }
             .advice-card { padding: 8px; border-left: 4px solid #f1c40f; background: #fffdf0; margin-bottom: 8px; border-radius: 4px; border: 1px solid #eee; }
+            
+            /* Component Card Dressing */
+            details { display: block; border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fcfcfc; }
+            summary { font-weight: bold; color: #3498db; margin-bottom: 10px; list-style: none; font-size: 10px; border-bottom: 1px solid #f0f0f0; padding-bottom: 5px; display: block; }
+            .sit-rep-details { display: block !important; }
+            .diary-prompt { font-size: 10px; color: #777; font-style: italic; margin-bottom: 10px; }
+            .diary-page { page-break-before: always; padding: 20px; }
+            .diary-header { font-size: 16px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; color: #2c3e50; text-transform: uppercase; }
+            .diary-section { margin-bottom: 25px; border-left: 2px solid #eee; padding-left: 15px; }
+            .diary-section-title { font-weight: 900; font-size: 9px; color: #777; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
           </style>
         </head>
         <body>
           <div class="mission-card">
             <div class="watermark">${r.briefing?.activityIcon || '🥾'}</div>
-            <div class="card-title">VERIFIED LOADOUT: ${loc}</div>
-            <div class="card-meta">${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
+            <div class="card-title">MISSION INTELLIGENCE REPORT</div>
+            <div class="card-meta">📍 ${loc} &bull; ${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
             
             <div class="chip-container">
               <div class="chip">
@@ -115,71 +163,41 @@ const JournalService = {
             </div>
           </div>
 
-          <div class="score-card">
-            <div style="font-size: 14px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
-            <div style="font-size: 10px; margin-top: 4px; white-space: pre-line;">${r.briefing?.score?.explanation || ''}</div>
-            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 8px; color: #666;">
-              <b>Hazard Summary:</b> ${hazardsSummary}
-            </div>
-          </div>
           <div class="section">
-            <div class="section-title">Environmental Intelligence & Pitch Guide</div>
-            <div class="grid">
-              <div class="grid-row">
-                <div class="grid-cell"><div class="label">Conditions</div><div class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}°C, feels ${r.weather?.current?.feel}°C)</div></div>
-                <div class="grid-cell"><div class="label">Wind & Rain</div><div class="val">🚩 ${r.weather?.current?.wind || '0'} km/h | 🌧️ ${r.weather?.current?.rain || '0'}%</div></div>
-              </div>
-              <div class="grid-row">
-                <div class="grid-cell"><div class="label">Moon & Astro</div><div class="val">🌙 ${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</div></div>
-                <div class="grid-cell"><div class="label">Pitch Strategy</div><div class="val">${r.snapshots?.pitch || 'Standard Site Selection'} &bull; ${r.snapshots?.intel || 'Clear visibility'}</div></div>
-              </div>
-            </div>
-
-            ${hourlyData.length > 0 ? `
-              <div style="margin-top: 15px;">
-                <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Tactical Pitch & Environmental Trends</div>
-                <div style="display: table; width: 100%;">
-                  <div style="display: table-row;">
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateRainGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Rain Probability</div></div>
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateWindGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Wind Speed</div></div>
-                  </div>
-                </div>
-              </div>` : ''}
+            <div class="section-title">Atmospheric Context & Pulse</div>
+            ${dress(r.pulseContentHtml, '#3498db', '#ebf5fb')}
+            ${dress(r.envTrendsContentHtml, '#3498db', '#f8f9f9')}
           </div>
 
           <div class="section">
-            <div class="section-title">Celestial Outlook & Sky Map</div>
-            ${astroEvents.length > 0 ? `
-              <div class="gear-grid">
-                ${astroEvents.slice(0, 1).map(ev => {
-                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
-                  return `
-                  <div class="gear-row">
-                    <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
-                    <div class="gear-cell"><b>Primary Event: ${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
-                  </div>`;
-                }).join('')}
-              </div>` : ''}
-            <div style="margin-top: 10px; background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
-              <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
-              ${r.skyTimelineContentHtml || ''}
-            </div>
+            <div class="section-title">Hazard Trajectory & Outlook</div>
+            ${dress(r.timelineContentHtml, '#f1c40f', '#fef9e7')}
+            ${dress(r.forecastContentHtml, '#3498db', '#fcfcfc')}
           </div>
 
           <div class="section">
-            <div class="section-title">5-Day Mission Forecast</div>
-            <div class="gear-grid">
-              ${(r.weather?.days || []).map(day => `
-                <div class="gear-row">
-                  <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
-                  <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
-                  <div class="gear-cell" style="width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
-                  <div class="gear-cell" style="width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
-                  <div class="gear-cell" style="opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
-                </div>
-              `).join('')}
-            </div>
+            <div class="section-title">Environmental Strategy (Pitch Assistant)</div>
+            ${dress(r.envTacticsContentHtml, '#1abc9c', '#e8f8f5')}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Celestial Outlook & Sky Awareness</div>
+            ${dress(r.celestialOutlookContentHtml, '#9b59b6', '#f5eef8')}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Visibility & Light Cycles</div>
+            ${dress(r.visibilityContentHtml, '#a29bfe', '#f4f3ff')}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Technical Mission Log (Trip Intel)</div>
+            ${dress(r.techSummaryHtml, '#34495e', '#f4f6f7')}
+          </div>
+
+          <div class="section">
+            <div class="section-title">Tactical Gear Logic</div>
+            ${dress(r.gearLogicContentHtml, '#e67e22', '#fdf2e9')}
           </div>
 
           ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
@@ -191,37 +209,39 @@ const JournalService = {
 
           <div class="section">
             <div class="section-title">Trip Logistics</div>
-            <div class="grid">
-              <div class="grid-row">
-                <div class="grid-cell"><div class="label">Base Pack Weight</div><div class="val"><b>${r.weight} kg</b> (Target: ${r.ulTarget}kg)</div></div>
-                <div class="grid-cell"><div class="label">Consumables</div><div class="val">${r.nutritionMeta?.totalWater?.toFixed(1)}L Water &bull; ${r.nutritionMeta?.totalCals?.toLocaleString()} kcal</div></div>
-              </div>
-            </div>
+            ${dress(r.nutritionSummaryHtml)}
           </div>
 
           <div class="section">
             <div class="section-title">Verified Equipment Loadout</div>
-            ${categories.map(cat => {
-              const items = grouped[cat.id] || [];
-              if (items.length === 0) return "";
-              return `
-                <div style="margin-bottom: 15px;">
-                  <div style="color: ${cat.color}; font-weight: bold; font-size: 9px; border-bottom: 1px solid ${cat.color}; margin-bottom: 5px; padding-bottom: 2px;">${cat.label.toUpperCase()}</div>
-                  <div class="gear-grid">
-                    ${items.map(item => `
-                      <div class="gear-row">
-                        <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
-                        <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
-                        <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>`;
-            }).join('')}
+            ${loadoutHtml}
           </div>
 
+          ${(() => {
+            const tripDays = r.weather?.days || [];
+            const diaryDays = (r.duration === 'overnight') ? tripDays.slice(parseInt(r.startDate) || 0, parseInt(r.startDate) || 0 + 2) : [tripDays[parseInt(r.startDate) || 0]];
+            const prompts = [
+              { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
+              { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
+              { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
+              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
+            ];
+            return diaryDays.map((day, idx) => `
+              <div class="diary-page">
+                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long' })}</div>
+                <div style="padding: 0 20px;">
+                  ${prompts.map(step => `
+                    <div class="diary-section">
+                      <div class="diary-section-title">${step.t}</div>
+                      <div class="diary-prompt">${step.p}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`).join('');
+          })()}
+
           <div class="footer">
-            Trip Planner &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Generated from live trip parameters
+            Mission Intelligence System &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Verified on ${date}
           </div>
         </body>
         </html>`;
@@ -243,14 +263,20 @@ const JournalService = {
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const j = r.journal || {};
       const act = r.activity || "Mission";
-
-      const wikiLink = this.searchWikipedia(loc);
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
       const narrative = this.generateAdventureNarrative(j, r);
-      const hourlyData = r.weather?.days?.[0]?.hourly || [];
-      const startIdx = parseInt(r.startDate) || 0;
-      const astroEvents = r.weather?.astroEvents || [];
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
+      const startIdx = parseInt(r.startDate) || 0;
+      const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
+        if (!h) return '';
+        let content = h;
+        if (!content.includes('<details')) {
+          content = `<div style="border-left: 5px solid ${color}; background-color: ${bg}; padding: 12px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 12px;">${content}</div>`;
+        }
+        return content.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg}; margin-bottom: 12px;"`)
+                .replace(/SUMMARY_ICON/g, '📍')
+                .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
+      };
       
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
@@ -269,21 +295,46 @@ const JournalService = {
       const wornPct = totalW > 0 ? (wornW / totalW * 100) : 0;
 
       const categories = [
-        { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-        { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
-        { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-        { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
-        { id: 'safety', label: '🩹 Safety', color: '#e74c3c' },
-        { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
-        { id: 'other', label: '📦 Other', color: '#95a5a6' }
+        { id: 'clothing', label: '🧥 CLOTHING', color: '#e67e22' },
+        { id: 'dog', label: '🐾 CANINE GEAR', color: '#9b59b6' },
+        { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: '#8b5cf6' },
+        { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: '#2ecc71' },
+        { id: 'safety', label: '🩹 SAFETY & MEDICAL', color: '#e74c3c' },
+        { id: 'base', label: '⚙️ BASE GEAR', color: '#3498db' },
+        { id: 'other', label: '📦 OTHER', color: '#95a5a6' }
       ];
 
       const grouped = {};
       checklistItems.forEach(item => {
-        const cat = item.categoryType || 'other';
+        let cat = item.categoryType || 'other';
+        const n = (item.name || "").toLowerCase();
+        if (cat === 'other') {
+          if (n.includes('dog') || n.includes('canine')) cat = 'dog';
+          else if (n.includes('quilt') || n.includes('bag') || n.includes('pad') || n.includes('tent')) cat = 'sleep';
+          else if (n.includes('water') || n.includes('food') || n.includes('kcal')) cat = 'nutrition';
+          else if (n.includes('aid') || n.includes('sos') || n.includes('bivy')) cat = 'safety';
+        }
         if (!grouped[cat]) grouped[cat] = [];
         grouped[cat].push(item);
       });
+
+      const loadoutHtml = categories.map(cat => {
+        const items = grouped[cat.id] || [];
+        if (items.length === 0) return "";
+        return `
+          <div style="margin-bottom: 12px;">
+            <div style="color: ${cat.color}; font-weight: bold; font-size: 8px; border-bottom: 1px solid ${cat.color}44; margin-bottom: 5px; padding-bottom: 2px;">${cat.label}</div>
+            <div class="gear-grid">
+              ${items.map(item => `
+                <div class="gear-row">
+                  <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
+                  <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:7px;">(Worn)</span>' : ''}</div>
+                  <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }).join('');
 
       const photoUrl = r.photoUrl || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
 
@@ -339,6 +390,10 @@ const JournalService = {
             .legend-container { display: table; width: 100%; margin-top: 8px; }
             .legend-item { display: table-cell; font-size: 8px; color: #666; font-weight: bold; width: 33%; }
             .legend-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; }
+
+            /* Component Card Dressing */
+            details { display: block; border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fcfcfc; }
+            summary { font-weight: bold; color: #3498db; margin-bottom: 10px; list-style: none; font-size: 10px; border-bottom: 1px solid #f0f0f0; padding-bottom: 5px; display: block; }
 
             .diary-page { page-break-before: always; padding: 20px; }
             .diary-header { font-size: 16px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; color: #2c3e50; text-transform: uppercase; }
@@ -516,33 +571,30 @@ const JournalService = {
           </div>` : ''}
 
           <div class="section">
-            <div class="section-title">Final Equipment Loadout</div>
-            ${categories.map(cat => {
-              const items = grouped[cat.id] || [];
-              if (items.length === 0) return "";
-              return `
-                <div style="margin-bottom: 12px;">
-                  <div style="color: ${cat.color}; font-weight: bold; font-size: 8px; border-bottom: 1px solid ${cat.color}; margin-bottom: 4px; padding-bottom: 2px;">${cat.label.toUpperCase()}</div>
-                  <div class="gear-grid">
-                    ${items.map(item => `
-                      <div class="gear-row">
-                        <div class="gear-cell gear-icon">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
-                        <div class="gear-cell">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
-                        <div class="gear-cell gear-weight">${item.weight.toFixed(3)}kg</div>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>`;
-            }).join('')}
+            <div class="section-title">Final Verified Equipment Loadout</div>
+            ${loadoutHtml}
           </div>
 
           ${diaryDays.map((day, idx) => {
             const dStr = new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
             const dayMeta = day.peak ? `METEO: ${day.peak.temp}C / ${day.cold.temp}C • ${day.condition}` : "METEO: STABLE";
+            const prompts = [
+              { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
+              { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
+              { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
+              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
+            ];
             return `
               <div class="diary-page">
                 <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${dStr}</div>
-                <div class="diary-content"></div>
+                <div style="padding: 0 20px;">
+                  ${prompts.map(step => `
+                    <div class="diary-section">
+                      <div class="diary-section-title">${step.t}</div>
+                      <div class="diary-prompt">${step.p}</div>
+                    </div>
+                  `).join('')}
+                </div>
                 <div style="font-size: 8px; color: #aaa; margin-top: 10px; text-align: right; font-family: monospace;">
                   ${dayMeta}
                 </div>

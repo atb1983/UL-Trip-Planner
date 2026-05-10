@@ -612,6 +612,127 @@ const SituationReportView = {
     `;
   },
 
+  renderEnvironmentalTrendsContent(tempGraph, rainGraph, windGraph) {
+    return `
+      <div style="display: table; width: 100%; margin-top: 8px;">
+        <div style="display: table-row;">
+          <div style="display: table-cell; width: 33%; padding: 2px;">${tempGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Temperature</div></div>
+          <div style="display: table-cell; width: 33%; padding: 2px;">${rainGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Rain Prob</div></div>
+          <div style="display: table-cell; width: 33%; padding: 2px;">${windGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Wind Speed</div></div>
+        </div>
+      </div>
+      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
+        📍 Meteorological trend analysis for the active mission window.
+      </div>
+    `;
+  },
+
+  renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords) {
+    let eventHtml = "";
+    if (primaryEvent) {
+      const eDate = (primaryEvent.date instanceof Date) ? primaryEvent.date : new Date(primaryEvent.date);
+      const dateStr = eDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      const skyUrl = coords ? `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&date=${eDate.toISOString()}` : null;
+      eventHtml = `
+        <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
+          <div class="gear-row" style="display: table-row;">
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 8px;">${dateStr}</div>
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+              <b>Primary Event: ${primaryEvent.name}</b> 
+              ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+    return `
+      ${eventHtml}
+      <div style="background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
+        <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
+        ${skyTimelineHtml}
+      </div>
+    `;
+  },
+
+  renderForecastContent(days) {
+    if (!days || days.length === 0) return "";
+    const rows = days.map(day => `
+      <div class="gear-row" style="display: table-row;">
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${this.getWeatherEmoji(day.peak.condition)}</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
+      </div>
+    `).join('');
+    return `
+      <div class="gear-grid" style="display: table; width: 100%; border-collapse: collapse;">${rows}</div>
+    `;
+  },
+
+  renderEquipmentLoadout(grouped, categories) {
+    return categories.map(cat => {
+      const items = grouped[cat.id] || [];
+      if (items.length === 0) return "";
+      return `
+        <div style="margin-bottom: 15px;">
+          <div style="color: ${cat.color}; font-weight: bold; font-size: 9px; border-bottom: 1px solid ${cat.color}; margin-bottom: 5px; padding-bottom: 2px; text-transform: uppercase;">
+            ${cat.label}
+          </div>
+          <div style="display: table; width: 100%;">
+            ${items.map(item => `
+              <div style="display: table-row;">
+                <div style="display: table-cell; width: 20px; text-align: center; padding: 2px 0;">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')}</div>
+                <div style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(0,0,0,0.03);">${item.name} ${item.isWorn ? '<span style="color:#aaa; font-size:8px;">(Worn)</span>' : ''}</div>
+                <div style="display: table-cell; width: 60px; text-align: right; font-family: monospace; color: #777; padding: 2px 5px; border-bottom: 1px solid rgba(0,0,0,0.03);">${item.weight.toFixed(3)}kg</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  },
+
+  renderNutritionSummary(nutrition, weight, ulTarget) {
+    return `
+      <div style="display: table; width: 100%; border-collapse: collapse;">
+        <div style="display: table-row;">
+          <div style="display: table-cell; width: 50%; padding: 5px; border-bottom: 1px solid #f0f0f0;">
+            <div style="font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase;">Base Pack Weight</div>
+            <div style="color: #333;"><b>${weight} kg</b> (Target: ${ulTarget}kg)</div>
+          </div>
+          <div style="display: table-cell; width: 50%; padding: 5px; border-bottom: 1px solid #f0f0f0;">
+            <div style="font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase;">Consumables</div>
+            <div style="color: #333;">${nutrition?.totalWater?.toFixed(1)}L Water &bull; ${nutrition?.totalCals?.toLocaleString()} kcal</div>
+          </div>
+        </div>
+        <div style="display: table-row;">
+          <div style="display: table-cell; width: 50%; padding: 5px;">
+            <div style="font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase;">Sustainment Rates</div>
+            <div style="color: #333;">${nutrition?.hWaterRate?.toFixed(2)}L/hr (Active)</div>
+          </div>
+          <div style="display: table-cell; width: 50%; padding: 5px;">
+            <div style="font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase;">Metabolic Burn</div>
+            <div style="color: #333;">${nutrition?.hCalsRate} kcal/hr (Active)</div>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  renderJournalReflections(j) {
+    const fmt = (val) => val ? (val.charAt(0).toUpperCase() + val.slice(1)) : 'N/A';
+    const rows = [
+      { l: "Vibe", v: fmt(j.trip) }, { l: "Thermal", v: fmt(j.comfort) }, { l: "Forecast", v: fmt(j.fcst) },
+      { l: "Gear", v: fmt(j.gearRating) }, { l: "Terrain", v: fmt(j.terrainRating) }, { l: "Nav", v: fmt(j.navigationRating) }
+    ];
+    return `
+      <div style="display: table; width: 100%; border-collapse: collapse;">
+        ${rows.map(r => `
+          <div style="display: table-row;">
+            <div style="display: table-cell; padding: 4px 0; border-bottom: 1px solid #f9f9f9; font-weight: bold; color: #777; font-size: 8px; text-transform: uppercase;">${r.l}</div>
+            <div style="display: table-cell; padding: 4px 0; border-bottom: 1px solid #f9f9f9; text-align: right; color: #333; font-weight: 600;">${r.v}</div>
+          </div>`).join('')}
+      </div>`;
+  },
+
   renderExtrasContent(clothingExtra, dogExtra, packedItems = []) {
     const hasC = clothingExtra && clothingExtra !== "-";
     const hasD = dogExtra && dogExtra !== "-";
