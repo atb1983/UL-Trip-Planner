@@ -209,10 +209,12 @@ const SituationReportView = {
     `;
   },
 
-  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "") {
+  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
     const emoji = this.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
-    const daylightHtml = daylightRemaining ? `<br>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.8;">☀️ Daylight: ${daylightRemaining} remaining</small>` : "";
+    const daylightLabel = isCountdown ? "⏱️ Countdown: " : "☀️ Daylight: ";
+    const daylightHtml = daylightRemaining ? `<br>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.8; color: #aaa;">${daylightLabel} <b>${daylightRemaining}</b>${!isCountdown ? ' remaining' : ''}</small>` : "";
+
     const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
       `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>${daylightHtml}`;
 
@@ -324,9 +326,7 @@ const SituationReportView = {
     const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
       `<div style="margin-bottom: 8px;">⚡ <b>Tactics:</b> ${tactics}</div>` +
       `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> profile <i style="opacity: 0.7; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
-      `<div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; opacity: 0.5; font-size: 12px; font-style: italic;">` +
-        `Weights, nutrition, and hydration volumes are dynamically computed for this trip window.` +
-      `</div></div>`;
+      `</div>`;
 
     return `
       <div style="margin-top:8px;">${content}</div>

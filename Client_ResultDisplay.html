@@ -340,6 +340,10 @@ function _updateWeatherCard(r) {
   // 3. Fill Today's Columns
   document.getElementById('d1-label-main').innerText = `🗓️ ${d1.weekday.toUpperCase()} (${d1.dateLabel})`;
   fillCol('w-now', cur, cur.isNight);
+  
+  const nowCol = document.getElementById('w-now-col');
+  if (nowCol) nowCol.style.display = (parseInt(r.startDate) === 0) ? 'block' : 'none';
+
   fillCol('t2', d1.cold, false);
   fillCol('t1', d1.peak, false);
 

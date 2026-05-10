@@ -222,7 +222,13 @@ const SituationReportPresenter = {
     const updateInfo = weatherRefreshedOnUnlock 
       ? `🔄 Forecast Refreshed • ${updatedText}` 
       : updatedText;
-
+      
+    let missionArrivalText = "";
+    if (startIdx > 0 && weatherObj.days[startIdx]) {
+      const diffSec = weatherObj.days[startIdx].dt - (Date.now() / 1000);
+      if (diffSec > 0) missionArrivalText = `${Math.floor(diffSec / 3600)}h ${Math.floor((diffSec % 3600) / 60)}m`;
+    }
+    
     const isOvernightTrip = duration === 'overnight';
     const envTacticsHtml = SituationReportView.renderEnvTacticsContent(
       weatherObj.moonPhase,
@@ -248,7 +254,8 @@ const SituationReportPresenter = {
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: nightContext.isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, isHighIntensity), nightContext.isCurrentlyNight, this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, sunsetTime, missionStartTime));
+    const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, sunsetTime, missionStartTime) : missionArrivalText;
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, isHighIntensity), nightContext.isCurrentlyNight, daylightInfo, startIdx > 0);
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY HAZARD" : (nightContext.isNightMission ? "NIGHT MISSION" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
@@ -320,7 +327,7 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
+    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['📡', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
