@@ -220,9 +220,6 @@ const SituationReportView = {
 
     return `
       <div style="margin-top:8px;">${content}</div>
-      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Current atmospheric telemetry and immediate outlook.
-      </div>
     `;
   },
 
@@ -297,9 +294,6 @@ const SituationReportView = {
 
     return `
       <div style="margin-top:8px;">${timelineHtml}</div>
-      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Chronological risk assessment for the mission window.
-      </div>
     `;
   },
 
@@ -308,9 +302,7 @@ const SituationReportView = {
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
     return `
       <div style="margin-top:8px;">${content}</div>
-      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Optical clarity and light cycles for navigation.
-      </div>
+ 
     `;
   },
 
@@ -330,9 +322,7 @@ const SituationReportView = {
 
     return `
       <div style="margin-top:8px;">${content}</div>
-      <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Technical setup reasoning and environmental loadout tactics.
-      </div>
+  
     `;
   },
 
