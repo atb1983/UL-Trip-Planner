@@ -425,6 +425,13 @@ function verifyOpenWeatherKey() {
   return WeatherCoordinator.verifyOpenWeatherKey();
 }
 
+/**
+ * RPC to fetch the user's approximate location via IP.
+ */
+function getIpLocation() {
+  return WeatherCoordinator.getIpLocation();
+}
+
 function renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
   return WeatherCoordinator.renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
 }

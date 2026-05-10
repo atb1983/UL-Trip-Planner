@@ -114,11 +114,15 @@
     </div>
 
     <!-- Search Filter -->
-    <div class="input-group" style="margin-bottom: 20px; position: relative;">
-      <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; pointer-events: none;">🔍</span>
-      <input type="text" id="placeSearchInput" placeholder="Search by name or note..." style="width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 40px 10px 35px; color: #fff; outline: none; font-size: 13px;">
-      <span id="clearSearch" 
-            style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #888; font-weight: bold; display: none; font-size: 18px;">&times;</span>
+    <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+      <div class="input-group" style="margin-bottom: 0; position: relative; flex: 1;">
+        <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; pointer-events: none;">🔍</span>
+        <input type="text" id="placeSearchInput" placeholder="Search by name or note..." style="width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 40px 10px 35px; color: #fff; outline: none; font-size: 13px;">
+        <span id="clearSearch" 
+              style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #888; font-weight: bold; display: none; font-size: 18px;">&times;</span>
+      </div>
+      <button class="btn-primary" id="btnProximity" 
+              style="width: auto; margin: 0; padding: 0 15px; font-size: 11px; white-space: nowrap; height: 38px; background: rgba(52, 152, 219, 0.15); border: 1px solid #3498db; color: #3498db;">📍 NEARBY</button>
     </div>
 
     <div id="loading">
@@ -132,14 +136,30 @@
       // Attached to window to prevent ReferenceErrors during iframe initialization
       window.BucketList = {
         state: { places: [], filterQuery: '' },
-        get server() { return (window.parent && window.parent.google) ? window.parent.google.script.run : google.script.run; },
+        get server() {
+          if (typeof google !== 'undefined' && google.script && google.script.run) return google.script.run;
+          if (window.parent && window.parent.google && window.parent.google.script && window.parent.google.script.run) return window.parent.google.script.run;
+          return null;
+        },
 
         async init() {
-          document.getElementById('loading').style.display = 'block';
+          const loadingDiv = document.getElementById('loading');
+          const phrases = [
+            "Consulting the archives...",
+            "Consulting the maps...",
+            "Scanning the horizon...",
+            "Charting the course...",
+            "Navigating the database...",
+            "Surveying the landscape..."
+          ];
+          loadingDiv.innerHTML = `<div class="spinner-ring"></div>${phrases[Math.floor(Math.random() * phrases.length)]}`;
+          loadingDiv.style.display = 'block';
           try {
             // Step 1: Fetch the list immediately. Do not block on location yet.
             const places = await new Promise((resolve, reject) => {
-              this.server.withSuccessHandler(resolve).withFailureHandler(reject).getFavoritePlaces();
+              const srv = this.server;
+              if (!srv) return reject(new Error("Server bridge not found"));
+              srv.withSuccessHandler(resolve).withFailureHandler(reject).getFavoritePlaces();
             });
             
             this.state.places = Array.isArray(places) ? places : [];
@@ -147,8 +167,20 @@
             this.render(); // Render immediately with defaults or saved items
             
             // Step 2: Update with location-based distances in the background
-            const userPos = await this.getUserLocation();
-            if (userPos && this.state.places && this.state.places.length > 0 && !this.state.filterQuery) { // Only sort by distance if no filter is active
+            await this.updateDistances(true);
+          } catch (e) {
+            console.error("BucketList Init Error:", e);
+            document.getElementById('loading').innerHTML = '<div style="color:#ff7675; font-size:12px;">⚠️ Archive access failed. Please try again.</div>';
+          }
+        },
+
+        async updateDistances(silent = false) {
+          if (!silent) this.showToast("📍 Refreshing distances...");
+          
+          const userPos = await this.getUserLocation();
+          if (userPos && this.state.places && this.state.places.length > 0) {
+            // Only auto-sort if no search filter is active or if user clicked the manual button
+            if (!this.state.filterQuery || !silent) {
               console.log("> [BUCKET] Location found. Calculating distances...");
               this.state.places.forEach(p => {
                 if (p.lat && p.lon) p.distance = this.calculateDistance(userPos.lat, userPos.lon, p.lat, p.lon);
@@ -157,11 +189,10 @@
               // Sort by distance and re-render
               this.state.places.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
               this.render();
+              if (!silent) this.showToast("✅ Sorted by proximity");
             }
-
-          } catch (e) {
-            console.error("BucketList Init Error:", e);
-            document.getElementById('loading').innerHTML = '<div style="color:#ff7675; font-size:12px;">⚠️ Archive access failed. Please try again.</div>';
+          } else if (!silent) {
+            this.showToast("⚠️ Could not verify location.");
           }
         },
 
@@ -171,7 +202,9 @@
             const fallback = () => {
               if (resolved) return;
               resolved = true;
-              this.server.withSuccessHandler(res => {
+              const srv = this.server;
+              if (!srv) return resolve(null);
+              srv.withSuccessHandler(res => {
                 if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
                 else resolve(null);
               }).withFailureHandler(() => resolve(null)).getIpLocation();
@@ -427,6 +460,10 @@
         const clearSearchBtn = document.getElementById('clearSearch');
         if (placeSearchInput) placeSearchInput.addEventListener('input', (event) => BucketList.filter(event.target.value));
         if (clearSearchBtn) clearSearchBtn.addEventListener('click', () => BucketList.clearSearch());
+
+        // Sort by proximity manual refresh
+        const btnProximity = document.getElementById('btnProximity');
+        if (btnProximity) btnProximity.addEventListener('click', () => BucketList.updateDistances(false));
 
         // Event delegation for dynamically added elements (map, delete, save note)
         document.getElementById('placeList')?.addEventListener('click', (event) => {
