@@ -50,6 +50,8 @@ window.addEventListener('load', function() {
 
   google.script.run
     .withSuccessHandler(function(state) {
+      const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
+
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
 
@@ -65,7 +67,6 @@ window.addEventListener('load', function() {
       if (!state || !state.params) { // Check for state.params as a more robust indicator
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
-        const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
         changeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
@@ -118,7 +119,7 @@ window.addEventListener('load', function() {
               draw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
           } 
-          else if (ageMs > 2000 || r.startDate === undefined) {
+          else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
             // Determine the target tab based on persisted state or defaults
             let initialTargetTab = localStorage.getItem('last_active_tab');
             if (!initialTargetTab) {
@@ -145,8 +146,9 @@ window.addEventListener('load', function() {
           if (loader) loader.classList.add('hidden');
           const setupView = document.getElementById('setup-view');
           if (setupView) setupView.classList.remove('hidden');
-          if (p && p.cityInput) changeStep(3);
-          else changeStep(1); // Default to step 1 if no city input
+          if (showDashboard) changeStep(0);
+          else if (p && p.cityInput) changeStep(3);
+          else changeStep(1); 
           refreshDashboardExtras();
           displayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
@@ -243,6 +245,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   if (isProcessing) return;
 
   if (!isSilent) {
+    // Starting a planning process clears the "show dashboard on load" preference
+    localStorage.removeItem('show_dashboard_on_load');
+
     isProcessing = true;
     document.getElementById('setup-view').classList.add('hidden');
     document.getElementById('result-view').classList.add('hidden');
