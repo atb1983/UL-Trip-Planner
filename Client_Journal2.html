@@ -1176,11 +1176,21 @@ window.saveJournalDraft = function() {
   draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
   draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
 
-  // Update the journal header title dynamically
+  // REACTIVE HEADER: Update the summary card title and tags dynamically
   const journalHeaderTitleEl = document.getElementById('journal-header-title');
   if (journalHeaderTitleEl) {
-    journalHeaderTitleEl.innerText = draft.title || lastApiResult?.weather?.location?.toUpperCase() || "ADVENTURE";
+    const isDeployed = !!lastApiResult?.deployedAt;
+    const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "ADVENTURE";
+    journalHeaderTitleEl.innerText = (draft.title && draft.title.trim()) ? draft.title : (isDeployed ? "ACTIVE MISSION" : loc.toUpperCase());
   }
+
+  const headerTagsEl = document.getElementById('journal-header-tags');
+  if (headerTagsEl && draft.tags) {
+    headerTagsEl.innerHTML = draft.tags.map(t => `
+      <span style="background: rgba(255,255,255,0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
+    `).join('');
+  }
+
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   
   // Find both indicators (the one in the tab header and any dynamic ones)
