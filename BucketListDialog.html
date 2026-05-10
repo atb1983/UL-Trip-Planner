@@ -135,6 +135,8 @@
       // Attached to window to prevent ReferenceErrors during iframe initialization
       window.BucketList = {
         state: { places: [], filterQuery: '' },
+        
+        // Wrapper for GAS API to handle parent-frame context in srcdoc iframes
         get server() {
           if (typeof google !== 'undefined' && google.script && google.script.run) return google.script.run;
           if (window.parent && window.parent.google && window.parent.google.script && window.parent.google.script.run) return window.parent.google.script.run;
@@ -143,6 +145,8 @@
 
         async init() {
           const loadingDiv = document.getElementById('loading');
+          if (!loadingDiv) return;
+          
           const phrases = [
             "Consulting the archives...",
             "Consulting the maps...",
@@ -153,23 +157,28 @@
           ];
           loadingDiv.innerHTML = `<div class="spinner-ring"></div>${phrases[Math.floor(Math.random() * phrases.length)]}`;
           loadingDiv.style.display = 'block';
+
+          const srv = this.server;
+          if (!srv) {
+            this.showError("System Error: Server connection unavailable.");
+            return;
+          }
+
           try {
             // Step 1: Fetch the list immediately. Do not block on location yet.
             const places = await new Promise((resolve, reject) => {
-              const srv = this.server;
-              if (!srv) return reject(new Error("Server bridge not found"));
               srv.withSuccessHandler(resolve).withFailureHandler(reject).getFavoritePlaces();
             });
             
             this.state.places = Array.isArray(places) ? places : [];
-            document.getElementById('loading').style.display = 'none';
+            loadingDiv.style.display = 'none';
             this.render(); // Render immediately with defaults or saved items
             
             // Step 2: Update with location-based distances in the background
             await this.updateDistances(true);
           } catch (e) {
             console.error("BucketList Init Error:", e);
-            document.getElementById('loading').innerHTML = '<div style="color:#ff7675; font-size:12px;">⚠️ Archive access failed. Please try again.</div>';
+            this.showError("Archive access failed: " + e.message);
           }
         },
 
@@ -244,7 +253,10 @@
 
         render() {
           const container = document.getElementById('placeList');
-          const isSelectionDisabled = document.getElementById('selectionDisabled').value === "true";
+          if (!container) return;
+          
+          const selectFlagEl = document.getElementById('selectionDisabled');
+          const isSelectionDisabled = selectFlagEl ? selectFlagEl.value === "true" : false;
           
           const filtered = this.state.places.filter(p => 
             p.name.toLowerCase().includes(this.state.filterQuery.toLowerCase()) ||
@@ -259,9 +271,9 @@
             card.style.flexDirection = 'column';
             card.style.alignItems = 'stretch';
             
-            const selectBtn = isSelectionDisabled ? '' : `<button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>`;
-            const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat}" data-lon="${p.lon}" title="View on Google Maps" ${(!p.lat || !p.lon) ? 'disabled' : ''}>🗺️</button>`;
-            const guideBtn = `<button class="btn-guide" onclick="BucketList.getGuide('${p.name.replace(/'/g, "\\'")}', this)" title="Generate AI Custom Itinerary">🧠 GUIDE</button>`;
+            const selectBtn = isSelectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>`;
+            const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat || ''}" data-lon="${p.lon || ''}" title="View on Google Maps" ${(!p.lat || !p.lon) ? 'disabled' : ''}>🗺️</button>`;
+            const guideBtn = `<button class="btn-guide" onclick="window.BucketList.getGuide('${p.name.replace(/'/g, "\\'")}', this)" title="Generate AI Custom Itinerary">🧠 GUIDE</button>`;
             const distHtml = p.distance ? `<div class="place-distance">📍 ${p.distance.toFixed(0)} km away</div>` : '';
             
             card.innerHTML = `
@@ -295,14 +307,19 @@
           const btn = document.getElementById('btnAdd');
           const input = document.getElementById('newPlaceInput');
           
+          const srv = this.server;
+          if (!srv) return alert("Connection error.");
+
           try {
             btn.disabled = true;
             input.disabled = true;
             
             // 1. Validate via Server
             btn.innerText = "⏳ VALIDATING...";
-            const validation = await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
-            if (!validation.success) throw new Error(validation.error);
+            const validation = await new Promise((res, rej) => srv.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
+            if (!validation || !validation.success) {
+               throw new Error(validation ? validation.error : "Location validation failed.");
+            }
 
             const { name, lat, lon } = validation;
 
@@ -312,7 +329,7 @@
 
             // 3. Save to History
             btn.innerText = "💾 SAVING...";
-            await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).saveFavoritePlace({
+            await new Promise((res, rej) => srv.withSuccessHandler(res).withFailureHandler(rej).saveFavoritePlace({
               name, lat, lon,
               img: enriched.img,
               details: enriched.details,
@@ -354,7 +371,7 @@
 
             // Final fallback for Image: Unsplash (High quality visuals)
             if (!result.img) {
-              const unsplashImg = await new Promise(res => this.server.withSuccessHandler(res).searchUnsplash(name));
+              const unsplashImg = await new Promise(res => srv.withSuccessHandler(res).searchUnsplash(name));
               result.img = unsplashImg || "";
             }
           } catch (e) {
@@ -370,7 +387,10 @@
           btn.innerText = "⏳...";
           btn.disabled = true;
 
-          this.server.withSuccessHandler(res => {
+          const srv = this.server;
+          if (!srv) return;
+
+          srv.withSuccessHandler(res => {
             btn.innerHTML = originalText;
             btn.disabled = false;
             if (res.success) {
@@ -409,44 +429,69 @@
               `Are you sure you want to remove "${name}" from your bucket list?`,
               "YES, REMOVE",
               "CANCEL",
-              `BucketList.confirmDelete('${name.replace(/'/g, "\\'")}')`
+              "bucketListConfirmDeleteProxy"
             );
+            // Store the name for the proxy to use
+            window._pendingDeleteName = name;
           }
         },
 
         saveNote(name, note) {
-          this.server.withSuccessHandler(() => {
+          const srv = this.server;
+          if (!srv) return;
+          srv.withSuccessHandler(() => {
             this.showToast(`Note updated for ${name}`);
           }).updateFavoriteNote(name, note);
         },
 
-        confirmDelete(name) { // This method is called by the parent's showConfirmDialog
-          this.server.withSuccessHandler(() => {
+        confirmDelete(name) { 
+          const srv = this.server;
+          if (!srv) return;
+          srv.withSuccessHandler(() => {
             this.init();
             this.showToast(`Removed "${name}"`);
           }).deleteFavoritePlace(name);
         },
 
+        showError(msg) {
+          const loadingDiv = document.getElementById('loading');
+          if (loadingDiv) {
+            loadingDiv.style.display = 'block';
+            loadingDiv.innerHTML = `<div style="color:#ff7675; font-size:12px; padding: 20px;">⚠️ ${msg}</div>`;
+          }
+        },
+
         showToast(msg) {
           const toast = document.getElementById('toast');
-          toast.innerText = msg; toast.style.display = 'block';
+          if (!toast) return;
+          toast.innerText = msg; 
+          toast.style.display = 'block';
           setTimeout(() => { toast.style.display = 'none'; }, 3000);
         }
       };
       
+      // Proxy function for confirmation dialog
+      window.bucketListConfirmDeleteProxy = function() {
+        if (window._pendingDeleteName) {
+          window.BucketList.confirmDelete(window._pendingDeleteName);
+          window._pendingDeleteName = null;
+        }
+      };
+
       // Attach event listeners after DOM is loaded
-      document.addEventListener('DOMContentLoaded', () => {
+      function startup() {
+        if (window._bucketListInitialized) return;
+        window._bucketListInitialized = true;
         window.BucketList.init();
 
         // Add New Place
         const newPlaceInput = document.getElementById('newPlaceInput');
         const btnAdd = document.getElementById('btnAdd');
         
-        // Event listener for adding a new place
         if (newPlaceInput && btnAdd) {
           const addPlaceHandler = (event) => {
             if (event.type === 'click' || (event.type === 'keydown' && event.key === 'Enter')) {
-              BucketList.add();
+              window.BucketList.add();
             }
           };
           newPlaceInput.addEventListener('keydown', addPlaceHandler);
@@ -457,29 +502,35 @@
         // Search Filter
         const placeSearchInput = document.getElementById('placeSearchInput');
         const clearSearchBtn = document.getElementById('clearSearch');
-        if (placeSearchInput) placeSearchInput.addEventListener('input', (event) => BucketList.filter(event.target.value));
-        if (clearSearchBtn) clearSearchBtn.addEventListener('click', () => BucketList.clearSearch());
+        if (placeSearchInput) placeSearchInput.addEventListener('input', (event) => window.BucketList.filter(event.target.value));
+        if (clearSearchBtn) clearSearchBtn.addEventListener('click', () => window.BucketList.clearSearch());
 
         // Sort by proximity manual refresh
         const btnProximity = document.getElementById('btnProximity');
-        if (btnProximity) btnProximity.addEventListener('click', () => BucketList.updateDistances(false));
+        if (btnProximity) btnProximity.addEventListener('click', () => window.BucketList.updateDistances(false));
 
         // Event delegation for dynamically added elements (map, delete, save note)
         document.getElementById('placeList')?.addEventListener('click', (event) => {
           const target = event.target;
           if (target.classList.contains('btn-map')) {
-            BucketList.showOnMap(target.dataset.name, parseFloat(target.dataset.lat), parseFloat(target.dataset.lon));
+            window.BucketList.showOnMap(target.dataset.name, parseFloat(target.dataset.lat), parseFloat(target.dataset.lon));
           } else if (target.classList.contains('btn-del')) {
-            BucketList.delete(target.dataset.name);
+            window.BucketList.delete(target.dataset.name);
           }
         });
         document.getElementById('placeList')?.addEventListener('change', (event) => {
           const target = event.target;
           if (target.classList.contains('place-note')) {
-            BucketList.saveNote(target.dataset.name, target.value);
+            window.BucketList.saveNote(target.dataset.name, target.value);
           }
         });
-      });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startup);
+      } else {
+        startup();
+      }
     </script>
   </body>
 </html>
