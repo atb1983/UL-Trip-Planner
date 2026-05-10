@@ -199,13 +199,13 @@ const APP_CONSTANTS = {
     { name: "🪥 Toothbrush & Paste", weight: 0.03 } 
   ],
   SECTIONS_CONFIG: [
-    { id: 'mission-plan', title: 'Trip Plan', icon: '📋' },
     { id: 'live-status', title: 'Live Status', icon: '📡' },
-    { id: 'environmental-tactics', title: 'Pitch Assistant', icon: '🏕️' },
-    { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
-    { id: 'hazard-timeline', title: 'Hazards', icon: '⚠️' },
-    { id: 'visibility', title: 'Visibility', icon: '👁️' },
     { id: 'trip-logic', title: 'Trip Intel', icon: '🛡️' },
-    { id: 'gear-checklist', title: 'Checklist', icon: '🎒' }
+    { id: 'environmental-trends', title: 'Trends', icon: '📈' },
+    { id: 'environmental-tactics', title: 'Pitch Assistant', icon: '🏕️' },
+    { id: 'gear-checklist', title: 'Checklist', icon: '🎒' },
+    { id: 'extras', title: 'Extras', icon: '✚' },
+    { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
+    { id: 'advice-tips', title: 'Advice & Tips', icon: '💡' }
   ]
 };
