@@ -167,8 +167,8 @@ class MissionPlanner {
     };
 
     // Generate the card and the grid separately
-    result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
-    result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
+    result.briefingHtml = TripDashboardComponent.renderBriefing(reportData.briefing);
+    result.sectionsHtml = TripDashboardComponent.renderGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
     result.overallReflection = reportData.overallReflection; // Add overallReflection to result
     result.pulseContentHtml = reportData.pulseContentHtml;
