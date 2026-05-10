@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0a0a0a;
+        --card: #141414;
+        --accent: #f1c40f;
+        --text: #f0f0f0;
+        --border: #2a2a2a;
+        --glass: rgba(255, 255, 255, 0.03);
+      }
+      body {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 0;
+        padding: 20px;
+        line-height: 1.5;
+        overflow-x: hidden;
+      }
+      
+      /* Header & Stats */
+      .archive-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 25px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 15px;
+      }
+      .header-title h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; color: var(--accent); text-transform: uppercase; }
+      .header-stats { text-align: right; }
+      .stat-badge { font-size: 10px; font-weight: 800; background: var(--glass); padding: 4px 10px; border-radius: 20px; color: #888; border: 1px solid rgba(255,255,255,0.05); }
+
+      /* Add Form - Integrated into a technical panel */
+      .add-section { background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 25px; position: relative; }
+      .input-row { display: flex; gap: 10px; }
+      .input-row input {
+        flex: 1; background: #000; border: 1px solid #333; border-radius: 8px; padding: 12px 15px; color: #fff; outline: none; font-size: 14px; transition: border-color 0.3s;
+      }
+      .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(241, 196, 15, 0.2); }
+      .btn-add { background: var(--accent); color: #000; border: none; padding: 0 20px; border-radius: 8px; font-weight: 900; cursor: pointer; transition: all 0.2s; font-size: 12px; text-transform: uppercase; }
+      .btn-add:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+      .btn-add:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      /* Toolbar (Search & Nearby) */
+      .toolbar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+      .search-box { flex: 1; position: relative; }
+      .search-box input { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 35px; color: #eee; font-size: 13px; outline: none; }
+      .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
+      .btn-nearby { background: rgba(52, 152, 219, 0.1); border: 1px solid #3498db; color: #3498db; padding: 10px 15px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+      .btn-nearby:hover { background: #3498db; color: #fff; }
+
+      /* Card List */
+      .places-container { display: flex; flex-direction: column; gap: 15px; }
+      .place-card {
+        background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+        display: flex; flex-direction: column; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
+      }
+      .place-card:hover { border-color: #444; transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+      
+      .card-main { display: flex; padding: 15px; gap: 15px; align-items: flex-start; }
+      .place-image { width: 85px; height: 85px; border-radius: 10px; object-fit: cover; background: #000; border: 1px solid rgba(255,255,255,0.05); }
+      
+      .place-body { flex: 1; min-width: 0; }
+      .place-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+      .place-name { font-weight: 800; font-size: 16px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .place-dist { font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 0.5px; opacity: 0.8; }
+      .place-desc { font-size: 12px; color: #888; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
+
+      .card-actions { display: flex; gap: 8px; padding: 0 15px 15px 15px; }
+      .btn-action { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: #ccc; font-size: 10px; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: all 0.2s; }
+      .btn-action:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: #555; }
+      .btn-action.primary { background: rgba(52, 152, 219, 0.15); color: #3498db; border-color: #3498db; }
+      .btn-action.success { background: rgba(46, 204, 113, 0.15); color: #2ecc71; border-color: #2ecc71; }
+      .btn-action.danger { flex: 0 0 40px; color: #ff7675; }
+      .btn-action.danger:hover { background: rgba(231, 76, 60, 0.2); border-color: #e74c3c; }
+
+      .place-notes { width: 100%; background: #000; border: none; border-top: 1px solid rgba(255,255,255,0.03); padding: 12px 15px; color: #bdc3c7; font-size: 11px; font-style: italic; resize: none; outline: none; }
+
+      /* Global States */
+      #loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: opacity 0.5s; }
+      .spinner { width: 40px; height: 40px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+      @keyframes spin { 100% { transform: rotate(360deg); } }
+      .loading-msg { font-size: 11px; font-weight: 800; color: #666; letter-spacing: 2px; text-transform: uppercase; }
+
+      .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 12px 24px; border-radius: 50px; font-size: 12px; font-weight: 800; z-index: 1000; display: none; border: 1px solid var(--accent); box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <!-- Hidden State Logic -->
+    <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
+
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div class="loading-msg" id="loading-text">Synchronizing Archives...</div>
+    </div>
+
+    <div class="archive-header">
+      <div class="header-title">
+        <h2>Destinations</h2>
+        <div style="font-size: 10px; color: #555; font-weight: 800; margin-top: 4px;">MISSION INTEL REPOSITORY</div>
+      </div>
+      <div class="header-stats">
+        <div class="stat-badge" id="archive-count">0 SAVED</div>
+      </div>
+    </div>
+
+    <div class="add-section">
+      <label style="font-size: 9px; font-weight: 800; color: #555; text-transform: uppercase; display: block; margin-bottom: 8px;">Add New Location</label>
+      <div class="input-row">
+        <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" onkeydown="if(event.key==='Enter') window.BucketActions.add()">
+        <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">Add</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search archive..." oninput="window.BucketActions.filter(this.value)">
+      </div>
+      <button class="btn-nearby" id="btnNearby" onclick="window.BucketActions.refreshProximity()">📍 NEARBY</button>
+    </div>
+
+    <div id="placesGrid" class="places-container"></div>
+    <div id="toast" class="toast"></div>
+
+    <script>
+      /**
+       * BUCKET LIST V2 ARCHITECTURE
+       */
+      window.BucketActions = {
+        state: { items: [], query: '', coords: null },
+        
+        get server() {
+          const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
+          return s;
+        },
+
+        async init() {
+          console.log("> [BUCKET-V2] Initializing Archival Link...");
+          const overlay = document.getElementById('loading-overlay');
+          const srv = this.server;
+
+          if (!srv) {
+            this.showError("System Link Failure: Context lost.");
+            return;
+          }
+
+          try {
+            // Parallel initialization: Fetch data while finding location
+            const [places, loc] = await Promise.all([
+              new Promise((res, rej) => srv.withSuccessHandler(res).withFailureHandler(rej).getFavoritePlaces()),
+              this.getPos()
+            ]);
+
+            this.state.items = Array.isArray(places) ? places : [];
+            this.state.coords = loc;
+
+            if (loc) {
+              this.state.items.forEach(p => {
+                if (p.lat && p.lon) p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
+              });
+              this.state.items.sort((a, b) => (a.dist || 99999) - (b.dist || 99999));
+            }
+
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.classList.add('hidden'), 500);
+            this.render();
+          } catch (e) {
+            this.showError("Archival Access Denied: " + e.message);
+          }
+        },
+
+        render() {
+          const container = document.getElementById('placesGrid');
+          const countEl = document.getElementById('archive-count');
+          const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
+          
+          const q = this.state.query.toLowerCase();
+          const filtered = this.state.items.filter(p => 
+            p.name.toLowerCase().includes(q) || (p.note && p.note.toLowerCase().includes(q))
+          );
+
+          countEl.innerText = `${this.state.items.length} ARCHIVED`;
+          container.innerHTML = '';
+
+          if (filtered.length === 0) {
+            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING RECORDS FOUND</div>`;
+            return;
+          }
+
+          filtered.forEach((p, idx) => {
+            const card = document.createElement('div');
+            card.className = 'place-card';
+            
+            const distHtml = p.dist ? `<span class="place-dist">📍 ${Math.round(p.dist)} KM</span>` : '';
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-action primary" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}')">Select</button>`;
+            
+            card.innerHTML = `
+              <div class="card-main">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image">
+                <div class="place-body">
+                  <div class="place-header">
+                    <span class="place-name">${p.name}</span>
+                    ${distHtml}
+                  </div>
+                  <div class="place-desc">${p.details || 'Technical reconnaissance pending...'}</div>
+                </div>
+              </div>
+              <div class="card-actions">
+                <button class="btn-action success" onclick="window.BucketActions.guide('${p.name.replace(/'/g, "\\'")}', this)">🧠 Guide</button>
+                ${selectBtn}
+                <button class="btn-action" onclick="window.BucketActions.map(${p.lat}, ${p.lon})">🗺️ Map</button>
+                <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
+              </div>
+              <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value)">${p.note || ''}</textarea>
+            `;
+            container.appendChild(card);
+          });
+        },
+
+        async add() {
+          const input = document.getElementById('locationInput');
+          const btn = document.getElementById('btnAdd');
+          const val = input.value.trim();
+          if (!val || btn.disabled) return;
+
+          try {
+            btn.disabled = true;
+            btn.innerText = "⏳ VALIDATING";
+            
+            // 1. Geocode via server
+            const res = await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
+            if (!res.success) throw new Error(res.error);
+
+            // 2. Enrich metadata
+            btn.innerText = "✨ ENRICHING";
+            const meta = await this.enrich(res.name);
+
+            // 3. Save
+            btn.innerText = "💾 SAVING";
+            await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).saveFavoritePlace({
+              name: res.name, lat: res.lat, lon: res.lon,
+              img: meta.img, details: meta.details, wiki: meta.wiki,
+              voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(res.name)}`
+            }));
+
+            input.value = '';
+            this.showToast(`Archived: ${res.name}`);
+            this.init();
+          } catch (e) {
+            alert("Archival Failure: " + e.message);
+          } finally {
+            btn.disabled = false;
+            btn.innerText = "Integrate";
+          }
+        },
+
+        async enrich(name) {
+          const srv = this.server;
+          const out = { img: '', details: '', wiki: '' };
+          try {
+            const ddg = await new Promise(r => srv.withSuccessHandler(r).searchDuckDuckGo(name));
+            out.img = ddg?.img || '';
+            out.details = ddg?.details || '';
+            out.wiki = ddg?.url || '';
+
+            if (!out.img) out.img = await new Promise(r => srv.withSuccessHandler(r).searchUnsplash(name));
+            if (!out.wiki) out.wiki = await new Promise(r => srv.withSuccessHandler(r).searchWikipedia(name));
+          } catch(e) {}
+          return out;
+        },
+
+        guide(name, btn) {
+          const oldText = btn.innerText;
+          btn.innerText = "⏳ ITINERARY...";
+          btn.disabled = true;
+          
+          this.server.withSuccessHandler(res => {
+            btn.innerText = oldText;
+            btn.disabled = false;
+            if (res.success && window.parent?.showWebAppModal) {
+              window.parent.showWebAppModal(res.html, "ADVENTURE GUIDE: " + name);
+            } else {
+              alert("AI Guide Error: Server unreachable or context lost.");
+            }
+          }).generateAdventureGuide(name);
+        },
+
+        filter(val) {
+          this.state.query = val;
+          this.render();
+        },
+
+        select(name) {
+          if (window.parent?.selectBucketLocation) window.parent.selectBucketLocation(name);
+          else alert("Selected: " + name);
+        },
+
+        map(lat, lon) {
+          if (lat && lon) window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank');
+        },
+
+        remove(name) {
+          if (window.parent?.showConfirmDialog) {
+            window.parent.showConfirmDialog("DELETE RECORD?", `Permanently purge "${name}" from archives?`, "YES, PURGE", "CANCEL", "bucketV2DeleteProxy");
+            window._pendingDel = name;
+          }
+        },
+
+        saveNote(name, note) {
+          this.server.withSuccessHandler(() => this.showToast("Note Synchronized")).updateFavoriteNote(name, note);
+        },
+
+        async refreshProximity() {
+          this.showToast("Recalculating vectors...");
+          await this.init();
+        },
+
+        /* Utils */
+        getPos() {
+          return new Promise(resolve => {
+            if (!navigator.geolocation) return resolve(null);
+            navigator.geolocation.getCurrentPosition(
+              p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+              () => {
+                this.server.withSuccessHandler(res => {
+                  if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
+                  else resolve(null);
+                }).getIpLocation();
+              },
+              { timeout: 5000 }
+            );
+          });
+        },
+
+        haversine(lat1, lon1, lat2, lon2) {
+          const R = 6371;
+          const dLat = (lat2 - lat1) * Math.PI / 180;
+          const dLon = (lon2 - lon1) * Math.PI / 180;
+          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+          return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        },
+
+        showToast(m) {
+          const t = document.getElementById('toast');
+          t.innerText = m; t.style.display = 'block';
+          setTimeout(() => t.style.display = 'none', 3000);
+        },
+
+        showError(m) {
+          const l = document.getElementById('loading-overlay');
+          const t = document.getElementById('loading-text');
+          l.classList.remove('hidden'); l.style.opacity = '1';
+          t.innerHTML = `<span style="color:#ff7675">⚠️ ${m}</span><br><button onclick="location.reload()" style="margin-top:20px; background:#333; color:#fff; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-size:10px;">RETRY CONNECTION</button>`;
+        }
+      };
+
+      // Global proxy for the parent confirmation dialog
+      window.bucketV2DeleteProxy = function() {
+        if (window._pendingDel) {
+          const name = window._pendingDel;
+          window.BucketActions.server.withSuccessHandler(() => {
+            window.BucketActions.init();
+            window.BucketActions.showToast("Record Purged");
+          }).deleteFavoritePlace(name);
+          window._pendingDel = null;
+        }
+      };
+
+      document.addEventListener('DOMContentLoaded', () => window.BucketActions.init());
+    </script>
+  </body>
+</html>
