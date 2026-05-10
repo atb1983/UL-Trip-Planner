@@ -1949,7 +1949,7 @@ body {
   }
 
   /* History Modal Refinement */
-  .trip-log-history-card { 
+  .trip-log-history-card {
     background: var(--card); 
     border: 1px solid var(--border); 
     border-radius: 12px; 
@@ -1957,14 +1957,44 @@ body {
     margin-bottom: 16px; 
     display: flex; 
     flex-direction: column; 
-    gap: 15px; 
+    gap: 10px; /* Reduced gap */
+    padding: 10px; /* Reduced padding */
+  }
+  /* Make elements inside the mission card more compact for history view */
+  .trip-log-history-card .active-mission-bg {
+    padding: 15px 10px; /* Reduced padding */
+  }
+  .trip-log-history-card .active-mission-bg h3 {
+    font-size: 20px !important; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-title {
+    font-size: 20px !important; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-tags {
+    margin-top: 5px !important; /* Reduced margin */
+    gap: 2px !important; /* Reduced gap */
   }
   .history-header { display: flex; justify-content: space-between; align-items: flex-start; }
   .history-date { font-size: 11px; color: #666; font-weight: bold; text-transform: uppercase; }
   .history-location { margin: 2px 0 0 0; font-size: 16px; color: #fff; }
   .history-actions { display: flex; align-items: center; gap: 8px; }
   .history-score-badge { font-size: 10px; font-weight: bold; border: 1px solid; padding: 2px 8px; border-radius: 4px; }
-  .history-btn-icon { width: 32px; height: 32px; padding: 0; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .history-btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: rgba(10, 10, 10, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    border-radius: 6px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+  }
   .history-btn-icon:hover { background: rgba(255,255,255,0.1); }
   .history-btn-icon.danger { color: #ff7675; }
   
@@ -1989,19 +2019,22 @@ body {
   }
 
   .logs-search-wrapper {
-    padding: 12px 20px;
+    padding: 12px 15px;
     background: rgba(255, 255, 255, 0.02);
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .logs-search-icon { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+  .logs-search-icon { position: absolute; left: 28px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
   #logs-search-input {
     padding: 10px 10px 10px 40px;
     background: rgba(0,0,0,0.3);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 8px;
     font-size: 14px;
-    width: 100%;
+    flex: 1;
   }
   .logs-list {
     max-height: 60vh;
