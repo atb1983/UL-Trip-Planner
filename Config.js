@@ -205,7 +205,7 @@ const APP_CONSTANTS = {
     { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
     { id: 'hazard-timeline', title: 'Hazards', icon: '⚠️' },
     { id: 'visibility', title: 'Visibility', icon: '👁️' },
-    { id: 'trip-logic', title: 'Logic', icon: '🛡️' },
+    { id: 'trip-logic', title: 'Trip Intel', icon: '🛡️' },
     { id: 'gear-checklist', title: 'Checklist', icon: '🎒' }
   ]
 };
