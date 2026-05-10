@@ -161,7 +161,8 @@ class MissionPlanner {
         { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
         { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
         { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
-        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] }
+        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
+        { id: 'review', title: 'Finish', icon: '🏁', sections: ['journal-review-section'] }
       ]
     };
 
