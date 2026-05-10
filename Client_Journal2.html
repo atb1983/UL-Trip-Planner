@@ -1419,6 +1419,23 @@ window.closePastLogs = function() {
  * Renders the list of past trip logs.
  */
 window.renderTripLogs = function(query = '') {
+  const viewMode = localStorage.getItem('logs_view_mode') || 'card';
+  const showDetails = localStorage.getItem('logs_show_details') === 'true';
+  
+  // Sync toggle buttons
+  document.querySelectorAll('.view-mode-btn').forEach(btn => {
+    const btnMode = btn.id.replace('logs-view-', '');
+    btn.classList.toggle('active', btnMode === viewMode);
+  });
+
+  // Sync Details Toggle visibility and state
+  const detailsToggle = document.getElementById('logs-show-details-toggle');
+  const detailsToggleLabel = document.getElementById('logs-details-toggle-label');
+  if (detailsToggle) detailsToggle.checked = showDetails;
+  if (detailsToggleLabel) {
+    detailsToggleLabel.style.display = (viewMode === 'list') ? 'flex' : 'none';
+  }
+
   const allLogs = journalRepo.getAll();
   // Map entries with their original index to ensure actions (view/delete) target the correct record
   let logs = allLogs.map((log, idx) => ({ ...log, originalIndex: idx }));
@@ -1460,6 +1477,37 @@ window.renderTripLogs = function(query = '') {
   if (logs.length === 0) container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.5;">No results match your search.</div>';
 
   logs.forEach((logEntry, index) => {
+    if (viewMode === 'list') {
+      const date = new Date(logEntry.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
+      const score = logEntry.missionParams?.briefing?.score?.value || '--';
+      const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+
+      // Gear Stats Calculation (Pack Weight & Item Count)
+      const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
+      // Use measured actual weight if available, otherwise fallback to sum of packable items
+      const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+      const statsHtml = showDetails ? ` &bull; 📦 ${itemCount} items &bull; ⚖️ ${totalWeight.toFixed(2)}kg` : '';
+
+      const row = document.createElement('div');
+      row.className = 'trip-log-list-row';
+      row.innerHTML = `
+        <div class="row-date">${date}</div>
+        <div class="row-icon">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
+        <div class="row-info">
+          <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'}</div>
+          <div class="row-meta">${vibe} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h${statsHtml}</div>
+        </div>
+        <div class="row-score" style="color:${scoreColor}">${score}</div>
+        <div class="row-actions">
+          <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
+          <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📄</button>
+          <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
+        </div>`;
+      container.appendChild(row);
+      return;
+    }
+
     const missionSummary = logEntry.missionParams;
 
     // Use the full missionParams directly, as it now contains all necessary data
@@ -1498,6 +1546,16 @@ window.renderTripLogs = function(query = '') {
   });
 };
 
+window.setLogsViewMode = function(mode) {
+  localStorage.setItem('logs_view_mode', mode);
+  window.renderTripLogs(document.getElementById('logs-search-input')?.value || '');
+};
+
+window.toggleHistoryDetails = function(checked) {
+  localStorage.setItem('logs_show_details', checked);
+  window.renderTripLogs(document.getElementById('logs-search-input')?.value || '');
+};
+
 window.sortTripLogs = function() {
   window.renderTripLogs(document.getElementById('logs-search-input')?.value || '');
 };
@@ -1529,19 +1587,24 @@ window.loadLogEntry = function(originalIndex, event) {
 
 window.deleteTripLog = function(index, event) {
   if (event) event.stopPropagation();
+  window._pendingDeleteIndex = index; // Fix: Store index globally for confirm dialog
   showConfirmDialog(
     "DELETE TRIP LOG?",
     "This action cannot be undone. Are you sure you want to delete this trip log?",
     "YES, DELETE",
     "CANCEL",
-    `_confirmDeleteTripLog(${index})`
+    "_confirmDeleteTripLog"
   );
 };
 
-window._confirmDeleteTripLog = function(index) {
-  journalRepo.delete(index);
-  showToast("Trip log deleted.");
-  window.renderTripLogs();
+window._confirmDeleteTripLog = function() {
+  const index = window._pendingDeleteIndex;
+  if (index !== undefined && index !== null) {
+    journalRepo.delete(index);
+    showToast("Trip log deleted.");
+    window.renderTripLogs();
+    window._pendingDeleteIndex = null;
+  }
 };
 
 /**
