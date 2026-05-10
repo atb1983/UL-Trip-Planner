@@ -54,11 +54,13 @@ const JOURNAL_SECTIONS_CONFIG = [
   { 
     id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: '#f1c40f', 
     check: (draft, r) => !!draft.trip || !!draft.fcst || !!draft.comfort,
+    check: (draft, r) => !!draft.trip && !!draft.fcst && !!draft.comfort,
     getValueIcon: (draft) => ({ 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[draft.trip] || null)
   },
   { 
     id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: '#e74c3c', 
     check: (draft, r) => !!draft.terrainRating || !!draft.gearRating || !!draft.navigationRating,
+    check: (draft, r) => !!draft.terrainRating && !!draft.gearRating && !!draft.navigationRating,
     getValueIcon: (draft) => ({ 'easy': '🛣️', 'moderate': '🥾', 'brutal': '🧗' }[draft.terrainRating] || null)
   },
   { id: 'resources-fuel-section', label: 'Resources', icon: '💧', color: '#2ecc71', 
@@ -78,11 +80,13 @@ const JOURNAL_SECTIONS_CONFIG = [
   { 
     id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', 
     check: (draft, r) => !!draft.campsiteSelection || !!draft.shelterPitch || !!draft.campKitchen || !!draft.shelterPerf || !!draft.sleepQuality,
+    check: (draft, r) => !!draft.campsiteSelection && !!draft.shelterPitch && !!draft.campKitchen && !!draft.shelterPerf && !!draft.sleepQuality,
     getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
   },
   { 
     id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, 
     check: (draft, r) => !!draft.dogBehaviorRating || !!draft.dogHealthRating,
+    check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
   { 
@@ -98,6 +102,7 @@ const JOURNAL_SECTIONS_CONFIG = [
   },
   { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6',
     check: (draft, r) => (!!draft.notes && draft.notes.trim().length > 0) || (!!draft.challenges && draft.challenges.trim().length > 0) || !!draft.overallReflection,
+    check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
   }
 ];
@@ -134,46 +139,95 @@ window.goToJournalPhase = function(idx) {
 window.updateJournalWizardUI = function() {
   const config = window.journalWizardConfig;
   if (!config) return;
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
   const currentPhase = config.activePhases[window.currentJournalPhaseIdx];
   
-  // Update visibility of sections
+  // 1. Update visibility of sections based on current phase
+  const allSectionIdsInConfig = config.activePhases.flatMap(p => p.sections);
+  
   document.querySelectorAll('.journal-section').forEach(sec => {
     const sid = sec.getAttribute('data-section-id');
-    const isVisible = currentPhase.sections.includes(sid) || sid === 'journal-narrative-section';
+    if (sid === 'journal-narrative-section') return;
+
+    // Section is visible only if it belongs to the current phase
+    let isVisible = currentPhase.sections.includes(sid);
+    
+    // Edge case: If a section isn't in ANY phase but exists in DOM, hide it to maintain wizard integrity
+    if (!isVisible && !allSectionIdsInConfig.includes(sid)) {
+      isVisible = false; 
+    }
+
     sec.style.display = isVisible ? 'flex' : 'none';
   });
 
-  // Special handling for Telemetry styling
-  document.querySelectorAll('.journal-section').forEach(sec => {
-    const sid = sec.getAttribute('data-section-id');
-    const config = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
-    if (config?.isTelemetry) sec.classList.add('telemetry-mode');
+  // 2. Update Stepper Items
+  document.querySelectorAll('.journal-stepper-item').forEach((item, i) => {
+    item.classList.toggle('active', i === window.currentJournalPhaseIdx);
+    item.classList.toggle('completed', i < window.currentJournalPhaseIdx);
+    
+    // Add a checkmark or distinct color if all sections in that phase are filled
+    const phase = config.activePhases[i];
+    const isPhaseFilled = phase.sections.every(sid => {
+      const cfg = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
+      return cfg ? cfg.check(draft, lastApiResult) : true;
+    });
+    item.classList.toggle('phase-complete', isPhaseFilled);
   });
 
-  // Update Stepper
-  const stepper = document.getElementById('journal-wizard-stepper');
-  if (stepper) {
-    stepper.innerHTML = config.activePhases.map((p, i) => `
-      <div class="journal-step ${i === window.currentJournalPhaseIdx ? 'active' : ''}" onclick="window.goToJournalPhase(${i})">
-        <span class="journal-step-icon">${p.icon}</span>
-        <span class="journal-step-label">${p.title}</span>
-      </div>
-    `).join('');
-  }
-
-  // Update Buttons
-  const btnBack = document.getElementById('btn-journal-prev');
+  // 3. Update Navigation Buttons
+  const btnPrev = document.getElementById('btn-journal-prev');
   const btnNext = document.getElementById('btn-journal-next');
-  if (btnBack) btnBack.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
+  const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
+
+  if (btnPrev) btnPrev.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
   if (btnNext) {
-    const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
-    btnNext.innerHTML = isLast ? '🏁 FINISH ADVENTURE' : 'NEXT STEP ⮕';
-    btnNext.onclick = isLast ? () => window.saveCurrentTripLog() : () => window.changeJournalPhase(1);
+    btnNext.innerHTML = isLast ? '🏁 FINISH ADVENTURE' : 'NEXT PHASE ⮕';
     btnNext.style.background = isLast ? '#2ecc71' : 'var(--accent)';
   }
 
-  window.updateSocialPreview();
+  updateAdventureNarrativePreview();
+};
+
+/**
+ * Auto-Advance: Automatically moves to the next phase if all required fields
+ * in the current phase are filled.
+ */
+window.checkAutoAdvance = function() {
+  const config = window.journalWizardConfig;
+  if (!config) return;
+
+  const currentPhase = config.activePhases[window.currentJournalPhaseIdx];
+  const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
+  if (isLast) return;
+
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  
+  // Don't auto-advance if the user is currently focused on a text input to avoid jarring jumps
+  const activeEl = document.activeElement;
+  if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
+
+  const isPhaseComplete = currentPhase.sections.every(sid => {
+    const cfg = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
+    return cfg ? cfg.check(draft, lastApiResult) : true;
+  });
+
+  if (isPhaseComplete) {
+    console.log(`> [JOURNAL-AUTO] Phase ${currentPhase.id} complete. Auto-advancing...`);
+    setTimeout(() => window.changeJournalPhase(1), 600); // Slight delay for visual confirmation
+  }
+};
+
+/**
+ * Wizard Logic: Handle Next Button click.
+ */
+window.handleJournalNext = function() {
+  const isLast = window.currentJournalPhaseIdx === window.journalWizardConfig.activePhases.length - 1;
+  if (isLast) {
+    window.saveCurrentTripLog();
+  } else {
+    window.changeJournalPhase(1);
+  }
 };
 
 /**
@@ -228,7 +282,18 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     return;
   }
 
-  window.journalWizardConfig = missionResult.journalConfig;
+  // FALLBACK: Ensure Wizard Phase definitions exist even if missing from mission data
+  window.journalWizardConfig = missionResult.journalConfig || {
+    isSimpleMission: (missionResult.duration === 'quick'),
+    activePhases: [
+      { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
+      { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
+      { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
+      { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
+      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
+      { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] }
+    ]
+  };
 
   console.log("> [JOURNAL2] renderTripNotesPanel initiated. Mission data available:", !!missionResult);
 
@@ -288,14 +353,16 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
     panel.innerHTML = `
       <div class="log-editor-card" style="padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-        ${window.generateMissionCardHtml ? window.generateMissionCardHtml(r, {
-          photoUrl: photoUrl,
-          title: draft.title || "",
-          tags: draft.tags || [],
-          isDashboard: false,
-          actionButtonsHtml: '',
-          showShuffle: true
-        }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
+        <div class="journal-summary-header-sticky">
+          ${window.generateMissionCardHtml ? window.generateMissionCardHtml(r, {
+            photoUrl: photoUrl,
+            title: draft.title || "",
+            tags: draft.tags || [],
+            isDashboard: false,
+            actionButtonsHtml: '',
+            showShuffle: true
+          }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
+        </div>
         
         <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -311,9 +378,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
            <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
         </div>
 
-        <div class="journal-section-nav" id="journal-section-nav" style="margin: 15px 10px 20px 10px; padding: 15px 0; border-top: 1px dashed rgba(255,255,255,0.1);">
-          <!-- Section navigation buttons will be rendered here -->
-        </div>
+        <!-- Wizard Stepper -->
+        <div id="journal-wizard-stepper" class="journal-stepper-container"></div>
 
   
         <div id="journal-fields-container" style="padding: 0 20px;">
@@ -675,11 +741,24 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
         </div>
 
     
-        <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
-          <button id="btn-finish-adventure" onclick="window.saveCurrentTripLog(event)" style="margin: 0; background: #2ecc71; height: 55px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;">🏁 FINISH ADVENTURE</button>
+        <!-- Wizard Navigation Footer -->
+        <div class="journal-wizard-footer">
+          <button id="btn-journal-prev" onclick="window.changeJournalPhase(-1)" class="btn-wizard secondary">⬅ BACK</button>
+          <button id="btn-journal-next" onclick="window.handleJournalNext()" class="btn-wizard primary">NEXT PHASE ⮕</button>
         </div>
       </div>
     `;
+
+    // Generate Stepper HTML
+    const stepper = document.getElementById('journal-wizard-stepper');
+    if (stepper && window.journalWizardConfig) {
+      stepper.innerHTML = window.journalWizardConfig.activePhases.map((p, i) => `
+        <div class="journal-stepper-item" onclick="window.goToJournalPhase(${i})">
+          <div class="step-dot">${p.icon}</div>
+          <div class="step-label">${p.title}</div>
+        </div>
+      `).join('<div class="step-line"></div>');
+    }
 
     // Initialize Ratings
     setRating('resource-management', draft.resourceManagementRating, true);
@@ -691,24 +770,15 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
     // Initialize tags
     if (draft.tags) renderTags(draft.tags);
 
+    // Wizard sections should be expanded by default within their phase view
+    document.querySelectorAll('.journal-section').forEach(sec => {
+      const titleEl = sec.querySelector('.journal-section-title');
+      if (titleEl) toggleJournalSection(titleEl, false, true);
+    });
 
-  // Initialize section collapse states
-  JOURNAL_SECTIONS_CONFIG.forEach(section => {
-    const sectionEl = document.getElementById(section.id);
-    if (sectionEl) {
-      let isCollapsed = localStorage.getItem(`journal-section-${section.id}-collapsed`);
-      if (isCollapsed === null) {
-        // First time initialization: Minimize except journal entry title
-        isCollapsed = (section.id !== 'journal-entry-title-section');
-      } else {
-        isCollapsed = (isCollapsed === 'true');
-      }
-      toggleJournalSection(sectionEl.querySelector('.journal-section-title'), isCollapsed, true);
-    }
-  });
-    renderJournalSectionNav(r, draft, JOURNAL_SECTIONS_CONFIG); // Render navigation buttons
-    updateJournalSectionVisuals(); // Update completion glow and status icons
-    updateAdventureNarrativePreview(); // Initial narrative load
+    window.currentJournalPhaseIdx = 0;
+    window.updateJournalWizardUI();
+    window.updateJournalSectionVisuals(); // Update completion glow and status icons
 
   } catch (err) {
     console.error("> [JOURNAL2] CRITICAL RENDER ERROR:", err);
@@ -968,6 +1038,9 @@ window.saveJournalDraft = function() {
   updateJournalSectionVisuals();
   window.updateSocialPreview(); // Ensure social preview updates in real-time
   updateAdventureNarrativePreview(); // Trigger live narrative update
+
+  // Check for auto-advance eligibility
+  window.checkAutoAdvance();
 };
 
 window.setJournalOption = function(id, val) {
