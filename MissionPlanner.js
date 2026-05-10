@@ -257,7 +257,7 @@ class MissionPlanner {
       maxFeel = Math.max(maxFeel, parseInt(slot.feel ?? 0));
       maxUvi = Math.max(maxUvi, parseInt(slot.uvi ?? 0));
 
-      const slotSev = SituationReportView.getWeatherSeverity(slot, isHighIntensity).severity;
+      const slotSev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity).severity;
       if (slotSev > maxSeverity) maxSeverity = slotSev;
     });
 

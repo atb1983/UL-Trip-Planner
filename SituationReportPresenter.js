@@ -331,7 +331,7 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = SituationReportView.renderBriefingGrid(sections, ['📡', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
+    const sectionsHtml = TripDashboardComponent.renderGrid(sections, ['📡', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -347,7 +347,7 @@ const SituationReportPresenter = {
         currentWeather: {
           temp: Math.round(check.temp),
           condition: check.condition || "Clear",
-          icon: SituationReportView.getWeatherEmoji(check.condition, isCurrentlyNight)
+          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
         },
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
@@ -403,9 +403,9 @@ const SituationReportPresenter = {
     const dayData = weatherObj.days[startIdx];
 
     if (dayData && dayData.hourly) {
-      const firstHazard = dayData.hourly.find(h => SituationReportView.getWeatherSeverity(h.slot, isHighIntensity).severity > 0);
+      const firstHazard = dayData.hourly.find(h => WeatherProcessingService.getWeatherSeverity(h.slot, isHighIntensity).severity > 0);
       if (firstHazard) {
-        const sev = SituationReportView.getWeatherSeverity(firstHazard.slot, isHighIntensity);
+        const sev = WeatherProcessingService.getWeatherSeverity(firstHazard.slot, isHighIntensity);
         nextChangeText = `<span style="color: ${sev.color}; font-weight: bold;">${firstHazard.time}: ${sev.reason}</span>`;
       }
     }
@@ -470,7 +470,7 @@ const SituationReportPresenter = {
   },
 
   _scanHazards(weatherObj, check, duration, startIdx, isHighIntensity) {
-    let hazardsByDate = {}, maxWeatherSeverity = SituationReportView.getWeatherSeverity(check, isHighIntensity).severity, maxWeatherColor = SituationReportView.getWeatherSeverity(check, isHighIntensity).color;
+    let hazardsByDate = {}, maxWeatherSeverity = WeatherProcessingService.getWeatherSeverity(check, isHighIntensity).severity, maxWeatherColor = WeatherProcessingService.getWeatherSeverity(check, isHighIntensity).color;
     let filteredSlots = [check];
     
     if (weatherObj?.days?.[startIdx]) {
@@ -516,7 +516,7 @@ const SituationReportPresenter = {
         maxR = Math.max(maxR, parseInt(item.slot.rain || 0));
         maxW = Math.max(maxW, parseInt(item.slot.wind || 0));
 
-        const sevObj = SituationReportView.getWeatherSeverity(item.slot, isHighIntensity);
+        const sevObj = WeatherProcessingService.getWeatherSeverity(item.slot, isHighIntensity);
 
         // For Quick mode, force inclusion of hourly windows to show forecast progression
         let displaySev = sevObj;
