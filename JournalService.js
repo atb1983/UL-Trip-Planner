@@ -660,6 +660,13 @@ const JournalService = {
     };
     if (j.gearRating) tech.push(gearMap[j.gearRating]);
 
+    const navMap = {
+      'smooth': 'navigation was intuitive and fluid 📍',
+      'challenging': 'finding the route required constant vigilance 🗺️',
+      'lost': 'the path was elusive, leading to some critical nav errors 😵'
+    };
+    if (j.navigationRating) tech.push(navMap[j.navigationRating]);
+
     if (tech.length > 0) parts.push(`On the technical side, ${tech.join(', while ')} 🗺️.`);
 
     // 4. Resource & Pack Management
@@ -675,7 +682,12 @@ const JournalService = {
       'ideal': 'perfectly balanced ✅',
       'technical': 'lean and efficient ⚡'
     };
-    if (j.packPerformanceRating) parts.push(`The pack felt ${weightMap[j.packPerformanceRating]} at the actual weight of ${j.actualWeight || '--'}kg.`);
+    
+    if (j.actualWeight) {
+      const plannedW = parseFloat(rData.weight) || 0;
+      const weightContext = j.packPerformanceRating ? `felt ${weightMap[j.packPerformanceRating]}` : "was recorded";
+      parts.push(`The verified pack weight ${weightContext} at ${j.actualWeight}kg (Planned: ${plannedW.toFixed(2)}kg) ⚖️.`);
+    }
 
     // 5. Overnight Logic
     if (rData.duration === 'overnight' && j.sleepQuality) {
@@ -696,6 +708,10 @@ const JournalService = {
     if (j.dist || j.dur) {
       parts.push(`Final metrics logged ${j.dist || '--'}km 📏 in approximately ${j.dur || '--'} hours ⏱️.`);
     }
+
+    // 6b. Highlights & Lows
+    if (j.notes) parts.push(`The highlights of the mission were: "${j.notes}" ✨.`);
+    if (j.challenges) parts.push(`I faced some hurdles, specifically: "${j.challenges}" 🧗.`);
 
     // 7. Overall Reflection
     const winMap = {
