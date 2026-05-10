@@ -1,0 +1,102 @@
+<script>
+/**
+ * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
+ */
+window.generateInspiration = function(hasLastAdventure) {
+  const featuredContainer = document.getElementById('dashboard-featured-card');
+  const inspSlot = document.getElementById('inspiration-slot');
+  if (!featuredContainer || !inspSlot) return;
+
+  google.script.run.withSuccessHandler(places => {
+    if (!places || places.length === 0) {
+      if (!hasLastAdventure) featuredContainer.classList.add('hidden');
+      return;
+    }
+    featuredContainer.classList.remove('hidden');
+    inspSlot.style.opacity = '1';
+
+    // 1. Establish User Reference Point (Base of Operations from IP-local items)
+    const basePlace = places.find(p => p.isLocal);
+    const userLat = basePlace ? basePlace.lat : null;
+    const userLon = basePlace ? basePlace.lon : null;
+
+    // 2. Calculate Distances and Filter "Too Far" (Max 500km for inspiration)
+    const validPlaces = places.map(p => {
+      if (userLat && userLon && p.lat && p.lon) {
+        p.distAway = window.calculateDistance(userLat, userLon, p.lat, p.lon);
+      }
+      return p;
+    }).filter(p => {
+      if (p.isLocal) return true;
+      if (p.distAway !== undefined && p.distAway !== null) return p.distAway < 500;
+      return true;
+    });
+
+    // 3. Selection Logic: Prefer local/near places 85% of the time
+    const selectionPool = validPlaces.length > 0 ? validPlaces : places;
+    const localPool = selectionPool.filter(p => p.isLocal || (p.distAway && p.distAway < 100));
+    
+    const rand = (localPool.length > 0 && Math.random() < 0.85) 
+      ? localPool[Math.floor(Math.random() * localPool.length)]
+      : selectionPool[Math.floor(Math.random() * selectionPool.length)];
+
+    // 4. Mission Idea Generator
+    const activities = [
+      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: "https://images.unsplash.com/photo-1516733968668-dbdce39c46ef?auto=format&fit=crop&w=800&q=80" },
+      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️", img: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80" },
+      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴", img: "https://images.unsplash.com/photo-1471506480208-8a93a68634e7?auto=format&fit=crop&w=800&q=80" },
+      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃", img: "https://images.unsplash.com/photo-1530143311094-34d807799e8f?auto=format&fit=crop&w=800&q=80" }
+    ];
+    const timeOpts = [
+      { label: "today", val: "0" },
+      { label: "tomorrow", val: "1" },
+      { label: "this weekend", val: "2" }
+    ];
+
+    const act = activities[Math.floor(Math.random() * activities.length)];
+    const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
+    const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
+    const city = rand.name.split(',')[0].trim();
+    const missionIdea = `${act.label} about ${dist}km near ${city} ${time.label}`;
+    
+    // 5. Proximity & Travel Metadata
+    const distanceLabel = (rand.distAway && rand.distAway > 0) ? ` • ${Math.round(rand.distAway)}km away` : '';
+    
+    let travelInfo = [];
+    if (rand.distAway > 0) {
+      // Always show car travel time
+      travelInfo.push(window.estimateTravelTime(rand.distAway, 'car'));
+      // Show cycling time only for reasonable distances (< 50km)
+      if (rand.distAway < 50) travelInfo.push(window.estimateTravelTime(rand.distAway, 'cycle'));
+    }
+    const travelLabel = travelInfo.length > 0 ? ` • ${travelInfo.join(' ')}` : '';
+
+    inspSlot.innerHTML = `
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${act.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 125px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative; transition: all 0.3s;" onclick="window.selectBucketLocation('${rand.name.replace(/'/g, "\\'")}', '${act.val}', '${time.val}')">
+         <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
+         <div onclick="window.refreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
+         <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
+         <div style="font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 6px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 Deploy Mission Idea${distanceLabel}${travelLabel}</div>
+      </div>
+    `;
+  }).getFavoritePlaces();
+};
+
+window.estimateTravelTime = function(dist, mode = 'car') {
+  if (!dist || dist <= 0) return '';
+  
+  const speeds = { 
+    car: 75,   // km/h
+    cycle: 20, // km/h
+    walk: 5    // km/h
+  };
+  const icons = { car: '🚗', cycle: '🚲', walk: '🥾' };
+  
+  const speed = speeds[mode] || speeds.car;
+  const totalMinutes = (dist / speed) * 60;
+  const h = Math.floor(totalMinutes / 60);
+  const m = Math.round(totalMinutes % 60);
+  const timeStr = (h > 0) ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+  return `${icons[mode] || '📍'} ~${timeStr}`;
+};
+</script>
