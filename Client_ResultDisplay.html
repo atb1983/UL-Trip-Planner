@@ -388,9 +388,11 @@ function _updateWeatherCard(r) {
 function _updateTacticalPulseCard(r) {
   const summaryEl = document.getElementById('tactical-pulse-summary');
   if (summaryEl && r.snapshots) {
-    summaryEl.innerText = `• ${r.snapshots.intel}`;
-    if (r.snapshots.intel.includes("CRITICAL")) summaryEl.style.color = "#ff7675";
-    else if (r.snapshots.intel.includes("ALERTS") || r.snapshots.intel.includes("WARNING")) summaryEl.style.color = "#f1c40f";
+    const intel = r.snapshots.intel;
+    summaryEl.innerText = (intel === "STABLE") ? `• STABLE` : intel;
+
+    if (intel.includes("CRITICAL")) summaryEl.style.color = "#ff7675";
+    else if (intel.includes("⚠️")) summaryEl.style.color = "#f1c40f";
     else summaryEl.style.color = "rgba(255,255,255,0.4)";
   }
 

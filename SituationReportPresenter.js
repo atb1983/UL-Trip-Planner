@@ -60,8 +60,6 @@ const SituationReportPresenter = {
     const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook"; // No change here
     const { hazardSlot, hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
     
-    const intelSummary = maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (maxWeatherSeverity === 1 ? "⚠️ ALERTS" : "STABLE");
-
     const isLowVisibility = (check.condition || "").toLowerCase().includes("fog") || (check.condition || "").toLowerCase().includes("mist");
     const missionStartTime = (check && check.dt) || (weatherObj && weatherObj.dt) || (Date.now() / 1000);
 
@@ -257,7 +255,7 @@ const SituationReportPresenter = {
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = adviceList.filter(a => a.type === 'tip').length;
 
-    const intelSummary = maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `${warningCount} WARNING${warningCount > 1 ? 'S' : ''}` : "STABLE");
+    const intelSummary = maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE");
     const tipsSummary = tipCount > 0 ? `${tipCount} TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE";
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, sunsetTime, missionStartTime) : missionArrivalText;
