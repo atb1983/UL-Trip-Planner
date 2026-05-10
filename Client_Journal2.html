@@ -1471,7 +1471,7 @@ window.renderTripLogs = function(query = '') {
         const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
 
       const row = document.createElement('div');
-      row.className = 'trip-log-list-row';
+      row.className = 'trip-log-history-card';
       row.onclick = (e) => window.loadLogEntry(logEntry.originalIndex, e);
       row.innerHTML = `
           <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div>
