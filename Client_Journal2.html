@@ -1386,14 +1386,10 @@ window.saveCurrentTripLog = function(event) {
   // Persist strictly to Local Browser Storage
   journalRepo.save(logEntry);
 
-  window.isMissionCompleted = true;
-  localStorage.setItem('is_mission_completed', 'true');
-  
-  // Decommission active mission status
-  window.isMissionLocked = false;
-  localStorage.removeItem('is_mission_locked');
-  localStorage.removeItem('last_active_tab');
-  google.script.run.clearMissionState(); 
+  // PERSISTENCE: Save current tab so we open the "Done" view (Tab 5) automatically next time.
+  // We are NOT clearing mission state or marking as fully completed yet to preserve data.
+  localStorage.setItem('last_active_tab', 'completed');
+  // google.script.run.clearMissionState(); // Server-side data preserved per request
 
   if (typeof createConfetti === 'function') createConfetti();
   
