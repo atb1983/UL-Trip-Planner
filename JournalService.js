@@ -21,6 +21,7 @@ const JournalService = {
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const act = r.activity || "Mission";
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
+      const isCertified = (r.briefing?.score?.value >= 90);
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
 
       // Enhanced dress helper to apply thematic colors and backgrounds to sections
@@ -102,6 +103,10 @@ const JournalService = {
             .chip-val { font-size: 13px; font-weight: 900; }
             .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
 
+            /* Certified Seal Styles */
+            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 75px; height: 75px; border: 4px double #f1c40f; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 8px; text-transform: uppercase; transform: rotate(-15deg); background: rgba(241, 196, 15, 0.05); z-index: 10; line-height: 1; text-align: center; }
+            .certified-seal span { font-size: 20px; margin-bottom: 4px; display: block; }
+
             .section { margin-top: 20px; }
             .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
             .grid { display: table; width: 100%; border-collapse: collapse; }
@@ -148,6 +153,7 @@ const JournalService = {
             <div style="margin-top: 15px; font-size: 8px; opacity: 0.6;">
               ${mapsLink ? `📍 Mission Datalink: ${mapsLink}` : ''}
             </div>
+            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>MISSION</div>' : ''}
           </div>
 
           <div class="section">
@@ -226,6 +232,7 @@ const JournalService = {
       const loc = r.weather?.location || r.cityInput || "The Wild";
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const j = r.journal || {};
+      const isCertified = (r.briefing?.score?.value >= 90);
       const act = r.activity || "Mission";
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
       const narrative = this.generateAdventureNarrative(j, r);
@@ -324,6 +331,10 @@ const JournalService = {
             .chip-val { font-size: 13px; font-weight: 900; }
             .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
 
+            /* Certified Seal Styles */
+            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 75px; height: 75px; border: 4px double #f1c40f; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 8px; text-transform: uppercase; transform: rotate(-15deg); background: rgba(241, 196, 15, 0.05); z-index: 10; line-height: 1; text-align: center; }
+            .certified-seal span { font-size: 20px; margin-bottom: 4px; display: block; }
+
             .section { margin-top: 25px; }
             .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
             .narrative-box { background: #fdfdfd; border: 1px solid #eee; padding: 15px; border-radius: 8px; font-style: italic; line-height: 1.6; font-size: 11px; color: #444; border-left: 4px solid var(--accent); }
@@ -385,6 +396,7 @@ const JournalService = {
                 <span class="chip-val">${j.dist || '--'}km</span>
               </div>
             </div>
+            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>MISSION</div>' : ''}
           </div>
 
           <div class="score-card">

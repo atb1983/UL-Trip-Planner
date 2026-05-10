@@ -7,19 +7,19 @@
 <div id="step-0" class="setup-step hidden">
   <div style="text-align: center; padding: 20px 0;">
     <div style="font-size: 50px; margin-bottom: 20px;">🏔️</div>
-    <h2 style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Trip Dashboard</h2>
-    <p style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active trip in progress.</p>
+    <h2 id="dashboard-title" style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Trip Dashboard</h2>
+    <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active trip in progress.</p>
     
     <!-- Unified Mission Summary Card (Shared with Journal) -->
     <div id="active-mission-summary-card" class="hidden" style="margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
-    <button class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
+    <button id="btn-resume-trip" class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
     
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
        <button onclick="window.showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 13px;">📜 HISTORY</button>
-       <button onclick="window.startFreshTrip()" style="margin:0; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; font-size: 13px;">🆕 NEW TRIP</button>
+       <button id="btn-new-trip" onclick="window.startFreshTrip()" style="margin:0; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; font-size: 13px;">🆕 NEW TRIP</button>
     </div>
   </div>
 </div>
