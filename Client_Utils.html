@@ -281,7 +281,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
   // Data from original Briefing Logic
   const isDeployed = !!r.deployedAt;
   const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-  const titleText = (title && title.trim()) ? title : (isDeployed ? "ACTIVE MISSION" : location.toUpperCase());
+  const titleText = (title && title.trim()) ? title : "ACTIVE MISSION";
   const updateInfo = r.briefing?.updateInfo || "";
 
   const statusParts = [];

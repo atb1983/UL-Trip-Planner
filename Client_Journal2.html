@@ -1176,19 +1176,27 @@ window.saveJournalDraft = function() {
   draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
   draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
 
-  // REACTIVE HEADER: Update the summary card title and tags dynamically
-  const journalHeaderTitleEl = document.getElementById('journal-header-title');
-  if (journalHeaderTitleEl) {
-    const isDeployed = !!lastApiResult?.deployedAt;
-    const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "ADVENTURE";
-    journalHeaderTitleEl.innerText = (draft.title && draft.title.trim()) ? draft.title : (isDeployed ? "ACTIVE MISSION" : loc.toUpperCase());
-  }
+  // REACTIVE HEADER: Update both Journal and Dashboard headers
+  const titleText = (draft.title && draft.title.trim()) ? draft.title : "ACTIVE MISSION";
+  const isMock = lastApiResult?.briefing?.modeLabel === "Simulation" || lastApiResult?.briefing?.modeLabel === "🧪 Mock Forecast";
+  const mockBadgeHtml = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
 
-  const headerTagsEl = document.getElementById('journal-header-tags');
-  if (headerTagsEl && draft.tags) {
-    headerTagsEl.innerHTML = draft.tags.map(t => `
-      <span style="background: rgba(255,255,255,0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
-    `).join('');
+  document.querySelectorAll('#journal-header-title, #active-mission-title').forEach(el => {
+    el.innerHTML = titleText + mockBadgeHtml;
+  });
+
+  const tagsHtml = (draft.tags && draft.tags.length > 0) ? draft.tags.map(t => `
+    <span style="background: rgba(255,255,255,0.15); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 9px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
+  `).join('') : '';
+
+  document.querySelectorAll('#journal-header-tags, #active-mission-tags').forEach(el => {
+    el.innerHTML = tagsHtml;
+  });
+
+  // Background Sync
+  if (draft.photoUrl) {
+    const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${draft.photoUrl}')`;
+    document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = bgStyle);
   }
 
   localStorage.setItem('journal_draft', JSON.stringify(draft));
@@ -1254,12 +1262,12 @@ window.renderJournalSectionNav = function(r, draft, sectionsConfig) {
 window.updateJournalPhotoPreview = function() {
   const url = document.getElementById('trip-photo-url')?.value;
   const preview = document.getElementById('journal-photo-preview');
-  const bgDiv = document.querySelector('.active-mission-bg');
   
   if (preview && url && window.isValidUrl(url)) {
     preview.src = url;
     preview.classList.remove('hidden');
-    if (bgDiv) bgDiv.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${url}')`;
+    const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${url}')`;
+    document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = bgStyle);
   } else if (preview) {
     preview.classList.add('hidden');
   }
@@ -1751,6 +1759,13 @@ window.addTag = function(tagText) {
     localStorage.setItem('journal_draft', JSON.stringify(draft));
     window.renderTags(draft.tags);
     window.debouncedSaveJournalDraft();
+
+    // Add pulse animation to the header title for visual confirmation
+    document.querySelectorAll('#journal-header-title, #active-mission-title').forEach(el => {
+      el.classList.add('pulse-animation');
+      setTimeout(() => el.classList.remove('pulse-animation'), 700); // Match animation duration
+    });
+
 
     // --- Interactive Tags Logic: Expand relevant phases when tags are added ---
     if (window.journalWizardConfig && window.journalWizardConfig.activePhases) {
