@@ -16,7 +16,7 @@
     justify-content: center;
     gap: 8px;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: center;
   }
   .mgmt-card:hover {
@@ -27,6 +27,36 @@
   .mgmt-icon { font-size: 24px; }
   .mgmt-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #888; white-space: nowrap; }
   .mgmt-card:hover .mgmt-label { color: #fff; }
+
+  .dashboard-hero {
+    padding: 30px 0 20px 0;
+    animation: tabFadeIn 0.8s ease-out;
+  }
+  
+  .primary-action-container {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 30px;
+  }
+  
+  .db-btn-primary {
+    flex: 1;
+    margin: 0 !important;
+    height: 65px !important;
+    border-radius: 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+    letter-spacing: 1px !important;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
+  }
+  .db-btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.4) !important; filter: brightness(1.1); }
+  .db-btn-primary span { font-size: 20px; }
+
   .featured-inspiration-card { transition: transform 0.3s ease; }
   .featured-inspiration-card:hover { transform: scale(1.02); }
 </style>
@@ -41,17 +71,18 @@
   <!-- System Ops as small icon top right -->
   <div onclick="toggleGlobalMenu(event)" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 18px;" title="System Options">⚙️</div>
 
-  <div style="text-align: center; padding: 20px 0;">
+  <div style="text-align: center;">
+    <div class="dashboard-hero">
     <div style="font-size: 40px; margin-bottom: 10px;">🏔️</div>
     <h2 id="dashboard-title" style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Trip Dashboard</h2>
-    <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active trip in progress.</p>
+      <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-top: 8px;">You have an active trip in progress.</p>
+    </div>
 
-    <!-- Primary Actions: More prominent and positioned higher -->
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-       <button onclick="window.showPastLogs()" style="margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); font-size: 14px; height: 60px; font-weight: 800; position: relative;">
-         📜 HISTORY <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none;">0</span>
+    <div class="primary-action-container">
+       <button onclick="window.showPastLogs()" class="db-btn-primary" style="background: rgba(52, 152, 219, 0.1) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #3498db !important; position: relative;">
+         <span>📜</span> <b>HISTORY</b> <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
        </button>
-       <button id="btn-new-trip" onclick="window.startFreshTrip()" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 14px; height: 60px; font-weight: 800;">🆕 NEW TRIP</button>
+       <button id="btn-new-trip" onclick="window.startFreshTrip()" class="db-btn-primary" style="background: rgba(46, 204, 113, 0.1) !important; border: 1px solid rgba(46, 204, 113, 0.3) !important; color: #2ecc71 !important;"><span>🆕</span> <b>NEW TRIP</b></button>
     </div>
     
     <!-- Unified Mission Summary Card (Shared with Journal) -->
@@ -63,22 +94,25 @@
     
     <!-- Management Grid: Active only when idle -->
     <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr;">
-      <div class="mgmt-card" onclick="openBucketListModal(this)" title="Explore Saved Locations">
+      <div class="mgmt-card" onclick="openBucketListModal(this)" title="Explore Saved Destinations">
         <span class="mgmt-icon">🌟</span>
-        <span class="mgmt-label">Bucket List</span>
+        <span class="mgmt-label">Saved Locations</span>
       </div>
-      <div class="mgmt-card" onclick="handleMenuAction('logicManager')" title="Tune Clothing & Gear Logic">
-        <span class="mgmt-icon">🤖</span>
-        <span class="mgmt-label">Logic Tuner</span>
+      <div class="mgmt-card" onclick="window.openGearConfigurationDirect(this)" title="Configure Clothing & Gear Suggestion Logic">
+        <span class="mgmt-icon">⚙️</span>
+        <span class="mgmt-label">Gear Configuration</span>
       </div>
     </div>
 
     <!-- Featured Card (Conditional Inspiration or Archive) -->
     <div id="dashboard-featured-card" class="hidden"></div>
     
-    <!-- Lifetime Stats Footer -->
-    <div id="mgmt-stats-card" style="margin-top: 15px; opacity: 0.6; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">
+    <!-- Lifetime Stats Footer with Tooltip -->
+    <div id="mgmt-stats-card" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-top: 15px; opacity: 0.8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: help; display: inline-block;">
       📈 <span id="mgmt-stats-label">0km • 0 trips</span>
+      <div id="mgmt-stats-tooltip" class="custom-tooltip" style="width: 220px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
+         Calculating lifetime metrics...
+      </div>
     </div>
   </div>
 </div>

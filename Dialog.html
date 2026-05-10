@@ -27,15 +27,20 @@
   </div>
 
   <!-- Global Overlays: Positioned here to be accessible regardless of view state -->
-  <div id="trip-logs-overlay" class="logs-overlay hidden">
-    <div class="logs-box">
-      <div class="logs-header">
+  <div id="trip-logs-overlay" class="modal-overlay hidden" onclick="closePastLogs()">
+    <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
         <h3>📜 PAST TRIP LOGS</h3>
-        <button onclick="closePastLogs()" style="width:auto; margin:0; padding:8px 15px; background:#444;">CLOSE</button>
+        <span class="modal-close" onclick="closePastLogs()">&times;</span>
       </div>
       <div class="logs-search-wrapper">
         <span class="logs-search-icon">🔍</span>
         <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="filterTripLogs(this.value)">
+        <select id="logs-sort-select" onchange="window.sortTripLogs()" style="width: auto; height: 38px; margin: 0 0 0 10px; padding: 0 30px 0 12px; font-size: 11px; background-color: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); font-weight: 800; text-transform: uppercase; cursor: pointer;">
+          <option value="date">📅 Sort by Date</option>
+          <option value="distance">📏 Sort by Distance</option>
+          <option value="score">🛡️ Sort by Safety</option>
+        </select>
         <span id="logs-clear-search" class="logs-clear-search" onclick="document.getElementById('logs-search-input').value=''; filterTripLogs('');">&times;</span>
       </div>
       <div id="logs-list-container" class="logs-list"></div>
@@ -53,8 +58,8 @@
         <button class="menu-item" onclick="handleMenuAction('sync')"><span class="menu-icon">🔄</span> Sync Library</button>
         <button class="menu-item" onclick="handleMenuAction('astro')"><span class="menu-icon">🔭</span> Astro Outlook</button>
         <button class="menu-item" onclick="handleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
-        <button class="menu-item" onclick="handleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Bucket List</button>
-        <button class="menu-item" onclick="handleMenuAction('logicManager')"><span class="menu-icon">🤖</span> Gear Logic Manager</button>
+        <button class="menu-item" onclick="handleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
+        <button class="menu-item" onclick="handleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
         <div class="menu-divider"></div>
         <div id="storage-usage-container" style="padding: 10px 16px; font-size: 10px; background: rgba(255,255,255,0.02); border-radius: 8px; margin: 4px 0;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">

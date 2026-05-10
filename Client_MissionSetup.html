@@ -341,11 +341,11 @@ function updateActiveMissionSummaryCard(r) {
   if (window.isMissionCompleted) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
     if (btnResume) btnResume.classList.add('hidden');
-    if (dbTitle) dbTitle.innerText = "MISSION LOGGED";
+    if (dbTitle) dbTitle.innerText = "TRIP LOGGED";
     if (dbSub) dbSub.innerText = "Your adventure is complete and secured.";
     if (btnNew) {
-      btnNew.style.background = "linear-gradient(135deg, #27ae60, #2ecc71)";
-      btnNew.style.color = "#fff";
+      btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
+      btnNew.style.setProperty('color', '#fff', 'important');
       btnNew.style.border = "none";
       btnNew.style.fontWeight = "800";
     }
@@ -355,8 +355,8 @@ function updateActiveMissionSummaryCard(r) {
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
     if (dbSub) dbSub.innerText = "You have an active trip in progress.";
     if (btnNew) {
-      btnNew.style.background = "rgba(231, 76, 60, 0.1)";
-      btnNew.style.color = "#ff7675";
+      btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
+      btnNew.style.setProperty('color', '#ff7675', 'important');
       btnNew.style.border = "1px solid rgba(231, 76, 60, 0.3)";
     }
   }
@@ -409,6 +409,11 @@ function refreshDashboardExtras() {
     : 0;
 
   statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips`;
+  
+  const statsTooltip = document.getElementById('mgmt-stats-tooltip');
+  if (statsTooltip) {
+    statsTooltip.innerHTML = `<b>LIFETIME PERFORMANCE</b><br>Average Safety Score: <b>${avgScore}/100</b><br>Total Missions: <b>${totalMissions}</b><br>Cumulative Distance: <b>${totalKm.toFixed(1)}km</b>`;
+  }
 
   // Update History Badge
   const historyBadge = document.getElementById('history-count-badge');
