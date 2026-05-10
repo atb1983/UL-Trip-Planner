@@ -104,8 +104,8 @@ const JournalService = {
             .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
 
             /* Certified Seal Styles */
-            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 75px; height: 75px; border: 4px double #f1c40f; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 8px; text-transform: uppercase; transform: rotate(-15deg); background: rgba(241, 196, 15, 0.05); z-index: 10; line-height: 1; text-align: center; }
-            .certified-seal span { font-size: 20px; margin-bottom: 4px; display: block; }
+            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 80px; height: 80px; border: 2px solid rgba(241, 196, 15, 0.6); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 9px; text-transform: uppercase; transform: rotate(-10deg); background: linear-gradient(135deg, rgba(241, 196, 15, 0.1), rgba(241, 196, 15, 0.05)); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4), 0 0 15px rgba(241, 196, 15, 0.3); z-index: 10; line-height: 1.1; text-align: center; letter-spacing: 0.8px; }
+            .certified-seal span { font-size: 24px; margin-bottom: 2px; display: block; text-shadow: 0 0 8px rgba(241, 196, 15, 0.8); }
 
             .section { margin-top: 20px; }
             .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
@@ -331,9 +331,9 @@ const JournalService = {
             .chip-val { font-size: 13px; font-weight: 900; }
             .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
 
-            /* Certified Seal Styles */
-            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 75px; height: 75px; border: 4px double #f1c40f; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 8px; text-transform: uppercase; transform: rotate(-15deg); background: rgba(241, 196, 15, 0.05); z-index: 10; line-height: 1; text-align: center; }
-            .certified-seal span { font-size: 20px; margin-bottom: 4px; display: block; }
+            /* Certified Seal Styles (Modern & Pretty) */
+            .certified-seal { position: absolute; bottom: 20px; right: 25px; width: 80px; height: 80px; border: 2px solid rgba(241, 196, 15, 0.6); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f1c40f; font-weight: 900; font-size: 9px; text-transform: uppercase; transform: rotate(-10deg); background: linear-gradient(135deg, rgba(241, 196, 15, 0.1), rgba(241, 196, 15, 0.05)); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4), 0 0 15px rgba(241, 196, 15, 0.3); z-index: 10; line-height: 1.1; text-align: center; letter-spacing: 0.8px; }
+            .certified-seal span { font-size: 24px; margin-bottom: 2px; display: block; text-shadow: 0 0 8px rgba(241, 196, 15, 0.8); }
 
             .section { margin-top: 25px; }
             .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
