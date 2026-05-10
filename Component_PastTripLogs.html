@@ -1,0 +1,24 @@
+<!-- Component_PastTripLogs.html -->
+<div id="trip-logs-overlay" class="modal-overlay hidden" onclick="window.closePastLogs()">
+  <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📜 PAST TRIP LOGS</h3>
+      <span class="modal-close" onclick="window.closePastLogs()">&times;</span>
+    </div>
+    <div class="logs-search-wrapper">
+      <span class="logs-search-icon">🔍</span>
+      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="window.filterTripLogs(this.value)">
+      <select id="logs-sort-select" class="logs-sort-select" onchange="window.sortTripLogs()">
+        <option value="date">📅 Sort by Date</option>
+        <option value="distance">📏 Sort by Distance</option>
+        <option value="score">🛡️ Sort by Safety</option>
+      </select>
+      <div class="logs-view-toggle">
+        <button onclick="window.setLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
+        <button onclick="window.setLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📄</button>
+      </div>
+    </div>
+    <div id="logs-list-container" class="logs-list"></div>
+  </div>
+</div>
+<div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->

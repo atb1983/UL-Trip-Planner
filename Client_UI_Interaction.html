@@ -384,6 +384,9 @@ window.handleMenuAction = function(action) {
     case 'bucketList':
       openBucketListModal();
       break;
+    case 'history':
+      window.showPastLogs();
+      break;
     case 'logicManager':
       window.openGearConfigurationDirect();
       break;
@@ -452,7 +455,14 @@ window.showPastLogs = function() {
   const overlay = document.getElementById('trip-logs-overlay');
   if (overlay) {
     overlay.classList.remove('hidden');
-    window.renderTripLogs(); // This function is now in Client_PastTripLogs.js
+    
+    // Safety: Check if the renderer is available (it's in Client_PastTripLogs)
+    if (typeof window.renderTripLogs === 'function') {
+      window.renderTripLogs();
+    } else {
+      console.error("Renderer 'window.renderTripLogs' not found. Check if Client_PastTripLogs is included correctly.");
+      showToast("⚠️ History renderer not loaded.");
+    }
   }
 };
 
