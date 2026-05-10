@@ -409,8 +409,13 @@ function refreshDashboardExtras() {
     : 0;
 
   statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips`;
-  const statsCard = document.getElementById('mgmt-stats-card');
-  if (statsCard) statsCard.title = `Lifetime average safety score: ${avgScore}/100`;
+
+  // Update History Badge
+  const historyBadge = document.getElementById('history-count-badge');
+  if (historyBadge) {
+      historyBadge.innerText = totalMissions;
+      historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
+  }
 
   // 2. Featured Content Logic (Archive Snippet or Inspiration)
   featuredContainer.classList.remove('hidden');
