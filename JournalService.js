@@ -23,19 +23,10 @@ const JournalService = {
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
 
-      /**
-       * Enhanced thematic 'dress' helper.
-       * Global regex handling (/g) naturally styles all occurrences (nested or flat) 
-       * without needing functional recursion.
-       */
+      // Enhanced dress helper to apply thematic colors and backgrounds to sections
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
-        let content = h;
-        // Fallback: If component lacks a details tag, wrap it to ensure theme application
-        if (!content.includes('<details')) {
-          content = `<div style="border-left: 5px solid ${color}; background-color: ${bg}; padding: 12px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 12px;">${content}</div>`;
-        }
-        return content.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg}; margin-bottom: 12px;"`)
+        return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
                 .replace(/SUMMARY_ICON/g, '📍')
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
@@ -111,15 +102,15 @@ const JournalService = {
             .chip-val { font-size: 13px; font-weight: 900; }
             .watermark { position: absolute; right: -20px; top: -10px; font-size: 160px; opacity: 0.15; transform: rotate(-15deg); }
 
-            .section { margin-top: 15px; }
-            .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 4px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
+            .section { margin-top: 20px; }
+            .section-title { background: #f0f4f8; border-left: 4px solid #3498db; padding: 6px 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 10px; font-size: 9px; letter-spacing: 0.5px; }
             .grid { display: table; width: 100%; border-collapse: collapse; }
             .grid-row { display: table-row; }
             .grid-cell { display: table-cell; padding: 5px; border-bottom: 1px solid #f0f0f0; width: 50%; vertical-align: top; }
             .label { display: table-cell; font-weight: bold; color: #777; width: 130px; font-size: 8px; text-transform: uppercase; }
             .val { display: table-cell; }
             .score-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; margin-bottom: 10px; border-left: 6px solid ${r.briefing?.score?.color || '#3498db'}; background: #fafafa; }
-            .gear-grid { display: table; width: 100%; }
+            .gear-grid { display: table; width: 100%; border-collapse: collapse; }
             .gear-row { display: table-row; }
             .gear-cell { display: table-cell; padding: 3px 5px; border-bottom: 1px solid #eee; }
             .gear-weight { text-align: right; width: 60px; font-family: monospace; color: #777; }
@@ -132,17 +123,13 @@ const JournalService = {
             summary { font-weight: bold; color: #3498db; margin-bottom: 10px; list-style: none; font-size: 10px; border-bottom: 1px solid #f0f0f0; padding-bottom: 5px; display: block; }
             .sit-rep-details { display: block !important; }
             .diary-prompt { font-size: 10px; color: #777; font-style: italic; margin-bottom: 10px; }
-            .diary-page { page-break-before: always; padding: 20px; }
-            .diary-header { font-size: 16px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; color: #2c3e50; text-transform: uppercase; }
-            .diary-section { margin-bottom: 25px; border-left: 2px solid #eee; padding-left: 15px; }
-            .diary-section-title { font-weight: 900; font-size: 9px; color: #777; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
           </style>
         </head>
         <body>
           <div class="mission-card">
             <div class="watermark">${r.briefing?.activityIcon || '🥾'}</div>
-            <div class="card-title">MISSION INTELLIGENCE REPORT</div>
-            <div class="card-meta">📍 ${loc} &bull; ${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
+            <div class="card-title">VERIFIED LOADOUT: ${loc}</div>
+            <div class="card-meta">${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
             
             <div class="chip-container">
               <div class="chip">
@@ -217,29 +204,6 @@ const JournalService = {
             ${loadoutHtml}
           </div>
 
-          ${(() => {
-            const tripDays = r.weather?.days || [];
-            const diaryDays = (r.duration === 'overnight') ? tripDays.slice(parseInt(r.startDate) || 0, parseInt(r.startDate) || 0 + 2) : [tripDays[parseInt(r.startDate) || 0]];
-            const prompts = [
-              { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
-              { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
-              { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
-              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
-            ];
-            return diaryDays.map((day, idx) => `
-              <div class="diary-page">
-                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long' })}</div>
-                <div style="padding: 0 20px;">
-                  ${prompts.map(step => `
-                    <div class="diary-section">
-                      <div class="diary-section-title">${step.t}</div>
-                      <div class="diary-prompt">${step.p}</div>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>`).join('');
-          })()}
-
           <div class="footer">
             Mission Intelligence System &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Verified on ${date}
           </div>
@@ -269,11 +233,7 @@ const JournalService = {
       const startIdx = parseInt(r.startDate) || 0;
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
-        let content = h;
-        if (!content.includes('<details')) {
-          content = `<div style="border-left: 5px solid ${color}; background-color: ${bg}; padding: 12px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 12px;">${content}</div>`;
-        }
-        return content.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg}; margin-bottom: 12px;"`)
+        return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
                 .replace(/SUMMARY_ICON/g, '📍')
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
@@ -571,9 +531,49 @@ const JournalService = {
           </div>` : ''}
 
           <div class="section">
-            <div class="section-title">Final Verified Equipment Loadout</div>
+            <div class="section-title">Verified Equipment Loadout</div>
             ${loadoutHtml}
           </div>
+
+          ${diaryDays.map((day, idx) => {
+            const dStr = new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long' });
+            const prompts = [
+              { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
+              { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
+              { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
+              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
+            ];
+            return `
+              <div class="diary-page">
+                <style>
+                  .diary-section { margin-bottom: 25px; border-left: 2px solid #eee; padding-left: 15px; }
+                  .diary-section-title { font-weight: 900; font-size: 9px; color: #777; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+                  .diary-prompt { font-size: 10px; color: #555; font-style: italic; margin-bottom: 10px; }
+                </style>
+                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${dStr}</div>
+                <div style="padding: 0 20px;">
+                  ${prompts.map(step => `
+                    <div class="diary-section">
+                      <div class="diary-section-title">${step.t}</div>
+                      <div class="diary-prompt">${step.p}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`;
+          }).join('')}
+
+          <div class="footer">
+            Adventure Journal &bull; Trip Planner ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Historically archived on ${date}
+          </div>
+        </body>
+        </html>`;
+
+      const blob = Utilities.newBlob(html, "text/html", "Journal_Report.html").getAs("application/pdf");
+      return Utilities.base64Encode(blob.getBytes());
+    } catch (e) {
+      return ErrorHandler.format(e);
+    }
+  },
 
           ${diaryDays.map((day, idx) => {
             const dStr = new Date(day.dt * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
@@ -584,16 +584,19 @@ const JournalService = {
               { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
               { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
             ];
+
             return `
               <div class="diary-page">
-                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${dStr}</div>
-                <div style="padding: 0 20px;">
-                  ${prompts.map(step => `
-                    <div class="diary-section">
-                      <div class="diary-section-title">${step.t}</div>
-                      <div class="diary-prompt">${step.p}</div>
-                    </div>
-                  `).join('')}
+                <div class="diary-header">📓 ADVENTURE LOG: DAY ${idx + 1} &bull; ${dStr}</div>
+                <div class="diary-content">
+                  <div style="padding: 0 20px;">
+                    ${prompts.map(step => `
+                      <div class="diary-section">
+                        <div class="diary-section-title">${step.t}</div>
+                        <div class="diary-prompt">${step.p}</div>
+                      </div>
+                    `).join('')}
+                  </div>
                 </div>
                 <div style="font-size: 8px; color: #aaa; margin-top: 10px; text-align: right; font-family: monospace;">
                   ${dayMeta}
@@ -660,13 +663,6 @@ const JournalService = {
     };
     if (j.gearRating) tech.push(gearMap[j.gearRating]);
 
-    const navMap = {
-      'smooth': 'navigation was intuitive and fluid 📍',
-      'challenging': 'finding the route required constant vigilance 🗺️',
-      'lost': 'the path was elusive, leading to some critical nav errors 😵'
-    };
-    if (j.navigationRating) tech.push(navMap[j.navigationRating]);
-
     if (tech.length > 0) parts.push(`On the technical side, ${tech.join(', while ')} 🗺️.`);
 
     // 4. Resource & Pack Management
@@ -682,12 +678,7 @@ const JournalService = {
       'ideal': 'perfectly balanced ✅',
       'technical': 'lean and efficient ⚡'
     };
-    
-    if (j.actualWeight) {
-      const plannedW = parseFloat(rData.weight) || 0;
-      const weightContext = j.packPerformanceRating ? `felt ${weightMap[j.packPerformanceRating]}` : "was recorded";
-      parts.push(`The verified pack weight ${weightContext} at ${j.actualWeight}kg (Planned: ${plannedW.toFixed(2)}kg) ⚖️.`);
-    }
+    if (j.packPerformanceRating) parts.push(`The pack felt ${weightMap[j.packPerformanceRating]} at the actual weight of ${j.actualWeight || '--'}kg.`);
 
     // 5. Overnight Logic
     if (rData.duration === 'overnight' && j.sleepQuality) {
@@ -708,10 +699,6 @@ const JournalService = {
     if (j.dist || j.dur) {
       parts.push(`Final metrics logged ${j.dist || '--'}km 📏 in approximately ${j.dur || '--'} hours ⏱️.`);
     }
-
-    // 6b. Highlights & Lows
-    if (j.notes) parts.push(`The highlights of the mission were: "${j.notes}" ✨.`);
-    if (j.challenges) parts.push(`I faced some hurdles, specifically: "${j.challenges}" 🧗.`);
 
     // 7. Overall Reflection
     const winMap = {
