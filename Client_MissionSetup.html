@@ -113,6 +113,7 @@ window.addEventListener('load', function() {
               updateActiveMissionSummaryCard(lastApiResult); 
               if (setupView) setupView.classList.remove('hidden');
               changeStep(0);
+              refreshDashboardExtras();
               displayMissionCompletedStatus();
               updateActiveMissionBadgeVisibility();
             } else {
@@ -137,6 +138,7 @@ window.addEventListener('load', function() {
               updateActiveMissionSummaryCard(lastApiResult); 
               if (setupView) setupView.classList.remove('hidden');
               changeStep(0);
+              refreshDashboardExtras();
               displayMissionCompletedStatus();
               updateActiveMissionBadgeVisibility();
           }
@@ -146,6 +148,7 @@ window.addEventListener('load', function() {
           if (setupView) setupView.classList.remove('hidden');
           if (p && p.cityInput) changeStep(3);
           else changeStep(1);
+          refreshDashboardExtras();
           displayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
           updateActiveMissionBadgeVisibility();
@@ -325,6 +328,7 @@ function updateActiveMissionSummaryCard(r) {
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
+    refreshDashboardExtras();
     return;
   }
 
@@ -378,6 +382,69 @@ function updateActiveMissionSummaryCard(r) {
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);
+  refreshDashboardExtras();
+}
+
+/**
+ * Refreshes the new Management Grid and Featured Content on the Dashboard.
+ */
+function refreshDashboardExtras() {
+  const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
+  const statsLabel = document.getElementById('mgmt-stats-label');
+  const featuredContainer = document.getElementById('dashboard-featured-card');
+  if (!statsLabel || !featuredContainer || !mgmtGrid) return;
+
+  // Show management/inspiration only when idle (Not in a locked active mission)
+  const isMissionActive = window.isMissionLocked && !window.isMissionCompleted;
+  mgmtGrid.style.display = isMissionActive ? 'none' : 'grid';
+  featuredContainer.style.display = isMissionActive ? 'none' : 'block';
+  if (isMissionActive) return;
+
+  // 1. Calculate Lifetime Stats from Journal Repo
+  const logs = journalRepo.getAll();
+  const totalMissions = logs.length;
+  const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
+  const avgScore = totalMissions > 0 
+    ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
+    : 0;
+
+  statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips`;
+  const statsCard = document.getElementById('mgmt-stats-card');
+  if (statsCard) statsCard.title = `Lifetime average safety score: ${avgScore}/100`;
+
+  // 2. Featured Content Logic (Archive Snippet or Inspiration)
+  featuredContainer.classList.remove('hidden');
+  featuredContainer.style.marginBottom = "25px";
+  
+  // Show Last Adventure Snippet 50% of the time if logs exist
+  if (logs.length > 0 && Math.random() > 0.5) {
+    const last = logs[0];
+    const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[last.tripVibe] || '🏔️';
+    featuredContainer.innerHTML = `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="window.loadLogEntry(0, event)">
+        <div style="width: 50px; height: 50px; border-radius: 8px; background-image: url('${last.photoUrl || ADVENTURE_IMAGES[0]}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;"></div>
+        <div style="flex: 1; overflow: hidden;">
+          <div style="font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px;">Last Adventure ${vibe}</div>
+          <div style="font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff;">${last.title || "Untitled Mission"}</div>
+          <div style="font-size: 11px; color: #888; margin-top: 2px;">Logged ${new Date(last.timestamp).toLocaleDateString()}</div>
+        </div>
+        <div style="font-size: 18px; opacity: 0.4;">⮕</div>
+      </div>
+    `;
+  } else {
+    // Show Inspiration Card from Favorites
+    google.script.run.withSuccessHandler(places => {
+      if (!places || places.length === 0) return featuredContainer.classList.add('hidden');
+      const rand = places[Math.floor(Math.random() * places.length)];
+      featuredContainer.innerHTML = `
+        <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${rand.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 110px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative;" onclick="window.selectBucketLocation('${rand.name.replace(/'/g, "\\'")}')">
+           <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.4); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2);">✨ INSPIRATION</div>
+           <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${rand.name}</div>
+           <div style="font-size: 11px; color: rgba(255,255,255,0.8); margin-top: 4px;">Tap to plan a mission to this location</div>
+        </div>
+      `;
+    }).getFavoritePlaces();
+  }
 }
 
 let dashboardCountdownInterval = null;

@@ -1,3 +1,36 @@
+<style>
+  .management-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 25px;
+  }
+  .mgmt-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 15px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    text-align: center;
+  }
+  .mgmt-card:hover {
+    background: rgba(52, 152, 219, 0.08);
+    border-color: rgba(52, 152, 219, 0.3);
+    transform: translateY(-2px);
+  }
+  .mgmt-icon { font-size: 24px; }
+  .mgmt-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #888; white-space: nowrap; }
+  .mgmt-card:hover .mgmt-label { color: #fff; }
+  .featured-inspiration-card { transition: transform 0.3s ease; }
+  .featured-inspiration-card:hover { transform: scale(1.02); }
+</style>
+
 <div class="stepper" id="setup-stepper">
   <div id="dot-1" class="dot active"></div>
   <div id="dot-2" class="dot"></div>
@@ -17,6 +50,29 @@
 
     <button id="btn-resume-trip" class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
     
+    <!-- Management Grid: Active only when idle -->
+    <div id="dashboard-mgmt-grid" class="management-grid">
+      <div class="mgmt-card" onclick="openGearSheet()" title="Manage Master Gear Library">
+        <span class="mgmt-icon">🛠️</span>
+        <span id="mgmt-gear-label" class="mgmt-label">Gear Library</span>
+      </div>
+      <div class="mgmt-card" onclick="openBucketListModal(this)" title="Explore Saved Locations">
+        <span class="mgmt-icon">🌟</span>
+        <span class="mgmt-label">Bucket List</span>
+      </div>
+      <div class="mgmt-card" onclick="toggleGlobalMenu(event)" title="System & Data Management">
+        <span class="mgmt-icon">⚙️</span>
+        <span class="mgmt-label">System Ops</span>
+      </div>
+      <div class="mgmt-card" id="mgmt-stats-card" style="cursor: default;">
+        <span class="mgmt-icon">📈</span>
+        <span id="mgmt-stats-label" class="mgmt-label">Lifetime Stats</span>
+      </div>
+    </div>
+
+    <!-- Featured Card (Conditional Inspiration or Archive) -->
+    <div id="dashboard-featured-card" class="hidden"></div>
+
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
        <button onclick="window.showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 13px;">📜 HISTORY</button>
        <button id="btn-new-trip" onclick="window.startFreshTrip()" style="margin:0; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; font-size: 13px;">🆕 NEW TRIP</button>
