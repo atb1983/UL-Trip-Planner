@@ -231,6 +231,9 @@ const JournalService = {
       const narrative = this.generateAdventureNarrative(j, r);
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
       const startIdx = parseInt(r.startDate) || 0;
+      const hourlyData = r.weather?.days?.[startIdx]?.hourly || [];
+      const astroEvents = r.weather?.astroEvents || [];
+
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
         return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)

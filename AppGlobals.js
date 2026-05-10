@@ -910,6 +910,15 @@ function getShortAdventureNarrative(journalData, missionData) {
 }
 
 /**
+ * RPC to generate the HTML for a social sharing card.
+ * @param {Object} journalData - The current journal draft.
+ * @param {Object} missionData - The last mission result.
+ */
+function generateSocialShareHtml(journalData, missionData) {
+  return JournalService.generateSocialShareHtml(journalData, missionData);
+}
+
+/**
  * RPC to export only the journal report as a PDF.
  * @param {Object} missionResult - The mission result data including journal.
  * @returns {string} Base64 encoded PDF data.
