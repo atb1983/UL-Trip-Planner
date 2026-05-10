@@ -2019,17 +2019,19 @@ body {
   }
 
   .logs-search-wrapper {
-    padding: 15px;
+    padding: 0 15px;
     background: rgba(255, 255, 255, 0.02);
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     position: relative;
     display: flex;
-    align-items: center;
-    gap: 8px;
+    align-items: center; /* Restore vertical center alignment */
+    gap: 10px;
+    height: 70px;
+    box-sizing: border-box;
   }
   .logs-search-icon { 
     position: absolute; 
-    left: 28px; 
+    left: 26px; 
     top: 50%; 
     transform: translateY(-50%); 
     opacity: 0.5; 
@@ -2038,15 +2040,18 @@ body {
     z-index: 2;
   }
   #logs-search-input {
-    padding: 0 10px 0 45px;
+    padding: 0 15px 0 45px;
     background: rgba(0,0,0,0.3);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 8px;
     font-size: 14px;
-    flex: 1;
+    flex: 1 1 auto; /* Maximize search width */
+    width: 100%;
     height: 40px;
-    line-height: 40px;
+    line-height: 40px; /* Center text cursor vertically */
     color: #fff;
+    margin: 0;
+    min-width: 0;
   }
   .logs-sort-select {
     height: 40px;
@@ -2059,6 +2064,9 @@ body {
     text-transform: uppercase;
     color: #fff;
     cursor: pointer;
+    flex: 0 0 145px; /* Constrain sort width */
+    width: 145px;
+    margin: 0;
   }
   .logs-view-toggle {
     display: flex;

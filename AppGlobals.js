@@ -1062,12 +1062,15 @@ function validateLocation(query) {
  */
 function validateAndAddFavorite(query) {
   try {
+    console.log(`> [BUCKET] Validating and enriching: "${query}"`);
     const validation = validateLocation(query);
     if (!validation.success) return validation;
 
     const { name, lat, lon } = validation;
-    // Requirement: Improved thumbnails and location details
-    const enriched = enrichLocationData(name);
+    
+    // Enrich with details and images from external systems (Wiki/DuckDuckGo)
+    // We pass both the official name and coordinates for better discovery
+    const enriched = enrichLocationData(name, lat, lon);
     
     const success = saveFavoritePlace({ 
       name, 
@@ -1095,12 +1098,15 @@ function deleteFavoritePlace(name) {
 /**
  * Fetches comprehensive location metadata (title, URL, image, and summary) from Wikipedia.
  */
-function enrichLocationData(name) {
+function enrichLocationData(name, lat = null, lon = null) {
   try {
-    // 1. Discovery: Get the specific Wikipedia title
-    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name)}&limit=1&namespace=0&format=json`;
+    // 1. Clean the name: Wikipedia likes "Madrid" better than "Madrid, ES"
+    const cleanName = name.split(',')[0].trim();
+
+    // 2. Discovery: Get the specific Wikipedia title
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanName)}&limit=1&namespace=0&format=json`;
     const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
-    if (searchRes.getResponseCode() !== 200) return {};
+    if (searchRes.getResponseCode() !== 200) return _enrichFallbackDuckDuckGo(name);
     
     const searchData = JSON.parse(searchRes.getContentText());
     if (!searchData[1] || searchData[1].length === 0) return {};
@@ -1108,7 +1114,7 @@ function enrichLocationData(name) {
     const title = searchData[1][0];
     const wikiUrl = searchData[3][0];
 
-    // 2. Query details: Image and Extract
+    // 3. Query details: Image and Extract
     const queryUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro&explaintext&exchars=120&pithumbsize=600&format=json&origin=*`;
     const queryRes = UrlFetchApp.fetch(queryUrl, { muteHttpExceptions: true });
     let img = "";
@@ -1124,8 +1130,32 @@ function enrichLocationData(name) {
         details = page.extract || "";
       }
     }
+
+    // 4. Secondary Fallback: If Wiki has no image or text, try DuckDuckGo (Free, no key)
+    if (!img || !details) {
+      const ddg = _enrichFallbackDuckDuckGo(name);
+      if (!img) img = ddg.img;
+      if (!details) details = ddg.details;
+    }
+
     return { wiki: wikiUrl, img: img || searchUnsplash(name), details: details };
-  } catch (e) { return {}; }
+  } catch (e) { 
+    console.error("> [BUCKET] Enrichment failed:", e.message);
+    return _enrichFallbackDuckDuckGo(name); 
+  }
+}
+
+/**
+ * Private helper: Uses DuckDuckGo Instant Answer API for free location snippets and images.
+ */
+function _enrichFallbackDuckDuckGo(query) {
+  try {
+    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return { img: "", details: "" };
+    const data = JSON.parse(res.getContentText());
+    return { img: data.Image || "", details: data.AbstractText || "" };
+  } catch (e) { return { img: "", details: "" }; }
 }
 
 function resetFavoritesToDefault() {
