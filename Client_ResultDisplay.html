@@ -228,12 +228,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '💡';
   }
 
-  // Inject Standalone Sky Timeline
-  const skyTimelineEl = document.getElementById('out-sky-timeline');
-  if (skyTimelineEl) {
-    skyTimelineEl.innerHTML = r.skyTimelineHtml || "";
-  }
-
   // Inject Environmental Tactics (Windrose/Pitch Assistant)
   const envTacticsEl = document.getElementById('out-env-tactics');
   if (envTacticsEl) {

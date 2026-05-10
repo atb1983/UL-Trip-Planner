@@ -170,14 +170,13 @@ class MissionPlanner {
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
     result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
-    result.skyTimelineHtml = reportData.skyTimelineHtml;
     result.overallReflection = reportData.overallReflection; // Add overallReflection to result
     result.pulseContentHtml = reportData.pulseContentHtml;
     result.timelineContentHtml = reportData.timelineContentHtml;
     result.visibilityContentHtml = reportData.visibilityContentHtml;
     result.gearLogicContentHtml = reportData.gearLogicContentHtml;
     result.envTacticsContentHtml = reportData.envTacticsContentHtml;
-    result.celestialOutlookContentHtml = reportData.celestialOutlookContentHtml;
+    result.celestialOutlookHtml = reportData.celestialOutlookHtml;
     result.envTrendsContentHtml = reportData.envTrendsContentHtml;
     result.forecastContentHtml = reportData.forecastContentHtml;
     result.equipmentLoadoutHtml = reportData.equipmentLoadoutHtml;
