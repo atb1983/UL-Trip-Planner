@@ -53,13 +53,11 @@ const JOURNAL_SECTIONS_CONFIG = [
   },
   { 
     id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: '#f1c40f', 
-    check: (draft, r) => !!draft.trip || !!draft.fcst || !!draft.comfort,
     check: (draft, r) => !!draft.trip && !!draft.fcst && !!draft.comfort,
     getValueIcon: (draft) => ({ 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[draft.trip] || null)
   },
   { 
     id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: '#e74c3c', 
-    check: (draft, r) => !!draft.terrainRating || !!draft.gearRating || !!draft.navigationRating,
     check: (draft, r) => !!draft.terrainRating && !!draft.gearRating && !!draft.navigationRating,
     getValueIcon: (draft) => ({ 'easy': '🛣️', 'moderate': '🥾', 'brutal': '🧗' }[draft.terrainRating] || null)
   },
@@ -79,13 +77,11 @@ const JOURNAL_SECTIONS_CONFIG = [
   },
   { 
     id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: '#8b5cf6', conditional: (r) => (r.duration || "").toLowerCase() === 'overnight', 
-    check: (draft, r) => !!draft.campsiteSelection || !!draft.shelterPitch || !!draft.campKitchen || !!draft.shelterPerf || !!draft.sleepQuality,
     check: (draft, r) => !!draft.campsiteSelection && !!draft.shelterPitch && !!draft.campKitchen && !!draft.shelterPerf && !!draft.sleepQuality,
     getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
   },
   { 
     id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: '#9b59b6', conditional: (r) => !!r.dogComing, 
-    check: (draft, r) => !!draft.dogBehaviorRating || !!draft.dogHealthRating,
     check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
@@ -101,7 +97,6 @@ const JOURNAL_SECTIONS_CONFIG = [
     getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
   },
   { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6',
-    check: (draft, r) => (!!draft.notes && draft.notes.trim().length > 0) || (!!draft.challenges && draft.challenges.trim().length > 0) || !!draft.overallReflection,
     check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
   }
@@ -190,6 +185,33 @@ window.updateJournalWizardUI = function() {
 };
 
 /**
+ * Haptic Feedback: Plays a subtle technical beep and flashes the UI.
+ */
+window.playJournalSuccessFeedback = function() {
+  // 1. Visual Flash
+  const card = document.querySelector('.log-editor-card');
+  if (card) {
+    card.classList.add('phase-advance-flash');
+    setTimeout(() => card.classList.remove('phase-advance-flash'), 400);
+  }
+
+  // 2. Technical Audio Tone (880Hz Sine wave, 100ms)
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.1);
+  } catch (e) { console.warn("Audio feedback blocked by browser policy."); }
+};
+
+/**
  * Auto-Advance: Automatically moves to the next phase if all required fields
  * in the current phase are filled.
  */
@@ -214,7 +236,8 @@ window.checkAutoAdvance = function() {
 
   if (isPhaseComplete) {
     console.log(`> [JOURNAL-AUTO] Phase ${currentPhase.id} complete. Auto-advancing...`);
-    setTimeout(() => window.changeJournalPhase(1), 600); // Slight delay for visual confirmation
+    window.playJournalSuccessFeedback();
+    setTimeout(() => window.changeJournalPhase(1), 500); 
   }
 };
 
@@ -1637,6 +1660,85 @@ window.renderTags = function(tags) {
 </script>
 
 <style>
+/* Wizard & Stepper Styles (Horizontal Navigation) */
+.journal-stepper-container {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 10px;
+}
+
+.journal-stepper-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1;
+  opacity: 0.3;
+  transition: all 0.3s ease;
+}
+
+.journal-stepper-item.active { opacity: 1; }
+.journal-stepper-item.completed { opacity: 0.8; color: var(--accent); }
+
+.step-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  background: #111;
+  transition: all 0.3s;
+  z-index: 2;
+}
+
+.journal-stepper-item.active .step-dot {
+  border-color: var(--accent);
+  box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+  background: rgba(52, 152, 219, 0.1);
+}
+
+.journal-stepper-item.phase-complete .step-dot {
+  border-color: #2ecc71;
+  color: #2ecc71;
+}
+
+.step-label {
+  font-size: 8px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #666;
+  text-align: center;
+}
+
+.journal-stepper-item.active .step-label { color: #fff; }
+
+.step-line {
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin-top: 16px; /* Centers with the 32px dot */
+}
+
+/* Haptic Flash Animation */
+@keyframes hapticFlash {
+  0% { filter: brightness(1); transform: scale(1); }
+  50% { filter: brightness(1.4) saturate(1.2); transform: scale(1.002); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+.phase-advance-flash {
+  animation: hapticFlash 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Styles for the new Tags section */
 .tags-display-container {
   display: flex;
