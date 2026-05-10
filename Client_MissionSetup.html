@@ -463,48 +463,10 @@ function refreshDashboardExtras() {
     `;
   }
 
-  // Show Inspiration Card from Favorites
-  google.script.run.withSuccessHandler(places => {
-    const inspSlot = document.getElementById('inspiration-slot');
-    if (!places || places.length === 0) {
-      if (!hasLastAdventure) featuredContainer.classList.add('hidden');
-      return;
-    }
-    featuredContainer.classList.remove('hidden');
-    inspSlot.style.opacity = '1';
-
-    const rand = places[Math.floor(Math.random() * places.length)];
-
-    // Dynamic Mission Idea Engine
-    const activities = [
-      { label: "Walk", icon: "🚶", range: [4, 10], val: "Walk 🚶" },
-      { label: "Hike", icon: "🏔️", range: [12, 30], val: "Hiking 🏔️" },
-      { label: "Cycle", icon: "🚴", range: [40, 100], val: "Cycling 🚴" },
-      { label: "Run", icon: "🏃", range: [5, 20], val: "Running 🏃" }
-    ];
-    const timeOpts = [
-      { label: "today", val: "0" },
-      { label: "tomorrow", val: "1" },
-      { label: "this weekend", val: "2" }
-    ];
-
-    const act = activities[Math.floor(Math.random() * activities.length)];
-    const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
-    const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
-    const city = rand.name.split(',')[0].trim();
-    const missionIdea = `${act.label} about ${dist}km near ${city} ${time.label}`;
-
-    if (inspSlot) {
-      inspSlot.innerHTML = `
-        <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${rand.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 125px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative; transition: all 0.3s;" onclick="window.selectBucketLocation('${rand.name.replace(/'/g, "\\'")}', '${act.val}', '${time.val}')">
-           <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
-           <div onclick="window.refreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
-           <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
-           <div style="font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 6px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 Deploy Mission Idea</div>
-        </div>
-      `;
-    }
-  }).getFavoritePlaces();
+  // Show Inspiration Card via Isolated Component
+  if (typeof window.generateInspiration === 'function') {
+    window.generateInspiration(hasLastAdventure);
+  }
 }
 
 window.refreshInspiration = function(event) {
