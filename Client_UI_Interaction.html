@@ -948,6 +948,17 @@ function changeStep(stepNumber) { // Global function
           // Update with the verified official name
           document.getElementById('loc-in').value = res.name;
           window.saveToLocationHistory(res.name);
+
+          // Pre-fetch and cache nearby locations for the inspiration feature
+          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
+          localStorage.setItem('user_location_name', res.name);
+          google.script.run.withSuccessHandler(nearby => {
+            if (nearby && nearby.length > 0) {
+              localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
+              console.log(`> [UI] Inspiration engine primed with ${nearby.length} local spots.`);
+            }
+          }).fetchNearbyLocations(res.lat, res.lon);
+
           _applyStepTransition(stepNumber);
         } else {
           alert("Location Error: " + res.error);

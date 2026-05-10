@@ -201,6 +201,9 @@ window._confirmStartFreshTrip = function() {
   missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  localStorage.removeItem('nearby_inspiration_cache');
+  localStorage.removeItem('user_location_name');
+  localStorage.removeItem('user_location_coords');
 
   // Preserve wizard preferences (weight, activity, etc.) if the previous trip was completed.
   // If it was a forced mid-mission reset, we clear them to respect the "reset to defaults" warning.
@@ -363,7 +366,7 @@ function updateActiveMissionSummaryCard(r) {
   } else {
     if (container) container.classList.remove('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
-    if (dbSub) dbSub.innerText = "You have an active trip in progress.";
+    if (dbSub) dbSub.innerText = "You can create a new trip or revisit old ones.";
     if (btnNew) {
       btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
       btnNew.style.setProperty('color', '#ff7675', 'important');
@@ -468,11 +471,6 @@ function refreshDashboardExtras() {
     window.generateInspiration(hasLastAdventure);
   }
 }
-
-window.refreshInspiration = function(event) {
-  if (event) event.stopPropagation();
-  refreshDashboardExtras();
-};
 
 let dashboardCountdownInterval = null;
 /**
