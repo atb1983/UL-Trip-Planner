@@ -331,7 +331,14 @@ const SituationReportPresenter = {
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
-    const sectionsHtml = TripDashboardComponent.renderGrid(sections, ['📡', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
+
+    const intelIcon = '🛡️';
+    // Dynamically update the Trip Intel title to include the warning counter
+    const sectionsConfig = APP_CONSTANTS.SECTIONS_CONFIG.map(cfg => 
+      (cfg.id === 'trip-logic' && warningCount > 0) ? { ...cfg, title: `${cfg.title} ⚠️${warningCount}` } : cfg
+    );
+
+    const sectionsHtml = TripDashboardComponent.renderGrid(sections, ['📡', intelIcon, '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡']);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
@@ -352,7 +359,7 @@ const SituationReportPresenter = {
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
-        sectionIcons: ['📡', '🛡️', '📈', '🏕️', '🎒', '✚', '🌌', '💡'],
+        sectionIcons: ['📡', intelIcon, '📈', '🏕️', '🎒', '✚', '🌌', '💡'],
         activity,
         duration,
         intensityIndicator,
@@ -363,7 +370,7 @@ const SituationReportPresenter = {
           dogComing,
           dogWeight
         },
-        sectionsConfig: APP_CONSTANTS.SECTIONS_CONFIG 
+        sectionsConfig: sectionsConfig
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       snapshots: {
