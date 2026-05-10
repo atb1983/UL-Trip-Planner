@@ -1230,6 +1230,14 @@ window.downloadJournalOnlyPdf = function(event) {
   
   google.script.run
     .withSuccessHandler(base64 => {
+      if (typeof base64 === 'object' && base64.error) {
+        console.error("PDF Generation Error:", base64);
+        alert("PDF Export failed: " + base64.error);
+        btn.innerText = originalText;
+        btn.disabled = false;
+        return;
+      }
+
       const byteCharacters = atob(base64);
       const byteNumbers = new Array(byteCharacters.length);
       for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
@@ -1265,6 +1273,14 @@ window.downloadTripReport = function(event) {
   
   google.script.run
     .withSuccessHandler(base64 => {
+      if (typeof base64 === 'object' && base64.error) {
+        console.error("PDF Generation Error:", base64);
+        alert("PDF Export failed: " + base64.error);
+        btn.innerText = originalText;
+        btn.disabled = false;
+        return;
+      }
+
       const byteCharacters = atob(base64);
       const byteNumbers = new Array(byteCharacters.length);
       for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);

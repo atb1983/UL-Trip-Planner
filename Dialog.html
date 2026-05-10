@@ -136,6 +136,12 @@
 
       google.script.run
         .withSuccessHandler(base64 => {
+          if (typeof base64 === 'object' && base64.error) {
+            alert("PDF Export failed: " + base64.error);
+            if (btn) { btn.innerText = originalText; btn.disabled = false; }
+            return;
+          }
+
           const byteCharacters = atob(base64);
           const byteNumbers = new Array(byteCharacters.length);
           for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
