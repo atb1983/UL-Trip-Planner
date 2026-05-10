@@ -1948,7 +1948,7 @@ body {
     border: 3px solid var(--accent);
   }
 
-  /* History List Design Refinement */
+  /* History Modal Refinement */
   .trip-log-history-card { 
     background: var(--card); 
     border: 1px solid var(--border); 
@@ -1988,31 +1988,25 @@ body {
     border-top: 1px dashed rgba(255,255,255,0.1); 
   }
 
-  /* History List Redesign */
-  .logs-box {
-    background: #121212;
-    display: flex;
-    flex-direction: column;
-    max-height: 85vh;
-  }
   .logs-search-wrapper {
-    padding: 15px;
-    background: #1a1a1a;
-    border-bottom: 1px solid #333;
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     position: relative;
   }
-  .logs-search-icon { position: absolute; left: 25px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+  .logs-search-icon { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
   #logs-search-input {
-    padding: 12px 12px 12px 40px;
-    background: #000;
-    border: 1px solid #333;
+    padding: 10px 10px 10px 40px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 8px;
     font-size: 14px;
+    width: 100%;
   }
   .logs-list {
+    max-height: 60vh;
     overflow-y: auto;
-    padding: 15px;
-    flex: 1;
+    padding: 20px;
   }
   .logs-empty-state {
     padding: 60px 20px;

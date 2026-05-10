@@ -1418,12 +1418,12 @@ window.closePastLogs = function() {
 /**
  * Renders the list of past trip logs.
  */
-window.renderTripLogs = function() {
-  const logs = journalRepo.getAll();
+window.renderTripLogs = function(query = '') {
+  let logs = journalRepo.getAll();
   const container = document.getElementById('logs-list-container');
   if (!container) return;
 
-  if (!logs || logs.length === 0) {
+  if (!logs || (logs.length === 0 && !query)) {
     container.innerHTML = `
       <div class="logs-empty-state">
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
@@ -1434,7 +1434,28 @@ window.renderTripLogs = function() {
     return;
   }
 
+  // 1. Apply Sorting
+  const sortVal = document.getElementById('logs-sort-select')?.value || 'date';
+  logs.sort((a, b) => {
+    if (sortVal === 'distance') return (parseFloat(b.actualDist) || 0) - (parseFloat(a.actualDist) || 0);
+    if (sortVal === 'score') return (b.missionParams?.briefing?.score?.value || 0) - (a.missionParams?.briefing?.score?.value || 0);
+    return b.timestamp - a.timestamp; // default: newest first
+  });
+
+  // 2. Apply Search Filter
+  if (query) {
+    const q = query.toLowerCase();
+    logs = logs.filter(l => 
+      (l.title || "").toLowerCase().includes(q) || 
+      (l.missionParams?.locationLabel || "").toLowerCase().includes(q) ||
+      (l.notes || "").toLowerCase().includes(q) ||
+      (l.tags || []).some(t => t.toLowerCase().includes(q))
+    );
+  }
+
   container.innerHTML = '';
+  if (logs.length === 0) container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.5;">No results match your search.</div>';
+
   logs.forEach((logEntry, index) => {
     const missionSummary = logEntry.missionParams;
 
@@ -1471,6 +1492,14 @@ window.renderTripLogs = function() {
     logCard.innerHTML = cardHtml;
     container.appendChild(logCard);
   });
+};
+
+window.sortTripLogs = function() {
+  window.renderTripLogs(document.getElementById('logs-search-input')?.value || '');
+};
+
+window.filterTripLogs = function(val) {
+  window.renderTripLogs(val);
 };
 
 /**

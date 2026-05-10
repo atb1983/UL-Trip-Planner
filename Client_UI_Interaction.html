@@ -382,10 +382,7 @@ window.handleMenuAction = function(action) {
       openBucketListModal();
       break;
     case 'logicManager':
-      google.script.run
-        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🤖 GEAR LOGIC MANAGER"); })
-        .withFailureHandler(handleGlobalError)
-        .showLogicManagerDialog();
+      window.openGearConfigurationDirect();
       break;
     case 'reset':
       clearCache();
@@ -426,6 +423,26 @@ window.showConfirmDialog = function(title, message, confirmText, cancelText, onC
 };
 
 /**
+ * Directly opens the Gear Logic Manager (now Gear Configuration) without toggling menus.
+ */
+window.openGearConfigurationDirect = function(btnEl) {
+  const originalHtml = btnEl ? btnEl.innerHTML : null;
+  if (btnEl) {
+    btnEl.style.pointerEvents = 'none';
+    btnEl.innerHTML = '<span class="mgmt-icon">⌛</span><span class="mgmt-label">Loading Config...</span>';
+  }
+
+  google.script.run
+    .withSuccessHandler(html => { 
+      if (btnEl) btnEl.innerHTML = originalHtml;
+      if (btnEl) btnEl.style.pointerEvents = 'auto';
+      if (html) showWebAppModal(html, "⚙️ GEAR CONFIGURATION"); 
+    })
+    .withFailureHandler((err) => { if (btnEl) btnEl.innerHTML = originalHtml; handleGlobalError(err); })
+    .showLogicManagerDialog();
+};
+
+/**
  * Global entry for Past Logs overlay.
  */
 window.showPastLogs = function() {
@@ -448,17 +465,23 @@ window.showGearConfigModal = function() {
 window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.innerHTML = '⌛ LOADING BUCKET LIST...';
+    btnEl.style.pointerEvents = 'none';
+    btnEl.innerHTML = '<span class="mgmt-icon">⌛</span><span class="mgmt-label">Loading Locations...</span>';
   }
 
   google.script.run
     .withSuccessHandler(html => {
-      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
+      if (btnEl) {
+        btnEl.innerHTML = originalHtml;
+        btnEl.style.pointerEvents = 'auto';
+      }
       if (html) showWebAppModal(html, "🌟 BUCKET LIST");
     })
     .withFailureHandler(err => {
-      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = originalHtml; }
+      if (btnEl) {
+        btnEl.innerHTML = originalHtml;
+        btnEl.style.pointerEvents = 'auto';
+      }
       handleGlobalError(err);
     })
     .showBucketListDialog(isSelectionDisabled);
