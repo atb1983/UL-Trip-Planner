@@ -157,11 +157,11 @@ class MissionPlanner {
       isSimpleMission: (duration === 'quick'),
       activePhases: [
         { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
+        { id: 'logistics', title: 'Stats', icon: '📊', sections: ['activity-logistics-section', 'pack-weight-analysis-section'] },
         { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
-        { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
-        { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
-        { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
-        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] }, 
+        { id: 'performance', title: 'Tech', icon: '⚙️', sections: ['technical-performance-section'] },
+        { id: 'resources', title: 'Supply', icon: '💧', sections: ['resources-fuel-section'] },
+        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
         { id: 'review', title: 'Finish', icon: '🏁', sections: ['journal-review-section'] }
       ]
     };

@@ -1070,7 +1070,8 @@ function _updateMissionStatus(percent, skipCelebration = false) {
   const statusDiv = document.getElementById('out-status');
   if (!statusDiv) return;
   if (percent >= 100) {
-    if (!skipCelebration) fireSuccessSequence();
+    // Only fire celebration if not explicitly skipped AND mission is not already locked (Resume mode)
+    if (!skipCelebration && !window.isMissionLocked) fireSuccessSequence();
     statusDiv.innerHTML = `
       <div class="status-banner" data-status="packed" style="margin-bottom: 20px;">
         <div class="status-msg">🚀 TRIP READY</div>
