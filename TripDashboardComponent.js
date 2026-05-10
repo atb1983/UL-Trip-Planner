@@ -96,6 +96,15 @@ const TripDashboardComponent = {
           50% { transform: translateY(-10px) rotate(-10deg); }
           100% { transform: translateY(0px) rotate(-15deg); }
         }
+        @keyframes statusAlertPulse {
+          0% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(1.1); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        .status-alert-blink {
+          animation: statusAlertPulse 1.2s ease-in-out infinite;
+          display: inline-block;
+        }
         .dashboard-card-animate {
           animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
         }
