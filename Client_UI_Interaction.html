@@ -913,6 +913,11 @@ function changeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
   const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
 
+  // Persist dashboard preference if explicitly navigating to step 0
+  if (stepNumber === 0) {
+    localStorage.setItem('show_dashboard_on_load', 'true');
+  }
+
   // Requirement: Validate location manually typed in Step 2 when clicking Next
   if (stepNumber > currentStep && currentStep === 2) {
     const loc = document.getElementById('loc-in').value.trim();
