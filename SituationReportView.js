@@ -63,11 +63,11 @@ const SituationReportView = {
     const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
-    const capitalizedDur = data.duration.charAt(0).toUpperCase() + data.duration.slice(1);
+    const loadoutEmoji = data.sleepMode === 'ultralight' ? '🪶' : '🧳';
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">🛌</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
+          <span style="font-size: 16px;">${loadoutEmoji}</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">${data.activityIcon || '🥾'}</span> <b>${data.intensityIndicator}</b>
