@@ -74,6 +74,10 @@
       .btn-select { background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
       .btn-map { background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.2); color: #3498db; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
       .btn-del { background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.2); color: #ff7675; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
+      .btn-guide { 
+        background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71; color: #2ecc71; border-radius: 6px; padding: 8px 12px; font-size: 11px; font-weight: bold; cursor: pointer; transition: all 0.2s;
+      }
+      .btn-guide:hover { background: #2ecc71; color: #fff; }
 
       .place-distance { font-size: 10px; color: #888; margin-bottom: 4px; font-weight: 500; }
       .place-details { font-size: 11px; opacity: 0.6; margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
@@ -228,6 +232,7 @@
             
             const selectBtn = isSelectionDisabled ? '' : `<button class="btn-select" onclick="BucketList.select('${p.name.replace(/'/g, "\\'")}')">SELECT</button>`;
             const mapBtn = `<button class="btn-map" data-name="${p.name.replace(/'/g, "\\'")}" data-lat="${p.lat}" data-lon="${p.lon}" title="View on Google Maps" ${(!p.lat || !p.lon) ? 'disabled' : ''}>🗺️</button>`;
+            const guideBtn = `<button class="btn-guide" onclick="BucketList.getGuide('${p.name.replace(/'/g, "\\'")}', this)" title="Generate AI Custom Itinerary">🧠 GUIDE</button>`;
             const distHtml = p.distance ? `<div class="place-distance">📍 ${p.distance.toFixed(0)} km away</div>` : '';
             
             card.innerHTML = `
@@ -242,6 +247,7 @@
                   </div>
                 </div>
                 <div class="place-actions">
+                  ${guideBtn}
                   ${selectBtn}
                   ${mapBtn}
                   <button class="btn-del" data-name="${p.name.replace(/'/g, "\\'")}">🗑️</button> 
@@ -279,6 +285,26 @@
             })
             .withFailureHandler(err => { resetUI(); alert("System Error: " + err); })
             .validateAndAddFavorite(val);
+        },
+
+        getGuide(name, btn) {
+          const originalText = btn.innerHTML;
+          btn.innerText = "⏳...";
+          btn.disabled = true;
+
+          this.server.withSuccessHandler(res => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+            if (res.success) {
+              if (window.parent && window.parent.showWebAppModal) {
+                window.parent.showWebAppModal(res.html, "🏔️ ADVENTURE GUIDE: " + name);
+              } else {
+                alert("Adventure Guide generated successfully. (Modal context missing)");
+              }
+            } else {
+              alert("AI Guide Error: " + res.error);
+            }
+          }).generateAdventureGuide(name);
         },
 
         showOnMap(name, lat, lon) {
