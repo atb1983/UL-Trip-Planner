@@ -175,7 +175,7 @@ const JournalService = {
 
           <div class="section">
             <div class="section-title">Celestial Outlook & Sky Awareness</div>
-            ${dress(r.celestialOutlookContentHtml, '#9b59b6', '#f5eef8')}
+            ${dress(r.celestialOutlookHtml, '#9b59b6', '#f5eef8')}
           </div>
 
           <div class="section">
