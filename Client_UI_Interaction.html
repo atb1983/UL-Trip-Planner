@@ -425,6 +425,17 @@ window.showConfirmDialog = function(title, message, confirmText, cancelText, onC
   modalOverlay.classList.remove('hidden');
 };
 
+/**
+ * Global entry for Past Logs overlay.
+ */
+window.showPastLogs = function() {
+  const overlay = document.getElementById('trip-logs-overlay');
+  if (overlay) {
+    overlay.classList.remove('hidden');
+    window.renderTripLogs();
+  }
+};
+
 window.showGearConfigModal = function() {
   google.script.run
     .withSuccessHandler(html => { 
@@ -463,6 +474,12 @@ window.selectBucketLocation = function(name) {
     toggleClearBtn();
     highlightLocationField();
     window.saveToLocationHistory(name);
+
+    // If we are on the dashboard (Step 0), jump to the duration setup (Step 3)
+    const step0 = document.getElementById('step-0');
+    if (step0 && !step0.classList.contains('hidden')) {
+        changeStep(3);
+    }
   }
   closeWebAppModal();
 };

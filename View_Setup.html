@@ -37,11 +37,22 @@
   <div id="dot-3" class="dot"></div>
 </div>
 
-<div id="step-0" class="setup-step hidden">
+<div id="step-0" class="setup-step hidden" style="position: relative;">
+  <!-- System Ops as small icon top right -->
+  <div onclick="toggleGlobalMenu(event)" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 18px;" title="System Options">⚙️</div>
+
   <div style="text-align: center; padding: 20px 0;">
-    <div style="font-size: 50px; margin-bottom: 20px;">🏔️</div>
+    <div style="font-size: 40px; margin-bottom: 10px;">🏔️</div>
     <h2 id="dashboard-title" style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Trip Dashboard</h2>
     <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-bottom: 30px;">You have an active trip in progress.</p>
+
+    <!-- Primary Actions: More prominent and positioned higher -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+       <button onclick="window.showPastLogs()" style="margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); font-size: 14px; height: 60px; font-weight: 800; position: relative;">
+         📜 HISTORY <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none;">0</span>
+       </button>
+       <button id="btn-new-trip" onclick="window.startFreshTrip()" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 14px; height: 60px; font-weight: 800;">🆕 NEW TRIP</button>
+    </div>
     
     <!-- Unified Mission Summary Card (Shared with Journal) -->
     <div id="active-mission-summary-card" class="hidden" style="margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
@@ -51,31 +62,23 @@
     <button id="btn-resume-trip" class="next-step-btn" onclick="window.resumeActiveTrip()" style="background: #2ecc71 !important; margin-bottom: 12px; width: 100%;">🛰️ RESUME ACTIVE TRIP</button>
     
     <!-- Management Grid: Active only when idle -->
-    <div id="dashboard-mgmt-grid" class="management-grid">
-      <div class="mgmt-card" onclick="openGearSheet()" title="Manage Master Gear Library">
-        <span class="mgmt-icon">🛠️</span>
-        <span id="mgmt-gear-label" class="mgmt-label">Gear Library</span>
-      </div>
+    <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr;">
       <div class="mgmt-card" onclick="openBucketListModal(this)" title="Explore Saved Locations">
         <span class="mgmt-icon">🌟</span>
         <span class="mgmt-label">Bucket List</span>
       </div>
-      <div class="mgmt-card" onclick="toggleGlobalMenu(event)" title="System & Data Management">
-        <span class="mgmt-icon">⚙️</span>
-        <span class="mgmt-label">System Ops</span>
-      </div>
-      <div class="mgmt-card" id="mgmt-stats-card" style="cursor: default;">
-        <span class="mgmt-icon">📈</span>
-        <span id="mgmt-stats-label" class="mgmt-label">Lifetime Stats</span>
+      <div class="mgmt-card" onclick="handleMenuAction('logicManager')" title="Tune Clothing & Gear Logic">
+        <span class="mgmt-icon">🤖</span>
+        <span class="mgmt-label">Logic Tuner</span>
       </div>
     </div>
 
     <!-- Featured Card (Conditional Inspiration or Archive) -->
     <div id="dashboard-featured-card" class="hidden"></div>
-
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-       <button onclick="window.showPastLogs()" style="margin:0; background: rgba(255,255,255,0.05); border: 1px solid #333; font-size: 13px;">📜 HISTORY</button>
-       <button id="btn-new-trip" onclick="window.startFreshTrip()" style="margin:0; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; font-size: 13px;">🆕 NEW TRIP</button>
+    
+    <!-- Lifetime Stats Footer -->
+    <div id="mgmt-stats-card" style="margin-top: 15px; opacity: 0.6; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">
+      📈 <span id="mgmt-stats-label">0km • 0 trips</span>
     </div>
   </div>
 </div>
