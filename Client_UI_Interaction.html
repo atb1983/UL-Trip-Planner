@@ -357,6 +357,9 @@ function refreshExcelStatus() {
 window.handleMenuAction = function(action) {
   toggleGlobalMenu(); // Close the menu
   switch (action) {
+    case 'dashboard':
+      returnToDashboard();
+      break;
     case 'packwizard':
       openGearSheet();
       break;
@@ -1009,13 +1012,45 @@ function openExternal(type) { // Global function
   if (url) window.open(url, '_blank');
 }
 
-function backToWizard() { // Global function
-  // 1. Clear packed state completely as requested when replanning
-  localStorage.removeItem('gear_checklist_state');
-  // Reset local Api Result packed status if applicable
-  if (lastApiResult) localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult));
+/**
+ * Non-destructive return to the main Dashboard (Step 0).
+ */
+window.returnToDashboard = function() {
+  closeAllTooltips();
+  // Ensure the dashboard card is fresh
+  if (typeof updateActiveMissionSummaryCard === 'function' && lastApiResult) {
+    updateActiveMissionSummaryCard(lastApiResult);
+  }
   
-  google.script.run.withFailureHandler(handleGlobalError).clearChecklistState();
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  changeStep(0);
+  
+  const miniReset = document.getElementById('app-mini-reset-btn');
+  if (miniReset) miniReset.style.display = 'block';
+  
+  updateActiveMissionBadgeVisibility();
+  window.scrollTo(0, 0);
+};
+
+function backToWizard() { // Global function
+  // If we are replanning (not locked), we are starting the wizard again.
+  // Per request: "Resume active trip" should only show after completing the wizard.
+  if (!window.isMissionLocked) {
+    localStorage.removeItem('lastApiResult');
+    lastApiResult = null;
+
+    // 1. Clear packed state completely as requested when replanning
+    localStorage.removeItem('gear_checklist_state');
+    
+    google.script.run.withFailureHandler(handleGlobalError).clearChecklistState();
+  } else {
+    // If locked, we are likely returning to dashboard from a finished state.
+    // We keep lastApiResult so the summary card can be displayed.
+    if (typeof updateActiveMissionSummaryCard === 'function') {
+      updateActiveMissionSummaryCard(lastApiResult);
+    }
+  }
 
   // Reactive UI update to reflect cleared state immediately
   if (typeof updateProgressBar === 'function') updateProgressBar(true);
