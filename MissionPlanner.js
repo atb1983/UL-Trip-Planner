@@ -152,6 +152,19 @@ class MissionPlanner {
     result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
     result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾"))); // Ensure activityIcon is set
     
+    // Ensure Wizard Phase definitions exist
+    result.journalConfig = reportData.journalConfig || {
+      isSimpleMission: (duration === 'quick'),
+      activePhases: [
+        { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
+        { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
+        { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
+        { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
+        { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
+        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] }
+      ]
+    };
+
     // Generate the card and the grid separately
     result.briefingHtml = SituationReportView.renderBriefing(reportData.briefing);
     result.sectionsHtml = SituationReportView.renderBriefingGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
