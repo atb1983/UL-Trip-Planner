@@ -49,7 +49,7 @@ const WeatherProcessingService = {
       maxFeel = Math.max(maxFeel, parseInt(slot.feel ?? 0));
       maxUvi = Math.max(maxUvi, parseInt(slot.uvi ?? 0));
 
-      const slotSev = SituationReportView.getWeatherSeverity(slot, isHighIntensity).severity;
+      const slotSev = this.getWeatherSeverity(slot, isHighIntensity).severity;
       if (slotSev > maxSeverity) maxSeverity = slotSev;
     });
 
@@ -177,5 +177,48 @@ const WeatherProcessingService = {
     extraC = [...new Set(extraC)];
     const format = (list) => list.length > 0 ? highlight(list.join(" + ")) : "-";
     return { clothing: format(extraC), dog: format(extraD) };
+  },
+
+  getWeatherSeverity(slot, isHighIntensity) {
+    if (!slot) return { severity: 0, reason: "", color: "" };
+    const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    let severity = 0, reasons = [], color = "";
+    const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
+    const windLabel = `(${compass} @ ${w}km/h)`;
+
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+      severity = 2;
+      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
+
+      if (r >= T.RAIN_CRITICAL) reasons.push(` High Rain Risk (${r}%)`);
+      if (w >= T.WIND_CRITICAL) reasons.push(` Wind ${windLabel}`);
+      else if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
+      if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(` Heat (${f}º)`);
+      if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(` Freezing (${f}º)`);
+    } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+      severity = 1;
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = "#3498db";
+      else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = "#e67e22";
+      else color = '#f1c40f';
+
+      if (r >= T.RAIN_ADVISORY) reasons.push(` Rain Risk (${r}%)`);
+      if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push(` Chill (${f}º)`);
+      if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push(` Warm (${f}º)`);
+    }
+
+    if (severity === 0) return { severity: 0, reason: "", color: "" };
+    return { severity, reason: reasons.join(" + "), color };
+  },
+
+  getWeatherEmoji(c, isNight = false) {
+    if (!c) return isNight ? '🌙' : '🌡️';
+    const cond = c.toLowerCase();
+    if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
+    if (cond.includes('cloud')) return '☁️';
+    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+    if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+    return isNight ? '🌙' : '🌡️';
   }
 };

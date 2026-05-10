@@ -137,7 +137,7 @@ const SituationReportView = {
   },
 
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
-    const emoji = this.getWeatherEmoji(current.condition, isNight);
+    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
     const daylightLabel = isCountdown ? "⏱️ Countdown: " : "☀️ Daylight: ";
     const daylightHtml = daylightRemaining ? `<br>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.8; color: #aaa;">${daylightLabel} <b>${daylightRemaining}</b>${!isCountdown ? ' remaining' : ''}</small>` : "";
@@ -504,15 +504,6 @@ const SituationReportView = {
              `📍 Environmental strategy and technical alignment.` +
            `</div>`;
   },
-  getWeatherEmoji(c, isNight = false) {
-    if (!c) return isNight ? '🌙' : '🌡️';
-    const cond = c.toLowerCase();
-    if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
-    if (cond.includes('cloud')) return '☁️';
-    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️'; // Moon icon for clear night
-    if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
-    return isNight ? '🌙' : '🌡️';
-  },
 
   renderEssentialsContent(essentialsList) {
     if (!essentialsList || essentialsList.length === 0) return "";
@@ -579,7 +570,7 @@ const SituationReportView = {
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${this.getWeatherEmoji(day.peak.condition)}</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${WeatherProcessingService.getWeatherEmoji(day.peak.condition)}</div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
       </div>
@@ -692,36 +683,4 @@ const SituationReportView = {
     `;
   },
 
-  getWeatherSeverity(slot, isHighIntensity) {
-    if (!slot) return { severity: 0, reason: "", color: "" };
-    const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
-    let severity = 0, reasons = [], color = "";
-    const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
-    const windLabel = `(${compass} @ ${w}km/h)`;
-
-    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
-      severity = 2;
-      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
-
-      if (r >= T.RAIN_CRITICAL) reasons.push(`🌧️ High Rain Risk (${r}%)`);
-      if (w >= T.WIND_CRITICAL) reasons.push(`🚩 Wind ${windLabel}`);
-      else if (w >= T.WIND_ADVISORY) reasons.push(`🚩 Breezy ${windLabel}`);
-      if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(`🥵 Heat (${f}º)`);
-      if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(`🧊 Freezing (${f}º)`);
-    } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
-      severity = 1;
-      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = "#3498db";
-      else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = "#e67e22";
-      else color = '#f1c40f';
-
-      if (r >= T.RAIN_ADVISORY) reasons.push(`🌦️ Rain Risk (${r}%)`);
-      if (w >= T.WIND_ADVISORY) reasons.push(`🚩 Breezy ${windLabel}`);
-      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push(`❄️ Chill (${f}º)`);
-      if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push(`🌡️ Warm (${f}º)`);
-    }
-
-    if (severity === 0) return { severity: 0, reason: "", color: "" };
-    return { severity, reason: reasons.join(" + "), color };
-  }
 };
