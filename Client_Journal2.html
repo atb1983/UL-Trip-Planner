@@ -96,6 +96,11 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
     getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
   },
+  { 
+    id: 'journal-review-section', label: 'Review', icon: '🏁', color: '#2ecc71', 
+    check: () => true, 
+    getValueIcon: () => '🏁' 
+  },
   { id: 'reflections-section', label: 'Reflect', icon: '📝', color: '#95a5a6',
     check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
@@ -144,6 +149,9 @@ window.updateJournalWizardUI = function() {
   document.querySelectorAll('.journal-section').forEach(sec => {
     const sid = sec.getAttribute('data-section-id');
     if (sid === 'journal-narrative-section') return;
+
+    // Populate review if active
+    if (currentPhase.id === 'review' && sid === 'journal-review-section') window.populateReviewSection();
 
     // Section is visible only if it belongs to the current phase
     let isVisible = currentPhase.sections.includes(sid);
@@ -245,7 +253,18 @@ window.checkAutoAdvance = function() {
  * Wizard Logic: Handle Next Button click.
  */
 window.handleJournalNext = function() {
-  const isLast = window.currentJournalPhaseIdx === window.journalWizardConfig.activePhases.length - 1;
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  
+  // Validation: Step 1 Title Enforcement
+  if (window.currentJournalPhaseIdx === 0 && (!draft.title || !draft.title.trim())) {
+    showToast("⚠️ Adventure Title is required!");
+    const titleIn = document.getElementById('journal-title');
+    if (titleIn) { titleIn.focus(); titleIn.style.borderColor = "#ff7675"; setTimeout(() => titleIn.style.borderColor = "", 2000); }
+    return;
+  }
+
+  const config = window.journalWizardConfig;
+  const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
   if (isLast) {
     window.saveCurrentTripLog();
   } else {
@@ -314,7 +333,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
       { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
       { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
       { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
-      { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] }
+      { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
+      { id: 'review', title: 'Finish', icon: '🏁', sections: ['journal-review-section'] }
     ]
   };
 
@@ -401,6 +421,11 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
            <button onclick="window.populateGoodDefaults()" style="width: auto; margin: 0; padding: 6px 12px; font-size: 10px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.3); color: #f1c40f; border-radius: 6px;">✨ QUICK FILL IDEAL</button>
         </div>
 
+        <!-- Overall Completion Progress Bar -->
+        <div class="journal-overall-progress-wrapper">
+          <div id="journal-overall-progress-bar" class="journal-overall-progress-fill"></div>
+        </div>
+
         <!-- Wizard Stepper -->
         <div id="journal-wizard-stepper" class="journal-stepper-container"></div>
 
@@ -413,7 +438,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             </span>
             <div class="journal-section-content">
               <div class="log-textarea-group" style="margin-bottom: 0;">
-                <label>Adventure Title</label>
+                <label>Adventure Title <span style="color:#ff7675;">*</span></label>
                 <input type="text" id="journal-title" class="log-textarea" style="padding: 12px; min-height: auto;"
                        placeholder="A memorable title for your adventure..." value="${draft.title || ''}"
                        oninput="updateCharCounter('journal-title', 50); debouncedSaveJournalDraft();">
@@ -747,6 +772,15 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
             </span>
             </div>
           </div>
+
+          <!-- Review Section -->
+          <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
+            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+              <span>🏁 Mission Review</span>
+              <span class="section-status-icon"></span>
+            </span>
+            <div class="journal-section-content" id="review-content-summary"></div>
+          </div>
         </div>
 
          <div id="journal-narrative-preview-container" style="padding: 0 20px; margin-bottom: 15px;">
@@ -831,6 +865,10 @@ window.populateGoodDefaults = function() {
   // Reflections
   draft.overallReflection = 'success';
   
+  // Intro Expansion
+  draft.title = "Epic Adventure in " + (lastApiResult?.weather?.location || "the Wild");
+  draft.desc = "A solid mission with everything dialed in. The gear performance was flawless.";
+
   // Overnight logic
   if (lastApiResult && lastApiResult.duration === 'overnight') {
     draft.campsiteSelection = 'optimal'; draft.shelterPitch = 'bomber';
@@ -971,6 +1009,10 @@ window.updateJournalSectionVisuals = function() {
   const pText = document.getElementById('journal-progress-text');
   if (pBar) pBar.style.width = pct + '%';
   if (pText) pText.innerText = pct + '%';
+
+  // Update new overall progress bar
+  const overallBar = document.getElementById('journal-overall-progress-bar');
+  if (overallBar) overallBar.style.width = pct + '%';
 };
 
 /**
@@ -1660,6 +1702,20 @@ window.renderTags = function(tags) {
 </script>
 
 <style>
+/* Overall Progress Bar */
+.journal-overall-progress-wrapper {
+  height: 2px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+}
+.journal-overall-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Wizard & Stepper Styles (Horizontal Navigation) */
 .journal-stepper-container {
   display: flex;
