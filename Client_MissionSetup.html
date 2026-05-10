@@ -367,7 +367,7 @@ function updateActiveMissionSummaryCard(r) {
   
   container.innerHTML = window.generateMissionCardHtml(r, {
     photoUrl: photoUrl,
-    title: draft.title || "",
+    title: draft.title || "", // The component now handles the ACTIVE MISSION logic internally
     tags: draft.tags || [],
     activityLink: draft.activityLink, // Pass activity link from draft
     isDashboard: true,

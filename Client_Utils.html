@@ -260,6 +260,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
   const { 
     photoUrl = window.ADVENTURE_IMAGES[0], 
     title = "", 
+    tags = [],
     isDashboard = false, // This is used to determine the ID of the title element
     reRenderDashboard = false, // New option to trigger dashboard re-render after shuffle
     showShuffle = true,
@@ -280,7 +281,7 @@ window.generateMissionCardHtml = function(r, options = {}) {
   // Data from original Briefing Logic
   const isDeployed = !!r.deployedAt;
   const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-  const titleText = isDeployed ? "ACTIVE MISSION" : (title || location.toUpperCase());
+  const titleText = (title && title.trim()) ? title : (isDeployed ? "ACTIVE MISSION" : location.toUpperCase());
   const updateInfo = r.briefing?.updateInfo || "";
 
   const statusParts = [];
