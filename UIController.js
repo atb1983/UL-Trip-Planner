@@ -15,7 +15,7 @@ function onOpen() {
     .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
     .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
     .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
-    .addItem('🌟 Bucket List Manager', 'showBucketListManagementDialog')
+    .addItem('🌟 SAVED LOCATIONS Manager', 'showBucketListManagementDialog')
     .addSeparator();
 
   if (CONFIG.DATA_SOURCE === 'SHEETS') {
