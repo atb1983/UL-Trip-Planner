@@ -709,7 +709,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
         item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn
       );
 
-      html += createGearRow(item.categoryType || "Custom", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);
+      html += createGearRow("", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);
       globalIdx++;
     });
   });

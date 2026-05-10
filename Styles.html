@@ -498,11 +498,18 @@
       animation: row-entrance 0.4s ease-out backwards;
     }
     /* Consumable Highlight */
-    .todo-item.consumable { background: rgba(52, 152, 219, 0.1); border-left: none; }
+    .todo-item.consumable { background: rgba(52, 152, 219, 0.1); }
     
     /* Worn Gear Highlight */
-    .todo-item.worn { background: rgba(149, 165, 166, 0.05); border-left: none; opacity: 0.8; }
+    .todo-item.worn { background: rgba(149, 165, 166, 0.05); opacity: 0.8; }
     .todo-item.worn span { font-style: italic; color: #bdc3c7; }
+
+    .todo-item.base { border-left: 4px solid #3498db; padding-left: 10px; }
+    .todo-item.safety { border-left: 4px solid #e74c3c; padding-left: 10px; }
+    .todo-item.other { border-left: 4px solid #9b59b6; padding-left: 10px; }
+    .todo-item.nutrition { border-left: 4px solid #2ecc71; padding-left: 10px; }
+    .todo-item b { justify-content: flex-start !important; }
+    .todo-item .gear-item-packable { width: 100%; }
 
     .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; }
     .todo-item span { line-height: 1.3; position: relative; }
