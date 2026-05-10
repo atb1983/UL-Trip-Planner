@@ -1119,16 +1119,6 @@ function validateLocation(query) {
   }
 }
 
-/**
-  const places = getFavoritePlaces();
-  // Improved matching to handle comma/space inconsistencies
-  const target = name.trim().toLowerCase();
-  const filtered = places.filter(p => p.name.trim().toLowerCase() !== target);
-  
-  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
-  return true;
-}
-
 function deleteFavoritePlace(name) {
   const places = getFavoritePlaces();
   const target = name.trim().toLowerCase();
@@ -1210,7 +1200,8 @@ function searchUnsplash(query) {
 /**
  * Serves the Bucket List management dialog.
  */
-function showBucketListDialog() {
+function showBucketListDialog(isSelectionDisabled = false) {
   const template = HtmlService.createTemplateFromFile('BucketListDialog');
+  template.isSelectionDisabled = isSelectionDisabled;
   return template.evaluate().getContent();
 }
