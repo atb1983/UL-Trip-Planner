@@ -45,11 +45,6 @@
           <button onclick="window.setLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
           <button onclick="window.setLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📄</button>
         </div>
-        <label id="logs-details-toggle-label" style="display: none; align-items: center; gap: 6px; font-size: 9px; cursor: pointer; color: #666; user-select: none; margin-left: 5px; white-space: nowrap; font-weight: 800;">
-          <input type="checkbox" id="logs-show-details-toggle" onchange="window.toggleHistoryDetails(this.checked)" style="width: 14px; height: 14px; margin: 0; accent-color: var(--accent);"> 
-          STATS
-        </label>
-        <span id="logs-clear-search" class="logs-clear-search" onclick="document.getElementById('logs-search-input').value=''; filterTripLogs('');">&times;</span>
       </div>
       <div id="logs-list-container" class="logs-list"></div>
     </div>
