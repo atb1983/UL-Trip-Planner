@@ -13,6 +13,34 @@ window.isMissionCompleted = false;
 window.gearRecalculationTriggered = false;
 
 /**
+ * Global UI Rendering Helpers
+ * Centralized to ensure availability during dynamic HTML generation across components.
+ */
+window.renderRating = (id, label, icon, currentVal) => `
+  <div class="rating-row">
+    <label>${label}</label>
+    <div class="rating-container" id="${id}-rating-box" data-value="${currentVal || 0}">
+      ${[1,2,3,4,5].map(v => `
+        <span class="rating-icon ${v <= (currentVal || 0) ? 'active' : ''}" 
+              onclick="if(window.setRating) window.setRating('${id}', ${v})">${icon}</span>
+      `).join('')}
+    </div>
+  </div>`;
+
+window.renderIconSelector = (id, label, options, currentVal) => `
+  <div class="log-textarea-group" style="margin-bottom: 20px;">
+    <label>${label}</label>
+    <div class="icon-selector" id="sel-${id}">
+      ${options.map(opt => `
+        <div class="icon-option ${currentVal === opt.val ? 'active' : ''}" 
+             data-val="${opt.val}" 
+             onclick="if(window.setJournalOption) window.setJournalOption('${id}', '${opt.val}')">
+          <span>${opt.icon}</span><small>${opt.label}</small>
+        </div>`).join('')}
+    </div>
+  </div>`;
+
+/**
  * Repository Pattern: Manages persistence in Local Storage for Trip Logs.
  * Centralized here to ensure availability across all components (Dashboard, Journal, etc).
  */
