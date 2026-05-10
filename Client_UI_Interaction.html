@@ -503,13 +503,21 @@ window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
 /**
  * Interface for BucketListDialog to pass back a selection.
  */
-window.selectBucketLocation = function(name) {
+window.selectBucketLocation = function(name, suggestedActivity = null, startDateVal = null) {
   const input = document.getElementById('loc-in');
   if (input) {
     input.value = name;
     toggleClearBtn();
     highlightLocationField();
     window.saveToLocationHistory(name);
+
+    if (suggestedActivity) {
+      setActivity(suggestedActivity);
+    }
+
+    if (startDateVal !== null) {
+      setStartDate(startDateVal.toString());
+    }
 
     // If we are on the dashboard (Step 0), jump to the duration setup (Step 3)
     const step0 = document.getElementById('step-0');
