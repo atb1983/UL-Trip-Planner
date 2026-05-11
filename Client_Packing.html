@@ -911,9 +911,9 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const categoryColor = isEssentialsCategory ? (CATEGORY_COLORS[category] || CATEGORY_COLORS['other']) : 'transparent';
   const categoryBg = isEssentialsCategory ? (CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']) : 'transparent';
   
-  const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
+  const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
   const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`; // Removed border-left per user request
-  const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
+  const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
   const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
   const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
