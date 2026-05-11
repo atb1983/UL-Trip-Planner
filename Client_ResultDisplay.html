@@ -87,14 +87,14 @@ function draw(r, targetTab = 'briefing') { // Global function
       // Inject dynamic text for "TRIP READY" card
       const tripStartInfoEl = document.getElementById('trip-start-info');
       if (tripStartInfoEl && r.briefing?.startDay?.name) {
-        tripStartInfoEl.innerHTML = `Your adventure begins <b>${r.briefing.startDay.name}</b>.`;
+      tripStartInfoEl.innerHTML = `Your adventure begins <b>${r.briefing.startDay.name}</b>. See your plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline;">📝 here</a>.`;
       } else if (tripStartInfoEl) {
-        tripStartInfoEl.innerHTML = `Your adventure is ready to begin.`;
+      tripStartInfoEl.innerHTML = `Your adventure is ready to begin. See your plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline;">📝 here</a>.`;
       }
 
       const journalInstructionEl = document.getElementById('journal-instruction');
       if (journalInstructionEl) {
-        journalInstructionEl.innerText = `Once your adventure is complete, return here to fill in your detailed trip journal.`;
+      journalInstructionEl.innerHTML = `Everything is verified and your plan is set. Once your adventure is complete, return here to <a href="#" onclick="switchMainTab('journal'); return false;" style="color: var(--accent); text-decoration: underline;">📓 fill in your detailed trip journal</a>.`;
       }
       const completedCard = document.querySelector('#view-completed-tab .card');
       if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;

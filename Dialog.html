@@ -163,7 +163,7 @@
 
       // Determine triggering button to show visual loading state
       const btn = (typeof event !== 'undefined' && event?.target) || document.querySelector('button[onclick="downloadTripSummary()"]');
-      const originalText = btn ? btn.innerText : "📄 EXPORT TRIP";
+      const originalText = btn ? btn.innerText : "📝 EXPORT TRIP";
       
       if (btn) {
         btn.innerText = "⏳ GENERATING PDF...";
