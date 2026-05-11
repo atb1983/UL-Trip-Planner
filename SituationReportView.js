@@ -56,7 +56,7 @@ const SituationReportView = {
     const styles = this._getCategoryStyles(category, !isEssentials);
     const categoryBg = styles.background;
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `width: 100%; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1);`; // Removed border-left per user request
+    const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between;`; // Removed border-left per user request
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     
     // Popover Context attributes
@@ -650,7 +650,7 @@ const SituationReportView = {
         const cleanName = p.replace(/<[^>]*>?/gm, '').trim();
         const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(CommonUtils.normalizeGearName(cleanName));
         return this.renderPackableItem(cleanName, isPacked, 0, "", "other", false, false, true);
-      }).join('');
+      }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
       return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
     };
 

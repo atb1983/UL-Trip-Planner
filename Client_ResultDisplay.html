@@ -590,7 +590,7 @@ function _renderValueAsPackable(val, sectionKey = 'other') {
     const isRec = item ? !!item.isRecommended : false;
 
     return renderClientPackableItem(officialName, isPacked, weight, icon, category, isCons, isWorn, isRec, "", item?.imgUrl, item?.desc, "", item?.tempRange);
-  }).join('');
+  }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
 }
 
 function _updateGearSections(r) { // Global function
