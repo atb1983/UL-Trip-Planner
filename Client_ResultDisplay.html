@@ -561,6 +561,38 @@ function _getVisibleMissionItems(r) {
   return [...libraryItems, ...dynamicItems];
 }
 
+/**
+ * Helper to render raw strings (potentially joined with ' + ') as interactive packable items.
+ */
+function _renderValueAsPackable(val, sectionKey = 'other') {
+  if (!val || val === "-" || val === "None" || val === "Standard layers") return val;
+  
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const parts = val.toString().split(" + ");
+  
+  // Map the UI section to a technical data category for styling
+  const catMapping = { 'clothing': 'base', 'dog': 'other', 'sleep': 'base', 'nutrition': 'nutrition', 'essentials': 'base' };
+  const category = catMapping[sectionKey] || 'other';
+
+  return parts.map(part => {
+    const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+    const normSearch = GearUtils.normalize(cleanName);
+    
+    // Lookup rich metadata from the mission library
+    const item = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === normSearch);
+    
+    const officialName = item ? item.name : cleanName;
+    const weight = item ? item.weight : 0;
+    const icon = item ? item.icon : "";
+    const isPacked = savedState[officialName] === true;
+    const isWorn = item ? !!item.isWorn : (['clothing', 'dog'].includes(sectionKey));
+    const isCons = item ? !!item.isConsumable : (sectionKey === 'nutrition');
+    const isRec = item ? !!item.isRecommended : false;
+
+    return renderClientPackableItem(officialName, isPacked, weight, icon, category, isCons, isWorn, isRec, "", item?.imgUrl, item?.desc, "", item?.tempRange);
+  }).join('');
+}
+
 function _updateGearSections(r) { // Global function
   const gearConfig = _getGearSectionsConfig(r);
 
@@ -577,7 +609,10 @@ function _updateGearSections(r) { // Global function
     let htmlContent = "";
     sec.rows.forEach(row => {
       const showRow = row.cond ? row.cond(row.v) : true;
-      if (showRow) htmlContent += createGearRow(row.l, (row.v && row.v !== "None") ? row.v : "-");
+      if (showRow) {
+        const packableValue = _renderValueAsPackable(row.v, sec.key);
+        htmlContent += createGearRow(row.l, packableValue);
+      }
     });
 
     htmlContent += window._renderCustomItemsForSection(sec.key);

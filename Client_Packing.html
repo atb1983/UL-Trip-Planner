@@ -913,7 +913,7 @@ function renderClientPackableItem(name, isPacked = false, weight = 0, icon = "",
   const categoryBg = isEssentialsCategory ? (CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']) : 'transparent';
   
   const recommendedStyle = isRecommended ? 'color: var(--accent); font-weight: 800;' : '';
-  const itemStyle = `border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Removed border-left per user request
+  const itemStyle = `width: 100%; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;`; // Removed border-left per user request
   const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
   const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
   const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
