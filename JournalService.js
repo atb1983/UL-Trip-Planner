@@ -422,16 +422,14 @@ const JournalService = {
               </div>
             </div>
 
-            ${hourlyData.length > 0 ? `
+            ${(r.envTrendsContentHtml || hourlyData.length > 0) ? `
               <div style="margin-top: 15px;">
                 <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Tactical Pitch & Environmental Trends</div>
-                <div style="display: table; width: 100%;">
-                  <div style="display: table-row;">
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateTemperatureGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Temperature</div></div>
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateRainGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Rain Probability</div></div>
-                    <div style="display: table-cell; width: 33%; padding: 2px;">${VisualizationService.generateWindGraphSvg(hourlyData)}<div style="text-align:center; font-size:7px; color:#777;">Wind Speed</div></div>
-                  </div>
-                </div>
+                ${r.envTrendsContentHtml || SituationReportView.renderEnvironmentalTrendsContent(
+                  VisualizationService.generateTemperatureGraphSvg(hourlyData),
+                  VisualizationService.generateRainGraphSvg(hourlyData),
+                  VisualizationService.generateWindGraphSvg(hourlyData)
+                )}
               </div>` : ''}
           </div>
 
