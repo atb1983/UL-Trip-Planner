@@ -557,20 +557,14 @@ window._executeAddTripToCalendar = function() {
     Hazards: ${r.briefing?.score?.explanation || 'None'}
     Link to Plan: ${window.location.href}
   `; //
-
-  const eventDetails = {
+  
+  window.openGoogleCalendarEvent({
     title: title,
+    start: eventStart,
+    end: eventEnd,
     description: description,
-    location: location,
-    startTime: eventStart.toISOString(),
-    endTime: eventEnd.toISOString()
-  }; //
-  console.log("addTripToCalendar: eventDetails being sent to server:", eventDetails);
-
-  google.script.run
-    .withSuccessHandler(() => showToast("Trip added to Google Calendar!", "success")) //
-    .withFailureHandler((err) => showToast(`Failed to add to calendar: ${err.message}`, "error")) //
-    .addTripEventToCalendar(eventDetails); //
+    location: location
+  });
 };
 
 window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {

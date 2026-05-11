@@ -84,19 +84,6 @@ const WeatherCoordinator = {
     }
   },
 
-  /**
-   * RPC logic to add an astronomical event to the user's default Google Calendar.
-   */
-  addAstroEventToCalendar(name, dateString, description = "") {
-    try {
-      const date = new Date(dateString);
-      CalendarApp.getDefaultCalendar().createAllDayEvent(name, date, { description: description });
-      return true;
-    } catch (e) {
-      throw new Error("Calendar Integration Failed: " + e.message);
-    }
-  },
-
   verifyOpenWeatherKey() {
     const key = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
     if (!key) return "Missing Key";
