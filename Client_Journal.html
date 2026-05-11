@@ -104,6 +104,19 @@ window.changeJournalPhase = function(delta) {
 };
 
 window.goToJournalPhase = function(idx) {
+  // Validation: Enforcement of Adventure Title on first step
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  if (idx !== 0 && (!draft.title || !draft.title.trim())) {
+    showToast("⚠️ Adventure Title is required!");
+    const titleIn = document.getElementById('journal-title');
+    if (titleIn) { 
+      titleIn.focus(); 
+      titleIn.style.borderColor = "#ff7675"; 
+      setTimeout(() => titleIn.style.borderColor = "", 2000); 
+    }
+    return; // Block navigation
+  }
+
   window.currentJournalPhaseIdx = idx;
   window.updateJournalWizardUI();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -215,6 +228,18 @@ window.updateJournalWizardUI = function() {
     item.classList.toggle('active', i === window.currentJournalPhaseIdx);
     item.classList.toggle('completed', i < window.currentJournalPhaseIdx);
     
+    // Add lock icon if Adventure Title is missing and it's not the first phase
+    const stepDot = item.querySelector('.step-dot');
+    const originalIcon = config.activePhases[i].icon;
+    
+    if (i > 0 && isTitleMissing) {
+      stepDot.innerHTML = '🔒'; // Show lock icon
+      item.classList.add('locked-phase');
+    } else {
+      stepDot.innerHTML = originalIcon; // Restore original icon
+      item.classList.remove('locked-phase');
+    }
+
     // Add a checkmark or distinct color if all sections in that phase are filled
     const phase = config.activePhases[i];
     const isPhaseFilled = phase.sections.every(sid => {
@@ -242,16 +267,6 @@ window.updateJournalWizardUI = function() {
  * Wizard Logic: Handle Next Button click.
  */
 window.handleJournalNext = function() {
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  
-  // Validation: Step 1 Title Enforcement
-  if (window.currentJournalPhaseIdx === 0 && (!draft.title || !draft.title.trim())) {
-    showToast("⚠️ Adventure Title is required!");
-    const titleIn = document.getElementById('journal-title');
-    if (titleIn) { titleIn.focus(); titleIn.style.borderColor = "#ff7675"; setTimeout(() => titleIn.style.borderColor = "", 2000); }
-    return;
-  }
-
   const config = window.journalWizardConfig;
   const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
   if (isLast) {

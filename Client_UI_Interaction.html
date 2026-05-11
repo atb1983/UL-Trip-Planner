@@ -250,7 +250,7 @@ window._confirmEnterMissionReadyMode = function() {
   // Server-side setMissionLockState is now a no-op, state is client-side
 
   // Set immediate UI feedback for deployment time
-  const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const deployedAtEl = document.getElementById('deployed-at-time');
   if (deployedAtEl) deployedAtEl.innerText = now;
   
@@ -258,6 +258,7 @@ window._confirmEnterMissionReadyMode = function() {
   fireSuccessSequence();
   updateActiveMissionBadgeVisibility();
   window.completedTabConfettiFired = false; // Reset for potential future completions
+  localStorage.setItem('mission_deployed_at', now); // Persist deployedAt client-side
 }
 
 /**
@@ -280,6 +281,7 @@ window._confirmExitMissionReadyMode = function() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
+  localStorage.removeItem('mission_deployed_at'); // Clear deployedAt on unlock
   localStorage.removeItem('journal_mode');
   // Server-side setMissionLockState is now a no-op, state is client-side
   
