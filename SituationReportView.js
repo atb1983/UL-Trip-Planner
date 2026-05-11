@@ -254,6 +254,7 @@ const SituationReportView = {
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
 
     const warningIndicator = hasWarnings ? '<span style="color:#f1c40f; margin-left: 6px; font-size: 14px;" title="Tactical Alerts Active">⚠️</span>' : '';
+    const overrideIndicator = data.logicOverridden ? '<span style="color:#3498db; margin-left: 6px; font-size: 14px;" title="Custom Logic Applied">⚙️</span>' : '';
     const openAttr = hasWarnings ? 'open' : '';
 
     const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;"> ${data.gearRange} SETUP</span>`;
@@ -263,7 +264,7 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: #e67e22; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}${warningIndicator}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">

@@ -44,16 +44,21 @@ class MissionPlanner {
     const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode, overrideKey);
     Object.assign(result.clothing, clothRes.clothing); // Use assign to preserve default keys
     result.dog.active = clothRes.dogActive;
+    const hasClothingOverride = !!clothRes.isOverride;
 
+    let hasSleepOverride = false;
     if (duration === 'overnight') {
       const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp, overrideKey);
       Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;
+      hasSleepOverride = !!sleepRes.isOverride;
     }
+    const logicOverridden = hasClothingOverride || hasSleepOverride;
 
-    const extras = WeatherProcessingService.determineWeatherBasedExtras(weather, result, APP_CONSTANTS.BASE_GEAR);
-    result.clothing.extra = extras.clothing;
-    result.dog.extra = extras.dog;
+    const extrasResult = WeatherProcessingService.determineWeatherBasedExtras(weather, result, APP_CONSTANTS.BASE_GEAR);
+    result.clothing.extra = extrasResult.clothing;
+    result.dog.extra = extrasResult.dog;
+    const recommendedItemNames = new Set(extrasResult.recommendedItemNames.map(name => CommonUtils.normalizeGearName(name))); // Normalize for matching
 
     const gearStr = JSON.stringify(result).toLowerCase();
     const hasHeadlamp = gearStr.includes("headlamp") || APP_CONSTANTS.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); // Uses APP_CONSTANTS
@@ -61,7 +66,7 @@ class MissionPlanner {
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
     const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
@@ -83,7 +88,8 @@ class MissionPlanner {
       nutrition: nutrition,
       result: result,
       deployedAt: params.deployedAt || null,
-      answers: params.answers || {} // Pass current UI answers for completion status
+      answers: params.answers || {}, // Pass current UI answers for completion status
+      logicOverridden: logicOverridden
     };
 
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
@@ -149,7 +155,7 @@ class MissionPlanner {
     return WeatherProcessingService.determineWeatherBasedExtras(weather, res, APP_CONSTANTS.BASE_GEAR);
   }
 
-  _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides) {
+  _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames) {
     let filteredBase = [...APP_CONSTANTS.BASE_GEAR]; // Uses APP_CONSTANTS
 
     if (duration !== 'overnight') {
@@ -246,7 +252,7 @@ class MissionPlanner {
               catType = 'nutrition';
           }
 
-          // Fallback mapping for core essentials categories
+          // Fallback mapping for core essentials categories (no change here)
           if (catType === 'other' && est.category) {
             const lowCat = est.category.toLowerCase();
             if (lowCat.includes('safety')) catType = 'safety';
@@ -254,9 +260,10 @@ class MissionPlanner {
           }
 
           uniqueList.push({ 
-            name: nameWithIcon, weight: est.weight, 
+            name: nameWithIcon, weight: est.weight,
             isConsumable: itemIsConsumable, isWorn: itemIsWorn,
-            categoryType: catType
+            categoryType: catType,
+            isRecommended: recommendedItemNames.has(normItem) // Set the flag here
           });
         }
       });

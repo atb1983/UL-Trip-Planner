@@ -112,7 +112,7 @@ const WeatherProcessingService = {
    * Also performs tactical highlighting of existing clothing.
    */
   determineWeatherBasedExtras(weather, result, baseGear) {
-    let extraC = [], extraD = [];
+    let extraC = [], extraD = [], recommendedItemNames = new Set();
     let peakRain = 0, peakWind = 0, minFeel = 99, maxTemp = 0;
 
     const clothingValues = Object.values(result.clothing || {}).join(" ").toLowerCase();
@@ -131,9 +131,8 @@ const WeatherProcessingService = {
     }
 
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-    const highlight = (val) => `<b style="color: #e67e22;">${val}</b>`;
 
-    // 1. Highlight existing clothing if it matches tactical needs
+    // 1. Identify existing clothing if it matches tactical needs
     Object.keys(result.clothing || {}).forEach(k => {
       let val = result.clothing[k];
       if (!val || val === "-") return;
@@ -144,39 +143,50 @@ const WeatherProcessingService = {
       const isInsulated = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("thermal") || low.includes("insulated") || low.includes("down") || low.includes("fleece") || low.includes("puffy") || low.includes("socks"));
       const isGloves = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("gloves") || low.includes("mittens") || low.includes("liner"));
 
-      if ((isRainy || isWindy || isInsulated || isHot || isGloves) && !val.includes("color:")) result.clothing[k] = highlight(val);
+      if (isRainy || isWindy || isInsulated || isHot || isGloves) {
+        recommendedItemNames.add(val.replace(/<[^>]*>?/gm, '').trim()); // Add clean name to the set
+      }
     });
 
     // 2. Add Extras if missing from the entire gear profile
     if (peakRain >= 40 && !gearContent.includes("rain") && !gearContent.includes("waterproof") && !gearContent.includes("shell")) {
       extraC.push("Full Technical Shell");
+      recommendedItemNames.add("Full Technical Shell");
     }
     if (peakRain >= 40) extraD.push("Rain cape");
 
     if (peakWind >= 15 && !gearContent.includes("wind") && !gearContent.includes("shell")) {
       extraC.push(peakWind >= 30 ? "Full Technical Shell" : "Windbreaker / Shell");
+      recommendedItemNames.add(peakWind >= 30 ? "Full Technical Shell" : "Windbreaker / Shell");
     }
     if (peakWind >= 30) extraD.push("Wind blocker");
 
     if (maxTemp >= 30 && !gearContent.includes("hoodie") && !gearContent.includes("sun") && !gearContent.includes("uv")) {
       extraC.push("Sun Hoodie / UV Protection");
+      recommendedItemNames.add("Sun Hoodie / UV Protection");
     }
 
     if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("thermal") && !gearContent.includes("insulated") && !gearContent.includes("down") && !gearContent.includes("fleece") && !gearContent.includes("puffy")) {
       extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Heavy Insulation (Down)" : "Thermal Layer / Fleece");
+      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Heavy Insulation (Down)" : "Thermal Layer / Fleece");
     }
 
     if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("gloves") && !gearContent.includes("mittens") && !gearContent.includes("liners")) {
       extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Gloves" : "Light Gloves / Liners");
+      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Gloves" : "Light Gloves / Liners");
     }
 
     if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("socks") && !gearContent.includes("liners")) {
       extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Socks" : "Thermal Socks / Liners");
+      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Socks" : "Thermal Socks / Liners");
     }
 
     extraC = [...new Set(extraC)];
-    const format = (list) => list.length > 0 ? highlight(list.join(" + ")) : "-";
-    return { clothing: format(extraC), dog: format(extraD) };
+    return {
+      clothing: extraC.length > 0 ? extraC.join(" + ") : "-",
+      dog: extraD.length > 0 ? extraD.join(" + ") : "-",
+      recommendedItemNames: Array.from(recommendedItemNames)
+    };
   },
 
   getWeatherSeverity(slot, isHighIntensity) {
