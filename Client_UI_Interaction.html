@@ -1094,18 +1094,6 @@ function _applyStepTransition(stepNumber) {
   updateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
 
-function createGearRow(label, value, additionalClass = "") { // Global function
-  let finalClass = "gear-row";
-  if (additionalClass) finalClass += ` ${additionalClass}`;
-  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
-    finalClass += " extra-hazard-row";
-  }
-  if (label && label.includes('✚ EXTRA')) {
-    finalClass += " gear-row-extra";
-  }
-  return `<div class="${finalClass}"><span class="label">${label}</span><b>${value}</b></div>`;
-}
-
 function handleGlobalError(err) { // Global function
   isProcessing = false;
   document.getElementById('loader').classList.add('hidden');
