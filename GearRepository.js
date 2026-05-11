@@ -75,7 +75,8 @@ class GearRepository {
       console.log(`> [GEAR_REPO] Using User Override for ${overrideKey}`);
       return {
         clothing: override,
-        dogActive: override.dogActive || "-" // Allow dogActive to be part of clothing override if needed
+        dogActive: override.dogActive || "-", // Allow dogActive to be part of clothing override if needed
+        isOverride: true
       };
     }
 
@@ -112,7 +113,8 @@ class GearRepository {
         shell: row[idx.shell] || "-", bottom: row[idx.bottom] || "-",
         shoes: row[idx.shoes] || "-", gloves: row[idx.gloves] || "-",
         accessories: row[idx.acc] || "-",
-        socks: row[idx.socks] || "-"
+        socks: row[idx.socks] || "-",
+        isOverride: false
       },
       dogActive: row[idx.dog] || "-"
     };
@@ -124,7 +126,8 @@ class GearRepository {
       console.log(`> [GEAR_REPO] Using User Override for sleep: ${overrideKey}`);
       return {
         sleep: override,
-        dogSleep: override.dogSleep || "-"
+        dogSleep: override.dogSleep || "-",
+        isOverride: true
       };
     }
 
@@ -138,7 +141,8 @@ class GearRepository {
     if (!row) return { sleep: {}, dogSleep: "-" };
     return {
       sleep: { pad: row[1] || "-", tent: row[2] || "-", bag: row[3] || "-", base: (row[4] || "-") + " + " + (row[5] || "-"), acc: row[6] || "-" },
-      dogSleep: row[7] || "-"
+      dogSleep: row[7] || "-",
+      isOverride: false
     };
   }
 

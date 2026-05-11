@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
 
     // 1. Astro & Sky Timeline
@@ -28,7 +28,7 @@ const SituationReportPresenter = {
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = adviceList.filter(a => a.type === 'tip').length;
-    const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount);
+    const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
 
     let d1Info = getMissionDayLabel(startIdx);
     if (duration === 'quick') {
@@ -47,7 +47,7 @@ const SituationReportPresenter = {
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
     const isFreezing = targetTemp <= T.THERMAL_CRITICAL_LOW;
 
-    const gearLogistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange);
+    const gearLogistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
 
     // Determine a primary weather condition for clothing icon
     let clothingWeatherIcon = "";
@@ -314,7 +314,7 @@ const SituationReportPresenter = {
     return dateLabels;
   },
 
-  _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange) {
+  _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden) {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
@@ -330,7 +330,8 @@ const SituationReportPresenter = {
     return {
       clothing: (maxRain >= 40 || maxWind >= 30) ? '<b style="color: #e67e22;">Full Shell</b>' : (isHot ? '<b style="color: #e67e22;">Sun Hoodie</b>' : "Standard layers"),
       advice, gearRange, minTemp: targetTemp,
-      sleepTxt: ` using <b ${isULloadout ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> system`
+      sleepTxt: ` using <b ${isULloadout ? 'style="color: #f1c40f;"' : ''}>${sleepMode}</b> system`,
+      logicOverridden: logicOverridden
     };
   },
 
@@ -342,9 +343,14 @@ const SituationReportPresenter = {
     return "";
   },
 
-  _prepareSectionsConfig(warningCount, tipCount) {
+  _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
     return APP_CONSTANTS.SECTIONS_CONFIG.map(cfg => {
-      if (cfg.id === 'trip-logic' && warningCount > 0) return { ...cfg, title: `${cfg.title} ⚠️${warningCount}` };
+      if (cfg.id === 'trip-logic') {
+        let title = cfg.title;
+        if (warningCount > 0) title += ` ⚠️${warningCount}`;
+        if (logicOverridden) title += ` ⚙️`;
+        return { ...cfg, title };
+      }
       if (cfg.id === 'advice-tips' && tipCount > 0) return { ...cfg, title: `${cfg.title} 💡${tipCount}` };
       return cfg;
     });
