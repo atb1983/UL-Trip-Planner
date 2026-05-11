@@ -156,6 +156,169 @@ window.fireMissionCommitSequence = function() {
 };
 
 /**
+ * Wraps a gear item name with a packable icon for the UI tables.
+ * Client-side version of SituationReportView.renderPackableItem
+ */
+window.renderClientPackableItem = function(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", imgUrl = "", desc = "", customId = "", tempRange = "") {
+  if (!name || name === "-") return name;
+  const activeClass = isPacked ? 'active' : '';
+  const packedClass = isPacked ? 'packed' : '';
+  
+  // Extract clean name for the click handler to avoid HTML breakage
+  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/&amp;/g, '&').trim(); // Handle HTML entities
+  const escapedName = cleanNameForJs.replace(/'/g, "\\'");
+  const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+  const displayText = displayName || name;
+  
+  let tooltipContent = `<b>Est: ${weight.toFixed(2)}kg</b>`;
+  if (category) tooltipContent += `<br>Category: ${category}`;
+  if (tempRange) tooltipContent += `<br>🌡️ Range: ${tempRange}ºC`;
+  if (isConsumable) tooltipContent += `<br>🍶 Consumable`;
+  if (isWorn) tooltipContent += `<br>👕 Worn Item`;
+  if (isRecommended) tooltipContent += `<br>🛡️ Recommended for weather`;
+
+  const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
+  const categoryColor = isEssentialsCategory ? (CATEGORY_COLORS[category] || CATEGORY_COLORS['other']) : 'transparent';
+  const categoryBg = isEssentialsCategory ? (CATEGORY_BG_COLORS[category] || CATEGORY_BG_COLORS['other']) : 'transparent';
+  
+  const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
+  const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
+  
+  // Tooltip for the recommended tag
+  const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
+  const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
+  
+  const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
+
+  const normName = GearUtils.normalize(cleanNameForJs);
+  const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+  
+  // Tooltip for the main packable element
+  let mainItemTooltipContent = `<b>${displayText}</b>`;
+  if (desc) mainItemTooltipContent += `<br>${desc}`;
+  mainItemTooltipContent += `<br>Est. Weight: ${weight.toFixed(3)}kg`;
+  if (category) mainItemTooltipContent += `<br>Category: ${category}`;
+  if (isRecommended) mainItemTooltipContent += `<br>🛡️ ${recommendedTooltipText}`;
+  if (tempRange) mainItemTooltipContent += `<br>Temp Range: ${tempRange}`;
+  if (imgUrl) mainItemTooltipContent += `<br><img src="${imgUrl}" style="max-width:100px; max-height:100px; margin-top:5px; border-radius:4px;">`;
+
+  // Tooltip for the pack icon
+  const packIconActionText = isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item');
+  const packIconTooltip = `${packIconActionText} (${weight.toFixed(3)}kg)`;
+
+  return `
+    <span class="gear-item-packable ${packedClass} has-tooltip" onclick="openUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};">
+      <div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">
+        <span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>
+        <span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}
+      </div>
+      <span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${packIconTooltip}">${packEmoji}</span>
+      <div class="custom-tooltip" style="width:220px; text-align:left; white-space:normal;">${mainItemTooltipContent}</div>
+    </span>
+  `;
+}
+
+/**
+ * Calculates packing statistics for a given set of item values.
+ * This function is now globally available.
+ */
+window._getCategoryStats = function(values) {
+  if (!lastApiResult) return { packed: 0, total: 0, weight: 0, packedWeight: 0, leftWeight: 0, leftItems: [] };
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  let totalCount = 0;
+  let packedCount = 0;
+  let packedWeight = 0;
+  let leftWeight = 0;
+  const packedItems = [], leftItems = [];
+
+  values.forEach(val => {
+    if (!val || val === "-" || val === "None" || val === "Standard layers") return;
+    const parts = val.toString().split(" + ");
+    
+    parts.forEach(part => {
+      // Attempt to extract the clean name from the data-name attribute (most reliable)
+      let cleanName = "";
+      const nameAttrMatch = part.match(/data-name="([^"]+)"/);
+      if (nameAttrMatch) {
+        cleanName = nameAttrMatch[1];
+      } else {
+        // Fallback: strip tags and emojis from the whole segment
+        cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+      }
+      
+      const normalizedSearch = GearUtils.normalize(cleanName);
+      if (!normalizedSearch) return;
+
+      totalCount++;
+
+      const item = lastApiResult.totalList.find(i => {
+        const iClean = GearUtils.normalize(i.name);
+        return iClean === normalizedSearch || i.name === cleanName;
+      });
+
+      // Use item data from totalList if available, otherwise fallback to HTML
+      const officialName = item ? item.name : cleanName;
+      const weight = item ? item.weight : (parseFloat(part.match(/data-weight="([^"]+)"/)?.[1]) || 0);
+      const isPacked = saved[officialName] === true;
+      
+      const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
+      const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
+                      `<span>${officialName}</span>` +
+                      `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
+                    `</div>`;
+      
+      if (isPacked) {
+        packedCount++;
+        packedWeight += weight;
+        packedItems.push(entry);
+      } else {
+        leftWeight += weight;
+        leftItems.push(entry);
+      }
+    });
+  });
+  const totalWeight = packedWeight + leftWeight;
+  return { packed: packedCount, total: totalCount, weight: totalWeight, packedWeight, leftWeight, packedItems, leftItems, remaining: (totalCount - packedCount) };
+};
+
+/**
+ * Global UI Component: Generates a standard gear row with hazard highlights.
+ */
+window.createGearRow = function(label, value, additionalClass = "") {
+  let finalClass = "gear-row";
+  if (additionalClass) finalClass += ` ${additionalClass}`;
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
+    finalClass += " extra-hazard-row";
+  }
+  if (label && label.includes('✚ EXTRA')) {
+    finalClass += " gear-row-extra";
+  }
+  return `<div class="${finalClass}"><span class="label">${label}</span><b>${value}</b></div>`;
+};
+
+/**
+ * Renders custom trip items for a specific section.
+ */
+window._renderCustomItemsForSection = function(sectionKey) {
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const sectionCustoms = customItems.filter(ci => ci.section === sectionKey);
+  const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  if (sectionCustoms.length === 0) return "";
+
+  let html = "";
+  sectionCustoms.forEach(item => {
+    const isPacked = savedPacked[item.name] === true;
+    const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
+    
+    const itemHtml = window.renderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange);
+    html += window.createGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
+  });
+  return html;
+};
+
+/**
  * Celebration sequence for mission commitment.
  * Replaces the basic showToast with a visual "Success" event.
  */
@@ -299,6 +462,38 @@ window.isValidUrl = function(string) {
     return false;
   }
 }
+
+/**
+ * Renders the footer statistics for a gear category.
+ */
+window._renderCategoryFooter = function(stats, categoryKey) {
+  const remaining = stats.remaining;
+  const weightDisplay = stats.weight < 1 
+    ? Math.round(stats.weight * 1000) + "g" 
+    : stats.weight.toFixed(2) + "kg";
+
+  const tooltip = window._renderTooltipContent(stats);
+
+  return `
+    <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
+      <div class="has-tooltip category-footer-stats" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
+        <span class="footer-packed">✅ ${stats.packed} Packed</span>
+        <span class="footer-left">🎒 ${remaining} Left</span>
+        <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
+        <div class="footer-tooltip-container">${tooltip}</div>
+      </div>
+    </div>
+  `;
+};
+
+/**
+ * Generates the HTML content for the packed/left gear breakdown tooltip.
+ */
+window._renderTooltipContent = function(stats) {
+  const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
+  const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
+  return (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
+};
 
 window.shuffleAdventurePhoto = function(isDashboard = true) {
   const newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
