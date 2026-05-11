@@ -56,7 +56,7 @@ const SituationReportView = {
     const styles = this._getCategoryStyles(category, !isEssentials);
     const categoryBg = styles.background;
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
-    const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between;`; // Removed border-left per user request
+    const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`; // Removed border-left per user request
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     
     // Popover Context attributes
@@ -69,6 +69,7 @@ const SituationReportView = {
 
     return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};">` +
              `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
+               `<span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
              `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
