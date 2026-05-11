@@ -200,6 +200,7 @@ window.updateJournalWizardUI = function() {
   if (!config) return;
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
+  const isTitleMissing = !draft.title || !draft.title.trim();
   const currentPhase = config.activePhases[window.currentJournalPhaseIdx];
   
   // 1. Update visibility of sections based on current phase
