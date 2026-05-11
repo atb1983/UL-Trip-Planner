@@ -456,16 +456,13 @@ function _updateTrendsCard(r) {
   if (contentIn) {
     const card = document.getElementById('trends-card-id');
     if (card && r.environmentalTrendsBg) {
-      card.style.backgroundImage = `linear-gradient(rgba(46, 204, 113, 0.2), rgba(46, 204, 113, 0.4)), url('${r.environmentalTrendsBg}')`;
-      card.setAttribute('data-bg-img', r.environmentalTrendsBg); // Store for open state
-      // Update open state background as well
-      if (card.open) card.style.backgroundImage = `linear-gradient(rgba(46, 204, 113, 0.15), rgba(46, 204, 113, 0.3)) !important, url('${r.environmentalTrendsBg}')`;
+      card.style.setProperty('--card-bg-img', `url('${r.environmentalTrendsBg}')`);
     }
     // Add event listener for toggle to manage background on open/close
     card.ontoggle = () => {
-      const bgImg = card.getAttribute('data-bg-img');
-      if (card.open) card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, url('${bgImg}')`;
-      else card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${bgImg}')`;
+      // When the card is opened or closed, the CSS variable is already set,
+      // so the CSS rules in Component_Trends.html will handle the gradient and image.
+      // No direct manipulation of backgroundImage is needed here.
     };
 
     contentIn.innerHTML = r.envTrendsContentHtml || `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">No hourly data available for trends.</div>`;
