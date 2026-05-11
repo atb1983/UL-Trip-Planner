@@ -108,6 +108,23 @@ const TripDashboardComponent = {
           animation: statusAlertPulse 1.2s ease-in-out infinite;
           display: inline-block;
         }
+        .briefing-sections-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          margin-top: 20px;
+          width: 100%;
+        }
+        .briefing-sections-grid .advice-card {
+          margin-bottom: 0 !important;
+          height: 100%;
+        }
+        @media (max-width: 1024px) {
+          .briefing-sections-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 600px) {
+          .briefing-sections-grid { grid-template-columns: 1fr; }
+        }
         .dashboard-card-animate {
           animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
         }
