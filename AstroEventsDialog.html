@@ -152,6 +152,7 @@
       Scanning the skies for upcoming events...
     </div>
     <div id="eventList" class="event-list"></div>
+    <div id="toast" class="toast"></div>
 
     <script>
       /**
@@ -329,6 +330,20 @@
           this.performAddAction(btn, name, dateStr, description);
         },
 
+        /** Helper for Calendar RPC */
+        performAddAction(btn, name, dateStr, description) {
+          console.log("[ASTRO-CAL] Initializing calendar redirect:", { name, dateStr, description });
+          const eventStart = new Date(dateStr);
+          const eventEnd = new Date(eventStart.getTime() + (24 * 60 * 60 * 1000)); // All-day event
+          
+          window.parent.openGoogleCalendarEvent({
+            title: name,
+            start: eventStart,
+            end: eventEnd,
+            description: description
+          });
+        },
+
         showError(err) {
           this.log(`ERR: ${err}`);
           const loading = document.getElementById('loading');
@@ -337,31 +352,24 @@
           loading.style.display = 'block';
         },
 
-        /** Helper for Calendar RPC */
-        performAddAction(btn, name, dateStr, description) {
-          if (!this.server) return alert("Calendar Error: Server bridge unavailable.");
-          
-          const originalContent = btn.innerHTML;
-          btn.innerHTML = '⌛';
-          btn.disabled = true;
-
-          this.server
-            .withSuccessHandler(() => {
-              btn.innerHTML = '✅';
-              setTimeout(() => {
-                btn.innerHTML = originalContent;
-                btn.disabled = false;
-              }, 2000);
-            })
-            .withFailureHandler(err => {
-              btn.innerHTML = '❌';
-              setTimeout(() => {
-                btn.innerHTML = originalContent;
-                btn.disabled = false;
-              }, 2000);
-              alert("Failed to add to calendar: " + err);
-            })
-            .addAstroEventToCalendar(name, dateStr);
+        showToast(message, type = 'info', duration = 3500) {
+          // Re-using the main app's showToast if available, otherwise a local one
+          if (window.parent && typeof window.parent.showToast === 'function') {
+            window.parent.showToast(message, type, duration);
+          } else {
+            let t = document.getElementById('toast'); // Assuming a toast element exists in this dialog
+            if (!t) {
+              const newToast = document.createElement('div');
+              newToast.id = 'toast';
+              newToast.className = 'toast';
+              document.body.appendChild(newToast);
+              t = newToast;
+            }
+            t.innerText = message;
+            t.style.backgroundColor = (type === 'error' ? '#e74c3c' : '#2ecc71');
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', duration);
+          }
         }
       };
 
