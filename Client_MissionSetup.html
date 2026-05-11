@@ -182,8 +182,10 @@ window.startFreshTrip = function() {
       "START NEW MISSION?",
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
       "YES, START NEW",
-      "CANCEL",
-      "_confirmStartFreshTrip"
+      "NO, CANCEL",
+      "_confirmStartFreshTrip",
+      "⚠️", // Warning icon
+      "#e74c3c" // Red button for destructive action
     );
   } else {
     window._confirmStartFreshTrip();

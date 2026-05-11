@@ -387,8 +387,10 @@ window.handleMenuAction = function(action) {
  * @param {string} confirmText - Text for the confirm button.
  * @param {string} cancelText - Text for the cancel button.
  * @param {string} onConfirmCallbackName - The name of the global function to call if confirmed.
+ * @param {string} [iconHtml='⚠️'] - HTML for the icon to display.
+ * @param {string} [confirmBtnBg='#e74c3c'] - Background color for the confirm button.
  */
-window.showConfirmDialog = function(title, message, confirmText, cancelText, onConfirmCallbackName) {
+window.showConfirmDialog = function(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   const modalOverlay = document.getElementById('webapp-modal-overlay');
@@ -401,11 +403,11 @@ window.showConfirmDialog = function(title, message, confirmText, cancelText, onC
   modalTitle.innerText = title;
   modalBody.innerHTML = `
     <div style="text-align:center; padding: 30px 20px;">
-      <div style="font-size: 40px; margin-bottom: 20px;">⚠️</div>
+      <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
       <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
       <div style="display: flex; gap: 15px;">
         <button onclick="closeWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="closeWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: #e74c3c; flex: 1; margin: 0;">${confirmText}</button>
+        <button onclick="closeWebAppModal(); if(window['${onConfirmCallbackName}']) window'${onConfirmCallbackName}';" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
       </div>
     </div>
   `;
@@ -468,7 +470,9 @@ window.addTripToCalendar = function() {
     "This will create a new event in your primary Google Calendar with the trip details and weather summary. Proceed?",
     "YES, ADD EVENT",
     "CANCEL",
-    "_executeAddTripToCalendar"
+    "_executeAddTripToCalendar",
+    "🗓️", // Positive icon for calendar
+    "#2ecc71" // Green color for confirm button
   );
 };
 
