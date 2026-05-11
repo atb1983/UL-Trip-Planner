@@ -207,5 +207,18 @@ const APP_CONSTANTS = {
     { id: 'extras', title: 'Extras', icon: '✚' },
     { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
     { id: 'advice-tips', title: 'Advice & Tips', icon: '💡' }
-  ]
+  ],
+  GEAR_CATEGORIES: {
+    'strategy':    { color: '#f1c40f', alpha: 0.05 },
+    'logistics':   { color: '#e67e22', alpha: 0.05 },
+    'environment': { color: '#1abc9c', alpha: 0.1 },
+    'thermal':     { color: '#5dade2', alpha: 0.05 },
+    'navigation':  { color: '#a29bfe', alpha: 0.05 },
+    'safety':      { color: '#e74c3c', alpha: 0.05 },
+    'medical':     { color: '#ff7675', alpha: 0.05 },
+    'intel':       { color: '#34495e', alpha: 0.05 },
+    'nutrition':   { color: '#2ecc71', alpha: 0.05 },
+    'base':        { color: '#3498db', alpha: 0.05 },
+    'other':       { color: '#9b59b6', alpha: 0.05 }
+  }
 };

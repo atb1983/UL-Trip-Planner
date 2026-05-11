@@ -51,7 +51,9 @@ const NutritionService = {
       checklist, 
       activeHrs, restHrs, totalHrs: (activeHrs + restHrs),
       hWaterRate, hCalsRate, dWaterRate, dCalsRate, tabsPerLiter,
-      humanWater, humanCals, electrolyteTabs, totalDogWater, totalDogCals
+      humanWater, humanCals, electrolyteTabs, totalDogWater, totalDogCals,
+      totalWater: humanWater, // Alias for legacy UI compatibility
+      totalCals: humanCals    // Alias for legacy UI compatibility
     };
   }
 };

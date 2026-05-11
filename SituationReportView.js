@@ -15,30 +15,25 @@ const SituationReportView = {
     return `<span class="pack-icon pack-all" onclick="event.stopPropagation(); togglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
   },
   
-  CATEGORY_COLORS: {
-    'strategy': '#f1c40f',
-    'logistics': '#e67e22',
-    'environment': '#1abc9c',
-    'thermal': '#5dade2',
-    'navigation': '#a29bfe',
-    'safety': '#e74c3c',
-    'medical': '#ff7675',
-    'intel': '#34495e',
-    'nutrition': '#2ecc71',
-    'base': '#3498db',
-    'other': '#9b59b6'
+  getCategoryColor(category) {
+    const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
+    return cfg.color;
   },
 
-  CATEGORY_BG_COLORS: {
-    'strategy': 'rgba(241, 196, 15, 0.05)',
-    'logistics': 'rgba(230, 126, 34, 0.05)',
-    'environment': 'rgba(26, 188, 156, 0.1)',
-    'navigation': 'rgba(142, 68, 173, 0.05)',
-    'medical': 'rgba(192, 57, 43, 0.05)',
-    'nutrition': 'rgba(46, 204, 113, 0.05)',
-    'safety': 'rgba(231, 76, 60, 0.05)',
-    'base': 'rgba(52, 152, 219, 0.05)',
-    'other': 'rgba(155, 89, 182, 0.05)'
+  _getCategoryStyles(category, useDefault = false) {
+    if (useDefault) return { color: 'var(--accent)', background: 'transparent' };
+    
+    const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
+    
+    // Dynamic hex-to-rgba conversion for data-driven transparency
+    const r = parseInt(cfg.color.slice(1, 3), 16);
+    const g = parseInt(cfg.color.slice(3, 5), 16);
+    const b = parseInt(cfg.color.slice(5, 7), 16);
+    
+    return {
+      color: cfg.color,
+      background: `rgba(${r}, ${g}, ${b}, ${cfg.alpha})`
+    };
   },
 
   /**
@@ -57,10 +52,9 @@ const SituationReportView = {
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
     const displayText = displayName || name;
     
-    const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
-    const categoryColor = isEssentialsCategory ? (this.CATEGORY_COLORS[category] || this.CATEGORY_COLORS['other']) : 'var(--accent)'; // Default to accent for custom items
-    const categoryBg = isEssentialsCategory ? (this.CATEGORY_BG_COLORS[category] || this.CATEGORY_BG_COLORS['other']) : 'transparent';
-    
+    const isEssentials = ['nutrition', 'safety', 'base', 'other'].includes(category);
+    const styles = this._getCategoryStyles(category, !isEssentials);
+    const categoryBg = styles.background;
     const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : '';
     const itemStyle = `border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1);`; // Removed border-left per user request
     const recommendedTag = isRecommended ? `<span style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
