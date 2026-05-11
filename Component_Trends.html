@@ -15,10 +15,10 @@
   <style>
     #trends-card-id.sit-rep-details {
       --card-bg-img: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80'); /* Default image */
-      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-image: linear-gradient(rgba(46, 204, 113, 0.2), rgba(46, 204, 113, 0.4)), var(--card-bg-img);
       background-size: cover;
       background-position: center;
-      border-left: 4px solid #3498db;
+      border-left: 4px solid #2ecc71; /* Emerald green */
       transition: all 0.3s ease;
       grid-column: span 1;
       padding: 0 10px;
@@ -26,7 +26,7 @@
     }
     #trends-card-id.sit-rep-details[open] {
       grid-column: span 3;
-      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+      background-image: linear-gradient(rgba(46, 204, 113, 0.15), rgba(46, 204, 113, 0.3)) !important, var(--card-bg-img);
       min-height: auto; /* Allow to expand when open */
     }
 
@@ -59,11 +59,11 @@
     #trends-card-id:hover {
       transform: translateY(-4px) scale(1.02);
       filter: brightness(1.2);
-      box-shadow: 0 12px 40px rgba(52, 152, 219, 0.3);
+      box-shadow: 0 12px 40px rgba(46, 204, 113, 0.3); /* Emerald green shadow */
     }
     #trends-card-id:hover .summary-icon {
       transform: scale(1.2) rotate(5deg);
-      filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.6));
+      filter: drop-shadow(0 0 10px rgba(46, 204, 113, 0.6)); /* Emerald green drop shadow */
     }
 
     #trends-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }

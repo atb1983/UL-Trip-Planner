@@ -165,11 +165,9 @@ const SituationReportPresenter = {
     // 3. Prepare the grid HTML for the interactive cards
     const sections = [
       `<div id="weather-card-placeholder"></div>`, // Weather Card
-      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card      
       `<div id="environmental-trends-card-placeholder"></div>`, // Environmental Trends Card
+      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card       
       `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
-      `<div id="essentials-card-placeholder"></div>`, // Essentials Card
-      `<div id="extras-card-placeholder"></div>`, // Extras Card
       `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
       `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
     ].filter(s => !!s);
