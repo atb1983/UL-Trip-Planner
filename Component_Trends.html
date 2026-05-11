@@ -1,0 +1,75 @@
+<details class="sit-rep-details" id="trends-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="trends-icon-grid" class="summary-icon">📈</span>
+      <b id="trends-title">MISSION TRENDS</b>
+      <small id="trends-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="trends-content-injection">
+      <!-- Trends HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #trends-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #3498db;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #trends-card-id.sit-rep-details[open] {
+      grid-column: span 3;
+      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #trends-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #trends-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #trends-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #trends-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(52, 152, 219, 0.3);
+    }
+    #trends-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.6));
+    }
+
+    #trends-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
+    #trends-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
+    #trends-card-id[open] .summary-icon { font-size: 20px; }
+    #trends-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 14px; }
+    #trends-card-id[open] .summary-status { margin-left: 8px; }
+  </style>
+</details>
