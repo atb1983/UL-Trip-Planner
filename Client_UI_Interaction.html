@@ -1513,4 +1513,27 @@ window.toggleSkyTimelineFullScreen = function() {
     document.body.style.overflow = '';
   }
 };
+
+/**
+ * Toggles the Trends card between the grid view and full-screen overlay.
+ */
+window.toggleTrendsFullScreen = function() {
+  const overlay = document.getElementById('trends-fullscreen-overlay');
+  const body = document.getElementById('fullscreen-trends-body');
+  const content = document.getElementById('trends-content-injection');
+
+  if (!overlay || !body || !content) return;
+
+  const isOpening = overlay.classList.contains('hidden');
+  if (isOpening) {
+    body.appendChild(content); // Move content to the full-screen container
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden'; // Lock background scrolling
+  } else {
+    const originalContainer = document.getElementById('trends-content-injection-parent') || document.getElementById('trends-card-id').querySelector('.details-content');
+    if (originalContainer) originalContainer.appendChild(content); // Move back to the card
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+};
 </script>
