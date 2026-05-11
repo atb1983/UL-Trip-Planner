@@ -459,6 +459,90 @@ window.showGearConfigModal = function() {
     .showSettingsDialog();
 };
 
+/**
+ * Adds the current trip details to Google Calendar.
+ */
+window.addTripToCalendar = function() {
+  if (!lastApiResult) {
+    showToast("No trip data to add to calendar.", "error");
+    return;
+  }
+
+  const r = lastApiResult;
+  const startDateIndex = parseInt(r.startDate) || 0;
+  const tripDay = r.weather?.days?.[startDateIndex];
+
+  if (!tripDay) {
+    showToast("Cannot determine trip dates for calendar event.", "error");
+    return;
+  }
+
+  const title = `UL Trip: ${r.activity} at ${r.weather?.location || r.cityInput}`; //
+  const location = r.weather?.location || r.cityInput || "Unknown Location"; //
+
+  let eventStart, eventEnd;
+
+  // Ensure tripDay.dt is a valid number before using it
+  const tripDayDt = typeof tripDay.dt === 'number' ? tripDay.dt : null;
+  if (tripDayDt === null) {
+    showToast("Cannot determine valid start time for calendar event.", "error");
+    return;
+  }
+
+  eventStart = new Date(tripDayDt * 1000); // Start of the day
+  eventEnd = new Date(tripDayDt * 1000);
+
+  if (r.duration === 'quick') { //
+    // Quick trip: 3 hours from current time or start of day
+    eventStart = new Date(r.timestamp); // Use actual mission start time //
+    eventEnd = new Date(eventStart.getTime() + (3 * 60 * 60 * 1000)); // Add 3 hours //
+  } else if (r.duration === 'day') { //
+    // Full day trip: from sunrise to sunset, or 8 hours if not available
+    if (typeof tripDay.sunriseRaw === 'number' && typeof tripDay.sunsetRaw === 'number') { //
+      eventStart = new Date(tripDay.sunriseRaw * 1000); //
+      eventEnd = new Date(tripDay.sunsetRaw * 1000); //
+    } else {
+      eventStart.setHours(8, 0, 0); // Default 8 AM //
+      eventEnd.setHours(16, 0, 0); // Default 4 PM //
+    }
+  } else if (r.duration === 'overnight') { //
+    // Overnight trip: from start day to end of next day
+    eventStart.setHours(8, 0, 0); // Default 8 AM on start day //
+    const nextDay = new Date(tripDayDt * 1000); //
+    nextDay.setDate(nextDay.getDate() + 1); //
+    eventEnd = new Date(nextDay.getTime()); //
+    eventEnd.setHours(18, 0, 0); // Default 6 PM on next day //
+  }
+
+  // Final check to ensure dates are valid before calling toISOString
+  if (isNaN(eventStart.getTime()) || isNaN(eventEnd.getTime())) {
+    showToast("Invalid start or end time for calendar event. Please check trip data.", "error");
+    return;
+  }
+
+  const description = `
+    Activity: ${r.activity}
+    Duration: ${r.duration}
+    Safety Score: ${r.briefing?.score?.value}/100
+    Pack Weight: ${r.weight}kg
+    Hazards: ${r.briefing?.score?.explanation || 'None'}
+    Link to Plan: ${window.location.href}
+  `; //
+
+  const eventDetails = {
+    title: title,
+    description: description,
+    location: location,
+    startTime: eventStart.toISOString(),
+    endTime: eventEnd.toISOString()
+  }; //
+
+  google.script.run
+    .withSuccessHandler(() => showToast("Trip added to Google Calendar!", "success")) //
+    .withFailureHandler((err) => showToast(`Failed to add to calendar: ${err.message}`, "error")) //
+    .addTripEventToCalendar(eventDetails); //
+};
+
 window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
@@ -1203,6 +1287,7 @@ function showGearRecalculationCompleteAlert() {
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
+
 
 function _updateMissionStatus(percent, skipCelebration = false) {
   const statusDiv = document.getElementById('out-status');

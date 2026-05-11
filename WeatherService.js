@@ -528,6 +528,7 @@ const WeatherInteractor = {
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         weekday: new Date((current.dt + (idx * 86400)) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+        dt: current.dt + (idx * 86400), // Unix timestamp for the start of the day
         peak: provider.formatSlot(peakBlock || current),
         peakTime: peakBlock ? this._getFormattedTime(peakBlock.dt, tzOffset) : "Now",
         cold: provider.formatSlot(coldBlock || current),
