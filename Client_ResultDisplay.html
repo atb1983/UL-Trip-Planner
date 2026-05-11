@@ -571,7 +571,7 @@ function _renderValueAsPackable(val, sectionKey = 'other') {
   const parts = val.toString().split(" + ");
   
   // Map the UI section to a technical data category for styling
-  const catMapping = { 'clothing': 'base', 'dog': 'other', 'sleep': 'base', 'nutrition': 'nutrition', 'essentials': 'base' };
+  const catMapping = { 'clothing': 'Clothing', 'dog': 'Dog Gear', 'sleep': 'Sleep System', 'nutrition': 'nutrition', 'essentials': 'base' };
   const category = catMapping[sectionKey] || 'other';
 
   return parts.map(part => {
