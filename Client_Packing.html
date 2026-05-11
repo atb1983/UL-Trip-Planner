@@ -165,12 +165,12 @@ function packAllRecommendedItems(btnEl) {
     return true;
   });
 
-  // Fix: Check if there's truly anything left to pack among visible items
-  const anyUnpacked = relevantIcons.some(i => {
-    const container = i.closest('.todo-item, .gear-item-packable');
-    return !i.classList.contains('active') && (!container || !container.classList.contains('packed'));
-  });
-  const target = anyUnpacked;
+  // Determine target state based on the button's current visual state
+  // If the button is 'active' (meaning all items are currently packed), the target is to UNPACK (false).
+  // Otherwise, the target is to PACK (true).
+  const isCurrentlyAllPacked = btnEl && btnEl.classList.contains('active');
+  const target = !isCurrentlyAllPacked; // If active (all packed), target is false (unpack). Else, target is true (pack).
+
   const toProcess = relevantIcons.filter(icon => icon.classList.contains('active') !== target);
   
   if (toProcess.length === 0) {
