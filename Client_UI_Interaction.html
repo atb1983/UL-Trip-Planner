@@ -1536,4 +1536,40 @@ window.toggleTrendsFullScreen = function() {
     document.body.style.overflow = '';
   }
 };
+
+/**
+ * Toggles an individual graph (temperature, rain, or wind) to full-screen mode.
+ * @param {Event} event - The click event.
+ * @param {string} graphType - The type of graph ('temperature', 'rain', 'wind').
+ */
+window.toggleIndividualGraphFullScreen = function(event, graphType) {
+  if (event) event.stopPropagation();
+
+  const overlayId = `${graphType}-graph-fullscreen-overlay`;
+  const bodyId = `fullscreen-${graphType}-graph-body`;
+  const originalContainerId = `trends-content-injection`; // The parent of all graph wrappers
+
+  const overlay = document.getElementById(overlayId);
+  const body = document.getElementById(bodyId);
+  const originalContainer = document.getElementById(originalContainerId);
+
+  if (!overlay || !body || !originalContainer) {
+    console.error(`Missing elements for graph type: ${graphType}`);
+    return;
+  }
+
+  const isOpening = overlay.classList.contains('hidden');
+  if (isOpening) {
+    body.innerHTML = originalContainer.querySelector(`.graph-clickable-wrapper[data-graph-type="${graphType}"]`).innerHTML;
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden'; // Lock background scrolling
+  } else {
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+    // Re-render the trends card to restore the original content
+    if (typeof _updateTrendsCard === 'function' && lastApiResult) {
+      _updateTrendsCard(lastApiResult);
+    }
+  }
+};
 </script>
