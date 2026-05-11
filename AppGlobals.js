@@ -1257,7 +1257,7 @@ function searchUnsplash(query) {
  * Serves the Bucket List management dialog.
  */
 function showBucketListDialog(isSelectionDisabled = false) {
-  const template = HtmlService.createTemplateFromFile('BucketListDialog2');
+  const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
   template.isSelectionDisabled = isSelectionDisabled;
   return template.evaluate().getContent();
 }
