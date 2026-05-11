@@ -454,11 +454,6 @@ function _updateAdviceTipsCard(r) {
 function _updateTrendsCard(r) {
   const contentIn = document.getElementById('trends-content-injection');
   if (contentIn) {
-    let html = ``;
-    if (r.temperatureGraphHtml) html += `<div style="margin-bottom: 20px;">${r.temperatureGraphHtml}</div>`;
-    if (r.rainGraphHtml) html += `<div style="margin-bottom: 20px;">${r.rainGraphHtml}</div>`;
-    if (r.windGraphHtml) html += `<div style="margin-bottom: 20px;">${r.windGraphHtml}</div>`;
-
     const card = document.getElementById('trends-card-id');
     if (card && r.environmentalTrendsBg) {
       card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${r.environmentalTrendsBg}')`;
@@ -473,7 +468,7 @@ function _updateTrendsCard(r) {
       else card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${bgImg}')`;
     };
 
-    contentIn.innerHTML = html || `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">No hourly data available for trends.</div>`;
+    contentIn.innerHTML = r.envTrendsContentHtml || `<div style="padding: 10px; opacity: 0.6; font-size: 11px; text-align: center; border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">No hourly data available for trends.</div>`;
   }
 }
 
