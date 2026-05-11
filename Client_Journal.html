@@ -174,7 +174,7 @@ window.populateReviewSection = function() {
 
   html += `
     <div style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
-      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: var(--accent); font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📄 EXPORT PDF</button>
+      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: var(--accent); font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
       <button onclick="window.shareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
     </div>
   `;
@@ -1483,7 +1483,7 @@ window.renderTripLogs = function(query = '') {
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
           <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
-          <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📄</button>
+          <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
           <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
       container.appendChild(row);
@@ -1518,7 +1518,7 @@ window.renderTripLogs = function(query = '') {
       actionButtonsHtml: `
         <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
         <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
-        <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📄</button>
+        <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
       `,
       isPastLog: true // Indicate this is a past log
     });
@@ -1761,7 +1761,7 @@ function _renderLogDetailsHtml(logEntry, index) {
       </div>
 
       <div style="margin-top: 30px; display: flex; gap: 12px;">
-        <button onclick="window.downloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📄 DOWNLOAD MISSION PDF</button>
+        <button onclick="window.downloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📝 DOWNLOAD MISSION PDF</button>
         <button onclick="closeWebAppModal()" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
       </div>
     </div>
