@@ -1,0 +1,427 @@
+<script>
+/**
+ * Component_UnifiedGearDialog.html
+ * Encapsulates the multi-step wizard for adding and editing trip-specific gear items.
+ */
+
+window._unifiedState = {
+  mode: 'create', // 'view', 'edit', 'create'
+  step: 1,
+  sourceEl: null,
+  data: {
+    id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
+    temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
+    section: 'essentials', 
+    isRec: false, logicKey: '', logicType: '', logicSection: ''
+  }
+};
+
+window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey = null) {
+  if (event) event.stopPropagation();
+  
+  // 1. Initialize State
+  window._unifiedState = {
+    mode: mode, // 'view', 'edit', 'create'
+    step: 1,
+    sourceEl: (source instanceof HTMLElement) ? source : null,
+    data: {
+      id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
+      temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
+      section: sectionKey || 'essentials', 
+      isRec: false, logicKey: '', logicType: '', logicSection: sectionKey
+    }
+  };
+
+  // 2. Hydrate Data
+  if (window._unifiedState.sourceEl) {
+    const el = window._unifiedState.sourceEl;
+    const d = window._unifiedState.data;
+    d.name = el.getAttribute('data-name') || '';
+    d.weight = parseFloat(el.getAttribute('data-weight') || 0);
+    d.category = el.getAttribute('data-category') || 'Other';
+    d.type = el.getAttribute('data-worn') === 'true' ? 'worn' : (el.getAttribute('data-cons') === 'true' ? 'cons' : 'carry');
+    d.isRec = el.getAttribute('data-rec') === 'true';
+    d.imgUrl = el.getAttribute('data-img') || '';
+    d.icon = el.getAttribute('data-icon') || '📦';
+    d.desc = el.getAttribute('data-desc') || '';
+    d.temp = el.getAttribute('data-temp') || '';
+    d.id = el.getAttribute('data-custom-id') || '';
+    d.logicKey = el.getAttribute('data-logic-key') || '';
+    d.logicType = el.getAttribute('data-logic-type') || '';
+    d.logicSection = el.getAttribute('data-section') || '';
+    // If editing an existing item, try to find its saved section
+    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    const saved = items.find(i => i.id === d.id || i.name === d.name);
+    if (saved?.section) d.section = saved.section;
+
+  } else if (mode === 'edit' && source?.id) {
+    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    const item = items.find(i => i.id === source.id);
+    if (item) {
+      window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'), section: item.section || 'essentials' };
+    }
+  }
+
+  if (mode === 'create') {
+    window._unifiedState.data.logicSection = sectionKey;
+    if (['clothing', 'dog'].includes(sectionKey)) window._unifiedState.data.type = 'worn';
+    else if (sectionKey === 'nutrition') window._unifiedState.data.type = 'cons';
+  }
+
+  window._renderUnifiedDialog();
+};
+
+window._renderUnifiedDialog = function() {
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  const s = window._unifiedState;
+  const d = s.data;
+  const step = s.step;
+
+  modalTitle.innerText = s.mode === 'create' ? "🚀 NEW COMPONENT" : "🛠️ ITEM EDITOR";
+
+  // Use 2 steps instead of 3 for a tighter feel
+  const totalSteps = 2;
+
+  let html = `<div style="padding: 15px; color: #eee;">
+      <div class="stepper" style="margin-bottom: 15px; gap: 8px; justify-content: center;">
+        ${[1,2].map(i => `<div class="dot ${i === step ? 'active' : ''}" style="width: 6px; height: 6px;"></div>`).join('')}
+      </div>
+
+      <div id="step-1" class="${step !== 1 ? 'hidden' : ''}">`;
+
+  // Mini Header for Edit Mode
+  if (s.mode === 'edit') {
+    html += `
+      <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 15px; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+        <div style="font-size: 24px;">${d.icon}</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${d.name}</div>
+          <div style="font-size: 11px; opacity: 0.5;">Current: ${d.weight.toFixed(3)}kg • ${d.category}</div>
+        </div>
+      </div>`;
+  }
+
+  html += `
+    <!-- Row 1: Icon & Name -->
+    <div style="display: flex; gap: 10px; margin-bottom: 12px; align-items: flex-end;">
+      <div class="log-textarea-group" style="flex: 0 0 45px; margin: 0; position: relative;">
+        <label style="font-size: 9px; font-weight: 800; color: #555;">ICON</label>
+        <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" 
+             style="margin-top:4px; height:36px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;">${d.icon}</div>
+        <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:200px; display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; padding:10px;">
+          ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:18px; text-align:center;">${i}</span>`).join('')}
+        </div>
+      </div>
+      <div class="log-textarea-group" style="flex: 1; margin: 0; position: relative;">
+        <label style="font-size: 9px; font-weight: 800; color: #555;">🏷️ ITEM NAME</label>
+        <input type="text" id="unified-name" class="log-textarea" style="height:36px; font-size:13px; margin-top:4px; padding: 0 10px;" 
+               value="${d.name}" placeholder="e.g. Hiking Umbrella" 
+               oninput="window._handleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
+        <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Mission Section -->
+    <div class="log-textarea-group" style="margin-bottom: 12px;">
+      <label style="font-size: 9px; font-weight: 800; color: #555;">📂 MISSION SECTION</label>
+      <div id="unified-section-btns" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px;">
+        ${[
+          {id:'clothing', i:'🧥', l:'CLOTH'}, {id:'dog', i:'🐾', l:'DOG'}, 
+          {id:'sleep', i:'🛌', l:'SLEEP'}, {id:'nutrition', i:'🍎', l:'NUTRI'}, 
+          {id:'essentials', i:'📦', l:'ESSEN'}
+        ].map(item => `
+          <div class="option-opt ${d.section === item.id ? 'active' : ''}" 
+               onclick="window._handleSectionAutoCategory('${item.id}')" 
+               style="padding: 6px 0; font-size: 8px; border-radius: 8px; min-height: auto;">
+            <span style="font-size: 16px; margin-bottom: 2px; display: block;">${item.i}</span>${item.l}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Row 3: Category & Type -->
+    <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; margin-bottom: 12px;">
+      <div class="log-textarea-group" style="margin: 0;">
+        <label style="font-size: 9px; font-weight: 800; color: #555;"> CATEGORY</label>
+        <select id="unified-cat" class="log-textarea" style="margin-top:4px; height:34px; font-size:11px; padding: 0 8px;">
+          <option value="Base Gear" ${d.category === 'Base Gear' ? 'selected' : ''}>Base Gear</option>
+          <option value="Clothing" ${d.category === 'Clothing' ? 'selected' : ''}>Clothing</option>
+          <option value="Safety" ${d.category === 'Safety' ? 'selected' : ''}>Safety</option>
+          <option value="Electronics" ${d.category === 'Electronics' ? 'selected' : ''}>Electronics</option>
+          <option value="Tools" ${d.category === 'Tools' ? 'selected' : ''}>Tools</option>
+          <option value="Nutrition" ${d.category === 'Nutrition' ? 'selected' : ''}>Nutrition</option>
+          <option value="Sleep" ${d.category === 'Sleep' ? 'selected' : ''}>Sleep</option>
+          <option value="Luxury" ${d.category === 'Luxury' ? 'selected' : ''}>Luxury</option>
+          <option value="Other" ${d.category === 'Other' ? 'selected' : ''}>Other</option>
+        </select>
+      </div>
+      <div class="log-textarea-group" style="margin: 0;">
+        <label style="font-size: 9px; font-weight: 800; color: #555;">⚙️ LOGISTICS</label>
+        <div style="display: flex; gap: 4px; margin-top: 4px;">
+          <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()" style="flex:1; padding: 6px 0; font-size:8px; min-height: auto;">🎒 PACK</div>
+          <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()" style="flex:1; padding: 6px 0; font-size:8px; min-height: auto;">👕 WEAR</div>
+          <div class="option-opt ${d.type === 'cons' ? 'active' : ''}" onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()" style="flex:1; padding: 6px 0; font-size:8px; min-height: auto;">🍶 CONS</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: Weight -->
+    <div style="background: rgba(255,255,255,0.04); padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 10px;">
+      <span style="font-size: 9px; font-weight: 900; color: #666;">WEIGHT</span>
+      <input type="range" id="unified-weight" min="0" max="5000" step="5" value="${Math.round(d.weight * 1000)}" 
+             class="log-slider" style="margin: 0; height: 4px; flex: 1;"
+             oninput="document.getElementById('unified-weight-num').value = this.value; window._unifiedState.data.weight = this.value/1000;">
+      <div style="display: flex; align-items: center; gap: 3px; background: #000; padding: 3px 6px; border-radius: 6px; border: 1px solid #333;">
+        <input type="number" id="unified-weight-num" value="${Math.round(d.weight * 1000)}" 
+               style="width: 40px; height: 18px; background: none; border: none; color: var(--accent); font-family: monospace; font-size: 13px; font-weight: 800; text-align: right; outline: none;"
+               oninput="document.getElementById('unified-weight').value = this.value; window._unifiedState.data.weight = this.value/1000;">
+        <small style="font-size: 8px; color: #555; font-weight: 800;">G</small>
+      </div>
+      <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size: 14px; opacity: 0.6;" title="Magic Auto-Estimate">✨</span>
+    </div>
+  </div>
+
+  <div id="step-2" class="${step !== 2 ? 'hidden' : ''}">
+    <!-- Row 1: Image -->
+    <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px;">
+      <div class="log-textarea-group" style="flex: 1; margin: 0; min-width: 0;">
+        <label style="font-size: 9px; font-weight: 800; color: #555;">🖼️ IMAGE URL</label>
+        <div style="display:flex; gap: 5px; margin-top:4px;">
+          <input type="text" id="unified-img" class="log-textarea" style="height:34px; font-size: 11px; flex: 1;" value="${d.imgUrl}" placeholder="https://..." 
+                 oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
+          <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent((document.getElementById('unified-name')?.value || window._unifiedState.data.name)) + '&tbm=isch', '_blank')" 
+                  style="width: 34px; height: 34px; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px;">🔍</button>
+        </div>
+      </div>
+      <div style="width: 44px; height: 44px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <img id="unified-preview-small" src="${d.imgUrl}" class="${d.imgUrl ? '' : 'hidden'}" style="width: 100%; height: 100%; object-fit: cover;">
+        <span class="${d.imgUrl ? 'hidden' : ''}" style="opacity: 0.2; font-size: 14px;">📸</span>
+      </div>
+    </div>
+
+    <!-- Row 2: Description -->
+    <div class="log-textarea-group" style="margin-bottom: 12px;">
+      <label style="font-size: 9px; font-weight: 800; color: #555; display: flex; justify-content: space-between; align-items: center;">
+        <span>📝 TECHNICAL NOTES</span>
+        <span onclick="window._autoSuggestTechnicalNotes()" style="cursor:pointer; background: rgba(52, 152, 219, 0.1); padding: 2px 6px; border-radius: 4px; color: var(--accent); font-size: 8px;">✨ SUGGEST</span>
+      </label>
+      <textarea id="unified-desc" class="log-textarea" rows="2" style="margin-top:4px; padding: 8px; font-size:11px;" placeholder="Technical specs...">${d.desc}</textarea>
+    </div>
+
+    <!-- Row 3: Sync -->
+    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #888; font-size: 10px; font-weight: 800; text-transform: uppercase;">
+      <input type="checkbox" id="unified-sync" style="width: 16px; height: 16px; margin: 0;" ${d.sync ? 'checked' : ''}> 
+      <span>Sync to Global Library</span>
+    </label>
+  </div>
+
+  <!-- Footer Actions -->
+  <div style="margin-top: 15px; display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; gap: 8px;">
+      ${step > 1 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step--; window._renderUnifiedDialog()" style="flex: 1; background: #2a2a2a; border: 1px solid #444; margin:0; height: 40px; font-size: 11px;">← BACK</button>` : ''}
+      ${step < totalSteps ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step++; window._renderUnifiedDialog()" style="flex: 1.5; background: #333; margin:0; height: 40px; font-size: 11px; border: 1px solid #444; font-weight: 800;">ADVANCED SPECS ⮕</button>` : ''}
+    </div>
+    
+    <div style="display: flex; gap: 8px;">
+      ${d.id ? `<button onclick="window._deleteUnifiedItem('${d.id}', '${d.name.replace(/'/g, "\\'")}')" style="flex: 0 0 40px; background: rgba(231, 76, 60, 0.05); border: 1px solid rgba(231, 76, 60, 0.2); color: #ff7675; margin:0; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 14px;">🗑️</button>` : ''}
+      <button id="unified-main-submit" onclick="window._submitUnifiedItem()" 
+              style="flex: 1; background: ${s.mode === 'edit' ? 'var(--accent)' : '#2ecc71'}; margin:0; font-weight:900; height: 40px; font-size: 13px; border: none; letter-spacing: 1px;"
+              ${!d.name.trim() ? 'disabled' : ''}>
+        ${s.mode === 'edit' ? '💾 UPDATE ITEM' : '🚀 ADD TO PACK'}
+      </button>
+    </div>
+  </div>
+</div>`;
+
+  modalBody.innerHTML = html;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+};
+
+window._saveUnifiedStep = function() {
+  const s = window._unifiedState;
+  if (s.step === 1) {
+    s.data.name = document.getElementById('unified-name')?.value || '';
+    s.data.weight = (parseFloat(document.getElementById('unified-weight')?.value) || 0) / 1000;
+    s.data.category = document.getElementById('unified-cat')?.value || 'Other';
+    // Type is updated immediately via onclick in the UI
+  } else if (s.step === 2) {
+    s.data.imgUrl = document.getElementById('unified-img')?.value || '';
+    s.data.desc = document.getElementById('unified-desc')?.value || '';
+    s.data.sync = document.getElementById('unified-sync')?.checked || false;
+  }
+};
+
+window._submitUnifiedItem = function() {
+  window._saveUnifiedStep();
+  const d = window._unifiedState.data;
+  if (!d.name) return alert("Item Name is required.");
+
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const newItem = { 
+    id: d.id || 'custom_' + Date.now(), 
+    name: d.name, weight: d.weight, isWorn: d.type === 'worn', 
+    isConsumable: d.type === 'cons', category: d.category, 
+    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon,
+    section: d.section || 'essentials'
+  };
+
+  if (d.id) {
+    const idx = customItems.findIndex(i => i.id === d.id);
+    if (idx > -1) customItems[idx] = newItem;
+  } else { customItems.push(newItem); }
+
+  localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
+  if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
+
+  closeWebAppModal();
+  window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+  showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
+};
+
+window._deleteUnifiedItem = function(id, name) {
+  if (!confirm(`Remove "${name}" from this trip?`)) return;
+  let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  items = items.filter(i => i.id !== id);
+  localStorage.setItem('custom_gear_items', JSON.stringify(items));
+  
+  closeWebAppModal();
+  window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+  showToast(`Removed ${name}`);
+};
+
+window._handleUnifiedNameInput = function(val) {
+  const dropdown = document.getElementById('unified-autocomplete');
+  if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+  const query = val.toLowerCase();
+  window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => i.name.toLowerCase().includes(query)).slice(0, 6);
+  if (window._currentUnifiedMatches.length === 0) {
+    if(dropdown) dropdown.classList.add('hidden');
+    return;
+  }
+  dropdown.innerHTML = window._currentUnifiedMatches.map((m, idx) => `
+    <div class="autocomplete-item" onclick="window._selectUnifiedLibraryItem(${idx})">
+      <span style="font-size:18px;">${m.icon}</span>
+      <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
+        <span style="font-weight:700; color:#fff;">${m.name}</span>
+        <span style="font-size:10px; color:#777;">${m.category}</span>
+      </div>
+      <span class="item-meta">${m.weight.toFixed(3)}kg</span>
+    </div>`).join('');
+  dropdown.classList.remove('hidden');
+};
+
+window._selectUnifiedLibraryItem = function(idx) {
+  const item = window._currentUnifiedMatches[idx];
+  if (!item) return;
+  const d = window._unifiedState.data;
+  d.name = item.name;
+  d.weight = item.weight;
+  d.icon = item.icon;
+  d.category = item.category;
+  d.type = item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry');
+  d.imgUrl = item.imgUrl || "";
+  d.desc = item.desc || "";
+  d.temp = item.tempRange || "";
+  
+  const dropdown = document.getElementById('unified-autocomplete');
+  if (dropdown) dropdown.classList.add('hidden');
+  
+  window._renderUnifiedDialog();
+};
+
+window._handleSectionAutoCategory = function(val) {
+  const s = window._unifiedState;
+  const mapping = {
+    'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing' },
+    'dog': { cat: 'Clothing', icon: '🐾', type: 'worn', section: 'dog' },
+    'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep' },
+    'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition' },
+    'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials' }
+  };
+
+  if (mapping[val]) {
+    s.data.category = mapping[val].cat;
+    s.data.icon = mapping[val].icon;
+    s.data.type = mapping[val].type;
+    s.data.section = mapping[val].section;
+  }
+  window._renderUnifiedDialog();
+};
+
+window._autoEstimateUnifiedWeight = function() {
+  const name = (document.getElementById('unified-name')?.value || window._unifiedState.data.name).toLowerCase();
+  const weightEl = document.getElementById('unified-weight-num');
+  const rangeEl = document.getElementById('unified-weight');
+  if (!name || !weightEl) return;
+
+  let est = 100; // Default to 100g
+  if (name.includes("tent")) est = 950;
+  else if (name.includes("quilt") || name.includes("bag")) est = 700;
+  else if (name.includes("pad")) est = 450;
+  else if (name.includes("jacket") || name.includes("puffy") || name.includes("fleece")) est = 350;
+  else if (name.includes("stove") || name.includes("electronics") || name.includes("powerbank")) est = 250;
+  else if (name.includes("water") || name.includes("food")) est = 500;
+
+  weightEl.value = est.toFixed(0);
+  rangeEl.value = est.toFixed(0);
+  window._unifiedState.data.weight = est / 1000;
+  showToast("Weight estimated ✨");
+};
+
+window._autoSuggestTechnicalNotes = function() {
+  const name = (document.getElementById('unified-name')?.value || window._unifiedState.data.name).toLowerCase();
+  const descEl = document.getElementById('unified-desc');
+  if (!name || !descEl) return;
+
+  const patterns = [
+    { keys: ["battery", "powerbank", "phone", "charger"], spec: "10000mAh | USB-C PD" },
+    { keys: ["tent", "tarp", "bivy"], spec: "3-Season | 15D Silnylon" },
+    { keys: ["quilt", "bag"], spec: "20°F Limit | 850 Fill" },
+    { keys: ["pad", "mat"], spec: "R-Value: 4.2" },
+    { keys: ["stove", "burner"], spec: "Canister | Titanium" },
+    { keys: ["headlamp", "flashlight", "torch"], spec: "400 Lumens | IPX8" },
+    { keys: ["filter"], spec: "0.1 Micron | Hollow Fiber" }
+  ];
+
+  const found = patterns.find(p => p.keys.some(k => name.includes(k)));
+  if (found) {
+    const current = descEl.value.trim();
+    descEl.value = current ? current + " | " + found.spec : found.spec;
+    window._unifiedState.data.desc = descEl.value;
+    showToast("Technical specs suggested ✨");
+  } else {
+    showToast("No tech patterns matched.");
+  }
+};
+</script>
+
+<style>
+  .autocomplete-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: #1e1e1e; border: 1px solid #444;
+    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
+    z-index: 2000; max-height: 220px; overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .autocomplete-item {
+    padding: 12px 15px; border-bottom: 1px solid #333;
+    cursor: pointer; display: flex; align-items: center; gap: 12px;
+    font-size: 14px; transition: background 0.2s;
+  }
+  .autocomplete-item:hover { background: rgba(52, 152, 219, 0.15); color: var(--accent); }
+  .autocomplete-item .item-meta { font-size: 10px; color: #777; margin-left: auto; font-family: monospace; }
+
+  .btn-cust-submit {
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .btn-cust-submit:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.2);
+    box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
+  }
+  .btn-cust-submit:active { transform: translateY(0) scale(0.98); }
+</style>

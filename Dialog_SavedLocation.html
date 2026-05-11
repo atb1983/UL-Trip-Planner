@@ -151,11 +151,22 @@
           }
 
           try {
-            // Parallel initialization: Fetch data while finding location
-            const [places, loc] = await Promise.all([
-              new Promise((res, rej) => srv.withSuccessHandler(res).withFailureHandler(rej).getFavoritePlaces()),
-              this.getPos()
-            ]);
+            console.log("> [BUCKET-V2] init() - Requesting position...");
+            // First, get the user's position
+            const loc = await this.getPos();
+            console.log("> [BUCKET-V2] init() - Position received:", loc);
+            this.state.coords = loc;
+
+            let places = [];
+            console.log("> [BUCKET-V2] init() - Requesting places from server...");
+            
+            places = await new Promise((res, rej) => {
+              const handler = srv.withSuccessHandler(res).withFailureHandler(rej);
+              console.log(`> [BUCKET-V2] init() - Dispatching getFavoritePlaces call. Params: lat=${loc?.lat}, lon=${loc?.lon}`);
+              if (loc && loc.lat !== null && loc.lon !== null) handler.getFavoritePlaces(loc.lat, loc.lon);
+              else handler.getFavoritePlaces();
+            });
+            console.log(`> [BUCKET-V2] init() - Server returned ${places?.length || 0} items.`);
 
             this.state.items = Array.isArray(places) ? places : [];
             this.state.coords = loc;
@@ -324,13 +335,18 @@
         /* Utils */
         getPos() {
           return new Promise(resolve => {
-            if (!navigator.geolocation) return resolve(null);
+            if (!navigator.geolocation) {
+              console.warn("> [BUCKET-V2] Geolocation API not supported.");
+              return resolve(null);
+            }
+            console.log("> [BUCKET-V2] getPos() - Requesting browser position...");
             navigator.geolocation.getCurrentPosition(
               p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
               () => {
+                console.log("> [BUCKET-V2] getPos() - GPS failed. Falling back to IP Geolocation...");
                 this.server.withSuccessHandler(res => {
-                  if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
-                  else resolve(null);
+                  if (res) { console.log("> [BUCKET-V2] getPos() - IP success."); resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) }); }
+                  else { console.warn("> [BUCKET-V2] getPos() - IP failed."); resolve(null); }
                 }).getIpLocation();
               },
               { timeout: 5000 }

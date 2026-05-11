@@ -1043,47 +1043,27 @@ function migrateToMongoDB() {
 /**
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
-function getFavoritePlaces() {
+function getFavoritePlaces(lat, lon) {
   const props = PropertiesService.getUserProperties();
   const stored = props.getProperty('FAVORITE_PLACES');
-  if (stored) return JSON.parse(stored);
+  let favorites = stored ? JSON.parse(stored) : [];
+  console.log(`> [BUCKET] Retrieved ${favorites.length} saved favorites.`);
   
-  const defaults = [
-    { name: "Yosemite, US", wiki: "https://en.wikipedia.org/wiki/Yosemite_National_Park", voyage: "https://en.wikivoyage.org/wiki/Yosemite_National_Park", img: "https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?auto=format&fit=crop&w=400&q=80", lat: 37.8651, lon: -119.5383, note: "The crown jewel of the Sierra Nevada." },
-    { name: "Chamonix, FR", wiki: "https://en.wikipedia.org/wiki/Chamonix", voyage: "https://en.wikivoyage.org/wiki/Chamonix", img: "https://images.unsplash.com/photo-1549405626-4d0f622d091e?auto=format&fit=crop&w=400&q=80", lat: 45.9237, lon: 6.8694, note: "Gateway to Mont Blanc and the high Alps." },
-    { name: "Torres del Paine, CL", wiki: "https://en.wikipedia.org/wiki/Torres_del_Paine_National_Park", voyage: "https://en.wikivoyage.org/wiki/Torres_del_Paine_National_Park", img: "https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=400&q=80", lat: -51.0, lon: -73.0, note: "Patagonian wilderness at its finest." }
-  ];
-
-  const ipLoc = WeatherCoordinator.getIpLocation();
-  if (ipLoc && ipLoc.city) {
-    const localPlaces = [
-      { 
-        name: `${ipLoc.city}, ${ipLoc.country_code2}`, 
-        wiki: "", 
-        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(ipLoc.city)}`,
-        img: "https://images.unsplash.com/photo-1501785888041-af3ba6f60060?auto=format&fit=crop&w=400&q=80", 
-        lat: parseFloat(ipLoc.latitude), 
-        lon: parseFloat(ipLoc.longitude),
-        note: "Explore your current base of operations."
-      }
-    ];
-
-    // Add a broader regional placeholder (Province/State)
-    if (ipLoc.state_prov && ipLoc.state_prov !== ipLoc.city) {
-      localPlaces.push({
-        name: `${ipLoc.state_prov}, ${ipLoc.country_code2}`,
-        wiki: "",
-        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(ipLoc.state_prov)}`,
-        img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80",
-        lat: parseFloat(ipLoc.latitude) + 0.05,
-        lon: parseFloat(ipLoc.longitude) - 0.05,
-        note: "Discover wilderness in your wider region."
-      });
-    }
-    return [...localPlaces, ...defaults];
+  // If coordinates are provided, supplement favorites with dynamic nearby discovery
+  const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);
+  if (hasCoords) {
+    console.log(`> [BUCKET] Coordinates detected (${lat}, ${lon}). Initiating discovery scan...`);
+    const nearby = fetchNearbyLocations(lat, lon); // fetchNearbyLocations already slices to 20
+    
+    // De-duplicate: remove nearby suggestions that are already in favorites by name
+    const favNames = new Set(favorites.map(f => f.name.toLowerCase().trim()));
+    const discovery = nearby.filter(n => !favNames.has(n.name.toLowerCase().trim()));
+    
+    console.log(`> [BUCKET] Merged ${discovery.length} discovered locations with ${favorites.length} favorites.`);
+    return [...favorites, ...discovery];
   }
   
-  return defaults;
+  return favorites;
 }
 
 /**
@@ -1091,9 +1071,13 @@ function getFavoritePlaces() {
  */
 function fetchNearbyLocations(lat, lon) {
   try {
-    const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=10000&gslimit=50&format=json&origin=*`;
+    const radius = 50000; // Regional scan: 50km radius for better landmark discovery
+    console.log(`> [NEARBY] Fetching nearby locations for lat: ${lat}, lon: ${lon}`);
+    const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=50&format=json&origin=*`;
+    console.log(`> [NEARBY] Wikipedia GeoSearch URL: ${url}`);
     const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (response.getResponseCode() !== 200) return [];
+    console.log(`> [NEARBY] Wikipedia GeoSearch Response Code: ${response.getResponseCode()}`);
+    if (response.getResponseCode() !== 200) { console.warn(`> [NEARBY] Wikipedia GeoSearch failed with code ${response.getResponseCode()}`); return []; }
     
     const data = JSON.parse(response.getContentText());
     const results = data.query.geosearch || [];
@@ -1102,7 +1086,9 @@ function fetchNearbyLocations(lat, lon) {
     // Batch fetch thumbnails and short extracts
     const titles = results.map(r => r.title).join('|');
     const enrichedUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles)}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
+    console.log(`> [NEARBY] Wikipedia Enriched URL: ${enrichedUrl}`);
     const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
+    console.log(`> [NEARBY] Wikipedia Enriched Response Code: ${enrichedRes.getResponseCode()}`);
     const enrichedData = JSON.parse(enrichedRes.getContentText());
     const pages = enrichedData.query.pages || {};
 
@@ -1118,16 +1104,18 @@ function fetchNearbyLocations(lat, lon) {
 
       return {
         name: name,
-        lat: r.lat,
-        lon: r.lon,
+        lat: parseFloat(r.lat),
+        lon: parseFloat(r.lon),
         img: page.thumbnail ? page.thumbnail.source : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
-        details: details,
+        details: details || "Landmark discovered via regional geosearch.",
         wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
-        isLocal: true,
+        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
+        isLocal: true, 
         priority: priority
       };
     });
 
+    console.log(`> [NEARBY] Processed ${items.length} nearby items.`);
     return items.sort((a, b) => b.priority - a.priority).slice(0, 20);
   } catch (e) {
     console.error("> [RPC] Nearby fetch failed:", e.message);
