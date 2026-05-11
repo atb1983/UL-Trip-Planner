@@ -75,7 +75,10 @@ const TripDashboardComponent = {
    */
   renderGrid(sections, sectionIcons) {
     if (!sections || sections.length === 0) return "";
-    const gridItems = sections.map((s, i) => s.replace('SUMMARY_ICON', sectionIcons[i] || '⭕')).join('');
+    const gridItems = sections.map((s, i) => {
+      const item = s.replace('SUMMARY_ICON', sectionIcons[i] || '⭕');
+      return `<div style="--node-idx: ${i}">${item}</div>`;
+    }).join('');
     return `<div class="briefing-sections-grid">${gridItems}</div>`;
   },
 
@@ -97,9 +100,9 @@ const TripDashboardComponent = {
           100% { transform: translateY(0px) rotate(-15deg); }
         }
         @keyframes statusAlertPulse {
-          0% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.5; transform: scale(1.1); }
-          100% { opacity: 1; transform: scale(1); }
+          0% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 0px currentColor); }
+          50% { opacity: 0.7; transform: scale(1.05); filter: drop-shadow(0 0 8px currentColor); }
+          100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 0px currentColor); }
         }
         .status-alert-blink {
           animation: statusAlertPulse 1.2s ease-in-out infinite;
@@ -108,14 +111,11 @@ const TripDashboardComponent = {
         .dashboard-card-animate {
           animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
         }
-        .briefing-sections-grid > div:nth-child(1) { animation-delay: 0.1s; }
-        .briefing-sections-grid > div:nth-child(2) { animation-delay: 0.15s; }
-        .briefing-sections-grid > div:nth-child(3) { animation-delay: 0.2s; }
-        .briefing-sections-grid > div:nth-child(4) { animation-delay: 0.25s; }
-        .briefing-sections-grid > div:nth-child(5) { animation-delay: 0.3s; }
-        .briefing-sections-grid > div:nth-child(6) { animation-delay: 0.35s; }
-        .briefing-sections-grid > div:nth-child(7) { animation-delay: 0.4s; }
-        .briefing-sections-grid > div:nth-child(8) { animation-delay: 0.45s; }
+        /* Use a loop or dynamic generation for staggered delays if using a CSS preprocessor, 
+           otherwise standard nth-child is best for raw CSS. */
+        .briefing-sections-grid > div {
+           animation-delay: calc(var(--node-idx, 0) * 0.05s + 0.1s);
+        }
         .briefing-bg-overlay { animation: floatIcon 12s ease-in-out infinite; }
         .briefing-bg-overlay-secondary { animation: floatIconReverse 18s ease-in-out infinite; }
       </style>`;

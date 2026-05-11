@@ -88,231 +88,27 @@ class MissionPlanner {
 
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
     const reportData = SituationReportPresenter.prepare(missionContext);
-    console.log("> [JOURNAL-LOG] Presenter returned journal length:", (reportData.journalTechNotes || "").length);
-    
-    // Final UI Preparation: Wrap all gear items in packable icons ONLY after all logic is complete and before rendering
-    const wrapInIcons = (obj) => {
-      for (const key in obj) {
-        let val = obj[key];
-        if (val && val !== "-" && val !== "None" && typeof val === 'string') {
-          // Identify if this is a clothing rule that can be "Tuned"
-          const isTuneable = ['active', 'static', 'shell', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'].includes(key);
-          const isTuneableSleep = ['pad', 'tent', 'bag', 'base', 'acc'].includes(key);
-          const isTuneableDog = ['active', 'sleep', 'extra'].includes(key);
 
-          let logicContext = null;
-          if (isTuneable) { // Clothing
-            logicContext = { key: overrideKey, type: key, section: 'clothing' };
-          } else if (isTuneableSleep) { // Sleep System
-            logicContext = { key: overrideKey, type: key, section: 'sleep' };
-          } else if (isTuneableDog) { // Dog Gear
-            logicContext = { key: overrideKey, type: key, section: 'dog' };
-          }
-
-          const renderedParts = val.split(" + ").filter(p => p.trim() !== "").map(part => {
-            const isRecommended = part.includes('style="color: #e67e22;"'); 
-            const rawName = part.replace(/<[^>]*>?/gm, '').trim();
-            // Resolve official name from totalList for accurate packed status check
-            const itemInTotalList = uniqueList.find(i => CommonUtils.normalizeGearName(i.name) === CommonUtils.normalizeGearName(rawName));
-            const officialName = itemInTotalList ? itemInTotalList.name : rawName; // Use official name for packing status
-            const est = this._getEstimatedWeight(rawName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides);
-            // Check packed status using the official name
-            const isPacked = packedItems.includes(officialName);
-            
-            let currentIsConsumable = est.isConsumable;
-            let currentIsWorn = est.isWorn;
-
-            // Apply new logic based on the section and key
-            if (obj === result.clothing) { // Clothing section
-              if (['active', 'static', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'].includes(key)) {
-                currentIsWorn = true;
-              } else if (key === 'shell' || key === 'extra') {
-                currentIsWorn = false; // Shell and extra clothing are packed
-              }
-            } else if (obj === result.dog) { // Dog clothing section
-              currentIsWorn = true;
-            } else if (obj === result.sleep) { // Sleep system section
-              currentIsWorn = false; // Sleep system items are packed
-            }
-            // Nutrition & Hydration items are handled by their `est.isConsumable` property from `_getEstimatedWeight`
-            // or when they are explicitly added to `uniqueList` in `_compileFinalGearList`.
-            // We don't need to override `isConsumable` here unless it's a general rule for all items in a section.
-
-            return SituationReportView.renderPackableItem(rawName, isPacked, est.weight, est.icon, est.category, currentIsConsumable, currentIsWorn, isRecommended, "", logicContext, est.imgUrl, est.desc, est.tempRange);
-          });
-          // For 'extra' recommended items, join without ' + ' to allow each item to occupy its own row.
-          obj[key] = renderedParts.join(key === 'extra' ? '' : ' + ');
-        }
-      }
-    };
-    wrapInIcons(result.clothing);
-    wrapInIcons(result.sleep);
-    wrapInIcons(result.dog);
-
-    result.briefing = reportData.briefing; // Contains score, modeLabel, location, updateInfo, severityColor, sections
-    result.briefing.activityIcon = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾"))); // Ensure activityIcon is set
-    
-    // Ensure Wizard Phase definitions exist
-    result.journalConfig = reportData.journalConfig || {
-      isSimpleMission: (duration === 'quick'),
-      activePhases: [
-        { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
-        { id: 'logistics', title: 'Stats', icon: '📊', sections: ['activity-logistics-section', 'pack-weight-analysis-section'] },
-        { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
-        { id: 'performance', title: 'Tech', icon: '⚙️', sections: ['technical-performance-section'] },
-        { id: 'resources', title: 'Supply', icon: '💧', sections: ['resources-fuel-section'] },
-        { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
-        { id: 'review', title: 'Finish', icon: '🏁', sections: ['journal-review-section'] }
-      ]
+    // Merge Data: Combine Planner logic with Presenter's UI output.
+    const finalResult = {
+      ...result,
+      ...reportData,
+      totalList: uniqueList,
+      weight: uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2),
+      nutritionMeta: nutrition
     };
 
-    // Generate the card and the grid separately
-    result.briefingHtml = TripDashboardComponent.renderBriefing(reportData.briefing);
-    result.sectionsHtml = TripDashboardComponent.renderGrid(reportData.briefing.sections, reportData.briefing.sectionIcons);
-    result.gearSummaryHtml = SituationReportView.renderGearLogisticsSummary(reportData.gearLogistics);
-    result.overallReflection = reportData.overallReflection; // Add overallReflection to result
-    result.pulseContentHtml = reportData.pulseContentHtml;
-    result.timelineContentHtml = reportData.timelineContentHtml;
-    result.visibilityContentHtml = reportData.visibilityContentHtml;
-    result.gearLogicContentHtml = reportData.gearLogicContentHtml;
-    result.envTacticsContentHtml = reportData.envTacticsContentHtml;
-    result.celestialOutlookHtml = reportData.celestialOutlookHtml;
-    result.envTrendsContentHtml = reportData.envTrendsContentHtml;
-    result.forecastContentHtml = reportData.forecastContentHtml;
-    result.equipmentLoadoutHtml = reportData.equipmentLoadoutHtml;
-    result.nutritionSummaryHtml = reportData.nutritionSummaryHtml;
-    result.adviceContentHtml = reportData.adviceContentHtml;
-    result.techSummaryHtml = reportData.techSummaryHtml;
-    result.essentialsList = reportData.essentialsList;
-    result.actionButtonLabel = reportData.actionButtonLabel;
-    // Ensure technical notes are never undefined to prevent client-side falsy checks
-    result.journalTechNotes = (reportData.journalTechNotes && reportData.journalTechNotes.length > 5) 
-      ? reportData.journalTechNotes.trim()
-      : "MISSION LOG: [DATA UNAVAILABLE]\nPlease refresh the mission to regenerate technical notes.";
-
-    result.adviceHtml = `<div class="advice-container">${reportData.advice.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`;
-    result.nutritionMeta = { 
-      activeHrs: nutrition.activeHrs, restHrs: nutrition.restHrs, totalHrs: nutrition.totalHrs,
-      hWaterRate: nutrition.hWaterRate, hCalsRate: nutrition.hCalsRate, 
-      dWaterRate: nutrition.dWaterRate, dCalsRate: nutrition.dCalsRate, tabsPerLiter: nutrition.tabsPerLiter,
-      totalWater: nutrition.humanWater, totalCals: nutrition.humanCals, 
-      totalDogWater: nutrition.totalDogWater, totalDogCals: nutrition.totalDogCals
-    };
-
-    result.totalList = uniqueList;
-    result.weight = uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2);
-    
     console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);
+    // Final aggressive pruning to ensure we stay under Google's serialization limit.
+    PayloadOptimizationService.optimize(finalResult, startIdx);
 
-    // CRITICAL: Aggressive pruning to fix "Empty server response" (serialization failure)
-    // google.script.run has strict payload limits (~50KB). Pruning hourly data is essential.
-    if (result.weather) {
-      result.weather.coord = result.weather.rawOpenWeatherMapData?.current?.coord || result.weather.rawOpenWeatherMapData?.coord;
-      delete result.weather.rawOpenWeatherMapData;
-      
-      if (result.weather.days) {
-        result.weather.days.forEach((day, idx) => {
-          // Keep hourly data only for the selected mission day block (required for Sky Timeline/Graphs).
-          // Pruning non-mission days significantly reduces payload weight to stay under 50KB.
-          if (idx !== startIdx) delete day.hourly;
-        });
-      }
-
-      // Prune astroEvents: Dates must be strings to prevent serialization failure.
-      if (result.weather.astroEvents) {
-        result.weather.astroEvents = result.weather.astroEvents.slice(0, 10).map(ev => {
-          const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
-          return { name: ev.name, date: isNaN(d.getTime()) ? "" : d.toISOString(), type: ev.type };
-        });
-      }
-    }
-
-    // CRITICAL: Remove redundant structures already rendered into HTML to stay under 50KB limit
-    if (result.briefing) delete result.briefing.sections;
-    if (result.weather) delete result.weather.missionSlots;
-    delete result.missionSlots;
-
-    const payloadSize = JSON.stringify(result).length;
+    const payloadSize = JSON.stringify(finalResult).length;
     console.log(`> [PLANNER] Final Payload Size: ${(payloadSize / 1024).toFixed(2)} KB`);
-    return result;
+    return finalResult;
   }
 
   static calculateScore(params) {
-    let score = 100;
-    let explanation = "Base: 100\n";
-    const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
-
-    if (isHighIntensity) { score -= APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY; explanation += `• -${APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; }
-    // Uses APP_CONSTANTS
-    let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
-    let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
-
-    filteredSlots.forEach(slot => {
-      if (!slot) return;
-      maxRain = Math.max(maxRain, parseInt(slot.rain ?? 0));
-      maxWind = Math.max(maxWind, parseInt(slot.wind ?? 0));
-      minTemp = Math.min(minTemp, parseInt(slot.temp ?? 0));
-      maxTemp = Math.max(maxTemp, parseInt(slot.temp ?? 0));
-      minFeel = Math.min(minFeel, parseInt(slot.feel ?? 0));
-      maxFeel = Math.max(maxFeel, parseInt(slot.feel ?? 0));
-      maxUvi = Math.max(maxUvi, parseInt(slot.uvi ?? 0));
-
-      const slotSev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity).severity;
-      if (slotSev > maxSeverity) maxSeverity = slotSev;
-    });
-
-    if (maxWind >= APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY) {
-      const p = Math.round((maxWind - (APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
-      score -= p; explanation += `• -${p}: Wind impact (${maxWind} km/h)\n`;
-    }
-
-    if (maxRain >= APP_CONSTANTS.SCORE_THRESHOLDS.RAIN_ADVISORY) {
-      const p = Math.round(maxRain / 5);
-      score -= p; explanation += `• -${p}: Rain hazard (${maxRain}%)\n`;
-    }
-
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-    if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) { // Uses APP_CONSTANTS
-      const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH; // Uses APP_CONSTANTS
-      score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
-    } else {
-      const isWarm = isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL;
-      const isChilly = minFeel < T.THERMAL_ADVISORY_LOW || minTemp < T.THERMAL_ADVISORY_LOW;
-      if (isWarm) { score -= 15; explanation += "• -15: Heat Caution\n"; }
-      else if (isChilly) { score -= 8; explanation += "• -8: Thermal Caution (Chill)\n"; }
-    }
-
-    if (maxTemp >= T.RADIANT_HEAT_TEMP) { // Uses APP_CONSTANTS
-      score -= T.RADIANT_HEAT_PENALTY; explanation += `• -${T.RADIANT_HEAT_PENALTY}: Radiant Heat impact\n`; // Uses APP_CONSTANTS
-    }
-
-    if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; } // Uses APP_CONSTANTS
-    
-    if (isNight) {
-      const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
-      if (penalty > 0) {
-        score -= penalty;
-        explanation += `• -${penalty}: Night Ops${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
-      } else {
-        explanation += `• 💡 Night Ops negligible (${Math.round(nightMinutes)}m)\n`;
-      }
-    }
-    
-    if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
-    if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
-    if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; } // Uses APP_CONSTANTS
-
-    score = Math.max(0, Math.min(100, score));
-    let color = "#2ecc71";
-    if (maxSeverity === 2 || score <= 50) color = "#e74c3c";
-    else if (maxSeverity === 1 || score <= 80) color = "#f1c40f";
-
-    return { 
-      missionScore: score, scoreExplanation: explanation, scoreColor: color,
-      value: score, explanation: explanation, color: color,
-      pulseClass: (maxSeverity === 2 || score < 40) ? "vis-alert-pulse" : "",
-      alertIcon: (maxSeverity === 2 || score < 40) ? "⚠️ " : ""
-    };
+    return WeatherProcessingService.calculateScore(params);
   }
 
   _getEstimatedWeight(itemName, estimates, overrides = {}) {
@@ -349,76 +145,8 @@ class MissionPlanner {
     return { weight: APP_CONSTANTS.AVG_ITEM_WEIGHT, icon: "", category: "General" };
   }
 
-  _determineWeatherBasedExtras(result, weather) {
-    let extraC = [], extraD = [];
-    let peakRain = 0, peakWind = 0, minFeel = 99, maxTemp = 0;
-
-    const clothingValues = Object.values(result.clothing || {}).join(" ").toLowerCase(); // Uses APP_CONSTANTS
-    const baseGearNames = APP_CONSTANTS.BASE_GEAR.map(g => g.name.toLowerCase()).join(" ");
-    const gearContent = (clothingValues + " " + baseGearNames);
-
-    if (weather?.missionSlots) {
-      weather.missionSlots.forEach(s => {
-        if (!s) return;
-        peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
-        peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
-        maxTemp = Math.max(maxTemp, parseInt(s.temp) || 0);
-        const feel = parseInt(s.feel.toString().replace('°C', ''));
-        if (feel < minFeel) minFeel = feel;
-      });
-    }
-
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
-    const highlight = (val) => `<b style="color: #e67e22;">${val}</b>`;
-
-    // 1. Highlight existing clothing if it matches tactical needs
-    Object.keys(result.clothing || {}).forEach(k => {
-      let val = result.clothing[k];
-      if (!val || val === "-") return;
-      const low = val.toLowerCase();
-      const isRainy = peakRain >= T.RAIN_ADVISORY && (low.includes("rain") || low.includes("waterproof") || low.includes("shell"));
-      const isWindy = peakWind >= T.WIND_ADVISORY && (low.includes("wind") || low.includes("shell") || low.includes("jacket"));
-      const isHot = maxTemp >= T.THERMAL_ADVISORY_HIGH_NORMAL && (low.includes("hoodie") || low.includes("sun") || low.includes("uv") || low.includes("cap"));
-      const isInsulated = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("thermal") || low.includes("insulated") || low.includes("down") || low.includes("fleece") || low.includes("puffy") || low.includes("socks"));
-      const isGloves = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("gloves") || low.includes("mittens") || low.includes("liner"));
-
-      if ((isRainy || isWindy || isInsulated || isHot || isGloves) && !val.includes("color:")) result.clothing[k] = highlight(val);
-    });
-
-    // 2. Add Extras if missing from the entire gear profile
-    if (peakRain >= 40 && !gearContent.includes("rain") && !gearContent.includes("waterproof") && !gearContent.includes("shell")) {
-      extraC.push("Full Technical Shell");
-    }
-    if (peakRain >= 40) extraD.push("Rain cape");
-
-    if (peakWind >= 15 && !gearContent.includes("wind") && !gearContent.includes("shell")) {
-      extraC.push(peakWind >= 30 ? "Full Technical Shell" : "Windbreaker / Shell");
-    }
-    if (peakWind >= 30) extraD.push("Wind blocker");
-
-    // Heat Extras
-    if (maxTemp >= 30 && !gearContent.includes("hoodie") && !gearContent.includes("sun") && !gearContent.includes("uv")) {
-      extraC.push("Sun Hoodie / UV Protection");
-    }
-
-    // Thermal Extras
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("thermal") && !gearContent.includes("insulated") && !gearContent.includes("down") && !gearContent.includes("fleece") && !gearContent.includes("puffy")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Heavy Insulation (Down)" : "Thermal Layer / Fleece");
-    }
-
-    // Gloves Extras
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("gloves") && !gearContent.includes("mittens") && !gearContent.includes("liners")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Gloves" : "Light Gloves / Liners");
-    }
-
-    // Socks Extras
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("socks") && !gearContent.includes("liners")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Socks" : "Thermal Socks / Liners");
-    }
-
-    extraC = [...new Set(extraC)];
-    const format = (list) => list.length > 0 ? highlight(list.join(" + ")) : "-";
-    return { clothing: format(extraC), dog: format(extraD) };
+  _determineWeatherBasedExtras(res, weather) {
+    return WeatherProcessingService.determineWeatherBasedExtras(weather, res, APP_CONSTANTS.BASE_GEAR);
   }
 
   _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides) {
