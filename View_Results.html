@@ -254,9 +254,9 @@
        </div>
        <p id="trip-start-info" style="font-size: 14px; color: #eee; margin-bottom: 15px;"></p>
        <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 400px; margin: 0 auto;"><span id="journal-instruction"></span></p>
-       <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000;">
-         <button onclick="exitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3);" title="Unlock Trip to Edit Gear">🔓</button>
-         <button onclick="addTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3);" title="Add to Google Calendar">🗓️</button>
+       <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
+         <button onclick="exitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;" title="Unlock Trip to Edit Gear">🔓</button>
+         <button onclick="addTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;" title="Add to Google Calendar">🗓️</button>
        </div>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
          <button onclick="downloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">📝 EXPORT TRIP</button>
@@ -293,6 +293,16 @@
 
 <!-- Toast Notification Container -->
 <div id="toast-container"></div>
+
+<script>
+  /**
+   * Fix for the 'Add to Calendar' button TypeError.
+   * Ensures the function to open the calendar UI exists.
+   */
+  window.openGoogleCalendarEvent = function(url) {
+    if (url) window.open(url, '_blank');
+  };
+</script>
 
 <style>
   /* Styling for Essentials filter buttons */
