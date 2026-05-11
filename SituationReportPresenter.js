@@ -157,6 +157,11 @@ const SituationReportPresenter = {
       grouped[cat].push(item);
     });
 
+    const totalItemsCount = totalList.length;
+    const packedItemsCount = totalList.filter(item => item.isWorn || packedMap[item.name]).length;
+    const isMissionPacked = totalItemsCount > 0 && packedItemsCount === totalItemsCount;
+    const packingProgressPercent = totalItemsCount > 0 ? Math.round((packedItemsCount / totalItemsCount) * 100) : 0;
+
     const totalPackWeight = totalList.reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
     const ulTarget = context.ulTarget || 5.0;
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
@@ -213,6 +218,13 @@ const SituationReportPresenter = {
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       envTacticsContentHtml: envTacticsContentHtml,
+      packingStatus: {
+        isComplete: isMissionPacked,
+        percent: packingProgressPercent,
+        packedCount: packedItemsCount,
+        totalCount: totalItemsCount,
+        readyIndicatorHtml: SituationReportView.renderTripReadyIndicator(isMissionPacked)
+      },
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,

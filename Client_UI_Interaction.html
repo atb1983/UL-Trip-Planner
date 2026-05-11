@@ -1142,14 +1142,20 @@ function refreshApp() { // Global function
     .clearLastResult(); // New server function to clear just the result, not params
 }
 
-function showToast(message, duration = 3500) {
+function showToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
   if (!toast) {
     toast = document.createElement('div');
     toast.id = 'app-toast';
-    toast.className = 'toast-notification';
     document.body.appendChild(toast);
   }
+  
+  // Apply specialized styling based on toast type
+  toast.className = 'toast-notification';
+  if (type === 'ready') toast.classList.add('toast-ready');
+  else if (type === 'success') toast.classList.add('toast-success');
+  else if (type === 'error') toast.classList.add('toast-error');
+
   toast.innerHTML = `🚀 ${message}`;
   toast.classList.add('show');
   // Auto-hide after duration
@@ -1198,18 +1204,27 @@ function showGearRecalculationCompleteAlert() {
 
 function _updateMissionStatus(percent, skipCelebration = false) {
   const statusDiv = document.getElementById('out-status');
+  const gearStatusDiv = document.getElementById('gear-tab-ready-status');
   if (!statusDiv) return;
+
   if (percent >= 100) {
-    // Only fire celebration if not explicitly skipped AND mission is not already locked (Resume mode)
-    if (!skipCelebration && !window.isMissionLocked) fireSuccessSequence();
-    statusDiv.innerHTML = `
+    const bannerHtml = `
       <div class="status-banner" data-status="packed" style="margin-bottom: 20px;">
         <div class="status-msg">🚀 TRIP READY</div>
         <div class="status-subtext">All gear is packed and verified. You are ready for adventure.</div>
       </div>
     `;
+
+    // Only fire celebration if not explicitly skipped AND mission is not already locked (Resume mode)
+    if (!skipCelebration && !window.isMissionLocked) {
+      fireSuccessSequence("⚡ ALL GEAR PACKED: Your entire loadout is verified. You can proceed now!");
+    }
+    
+    statusDiv.innerHTML = bannerHtml;
+    if (gearStatusDiv) gearStatusDiv.innerHTML = bannerHtml;
   } else {
     statusDiv.innerHTML = "";
+    if (gearStatusDiv) gearStatusDiv.innerHTML = "";
   }
 }
 

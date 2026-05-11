@@ -159,7 +159,7 @@ window.fireMissionCommitSequence = function() {
  * Celebration sequence for mission commitment.
  * Replaces the basic showToast with a visual "Success" event.
  */
-window.fireSuccessSequence = function() {
+window.fireSuccessSequence = function(customMsg) {
   console.log("🚀 [SUCCESS] Mission Committed!");
   
   // 1. Confetti Burst (if canvas-confetti is available)
@@ -191,7 +191,8 @@ window.fireSuccessSequence = function() {
 
   // 2. Celebration Feedback
   if (typeof showToast === 'function') {
-    showToast("⚡ ALL ITEMS PACKED!: You are ready to start the trip!");
+    const msg = customMsg || "⚡ TRIP READY: You have reviewed the weather conditions and packed your gear! You are ready to start the adventure.";
+    showToast(msg, "ready");
   }
   
   // 3. UI Haptic-like Flash

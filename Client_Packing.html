@@ -179,10 +179,9 @@ function packAllRecommendedItems(btnEl) {
   }
 
   if (btnEl) btnEl.classList.add('processing-animation');
-  const isFooterBtn = btnEl && btnEl.id === 'ft-pack-all-btn';
   _batchTogglePackItems(toProcess, target, () => {
     if (btnEl) btnEl.classList.remove('processing-animation');
-  }, isFooterBtn);
+  }, false); // Never skip celebration when explicitly using the main 'Pack All' action
 }
 
 function packAllCategoryItems(categoryKey, btnEl) {

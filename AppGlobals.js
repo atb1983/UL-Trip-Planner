@@ -326,11 +326,13 @@ function addAstroEventToCalendar(name, dateString, description = "") {
  * RPC to toggle the packed status of a gear item.
  */
 function toggleItemPacked(itemName, isPacked) {
-  const packedMap = PackingService.getPackedMap();
-  if (isPacked) packedMap[itemName] = true;
-  else delete packedMap[itemName];
-  PackingService.setPackedMap(packedMap);
-  return true;
+  try {
+    const packedMap = PackingService.getPackedMap();
+    if (isPacked) packedMap[itemName] = true;
+    else delete packedMap[itemName];
+    PackingService.setPackedMap(packedMap);
+    return { success: true, itemName, isPacked };
+  } catch (e) { return ErrorHandler.format(e); }
 }
 
 /**
@@ -345,13 +347,15 @@ function clearChecklistState() {
  * RPC to toggle the packed status of multiple gear items at once.
  */
 function toggleMultipleItemsPacked(itemNames, isPacked) {
-  const packedMap = PackingService.getPackedMap();
-  itemNames.forEach(name => {
-    if (isPacked) packedMap[name] = true;
-    else delete packedMap[name];
-  });
-  PackingService.setPackedMap(packedMap);
-  return true;
+  try {
+    const packedMap = PackingService.getPackedMap();
+    itemNames.forEach(name => {
+      if (isPacked) packedMap[name] = true;
+      else delete packedMap[name];
+    });
+    PackingService.setPackedMap(packedMap);
+    return { success: true, count: itemNames.length, isPacked };
+  } catch (e) { return ErrorHandler.format(e); }
 }
 
 /**
