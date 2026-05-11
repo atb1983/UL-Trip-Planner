@@ -13,22 +13,34 @@
   </div>
 
   <style>
-    #trends-card-id.sit-rep-details {
-      --card-bg-img: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80'); /* Default image */
-      background-image: linear-gradient(rgba(46, 204, 113, 0.2), rgba(46, 204, 113, 0.4)), var(--card-bg-img);
-      background-size: cover;
-      background-position: center;
-      border-left: 4px solid #2ecc71; /* Emerald green */
-      transition: all 0.3s ease;
-      grid-column: span 1;
-      padding: 0 10px;
-      min-height: 110px; /* Ensure consistent height when closed */
-    }
-    #trends-card-id.sit-rep-details[open] {
-      grid-column: span 3;
-      background-image: linear-gradient(rgba(46, 204, 113, 0.15), rgba(46, 204, 113, 0.3)) !important, var(--card-bg-img);
-      min-height: auto; /* Allow to expand when open */
-    }
+#trends-card-id.sit-rep-details {
+  --card-bg-img: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
+
+  background-image:
+    linear-gradient(rgba(46, 204, 113, 0.2),
+                    rgba(46, 204, 113, 0.4)),
+    var(--card-bg-img);
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-left: 4px solid #2ecc71;
+  transition: all 0.3s ease;
+  grid-column: span 1;
+  padding: 0 10px;
+  min-height: 110px;
+}
+
+#trends-card-id.sit-rep-details[open] {
+  grid-column: span 3;
+
+  background-image:
+    linear-gradient(rgba(46, 204, 113, 0.15),
+                    rgba(46, 204, 113, 0.3)),
+    var(--card-bg-img) !important;
+
+  min-height: auto;
+}
 
     #trends-card-id summary {
       display: flex;

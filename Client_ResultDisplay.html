@@ -468,8 +468,10 @@ function _updateTrendsCard(r) {
   const contentIn = document.getElementById('trends-content-injection');
   if (contentIn) {
     const card = document.getElementById('trends-card-id');
-    if (card && r.environmentalTrendsBg) {
-      card.style.setProperty('--card-bg-img', `url('${r.environmentalTrendsBg}')`);
+    if (card) { // Always ensure card exists
+      // Use r.environmentalTrendsBg if available and valid, otherwise use the default
+      const imageUrl = r.environmentalTrendsBg || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80';
+      card.style.setProperty('--card-bg-img', `url('${imageUrl}')`);
     }
     // Add event listener for toggle to manage background on open/close
     card.ontoggle = () => {
