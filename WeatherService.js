@@ -376,6 +376,7 @@ const WeatherInteractor = {
         days: [{
             dateLabel: new Date(now * 1000).toLocaleDateString(),
             weekday: new Date(now * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+            dt: now, // Unix timestamp for the start of the day
             peak: hourlyList.find(h => h.slot.temp === Math.max(...hourlyList.map(h => h.slot.temp)))?.slot,
             cold: hourlyList.find(h => h.slot.temp === Math.min(...hourlyList.map(h => h.slot.temp)))?.slot,
             start: hourlyList[0].slot,
@@ -389,6 +390,7 @@ const WeatherInteractor = {
         {
             dateLabel: new Date((now + 86400) * 1000).toLocaleDateString(),
             weekday: new Date((now + 86400) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+            dt: now + 86400, // Unix timestamp for the start of the next day
             peak: hourlyList[14].slot, // Approximation for tomorrow's peak
             cold: hourlyList[4].slot,
             start: hourlyList[0].slot,

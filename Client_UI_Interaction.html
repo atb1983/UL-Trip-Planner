@@ -467,14 +467,17 @@ window.addTripToCalendar = function() {
     showToast("No trip data to add to calendar.", "error");
     return;
   }
-
   const r = lastApiResult;
   const startDateIndex = parseInt(r.startDate) || 0;
+
+  console.log("addTripToCalendar: lastApiResult:", r);
   const tripDay = r.weather?.days?.[startDateIndex];
 
   if (!tripDay) {
     showToast("Cannot determine trip dates for calendar event.", "error");
     return;
+  } else {
+    console.log("addTripToCalendar: tripDay:", tripDay);
   }
 
   const title = `UL Trip: ${r.activity} at ${r.weather?.location || r.cityInput}`; //
@@ -482,6 +485,7 @@ window.addTripToCalendar = function() {
 
   let eventStart, eventEnd;
 
+  console.log("addTripToCalendar: tripDay.dt (raw):", tripDay.dt);
   // Ensure tripDay.dt is a valid number before using it
   const tripDayDt = typeof tripDay.dt === 'number' ? tripDay.dt : null;
   if (tripDayDt === null) {
@@ -489,15 +493,19 @@ window.addTripToCalendar = function() {
     return;
   }
 
-  eventStart = new Date(tripDayDt * 1000); // Start of the day
+  eventStart = new Date(tripDayDt * 1000);
   eventEnd = new Date(tripDayDt * 1000);
+  console.log("addTripToCalendar: Initial eventStart:", eventStart, "eventEnd:", eventEnd);
 
   if (r.duration === 'quick') { //
     // Quick trip: 3 hours from current time or start of day
-    eventStart = new Date(r.timestamp); // Use actual mission start time //
-    eventEnd = new Date(eventStart.getTime() + (3 * 60 * 60 * 1000)); // Add 3 hours //
+    eventStart = new Date(tripDayDt * 1000); // Start of the selected trip day
+    eventStart.setHours(9, 0, 0); // Default to 9 AM for quick trips
+    eventEnd = new Date(eventStart.getTime() + (3 * 60 * 60 * 1000)); // Add 3 hours to the 9 AM start
+    console.log("addTripToCalendar: Quick trip - eventStart:", eventStart, "eventEnd:", eventEnd);
   } else if (r.duration === 'day') { //
     // Full day trip: from sunrise to sunset, or 8 hours if not available
+    console.log("addTripToCalendar: Day trip - sunriseRaw:", tripDay.sunriseRaw, "sunsetRaw:", tripDay.sunsetRaw);
     if (typeof tripDay.sunriseRaw === 'number' && typeof tripDay.sunsetRaw === 'number') { //
       eventStart = new Date(tripDay.sunriseRaw * 1000); //
       eventEnd = new Date(tripDay.sunsetRaw * 1000); //
@@ -505,13 +513,16 @@ window.addTripToCalendar = function() {
       eventStart.setHours(8, 0, 0); // Default 8 AM //
       eventEnd.setHours(16, 0, 0); // Default 4 PM //
     }
+    console.log("addTripToCalendar: Day trip - eventStart:", eventStart, "eventEnd:", eventEnd);
   } else if (r.duration === 'overnight') { //
     // Overnight trip: from start day to end of next day
     eventStart.setHours(8, 0, 0); // Default 8 AM on start day //
+    console.log("addTripToCalendar: Overnight trip - tripDayDt:", tripDayDt);
     const nextDay = new Date(tripDayDt * 1000); //
     nextDay.setDate(nextDay.getDate() + 1); //
     eventEnd = new Date(nextDay.getTime()); //
     eventEnd.setHours(18, 0, 0); // Default 6 PM on next day //
+    console.log("addTripToCalendar: Overnight trip - eventStart:", eventStart, "eventEnd:", eventEnd);
   }
 
   // Final check to ensure dates are valid before calling toISOString
@@ -519,6 +530,7 @@ window.addTripToCalendar = function() {
     showToast("Invalid start or end time for calendar event. Please check trip data.", "error");
     return;
   }
+  console.log("addTripToCalendar: Final eventStart (valid):", eventStart, "eventEnd (valid):", eventEnd);
 
   const description = `
     Activity: ${r.activity}
@@ -536,6 +548,7 @@ window.addTripToCalendar = function() {
     startTime: eventStart.toISOString(),
     endTime: eventEnd.toISOString()
   }; //
+  console.log("addTripToCalendar: eventDetails being sent to server:", eventDetails);
 
   google.script.run
     .withSuccessHandler(() => showToast("Trip added to Google Calendar!", "success")) //
