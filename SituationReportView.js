@@ -37,6 +37,22 @@ const SituationReportView = {
   },
 
   /**
+   * Renders a "Trip Ready" indicator card for the Gear tab.
+   */
+  renderTripReadyIndicator(isComplete) {
+    const hiddenClass = isComplete ? '' : 'hidden';
+    return `
+      <div id="trip-ready-indicator" class="card ${hiddenClass} dashboard-card-animate" 
+           style="text-align: center; padding: 24px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.4)); 
+                  border: 1px solid rgba(46, 204, 113, 0.4); margin-bottom: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border-radius: 12px;">
+        <div style="font-size: 48px; margin-bottom: 12px;">🚀</div>
+        <h3 style="color: #2ecc71; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">TRIP READY</h3>
+        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9;">All gear is packed and verified. You are ready for adventure.</p>
+      </div>
+    `;
+  },
+
+  /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
   renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "") {

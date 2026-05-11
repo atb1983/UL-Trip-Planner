@@ -56,7 +56,7 @@ const VisualizationService = {
     }).join('');
 
     return `
-      <svg width="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="background: #f8f8f8; border: 1px solid #eee; border-radius: 6px;">
+      <svg width="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
         <defs>
           <linearGradient id="tempGradient" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#ff7675" />
