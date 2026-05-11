@@ -401,11 +401,34 @@ window.generateMissionCardHtml = function(r, options = {}) {
   // Moon phase for overnight missions
   const hasW = !!r.weather?.current;
   const weatherSummaryHtml = hasW ? 
-    `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; height: 50px;">
-      <span style="font-size: 45px; line-height: 1; display: flex; align-items: center;">${weatherIcon}</span>
+    `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; margin-bottom: auto;">
+      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center;">${weatherIcon}</span>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
-        ${isOvernight && r.weather?.moonPhase !== undefined ? `<span style="font-size: 10px; opacity: 0.7; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">${getMoonEmoji(r.weather.moonPhase)}</span>` : ''}
+        ${isOvernight && r.weather?.moonPhase !== undefined ? `
+  <div style="display: flex; justify-content: flex-end; width: 100%;">
+    <span style="
+      font-size: 22px;
+      opacity: 1;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+
+      background: rgba(255,255,255,0.1);
+      padding: 4px 8px;
+      border-radius: 8px;
+      margin-top: 6px;
+
+      display: inline-flex;
+      align-items: center;
+
+      width: fit-content;
+      flex: 0 0 auto;
+    ">
+      ${getMoonEmoji(r.weather.moonPhase)}
+    </span>
+  </div>
+` : ''}
       </div>
       ${r.gearLogistics?.weatherTooltip ? `<div class="custom-tooltip" style="width: 200px; white-space: pre-line; text-align: left;">${r.gearLogistics.weatherTooltip}</div>` : ''}
     </div>` : '';
