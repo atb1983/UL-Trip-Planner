@@ -1252,6 +1252,33 @@ function searchUnsplash(query) {
 }
 
 /**
+ * RPC to add a trip event to the user's default Google Calendar.
+ * @param {Object} eventDetails - Details for the calendar event.
+ * @param {string} eventDetails.title - Event title.
+ * @param {string} eventDetails.description - Event description.
+ * @param {string} eventDetails.location - Event location.
+ * @param {string} eventDetails.startTime - ISO string for event start time.
+ * @param {string} eventDetails.endTime - ISO string for event end time.
+ * @returns {boolean} True if event was added successfully.
+ */
+function addTripEventToCalendar(eventDetails) {
+  try {
+    const calendar = CalendarApp.getDefaultCalendar();
+    const startTime = new Date(eventDetails.startTime);
+    const endTime = new Date(eventDetails.endTime);
+
+    calendar.createEvent(
+      eventDetails.title,
+      startTime,
+      endTime,
+      { description: eventDetails.description, location: eventDetails.location }
+    );
+    return { success: true };
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+/**
  * Serves the Bucket List management dialog.
  */
 function showBucketListDialog(isSelectionDisabled = false) {
