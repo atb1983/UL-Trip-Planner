@@ -644,7 +644,7 @@ function _updateNutrition(r) { // Global function
     const isChecked = savedState[item.name] === true;
     // Match category card style: use 'Nutrition' (capitalized) to bypass checklist-specific 
     // styling (extra padding/border) while keeping the correct category in tooltips.
-    const itemHtml = renderClientPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, false, rateText);
+    const itemHtml = renderClientPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, !!item.isRecommended, rateText);
     return createGearRow(label, itemHtml);
   };
 
@@ -737,7 +737,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
       const isChecked = isWorn || savedState[item.name] === true;
 
       const itemHtml = renderClientPackableItem(
-        item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn
+        item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn, !!item.isRecommended
       );
 
       html += createGearRow("", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);

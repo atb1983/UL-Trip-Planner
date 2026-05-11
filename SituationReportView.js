@@ -504,7 +504,7 @@ const SituationReportView = {
     // Optimized to use the standardized packable item renderer for consistent UI/UX including category-colored vertical lines
     const items = essentialsList.slice(0, 8).map(i => {
       const isPacked = false; // Initial state for briefing view, sync happens via client-side logic
-      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn);
+      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended);
     }).join('');
     return `
       <div style="margin-top:8px;">${items}</div>
