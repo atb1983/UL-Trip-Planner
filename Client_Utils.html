@@ -400,9 +400,15 @@ window.generateMissionCardHtml = function(r, options = {}) {
   
   // Moon phase for overnight missions
   const hasW = !!r.weather?.current;
+  const hasHazards = r.snapshots?.intel && r.snapshots.intel !== "STABLE";
+  const hazardCountMatch = hasHazards ? r.snapshots.intel.match(/⚠️(\d+)/) : null;
+  const hazardCount = hazardCountMatch ? parseInt(hazardCountMatch[1]) : 0;
+  const hazardBadge = hasHazards ? `<span class="vis-alert-pulse" style="font-size: 22px; position: absolute; top: -5px; left: -10px; z-index: 3; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));">⚠️</span>` : '';
+  const hazardCountBadge = (hazardCount > 1) ? `<span style="position: absolute; top: -10px; right: -10px; background: #e74c3c; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; z-index: 4; border: 1px solid rgba(255,255,255,0.2);">${hazardCount}</span>` : ''
+
   const weatherSummaryHtml = hasW ? 
     `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; margin-bottom: auto;">
-      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center;">${weatherIcon}</span>
+      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">${hazardBadge}${hazardCountBadge}${weatherIcon}</span>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
         ${isOvernight && r.weather?.moonPhase !== undefined ? `
