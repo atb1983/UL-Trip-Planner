@@ -518,12 +518,10 @@ const SituationReportView = {
 
   renderEnvironmentalTrendsContent(tempGraph, rainGraph, windGraph) {
     return `
-      <div style="display: table; width: 100%; margin-top: 8px;">
-        <div style="display: table-row;">
-          <div style="display: table-cell; width: 33%; padding: 2px;">${tempGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Temperature</div></div>
-          <div style="display: table-cell; width: 33%; padding: 2px;">${rainGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Rain Prob</div></div>
-          <div style="display: table-cell; width: 33%; padding: 2px;">${windGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Wind Speed</div></div>
-        </div>
+      <div style="margin-top: 8px;">
+        ${tempGraph ? `<div style="margin-bottom: 15px;">${tempGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Temperature</div></div>` : ''}
+        ${rainGraph ? `<div style="margin-bottom: 15px;">${rainGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Rain Probability</div></div>` : ''}
+        ${windGraph ? `<div style="margin-bottom: 0;">${windGraph}<div style="text-align:center; font-size:7px; color:#777; margin-top:2px;">Wind Speed</div></div>` : ''}
       </div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
         📍 Meteorological trend analysis for the active mission window.

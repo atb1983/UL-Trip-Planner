@@ -1,8 +1,11 @@
 <details class="sit-rep-details" id="trends-card-id">
   <summary>
+    <div onclick="event.stopPropagation(); toggleTrendsFullScreen()" class="trends-fullscreen-btn" title="Full Screen View">
+      <span>⛶</span>
+    </div>
     <div class="summary-wrapper">
       <span id="trends-icon-grid" class="summary-icon">📈</span>
-      <b id="trends-title">MISSION TRENDS</b>
+      <b id="trends-title">FORECAST TRENDS</b>
       <small id="trends-summary" class="summary-status"></small>
     </div>
   </summary>
@@ -71,5 +74,32 @@
     #trends-card-id[open] .summary-icon { font-size: 20px; }
     #trends-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 14px; }
     #trends-card-id[open] .summary-status { margin-left: 8px; }
+
+    .trends-fullscreen-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      color: #3498db;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s ease;
+    }
+    .trends-fullscreen-btn:hover {
+      background: rgba(52, 152, 219, 0.2);
+      transform: scale(1.1);
+      border-color: #3498db;
+    }
+    .trends-fullscreen-btn span { font-size: 14px; }
+    #trends-card-id[open] .trends-fullscreen-btn {
+      right: 48px; /* Shift to the left of the close 'X' button when card is open */
+    }
   </style>
 </details>
