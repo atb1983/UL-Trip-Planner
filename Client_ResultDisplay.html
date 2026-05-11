@@ -106,7 +106,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     _updatePitchAssistantCard(r);
     _updateCelestialOutlookCard(r);
     _updateAdviceTipsCard(r);
-    _updateEnvironmentalTrendsCard(r); // New call for environmental trends
+    _updateTrendsCard(r);
     _updateWeatherCard(r);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
@@ -192,12 +192,12 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
   }
 
-  // Move Environmental Trends component into the grid placeholder
+  // Move Trends component into the grid placeholder
   const envTrendsPlaceholder = document.getElementById('environmental-trends-card-placeholder');
-  const envTrendsCard = document.getElementById('environmental-trends-card-id');
-  if (envTrendsPlaceholder && envTrendsCard) {
-    envTrendsPlaceholder.replaceWith(envTrendsCard);
-    const gridIcon = document.getElementById('environmental-trends-icon-grid');
+  const trendsCard = document.getElementById('trends-card-id');
+  if (envTrendsPlaceholder && trendsCard) {
+    envTrendsPlaceholder.replaceWith(trendsCard);
+    const gridIcon = document.getElementById('trends-icon-grid');
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '📈';
   }
 
@@ -449,17 +449,17 @@ function _updateAdviceTipsCard(r) {
 }
 
 /**
- * Populates the Environmental Trends card with graphs.
+ * Populates the Trends card with graphs.
  */
-function _updateEnvironmentalTrendsCard(r) {
-  const contentIn = document.getElementById('environmental-trends-content-injection');
+function _updateTrendsCard(r) {
+  const contentIn = document.getElementById('trends-content-injection');
   if (contentIn) {
     let html = ``;
     if (r.temperatureGraphHtml) html += `<div style="margin-bottom: 20px;">${r.temperatureGraphHtml}</div>`;
     if (r.rainGraphHtml) html += `<div style="margin-bottom: 20px;">${r.rainGraphHtml}</div>`;
     if (r.windGraphHtml) html += `<div style="margin-bottom: 20px;">${r.windGraphHtml}</div>`;
 
-    const card = document.getElementById('environmental-trends-card-id');
+    const card = document.getElementById('trends-card-id');
     if (card && r.environmentalTrendsBg) {
       card.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url('${r.environmentalTrendsBg}')`;
       card.setAttribute('data-bg-img', r.environmentalTrendsBg); // Store for open state
