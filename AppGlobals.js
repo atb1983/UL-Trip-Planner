@@ -167,17 +167,11 @@ const SessionService = {
   setLocked(isLocked) {
     const props = PropertiesService.getUserProperties();
     props.setProperty('IS_MISSION_LOCKED', isLocked ? 'true' : 'false');
-    if (isLocked) {
-      props.setProperty('MISSION_DEPLOYED_AT', new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    } else {
-      props.deleteProperty('MISSION_DEPLOYED_AT');
-    }
   },
 
   getLocked() {
     return PropertiesService.getUserProperties().getProperty('IS_MISSION_LOCKED') === 'true';
   },
-
   getDeployedAt() {
     return PropertiesService.getUserProperties().getProperty('MISSION_DEPLOYED_AT') || '';
   },
@@ -385,7 +379,7 @@ function getLastMissionState() {
 
   return {
     params: defaults,
-    result: null, // Managed client-side in localStorage
+    result: null, // Result is managed client-side in localStorage
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt()
   };

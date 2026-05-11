@@ -58,10 +58,11 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
-      if (window.isMissionLocked && state.deployedAt) {
-        if (state.result) state.result.deployedAt = state.deployedAt;
+      const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
+      if (window.isMissionLocked && deployedAtFromLocalStorage) {
+        if (state.result) state.result.deployedAt = deployedAtFromLocalStorage;
         const deployedAtEl = document.getElementById('deployed-at-time');
-        if (deployedAtEl) deployedAtEl.innerText = state.deployedAt;
+        if (deployedAtEl) deployedAtEl.innerText = deployedAtFromLocalStorage;
       }
 
       if (!state || !state.params) { // Check for state.params as a more robust indicator
