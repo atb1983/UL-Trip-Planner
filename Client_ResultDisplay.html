@@ -61,6 +61,19 @@ function draw(r, targetTab = 'briefing') { // Global function
     // Tab navigation
     if (typeof switchMainTab === 'function') switchMainTab(targetTab);
 
+    // Update Stepper Lock State based on Mission Ready status
+    const isReady = window.isMissionLocked;
+    const isDone = window.isMissionCompleted;
+    const bStep = document.getElementById('mstep-briefing');
+    const gStep = document.getElementById('mstep-gear');
+    const jStep = document.getElementById('mstep-journal');
+    const cStep = document.getElementById('mstep-completed');
+
+    if (bStep) bStep.classList.toggle('locked-tab', isReady || isDone);
+    if (gStep) gStep.classList.toggle('locked-tab', isReady || isDone);
+    if (jStep) jStep.classList.toggle('locked-tab', !isReady && !isDone);
+    if (cStep) cStep.classList.toggle('locked-tab', !isDone);
+
     // After the target tab is made visible, ensure the sleep mode selection is applied
     const preferredSleep = localStorage.getItem('preferred_sleep_mode') || r.sleepMode || "comfort";
     setSleepMode(preferredSleep, false); // Re-apply the selection after DOM is ready
