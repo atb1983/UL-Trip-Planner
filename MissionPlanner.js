@@ -10,14 +10,13 @@ class MissionPlanner {
   plan(params, forceRefresh) {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput}...`);
     
-    const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario } = params;
+    const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0;
     
-    const userOverrides = JSON.parse(PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES') || '{}');
-    const ulTarget = this.userSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT;
+    const userOverrides = clientOverrides; // Use client-provided overrides
+    const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
-    // Get currently packed items via service (handles map structure internally)
-    const packedItems = PackingService.getPackedItems();
+    const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
 
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
 
@@ -89,7 +88,8 @@ class MissionPlanner {
       result: result,
       deployedAt: params.deployedAt || null,
       answers: params.answers || {}, // Pass current UI answers for completion status
-      logicOverridden: logicOverridden
+      logicOverridden: logicOverridden,
+      briefingOrder: clientBriefingOrder
     };
 
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
