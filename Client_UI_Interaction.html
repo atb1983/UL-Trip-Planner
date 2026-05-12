@@ -20,6 +20,10 @@ function globalSwitchMainTab(tabId) {
     globalShowToast("🔒 Complete gear checklist to proceed.");
     return;
   }
+  if (window.isMissionLocked && !window.isMissionCompleted && tabId === 'completed') {
+    globalShowToast("🔒 Complete mission journal to proceed.");
+    return;
+  }
   // If mission IS finished, prevent going back to summary or journal
   if (window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal')) {
     globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
@@ -101,16 +105,16 @@ function globalSwitchMainTab(tabId) {
   steps.forEach((step, idx) => {
     const stepEl = document.getElementById('mstep-' + step);
     if (!stepEl) return;
-    stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step');
+    stepEl.classList.remove('active', 'completed', 'disabled', 'ready-step', 'locked-tab');
 
     // Determine if a step should be disabled
-    const shouldBeDisabled = (!window.isMissionLocked && (step === 'summary' || step === 'journal' || step === 'completed')) || // Lock summary/journal if not ready
-                             (window.isMissionLocked && (step === 'briefing' || step === 'gear')) || // Lock briefing/gear if ready
-                             (window.isMissionCompleted && (step === 'summary' || step === 'journal')); // Lock summary/journal if finished
+    const shouldBeDisabled = (!window.isMissionLocked && (step === 'summary' || step === 'journal' || step === 'completed')) || // Planning: Lock future
+                             (window.isMissionLocked && !window.isMissionCompleted && (step === 'briefing' || step === 'gear' || step === 'completed')) || // In-Progress: Lock past & Done
+                             (window.isMissionCompleted && step !== 'completed'); // Finished: Lock all but Done
 
     const labelSpan = stepEl.querySelector('.step-label');
     if (shouldBeDisabled) {
-      stepEl.classList.add('disabled');
+      stepEl.classList.add('disabled', 'locked-tab');
       // Add lock icon to label
       if (labelSpan) {
         let baseLabel = labelSpan.getAttribute('data-base-label');
@@ -156,7 +160,7 @@ function globalSwitchMainTab(tabId) {
       }
 
       // Apply lock icon based on mission state
-      const isLockedTab = (!window.isMissionLocked && isPostGear) || (window.isMissionLocked && isBriefingOrGear) || (window.isMissionCompleted && (onClick.includes("'summary'") || onClick.includes("'journal'")));
+      const isLockedTab = (!window.isMissionLocked && isPostGear) || (window.isMissionLocked && isBriefingOrGear) || (window.isMissionLocked && !window.isMissionCompleted && onClick.includes("'completed'")) || (window.isMissionCompleted && (onClick.includes("'summary'") || onClick.includes("'journal'")));
       
       if (isLockedTab) {
         iconSpan.innerText = '🔒';
@@ -282,8 +286,6 @@ function globalExitMissionReadyMode() {
   );
 }
 window.globalExitMissionReadyMode = globalExitMissionReadyMode;
-window
-
 /**
  * Executed after user confirms the unlock via custom dialog.
  */
@@ -585,7 +587,7 @@ function globalExecuteAddTripToCalendar() {
     Link to Plan: ${window.location.href}
   `; //
   
-  window.openGoogleCalendarEvent({
+  window.globalOpenGoogleCalendarEvent({
     title: title,
     start: eventStart,
     end: eventEnd,
