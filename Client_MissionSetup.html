@@ -33,7 +33,7 @@ window.addEventListener('load', function() {
   const savedVersion = localStorage.getItem('app_deployment_version');
   if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
     console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
-    localStorage.removeItem('lastApiResult'); // Clear stale results to prevent structural crashes
+    // localStorage.removeItem('lastApiResult'); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
     localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
     
     if (typeof globalShowToast === 'function') {
