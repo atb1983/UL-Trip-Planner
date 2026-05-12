@@ -27,7 +27,8 @@ const TripDashboardComponent = {
 
     const actEmoji = data.activityIcon || "🥾";
     const isDeployed = !!data.deployedAt;
-    const titleText = isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE";
+    const userDefinedTitle = data.missionTitle;
+    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE");
     const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
@@ -132,13 +133,6 @@ const TripDashboardComponent = {
            otherwise standard nth-child is best for raw CSS. */
         .briefing-sections-grid > div {
            animation-delay: calc(var(--node-idx, 0) * 0.05s + 0.1s);
-        }
-        .draggable-briefing-card .advice-card-title {
-          cursor: grab;
-          user-select: none;
-        }
-        .draggable-briefing-card:active .advice-card-title {
-          cursor: grabbing;
         }
         .briefing-bg-overlay { animation: floatIcon 12s ease-in-out infinite; }
         .briefing-bg-overlay-secondary { animation: floatIconReverse 18s ease-in-out infinite; }

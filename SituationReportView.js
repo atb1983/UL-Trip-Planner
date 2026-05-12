@@ -13,7 +13,7 @@ const SituationReportView = {
    * Renders a "Pack All" toggle icon for section headers.
    */
   renderPackAllIcon(sectionId) {
-    return `<span class="pack-icon pack-all" onclick="event.stopPropagation(); globalTogglePackAll('${sectionId}')" title="Pack/Unpack all items in this section">🎒</span>`;
+    return `<span class="pack-icon pack-all" onclick="event.stopPropagation(); globalPackAllCategoryItems('${sectionId}', this)" title="Pack/Unpack all items in this section">🎒</span>`;
   },
   
   getCategoryColor(category) {

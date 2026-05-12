@@ -1,7 +1,7 @@
 /**
  * Application Versioning
  */
-const APP_VERSION = "v1.4.0-2024.04.28"; // UI: Integrated Checklist into Briefing
+const APP_VERSION = "v1.4.0-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd.HHmm");
 
 /**
  * CommonUtils: Shared utility methods for string processing and HTML manipulation.
@@ -248,7 +248,7 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = []) {
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
     console.log(`> [RPC] getGearData initiated: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
 
@@ -271,7 +271,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     }
 
 
-    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder };
+    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers };
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);

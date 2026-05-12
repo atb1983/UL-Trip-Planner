@@ -162,15 +162,14 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     globalUpdateTrendsCard(r);
     globalUpdateWeatherCard(r);
 
-    console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
-    console.log("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is:", typeof window.renderTripNotesPanel);
+    console.log("> [JOURNAL-UI] draw() - Checking window.globalRenderTripNotesPanel availability.");
 
-    if (window.renderTripNotesPanel) {
+    if (window.globalRenderTripNotesPanel) {
       try {
-        console.log("> [JOURNAL-UI] draw() - Invoking window.renderTripNotesPanel.");
+        console.log("> [JOURNAL-UI] draw() - Invoking window.globalRenderTripNotesPanel.");
         window.globalRenderTripNotesPanel(r);
       } catch (je) { 
-        console.error("> [JOURNAL-UI] draw() - Error during renderTripNotesPanel invocation:", je);
+        console.error("> [JOURNAL-UI] draw() - Error during globalRenderTripNotesPanel invocation:", je);
         console.warn("Journal population failed:", je); 
       }
     } else {
@@ -178,7 +177,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     }
     
     globalUpdateActiveMissionBadgeVisibility();
-    if (typeof updateProgressBar === 'function') globalUpdateProgressBar(true);
+    if (typeof window.globalUpdateProgressBar === 'function') window.globalUpdateProgressBar(true);
     
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {
