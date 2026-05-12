@@ -175,34 +175,34 @@ const SituationReportPresenter = {
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, totalPackWeight, ulTarget);
 
-    // 3. Prepare the grid HTML for the interactive cards
-    const defaultOrder = ['weather', 'trends', 'pulse', 'pitch', 'sky', 'advice'];
-    const savedOrder = JSON.parse(localStorage.getItem('briefing_card_order') || 'null') || defaultOrder;
-    
-    const sectionMap = {
+    // 3. Prepare Interactive Reorderable Grid
+    const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];
+    const savedOrder = JSON.parse(localStorage.getItem('briefing_card_order')) || defaultOrder;
+
+    const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '📡' },
-      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
+      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
       'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
 
-    // Reorder based on preference
-    const sortedSections = savedOrder.map(key => {
-      const item = sectionMap[key];
-      if (!item) return null;
-      // Wrap in draggable container
-      return `<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${item.html}</div>`;
-    }).filter(s => !!s);
+    const orderedHtml = [];
+    const orderedIcons = [];
 
-    // Map icons to the new sorted order (Essentials/Extras logic remains special at the end)
-    const sortedIcons = savedOrder.map(key => sectionMap[key].icon);
-    // Append the standard 🎒 and ✚ icons which usually appear in slots 4/5 or similar
-    sortedIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
-    sortedIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
+    savedOrder.forEach(key => {
+      const data = sectionContentMap[key];
+      if (!data) return;
+      orderedHtml.push(`<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${data.html}</div>`);
+      orderedIcons.push(data.icon);
+    });
 
-    const sectionsHtml = TripDashboardComponent.renderGrid(sortedSections, sortedIcons);
+    // Inject static essentials/extras icons at their standard positions (usually 4 and 5 in the 8-grid)
+    orderedIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
+    orderedIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
+
+    const sectionsHtml = TripDashboardComponent.renderGrid(orderedHtml, orderedIcons);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)

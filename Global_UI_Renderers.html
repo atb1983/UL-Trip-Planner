@@ -448,7 +448,7 @@ window.globalGenerateMissionCardHtml = function(r, options = {}) {
           ${countdownHtml}
         </div>
         <div style="display: flex; align-items: center;">
-          ${actionButtonsHtml} ${showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : ''}
+          ${actionButtonsHtml}
         </div>
       </div>
 
@@ -512,10 +512,57 @@ window.globalSaveMissionTitle = function() {
 };
 
 window.globalUpdateActiveMissionHeaderTitle = function(val) {
-  const el = document.getElementById('active-mission-title');
-  if (el) el.innerText = val || lastApiResult?.weather?.location || "Adventure";
-}
+  const targets = ['active-mission-title', 'journal-header-title'];
+  targets.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = val;
+  });
+};
 window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
+
+/**
+ * Draggable Briefing Card Handlers
+ */
+window.globalHandleBriefingDragStart = function(e) {
+  e.dataTransfer.setData('text/plain', e.target.getAttribute('data-card-id'));
+  e.target.style.opacity = '0.5';
+};
+
+window.globalHandleBriefingDragOver = function(e) {
+  e.preventDefault();
+  const card = e.target.closest('.draggable-briefing-card');
+  if (card) card.style.border = '2px dashed var(--accent)';
+};
+
+window.globalHandleBriefingDrop = function(e) {
+  e.preventDefault();
+  const draggedId = e.dataTransfer.getData('text/plain');
+  const targetCard = e.target.closest('.draggable-briefing-card');
+  if (!targetCard) return;
+  
+  const targetId = targetCard.getAttribute('data-card-id');
+  if (draggedId === targetId) return;
+
+  // Update storage order
+  const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];
+  let currentOrder = JSON.parse(localStorage.getItem('briefing_card_order')) || defaultOrder;
+  
+  const fromIndex = currentOrder.indexOf(draggedId);
+  const toIndex = currentOrder.indexOf(targetId);
+  
+  currentOrder.splice(fromIndex, 1);
+  currentOrder.splice(toIndex, 0, draggedId);
+  
+  localStorage.setItem('briefing_card_order', JSON.stringify(currentOrder));
+  
+  // Visual cleanup and refresh
+  document.querySelectorAll('.draggable-briefing-card').forEach(c => {
+    c.style.opacity = '1';
+    c.style.border = 'none';
+  });
+  
+  if (window.process) window.process(true); // Trigger UI refresh to reflect new order
+};
 
 window.globalUpdateActiveMissionPhotoPreview = function() { /* This function is no longer needed as shuffleAdventurePhoto handles all updates */ };
 window.globalUpdateActiveMissionPhotoPreview = globalUpdateActiveMissionPhotoPreview;
