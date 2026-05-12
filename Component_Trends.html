@@ -6,6 +6,7 @@
       <small id="trends-summary" class="summary-status"></small>
     </div>
   </summary>
+
   <div class="details-content" style="padding-top: 5px;">
     <div id="trends-content-injection">
       <!-- Trends HTML will be injected here -->
@@ -13,34 +14,44 @@
   </div>
 
   <style>
-#trends-card-id.sit-rep-details {
-  --card-bg-img: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
+    #trends-card-id.sit-rep-details {
+      position: relative;
+      overflow: hidden;
+      border-left: 4px solid #2ecc71;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
 
-  background-image:
-    linear-gradient(rgba(46, 204, 113, 0.2),
-                    rgba(46, 204, 113, 0.4)),
-    var(--card-bg-img);
+      /* REAL IMAGE */
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.35),
+          rgba(46, 204, 113, 0.55)
+        ),
+        url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
 
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  border-left: 4px solid #2ecc71;
-  transition: all 0.3s ease;
-  grid-column: span 1;
-  padding: 0 10px;
-  min-height: 110px;
-}
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
 
-#trends-card-id.sit-rep-details[open] {
-  grid-column: span 3;
+      /* IMPORTANT */
+      background-blend-mode: overlay;
+    }
 
-  background-image:
-    linear-gradient(rgba(46, 204, 113, 0.15),
-                    rgba(46, 204, 113, 0.3)),
-    var(--card-bg-img) !important;
+    #trends-card-id.sit-rep-details[open] {
+      grid-column: span 3;
+      min-height: auto;
 
-  min-height: auto;
-}
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.2),
+          rgba(46, 204, 113, 0.4)
+        ),
+        url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
+
+      background-blend-mode: overlay;
+    }
 
     #trends-card-id summary {
       display: flex;
@@ -67,35 +78,58 @@
       transition: transform 0.3s ease, filter 0.3s ease;
     }
 
-    /* Reactive Hover State */
+    /* Hover */
     #trends-card-id:hover {
       transform: translateY(-4px) scale(1.02);
-      filter: brightness(1.2);
-      box-shadow: 0 12px 40px rgba(46, 204, 113, 0.3); /* Emerald green shadow */
-    }
-    #trends-card-id:hover .summary-icon {
-      transform: scale(1.2) rotate(5deg);
-      filter: drop-shadow(0 0 10px rgba(46, 204, 113, 0.6)); /* Emerald green drop shadow */
+      filter: brightness(1.15);
+      box-shadow: 0 12px 40px rgba(46, 204, 113, 0.3);
     }
 
-    #trends-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
-    #trends-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
-    #trends-card-id[open] .summary-icon { font-size: 20px; }
-    #trends-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 14px; }
-    #trends-card-id[open] .summary-status { margin-left: 8px; }    
+    #trends-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(46, 204, 113, 0.6));
+    }
+
+    #trends-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    #trends-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+
+    #trends-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+
+    #trends-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+
+    #trends-card-id[open] .summary-status {
+      margin-left: 8px;
+    }
 
     .graph-clickable-wrapper {
       cursor: zoom-in;
       padding: 8px;
       border-radius: 8px;
-      transition: background-color 0.2s ease, transform 0.2s ease;
-      border: 1px solid transparent; /* Default transparent border */
+      transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
+      border: 1px solid transparent;
     }
 
     .graph-clickable-wrapper:hover {
-      background-color: rgba(52, 152, 219, 0.1); /* Subtle blue background on hover */
-      border-color: rgba(52, 152, 219, 0.3); /* Blue border on hover */
-      transform: translateY(-2px); /* Slight lift effect */
+      background-color: rgba(52, 152, 219, 0.1);
+      border-color: rgba(52, 152, 219, 0.3);
+      transform: translateY(-2px);
     }
   </style>
 </details>
