@@ -179,6 +179,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     globalUpdateActiveMissionBadgeVisibility();
     if (typeof window.globalUpdateProgressBar === 'function') window.globalUpdateProgressBar(true);
     
+    globalInitializePackAllIcons(); // Initialize the state of Pack All icons
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {
     console.error("> [DRAW] Critical crash during render:", err);
