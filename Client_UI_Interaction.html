@@ -1224,6 +1224,10 @@ function globalReturnToDashboard() {
   if (typeof updateActiveMissionSummaryCard === 'function' && lastApiResult) {
     localStorage.setItem('show_dashboard_on_load', 'true'); // Persist dashboard view preference
     updateActiveMissionSummaryCard(lastApiResult);
+     // If the mission is not locked, it's a draft, so save it for persistence across refreshes.
+    if (!window.isMissionLocked) {
+      localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult));
+    }
   }
   
   document.getElementById('result-view').classList.add('hidden');

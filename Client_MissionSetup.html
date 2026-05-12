@@ -94,6 +94,7 @@ window.addEventListener('load', function() {
         if (localResult || state.result) {
           const r = localResult || state.result;
           const ageMs = Date.now() - (r.timestamp || 0);
+          lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
           
           if (window.isMissionLocked) {
             // Determine the target tab based on persisted state or defaults
@@ -120,7 +121,7 @@ window.addEventListener('load', function() {
             }
           } 
           else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
-            // Determine the target tab based on persisted state or defaults
+            // If not showing dashboard and result is old/incomplete, re-process
             let initialTargetTab = localStorage.getItem('last_active_tab');
             if (!initialTargetTab) {
               initialTargetTab = 'briefing'; // Default to briefing if not locked
@@ -128,13 +129,14 @@ window.addEventListener('load', function() {
             process(true, false, initialTargetTab);
           } else {
             // Determine the target tab based on persisted state or defaults
+            // If showing dashboard or result is fresh, display it directly
             let initialTargetTab = localStorage.getItem('last_active_tab');
             if (!initialTargetTab) {
               initialTargetTab = 'briefing'; // Default to briefing if not locked
             }
 
               if (loader) loader.classList.add('hidden');
-              updateActiveMissionSummaryCard(lastApiResult); 
+              updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
               refreshDashboardExtras();
