@@ -133,6 +133,13 @@ const TripDashboardComponent = {
         .briefing-sections-grid > div {
            animation-delay: calc(var(--node-idx, 0) * 0.05s + 0.1s);
         }
+        .draggable-briefing-card .advice-card-title {
+          cursor: grab;
+          user-select: none;
+        }
+        .draggable-briefing-card:active .advice-card-title {
+          cursor: grabbing;
+        }
         .briefing-bg-overlay { animation: floatIcon 12s ease-in-out infinite; }
         .briefing-bg-overlay-secondary { animation: floatIconReverse 18s ease-in-out infinite; }
       </style>`;

@@ -243,8 +243,9 @@ const SituationReportView = {
   },
 
   renderVisibilityContent(data) {
-    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${data.title === "NIGHT MISSION" ? '⚠️' : ''}</b><br>` +
-                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span> ${data.title === "NIGHT MISSION" ? '⚠️' : ''}`;
+    const isNightHazard = data.title === "NIGHT MISSION" || data.title === "VISIBILITY HAZARD";
+    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${isNightHazard ? '⚠️' : ''}</b><br>` +
+                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
     return `
       <div style="margin-top:8px;">${content}</div>
  
@@ -594,8 +595,8 @@ const SituationReportView = {
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
     const rows = days.map(day => {
-      const high = Math.round(day.peak.temp ?? day.peak.feel ?? 0);
-      const low = Math.round(day.cold.temp ?? day.cold.feel ?? 0);
+      const high = Math.round(day.peak?.temp ?? day.peak?.feel ?? 0);
+      const low = Math.round(day.cold?.temp ?? day.cold?.feel ?? 0);
       return `
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
