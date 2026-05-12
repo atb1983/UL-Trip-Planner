@@ -73,6 +73,9 @@ function globalPackAllCategoryItems(containerId, triggerEl) {
       }
     }
   });
+
+  // Update the 'Pack All' icon itself
+  triggerEl.innerText = targetPacked ? '✅' : '🎒';
 }
 window.globalPackAllCategoryItems = globalPackAllCategoryItems;
 
@@ -101,6 +104,9 @@ function globalPackAllEssentialsAndExtras(btn) {
   if (typeof globalShowToast === 'function') {
     globalShowToast(targetPacked ? "Verified Essentials & Extras" : "Essentials & Extras Reset", "info", 2000);
   }
+
+  // Update the 'Pack All' icon itself
+  btn.innerText = targetPacked ? '✅' : '🎒';
 }
 window.globalPackAllEssentialsAndExtras = globalPackAllEssentialsAndExtras;
 
@@ -122,6 +128,9 @@ function globalPackAllMissionItems(btn) {
   if (typeof globalShowToast === 'function') {
     globalShowToast(targetPacked ? "Verified All Gear" : "Checklist Reset", "info", 2000);
   }
+
+  // Update the 'Pack All' icon itself
+  btn.querySelector('#ft-pack-all-icon').innerText = targetPacked ? '✅' : '🎒';
 
 }
 window.globalPackAllMissionItems = globalPackAllMissionItems;
@@ -201,5 +210,36 @@ function globalUpdateProgressBar(skipCelebration = false) {
 }
 window.globalUpdateProgressBar = globalUpdateProgressBar;
 
+/**
+ * Initializes the state of "Pack All" icons on page load.
+ * Checks each section and updates its "Pack All" icon based on the packed status of its items.
+ */
+function globalInitializePackAllIcons() {
+  const packAllIcons = document.querySelectorAll('.pack-icon.pack-all');
+  packAllIcons.forEach(icon => {
+    const sectionId = icon.getAttribute('data-section-id');
+    if (sectionId) {
+      let container = document.getElementById(sectionId);
+      if (!container) {
+        // Fallback for mapped categories in Gear View
+        const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition' };
+        container = document.getElementById(mapping[sectionId]);
+      }
+
+      if (container) {
+        const itemsInSection = container.querySelectorAll('.pack-icon:not(.pack-all)');
+        if (itemsInSection.length > 0) {
+          const allPacked = Array.from(itemsInSection).every(item => item.classList.contains('active'));
+          icon.innerText = allPacked ? '✅' : '🎒';
+        } else {
+          icon.innerText = '🎒'; // Default if no items
+        }
+      }
+    }
+  });
+
+  // The Mission Control Dashboard's Pack All button is handled by globalUpdateProgressBar
+}
+window.globalInitializePackAllIcons = globalInitializePackAllIcons;
 
 </script>
