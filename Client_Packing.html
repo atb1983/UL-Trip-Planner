@@ -36,6 +36,12 @@ function globalTogglePackItem(el, itemName) {
   // 2. Refresh Dashboard Metrics
   if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
 
+  // 3. Refresh Specific Category Footer
+  const containerId = el.closest('.gear-item-packable')?.getAttribute('data-container-id');
+  if (containerId && typeof globalRenderCategoryFooter === 'function') {
+    document.getElementById(`footer-wrapper-${containerId}`).innerHTML = globalRenderCategoryFooter(`#${containerId}`, containerId);
+  }
+
   // Persist to Server
   google.script.run
     .withFailureHandler(err => console.error("Packing Sync Failed:", err))
@@ -257,5 +263,4 @@ function globalInitializePackAllIcons() {
   // The Mission Control Dashboard's Pack All button is handled by globalUpdateProgressBar
 }
 window.globalInitializePackAllIcons = globalInitializePackAllIcons;
-
 </script>
