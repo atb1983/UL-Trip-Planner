@@ -140,35 +140,51 @@ window.globalPackAllMissionItems = globalPackAllMissionItems;
  * Uses lastApiResult.totalList as the definitive set of items for the trip.
  */
 function globalUpdateProgressBar(skipCelebration = false) {
-  if (!lastApiResult || !lastApiResult.totalList) return null;
-  
-  const r = lastApiResult;
+  if (!lastApiResult) return null;
+
+  // Collect all packable elements currently in the view.
+  // Scanning the DOM directly ensures "Extras" and "Custom Items" are correctly aggregated.
+  const packableEls = document.querySelectorAll('.gear-item-packable:not(.hidden)');
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
   let baseWeight = 0;
   let consWeight = 0;
   let wornWeight = 0;
-  let totalPackableCount = 0;
+  let totalCount = 0;
   let packedCount = 0;
+  let wornCount = 0, carryCount = 0, consCount = 0;
 
-  r.totalList.forEach(item => {
-    const isPacked = item.isWorn || savedState[item.name] === true;
-    const w = parseFloat(item.weight || 0);
+  // Use a Set to de-duplicate items that might appear in both Briefing and Category sections
+  const processedNormNames = new Set();
 
-    totalPackableCount++;
+  packableEls.forEach(el => {
+    const name = el.getAttribute('data-name');
+    const norm = window.globalGearUtils.normalize(name);
+    if (!norm || processedNormNames.has(norm)) return;
+    processedNormNames.add(norm);
+
+    const weight = parseFloat(el.getAttribute('data-weight') || 0);
+    const isWorn = el.getAttribute('data-worn') === 'true';
+    const isCons = el.getAttribute('data-cons') === 'true';
+    const isPacked = isWorn || savedState[name] === true;
+
+    totalCount++;
     if (isPacked) packedCount++;
 
-    if (item.isWorn) {
-      wornWeight += w;
-    } else if (item.isConsumable) {
-      consWeight += w;
+    if (isWorn) {
+      wornWeight += weight;
+      wornCount++;
+    } else if (isCons) {
+      consWeight += weight;
+      consCount++;
     } else {
-      baseWeight += w;
+      baseWeight += weight;
+      carryCount++;
     }
   });
 
   const currentPackWeight = baseWeight + consWeight;
-  const percentPacked = totalPackableCount > 0 ? Math.round((packedCount / totalPackableCount) * 100) : 0;
+  const percentPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
 
   // Update Dashboard Text Labels
   const updateEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
@@ -182,9 +198,9 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-cons-weight', consWeight.toFixed(2));
 
   // Update Counts
-  updateEl('ft-worn-count', r.totalList.filter(i => i.isWorn).length);
-  updateEl('ft-carry-count', r.totalList.filter(i => !i.isWorn && !i.isConsumable).length);
-  updateEl('ft-cons-count', r.totalList.filter(i => i.isConsumable).length);
+  updateEl('ft-worn-count', wornCount);
+  updateEl('ft-carry-count', carryCount);
+  updateEl('ft-cons-count', consCount);
 
   // Update Dashboard Bar Segments
   const maxScale = Math.max(10, currentPackWeight + wornWeight);
@@ -204,7 +220,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
 
   return {
     weights: { base: baseWeight, packed: currentPackWeight, worn: wornWeight },
-    counts: { totalPackable: totalPackableCount, packed: packedCount },
+    counts: { totalPackable: totalCount, packed: packedCount },
     readiness: { percent: percentPacked }
   };
 }

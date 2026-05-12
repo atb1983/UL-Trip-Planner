@@ -677,7 +677,7 @@ const SituationReportView = {
       </div>`;
   },
 
-  renderExtrasContent(clothingExtra, dogExtra, packedItems = []) {
+  renderExtrasContent(clothingExtra, dogExtra, packedItems = [], totalList = []) {
     const hasC = clothingExtra && clothingExtra !== "-";
     const hasD = dogExtra && dogExtra !== "-";
     if (!hasC && !hasD) return `<div style="opacity: 0.5; font-style: italic; font-size: 12px; padding: 10px 0;">No additional gear required for these conditions.</div>`;
@@ -687,8 +687,12 @@ const SituationReportView = {
       const parts = str.split(" + ");
       const rendered = parts.map(p => {
         const cleanName = p.replace(/<[^>]*>?/gm, '').trim();
-        const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(CommonUtils.normalizeGearName(cleanName));
-        return this.renderPackableItem(cleanName, isPacked, 0, "", "other", false, false, true);
+        const norm = CommonUtils.normalizeGearName(cleanName);
+        const itemInList = (totalList || []).find(it => CommonUtils.normalizeGearName(it.name) === norm);
+        const weight = itemInList ? (itemInList.weight || 0) : 0;
+        const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(norm);
+        
+        return this.renderPackableItem(cleanName, isPacked, weight, "", "other", false, false, true);
       }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
       return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
     };

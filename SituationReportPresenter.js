@@ -68,6 +68,31 @@ const SituationReportPresenter = {
     const weatherFeelsLike = check.feelsLike ? Math.round(check.feelsLike) : weatherTemp;
     
     let fullWeatherTooltip = `${clothingWeatherTooltip}\n\nTemperature: ${weatherTemp}°C (feels ${weatherFeelsLike}°C)\nWind: ${weatherWind} km/h\nHumidity: ${weatherHumidity}%\nPrecipitation: ${weatherRain}%\nCondition: ${weatherCondition}`;
+
+    // [FIX] Synchronize "Extra" recommended items with the technical gear library.
+    // This ensures they carry weights and metadata into the footers and dashboard.
+    const repo = ServiceRegistry.getGearRepository();
+    const masterGear = repo.getMasterGearValues(); 
+
+    const addExtrasToMissionList = (extraStr, category) => {
+      if (!extraStr || extraStr === "-") return;
+      extraStr.split(" + ").forEach(name => {
+        const cleanName = name.replace(/<[^>]*>?/gm, '').trim();
+        const norm = CommonUtils.normalizeGearName(cleanName);
+        if (!totalList.some(it => CommonUtils.normalizeGearName(it.name) === norm)) {
+           const found = (masterGear || []).slice(1).find(r => r[0] && CommonUtils.normalizeGearName(r[0]) === norm);
+           totalList.push({ 
+             name: cleanName, 
+             weight: found ? (parseFloat(found[1]) || 0) : 0, 
+             isRecommended: true, 
+             categoryType: category,
+             isWorn: ['clothing', 'dog'].includes(category) 
+           });
+        }
+      });
+    };
+    addExtrasToMissionList(result.clothing.extra, 'clothing');
+    addExtrasToMissionList(result.dog.extra, 'dog');
     
     // Append hazards to tooltip
     const hazards = adviceList.filter(a => a.type !== 'tip');
@@ -136,7 +161,7 @@ const SituationReportPresenter = {
 
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
-    const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra);
+    const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
     const forecastContentHtml = SituationReportView.renderForecastContent(weatherObj.days || []);
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
