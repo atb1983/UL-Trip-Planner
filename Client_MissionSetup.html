@@ -228,6 +228,7 @@ window._confirmStartFreshTrip = function() {
   localStorage.removeItem('nearby_inspiration_cache');
   localStorage.removeItem('user_location_name');
   localStorage.removeItem('user_location_coords');
+  localStorage.removeItem('active_mission_photo_url');
 
   // Preserve wizard preferences (weight, activity, etc.) if the previous trip was completed.
   // If it was a forced mid-mission reset, we clear them to respect the "reset to defaults" warning.

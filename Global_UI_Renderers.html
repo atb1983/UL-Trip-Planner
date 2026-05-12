@@ -289,6 +289,9 @@ window.globalShuffleAdventurePhoto = function(isDashboard = true) {
   if (readyCard) readyCard.style.backgroundImage = darkBg;
   const completedCard = document.querySelector('#view-completed-tab .card');
   if (completedCard) completedCard.style.backgroundImage = darkBg;
+  
+  const gearReadyCard = document.getElementById('trip-ready-indicator');
+  if (gearReadyCard) gearReadyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
 };
 window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 
