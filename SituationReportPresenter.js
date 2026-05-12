@@ -121,7 +121,7 @@ const SituationReportPresenter = {
       intel: maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE"),
       pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-      tips: tipCount > 0 ? `${tipCount} TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE"
+      tips: tipCount > 0 ? `${tipCount} IMPORTANT TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE"
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;

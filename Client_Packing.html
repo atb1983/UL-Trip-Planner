@@ -12,15 +12,29 @@
 function globalTogglePackItem(el, itemName) {
   const isPacked = !el.classList.contains('active');
   
-  // Immediate UI Feedback
-  el.classList.toggle('active', isPacked);
-  const parent = el.closest('.gear-item-packable');
-  if (parent) parent.classList.toggle('packed', isPacked);
+  // 1. Update Local State (Single Source of Truth for progress bars)
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  if (isPacked) savedState[itemName] = true;
+  else delete savedState[itemName];
+  localStorage.setItem('gear_checklist_state', JSON.stringify(savedState));
 
-  // Determine correct emoji based on item context stored in title/attributes
-  const isWorn = el.title.includes('Wear');
-  const isConsumable = el.title.includes('Verify');
-  el.innerText = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+  // Immediate UI Feedback
+  const normName = window.globalGearUtils.normalize(itemName);
+  document.querySelectorAll(`.pack-icon[data-norm-name="${normName}"]`).forEach(icon => {
+    icon.classList.toggle('active', isPacked);
+    const parent = icon.closest('.gear-item-packable');
+    if (parent) parent.classList.toggle('packed', isPacked);
+    const todoParent = icon.closest('.todo-item');
+    if (todoParent) todoParent.classList.toggle('checked', isPacked);
+
+    // Determine correct emoji based on data attributes
+    const isWorn = icon.getAttribute('data-worn') === 'true';
+    const isConsumable = icon.getAttribute('data-cons') === 'true';
+    icon.innerText = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+  });
+
+  // 2. Refresh Dashboard Metrics
+  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
 
   // Persist to Server
   google.script.run
@@ -35,7 +49,13 @@ window.globalTogglePackItem = globalTogglePackItem;
  * @param {HTMLElement} triggerEl - The 'Pack All' icon element.
  */
 function globalPackAllCategoryItems(containerId, triggerEl) {
-  const container = document.getElementById(containerId);
+  let container = document.getElementById(containerId);
+  if (!container) {
+     // Fallback for mapped categories in Gear View
+     const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition' };
+     container = document.getElementById(mapping[containerId]);
+  }
+
   if (!container) return;
 
   const icons = container.querySelectorAll('.pack-icon:not(.pack-all)');
