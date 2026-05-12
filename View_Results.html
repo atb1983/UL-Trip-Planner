@@ -102,7 +102,7 @@
         <span style="display: flex; align-items: center; gap: 10px;">
           <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-clothing-icon" class="pack-icon pack-all" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
+          <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
         </span>
       </h3>
       <div id="out-cloth"></div>
@@ -112,7 +112,7 @@
         <span>🐕 Dog Clothing</span>
         <span style="display: flex; align-items: center; gap: 10px;">
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+          <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
         </span>
       </h3>
       <div id="out-dog"></div>
@@ -128,7 +128,7 @@
         <span>🛌 Sleep System</span>
         <span style="display: flex; align-items: center; gap: 10px;">
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+          <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
         </span>
       </h3>
       <div id="out-sleep"></div>
@@ -140,7 +140,7 @@
         <span>💧 Nutrition & Hydration</span>
         <span style="display: flex; align-items: center; gap: 10px;">
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" data-section-id="nutrition" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
         </span>
       </h3>
       <div id="out-nutrition"></div>
@@ -152,7 +152,7 @@
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
           <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5)); margin-right: 5px;" title="Add custom item for this trip">✚</span>
-          <span id="toggle-all-pack-icon" class="pack-icon" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items in this section">🎒</span>
+          <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items in this section">🎒</span>
         </span>
       </h3>
       <div class="filter-bar">
