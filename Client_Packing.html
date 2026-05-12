@@ -79,8 +79,10 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
     targetPackedState = !collection[0].classList.contains('active');
     elementsToProcess = collection;
 
-    // Update the 'Pack All' button's icon and text immediately
-    if (triggerEl && (triggerEl.classList.contains('pack-all') || triggerEl.id === 'ft-pack-all-btn')) {
+    // Update the 'Pack All' button's visual state immediately for snappiness
+    if (triggerEl && (triggerEl.classList.contains('pack-all') || triggerEl.id === 'ft-pack-all-btn' || triggerEl.id === 'toggle-all-pack-icon')) {
+      triggerEl.classList.toggle('active', targetPackedState);
+      
       // Check if there's a nested icon span (like in the dashboard footer)
       const iconSpan = triggerEl.querySelector('#ft-pack-all-icon') || triggerEl;
       if (iconSpan) iconSpan.innerText = targetPackedState ? '✅' : '🎒';
@@ -249,6 +251,36 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-pack-pct', percentPacked + '%');
   updateEl('gear-progress-pct', percentPacked + '%');
   
+  // Synchronize Dashboard Pack All Button state with actual progress
+  const dbPackBtn = document.getElementById('ft-pack-all-btn');
+  if (dbPackBtn) {
+    const isFullyPacked = percentPacked >= 100 && totalCount > 0;
+    dbPackBtn.classList.toggle('active', isFullyPacked);
+    
+    const iconSpan = document.getElementById('ft-pack-all-icon');
+    if (iconSpan) iconSpan.innerText = isFullyPacked ? '✅' : '🎒';
+    
+    const textSpan = document.getElementById('ft-pack-all-text');
+    if (textSpan) textSpan.innerText = isFullyPacked ? 'UNPACK' : 'PACK';
+  }
+
+  // Synchronize Section "Pack All" icons to reflect category completion
+  document.querySelectorAll('.pack-icon.pack-all').forEach(icon => {
+    const sectionId = icon.getAttribute('data-section-id');
+    if (!sectionId) return;
+    
+    const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition', 'essentials': 'checklist-container' };
+    const containerId = mapping[sectionId] || sectionId;
+    const container = document.getElementById(containerId);
+    
+    if (container) {
+      const items = container.querySelectorAll('.pack-icon:not(.pack-all)');
+      const allActive = items.length > 0 && Array.from(items).every(i => i.classList.contains('active'));
+      icon.innerText = allActive ? '✅' : '🎒';
+      icon.classList.toggle('active', allActive);
+    }
+  });
+
   updateEl('ft-worn-weight', wornWeight.toFixed(2));
   updateEl('ft-carry-weight', baseWeight.toFixed(2));
   updateEl('ft-cons-weight', consWeight.toFixed(2));
