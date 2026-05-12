@@ -5,20 +5,11 @@
  */
 
 /**
- * Toggles the packing status of a single item.
- * @param {HTMLElement} el - The pack icon element.
- * @param {string} itemName - The name of the item to toggle.
+ * Helper to update the UI for a single packable item.
+ * @param {string} itemName - The name of the item.
+ * @param {boolean} isPacked - The target packed state.
  */
-function globalTogglePackItem(el, itemName) {
-  const isPacked = !el.classList.contains('active');
-  
-  // 1. Update Local State (Single Source of Truth for progress bars)
-  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  if (isPacked) savedState[itemName] = true;
-  else delete savedState[itemName];
-  localStorage.setItem('gear_checklist_state', JSON.stringify(savedState));
-
-  // Immediate UI Feedback
+function _updateItemUI(itemName, isPacked) {
   const normName = window.globalGearUtils.normalize(itemName);
   document.querySelectorAll(`.pack-icon[data-norm-name="${normName}"]`).forEach(icon => {
     icon.classList.toggle('active', isPacked);
@@ -27,27 +18,110 @@ function globalTogglePackItem(el, itemName) {
     const todoParent = icon.closest('.todo-item');
     if (todoParent) todoParent.classList.toggle('checked', isPacked);
 
-    // Determine correct emoji based on data attributes
     const isWorn = icon.getAttribute('data-worn') === 'true';
     const isConsumable = icon.getAttribute('data-cons') === 'true';
     icon.innerText = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
   });
+}
 
-  // 2. Refresh Dashboard Metrics
-  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
-
-  // 3. Refresh Specific Category Footer
-  const containerId = el.closest('.gear-item-packable')?.getAttribute('data-container-id');
-  if (containerId && typeof globalRenderCategoryFooter === 'function') {
-    document.getElementById(`footer-wrapper-${containerId}`).innerHTML = globalRenderCategoryFooter(`#${containerId}`, containerId);
-  }
-
-  // Persist to Server
-  google.script.run
-    .withFailureHandler(err => console.error("Packing Sync Failed:", err))
-    .toggleItemPacked(itemName, isPacked);
+/**
+ * Toggles the packing status of a single item.
+ * @param {HTMLElement} el - The pack icon element.
+ * @param {string} itemName - The name of the item to toggle.
+ */
+function globalTogglePackItem(el, itemName) {
+  // Call the generalized action for a single item
+  globalProcessPackingAction('item', el);
 }
 window.globalTogglePackItem = globalTogglePackItem;
+
+/**
+ * Generalized function to handle packing/unpacking multiple items or a single item.
+ * This function handles local state, UI updates, and the server-side RPC call.
+ * @param {string} scope - 'item', 'section', 'all', or 'multiple' (for custom collections).
+ * @param {HTMLElement} triggerEl - The element that triggered the action (e.g., pack-all button, individual item icon).
+ * @param {Array<HTMLElement>} [customElements] - Optional. An array of specific item elements to process (used with 'multiple' scope).
+ */
+function globalProcessPackingAction(scope, triggerEl, customElements = []) {
+  let elementsToProcess = [];
+  let targetPackedState = null; // Will be determined based on the first item or triggerEl
+
+  if (scope === 'item') {
+    elementsToProcess.push(triggerEl);
+    targetPackedState = !triggerEl.classList.contains('active');
+  } else { // 'section', 'all', or 'multiple'
+    let collection = [];
+    if (scope === 'section') {
+      const containerId = triggerEl.getAttribute('data-section-id');
+      if (!containerId) {
+        console.warn("globalProcessPackingAction: Section scope requires data-section-id on triggerEl.");
+        return;
+      }
+      let container = document.getElementById(containerId);
+      if (!container) {
+        const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition' };
+        container = document.getElementById(mapping[containerId]);
+      }
+      if (container) {
+        collection = Array.from(container.querySelectorAll('.pack-icon:not(.pack-all)'));
+      }
+    } else if (scope === 'all') {
+      collection = Array.from(document.querySelectorAll('.pack-icon:not(.pack-all)'));
+    } else if (scope === 'multiple') {
+      collection = customElements;
+    }
+
+    if (collection.length === 0) return;
+
+    // Determine target state based on the first item in the collection
+    targetPackedState = !collection[0].classList.contains('active');
+    elementsToProcess = collection;
+
+    // Update the 'Pack All' button's icon immediately
+    if (triggerEl && triggerEl.classList.contains('pack-all')) {
+      // Check if there's a nested icon span (like in the dashboard footer)
+      const iconSpan = triggerEl.querySelector('#ft-pack-all-icon') || triggerEl;
+      iconSpan.innerText = targetPackedState ? '✅' : '🎒';
+    }
+  }
+
+  const itemsToToggleNames = [];
+  const itemsToUpdateUI = [];
+  let currentPackedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+
+  elementsToProcess.forEach(icon => {
+    const name = icon.getAttribute('data-name');
+    if (name) {
+      const isCurrentlyPacked = icon.classList.contains('active');
+      if (isCurrentlyPacked !== targetPackedState) {
+        itemsToToggleNames.push(name);
+        itemsToUpdateUI.push({ name: name, isPacked: targetPackedState });
+        // Update local storage immediately
+        if (targetPackedState) currentPackedState[name] = true;
+        else delete currentPackedState[name];
+      }
+    }
+  });
+
+  if (itemsToToggleNames.length === 0) {
+    console.log("No items to toggle.");
+    return;
+  }
+
+  localStorage.setItem('gear_checklist_state', JSON.stringify(currentPackedState));
+
+  // Perform batch UI update
+  itemsToUpdateUI.forEach(item => _updateItemUI(item.name, item.isPacked));
+
+  // Refresh Dashboard Metrics and all relevant footers
+  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
+  if (typeof updateAllFooters === 'function') updateAllFooters(); // Assuming a global function to update all footers
+
+  // Persist to Server in a single batch call
+  google.script.run
+    .withFailureHandler(err => console.error("Batch Packing Sync Failed:", err))
+    .toggleMultipleItemsPacked(itemsToToggleNames, targetPackedState);
+}
 
 /**
  * Toggles all items within a specific container ID.
@@ -55,33 +129,7 @@ window.globalTogglePackItem = globalTogglePackItem;
  * @param {HTMLElement} triggerEl - The 'Pack All' icon element.
  */
 function globalPackAllCategoryItems(containerId, triggerEl) {
-  let container = document.getElementById(containerId);
-  if (!container) {
-     // Fallback for mapped categories in Gear View
-     const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition' };
-     container = document.getElementById(mapping[containerId]);
-  }
-
-  if (!container) return;
-
-  const icons = container.querySelectorAll('.pack-icon:not(.pack-all)');
-  if (icons.length === 0) return;
-
-  const targetPacked = !icons[0].classList.contains('active');
-  const names = [];
-
-  icons.forEach(icon => {
-    const name = icon.getAttribute('data-name');
-    if (name) {
-      names.push(name);
-      if (icon.classList.contains('active') !== targetPacked) {
-        globalTogglePackItem(icon, name);
-      }
-    }
-  });
-
-  // Update the 'Pack All' icon itself
-  triggerEl.innerText = targetPacked ? '✅' : '🎒';
+  globalProcessPackingAction('section', triggerEl);
 }
 window.globalPackAllCategoryItems = globalPackAllCategoryItems;
 
@@ -91,28 +139,23 @@ window.globalPackAllCategoryItems = globalPackAllCategoryItems;
  * @param {HTMLElement} btn - The 'Pack All' icon element.
  */
 function globalPackAllEssentialsAndExtras(btn) {
-  const essentialsIcons = document.querySelectorAll('#checklist-container .pack-icon:not(.pack-all)');
-  const customItemsIcons = document.querySelectorAll('#custom-items-container .pack-icon:not(.pack-all)');
-  const allIcons = [...essentialsIcons, ...customItemsIcons];
+  let allIcons = [];
+  const essentialsContainer = document.getElementById('checklist-container');
+  const customItemsContainer = document.getElementById('custom-items-container');
 
+  if (essentialsContainer) {
+    allIcons.push(...Array.from(essentialsContainer.querySelectorAll('.pack-icon:not(.pack-all)')));
+  }
+  if (customItemsContainer) {
+    allIcons.push(...Array.from(customItemsContainer.querySelectorAll('.pack-icon:not(.pack-all)')));
+  }
   if (allIcons.length === 0) return;
 
-  // Determine target state based on the first packable icon found
-  const targetPacked = !allIcons[0].classList.contains('active');
-
-  allIcons.forEach(icon => {
-    const name = icon.getAttribute('data-name');
-    if (name && (icon.classList.contains('active') !== targetPacked)) {
-      globalTogglePackItem(icon, name);
-    }
-  });
-
+  globalProcessPackingAction('multiple', btn, allIcons);
   if (typeof globalShowToast === 'function') {
-    globalShowToast(targetPacked ? "Verified Essentials & Extras" : "Essentials & Extras Reset", "info", 2000);
+    const targetState = !btn.classList.contains('active'); // Re-evaluate after globalProcessPackingAction
+    globalShowToast(targetState ? "Verified Essentials & Extras" : "Essentials & Extras Reset", "info", 2000);
   }
-
-  // Update the 'Pack All' icon itself
-  btn.innerText = targetPacked ? '✅' : '🎒';
 }
 window.globalPackAllEssentialsAndExtras = globalPackAllEssentialsAndExtras;
 
