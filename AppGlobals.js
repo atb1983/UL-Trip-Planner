@@ -248,7 +248,7 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear") {
+function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = []) {
   try {
     console.log(`> [RPC] getGearData initiated: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
 
@@ -271,12 +271,11 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     }
 
 
-    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario };
+    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder };
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
 
-    // Cache Lookup: Bypass if forceRefresh is active or we just unlocked (requires fresh weather)
     if (!forceRefresh && !forceDueToUnlock) {
       const cachedResult = SessionService.getResult(params);
       if (cachedResult) return cachedResult;
@@ -284,8 +283,8 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     SessionService.saveParams(params);
 
-    const settings = getUserSettings();
-    const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), settings);
+    // Use client-provided settings and overrides
+    const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), clientSettings);
     const result = planner.plan(params, forceRefresh || forceDueToUnlock);
     
     if (forceDueToUnlock) {

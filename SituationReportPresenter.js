@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
 
     // 1. Astro & Sky Timeline
@@ -177,7 +177,7 @@ const SituationReportPresenter = {
 
     // 3. Prepare Interactive Reorderable Grid
     const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];
-    const savedOrder = JSON.parse(localStorage.getItem('briefing_card_order')) || defaultOrder;
+    const savedOrder = (briefingOrder && briefingOrder.length > 0) ? briefingOrder : defaultOrder;
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '📡' },
@@ -188,24 +188,22 @@ const SituationReportPresenter = {
       'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
 
-    const orderedHtml = [];
-    const orderedIcons = [];
+    const sections = [];
+    const gridIcons = [];
 
     savedOrder.forEach(key => {
       const data = sectionContentMap[key];
       if (!data) return;
-      orderedHtml.push(`<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${data.html}</div>`);
-      orderedIcons.push(data.icon);
+      sections.push(`<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${data.html}</div>`);
+      gridIcons.push(data.icon);
     });
 
     // Inject static essentials/extras icons at their standard positions (usually 4 and 5 in the 8-grid)
-    orderedIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
-    orderedIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
+    gridIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
+    gridIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
 
-    const sectionsHtml = TripDashboardComponent.renderGrid(orderedHtml, orderedIcons);
+    const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
 
-    // Map severity to a thematic color name for CSS classes, 
-    // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
     const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity);
 
     const actLower = activity.toLowerCase();

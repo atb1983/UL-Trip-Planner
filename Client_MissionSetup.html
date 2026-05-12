@@ -29,6 +29,24 @@ function updateLoaderTip() {
 }
 
 window.addEventListener('load', function() {
+  // 1. Version-based Cache Busting: Detect if app was updated
+  const savedVersion = localStorage.getItem('app_deployment_version');
+  if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
+    console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
+    localStorage.removeItem('lastApiResult'); // Clear stale results to prevent structural crashes
+    localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+    
+    if (typeof globalShowToast === 'function') {
+      globalShowToast("NEW UPDATE AVAILABLE: Synchronizing latest optimizations...", "ready", 5000);
+    }
+
+    setTimeout(() => {
+      location.reload(true); // Force hard reload from server
+    }, 1500);
+    return;
+  }
+  localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
   updateLoaderTip();
@@ -306,8 +324,10 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const mockScenario = document.getElementById('mock-scenario-in').value;
 
   // Gather local data to keep server stateless
-  const overrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
-  const settings = { ulTarget: parseFloat(localStorage.getItem('preferred_ul_target') || 5.0) };
+  const overrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}'); // Already passed
+  const settings = { ulTarget: parseFloat(localStorage.getItem('preferred_ul_target') || 5.0) }; // Already passed
+  const clientPackedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}'); // New: Read client-side packed state
+  const clientBriefingOrder = JSON.parse(localStorage.getItem('briefing_card_order') || '["weather", "pulse", "trends", "pitch", "sky", "advice"]');
 
   // Persist current mission parameters to localStorage
   const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
@@ -328,7 +348,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         if (progressInterval) clearInterval(progressInterval);
         console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
       })
-      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings);
+      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings, clientPackedState, clientBriefingOrder);
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e); // No change here
     globalHandleGlobalError(e);

@@ -1321,7 +1321,7 @@ function globalClearCache() { // Global function
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
   localStorage.clear(); // Clear all client-side data
-  location.reload(); // Reload the app to reflect changes
+  location.reload(true); // Force hard reload to bypass browser cache
 }
 
 window.globalClearCache = globalClearCache;
