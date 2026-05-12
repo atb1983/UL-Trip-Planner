@@ -152,7 +152,7 @@
         <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
           <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
           <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5)); margin-right: 5px;" title="Add custom item for this trip">✚</span>
-          <span id="toggle-all-pack-icon" class="pack-icon" onclick="globalPackAllRecommendedItems(this)" title="Toggle all items">🎒</span>
+          <span id="toggle-all-pack-icon" class="pack-icon" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items in this section">🎒</span>
         </span>
       </h3>
       <div class="filter-bar">
@@ -171,7 +171,7 @@
     <!-- Mission Control Dashboard -->
     <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
  <!-- Top bar -->
-  <div class="dashboard-topbar">
+      <div class="dashboard-topbar">
 
     <div id="ft-legend" class="tracker-legend has-tooltip" onclick="toggleCustomTooltip(event, this)">
       ● STATUS: ULTRALIGHT
@@ -189,7 +189,7 @@
   </div>
 
       <div class="tracker-header">
-        <button id="ft-pack-all-btn" class="tracker-pack-all-btn has-tooltip" onclick="globalPackAllRecommendedItems(this)" style="flex: 0.9;">
+        <button id="ft-pack-all-btn" class="tracker-pack-all-btn has-tooltip" onclick="globalPackAllMissionItems(this)" style="flex: 0.9;">
           <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK</span> <span id="ft-pack-pct" style="opacity:0.6; margin-left:4px;">0%</span>
           <div class="custom-tooltip" style="width: 180px;"><b>Pack/Unpack All:</b> Toggles the packed status of all recommended gear.</div>
         </button>
