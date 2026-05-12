@@ -132,11 +132,25 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
     // Update backgrounds for Ready and Completed tabs to match current trip photo (using globalShuffleAdventurePhoto)
     const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-    const photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
+    let photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url');
+    
+    // Ensure we always have a nature background for a rich UI
+    if (!photoUrl || photoUrl === "null" || photoUrl === "") {
+      photoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+      localStorage.setItem('active_mission_photo_url', photoUrl);
+    }
+
     if (photoUrl) {
       const readyCard = document.getElementById('ready-mission-summary-card');
       if (readyCard) readyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
       
+      const tripReadyIndicator = document.getElementById('trip-ready-indicator');
+      if (tripReadyIndicator) {
+        tripReadyIndicator.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${photoUrl}')`;
+        tripReadyIndicator.style.backgroundSize = 'cover';
+        tripReadyIndicator.style.backgroundPosition = 'center';
+      }
+
       // Inject dynamic text for "TRIP READY" card
       const tripStartInfoEl = document.getElementById('trip-start-info');
       if (tripStartInfoEl && r.briefing?.startDay?.name) {

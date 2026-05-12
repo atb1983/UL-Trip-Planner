@@ -251,10 +251,42 @@ function globalUpdateProgressBar(skipCelebration = false) {
 
   // Update Dashboard Text Labels
   const updateEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
-  updateEl('ft-base-weight', baseWeight.toFixed(2));
-  updateEl('ft-current-weight', currentPackWeight.toFixed(2));
+
+  // Dynamically calculate Mission Status based on Base Weight thresholds
+  const ulTarget = parseFloat(localStorage.getItem('preferred_ul_target') || 5.0);
+  let statusText = "TRADITIONAL";
+  let statusColor = "#e74c3c"; // Red
+
+  if (baseWeight <= ulTarget) {
+    statusText = "ULTRALIGHT";
+    statusColor = "#2ecc71"; // Green
+  } else if (baseWeight <= ulTarget * 1.8) {
+    statusText = "LIGHTWEIGHT";
+    statusColor = "#f1c40f"; // Yellow
+  }
+
+  const legendEl = document.getElementById('ft-legend');
+  if (legendEl) {
+    legendEl.style.color = statusColor;
+    legendEl.innerHTML = `● STATUS: ${statusText} (${currentPackWeight.toFixed(2)}kg)` + 
+                         `<div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Your loadout is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
+  }
+
+  const baseWeightSpan = document.getElementById('ft-base-weight');
+  if (baseWeightSpan) {
+    baseWeightSpan.innerText = baseWeight.toFixed(2);
+    // Synchronize the color of the Base Pack display with the Status color
+    if (baseWeightSpan.parentElement) baseWeightSpan.parentElement.style.color = statusColor;
+  }
+
+  const currentWeightSpan = document.getElementById('ft-current-weight');
+  if (currentWeightSpan) {
+    currentWeightSpan.innerText = currentPackWeight.toFixed(2);
+    if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; // Reset Total Pack color
+  }
+
   updateEl('gear-progress-pct', percentPacked + '%');
-  
+
   // Synchronize Dashboard Pack All Button state with actual progress of ALL items
   const dbPackBtn = document.getElementById('ft-pack-all-btn');
   if (dbPackBtn) {
@@ -298,7 +330,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-cons-count', consCount);
 
   // Update Dashboard Bar Segments
-  const maxScale = Math.max(10, currentPackWeight + wornWeight);
+  const maxScale = Math.max(10, currentPackWeight);
   const getPct = (val) => (val / maxScale * 100) + '%';
 
   const carryBar = document.getElementById('ft-carry-segment');
@@ -307,6 +339,12 @@ function globalUpdateProgressBar(skipCelebration = false) {
   if (carryBar) carryBar.style.width = getPct(baseWeight);
   if (consBar) consBar.style.width = getPct(consWeight);
   if (wornBar) wornBar.style.width = getPct(wornWeight);
+
+  // Position the UL Target marker on the bar scale
+  const limitMarker = document.getElementById('ft-limit-marker');
+  if (limitMarker) {
+    limitMarker.style.left = getPct(ulTarget);
+  }
 
   // Update Status Banner
   if (typeof globalUpdateMissionStatus === 'function') {
