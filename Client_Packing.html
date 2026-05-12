@@ -10,7 +10,7 @@
  */
 function togglePackItem(el, itemName, skipSync = false) {
   const isPacked = !el.classList.contains('active');
-  const normalizedName = GearUtils.normalize(itemName); // Still needed for server logic
+  const normalizedName = window.globalGearUtils.normalize(itemName); // Still needed for server logic
 
   // Ensure other tooltips are closed
   document.querySelectorAll('.has-tooltip.active').forEach(item => item.classList.remove('active'));
@@ -236,7 +236,7 @@ function updateAllFooters() {
     const wrapper = document.getElementById(`footer-wrapper-${cat.key}`);
     if (!wrapper) return;
     
-    const stats = window._getCategoryStats(cat.values);
+    const stats = window.globalGetCategoryStats(cat.values);
     const remaining = stats.total - stats.packed; // No change here
     const isComplete = remaining === 0 && stats.total > 0;
 
@@ -280,7 +280,7 @@ function updateAllFooters() {
         footerEl.style.opacity = isComplete ? '1' : '0.6';
       }
 
-      const newTooltipHtml = window._renderTooltipContent(stats);
+      const newTooltipHtml = window.globalRenderTooltipContent(stats);
       if (tooltipCont.innerHTML !== newTooltipHtml) tooltipCont.innerHTML = newTooltipHtml;
     } else {
       // Full replacement if DOM structure is missing

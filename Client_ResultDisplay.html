@@ -553,16 +553,16 @@ function _getVisibleMissionItems(r) {
         // Robust extraction: prefer data-name attribute to avoid polluting normalized name with tooltip text
         const nameMatch = part.match(/data-name="([^"]+)"/);
         const cleanPart = nameMatch ? nameMatch[1] : part;
-        visibleNormNames.add(GearUtils.normalize(cleanPart));
+        visibleNormNames.add(window.globalGearUtils.normalize(cleanPart));
       });
     });
   });
   
   // Combine gear library items with dynamic essentials (like Nutrition Verification)
-  const libraryItems = r.totalList.filter(item => visibleNormNames.has(GearUtils.normalize(item.name)));
+  const libraryItems = r.totalList.filter(item => visibleNormNames.has(window.globalGearUtils.normalize(item.name)));
   const dynamicItems = (r.essentialsList || []).filter(item => {
     // Only include dynamic items that aren't already represented in the library
-    return !libraryItems.some(li => GearUtils.normalize(li.name) === GearUtils.normalize(item.name));
+    return !libraryItems.some(li => window.globalGearUtils.normalize(li.name) === window.globalGearUtils.normalize(item.name));
   });
 
   return [...libraryItems, ...dynamicItems];
@@ -583,10 +583,10 @@ function _renderValueAsPackable(val, sectionKey = 'other') {
 
   return parts.map(part => {
     const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
-    const normSearch = GearUtils.normalize(cleanName);
+    const normSearch = window.globalGearUtils.normalize(cleanName);
     
     // Lookup rich metadata from the mission library
-    const item = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === normSearch);
+    const item = lastApiResult.totalList.find(i => window.globalGearUtils.normalize(i.name) === normSearch);
     
     const officialName = item ? item.name : cleanName;
     const weight = item ? item.weight : 0;
@@ -622,7 +622,7 @@ function _updateGearSections(r) { // Global function
       }
     });
 
-    htmlContent += window._renderCustomItemsForSection(sec.key);
+    htmlContent += window.globalRenderCustomItemsForSection(sec.key);
 
     const statsValues = _getStatsValuesFromSection(sec);
     const stats = window.globalGetCategoryStats(statsValues);
@@ -640,7 +640,7 @@ function _updateNutrition(r) { // Global function
   const renderNutRow = (label, keywords, rateText) => {
     const isDogSearch = keywords.includes('dog');
     const item = nutItems.find(it => {
-      const n = GearUtils.normalize(it.name);
+      const n = window.globalGearUtils.normalize(it.name);
       const matchesKws = keywords.every(k => n.includes(k));
       const matchesDog = n.includes('dog');
       return matchesKws && (isDogSearch ? matchesDog : !matchesDog);
@@ -664,7 +664,7 @@ function _updateNutrition(r) { // Global function
     html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
   }
 
-  html += window._renderCustomItemsForSection('nutrition');
+  html += window.globalRenderCustomItemsForSection('nutrition');
 
   html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
   
@@ -752,7 +752,7 @@ function renderChecklist(list, gearCategories = {}) { // Global function
     });
   });
 
-  html += window._renderCustomItemsForSection('essentials');
+  html += window.globalRenderCustomItemsForSection('essentials');
 
   cont.innerHTML = html;
 
