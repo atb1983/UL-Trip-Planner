@@ -89,7 +89,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
         <span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>
         <span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}
       </div>
-      <span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${packIconTooltip}">${packEmoji}</span>
+      <span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); globalTogglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${packIconTooltip}">${packEmoji}</span>
       <div class="custom-tooltip" style="width:220px; text-align:left; white-space:normal;">${mainItemTooltipContent}</div>
     </span>
   `;
