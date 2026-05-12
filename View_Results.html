@@ -246,7 +246,7 @@
 
   <!-- Tab 3: Summary -->
   <div id="view-summary-tab" class="result-tab-content hidden">
-    <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+    <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
        <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
        <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">TRIP READY</h2>
        <div id="deployed-timestamp-wrapper" style="margin-bottom: 20px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(255,255,255,0.05); display: inline-block; padding: 6px 15px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1);">
@@ -299,8 +299,15 @@
    * Fix for the 'Add to Calendar' button TypeError.
    * Ensures the function to open the calendar UI exists.
    */
-  function globalOpenGoogleCalendarEvent(url) {
-    if (url) window.open(url, '_blank');
+  function globalOpenGoogleCalendarEvent(event) {
+    if (typeof event === 'string') {
+      if (event) window.open(event, '_blank');
+      return;
+    }
+    const { title, start, end, description, location } = event;
+    const fmt = d => (d instanceof Date ? d : new Date(d)).toISOString().replace(/-|:|\.\d+/g, '');
+    const url = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(description || '')}&location=${encodeURIComponent(location || '')}`;
+    window.open(url, '_blank');
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 </script>

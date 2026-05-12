@@ -336,7 +336,7 @@
           const eventStart = new Date(dateStr);
           const eventEnd = new Date(eventStart.getTime() + (24 * 60 * 60 * 1000)); // All-day event
           
-          window.parent.openGoogleCalendarEvent({
+          window.parent.globalOpenGoogleCalendarEvent({
             title: name,
             start: eventStart,
             end: eventEnd,
