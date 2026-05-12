@@ -425,7 +425,7 @@ function globalShowConfirmDialog(title, message, confirmText, cancelText, onConf
       <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
       <div style="display: flex; gap: 15px;">
         <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window'${onConfirmCallbackName}';" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
       </div>
     </div>
   `;
