@@ -77,16 +77,41 @@ function globalPackAllCategoryItems(containerId, triggerEl) {
 window.globalPackAllCategoryItems = globalPackAllCategoryItems;
 
 /**
- * Toggles packing for ALL items in the current mission.
- * Called from the Mission Control Dashboard button.
+ * Toggles packing for all items within the "Essentials & Extras" card.
+ * This includes items in the checklist-container and custom-items-container.
+ * @param {HTMLElement} btn - The 'Pack All' icon element.
  */
-function globalPackAllRecommendedItems(btn) {
-  const icons = document.querySelectorAll('.pack-icon:not(.pack-all)');
-  if (icons.length === 0) return;
+function globalPackAllEssentialsAndExtras(btn) {
+  const essentialsIcons = document.querySelectorAll('#checklist-container .pack-icon:not(.pack-all)');
+  const customItemsIcons = document.querySelectorAll('#custom-items-container .pack-icon:not(.pack-all)');
+  const allIcons = [...essentialsIcons, ...customItemsIcons];
+
+  if (allIcons.length === 0) return;
 
   // Determine target state based on the first packable icon found
-  const targetPacked = !icons[0].classList.contains('active');
+  const targetPacked = !allIcons[0].classList.contains('active');
 
+  allIcons.forEach(icon => {
+    const name = icon.getAttribute('data-name');
+    if (name && (icon.classList.contains('active') !== targetPacked)) {
+      globalTogglePackItem(icon, name);
+    }
+  });
+
+  if (typeof globalShowToast === 'function') {
+    globalShowToast(targetPacked ? "Verified Essentials & Extras" : "Essentials & Extras Reset", "info", 2000);
+  }
+}
+window.globalPackAllEssentialsAndExtras = globalPackAllEssentialsAndExtras;
+
+/**
+ * Toggles packing for ALL packable items across the entire mission.
+ * Called from the Mission Control Dashboard button.
+ */
+function globalPackAllMissionItems(btn) {
+  const icons = document.querySelectorAll('.pack-icon:not(.pack-all)');
+  if (icons.length === 0) return;
+  const targetPacked = !icons[0].classList.contains('active');
   icons.forEach(icon => {
     const name = icon.getAttribute('data-name');
     if (name && (icon.classList.contains('active') !== targetPacked)) {
@@ -97,8 +122,9 @@ function globalPackAllRecommendedItems(btn) {
   if (typeof globalShowToast === 'function') {
     globalShowToast(targetPacked ? "Verified All Gear" : "Checklist Reset", "info", 2000);
   }
+
 }
-window.globalPackAllRecommendedItems = globalPackAllRecommendedItems;
+window.globalPackAllMissionItems = globalPackAllMissionItems;
 
 /**
  * Calculates and updates all packing metrics and dashboard visuals.
