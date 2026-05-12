@@ -216,6 +216,11 @@
       50% { opacity: 0.6; }
       100% { opacity: 1; }
     }
+
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+      50% { border-color: rgba(52, 152, 219, 0.4); box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 15px rgba(52, 152, 219, 0.3); }
+    }
     .difficulty-moderate {
       color: #f1c40f;
     }

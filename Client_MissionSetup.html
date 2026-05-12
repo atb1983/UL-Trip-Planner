@@ -373,6 +373,9 @@ function updateActiveMissionSummaryCard(r) {
       btnNew.style.setProperty('font-weight', 'bold', 'important');
     }
     if (warningBadge) warningBadge.style.display = 'none';
+    // Hide stale data notice if no mission or fresh state
+    const dbNotice = document.getElementById('db-stale-data-notice');
+    if (dbNotice) dbNotice.classList.add('hidden');
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
@@ -406,6 +409,24 @@ function updateActiveMissionSummaryCard(r) {
       btnNew.style.setProperty('font-weight', '800', 'important');
     }
     if (warningBadge) warningBadge.style.display = 'flex';
+  }
+
+  // Data Staleness Check for Dashboard (Step 0)
+  const dbNotice = document.getElementById('db-stale-data-notice');
+  if (dbNotice) {
+    const now = Date.now();
+    const ageMs = now - (r.timestamp || 0);
+    const ageHours = ageMs / (1000 * 60 * 60);
+    
+    // Show if data is > 2h old and mission is a draft (unlocked)
+    if (ageHours >= 2 && !window.isMissionLocked && !window.isMissionCompleted) {
+      dbNotice.classList.remove('hidden');
+      const infoEl = document.getElementById('db-stale-data-info');
+      const lastSync = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (infoEl) infoEl.innerText = `Sync was ${Math.round(ageHours)}h ago (${lastSync}).`;
+    } else {
+      dbNotice.classList.add('hidden');
+    }
   }
 
   // Hydrate activity link from journal draft if available to ensure it shows in the card

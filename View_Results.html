@@ -50,6 +50,16 @@
     </div>
   </div>
 
+  <!-- Stale Data Refresh Notice (Global) -->
+  <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 15px; margin: 0 15px 15px 15px; display: flex; align-items: center; gap: 15px; animation: pulse-border 3s infinite ease-in-out;">
+    <div style="font-size: 24px;">⏳</div>
+    <div style="flex: 1;">
+      <div style="font-weight: 800; color: #e67e22; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+      <div id="stale-data-info" style="font-size: 11px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+    </div>
+    <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 8px 15px; font-size: 11px; font-weight: 800; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border: none; color: #fff;">🔄 REFRESH NOW</button>
+  </div>
+
   <!-- Tab 1: Briefing & Forecast -->
   <div id="view-briefing-tab" class="result-tab-content">
     <div id="out-status"></div>
@@ -249,8 +259,8 @@
     <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
        <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
        <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">TRIP READY</h2>
-       <div id="deployed-timestamp-wrapper" style="margin-bottom: 20px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(255,255,255,0.05); display: inline-block; padding: 6px 15px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1);">
-         <span style="opacity: 0.5; text-transform: uppercase; font-weight: 800; font-size: 9px; letter-spacing: 0.5px;">Committed At:</span> <span id="deployed-at-time">--</span>
+       <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+         <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 DEPLOYED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
        </div>
        <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
        <p style="font-size: 16px; line-height: 1.7; color: #eee; max-width: 400px; margin: 0 auto;"><span id="journal-instruction"></span></p>
@@ -260,7 +270,7 @@
        </div>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
          <button onclick="globalDownloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease;">📝 EXPORT TRIP</button>
-         <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: #5d5cde; font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
+         <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
        </div>
     </div>
   </div>
@@ -305,8 +315,9 @@
       return;
     }
     const { title, start, end, description, location } = event;
-    const fmt = d => (d instanceof Date ? d : new Date(d)).toISOString().replace(/-|:|\.\d+/g, '');
-    const url = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(description || '')}&location=${encodeURIComponent(location || '')}`;
+    
+    const fmt = (date) => new Date(date).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(description || '')}&location=${encodeURIComponent(location || '')}`;
     window.open(url, '_blank');
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
@@ -399,8 +410,8 @@
     border: 1px solid rgba(255,255,255,0.3) !important;
   }
   @keyframes journal-glow-pulse {
-    0%, 100% { box-shadow: 0 0 5px rgba(93, 92, 222, 0.4); transform: scale(1); }
-    50% { box-shadow: 0 0 20px rgba(93, 92, 222, 0.8), 0 0 30px rgba(93, 92, 222, 0.4); transform: scale(1.02); }
+    0%, 100% { box-shadow: 0 0 5px rgba(52, 152, 219, 0.4); transform: scale(1); }
+    50% { box-shadow: 0 0 20px rgba(52, 152, 219, 0.8), 0 0 30px rgba(52, 152, 219, 0.4); transform: scale(1.02); }
   }
 
   /* Emoji Pulse Animation */

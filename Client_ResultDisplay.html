@@ -117,6 +117,24 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
     _updateBasicUI(r);
 
+    // 4. Data Staleness Check (Refresh Banner)
+    const noticeEl = document.getElementById('stale-data-notice');
+    if (noticeEl) {
+      const now = Date.now();
+      const ageMs = now - (r.timestamp || 0);
+      const ageHours = ageMs / (1000 * 60 * 60);
+      
+      // Threshold: 2 hours. Only show if mission is UNLOCKED (planning mode).
+      if (ageHours >= 2 && !window.isMissionLocked) {
+        noticeEl.classList.remove('hidden');
+        const infoEl = document.getElementById('stale-data-info');
+        const lastSync = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        if (infoEl) infoEl.innerText = `Telemetry sync was ${Math.round(ageHours)}h ago (${lastSync}).`;
+      } else {
+        noticeEl.classList.add('hidden');
+      }
+    }
+
     // Update backgrounds for Ready and Completed tabs to match current trip photo (using globalShuffleAdventurePhoto)
     const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     let photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url');
@@ -140,15 +158,14 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
       // Inject dynamic text for "TRIP READY" card
       const tripStartInfoEl = document.getElementById('trip-start-info');
-      if (tripStartInfoEl && r.briefing?.startDay?.name) {
-      tripStartInfoEl.innerHTML = `Your adventure begins <b>${r.briefing.startDay.name}</b>. See your plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline;">📝 here</a>.`;
-      } else if (tripStartInfoEl) {
-      tripStartInfoEl.innerHTML = `Your adventure is ready to begin. See your plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline;">📝 here</a>.`;
+      if (tripStartInfoEl) {
+        const startDay = r.briefing?.startDay?.name || "Today";
+        tripStartInfoEl.innerHTML = `Your mission begins <b style="color: #fff;">${startDay}</b>. You can review and <span style="color: var(--accent); font-weight: 800;">EXPORT</span> your technical plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">📝 HERE</a>.`;
       }
 
       const journalInstructionEl = document.getElementById('journal-instruction');
       if (journalInstructionEl) {
-      journalInstructionEl.innerHTML = `Everything is verified and your plan is set. Once your adventure is complete, return here to <a href="#" onclick="switchMainTab('journal'); return false;" style="color: var(--accent); text-decoration: underline;">📓 fill in your detailed trip journal</a>.`;
+        journalInstructionEl.innerHTML = `Telemetry is synced and gear is <span style="color: #2ecc71; font-weight: 800;">VERIFIED</span>. When you return, <span style="color: var(--accent); font-weight: 800;">JOURNAL</span> your adventure to archive it.`;
       }
       const completedCard = document.querySelector('#view-completed-tab .card');
       if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
