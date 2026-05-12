@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
 
     // 1. Astro & Sky Timeline
@@ -231,7 +231,8 @@ const SituationReportPresenter = {
         activity, duration, intensityIndicator, sleepMode,
         startDay: getMissionDayLabel(startIdx),
         crew: { userWeight, dogComing, dogWeight },
-        sectionsConfig
+        sectionsConfig,
+        deployedAt
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       snapshots,
@@ -262,7 +263,8 @@ const SituationReportPresenter = {
         modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
         currentWeather: { temp: Math.round(check.temp), condition: check.condition || "Clear", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight) },
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
-        intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig
+        intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
+        deployedAt
       }),
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
