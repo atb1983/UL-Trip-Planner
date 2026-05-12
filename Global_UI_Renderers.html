@@ -158,10 +158,8 @@ function globalGetCategoryStats(containerSelector) {
 
     if (!name) return; // Skip if no name attribute
 
-    // For items that are "worn", they are considered "packed" but don't contribute to pack weight
-    // For consumable items, they are considered "packed" if checked
-    // For regular items, they are considered "packed" if checked
-    const isPacked = isWorn || saved[name] === true;
+    // Worn items are now treated as packable/toggleable per user request
+    const isPacked = saved[name] === true;
 
       totalCount++;
 
