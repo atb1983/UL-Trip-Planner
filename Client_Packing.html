@@ -65,30 +65,35 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
         container = document.getElementById(mapping[containerId]);
       }
       if (container) {
-        collection = Array.from(container.querySelectorAll('.pack-icon:not(.pack-all)'));
+        collection = Array.from(container.querySelectorAll('.pack-icon[data-name]:not(.pack-all)'));
       }
     } else if (scope === 'all') {
-      collection = Array.from(document.querySelectorAll('.pack-icon:not(.pack-all)'));
+      collection = Array.from(document.querySelectorAll('.pack-icon[data-name]:not(.pack-all)'));
     } else if (scope === 'multiple') {
-      collection = customElements;
+      collection = customElements.filter(el => el.hasAttribute('data-name'));
     }
 
     if (collection.length === 0) return;
 
-    // Determine target state based on the first item in the collection
-    targetPackedState = !collection[0].classList.contains('active');
+    // Determine target state. If the trigger button itself is already "active" (blue), 
+    // it means the user intends to UNPACK. Otherwise, we PACK what is remaining.
+    if (triggerEl && triggerEl.classList.contains('active')) {
+      targetPackedState = false;
+    } else {
+      const allPacked = collection.every(icon => icon.classList.contains('active'));
+      targetPackedState = !allPacked;
+    }
+
     elementsToProcess = collection;
 
-    // Update the 'Pack All' button's visual state immediately for snappiness
+    // Optimistic UI update for the trigger button (Dashboard or Section headers)
     if (triggerEl && (triggerEl.classList.contains('pack-all') || triggerEl.id === 'ft-pack-all-btn' || triggerEl.id === 'toggle-all-pack-icon')) {
-      triggerEl.classList.toggle('active', targetPackedState);
-      
       // Check if there's a nested icon span (like in the dashboard footer)
       const iconSpan = triggerEl.querySelector('#ft-pack-all-icon') || triggerEl;
       if (iconSpan) iconSpan.innerText = targetPackedState ? '✅' : '🎒';
       
       const textSpan = triggerEl.querySelector('#ft-pack-all-text');
-      if (textSpan) textSpan.innerText = targetPackedState ? 'UNPACK' : 'PACK';
+      if (textSpan) textSpan.innerText = targetPackedState ? 'UNPACK' : 'PACK'; 
     }
   }
 
@@ -124,7 +129,7 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
   if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
   
   // Refresh visible category footers
-  if (typeof window.globalRenderCategoryFooter === 'function') {
+  if (typeof globalRenderCategoryFooter === 'function') {
     const mapping = { 
       'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 
       'nutrition': 'out-nutrition', 'essentials': 'checklist-container' 
@@ -164,10 +169,10 @@ function globalPackAllEssentialsAndExtras(btn) {
   const customItemsContainer = document.getElementById('custom-items-container');
 
   if (essentialsContainer) {
-    allIcons.push(...Array.from(essentialsContainer.querySelectorAll('.pack-icon:not(.pack-all)')));
+    allIcons.push(...Array.from(essentialsContainer.querySelectorAll('.pack-icon[data-name]:not(.pack-all)')));
   }
   if (customItemsContainer) {
-    allIcons.push(...Array.from(customItemsContainer.querySelectorAll('.pack-icon:not(.pack-all)')));
+    allIcons.push(...Array.from(customItemsContainer.querySelectorAll('.pack-icon[data-name]:not(.pack-all)')));
   }
   if (allIcons.length === 0) return;
 
@@ -251,15 +256,17 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-pack-pct', percentPacked + '%');
   updateEl('gear-progress-pct', percentPacked + '%');
   
-  // Synchronize Dashboard Pack All Button state with actual progress
+  // Synchronize Dashboard Pack All Button state with actual progress of ALL items
   const dbPackBtn = document.getElementById('ft-pack-all-btn');
   if (dbPackBtn) {
-    const isFullyPacked = percentPacked >= 100 && totalCount > 0;
+    const allPackIcons = document.querySelectorAll('.pack-icon[data-name]:not(.pack-all)');
+    const isFullyPacked = allPackIcons.length > 0 && Array.from(allPackIcons).every(icon => icon.classList.contains('active'));
+    
     dbPackBtn.classList.toggle('active', isFullyPacked);
     
     const iconSpan = document.getElementById('ft-pack-all-icon');
     if (iconSpan) iconSpan.innerText = isFullyPacked ? '✅' : '🎒';
-    
+
     const textSpan = document.getElementById('ft-pack-all-text');
     if (textSpan) textSpan.innerText = isFullyPacked ? 'UNPACK' : 'PACK';
   }
@@ -274,7 +281,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const container = document.getElementById(containerId);
     
     if (container) {
-      const items = container.querySelectorAll('.pack-icon:not(.pack-all)');
+      const items = container.querySelectorAll('.pack-icon[data-name]:not(.pack-all)');
       const allActive = items.length > 0 && Array.from(items).every(i => i.classList.contains('active'));
       icon.innerText = allActive ? '✅' : '🎒';
       icon.classList.toggle('active', allActive);
@@ -331,7 +338,7 @@ function globalInitializePackAllIcons() {
       }
 
       if (container) {
-        const itemsInSection = container.querySelectorAll('.pack-icon:not(.pack-all)');
+        const itemsInSection = container.querySelectorAll('.pack-icon[data-name]:not(.pack-all)');
         if (itemsInSection.length > 0) {
           const allPacked = Array.from(itemsInSection).every(item => item.classList.contains('active'));
           icon.innerText = allPacked ? '✅' : '🎒';
