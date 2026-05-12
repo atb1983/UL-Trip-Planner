@@ -76,4 +76,104 @@ function globalPackAllCategoryItems(containerId, triggerEl) {
 }
 window.globalPackAllCategoryItems = globalPackAllCategoryItems;
 
+/**
+ * Toggles packing for ALL items in the current mission.
+ * Called from the Mission Control Dashboard button.
+ */
+function globalPackAllRecommendedItems(btn) {
+  const icons = document.querySelectorAll('.pack-icon:not(.pack-all)');
+  if (icons.length === 0) return;
+
+  // Determine target state based on the first packable icon found
+  const targetPacked = !icons[0].classList.contains('active');
+
+  icons.forEach(icon => {
+    const name = icon.getAttribute('data-name');
+    if (name && (icon.classList.contains('active') !== targetPacked)) {
+      globalTogglePackItem(icon, name);
+    }
+  });
+
+  if (typeof globalShowToast === 'function') {
+    globalShowToast(targetPacked ? "Verified All Gear" : "Checklist Reset", "info", 2000);
+  }
+}
+window.globalPackAllRecommendedItems = globalPackAllRecommendedItems;
+
+/**
+ * Calculates and updates all packing metrics and dashboard visuals.
+ * Uses lastApiResult.totalList as the definitive set of items for the trip.
+ */
+function globalUpdateProgressBar(skipCelebration = false) {
+  if (!lastApiResult || !lastApiResult.totalList) return null;
+  
+  const r = lastApiResult;
+  const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+
+  let baseWeight = 0;
+  let consWeight = 0;
+  let wornWeight = 0;
+  let totalPackableCount = 0;
+  let packedCount = 0;
+
+  r.totalList.forEach(item => {
+    const isPacked = item.isWorn || savedState[item.name] === true;
+    const w = parseFloat(item.weight || 0);
+
+    totalPackableCount++;
+    if (isPacked) packedCount++;
+
+    if (item.isWorn) {
+      wornWeight += w;
+    } else if (item.isConsumable) {
+      consWeight += w;
+    } else {
+      baseWeight += w;
+    }
+  });
+
+  const currentPackWeight = baseWeight + consWeight;
+  const percentPacked = totalPackableCount > 0 ? Math.round((packedCount / totalPackableCount) * 100) : 0;
+
+  // Update Dashboard Text Labels
+  const updateEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+  updateEl('ft-base-weight', baseWeight.toFixed(2));
+  updateEl('ft-current-weight', currentPackWeight.toFixed(2));
+  updateEl('ft-pack-pct', percentPacked + '%');
+  updateEl('gear-progress-pct', percentPacked + '%');
+  
+  updateEl('ft-worn-weight', wornWeight.toFixed(2));
+  updateEl('ft-carry-weight', baseWeight.toFixed(2));
+  updateEl('ft-cons-weight', consWeight.toFixed(2));
+
+  // Update Counts
+  updateEl('ft-worn-count', r.totalList.filter(i => i.isWorn).length);
+  updateEl('ft-carry-count', r.totalList.filter(i => !i.isWorn && !i.isConsumable).length);
+  updateEl('ft-cons-count', r.totalList.filter(i => i.isConsumable).length);
+
+  // Update Dashboard Bar Segments
+  const maxScale = Math.max(10, currentPackWeight + wornWeight);
+  const getPct = (val) => (val / maxScale * 100) + '%';
+
+  const carryBar = document.getElementById('ft-carry-segment');
+  const consBar = document.getElementById('ft-cons-segment');
+  const wornBar = document.getElementById('ft-worn-segment');
+  if (carryBar) carryBar.style.width = getPct(baseWeight);
+  if (consBar) consBar.style.width = getPct(consWeight);
+  if (wornBar) wornBar.style.width = getPct(wornWeight);
+
+  // Update Status Banner
+  if (typeof globalUpdateMissionStatus === 'function') {
+    globalUpdateMissionStatus(percentPacked, skipCelebration);
+  }
+
+  return {
+    weights: { base: baseWeight, packed: currentPackWeight, worn: wornWeight },
+    counts: { totalPackable: totalPackableCount, packed: packedCount },
+    readiness: { percent: percentPacked }
+  };
+}
+window.globalUpdateProgressBar = globalUpdateProgressBar;
+
+
 </script>
