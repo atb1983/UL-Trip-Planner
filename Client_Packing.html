@@ -229,7 +229,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const weight = parseFloat(el.getAttribute('data-weight') || 0);
     const isWorn = el.getAttribute('data-worn') === 'true';
     const isCons = el.getAttribute('data-cons') === 'true';
-    const isPacked = isWorn || savedState[name] === true;
+    const isPacked = savedState[name] === true;
 
     totalCount++;
     if (isPacked) packedCount++;
@@ -246,14 +246,13 @@ function globalUpdateProgressBar(skipCelebration = false) {
     }
   });
 
-  const currentPackWeight = baseWeight + consWeight;
+  const currentPackWeight = baseWeight + consWeight + wornWeight;
   const percentPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
 
   // Update Dashboard Text Labels
   const updateEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
   updateEl('ft-base-weight', baseWeight.toFixed(2));
   updateEl('ft-current-weight', currentPackWeight.toFixed(2));
-  updateEl('ft-pack-pct', percentPacked + '%');
   updateEl('gear-progress-pct', percentPacked + '%');
   
   // Synchronize Dashboard Pack All Button state with actual progress of ALL items
@@ -268,7 +267,8 @@ function globalUpdateProgressBar(skipCelebration = false) {
     if (iconSpan) iconSpan.innerText = isFullyPacked ? '✅' : '🎒';
 
     const textSpan = document.getElementById('ft-pack-all-text');
-    if (textSpan) textSpan.innerText = isFullyPacked ? 'UNPACK' : 'PACK';
+    // Update to display packed count / total count
+    if (textSpan) textSpan.innerText = `${isFullyPacked ? 'UNPACK' : 'PACK'} (${packedCount}/${totalCount})`;
   }
 
   // Synchronize Section "Pack All" icons to reflect category completion
