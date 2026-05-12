@@ -40,7 +40,7 @@ const SituationReportPresenter = {
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const terrainMsg = isMuddy ? (act.includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
-    const isULloadout = sleepMode === 'ultralight';
+    const isULloadout = sleepMode === SLEEP_MODE_ULTRALIGHT;
     const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
@@ -354,7 +354,7 @@ const SituationReportPresenter = {
   },
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
-    return APP_CONSTANTS.SECTIONS_CONFIG.map(cfg => {
+    return (APP_CONSTANTS.SECTIONS_CONFIG || []).map(cfg => {
       if (cfg.id === 'trip-logic') {
         let title = cfg.title;
         if (warningCount > 0) title += ` ⚠️${warningCount}`;

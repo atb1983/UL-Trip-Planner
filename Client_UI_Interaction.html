@@ -8,33 +8,26 @@
  * Navigation: Switches between the main result views (Briefing, Gear, Checklist, Summary)
  * Merged and fixed to support both bottom nav and mission stepper.
  */
+window.globalSwitchMainTab = globalSwitchMainTab;
 
-/**
- * Global flag to prevent confetti from firing multiple times on tab switch.
- * Closes all active tooltips.
- */
-function closeAllTooltips() {
-  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
-}
-
-function switchMainTab(tabId) {
+function globalSwitchMainTab(tabId) {
   // Capture the previous tab before updating state to determine navigation origin
   const previousTab = localStorage.getItem('last_active_tab');
 
-  // Prevent navigation to locked tabs
+  // Prevent navigation to locked tabs (using globalShowToast)
   // If mission is NOT ready, prevent going to summary or log
   if (!window.isMissionLocked && (tabId === 'summary' || tabId === 'journal' || tabId === 'completed')) {
-    showToast("🔒 Complete gear checklist to proceed.");
+    globalShowToast("🔒 Complete gear checklist to proceed.");
     return;
   }
   // If mission IS finished, prevent going back to summary or journal
   if (window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal')) {
-    showToast("🔒 Adventure is archived. View final report in Done tab.");
+    globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
     return;
   }
-  // If mission IS ready, prevent going back to briefing or gear
+  // If mission IS ready, prevent going back to briefing or gear (This is a hard lock)
   if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
-    showToast("🔒 Mission is deployed and locked.");
+    globalShowToast("🔒 Mission is deployed and locked.");
     return;
   }
 
@@ -46,7 +39,7 @@ function switchMainTab(tabId) {
   // Persist current tab for session continuity
   localStorage.setItem('last_active_tab', tabId);
 
-  closeAllTooltips(); // Close any open tooltips when switching tabs
+  globalCloseAllTooltips(); // Close any open tooltips when switching tabs
 
   console.log(`> [UI-NAV] switchMainTab called with tabId: ${tabId}`);
   console.log(`> [UI-NAV] Switching to tab: ${tabId}`);
@@ -61,26 +54,26 @@ function switchMainTab(tabId) {
       console.log("> [UI-NAV] Journal tab activated. Checking prerequisites...");
       console.log("> [UI-NAV] window.renderTripNotesPanel available:", !!window.renderTripNotesPanel);
       console.log("> [UI-NAV] lastApiResult available:", !!lastApiResult);
-
-      if (window.renderTripNotesPanel && lastApiResult) {
-        console.log("> [UI-NAV] Prerequisites met. Invoking renderTripNotesPanel.");
-        window.renderTripNotesPanel(lastApiResult);
+      
+      if (window.globalRenderTripNotesPanel && lastApiResult) {
+        console.log("> [UI-NAV] Prerequisites met. Invoking globalRenderTripNotesPanel.");
+        window.globalRenderTripNotesPanel(lastApiResult);
       } else if (tabId === 'completed') {
-        if (!window.completedTabConfettiFired) {
-          createConfetti();
-          window.completedTabConfettiFired = true;
+        if (!window.globalCompletedTabConfettiFired) {
+          globalCreateConfetti();
+          window.globalCompletedTabConfettiFired = true;
         }
       } else {
         console.warn("> [UI-NAV] Journal rendering skipped: Missing renderTripNotesPanel or lastApiResult.");
       }
     } else if (tabId === 'gear') { // Add message for gear tab
       // Ensure sleep mode is correctly highlighted when navigating to the gear tab
-      const preferredSleep = localStorage.getItem('preferred_sleep_mode') || lastApiResult?.sleepMode || "comfort";
-      setSleepMode(preferredSleep, false); 
+      const preferredSleep = localStorage.getItem('preferred_sleep_mode') || (typeof lastApiResult !== 'undefined' ? lastApiResult?.sleepMode : "comfort");
+      globalSetSleepMode(preferredSleep, false); 
 
       // Only trigger the intro sequence if moving from briefing to gear.
       // This prevents the modal from firing on initial app load if 'gear' was the last active tab.
-      if (!missionReadyToastFired && !window.isMissionLocked && previousTab === 'briefing') {
+      if (!missionReadyToastFired && !window.isMissionLocked && previousTab === 'briefing') { // No change here
         window.globalFireMissionCommitSequence(); // Shows recommendation intro if not already seen
         missionReadyToastFired = true; // Set the flag after showing
       }
@@ -98,8 +91,8 @@ function switchMainTab(tabId) {
 
   if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isMissionLocked);
   if (gearTab) gearTab.classList.toggle('locked-tab', window.isMissionLocked);
-  if (summaryTab) summaryTab.classList.toggle('locked-tab', window.isMissionCompleted);
-  if (journalTab) journalTab.classList.toggle('locked-tab', window.isMissionCompleted);
+  if (summaryTab) summaryTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
+  if (journalTab) journalTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
 
   // 2. Synchronize Mission Stepper State
   const steps = ['briefing', 'gear', 'summary', 'journal', 'completed'];
@@ -177,7 +170,7 @@ function switchMainTab(tabId) {
         iconSpan.innerHTML = `🔒<div class="custom-tooltip" style="width:180px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">${lockReason}</div>`;
         iconSpan.classList.add('has-tooltip');
         iconSpan.style.cursor = 'help';
-        iconSpan.setAttribute('onclick', 'toggleCustomTooltip(event, this)');
+        iconSpan.setAttribute('onclick', 'globalToggleCustomTooltip(event, this)');
       } else {
         iconSpan.innerText = baseIcon;
         iconSpan.classList.remove('has-tooltip', 'active');
@@ -218,13 +211,24 @@ function switchMainTab(tabId) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+window.switchMainTab = globalSwitchMainTab;
+ 
+/**
+ * Global flag to prevent confetti from firing multiple times on tab switch.
+ * Closes all active tooltips.
+ */
+function globalCloseAllTooltips() {
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
+}
+window.globalCloseAllTooltips = globalCloseAllTooltips; // Expose globally
+window.closeAllTooltips = globalCloseAllTooltips;
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-function enterMissionReadyMode() {
+function globalEnterMissionReadyMode() {
   const stats = updateProgressBar(); // Get current packing stats
-  const percentPacked = stats.readiness.percent;
+  const percentPacked = stats?.readiness?.percent || 0;
   const remainingItems = stats.counts.totalPackable - stats.counts.packed;
 
   if (percentPacked < 100) {
@@ -239,13 +243,15 @@ function enterMissionReadyMode() {
     _confirmEnterMissionReadyMode();
   }
 }
+window.globalEnterMissionReadyMode = globalEnterMissionReadyMode; // Expose globally
+window.enterMissionReadyMode = globalEnterMissionReadyMode;
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-window._confirmEnterMissionReadyMode = function() {
+function globalConfirmEnterMissionReadyMode() {
   window.isMissionLocked = true;
-  localStorage.setItem('is_mission_locked', 'true');
+  localStorage.setItem('is_mission_locked', 'true'); // Persist lock state
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
   // Server-side setMissionLockState is now a no-op, state is client-side
 
@@ -253,31 +259,35 @@ window._confirmEnterMissionReadyMode = function() {
   const now = new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const deployedAtEl = document.getElementById('deployed-at-time');
   if (deployedAtEl) deployedAtEl.innerText = now;
-  
-  switchMainTab('summary');
-  fireSuccessSequence();
-  updateActiveMissionBadgeVisibility();
+
+  globalSwitchMainTab('summary');
+  globalFireSuccessSequence();
+  globalUpdateActiveMissionBadgeVisibility();
   window.completedTabConfettiFired = false; // Reset for potential future completions
   localStorage.setItem('mission_deployed_at', now); // Persist deployedAt client-side
-}
+};
+window.globalConfirmEnterMissionReadyMode = globalConfirmEnterMissionReadyMode; // Expose globally
+window._confirmEnterMissionReadyMode = globalConfirmEnterMissionReadyMode;
 
 /**
  * Unlocks the UI and allows editing gear again, persisting the state.
  */
-function exitMissionReadyMode() {
+function globalExitMissionReadyMode() {
   showConfirmDialog(
-    "⚠️ UNLOCK TRIP?",
+    "⚠️ UNLOCK TRIP?", // Title
     "This will re-enable gear editing and plan modifications. Your current journal draft will be cleared. Proceed?",
     "YES, UNLOCK",
     "CANCEL",
     "_confirmExitMissionReadyMode"
   );
 }
+window.globalExitMissionReadyMode = globalExitMissionReadyMode;
+window
 
 /**
  * Executed after user confirms the unlock via custom dialog.
  */
-window._confirmExitMissionReadyMode = function() {
+function globalConfirmExitMissionReadyMode() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
@@ -285,16 +295,18 @@ window._confirmExitMissionReadyMode = function() {
   localStorage.removeItem('journal_mode');
   // Server-side setMissionLockState is now a no-op, state is client-side
   
-  switchMainTab('gear'); // Navigate directly to gear for editing
-  showToast("🔓 Trip unlocked for editing.");
-  updateActiveMissionBadgeVisibility();
+  globalSwitchMainTab('gear');
+  globalShowToast("🔓 Trip unlocked for editing.");
+  globalUpdateActiveMissionBadgeVisibility();
 }
+window.globalConfirmExitMissionReadyMode = globalConfirmExitMissionReadyMode;
+window._confirmExitMissionReadyMode = globalConfirmExitMissionReadyMode;
 window.completedTabConfettiFired = false; // Initialize the flag
 window.gearRecalculationTriggered = false; // Initialize the flag for gear recalculation
 /**
  * Toggles the global options menu overlay.
  */
-window.toggleGlobalMenu = function(event) {
+function globalToggleGlobalMenu(event) {
   if (event) event.stopPropagation();
   const overlay = document.getElementById('global-menu-overlay');
   if (overlay) {
@@ -305,7 +317,9 @@ window.toggleGlobalMenu = function(event) {
       refreshExcelStatus();
     }
   }
-};
+}
+window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+window.toggleGlobalMenu = globalToggleGlobalMenu;
 
 /**
  * Updates the storage quota indicator in the global menu.
@@ -319,7 +333,7 @@ function updateStorageUsageIndicator() {
 /**
  * Fetches and displays the metadata for the Excel fallback file.
  */
-function refreshExcelStatus() {
+function globalRefreshExcelStatus() {
   const display = document.getElementById('excel-status-display');
   if (!display) return;
 
@@ -334,12 +348,14 @@ function refreshExcelStatus() {
     })
     .getExcelSyncStatus();
 }
+window.globalRefreshExcelStatus = globalRefreshExcelStatus;
+window.refreshExcelStatus = globalRefreshExcelStatus;
 
 /**
  * Routes global menu actions to their respective handlers.
  */
-window.handleMenuAction = function(action) {
-  toggleGlobalMenu(); // Close the menu
+function globalHandleMenuAction(action) {
+  globalToggleGlobalMenu(); // Close the menu
   switch (action) {
     case 'dashboard':
       returnToDashboard();
@@ -347,22 +363,22 @@ window.handleMenuAction = function(action) {
     case 'packwizard':
       openGearSheet();
       break;
-    case 'sync':
+    case 'sync': // No change here
       google.script.run
-        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔄 SYNC LIBRARY"); })
-        .withFailureHandler(handleGlobalError)
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔄 SYNC LIBRARY"); })
+        .withFailureHandler(globalHandleGlobalError)
         .showSyncDialog();
       break;
     case 'astro':
       google.script.run
-        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
-        .withFailureHandler(handleGlobalError)
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
+        .withFailureHandler(globalHandleGlobalError)
         .showAstroEventsDialog();
       break;
     case 'lunar':
       google.script.run
-        .withSuccessHandler(html => { if (html) showWebAppModal(html, "🌙 LUNAR FORECAST"); })
-        .withFailureHandler(handleGlobalError)
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); })
+        .withFailureHandler(globalHandleGlobalError)
         .showLunarPhaseDialog();
       break;
     case 'bucketList':
@@ -378,7 +394,9 @@ window.handleMenuAction = function(action) {
       clearCache();
       break;
   }
-};
+}
+window.globalHandleMenuAction = globalHandleMenuAction;
+window.handleMenuAction = globalHandleMenuAction;
 
 /**
  * Shows a generic confirmation dialog using the webapp-modal-overlay.
@@ -390,7 +408,7 @@ window.handleMenuAction = function(action) {
  * @param {string} [iconHtml='⚠️'] - HTML for the icon to display.
  * @param {string} [confirmBtnBg='#e74c3c'] - Background color for the confirm button.
  */
-window.showConfirmDialog = function(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
+function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   const modalOverlay = document.getElementById('webapp-modal-overlay');
@@ -406,18 +424,20 @@ window.showConfirmDialog = function(title, message, confirmText, cancelText, onC
       <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
       <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
       <div style="display: flex; gap: 15px;">
-        <button onclick="closeWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="closeWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+        <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window'${onConfirmCallbackName}';" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
       </div>
     </div>
   `;
   modalOverlay.classList.remove('hidden');
-};
+}
+window.globalShowConfirmDialog = globalShowConfirmDialog;
+window.showConfirmDialog = globalShowConfirmDialog;
 
 /**
  * Directly opens the Gear Logic Manager (now Gear Configuration) without toggling menus.
  */
-window.openGearConfigurationDirect = function(btnEl) {
+function globalOpenGearConfigurationDirect(btnEl) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
     btnEl.style.pointerEvents = 'none';
@@ -427,17 +447,19 @@ window.openGearConfigurationDirect = function(btnEl) {
   google.script.run
     .withSuccessHandler(html => { 
       if (btnEl) btnEl.innerHTML = originalHtml;
-      if (btnEl) btnEl.style.pointerEvents = 'auto';
-      if (html) showWebAppModal(html, "⚙️ GEAR CONFIGURATION"); 
-    })
-    .withFailureHandler((err) => { if (btnEl) btnEl.innerHTML = originalHtml; handleGlobalError(err); })
+      if (btnEl) btnEl.style.pointerEvents = 'auto'; // No change here
+      if (html) globalShowWebAppModal(html, "⚙️ GEAR CONFIGURATION"); 
+    }) // No change here
+    .withFailureHandler((err) => { if (btnEl) btnEl.innerHTML = originalHtml; globalHandleGlobalError(err); })
     .showLogicManagerDialog();
-};
+}
+window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+window.openGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
 /**
  * Global entry for Past Logs overlay.
  */
-window.showPastLogs = function() {
+function globalShowPastLogs() {
   const overlay = document.getElementById('trip-logs-overlay');
   if (overlay) {
     overlay.classList.remove('hidden');
@@ -447,24 +469,27 @@ window.showPastLogs = function() {
       window.renderTripLogs();
     } else {
       console.error("Renderer 'window.renderTripLogs' not found. Check if Client_PastTripLogs is included correctly.");
-      showToast("⚠️ History renderer not loaded.");
+      globalShowToast("⚠️ History renderer not loaded.");
     }
   }
-};
+}
+window.showPastLogs = globalShowPastLogs;
 
-window.showGearConfigModal = function() {
+function globalShowGearConfigModal() {
   google.script.run
-    .withSuccessHandler(html => { 
-      if (html) showWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
-    })
-    .withFailureHandler(handleGlobalError)
+    .withSuccessHandler(html => { // No change here
+      if (html) globalShowWebAppModal(html, "⚙️ GEAR WEIGHT CONFIG"); 
+    }) // No change here
+    .withFailureHandler(globalHandleGlobalError)
     .showSettingsDialog();
-};
+}
+window.globalShowGearConfigModal = globalShowGearConfigModal;
+window.showGearConfigModal = globalShowGearConfigModal;
 
 /**
  * Initiates the process to add trip details to Google Calendar by requesting user confirmation.
  */
-window.addTripToCalendar = function() {
+function globalAddTripToCalendar() {
   window.showConfirmDialog(
     "ADD TO GOOGLE CALENDAR?",
     "This will open a Google Calendar window with your trip details pre-filled so you can review and save the event. Proceed?",
@@ -474,14 +499,16 @@ window.addTripToCalendar = function() {
     "🗓️", // Positive icon for calendar
     "#2ecc71" // Green color for confirm button
   );
-};
+}
+window.globalAddTripToCalendar = globalAddTripToCalendar;
+window.addTripToCalendar = globalAddTripToCalendar;
 
 /**
  * Orchestrates the data gathering and server-side RPC call for calendar integration.
  */
-window._executeAddTripToCalendar = function() {
-  if (!lastApiResult) {
-    showToast("No trip data found to sync.", "error");
+function globalExecuteAddTripToCalendar() {
+  if (typeof lastApiResult === 'undefined' || !lastApiResult) {
+    globalShowToast("No trip data found to sync.", "error");
     return;
   }
   const r = lastApiResult;
@@ -491,7 +518,7 @@ window._executeAddTripToCalendar = function() {
   const tripDay = r.weather?.days?.[startDateIndex];
 
   if (!tripDay) {
-    showToast("Cannot determine trip dates for calendar event.", "error");
+    globalShowToast("Cannot determine trip dates for calendar event.", "error");
     return;
   } else {
     console.log("addTripToCalendar: tripDay:", tripDay);
@@ -506,7 +533,7 @@ window._executeAddTripToCalendar = function() {
   // Ensure tripDay.dt is a valid number before using it
   const tripDayDt = typeof tripDay.dt === 'number' ? tripDay.dt : null;
   if (tripDayDt === null) {
-    showToast("Cannot determine valid start time for calendar event.", "error");
+    globalShowToast("Cannot determine valid start time for calendar event.", "error");
     return;
   }
 
@@ -544,7 +571,7 @@ window._executeAddTripToCalendar = function() {
 
   // Final check to ensure dates are valid before calling toISOString
   if (isNaN(eventStart.getTime()) || isNaN(eventEnd.getTime())) {
-    showToast("Invalid start or end time for calendar event. Please check trip data.", "error");
+    globalShowToast("Invalid start or end time for calendar event. Please check trip data.", "error");
     return;
   }
   console.log("addTripToCalendar: Final eventStart (valid):", eventStart, "eventEnd (valid):", eventEnd);
@@ -565,9 +592,11 @@ window._executeAddTripToCalendar = function() {
     description: description,
     location: location
   });
-};
+}
+window.globalExecuteAddTripToCalendar = globalExecuteAddTripToCalendar;
+window._executeAddTripToCalendar = globalExecuteAddTripToCalendar;
 
-window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
+function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
     btnEl.style.pointerEvents = 'none';
@@ -581,9 +610,9 @@ window.openBucketListModal = function(btnEl, isSelectionDisabled = false) {
         btnEl.style.pointerEvents = 'auto';
       }
       if (html) showWebAppModal(html, "🌟 SAVED LOCATIONS");
-    })
-    .withFailureHandler(err => {
-      if (btnEl) {
+    }) // No change here
+    .withFailureHandler(err => { // No change here
+      if (btnEl) { // No change here
         btnEl.innerHTML = originalHtml;
         btnEl.style.pointerEvents = 'auto';
       }
@@ -599,9 +628,9 @@ window.selectBucketLocation = function(name, suggestedActivity = null, startDate
   const input = document.getElementById('loc-in');
   if (input) {
     input.value = name;
-    toggleClearBtn();
-    highlightLocationField();
-    window.saveToLocationHistory(name);
+    window.globalToggleClearBtn();
+    window.globalHighlightLocationField();
+    window.globalSaveToLocationHistory(name);
 
     if (suggestedActivity) {
       setActivity(suggestedActivity);
@@ -614,7 +643,7 @@ window.selectBucketLocation = function(name, suggestedActivity = null, startDate
     // If we are on the dashboard (Step 0), jump to the duration setup (Step 3)
     const step0 = document.getElementById('step-0');
     if (step0 && !step0.classList.contains('hidden')) {
-        changeStep(3);
+        globalChangeStep(3);
     }
   }
   closeWebAppModal();
@@ -630,55 +659,71 @@ function _updateSelection(containerSelector, val, inputId) {
   const input = document.getElementById(inputId);
   if (input) input.value = val;
 }
+window._updateSelection = _updateSelection;
 
-function setActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
-function setStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
-function setSleepMode(val, triggerRefresh = false) { 
+function globalSetActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
+window.globalSetActivity = globalSetActivity;
+window.setActivity = globalSetActivity;
+
+function globalSetStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
+window.globalSetStartDate = globalSetStartDate;
+window.setStartDate = globalSetStartDate;
+
+function globalSetSleepMode(val, triggerRefresh = false) {
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
-  localStorage.setItem('preferred_sleep_mode', val);
+  localStorage.setItem('preferred_sleep_mode', val); // No change here
   if (triggerRefresh) {
     window.process(false, true, 'gear'); // Use silent update: no force refresh, target 'gear' tab
   }
 }
-function setMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
+function globalSetMockScenario(val) { window.globalSetMockScenario = globalSetMockScenario; _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
 
-function setDogComing(coming) {
+function globalSetDogComing(coming) {
+  window.globalSetDogComing = globalSetDogComing; // Expose globally
   const cb = document.getElementById('dog-coming');
   if (cb) cb.checked = coming;
   document.getElementById('dog-no-btn').classList.toggle('active', !coming);
   document.getElementById('dog-yes-btn').classList.toggle('active', coming);
   document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
 }
+window.setDogComing = globalSetDogComing;
 
-function setForecastSource(val) {
+function globalSetForecastSource(val) {
   _updateSelection('#forecast-opts', val, 'logic-in');
   const isMock = val === 'mock';
   document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
   
   // If switching to Mock, ensure the sub-options (scenarios) are correctly highlighted
   if (isMock) {
-    const currentScenario = document.getElementById('mock-scenario-in').value || 'clear';
-    setMockScenario(currentScenario);
+    const currentScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
+    globalSetMockScenario(currentScenario);
   }
 
   const weatherCard = document.getElementById('weather-card-id');
   if (weatherCard) weatherCard.classList.remove('hidden');
 }
+window.globalSetForecastSource = globalSetForecastSource;
+window.setForecastSource = globalSetForecastSource;
 
-function setDuration(val) {
+function globalSetDuration(val) {
   _updateSelection('#duration-opts', val, 'duration-in');
   if (val === 'overnight') {
     const sleepMode = document.getElementById('sleep-mode-in').value;
-    if (!sleepMode || sleepMode === 'none') setSleepMode('comfort', false);
+    if (!sleepMode || sleepMode === 'none') globalSetSleepMode('comfort', false);
   }
 }
+window.setDuration = globalSetDuration;
+window.globalSetDuration = globalSetDuration;
 
-function toggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
-function toggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
+
+function globalToggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
+window.toggleScoreTooltip = globalToggleScoreTooltip;
+
+function globalToggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
+window.toggleCustomTooltip = globalToggleCustomTooltip;
 
 function _handleTooltipToggle(event, el, className) {
   if (event) event.stopPropagation();
-  
   // Ensure only ONE tooltip is open globally
   // Targeted selector ensures we don't accidentally deselect navigation buttons or packed items
   document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
@@ -687,29 +732,34 @@ function _handleTooltipToggle(event, el, className) {
   el.classList.toggle('tooltip-open');
 }
 
-function clearLocation() { // Global function
+function globalClearLocation() { // Global function
   const locIn = document.getElementById('loc-in');
-  locIn.value = '';
-  toggleClearBtn();
-  locIn.focus();
+  if (locIn) locIn.value = '';
+  globalToggleClearBtn();
+  if (locIn) locIn.focus();
 }
+window.globalClearLocation = globalClearLocation;
+window.clearLocation = globalClearLocation;
 
-function toggleClearBtn() {
+function globalToggleClearBtn() {
   const locIn = document.getElementById('loc-in'); // Global function
   const clearBtn = document.getElementById('clear-loc-btn');
-  if (clearBtn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
+  if (clearBtn && locIn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
 }
+window.globalToggleClearBtn = globalToggleClearBtn;
+window.toggleClearBtn = globalToggleClearBtn;
 
 function highlightLocationField() {
   const locIn = document.getElementById('loc-in');
-  const badge = locIn.closest('.input-badge');
+  const badge = locIn?.closest('.input-badge');
   if (badge) {
     badge.classList.add('badge-highlight');
     setTimeout(() => badge.classList.remove('badge-highlight'), 2000);
   }
 }
+window.highlightLocationField = highlightLocationField;
 
-function toggleTripNotes() { // Global function
+function globalToggleTripNotes() { // Global function
   if (!lastApiResult) return alert("Please calculate a trip first to use the Journal.");
   
   const panel = document.getElementById('trip-notes-panel');
@@ -724,11 +774,13 @@ function toggleTripNotes() { // Global function
     btn.style.borderColor = isActive ? 'var(--accent)' : '';
   }
 }
+window.globalToggleTripNotes = globalToggleTripNotes;
+window.toggleTripNotes = globalToggleTripNotes;
 
 /**
  * Opens a modal showing only the items left to pack.
  */
-function openQuickReview() {
+function globalOpenQuickReview() {
   if (!lastApiResult) return;
   
   // Combine mission library items with trip-specific custom gear
@@ -753,7 +805,7 @@ function openQuickReview() {
     });
     html += '</div>';
   }
-  html += '<button onclick="closeWebAppModal()" style="margin-top:20px; background:#444; font-size:14px;">CLOSE REVIEW</button></div>';
+  html += '<button onclick="globalCloseWebAppModal()" style="margin-top:20px; background:#444; font-size:14px;">CLOSE REVIEW</button></div>';
 
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
@@ -763,11 +815,13 @@ function openQuickReview() {
     document.getElementById('webapp-modal-overlay').classList.remove('hidden');
   }
 }
+window.globalOpenQuickReview = globalOpenQuickReview;
+window.openQuickReview = globalOpenQuickReview;
 
 /**
  * Renders the Final Mission Summary view.
  */
-function renderMissionSummary() {
+function globalRenderMissionSummary() {
   const container = document.getElementById('tab-summary');
   if (!container || !lastApiResult) return;
 
@@ -799,24 +853,29 @@ function renderMissionSummary() {
           onchange="saveSectionNote('final', this.value)">${notes.final || ''}</textarea>
       </div>
 
-      <button onclick="downloadTripReport(event)" style="background:var(--accent);">📝 EXPORT TRIP REPORT</button>
+      <button onclick="globalDownloadTripReport(event)" style="background:var(--accent);">📝 EXPORT TRIP REPORT</button>
       <button onclick="window.startFreshTrip()" style="background:rgba(255,255,255,0.05); margin-top:10px; border:1px solid #333;">🔄 START NEW PLAN</button>
     </div>
   `;
 }
+window.globalRenderMissionSummary = globalRenderMissionSummary;
+window.renderMissionSummary = globalRenderMissionSummary;
 
-function saveSectionNote(key, text) {
+function globalSaveSectionNote(key, text) {
   if (!lastApiResult.notes) lastApiResult.notes = {};
   lastApiResult.notes[key] = text;
   google.script.run
-    .withFailureHandler(handleGlobalError)
+    .withFailureHandler(globalHandleGlobalError)
     .updateMissionNotes(key, text);
 }
+window.globalSaveSectionNote = globalSaveSectionNote;
+window.saveSectionNote = globalSaveSectionNote;
 
 let tripLogData = {}; // Stores data for the trip log panel
 let cachedSettingsData = null;
 
-function renderEmbeddedSettings() { // Global function
+function globalRenderEmbeddedSettings() { // Global function
+  window.globalRenderEmbeddedSettings = globalRenderEmbeddedSettings; // Expose globally
   const anchor = document.getElementById('embedded-settings-anchor');
   anchor.innerHTML = `<div style="text-align:center; padding:30px; opacity:0.6;">⌛ Loading Settings...</div>`;
   
@@ -831,7 +890,7 @@ function renderEmbeddedSettings() { // Global function
     const categoryColors = ['#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#e74c3c', '#f1c40f', '#27ae60', '#d35400', '#8e44ad', '#16a085'];
 
     let html = `
-      <div class="stat-row" style="margin-bottom: 20px; background: rgba(52, 152, 219, 0.05); border-color: rgba(52, 152, 219, 0.2); height: auto; padding: 12px 16px; min-height: 50px;">
+      <div class="stat-row" style="margin-bottom: 20px; background: rgba(52, 152, 219, 0.05); border-color: rgba(52, 152, 219, 0.2); height: auto; padding: 12px 16px; min-height: 50px;"> <!-- No change here -->
         <span class="label-text" style="color: var(--accent); font-size: 14px; font-weight: 800;">🎯 ULTRA LIGHT TARGET</span>
         <div style="display:flex; align-items:center; gap:8px;">
           <div class="input-badge" style="padding: 4px 10px; height: 32px;">
@@ -842,7 +901,7 @@ function renderEmbeddedSettings() { // Global function
         </div>
       </div>
       <div class="embedded-search-wrapper">
-        <input type="text" id="eb-search-input" class="embedded-search" placeholder="Search gear..." oninput="filterEmbeddedSettings(this.value)">
+        <input type="text" id="eb-search-input" class="embedded-search" placeholder="Search gear..." oninput="globalFilterEmbeddedSettings(this.value)">
         <span id="eb-clear-search" class="eb-clear-search" onclick="clearEmbeddedSearch()">&times;</span>
       </div>
       <div class="category-nav-buttons" id="embed-category-nav"></div>
@@ -892,29 +951,33 @@ function renderEmbeddedSettings() { // Global function
       return `<button class="category-nav-btn" onclick="scrollToCategory('${cat}')" style="border-bottom: 2px solid ${catColor};"><span class="category-count-badge" style="background: ${catColor};">${itemCount}</span><span>${categoryIcon}</span>${displayName}</button>`;
     }).join('');
     
-    html += `</div>
+    html += `</div> <!-- No change here -->
       <div style="display: flex; gap: 10px; margin-top: 20px;">
-        <button onclick="switchMainTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
-        <button onclick="saveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE OVERRIDES</button>
+        <button onclick="globalSwitchMainTab('checklist')" style="margin-top:0; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#888; font-size:14px; flex: 1;">CANCEL</button>
+        <button onclick="globalSaveEmbeddedSettings()" style="margin-top:0; background:var(--accent); font-size:14px; flex: 2;">💾 SAVE OVERRIDES</button>
       </div>`;
     
     anchor.innerHTML = html;
     document.getElementById('embed-category-nav').innerHTML = categoryNavHtml;
   }).getSettingsData();
 }
+window.globalRenderEmbeddedSettings = globalRenderEmbeddedSettings;
+window.renderEmbeddedSettings = globalRenderEmbeddedSettings;
 
 /**
  * Collapsible Settings Categories
  */
-function toggleSettingsCategory(headerEl) { // Global function
+function globalToggleSettingsCategory(headerEl) { // Global function
   const block = headerEl.closest('.settings-category-block');
   if (!block) return;
   const content = block.querySelector('.settings-category-block-content');
   headerEl.classList.toggle('collapsed');
   if (content) content.classList.toggle('collapsed');
 }
+window.globalToggleSettingsCategory = globalToggleSettingsCategory;
+window.toggleSettingsCategory = globalToggleSettingsCategory;
 
-function filterEmbeddedSettings(query) {
+function globalFilterEmbeddedSettings(query) {
   const q = query.toLowerCase(); // Global function
   const clearBtn = document.getElementById('eb-clear-search');
   if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
@@ -928,15 +991,19 @@ function filterEmbeddedSettings(query) {
     block.style.display = hasVisible ? 'block' : 'none';
   });
 }
+window.globalFilterEmbeddedSettings = globalFilterEmbeddedSettings;
+window.filterEmbeddedSettings = globalFilterEmbeddedSettings;
 
-function clearEmbeddedSearch() { // Global function
+function globalClearEmbeddedSearch() { // Global function
   const input = document.getElementById('eb-search-input');
-  input.value = '';
-  filterEmbeddedSettings('');
-  input.focus();
+  if (input) input.value = '';
+  globalFilterEmbeddedSettings('');
+  if (input) input.focus();
 }
+window.globalClearEmbeddedSearch = globalClearEmbeddedSearch;
+window.clearEmbeddedSearch = globalClearEmbeddedSearch;
 
-function scrollToCategory(categoryName) {
+function globalScrollToCategory(categoryName) {
   const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`); // Global function
   if (categoryHeader) {
     // Ensure category is expanded before scrolling to it
@@ -952,8 +1019,10 @@ function scrollToCategory(categoryName) {
     setTimeout(() => categoryHeader.classList.remove('category-highlight-pulse'), 2000);
   }
 }
+window.globalScrollToCategory = globalScrollToCategory;
+window.scrollToCategory = globalScrollToCategory;
 
-function saveEmbeddedSettings() { // Global function
+function globalSaveEmbeddedSettings() { // Global function
   const overrides = {};
   const estimates = cachedSettingsData.estimates;
   
@@ -972,14 +1041,16 @@ function saveEmbeddedSettings() { // Global function
   localStorage.setItem('gear_weight_overrides', JSON.stringify(overrides));
   localStorage.setItem('preferred_ul_target', ulTarget);
 
-  showToast("Gear Configuration Updated Locally");
+  globalShowToast("Gear Configuration Updated Locally");
 
   // UX: Close and refresh result with new data
-  closeWebAppModal();
-  window.process(true, false, 'gear');
+  globalCloseWebAppModal();
+  window.process(true, false, 'gear'); // No change here
 }
+window.globalSaveEmbeddedSettings = globalSaveEmbeddedSettings;
+window.saveEmbeddedSettings = globalSaveEmbeddedSettings;
 
-function useCurrentLocation() { // Global function
+function globalUseCurrentLocation() { // Global function
   if (!navigator.geolocation) {
     alert("Geolocation is not supported by your browser.");
     return;
@@ -994,20 +1065,20 @@ function useCurrentLocation() { // Global function
       const lat = position.coords.latitude, lon = position.coords.longitude;
       google.script.run
         .withSuccessHandler((cityName) => {
-          locIn.value = cityName;
-          toggleClearBtn();
+          if (locIn) locIn.value = cityName;
+          window.globalToggleClearBtn();
           loader.classList.add('hidden');
           gpsBtn.classList.remove('pulsing-gps');
-          highlightLocationField();
-          window.saveToLocationHistory(cityName);
+          window.globalHighlightLocationField();
+          window.globalSaveToLocationHistory(cityName);
         })
         .withFailureHandler((err) => {
-          locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-          toggleClearBtn();
-          loader.classList.add('hidden');
+          if (locIn) locIn.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          window.globalToggleClearBtn();
+          if (loader) loader.classList.add('hidden');
           gpsBtn.classList.remove('pulsing-gps');
-          highlightLocationField();
-          window.saveToLocationHistory(locIn.value);
+          window.globalHighlightLocationField();
+          window.globalSaveToLocationHistory(locIn.value);
         })
         .reverseGeocode(lat, lon);
     },
@@ -1018,8 +1089,10 @@ function useCurrentLocation() { // Global function
     }
   );
 }
+window.globalUseCurrentLocation = globalUseCurrentLocation;
+window.useCurrentLocation = globalUseCurrentLocation;
 
-function changeStep(stepNumber) { // Global function
+function globalChangeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
   const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
 
@@ -1033,7 +1106,7 @@ function changeStep(stepNumber) { // Global function
     const loc = document.getElementById('loc-in').value.trim();
     if (!loc) {
       alert("Please provide a location.");
-      highlightLocationField();
+      globalHighlightLocationField();
       return;
     }
 
@@ -1048,9 +1121,9 @@ function changeStep(stepNumber) { // Global function
       .withSuccessHandler(res => {
         if (loader) loader.classList.add('hidden');
         if (res.success) {
-          // Update with the verified official name
+          // Update with the verified official name (using globalSaveToLocationHistory)
           document.getElementById('loc-in').value = res.name;
-          window.saveToLocationHistory(res.name);
+          window.globalSaveToLocationHistory(res.name);
 
           // Pre-fetch and cache nearby locations for the inspiration feature
           localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
@@ -1062,10 +1135,10 @@ function changeStep(stepNumber) { // Global function
             }
           }).fetchNearbyLocations(res.lat, res.lon);
 
-          _applyStepTransition(stepNumber);
+          globalApplyStepTransition(stepNumber);
         } else {
           alert("Location Error: " + res.error);
-          highlightLocationField();
+          window.globalHighlightLocationField();
         }
       })
       .withFailureHandler(err => {
@@ -1075,26 +1148,31 @@ function changeStep(stepNumber) { // Global function
       .validateLocation(loc);
     return;
   }
-  
-  _applyStepTransition(stepNumber);
-}
 
-function _applyStepTransition(stepNumber) {
+  globalApplyStepTransition(stepNumber);
+}
+window.globalChangeStep = globalChangeStep;
+window.changeStep = globalChangeStep;
+
+function globalApplyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
   const stepper = document.getElementById('setup-stepper');
   if (stepper) stepper.style.display = (stepNumber === 0) ? 'none' : 'flex';
 
-  if (stepNumber === 2) window.renderRecentLocations();
+
+  if (stepNumber === 2) window.globalRenderRecentLocations();
 
   document.querySelectorAll('.dot').forEach((dot, idx) => {
     dot.classList.toggle('active', idx === (stepNumber - 1));
   });
-  updateActiveMissionBadgeVisibility(); // Update badge visibility after step change
+  globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
+window.globalApplyStepTransition = globalApplyStepTransition;
+window.applyStepTransition = globalApplyStepTransition;
 
-function handleGlobalError(err) { // Global function
+function globalHandleGlobalError(err) { // Global function
   isProcessing = false;
   document.getElementById('loader').classList.add('hidden');
   // Reset Step 3 localized loader and button
@@ -1106,10 +1184,12 @@ function handleGlobalError(err) { // Global function
   }
   const miniLoader = document.getElementById('loadout-mini-loader');
   if (miniLoader) miniLoader.classList.add('hidden');
-  showErrorOverlay({ error: "Communication Failure", stack: err.message || err });
-}
+  globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+};
+window.globalHandleGlobalError = globalHandleGlobalError;
+window.handleGlobalError = globalHandleGlobalError;
 
-function showErrorOverlay(r) {
+function globalShowErrorOverlay(r) {
   document.getElementById('error-msg').innerText = r.error || "Unknown Error";
   document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
   document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
@@ -1117,8 +1197,9 @@ function showErrorOverlay(r) {
   document.getElementById('error-overlay').classList.remove('hidden');
   document.getElementById('loader').classList.add('hidden');
 }
+window.globalShowErrorOverlay = globalShowErrorOverlay;
 
-function openExternal(type) { // Global function
+function globalOpenExternal(type) { // Global function
   if (!lastApiResult || !lastApiResult.weather) return;
   const w = lastApiResult.weather;
   const loc = w.location || "Current Location";
@@ -1131,12 +1212,14 @@ function openExternal(type) { // Global function
   }
   if (url) window.open(url, '_blank');
 }
+window.globalOpenExternal = globalOpenExternal;
+window.openExternal = globalOpenExternal;
 
 /**
  * Non-destructive return to the main Dashboard (Step 0).
  */
-window.returnToDashboard = function() {
-  closeAllTooltips();
+function globalReturnToDashboard() {
+  globalCloseAllTooltips();
   // Ensure the dashboard card is fresh
   if (typeof updateActiveMissionSummaryCard === 'function' && lastApiResult) {
     localStorage.setItem('show_dashboard_on_load', 'true'); // Persist dashboard view preference
@@ -1145,16 +1228,18 @@ window.returnToDashboard = function() {
   
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
-  changeStep(0);
+  globalChangeStep(0);
   
   const miniReset = document.getElementById('app-mini-reset-btn');
   if (miniReset) miniReset.style.display = 'block';
   
-  updateActiveMissionBadgeVisibility();
+  globalUpdateActiveMissionBadgeVisibility();
   window.scrollTo(0, 0);
-};
+}
+window.globalReturnToDashboard = globalReturnToDashboard;
+window.returnToDashboard = globalReturnToDashboard;
 
-function backToWizard() { // Global function
+function globalBackToWizard() { // Global function
   // If we are replanning (not locked), we are starting the wizard again.
   // Per request: "Resume active trip" should only show after completing the wizard.
   if (!window.isMissionLocked) {
@@ -1164,8 +1249,8 @@ function backToWizard() { // Global function
 
     // 1. Clear packed state completely as requested when replanning
     localStorage.removeItem('gear_checklist_state');
-    
-    google.script.run.withFailureHandler(handleGlobalError).clearChecklistState();
+
+    google.script.run.withFailureHandler(globalHandleGlobalError).clearChecklistState();
   } else {
     // If locked, we are likely returning to dashboard from a finished state.
     localStorage.setItem('show_dashboard_on_load', 'true'); // Persist dashboard view preference
@@ -1176,28 +1261,30 @@ function backToWizard() { // Global function
   }
 
   // Reactive UI update to reflect cleared state immediately
-  if (typeof updateProgressBar === 'function') updateProgressBar(true);
+  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar(true);
 
   const wasCompleted = window.isMissionCompleted;
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
 
   // Reset tab state to Briefing for next mission
-  if (typeof switchMainTab === 'function') switchMainTab('briefing');
-  document.getElementById('result-view').classList.add('hidden');
+  if (typeof globalSwitchMainTab === 'function') globalSwitchMainTab('briefing');
+  document.getElementById('result-view').classList.add('hidden'); // No change here
   document.getElementById('setup-view').classList.remove('hidden');
   // If mission is locked (Dashboard mode), return to Dashboard (0), 
   // otherwise return to the setup wizard (1)
-  changeStep(window.isMissionLocked ? 0 : 1);
+  globalChangeStep(window.isMissionLocked ? 0 : 1);
 
   // Restore the setup reset button visibility when returning to wizard
   const miniReset = document.getElementById('app-mini-reset-btn');
   if (miniReset) miniReset.style.display = 'block';
 
-  updateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
-  displayMissionCompletedStatus(); // Check for and display completion status
+  globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after returning to wizard
+  if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus(); // Check for and display completion status
+  
   window.scrollTo(0, 0);
-}
+};
+window.backToWizard = globalBackToWizard;
 
 function showDebugJson() { // Global function
   if (!lastApiResult) return;
@@ -1217,13 +1304,15 @@ function closeDebugJson() { // Global function
 /**
  * Global Navigation & Session Logic
  */
-function openGearSheet() { // Global function
+function globalOpenGearSheet() { // Global function
   google.script.run
-    .withFailureHandler(handleGlobalError)
+    .withFailureHandler(globalHandleGlobalError)
     .withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
 }
+window.globalOpenGearSheet = globalOpenGearSheet;
+window.openGearSheet = globalOpenGearSheet;
 
-function clearCache() { // Global function
+function globalClearCache() { // Global function
   if (!confirm("Clear all local data and results?")) return;
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
@@ -1231,16 +1320,19 @@ function clearCache() { // Global function
   location.reload(); // Reload the app to reflect changes
 }
 
-function refreshApp() { // Global function
+window.globalClearCache = globalClearCache;
+window.clearCache = globalClearCache;
+
+function globalRefreshApp() { // Global function
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
   google.script.run
-    .withSuccessHandler(() => { location.reload(); })
-    .withFailureHandler(handleGlobalError)
+    .withSuccessHandler(() => { location.reload(); }) // No change here
+    .withFailureHandler(globalHandleGlobalError)
     .clearLastResult(); // New server function to clear just the result, not params
-}
+} // Handled by standard function hoisting
 
-function showToast(message, type = 'info', duration = 3500) {
+function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
   if (!toast) {
     toast = document.createElement('div');
@@ -1259,11 +1351,12 @@ function showToast(message, type = 'info', duration = 3500) {
   // Auto-hide after duration
   setTimeout(() => toast.classList.remove('show'), duration);
 }
+window.globalShowToast = globalShowToast;
 
 /**
  * Triggers the Confetti animation.
  */
-function createConfetti() {
+function globalCreateConfetti() {
   const container = document.getElementById('confetti-container');
   if (!container) return;
   for (let i = 0; i < 60; i++) {
@@ -1276,17 +1369,18 @@ function createConfetti() {
     setTimeout(() => piece.remove(), 4000);
   }
 }
+window.globalCreateConfetti = globalCreateConfetti;
 
 /**
  * Full-screen Success Sequence
  */
-function showGearRecalculationCompleteAlert() {
+function globalShowGearRecalculationCompleteAlert() {
   if (missionReadyToastFired) return;
   missionReadyToastFired = true;
   
-  createConfetti();
+  globalCreateConfetti();
   
-  const modalTitle = document.getElementById('modal-title');
+  const modalTitle = document.getElementById('modal-title'); // No change here
   const modalBody = document.getElementById('modal-body');
   modalTitle.innerText = "⚙️ GEAR OPTIMIZED";
   modalBody.innerHTML = `
@@ -1294,14 +1388,15 @@ function showGearRecalculationCompleteAlert() {
       <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">⚡</div>
       <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">GEAR LOADOUT RECALCULATED</h2>
       <p style="color:#eee; font-size:16px; line-height:1.5;">Your gear recommendations have been optimized for the selected loadout mode.<br>Review your updated checklist.</p>
-      <button onclick="closeWebAppModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">CONTINUE TO GEAR →</button>
+      <button onclick="globalCloseWebAppModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">CONTINUE TO GEAR →</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
+window.globalShowGearRecalculationCompleteAlert = globalShowGearRecalculationCompleteAlert;
+window.showGearRecalculationCompleteAlert = globalShowGearRecalculationCompleteAlert;
 
-
-function _updateMissionStatus(percent, skipCelebration = false) {
+function globalUpdateMissionStatus(percent, skipCelebration = false) {
   const statusDiv = document.getElementById('out-status');
   const gearStatusDiv = document.getElementById('gear-tab-ready-status');
   if (!statusDiv) return;
@@ -1316,7 +1411,7 @@ function _updateMissionStatus(percent, skipCelebration = false) {
 
     // Only fire celebration if not explicitly skipped AND mission is not already locked (Resume mode)
     if (!skipCelebration && !window.isMissionLocked) {
-      window.globalFireSuccessSequence("⚡ ALL GEAR PACKED: Your entire loadout is verified. You can proceed now!");
+      window.globalFireSuccessSequence("⚡ ALL GEAR PACKED: Your entire loadout is verified. You can proceed now!"); // No change here
     }
     
     statusDiv.innerHTML = bannerHtml;
@@ -1326,31 +1421,44 @@ function _updateMissionStatus(percent, skipCelebration = false) {
     if (gearStatusDiv) gearStatusDiv.innerHTML = "";
   }
 }
+window.globalUpdateMissionStatus = globalUpdateMissionStatus;
 
 /**
  * Web App Modal Helpers
  */
-function showWebAppModal(htmlContent, title) {
+function globalShowWebAppModal(htmlContent, title) {
   document.getElementById('modal-title').innerText = title || "Settings";
   const modalBody = document.getElementById('modal-body');
   
   // Show loader first
-  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`;
+  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`; // No change here
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 
-  // Using srcdoc is faster and more reliable for internal content than ObjectURLs
-  modalBody.innerHTML = `<iframe srcdoc='${htmlContent.replace(/'/g, "&apos;")}' onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
+  // Robust HTML escaping for srcdoc attribute value
+  function escapeHtmlAttribute(unsafe) {
+    let div = document.createElement('div');
+    div.appendChild(document.createTextNode(unsafe));
+    // Replace quotes specifically for attribute context
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+  const escapedHtmlContent = escapeHtmlAttribute(htmlContent);
+  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
 }
+window.globalShowWebAppModal = globalShowWebAppModal;
+window.showWebAppModal = globalShowWebAppModal;
 
-function closeWebAppModal(needsRefresh = false) {
+function globalCloseWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
   if (needsRefresh) {
     window.process(true); // Auto-refresh results in case weights were modified
   }
 }
+window.globalCloseWebAppModal = globalCloseWebAppModal;
+window.closeWebAppModal = globalCloseWebAppModal;
+window.globalCloseWebAppModal = globalCloseWebAppModal;
 
-function copyGearList() {
+function globalCopyGearList() {
   const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
   copyToClipboard(items, "List copied!");
 }
@@ -1368,17 +1476,17 @@ function copyToClipboard(text, msg) {
 /**
  * Recent Locations Management Logic
  */
-window.saveToLocationHistory = function(name) {
+window.globalSaveToLocationHistory = function(name) {
   if (!name || name.includes("NaN")) return;
   let history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
   history = history.filter(loc => loc.toLowerCase() !== name.toLowerCase());
   history.unshift(name);
   if (history.length > 5) history = history.slice(0, 5);
   localStorage.setItem('recent_locations', JSON.stringify(history));
-  window.renderRecentLocations();
+  window.globalRenderRecentLocations();
 };
 
-window.renderRecentLocations = function() {
+window.globalRenderRecentLocations = function() {
   const container = document.getElementById('recent-locations');
   if (!container) return;
   const history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
@@ -1390,25 +1498,26 @@ window.renderRecentLocations = function() {
 
   container.classList.remove('hidden');
   container.innerHTML = `
-    <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Added</div>
-    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-      ${history.map(loc => `<div class="recent-loc-chip" onclick="window.useRecentLocation('${loc.replace(/'/g, "\\'")}')"><span>📍</span> ${loc}</div>`).join('')}
+    <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Added</div> <!-- No change here -->
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;"> <!-- No change here -->
+      ${history.map(loc => `<div class="recent-loc-chip" onclick="window.globalUseRecentLocation('${loc.replace(/'/g, "\\'")}')"><span>📍</span> ${loc}</div>`).join('')}
     </div>
   `;
 };
 
-window.useRecentLocation = function(name) {
+window.globalUseRecentLocation = function(name) {
   const input = document.getElementById('loc-in');
   if (input) {
-    input.value = name;
-    toggleClearBtn();
-    highlightLocationField();
-    window.saveToLocationHistory(name);
+    input.value = name; // No change here
+    window.globalToggleClearBtn();
+    window.globalHighlightLocationField();
+    window.globalSaveToLocationHistory(name);
   }
 };
 
 function applyWeatherStyles(id, type, value, icon) { // Global function
-  const el = document.getElementById(id);
+  window.globalApplyWeatherStyles = applyWeatherStyles; // Expose globally
+  const el = document.getElementById(id); // No change here
   if (!el) return;
   const val = parseInt(value.toString().replace('°C', ''));
   if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; } // Uses globalAPP_CONSTANTS
@@ -1444,7 +1553,7 @@ function applyWeatherStyles(id, type, value, icon) { // Global function
 /**
  * Toggles the 'Night Vision' mode for the Sky Timeline.
  */
-function toggleNightVision(btn) {
+function globalToggleNightVision(btn) {
   const track = document.querySelector('.sky-track');
   const sunBtn = document.querySelector('.sun-exposure-toggle');
   const photoBtn = document.querySelector('.photo-mode-toggle');
@@ -1460,14 +1569,16 @@ function toggleNightVision(btn) {
   track.classList.toggle('night-vision-active', isActive);
   
   if (isActive) {
-    showToast("🔭 Stargazing Windows Highlighted");
+    globalShowToast("🔭 Stargazing Windows Highlighted");
   }
 }
+window.globalToggleNightVision = globalToggleNightVision;
+window.toggleNightVision = globalToggleNightVision;
 
 /**
  * Toggles the 'Sun Exposure' mode for the Sky Timeline.
  */
-function toggleSunExposure(btn) {
+function globalToggleSunExposure(btn) {
   const track = document.querySelector('.sky-track');
   const nightBtn = document.querySelector('.night-vision-toggle');
   const photoBtn = document.querySelector('.photo-mode-toggle');
@@ -1483,14 +1594,16 @@ function toggleSunExposure(btn) {
   track.classList.toggle('sun-exposure-active', isActive);
 
   if (isActive) {
-    showToast("☀️ High Exposure Windows Highlighted");
+    globalShowToast("☀️ High Exposure Windows Highlighted");
   }
 }
+window.globalToggleSunExposure = globalToggleSunExposure;
+window.toggleSunExposure = globalToggleSunExposure;
 
 /**
  * Toggles the 'Photo Mode' for the Sky Timeline (Cloud Diffusion).
  */
-function togglePhotoMode(btn) {
+function globalTogglePhotoMode(btn) {
   const track = document.querySelector('.sky-track');
   const sunBtn = document.querySelector('.sun-exposure-toggle');
   const nightBtn = document.querySelector('.night-vision-toggle');
@@ -1506,14 +1619,16 @@ function togglePhotoMode(btn) {
   track.classList.toggle('photo-mode-active', isActive);
 
   if (isActive) {
-    showToast("📷 Photography Windows Highlighted");
+    globalShowToast("📷 Photography Windows Highlighted");
   }
 }
+window.globalTogglePhotoMode = globalTogglePhotoMode;
+window.togglePhotoMode = globalTogglePhotoMode;
 
 /**
  * Toggles the 'Milky Way' mode for the Sky Timeline.
  */
-function toggleMilkyWay(btn) {
+function globalToggleMilkyWay(btn) {
   const track = document.querySelector('.sky-track');
   const sunBtn = document.querySelector('.sun-exposure-toggle');
   const nightBtn = document.querySelector('.night-vision-toggle');
@@ -1529,9 +1644,11 @@ function toggleMilkyWay(btn) {
   track.classList.toggle('mw-active', isActive);
 
   if (isActive) {
-    showToast("🌌 Milky Way Visibility Windows Highlighted");
+    globalShowToast("🌌 Milky Way Visibility Windows Highlighted");
   }
 }
+window.globalToggleMilkyWay = globalToggleMilkyWay;
+window.toggleMilkyWay = globalToggleMilkyWay;
 
 /**
  * Updates the Sky Timeline intensity based on the UVI of the selected (hovered) hour.
@@ -1553,18 +1670,19 @@ function resetSkyHour(node) {
 /**
  * Controls the visibility of the "Active Mission" badge in the header.
  */
-function updateActiveMissionBadgeVisibility() {
+function globalUpdateActiveMissionBadgeVisibility() {
   const badge = document.getElementById('active-mission-badge');
   if (!badge) return;
 
   const currentStep = parseInt(document.querySelector('.setup-step:not(.hidden)')?.id.replace('step-', '') || '-1');
   badge.classList.toggle('hidden', !(window.isMissionLocked && currentStep === 0));
 }
+window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
+window.updateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
 
-function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function
+function globalQuickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function
   if (event) {
     event.preventDefault();
-    event.stopPropagation();
   }
   
   const newWeight = prompt(`Update weight for "${itemName}" (kg):`, currentWeight.toFixed(3));
@@ -1578,15 +1696,17 @@ function quickUpdateWeight(event, itemName, currentWeight, currentCons, currentW
 
   google.script.run
     .withSuccessHandler(() => window.process(true))
-    .withFailureHandler(handleGlobalError)
+    .withFailureHandler(globalHandleGlobalError)
     .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
 }
+window.globalQuickUpdateWeight = globalQuickUpdateWeight;
+window.quickUpdateWeight = globalQuickUpdateWeight;
 
 /**
  * Displays a "Mission Completed" status message on the Step 0 Dashboard
  * if a mission was just saved and completed.
  */
-function displayMissionCompletedStatus() {
+function globalDisplayMissionCompletedStatus() {
   const statusEl = document.getElementById('mission-completed-status');
   if (!statusEl) return;
 
@@ -1604,11 +1724,13 @@ function displayMissionCompletedStatus() {
     statusEl.innerHTML = ''; // Clear content if not completed
   }
 }
+window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
+window.displayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
 
 /**
  * Toggles the Sky Timeline between the card view and full-screen overlay.
  */
-window.toggleSkyTimelineFullScreen = function() {
+function globalToggleSkyTimelineFullScreen() {
   const overlay = document.getElementById('sky-timeline-fullscreen-overlay');
   const body = document.getElementById('fullscreen-sky-timeline-body');
   const content = document.getElementById('sky-timeline-content-injection');
@@ -1626,12 +1748,14 @@ window.toggleSkyTimelineFullScreen = function() {
     overlay.classList.add('hidden');
     document.body.style.overflow = '';
   }
-};
+}
+window.globalToggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
+window.toggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
 
 /**
  * Toggles the Trends card between the grid view and full-screen overlay.
  */
-window.toggleTrendsFullScreen = function() {
+function globalToggleTrendsFullScreen() {
   const overlay = document.getElementById('trends-fullscreen-overlay');
   const body = document.getElementById('fullscreen-trends-body');
   const content = document.getElementById('trends-content-injection');
@@ -1649,14 +1773,16 @@ window.toggleTrendsFullScreen = function() {
     overlay.classList.add('hidden');
     document.body.style.overflow = '';
   }
-};
+}
+window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
+window.toggleTrendsFullScreen = globalToggleTrendsFullScreen;
 
 /**
  * Toggles an individual graph (temperature, rain, or wind) to full-screen mode.
  * @param {Event} event - The click event.
  * @param {string} graphType - The type of graph ('temperature', 'rain', 'wind').
  */
-window.toggleIndividualGraphFullScreen = function(event, graphType) {
+function globalToggleIndividualGraphFullScreen(event, graphType) {
   if (event) event.stopPropagation();
 
   const overlayId = `${graphType}-graph-fullscreen-overlay`;
@@ -1685,5 +1811,7 @@ window.toggleIndividualGraphFullScreen = function(event, graphType) {
       _updateTrendsCard(lastApiResult);
     }
   }
-};
+}
+window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
+window.toggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
 </script>

@@ -348,16 +348,47 @@ const WeatherInteractor = {
     
     let data;
     if (weatherMode === 'manual') {
-      const manualBaseTemp = APP_CONSTANTS.MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
+      const manualBaseTemp = MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
       const now = Math.floor(Date.now() / 1000); // Uses APP_CONSTANTS
-      const today = new Date(now * 1000);
-      today.setHours(0, 0, 0, 0);
-      const todayStart = Math.floor(today.getTime() / 1000);
-      const mockSunriseRaw = todayStart + (6 * 3600); // 6 AM
-      const mockSunsetRaw = todayStart + (20 * 3600); // 8 PM
+      const startOfDay = new Date(now * 1000);
+      startOfDay.setHours(0, 0, 0, 0);
+      const todayStart = Math.floor(startOfDay.getTime() / 1000);
       const mockMoonPhase = 0.5; // Full moon for generic manual
 
-      const hourlyList = this._generateManualHourlyData(manualBaseTemp, todayStart, mockSunriseRaw, mockSunsetRaw, mockMoonPhase);
+      // Generate 72 hours (3 days) to support "Day After" selection in manual mode
+      const hourly72 = [];
+      for(let i=0; i<72; i++) {
+        const hrDt = todayStart + (i * 3600);
+        const hrVal = new Date(hrDt * 1000).getHours();
+        const temp = manualBaseTemp + 4 * Math.sin((hrVal - 14) * Math.PI / 12);
+        hourly72.push({
+          dt: hrDt,
+          slot: {
+            temp: Math.round(temp), feel: Math.round(temp) + "°C",
+            wind: 5, windDeg: 0, rain: 0, clouds: 10, uvi: 0, humidity: 70, condition: "Clear"
+          },
+          time: new Date(hrDt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          delta: i
+        });
+      }
+
+      const createDay = (offset) => {
+        const dDt = todayStart + (offset * 86400);
+        const dayHours = hourly72.slice(offset * 24, (offset + 1) * 24);
+        const sunriseRaw = dDt + (6 * 3600);
+        const sunsetRaw = dDt + (20 * 3600);
+        return {
+          dateLabel: new Date(dDt * 1000).toLocaleDateString(),
+          weekday: new Date(dDt * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
+          dt: dDt,
+          peak: dayHours[14].slot, cold: dayHours[4].slot, start: dayHours[0].slot,
+          hourly: dayHours,
+          sunrise: new Date(sunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          sunset: new Date(sunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
+          moonrise: "N/A", moonset: "N/A", moonPhase: mockMoonPhase
+        };
+      };
 
       data = {
         location: "Manual Location",
@@ -367,40 +398,15 @@ const WeatherInteractor = {
         moonPhase: mockMoonPhase,
         moonrise: "N/A",
         moonset: "N/A",
-        sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        sunriseRaw: mockSunriseRaw,
-        sunsetRaw: mockSunsetRaw,
+        sunset: new Date((todayStart + 20 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sunrise: new Date((todayStart + 6 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sunriseRaw: todayStart + 6 * 3600,
+        sunsetRaw: todayStart + 20 * 3600,
         lastUpdated: "N/A",
         lastUpdatedRaw: now * 1000,
-        days: [{
-            dateLabel: new Date(now * 1000).toLocaleDateString(),
-            weekday: new Date(now * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
-            dt: now, // Unix timestamp for the start of the day
-            peak: hourlyList.find(h => h.slot.temp === Math.max(...hourlyList.map(h => h.slot.temp)))?.slot,
-            cold: hourlyList.find(h => h.slot.temp === Math.min(...hourlyList.map(h => h.slot.temp)))?.slot,
-            start: hourlyList[0].slot,
-            hourly: hourlyList.slice(0, 24),
-            sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            sunriseRaw: mockSunriseRaw,
-            sunsetRaw: mockSunsetRaw,
-            moonrise: "N/A", moonset: "N/A", moonPhase: mockMoonPhase
-        },
-        {
-            dateLabel: new Date((now + 86400) * 1000).toLocaleDateString(),
-            weekday: new Date((now + 86400) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
-            dt: now + 86400, // Unix timestamp for the start of the next day
-            peak: hourlyList[14].slot, // Approximation for tomorrow's peak
-            cold: hourlyList[4].slot,
-            start: hourlyList[0].slot,
-            hourly: hourlyList.slice(24, 48), // Correctly slice day 2 hours
-            sunrise: new Date(mockSunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            sunset: new Date(mockSunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            sunriseRaw: mockSunriseRaw + 86400,
-            sunsetRaw: mockSunsetRaw + 86400
-        }],
-        current: hourlyList[0].slot
+        days: [createDay(0), createDay(1), createDay(2)],
+        current: hourly72[0].slot,
+        astroEvents: []
       };
     } else {
       const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';

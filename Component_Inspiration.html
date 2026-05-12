@@ -2,7 +2,7 @@
 /**
  * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
  */
-window.generateInspiration = function(hasLastAdventure) {
+window.globalGenerateInspiration = function(hasLastAdventure) {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   const inspSlot = document.getElementById('inspiration-slot');
   if (!featuredContainer || !inspSlot) return;
@@ -85,10 +85,11 @@ window.generateInspiration = function(hasLastAdventure) {
          <div style="font-size: 9px; color: rgba(255,255,255,0.6); margin-bottom: 6px; font-weight: 800; letter-spacing: 0.5px;">${fromToLabel}</div>
          <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
          <div style="font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 Deploy Mission Idea${distanceLabel}${travelLabel}</div>
-      </div>
+      </div> <!-- No change here -->
     `;
   };
-
+  window.generateInspiration = globalGenerateInspiration;
+  
   if (cached) {
     handlePlaces(JSON.parse(cached));
   } else {
@@ -96,7 +97,8 @@ window.generateInspiration = function(hasLastAdventure) {
   }
 };
 
-window.refreshInspiration = function(event) {
+window.globalRefreshInspiration = function(event) {
+  window.globalRefreshInspiration = globalRefreshInspiration; // Expose globally
   if (event) event.stopPropagation();
 
   // Add visual feedback to the button itself
@@ -143,7 +145,8 @@ window.refreshInspiration = function(event) {
   }
 };
 
-window.estimateTravelTime = function(dist, mode = 'car') {
+window.globalEstimateTravelTime = function(dist, mode = 'car') {
+  window.globalEstimateTravelTime = globalEstimateTravelTime; // Expose globally
   if (!dist || dist <= 0) return '';
   
   const speeds = { 

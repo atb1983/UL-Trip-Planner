@@ -30,6 +30,14 @@ function globalCalculateDistance(lat1, lon1, lat2, lon2) {
 }
 window.globalCalculateDistance = globalCalculateDistance;
 
+// Helper to convert hex to RGB for rgba() colors
+function hexToRgb(hex) {
+  const bigint = parseInt(hex.slice(1), 16);
+  const r = (bigint >> 16) & 255;
+  const g = (bigint >> 8) & 255;
+  const b = bigint & 255;
+  return `${r},${g},${b}`;
+}
 const globalGearUtils = {
   normalize(s) {
     if (!s) return "";
@@ -80,18 +88,18 @@ function globalIsValidUrl(string) {
 }
 window.globalIsValidUrl = globalIsValidUrl;
 
-window.globalCategoryColors = {
-  'nutrition': '#2ecc71', // Green
-  'safety': '#e74c3c',    // Red
-  'base': '#3498db',      // Blue
-  'other': '#9b59b6'      // Purple
-};
-
-window.globalCategoryBgColors = {
-  'nutrition': 'rgba(46, 204, 113, 0.05)',
-  'safety': 'rgba(231, 76, 60, 0.05)',
-  'base': 'rgba(52, 152, 219, 0.05)',
-  'other': 'rgba(155, 89, 182, 0.05)'
+// Thematic colors for Journal sections (not directly tied to gear categories)
+window.globalUISectionColors = {
+  'blue': '#3498db',
+  'purple': '#9b59b6',
+  'yellow': '#f1c40f',
+  'red': '#e74c3c',
+  'green': '#2ecc71',
+  'orange': '#e67e22',
+  'violet': '#8b5cf6',
+  'gray': '#95a5a6',
+  'darkblue': '#1c4595',
+  'darkred': '#c0392b'
 };
 
 function globalGetWeatherEmoji(condition, isNight) {
@@ -144,5 +152,86 @@ function globalGetSlotSeverity(slot, isHighIntensity) {
   return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
 }
 window.globalGetSlotSeverity = globalGetSlotSeverity;
+
+/**
+ * Global Error Handling Overlay.
+ */
+function globalShowErrorOverlay(r) {
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  document.getElementById('error-overlay').classList.remove('hidden');
+  document.getElementById('loader').classList.add('hidden');
+}
+window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+/**
+ * Global RPC Failure Handler.
+ */
+function globalHandleGlobalError(err) {
+  isProcessing = false;
+  document.getElementById('loader').classList.add('hidden');
+  // Reset Step 3 localized loader and button
+  const s3Loader = document.getElementById('step-3-loader');
+  if (s3Loader) {
+    s3Loader.classList.add('hidden');
+    const btn = document.querySelector('#step-3 .nav-buttons button:last-child');
+    if (btn) btn.disabled = false;
+  }
+  const miniLoader = document.getElementById('loadout-mini-loader');
+  if (miniLoader) miniLoader.classList.add('hidden');
+  globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+};
+window.globalHandleGlobalError = globalHandleGlobalError;
+
+/**
+ * Global Toast Notification.
+ */
+function globalShowToast(message, type = 'info', duration = 3500) {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    document.body.appendChild(toast);
+  }
+  
+  // Apply specialized styling based on toast type
+  toast.className = 'toast-notification';
+  if (type === 'ready') toast.classList.add('toast-ready');
+  else if (type === 'success') toast.classList.add('toast-success');
+  else if (type === 'error') toast.classList.add('toast-error');
+
+  toast.innerHTML = `🚀 ${message}`;
+  toast.classList.add('show');
+  // Auto-hide after duration
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+window.globalShowToast = globalShowToast;
+
+/**
+ * Updates the storage quota indicator in the global menu.
+ */
+function updateStorageUsageIndicator() {
+  // UserProperties are no longer used for state, so this indicator is obsolete.
+  // Hide the container or remove it from the HTML if it's no longer needed.
+  const container = document.getElementById('storage-usage-container');
+  if (container) container.style.display = 'none';
+};
+window.updateStorageUsageIndicator = updateStorageUsageIndicator; // Expose globally
+
+/**
+ * Global function to copy text to clipboard.
+ */
+function globalCopyToClipboard(text, msg) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  document.body.appendChild(textArea);
+  textArea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textArea);
+  if (msg) globalShowToast(msg);
+}
+window.globalCopyToClipboard = globalCopyToClipboard;
 
 </script>

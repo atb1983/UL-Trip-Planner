@@ -50,9 +50,12 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const escapedName = cleanNameForJs.replace(/'/g, "\\'");
   const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
   const displayText = displayName || name;
-  
-  const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
-  const categoryBg = isEssentialsCategory ? (window.globalCategoryBgColors[category] || window.globalCategoryBgColors['other']) : 'transparent';
+
+  // Use lastApiResult.gearCategories for dynamic colors from Config.js
+  const categoryData = lastApiResult?.gearCategories?.[category];
+  const categoryBg = categoryData
+    ? `rgba(${hexToRgb(categoryData.color)}, ${categoryData.alpha})`
+    : 'transparent'; // Default to transparent if category data is missing
   
   const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
   const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
@@ -92,6 +95,40 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   `;
 }
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
+
+/**
+ * Web App Modal Helpers
+ */
+function globalShowWebAppModal(htmlContent, title) {
+  document.getElementById('modal-title').innerText = title || "Settings";
+  const modalBody = document.getElementById('modal-body');
+  
+  // Show loader first
+  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+
+  // Robust HTML escaping for srcdoc attribute value
+  function escapeHtmlAttribute(unsafe) {
+    let div = document.createElement('div');
+    div.appendChild(document.createTextNode(unsafe));
+    // Replace quotes specifically for attribute context
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+  const escapedHtmlContent = escapeHtmlAttribute(htmlContent);
+  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
+}
+window.globalShowWebAppModal = globalShowWebAppModal;
+window.showWebAppModal = globalShowWebAppModal;
+
+function globalCloseWebAppModal(needsRefresh = false) {
+  document.getElementById('webapp-modal-overlay').classList.add('hidden');
+  document.getElementById('modal-body').innerHTML = '';
+  if (needsRefresh) {
+    window.process(true); // Auto-refresh results in case weights were modified
+  }
+}
+window.globalCloseWebAppModal = globalCloseWebAppModal;
+window.closeWebAppModal = globalCloseWebAppModal;
 
 /**
  * Calculates packing statistics for a given set of item values.

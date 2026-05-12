@@ -1,20 +1,20 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
-      <div onclick="returnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+      <div onclick="globalReturnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
         <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
       </div>
-      <div id="btn-replan-header" onclick="backToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
+      <div id="btn-replan-header" onclick="globalBackToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
         <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
       </div>
     </div>
-    <div onclick="openExternal('maps')" style="flex: 2 1 0; text-align: center; padding: 0 10px; cursor: pointer;"
+    <div onclick="globalOpenExternal('maps')" style="flex: 2 1 0; text-align: center; padding: 0 10px; cursor: pointer;"
       title="Open in Google Maps">
       <h2 id="out-head" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);"></h2>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
       <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
-      <div onclick="toggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+      <div onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
     </div>
   </div>
 </div>
@@ -24,27 +24,27 @@
 <div id="main-content-wrapper">
   <!-- Trip Progress Stepper -->
   <div class="mission-stepper" id="mission-progress-bar">
-    <div class="mission-step active" id="mstep-briefing" onclick="switchMainTab('briefing')">
+    <div class="mission-step active" id="mstep-briefing" onclick="globalSwitchMainTab('briefing')">
       <div class="step-circle">4</div>
       <span class="step-label" data-base-label="Briefing">Briefing</span>
     </div>
     <div class="mission-step-line" id="mline-1"></div>
-    <div class="mission-step" id="mstep-gear" onclick="switchMainTab('gear')">
+    <div class="mission-step" id="mstep-gear" onclick="globalSwitchMainTab('gear')">
       <div class="step-circle">5</div>
       <span class="step-label" data-base-label="Gear">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
     </div>
     <div class="mission-step-line" id="mline-2"></div>
-    <div class="mission-step" id="mstep-summary" onclick="switchMainTab('summary')">
+    <div class="mission-step" id="mstep-summary" onclick="globalSwitchMainTab('summary')">
       <div class="step-circle">6</div>
       <span class="step-label" data-base-label="Ready">Ready</span>
     </div>
     <div class="mission-step-line" id="mline-3"></div>
-    <div class="mission-step disabled locked-tab" id="mstep-journal" onclick="switchMainTab('journal')">
+    <div class="mission-step disabled locked-tab" id="mstep-journal" onclick="globalSwitchMainTab('journal')">
       <div class="step-circle">7</div>
       <span class="step-label" data-base-label="Journal">Journal</span>
     </div>
     <div class="mission-step-line" id="mline-4"></div>
-    <div class="mission-step disabled locked-tab" id="mstep-completed" onclick="switchMainTab('completed')">
+    <div class="mission-step disabled locked-tab" id="mstep-completed" onclick="globalSwitchMainTab('completed')">
       <div class="step-circle">8</div>
       <span class="step-label" data-base-label="Done">Done</span>
     </div>
@@ -78,13 +78,13 @@
     <div class="card" style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.3); padding: 16px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
       <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">🧳Trip Loadout System</div>
       <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
-        <div class="option-opt has-tooltip" data-value="comfort" onclick="toggleCustomTooltip(event, this); setSleepMode('comfort', true)"><span>🧳</span>Comfort
+        <div class="option-opt has-tooltip" data-value="comfort" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_COMFORT, true)"><span>🧳</span>Comfort
           <div class="custom-tooltip" style="width: 180px;">Standard setup with higher safety margins and more thermal insulation.</div>
         </div>
-        <div class="option-opt has-tooltip" data-value="ultralight" onclick="toggleCustomTooltip(event, this); setSleepMode('ultralight', true)"><span>🪶</span>Ultralight
+        <div class="option-opt has-tooltip" data-value="ultralight" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_ULTRALIGHT, true)"><span>🪶</span>Ultralight
           <div class="custom-tooltip" style="width: 180px;">Minimalist setup. Requires experience and stable conditions to maintain safety.</div>
         </div>
-        <!-- Client-side: Ensure setSleepMode function correctly adds/removes 'active' class based on the selected mode, and that the 'sleep-mode-in' hidden input is read when calling getGearData on tab switch. -->
+        <!-- Client-side: Ensure globalSetSleepMode function correctly adds/removes 'active' class based on the selected mode, and that the 'sleep-mode-in' hidden input is read when calling getGearData on tab switch. -->
       </div>
       <div id="loadout-mini-loader" class="mini-spinner hidden"></div>
     </div>
@@ -100,9 +100,9 @@
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🧥 Clothing</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span id="clothing-weather-icon" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
-          <span onclick="openUnifiedGearDialog(event, null, 'create', 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-clothing-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
+          <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+          <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span id="pack-all-clothing-icon" class="pack-icon pack-all" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all clothing items in this section">🎒</span>
         </span>
       </h3>
       <div id="out-cloth"></div>
@@ -111,8 +111,8 @@
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🐕 Dog Clothing</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openUnifiedGearDialog(event, null, 'create', 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="packAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
+          <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span id="pack-all-dog-icon" class="pack-icon pack-all" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all dog items">🎒</span>
         </span>
       </h3>
       <div id="out-dog"></div>
@@ -127,8 +127,8 @@
       <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>🛌 Sleep System</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openUnifiedGearDialog(event, null, 'create', 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
+          <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span id="pack-all-sleep-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all sleep system items">🎒</span>
         </span>
       </h3>
       <div id="out-sleep"></div>
@@ -139,8 +139,8 @@
       <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <span>💧 Nutrition & Hydration</span>
         <span style="display: flex; align-items: center; gap: 10px;">
-          <span onclick="openUnifiedGearDialog(event, null, 'create', 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
-          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); packAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+          <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.5));" title="Add custom item for this trip">✚</span>
+          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
         </span>
       </h3>
       <div id="out-nutrition"></div>
@@ -227,15 +227,15 @@
       </div>
 
       <div class="telemetry-chips">
-        <div class="telemetry-chip worn-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
+        <div class="telemetry-chip worn-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
           <div class="custom-tooltip" style="width: 150px;"><b>Worn Weight:</b> Items carried on your body. These do not contribute to pack weight.</div>
         </div>
-        <div class="telemetry-chip carry-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
+        <div class="telemetry-chip carry-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
           <div class="custom-tooltip" style="width: 150px;"><b>Carry Weight:</b> Static gear inside your pack (Base Weight).</div>
         </div>
-        <div class="telemetry-chip cons-color has-tooltip" onclick="toggleCustomTooltip(event, this)">
+        <div class="telemetry-chip cons-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
           <div class="custom-tooltip" style="width: 150px;"><b>Consumable Weight:</b> Items that deplete over time (Food, Water, Fuel).</div>
         </div>
@@ -255,12 +255,12 @@
        <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
        <p style="font-size: 16px; line-height: 1.7; color: #eee; max-width: 400px; margin: 0 auto;"><span id="journal-instruction"></span></p>
        <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
-         <button onclick="exitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Unlock Trip to Edit Gear">🔓</button>
-         <button onclick="addTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Add to Google Calendar">🗓️</button>
+         <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Unlock Trip to Edit Gear">🔓</button>
+         <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Add to Google Calendar">🗓️</button>
        </div>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
-         <button onclick="downloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease;">📝 EXPORT TRIP</button>
-         <button id="btn-journal-ready" onclick="switchMainTab('journal')" class="btn-journal-glow" style="background: #5d5cde; font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
+         <button onclick="globalDownloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: all 0.3s ease;">📝 EXPORT TRIP</button>
+         <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: #5d5cde; font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
        </div>
     </div>
   </div>
@@ -281,14 +281,14 @@
        <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete and the technical log has been securely stored in your history.</p>
        
        <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
-         <button onclick="downloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px;">📝 DOWNLOAD FINAL REPORT</button>
-         <button onclick="backToWizard()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; height: 55px;">🏠 RETURN TO DASHBOARD</button>
+         <button onclick="globalDownloadTripSummary()" style="background: var(--accent); font-size: 14px; height: 55px;">📝 DOWNLOAD FINAL REPORT</button>
+         <button onclick="globalBackToWizard()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; height: 55px;">🏠 RETURN TO DASHBOARD</button>
        </div>
     </div>
   </div>
 
   <!-- Backdrop for mobile slide-in panel -->
-  <div id="trip-notes-backdrop" onclick="switchMainTab('briefing')"></div>
+  <div id="trip-notes-backdrop" onclick="globalSwitchMainTab('briefing')"></div>
 </div>
 
 <!-- Toast Notification Container -->
@@ -299,9 +299,10 @@
    * Fix for the 'Add to Calendar' button TypeError.
    * Ensures the function to open the calendar UI exists.
    */
-  window.openGoogleCalendarEvent = function(url) {
+  function globalOpenGoogleCalendarEvent(url) {
     if (url) window.open(url, '_blank');
-  };
+  }
+  window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 </script>
 
 <style>

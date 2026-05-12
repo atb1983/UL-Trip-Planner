@@ -22,7 +22,7 @@ class MissionPlanner {
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
 
     const astroService = ServiceRegistry.getAstroEventsService();
-    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode);
+    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode) || [];
 
     const { targetTemp, gearRange } = WeatherProcessingService.resolveThermalContext(weather, weatherMode, manualTemp);
 
@@ -82,7 +82,7 @@ class MissionPlanner {
       gearRange: gearRange,
       hasHeadlamp: hasHeadlamp,
       startDate: startDate,
-      cityInput: cityInput,
+      cityInput: cityInput || weather.location,
       totalList: uniqueList, // Renamed from uniqueList to totalList to match SituationReportPresenter's parameter name
       packedItems: packedItems,
       nutrition: nutrition,
@@ -96,7 +96,7 @@ class MissionPlanner {
     const reportData = SituationReportPresenter.prepare(missionContext);
 
     // Merge Data: Combine Planner logic with Presenter's UI output.
-    const finalResult = {
+    const finalResult = { // No change here
       ...result,
       ...reportData,
       totalList: uniqueList,
@@ -161,8 +161,7 @@ class MissionPlanner {
 
     if (duration !== 'overnight') {
       // Remove items that are strictly for overnight/multi-day hygiene and shelter
-      const overnightItems = ["Stakes", "Ground Sheet", "Microfiber Towel", "Toothbrush", "Backpack"];
-      filteredBase = filteredBase.filter(item => !overnightItems.some(p => item.name.includes(p)));
+      filteredBase = filteredBase.filter(item => !APP_CONSTANTS.OVERNIGHT_ONLY_GEAR.some(p => item.name.includes(p)));
 
       // Add a lighter Daypack for non-overnight missions
       filteredBase.push({ name: "Daypack 🎒", weight: 0.35 });
@@ -210,7 +209,7 @@ class MissionPlanner {
     rawItems.forEach(val => {
       if (!val || ["-", "None"].includes(val)) return;
       val.toString().split("+").forEach(item => {
-        const clean = item.replace(/<[^>]*>?/gm, '').trim(); // Remove HTML tags
+        const clean = item.replace(APP_CONSTANTS.REGEX.HTML, '').trim(); 
         const normItem = CommonUtils.normalizeGearName(clean);
         if (clean && !uniqueList.some(i => {
           const normExisting = CommonUtils.normalizeGearName(i.name);

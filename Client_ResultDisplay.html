@@ -5,9 +5,50 @@
  */
 
 /**
+ * Utility to apply thematic styles to weather data elements.
+ */
+function globalApplyWeatherStyles(elementId, type, value) {
+  const el = document.getElementById(elementId);
+  if (!el || value === undefined || value === null) return;
+
+  // Clean value (strip °C if present for numeric comparison)
+  const numValue = (typeof value === 'string') ? parseFloat(value.replace('°C', '')) : value;
+  if (isNaN(numValue)) return;
+
+  // Thermal thresholds (matching WeatherProcessingService logic)
+  const isHot = numValue >= 30;
+  const isCold = numValue <= 10;
+  const isFreezing = numValue <= 0;
+
+  if (type === 'temp' || type === 'feel') {
+    if (isFreezing) el.style.color = '#3498db'; // Deep Blue for freezing
+    else if (isCold) el.style.color = '#5dade2';   // Light Blue for chilly
+    else if (isHot) el.style.color = '#e74c3c';    // Red for heat warning
+    else el.style.color = 'inherit';
+    
+    el.style.fontWeight = (isHot || isFreezing) ? '800' : 'normal';
+  }
+}
+window.globalApplyWeatherStyles = globalApplyWeatherStyles;
+
+/**
+ * Returns a weather emoji based on condition and time of day.
+ */
+function globalGetWeatherEmoji(condition, isNight = false) {
+  if (!condition) return isNight ? '🌙' : '🌡️';
+  const cond = condition.toLowerCase();
+  if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
+  if (cond.includes('cloud')) return '☁️';
+  if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+  if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+  return isNight ? '🌙' : '🌡️';
+}
+window.globalGetWeatherEmoji = globalGetWeatherEmoji;
+
+/**
  * UI Rendering Orchestrator (SOLID: SRP)
  */
-function draw(r, targetTab = 'briefing') { // Global function
+function globalDraw(r, targetTab = 'briefing') { // Global function
   console.log(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
   
   try {
@@ -15,16 +56,16 @@ function draw(r, targetTab = 'briefing') { // Global function
       const loc = document.getElementById('loc-in')?.value || 'Unknown';
       const errorMessage = `Empty server response received at ${new Date().toLocaleTimeString()}. Location: "${loc}", Tab: ${targetTab}, Locked: ${window.isMissionLocked}. This usually indicates a server-side serialization limit was hit.`;
       console.error(`> [DRAW] ${errorMessage}`);
-      showErrorOverlay({
+      globalShowErrorOverlay({
         error: "Server Communication Error",
         stack: errorMessage,
         snippet: "The server returned no data. This is often due to a payload size limit (serialization failure) or an unexpected server error after processing the request."
       });
       return;
     }
-    if (r.error) {
-      console.error("Server Logic Error:", r);
-      return showErrorOverlay(r);
+    if (r.error) { // No change here
+      console.error("Server Logic Error:", r); // No change here
+      return globalShowErrorOverlay(r);
     }
 
     lastApiResult = r;
@@ -76,8 +117,7 @@ function draw(r, targetTab = 'briefing') { // Global function
 
     // After the target tab is made visible, ensure the sleep mode selection is applied
     const preferredSleep = localStorage.getItem('preferred_sleep_mode') || r.sleepMode || "comfort";
-    setSleepMode(preferredSleep, false); // Re-apply the selection after DOM is ready
-
+    globalSetSleepMode(preferredSleep, false); // Re-apply the selection after DOM is ready
     // If gear recalculation was triggered, hide overlay and show alert
     if (window.gearRecalculationTriggered) {
       document.getElementById('gear-recalc-overlay').classList.add('hidden');
@@ -90,7 +130,7 @@ function draw(r, targetTab = 'briefing') { // Global function
 
     _updateBasicUI(r);
 
-    // Update backgrounds for Ready and Completed tabs to match current trip photo
+    // Update backgrounds for Ready and Completed tabs to match current trip photo (using globalShuffleAdventurePhoto)
     const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     const photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
     if (photoUrl) {
@@ -113,14 +153,14 @@ function draw(r, targetTab = 'briefing') { // Global function
       if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
     }
     
-    _updateGearSections(r);
-    _updateNutrition(r);
-    _updateTacticalPulseCard(r);
-    _updatePitchAssistantCard(r);
-    _updateCelestialOutlookCard(r);
-    _updateAdviceTipsCard(r);
-    _updateTrendsCard(r);
-    _updateWeatherCard(r);
+    globalUpdateGearSections(r);
+    globalUpdateNutrition(r);
+    globalUpdateTacticalPulseCard(r);
+    globalUpdatePitchAssistantCard(r);
+    globalUpdateCelestialOutlookCard(r);
+    globalUpdateAdviceTipsCard(r);
+    globalUpdateTrendsCard(r);
+    globalUpdateWeatherCard(r);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.renderTripNotesPanel availability.");
     console.log("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is:", typeof window.renderTripNotesPanel);
@@ -128,7 +168,7 @@ function draw(r, targetTab = 'briefing') { // Global function
     if (window.renderTripNotesPanel) {
       try {
         console.log("> [JOURNAL-UI] draw() - Invoking window.renderTripNotesPanel.");
-        window.renderTripNotesPanel(r);
+        window.globalRenderTripNotesPanel(r);
       } catch (je) { 
         console.error("> [JOURNAL-UI] draw() - Error during renderTripNotesPanel invocation:", je);
         console.warn("Journal population failed:", je); 
@@ -143,16 +183,16 @@ function draw(r, targetTab = 'briefing') { // Global function
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {
     console.error("> [DRAW] Critical crash during render:", err);
-    showErrorOverlay({ 
+    globalShowErrorOverlay({ 
       error: "Client Rendering Crash", 
       stack: err.stack || err.message || err,
       snippet: "Crash occurred inside Client_ResultDisplay.html -> draw()"
     });
   }
 };
-
-// Explicitly expose to global window object
-window.draw = draw;
+window.globalDraw = globalDraw;
+// Legacy Alias (for external calls that might still use it)
+window.draw = globalDraw;
 
 function _updateBasicUI(r) { // Global function
   if (!r) return;
@@ -167,7 +207,7 @@ function _updateBasicUI(r) { // Global function
   }
 
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
-  renderChecklist(r.essentialsList, r.gearCategories);
+  globalRenderChecklist(r.essentialsList, r.gearCategories);
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   const updateInfoEl = document.getElementById('out-update-info');
   if (window.isMissionLocked && r.deployedAt) {
@@ -287,7 +327,7 @@ function _updateBasicUI(r) { // Global function
 /**
  * Populates the detailed weather forecast card.
  */
-function _updateWeatherCard(r) {
+function globalUpdateWeatherCard(r) {
   const w = r.weather;
   if (!w || !w.days || w.days.length === 0) return;
 
@@ -296,7 +336,7 @@ function _updateWeatherCard(r) {
   const d2 = w.days[1];
 
   // Get the weather card element once
-  const weatherCardElement = document.getElementById('weather-card-id');
+  const weatherCardElement = document.getElementById('weather-card-id'); // No change here
   if (!weatherCardElement || !w) {
     console.warn("Weather card element 'weather-card-id' not found. Skipping _updateWeatherCard.");
     return;
@@ -305,7 +345,7 @@ function _updateWeatherCard(r) {
   // 1. Snapshot & Header
   const snapshotIcon = weatherCardElement.querySelector('#weather-snapshot-icon');
   const snapshotTemp = weatherCardElement.querySelector('#weather-snapshot-temp');
-  if (snapshotIcon) snapshotIcon.innerText = window.globalGetWeatherEmoji(cur.condition, cur.isNight);
+  if (snapshotIcon) snapshotIcon.innerText = window.globalGetWeatherEmoji(cur.condition, cur.isNight); // No change here
   if (snapshotTemp) snapshotTemp.innerText = Math.round(cur.temp) + "°C";
   
   const mockBadge = document.getElementById('mock-badge');
@@ -316,14 +356,14 @@ function _updateWeatherCard(r) {
   if (headerSmall) headerSmall.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
 
   // 1.5 Update Dynamic Background based on condition
-  const cond = cur.condition.toLowerCase(); // This is the same as weatherCardElement
+  const cond = cur.condition.toLowerCase(); // No change here
   const card = weatherCardElement;
   if (card) {
-    let imgUrl = "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80"; // Default
-    if (cond.includes("rain") || cond.includes("drizzle")) imgUrl = "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80";
-    if (cond.includes("clear") || cond.includes("sun")) imgUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
-    if (cond.includes("cloud")) imgUrl = "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80";
-    if (cond.includes("fog") || cond.includes("mist")) imgUrl = "https://images.unsplash.com/photo-1485236715568-ddc5ee6ca227?auto=format&fit=crop&w=1200&q=80";
+    let imgUrl = APP_URLS.ASSETS.WEATHER_DEFAULT;
+    if (cond.includes("rain") || cond.includes("drizzle")) imgUrl = APP_URLS.ASSETS.WEATHER_RAIN;
+    if (cond.includes("clear") || cond.includes("sun")) imgUrl = APP_URLS.ASSETS.WEATHER_CLEAR;
+    if (cond.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
+    if (cond.includes("fog") || cond.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
     
     card.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
   }
@@ -331,10 +371,10 @@ function _updateWeatherCard(r) {
   // 2. Data Population Helper
   const fillCol = (prefix, slot, isNight) => {
     if (!slot) return;
-    applyWeatherStyles(prefix + '-temp', 'temp', slot.temp);
+    window.globalApplyWeatherStyles(prefix + '-temp', 'temp', slot.temp);
     const iconEl = document.getElementById(prefix + '-icon');
     if (iconEl) iconEl.innerText = window.globalGetWeatherEmoji(slot.condition, isNight);
-    applyWeatherStyles(prefix + '-feel', 'feel', slot.feel);
+    window.globalApplyWeatherStyles(prefix + '-feel', 'feel', slot.feel);
     
     const windEl = document.getElementById(prefix + '-wind');
     if (windEl) windEl.innerText = Math.round(slot.wind || 0) + 'km/h';
@@ -398,7 +438,7 @@ function _updateWeatherCard(r) {
 /**
  * Populates the Tactical Pulse card.
  */
-function _updateTacticalPulseCard(r) {
+function globalUpdateTacticalPulseCard(r) {
   const summaryEl = document.getElementById('tactical-pulse-summary');
   if (summaryEl && r.snapshots) {
     const intel = r.snapshots.intel;
@@ -422,7 +462,7 @@ function _updateTacticalPulseCard(r) {
 /**
  * Populates the Pitch Assistant card.
  */
-function _updatePitchAssistantCard(r) {
+function globalUpdatePitchAssistantCard(r) {
   const snap = document.getElementById('pitch-assistant-summary');
   if (snap && r.snapshots) {
     snap.innerText = `• ${r.snapshots.pitch}`;
@@ -436,7 +476,7 @@ function _updatePitchAssistantCard(r) {
 /**
  * Populates the Sky Timeline card.
  */
-function _updateCelestialOutlookCard(r) {
+function globalUpdateCelestialOutlookCard(r) {
   const snap = document.getElementById('sky-timeline-summary');
   if (snap && r.snapshots) {
     snap.innerText = `• ${r.snapshots.sky}`;
@@ -450,7 +490,7 @@ function _updateCelestialOutlookCard(r) {
 /**
  * Populates the Advice & Tips card.
  */
-function _updateAdviceTipsCard(r) {
+function globalUpdateAdviceTipsCard(r) {
   const snap = document.getElementById('advice-tips-summary');
   if (snap && r.snapshots) {
     snap.innerText = `• ${r.snapshots.tips}`;
@@ -464,7 +504,7 @@ function _updateAdviceTipsCard(r) {
 /**
  * Populates the Trends card with graphs.
  */
-function _updateTrendsCard(r) {
+function globalUpdateTrendsCard(r) {
   const contentIn = document.getElementById('trends-content-injection');
   if (contentIn) {
     const card = document.getElementById('trends-card-id');
@@ -524,7 +564,8 @@ function _getGearSectionsConfig(r) {
   ];
 }
 
-function _getStatsValuesFromSection(sec) {
+function globalGetStatsValuesFromSection(sec) {
+  window.globalGetStatsValuesFromSection = globalGetStatsValuesFromSection; // Expose globally
   const statsValues = [];
   sec.rows.forEach(row => {
     const showRow = row.cond ? row.cond(row.v) : true;
@@ -534,7 +575,6 @@ function _getStatsValuesFromSection(sec) {
   });
   return statsValues;
 }
-window._getStatsValuesFromSection = _getStatsValuesFromSection;
 
 /**
  * Returns the list of items from totalList that are actually displayed in the UI sections.
@@ -547,7 +587,7 @@ function _getVisibleMissionItems(r) {
   
   gearConfig.forEach(sec => {
     if (!sec.visible) return;
-    _getStatsValuesFromSection(sec).forEach(val => {
+    globalGetStatsValuesFromSection(sec).forEach(val => {
       if (!val) return;
       val.toString().split(" + ").forEach(part => {
         // Robust extraction: prefer data-name attribute to avoid polluting normalized name with tooltip text
@@ -600,10 +640,14 @@ function _renderValueAsPackable(val, sectionKey = 'other') {
   }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
 }
 
-function _updateGearSections(r) { // Global function
+function globalUpdateGearSections(r) { // Global function
+  window.globalUpdateGearSections = globalUpdateGearSections; // Expose globally
   const gearConfig = _getGearSectionsConfig(r);
 
   gearConfig.forEach(sec => {
+    // Ensure gearCategories is available for dynamic labels
+    const gearCategories = r.gearCategories || {};
+
     const el = document.getElementById(sec.id);
     const card = document.getElementById(sec.cardId);
     if (!el || !card) return;
@@ -617,20 +661,21 @@ function _updateGearSections(r) { // Global function
     sec.rows.forEach(row => {
       const showRow = row.cond ? row.cond(row.v) : true;
       if (showRow) {
-        const packableValue = _renderValueAsPackable(row.v, sec.key);
+        const packableValue = _renderValueAsPackable(row.v, sec.key); // No change here
         htmlContent += window.globalCreateGearRow(row.l, packableValue);
       }
     });
 
     htmlContent += window.globalRenderCustomItemsForSection(sec.key);
 
-    const statsValues = _getStatsValuesFromSection(sec);
+    const statsValues = globalGetStatsValuesFromSection(sec);
     const stats = window.globalGetCategoryStats(statsValues);
     el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${window.globalRenderCategoryFooter(stats, sec.key)}</div>`;
   });
 }
 
-function _updateNutrition(r) { // Global function
+function globalUpdateNutrition(r) { // Global function
+  window.globalUpdateNutrition = globalUpdateNutrition; // Expose globally
   const cont = document.getElementById('out-nutrition');
   if (!cont || !r.nutritionMeta) return;
   const m = r.nutritionMeta;
@@ -689,18 +734,19 @@ function _updateNutrition(r) { // Global function
   cont.innerHTML = html;
 }
 
-let currentEssentialsFilter = 'all';
-function filterEssentials(category, btn) {
-  if (category) currentEssentialsFilter = category;
+let globalCurrentEssentialsFilter = 'all';
+function globalFilterEssentials(category, btn) {
+  window.globalFilterEssentials = globalFilterEssentials; // Expose globally
+  if (category) globalCurrentEssentialsFilter = category;
   
   document.querySelectorAll('.filter-btn').forEach(b => {
-    b.classList.toggle('active', b.getAttribute('data-filter') === currentEssentialsFilter);
+    b.classList.toggle('active', b.getAttribute('data-filter') === globalCurrentEssentialsFilter);
   });
 
   const items = document.querySelectorAll('#checklist-container .todo-item');
   items.forEach(el => {
     const cat = el.getAttribute('data-category');
-    if (currentEssentialsFilter === 'all' || cat === currentEssentialsFilter) {
+    if (globalCurrentEssentialsFilter === 'all' || cat === globalCurrentEssentialsFilter) {
       el.style.display = 'flex';
     } else {
       el.style.display = 'none';
@@ -708,13 +754,20 @@ function filterEssentials(category, btn) {
   });
 }
 
-function renderChecklist(list, gearCategories = {}) { // Global function
+function globalRenderChecklist(list, gearCategories = {}) { // Global function
+  window.globalRenderChecklist = globalRenderChecklist; // Expose globally
   const cont = document.getElementById('checklist-container');
   if (!cont) return;
   cont.innerHTML = "";
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
-  const labelMap = { 'safety': '🩹 Safety', 'base': '⚙️ Base Gear', 'other': '📦 Other' };
+  // Derive labelMap from gearCategories passed from server
+  const labelMap = {};
+  for (const key in gearCategories) {
+    if (gearCategories[key].label) {
+      labelMap[key] = gearCategories[key].label;
+    }
+  }
   const categories = ['safety', 'base', 'other'];
   
   const grouped = {};
@@ -735,7 +788,7 @@ function renderChecklist(list, gearCategories = {}) { // Global function
     items.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0));
 
     // Add Category Header
-    const color = (gearCategories[catKey] && gearCategories[catKey].color) || '#95a5a6';
+    const color = (gearCategories[catKey] && gearCategories[catKey].color) || '#95a5a6'; // No change here
     html += `<div class="checklist-category-header" style="color: ${color}; border-bottom: 1px solid rgba(255,255,255,0.05); margin: 18px 0 8px 5px; padding-bottom: 4px; font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8;">${labelMap[catKey]}</div>`;
 
     items.forEach(item => {
@@ -755,8 +808,8 @@ function renderChecklist(list, gearCategories = {}) { // Global function
   html += window.globalRenderCustomItemsForSection('essentials');
 
   cont.innerHTML = html;
-
-  filterEssentials(); // Apply current filter after full list is rendered
+  
+  globalFilterEssentials(); // Apply current filter after full list is rendered
   
   // Add footer to Essentials
   const essStats = window.globalGetCategoryStats(list.filter(i => i.categoryType !== 'nutrition').map(i => i.name));

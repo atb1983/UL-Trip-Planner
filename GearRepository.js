@@ -68,7 +68,7 @@ class GearRepository {
     return overrides[ruleKey] || null;
   }
 
-  fetchClothingGear(searchAct, searchTmp, loadoutMode = "comfort", overrideKey) {
+  fetchClothingGear(searchAct, searchTmp, loadoutMode = SLEEP_MODE_COMFORT, overrideKey) {
     // 1. Check User Overrides First
     const override = this._getGearLogicOverrides('clothing', overrideKey);
     if (override) {
@@ -133,7 +133,7 @@ class GearRepository {
 
     const data = this.getSleepValues(); // Uses new CONFIG.SHEETS
     let tableStart = 1;
-    if (mode === "ultralight") {
+    if (mode === SLEEP_MODE_ULTRALIGHT) {
       const hIndices = data.reduce((acc, row, i) => row[0].toString().includes("Min Temp") ? [...acc, i] : acc, []);
       if (hIndices.length >= 2) tableStart = hIndices[1] + 1;
     }
