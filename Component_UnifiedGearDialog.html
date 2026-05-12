@@ -4,7 +4,7 @@
  * Encapsulates the multi-step wizard for adding and editing trip-specific gear items.
  */
 
-window._unifiedState = {
+let _unifiedState = { // Changed to let, as it's internal state
   mode: 'create', // 'view', 'edit', 'create'
   step: 1,
   sourceEl: null,
@@ -16,7 +16,7 @@ window._unifiedState = {
   }
 };
 
-window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey = null) {
+function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = null) {
   if (event) event.stopPropagation();
   
   // 1. Initialize State
@@ -236,9 +236,12 @@ window._renderUnifiedDialog = function() {
 
   modalBody.innerHTML = html;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-};
+}
+window._renderUnifiedDialog = _renderUnifiedDialog; // Expose internal helper if needed elsewhere, but typically not with '_' prefix.
+// Given the guidelines, if it's called from other files, it should be globalRenderUnifiedDialog.
+// For now, let's assume it's internal to this component and called via window._unifiedState.
 
-window._saveUnifiedStep = function() {
+function _saveUnifiedStep() { // Internal helper
   const s = window._unifiedState;
   if (s.step === 1) {
     s.data.name = document.getElementById('unified-name')?.value || '';
@@ -250,10 +253,11 @@ window._saveUnifiedStep = function() {
     s.data.desc = document.getElementById('unified-desc')?.value || '';
     s.data.sync = document.getElementById('unified-sync')?.checked || false;
   }
-};
+}
+window._saveUnifiedStep = _saveUnifiedStep; // Expose if needed, but typically not with '_' prefix.
 
-window._submitUnifiedItem = function() {
-  window._saveUnifiedStep();
+function _submitUnifiedItem() { // Internal helper
+  _saveUnifiedStep(); // Call internal helper
   const d = window._unifiedState.data;
   if (!d.name) return alert("Item Name is required.");
 
@@ -277,9 +281,10 @@ window._submitUnifiedItem = function() {
   closeWebAppModal();
   window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
   showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
-};
+}
+window._submitUnifiedItem = _submitUnifiedItem; // Expose if needed, but typically not with '_' prefix.
 
-window._deleteUnifiedItem = function(id, name) {
+function _deleteUnifiedItem(id, name) { // Internal helper
   if (!confirm(`Remove "${name}" from this trip?`)) return;
   let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
   items = items.filter(i => i.id !== id);
@@ -288,9 +293,10 @@ window._deleteUnifiedItem = function(id, name) {
   closeWebAppModal();
   window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
   showToast(`Removed ${name}`);
-};
+}
+window._deleteUnifiedItem = _deleteUnifiedItem; // Expose if needed, but typically not with '_' prefix.
 
-window._handleUnifiedNameInput = function(val) {
+function _handleUnifiedNameInput(val) { // Internal helper
   const dropdown = document.getElementById('unified-autocomplete');
   if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
     if(dropdown) dropdown.classList.add('hidden');
@@ -312,9 +318,10 @@ window._handleUnifiedNameInput = function(val) {
       <span class="item-meta">${m.weight.toFixed(3)}kg</span>
     </div>`).join('');
   dropdown.classList.remove('hidden');
-};
+}
+window._handleUnifiedNameInput = _handleUnifiedNameInput; // Expose if needed, but typically not with '_' prefix.
 
-window._selectUnifiedLibraryItem = function(idx) {
+function _selectUnifiedLibraryItem(idx) { // Internal helper
   const item = window._currentUnifiedMatches[idx];
   if (!item) return;
   const d = window._unifiedState.data;
@@ -330,10 +337,10 @@ window._selectUnifiedLibraryItem = function(idx) {
   const dropdown = document.getElementById('unified-autocomplete');
   if (dropdown) dropdown.classList.add('hidden');
   
-  window._renderUnifiedDialog();
-};
+}
+window._selectUnifiedLibraryItem = _selectUnifiedLibraryItem; // Expose if needed, but typically not with '_' prefix.
 
-window._handleSectionAutoCategory = function(val) {
+function _handleSectionAutoCategory(val) { // Internal helper
   const s = window._unifiedState;
   const mapping = {
     'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing' },
