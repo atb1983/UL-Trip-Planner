@@ -195,7 +195,10 @@ const JournalService = {
 
           ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
           <div class="section">
-            <div class="section-title">Mission Tactics & Rocket Tips</div>
+            ${(() => {
+              const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
+              return `<div class="section-title">Mission Tactics & Rocket Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
+            })()}
             ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
             ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
@@ -511,7 +514,10 @@ const JournalService = {
 
           ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
           <div class="section">
-            <div class="section-title">Mission Tactics & Rocket Tips</div>
+            ${(() => {
+              const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
+              return `<div class="section-title">Mission Tactics & Rocket Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
+            })()}
             ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
             ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}

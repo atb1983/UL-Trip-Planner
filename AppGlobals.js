@@ -167,6 +167,17 @@ const SessionService = {
   setLocked(isLocked) {
     const props = PropertiesService.getUserProperties();
     props.setProperty('IS_MISSION_LOCKED', isLocked ? 'true' : 'false');
+    
+    if (isLocked) {
+      // If locking (committing), set the deployment timestamp if it's missing
+      if (!props.getProperty('MISSION_DEPLOYED_AT')) {
+        const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+        props.setProperty('MISSION_DEPLOYED_AT', now);
+      }
+    } else {
+      // If mission is unlocked, clear the deployed timestamp as it's no longer "active"
+      props.deleteProperty('MISSION_DEPLOYED_AT');
+    }
   },
 
   getLocked() {
