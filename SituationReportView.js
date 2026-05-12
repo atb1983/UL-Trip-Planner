@@ -57,8 +57,9 @@ const SituationReportView = {
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
    */
-  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "") {
+  renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "", containerId ) {
     if (!name || name === "-") return name;
+
     const activeClass = isPacked ? 'active' : '';
     const packedClass = isPacked ? 'packed' : '';
     const canTune = !!logicContext;
@@ -86,7 +87,7 @@ const SituationReportView = {
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
     const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
 
-    return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};">` +
+    return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};" data-container-id="${containerId}">` +
              `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
                `<span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
@@ -539,8 +540,8 @@ const SituationReportView = {
     if (!essentialsList || essentialsList.length === 0) return "";
     // Optimized to use the standardized packable item renderer for consistent UI/UX including category-colored vertical lines
     const items = essentialsList.slice(0, 8).map(i => {
-      const isPacked = false; // Initial state for briefing view, sync happens via client-side logic
-      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended);
+      const isPacked = false; // Initial state for briefing view, sync happens via client-side logic.
+      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended, "", null, "", "", "", "briefing-essentials-list");
     }).join('');
     return `
       <div id="briefing-essentials-list" style="margin-top:8px;">${items}</div>
@@ -690,9 +691,9 @@ const SituationReportView = {
         const norm = CommonUtils.normalizeGearName(cleanName);
         const itemInList = (totalList || []).find(it => CommonUtils.normalizeGearName(it.name) === norm);
         const weight = itemInList ? (itemInList.weight || 0) : 0;
-        const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(norm);
+        const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(norm); // No change here
         
-        return this.renderPackableItem(cleanName, isPacked, weight, "", "other", false, false, true);
+        return this.renderPackableItem(cleanName, isPacked, weight, "", "other", false, false, true, "", null, "", "", "", "briefing-extras-list");
       }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
       return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
     };
