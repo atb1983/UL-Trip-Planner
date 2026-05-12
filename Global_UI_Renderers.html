@@ -46,7 +46,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const packedClass = isPacked ? 'packed' : '';
   
   // Extract clean name for the click handler to avoid HTML breakage
-  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/&amp;/g, '&').trim(); // Handle HTML entities
+  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').replace(/&amp;/g, '&').trim();
   const escapedName = cleanNameForJs.replace(/'/g, "\\'");
   const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
   const displayText = displayName || name;
@@ -58,13 +58,12 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
     : 'transparent'; // Default to transparent if category data is missing
   
   const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
-  const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
+  const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
   
   // Tooltip for the recommended tag
   const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
   const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
   
-  const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
   const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
   const normName = window.globalGearUtils.normalize(cleanNameForJs);
@@ -83,16 +82,14 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const packIconActionText = isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item');
   const packIconTooltip = `${packIconActionText} (${weight.toFixed(3)}kg)`;
 
-  return ` 
-    <span class="gear-item-packable ${packedClass} has-tooltip" onclick="globalOpenUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};" data-container-id="${containerId}">
-      <div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">
-        <span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>
-        <span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}
-      </div>
-      <span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); globalTogglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${packIconTooltip}">${packEmoji}</span>
-      <div class="custom-tooltip" style="width:220px; text-align:left; white-space:normal;">${mainItemTooltipContent}</div>
-    </span>
-  `;
+  return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="globalOpenUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};" data-container-id="${containerId}">` +
+      `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
+        `<span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>` +
+        `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
+      `</div>` +
+      `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); globalTogglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" title="${packIconTooltip}">${packEmoji}</span>` +
+      `<div class="custom-tooltip" style="width:220px; text-align:left; white-space:normal;">${mainItemTooltipContent}</div>` +
+    `</span>`;
 }
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
 
