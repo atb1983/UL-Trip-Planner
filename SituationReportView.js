@@ -543,7 +543,7 @@ const SituationReportView = {
       return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended);
     }).join('');
     return `
-      <div style="margin-top:8px;">${items}</div>
+      <div id="briefing-essentials-list" style="margin-top:8px;">${items}</div>
       <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
         📍 Primary equipment and survival essentials for this mission.
       </div>
@@ -693,7 +693,7 @@ const SituationReportView = {
       return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
     };
 
-    let html = `<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">`;
+    let html = `<div id="briefing-extras-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">`;
     if (hasC) html += parseAndRender(clothingExtra, "👕 Human Extras", "var(--accent)");
     if (hasD) html += parseAndRender(dogExtra, "🐾 Canine Extras", "#9b59b6");
     html += `</div>`;
