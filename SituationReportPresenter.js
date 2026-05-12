@@ -3,7 +3,7 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder } = context;
+    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
 
     // 1. Astro & Sky Timeline
@@ -194,13 +194,13 @@ const SituationReportPresenter = {
     savedOrder.forEach(key => {
       const data = sectionContentMap[key];
       if (!data) return;
-      sections.push(`<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${data.html}</div>`);
+      sections.push(data.html);
       gridIcons.push(data.icon);
     });
 
     // Inject static essentials/extras icons at their standard positions (usually 4 and 5 in the 8-grid)
-    gridIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
-    gridIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
+    gridIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials'));
+    gridIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras'));
 
     const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
 
@@ -230,7 +230,8 @@ const SituationReportPresenter = {
         startDay: getMissionDayLabel(startIdx),
         crew: { userWeight, dogComing, dogWeight },
         sectionsConfig,
-        deployedAt
+        deployedAt,
+        missionTitle: answers?.journal?.title || null // Pass journal title from client answers
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       snapshots,
@@ -262,7 +263,8 @@ const SituationReportPresenter = {
         currentWeather: { temp: Math.round(check.temp), condition: check.condition || "Clear", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight) },
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
         intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
-        deployedAt
+        deployedAt,
+        missionTitle: answers?.journal?.title || null
       }),
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,

@@ -16,6 +16,7 @@ function onOpen() {
     .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
     .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
     .addItem('🌟 SAVED LOCATIONS Manager', 'showBucketListManagementDialog')
+    .addItem('🔄 Refresh App', 'showGearDialog')
     .addSeparator();
 
   if (CONFIG.DATA_SOURCE === 'SHEETS') {

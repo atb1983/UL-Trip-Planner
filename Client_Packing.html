@@ -206,7 +206,8 @@ function globalPackAllCategoryItems(categoryKey, btnEl) {
     'dog': 'dog-card-section',
     'essentials': 'essentials-card',
     'nutrition': 'nutrition-card',
-    'sleep': 'out-sleep-card'
+    'sleep': 'out-sleep-card',
+    'extras': 'essentials-card'
   };
 
   const container = document.getElementById(containerMap[categoryKey]);
@@ -830,7 +831,7 @@ window.globalShowLargeImageModal = function(url, title) {
 /**
  * Trip-Specific Custom Items Management
  */
-window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, mode = 'quick') {
+function globalOpenCustomItemDialog(editId = null, sectionKey = null, mode = 'quick') {
   // window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // This line is redundant if using function declaration
   let item = null;
   if (editId) {
@@ -973,8 +974,6 @@ window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, m
     window.globalSetCustCat(item.category);
   }
 }
-window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // Expose globally
-}
 
 function globalRemoveCustomItem(id, name) {
   if (!confirm(`Remove "${name}" from this trip?`)) return;
@@ -982,6 +981,10 @@ function globalRemoveCustomItem(id, name) {
   items = items.filter(i => i.id !== id);
   localStorage.setItem('custom_gear_items', JSON.stringify(items));
   
-  if (typeof _renderAllCustomItems === 'function') _renderAllCustomItems();
-  globalUpdateProgressBar();
+  // Refresh UI sections to reflect removal
+  if (typeof window.globalUpdateGearSections === 'function' && lastApiResult) {
+    window.globalUpdateGearSections(lastApiResult);
+  }
+  
+  if (typeof window.globalUpdateProgressBar === 'function') window.globalUpdateProgressBar();
 }
