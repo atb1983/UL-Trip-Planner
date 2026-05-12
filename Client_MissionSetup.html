@@ -390,12 +390,12 @@ function updateActiveMissionSummaryCard(r) {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
   let photoUrl = localStorage.getItem('active_mission_photo_url');
-  if (!photoUrl) {
+  if (!photoUrl) { // No change here
     photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
   
-  container.innerHTML = window.generateMissionCardHtml(r, {
+  container.innerHTML = window.globalGenerateMissionCardHtml(r, {
     photoUrl: photoUrl,
     title: draft.title || "", // The component now handles the ACTIVE MISSION logic internally
     tags: draft.tags || [],

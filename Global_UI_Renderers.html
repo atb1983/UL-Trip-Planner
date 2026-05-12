@@ -1,0 +1,459 @@
+<script>
+/**
+ * Global_UI_Renderers.html
+ * UI rendering helper functions, prefixed with `global` for clarity.
+ */
+
+/**
+ * Global UI Component: Renders a rating selector.
+ */
+function globalRenderRating(id, label, icon, currentVal) { return `
+  <div class="rating-row"> <!-- No change here -->
+    <label>${label}</label>
+    <div class="rating-container" id="${id}-rating-box" data-value="${currentVal || 0}">
+      ${[1,2,3,4,5].map(v => `
+        <span class="rating-icon ${v <= (currentVal || 0) ? 'active' : ''}" 
+              onclick="if(window.setRating) window.setRating('${id}', ${v})">${icon}</span>
+      `).join('')}
+    </div>
+  </div>`; }
+window.globalRenderRating = globalRenderRating;
+window.renderRating = globalRenderRating; // Legacy Alias
+
+/**
+ * Global UI Component: Renders an icon selector.
+ */
+function globalRenderIconSelector(id, label, options, currentVal) { return `
+  <div class="log-textarea-group" style="margin-bottom: 20px;"> <!-- No change here -->
+    <label>${label}</label>
+    <div class="icon-selector" id="sel-${id}">
+      ${options.map(opt => `
+        <div class="icon-option ${currentVal === opt.val ? 'active' : ''}" 
+             data-val="${opt.val}" 
+             onclick="if(window.setJournalOption) window.setJournalOption('${id}', '${opt.val}')">
+          <span>${opt.icon}</span><small>${opt.label}</small>
+        </div>`).join('')}
+    </div>
+  </div>`; }
+window.globalRenderIconSelector = globalRenderIconSelector;
+window.renderIconSelector = globalRenderIconSelector; // Legacy Alias
+
+/**
+ * Wraps a gear item name with a packable icon for the UI tables.
+ * Client-side version of SituationReportView.renderPackableItem
+ */
+function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", imgUrl = "", desc = "", customId = "", tempRange = "") {
+  if (!name || name === "-") return name;
+  const activeClass = isPacked ? 'active' : '';
+  const packedClass = isPacked ? 'packed' : '';
+  
+  // Extract clean name for the click handler to avoid HTML breakage
+  const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/&amp;/g, '&').trim(); // Handle HTML entities
+  const escapedName = cleanNameForJs.replace(/'/g, "\\'");
+  const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
+  const displayText = displayName || name;
+  
+  const isEssentialsCategory = ['nutrition', 'safety', 'base', 'other'].includes(category);
+  const categoryBg = isEssentialsCategory ? (window.globalCategoryBgColors[category] || window.globalCategoryBgColors['other']) : 'transparent';
+  
+  const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
+  const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
+  
+  // Tooltip for the recommended tag
+  const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
+  const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
+  
+  const categoryAttr = `data-cons="${isConsumable}" data-worn="${isWorn}"`;
+  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
+
+  const normName = window.globalGearUtils.normalize(cleanNameForJs);
+  const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+  
+  // Tooltip for the main packable element
+  let mainItemTooltipContent = `<b>${displayText}</b>`;
+  if (desc) mainItemTooltipContent += `<br>${desc}`;
+  mainItemTooltipContent += `<br>Est. Weight: ${weight.toFixed(3)}kg`;
+  if (category) mainItemTooltipContent += `<br>Category: ${category}`;
+  if (isRecommended) mainItemTooltipContent += `<br>🛡️ ${recommendedTooltipText}`;
+  if (tempRange) mainItemTooltipContent += `<br>Temp Range: ${tempRange}`;
+  if (imgUrl) mainItemTooltipContent += `<br><img src="${imgUrl}" style="max-width:100px; max-height:100px; margin-top:5px; border-radius:4px;">`;
+
+  // Tooltip for the pack icon
+  const packIconActionText = isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item');
+  const packIconTooltip = `${packIconActionText} (${weight.toFixed(3)}kg)`;
+
+  return `
+    <span class="gear-item-packable ${packedClass} has-tooltip" onclick="openUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};">
+      <div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">
+        <span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>
+        <span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}
+      </div>
+      <span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); togglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" ${categoryAttr} title="${packIconTooltip}">${packEmoji}</span>
+      <div class="custom-tooltip" style="width:220px; text-align:left; white-space:normal;">${mainItemTooltipContent}</div>
+    </span>
+  `;
+}
+window.globalRenderClientPackableItem = globalRenderClientPackableItem;
+// Legacy Alias
+window.renderClientPackableItem = globalRenderClientPackableItem;
+
+/**
+ * Calculates packing statistics for a given set of item values.
+ * This function is now globally available.
+ */
+function globalGetCategoryStats(values) {
+  if (!lastApiResult) return { packed: 0, total: 0, weight: 0, packedWeight: 0, leftWeight: 0, leftItems: [] };
+  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  let totalCount = 0;
+  let packedCount = 0;
+  let packedWeight = 0;
+  let leftWeight = 0;
+  const packedItems = [], leftItems = [];
+
+  values.forEach(val => {
+    if (!val || val === "-" || val === "None" || val === "Standard layers") return;
+    const parts = val.toString().split(" + ");
+    
+    parts.forEach(part => {
+      // Attempt to extract the clean name from the data-name attribute (most reliable)
+      let cleanName = "";
+      const nameAttrMatch = part.match(/data-name="([^"]+)"/);
+      if (nameAttrMatch) {
+        cleanName = nameAttrMatch[1];
+      } else {
+        // Fallback: strip tags and emojis from the whole segment
+        cleanName = part.replace(/<[^>]*>?/gm, '').trim();
+      }
+      
+      const normalizedSearch = window.globalGearUtils.normalize(cleanName);
+      if (!normalizedSearch) return;
+
+      totalCount++;
+
+      const item = lastApiResult.totalList.find(i => {
+        const iClean = window.globalGearUtils.normalize(i.name);
+        return iClean === normalizedSearch || i.name === cleanName;
+      });
+
+      // Use item data from totalList if available, otherwise fallback to HTML
+      const officialName = item ? item.name : cleanName;
+      const weight = item ? item.weight : (parseFloat(part.match(/data-weight="([^"]+)"/)?.[1]) || 0);
+      const isPacked = saved[officialName] === true;
+      
+      const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
+      const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
+                      `<span>${officialName}</span>` +
+                      `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
+                    `</div>`;
+      
+      if (isPacked) {
+        packedCount++;
+        packedWeight += weight;
+        packedItems.push(entry);
+      } else {
+        leftWeight += weight;
+        leftItems.push(entry);
+      }
+    });
+  });
+  const totalWeight = packedWeight + leftWeight;
+  return { packed: packedCount, total: totalCount, weight: totalWeight, packedWeight, leftWeight, packedItems, leftItems, remaining: (totalCount - packedCount) };
+};
+window.globalGetCategoryStats = globalGetCategoryStats;
+// Legacy Alias
+window._getCategoryStats = globalGetCategoryStats;
+
+/**
+ * Global UI Component: Generates a standard gear row with hazard highlights.
+ */
+function globalCreateGearRow(label, value, additionalClass = "") {
+  let finalClass = "gear-row";
+  if (additionalClass) finalClass += ` ${additionalClass}`;
+  if (value && (value.includes('🧊') || value.includes('🚨') || value.includes('🔥') || value.includes('🌧️') || value.includes('❄️'))) {
+    finalClass += " extra-hazard-row";
+  }
+  if (label && label.includes('✚ EXTRA')) {
+    finalClass += " gear-row-extra";
+  }
+  return `<div class="${finalClass}"><span class="label">${label}</span><b>${value}</b></div>`;
+};
+window.globalCreateGearRow = globalCreateGearRow;
+// Legacy Alias
+window.createGearRow = globalCreateGearRow;
+
+/**
+ * Renders custom trip items for a specific section.
+ */
+function globalRenderCustomItemsForSection(sectionKey) {
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const sectionCustoms = customItems.filter(ci => ci.section === sectionKey);
+  const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  
+  if (sectionCustoms.length === 0) return "";
+
+  let html = "";
+  sectionCustoms.forEach(item => {
+    const isPacked = savedPacked[item.name] === true;
+    const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
+    
+    const itemHtml = window.globalRenderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange);
+    html += window.globalCreateGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
+  });
+  return html;
+};
+window.globalRenderCustomItemsForSection = globalRenderCustomItemsForSection;
+// Legacy Alias (used with underscore in ResultDisplay)
+window._renderCustomItemsForSection = globalRenderCustomItemsForSection;
+
+/**
+ * Renders the footer statistics for a gear category.
+ */
+function globalRenderCategoryFooter(stats, categoryKey) {
+  const remaining = stats.remaining;
+  const weightDisplay = stats.weight < 1 
+    ? Math.round(stats.weight * 1000) + "g" 
+    : stats.weight.toFixed(2) + "kg";
+
+  const tooltip = window.globalRenderTooltipContent(stats);
+
+  return `
+    <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
+      <div class="has-tooltip category-footer-stats" onclick="toggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
+        <span class="footer-packed">✅ ${stats.packed} Packed</span>
+        <span class="footer-left">🎒 ${remaining} Left</span>
+        <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
+        <div class="footer-tooltip-container">${tooltip}</div>
+      </div>
+    </div>
+  `;
+};
+window.globalRenderCategoryFooter = globalRenderCategoryFooter;
+
+/**
+ * Generates the HTML content for the packed/left gear breakdown tooltip.
+ */
+function globalRenderTooltipContent(stats) {
+  const packedTxt = stats.packedItems.length > 0 ? `<div style="color:#2ecc71; font-weight:800; font-size:10px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">✅ PACKED</div>` + stats.packedItems.join('') : "";
+  const leftTxt = stats.leftItems.length > 0 ? `<div style="color:#e67e22; font-weight:800; font-size:10px; margin:10px 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:2px;">🎒 LEFT</div>` + stats.leftItems.join('') : "";
+  return (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
+};
+window.globalRenderTooltipContent = globalRenderTooltipContent;
+// Legacy Alias
+window._renderTooltipContent = globalRenderTooltipContent;
+
+window.globalShuffleAdventurePhoto = function(isDashboard = true) {
+  const newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+  
+  // Sync with state persistence
+  localStorage.setItem('active_mission_photo_url', newPhotoUrl);
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.photoUrl = newPhotoUrl;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+
+  // Update all hidden inputs globally
+  document.querySelectorAll('#active-mission-photo-url, #trip-photo-url').forEach(el => el.value = newPhotoUrl);
+
+  // Update all visible header cards
+  const summaryBg = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
+  document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = summaryBg);
+  
+  // Specifically target the Ready and Completed tab cards (darker style)
+  const darkBg = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${newPhotoUrl}')`;
+  const readyCard = document.getElementById('ready-mission-summary-card');
+  if (readyCard) readyCard.style.backgroundImage = darkBg;
+  const completedCard = document.querySelector('#view-completed-tab .card');
+  if (completedCard) completedCard.style.backgroundImage = darkBg;
+};
+window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
+
+/**
+ * Shared Component: Generates the HTML for the Mission Summary Card.
+ * Used in Dashboard (Step 0) and Journal Header.
+ */
+window.globalGenerateMissionCardHtml = function(r, options = {}) {
+  if (!r) return '';
+  
+  const { 
+    photoUrl = window.ADVENTURE_IMAGES[0], 
+    title = "", 
+    tags = [],
+    isDashboard = false, // This is used to determine the ID of the title element
+    reRenderDashboard = false, // New option to trigger dashboard re-render after shuffle
+    showShuffle = true,
+    actionButtonsHtml = "" 
+  } = options;
+
+  // Data Validation Layer
+  const location = r.weather?.location || r.cityInput || "Location Unknown";
+  const date = r.timestamp ? new Date(r.timestamp) : new Date();
+  const activityLabel = r.activity || 'Adventure';
+  const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+  const season = window.globalGetSeasonFromMonth(isNaN(date.getMonth()) ? new Date().getMonth() : date.getMonth());
+  const score = (r.briefing && r.briefing.score && typeof r.briefing.score.value !== 'undefined') ? r.briefing.score.value : '--';
+  const weight = r.weight || "0.00";
+  const sleepMode = (r.sleepMode || (r.duration === 'overnight' ? 'comfort' : 'day')).toUpperCase();
+  const modeColor = (r.sleepMode === 'ultralight') ? '#f1c40f' : 'var(--accent)';
+  
+  const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
+    <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
+  `).join('') : '';
+
+  // Data from original Briefing Logic
+  const isDeployed = !!r.deployedAt;
+  const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+  const titleText = (title && title.trim()) ? title : "ACTIVE MISSION";
+  const updateInfo = r.briefing?.updateInfo || "";
+
+  const statusParts = [];
+  if (isDeployed) statusParts.push(`🗓️ Deployed: ${r.deployedAt}`);
+  else if (!isMock) statusParts.push(`🗓️ ${r.briefing?.modeLabel || 'Live'}`);
+  statusParts.push(season);
+  if (updateInfo) statusParts.push(updateInfo);
+
+  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
+  const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+
+  // Calculate detailed weights for tooltip
+  let baseWeight = 0;
+  let consumableWeight = 0;
+  let wornWeight = 0;
+  if (r.totalList) {
+    r.totalList.forEach(item => {
+      const w = parseFloat(item.weight || 0);
+      if (item.isWorn) {
+        wornWeight += w;
+      } else if (item.isConsumable) {
+        consumableWeight += w;
+      } else {
+        baseWeight += w;
+      }
+    });
+  }
+  const weightTooltipContent = `<b>Total Pack Weight: ${weight}kg</b><br>` +
+                               `Base: ${baseWeight.toFixed(2)}kg<br>` +
+                               `Consumables: ${consumableWeight.toFixed(2)}kg<br>` +
+                               `Worn: ${wornWeight.toFixed(2)}kg`;
+
+  // Weather Summary for Header
+  const currentTemp = r.weather?.current?.temp ?? 'N/A';
+  const currentCondition = r.weather?.current?.condition ?? 'Unknown';
+  const isNight = r.weather ? (r.weather.dt < r.weather.sunriseRaw || r.weather.dt > r.weather.sunsetRaw) : false; // Only relevant if weather data exists
+  const weatherIcon = (currentCondition !== 'Unknown') ? window.globalGetWeatherEmoji(currentCondition, isNight) : '🌡️';
+  
+  // Moon phase for overnight missions
+  const hasW = !!r.weather?.current;
+  const hasHazards = r.snapshots?.intel && r.snapshots.intel !== "STABLE";
+  const hazardCountMatch = hasHazards ? r.snapshots.intel.match(/⚠️(\d+)/) : null;
+  const hazardCount = hazardCountMatch ? parseInt(hazardCountMatch[1]) : 0;
+  const hazardBadge = hasHazards ? `<span class="vis-alert-pulse" style="font-size: 22px; position: absolute; top: -5px; left: -10px; z-index: 3; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));">⚠️</span>` : '';
+  const hazardCountBadge = (hazardCount > 1) ? `<span style="position: absolute; top: -10px; right: -10px; background: #e74c3c; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; z-index: 4; border: 1px solid rgba(255,255,255,0.2);">${hazardCount}</span>` : ''
+
+  const weatherSummaryHtml = hasW ? 
+    `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; margin-bottom: auto;">
+      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">${hazardBadge}${hazardCountBadge}${weatherIcon}</span>
+      <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
+        <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
+        ${isOvernight && r.weather?.moonPhase !== undefined ? `
+  <div style="display: flex; justify-content: flex-end; width: 100%;">
+    <span style="
+      font-size: 22px;
+      opacity: 1;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+
+      background: rgba(255,255,255,0.1);
+      padding: 4px 8px;
+      border-radius: 8px;
+      margin-top: 6px;
+
+      display: inline-flex;
+      align-items: center;
+
+      width: fit-content;
+      flex: 0 0 auto;
+    ">
+      ${window.globalGetMoonEmoji(r.weather.moonPhase)}
+    </span>
+  </div>
+` : ''}
+      </div>
+      ${r.gearLogistics?.weatherTooltip ? `<div class="custom-tooltip" style="width: 200px; white-space: pre-line; text-align: left;">${r.gearLogistics.weatherTooltip}</div>` : ''}
+    </div>` : '';
+
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : '';
+
+  // Add duration to missionSpecsHtml
+  const durationDisplay = `<div style="display: flex; align-items: center; gap: 5px; white-space: nowrap;">
+      <span style="font-size: 14px;">🕒</span> ${durationLabel}
+    </div>`;
+
+  // Activity icon overlay
+  const activityIconOverlay = `<div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>`;
+
+  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...</div>` : '';
+
+  // New row for Mission Parameters (Crew, Start, Intensity)
+  const missionSpecsHtml = r.briefing ? `
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.7); text-transform: none; font-weight: 600;">
+      <div style="display: flex; align-items: center; gap: 5px;">
+        <span style="font-size: 14px;">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}
+      </div>
+      ${durationDisplay}
+      <div style="display: flex; align-items: center; gap: 5px;">
+        <span style="font-size: 14px;">👥</span> 👤 ${r.briefing.crew?.userWeight}kg${r.briefing.crew?.dogComing ? ` + 🐾 ${r.briefing.crew?.dogWeight}kg` : ""}
+      </div>
+    </div>` : '';
+
+
+  return `
+    <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
+      <!-- Activity Watermark Overlay -->
+      ${activityIconOverlay}
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
+        <div style="display: flex; flex-direction: column;">
+          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${titleText}${mockBadge}</h3>
+          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
+          <div id="${isDashboard ? 'active-mission-details' : ''}" style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
+            ${statusParts.join(' • ')}
+          </div>
+          ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? `<a id="${isDashboard ? 'active-mission-activity-link' : ''}" href="${r.activityLink}" target="_blank" title="Open external activity tracking (Strava, Gaia, etc.)" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
+          ${missionSpecsHtml}
+          ${countdownHtml}
+        </div>
+        <div style="display: flex; align-items: center;">
+          ${actionButtonsHtml} ${showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : ''}
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 25px; position: relative; z-index: 2;">
+        <div style="display: flex; gap: 20px; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); width: fit-content;">
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">SAFETY SCORE</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px; color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
+            <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
+          </div>
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b id="${isDashboard ? 'active-mission-weight' : ''}" style="font-size: 14px;">⚖️ ${weight}kg</b>
+            <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
+          </div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">INTENSITY</small><b id="${isDashboard ? 'active-mission-intensity' : ''}" style="font-size: 14px;">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b></div>
+        </div>
+        ${r.weather ? weatherSummaryHtml : ''} <!-- Render weather summary if r.weather exists -->
+      </div>
+      <input type="hidden" id="${isDashboard ? 'active-mission-photo-url' : 'trip-photo-url'}" value="${photoUrl}">
+      <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
+    </div>
+  `;
+}
+window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
+window.generateMissionCardHtml = globalGenerateMissionCardHtml; // Legacy Alias
+
+window.globalUpdateActiveMissionHeaderTitle = function(val) {
+  const el = document.getElementById('active-mission-title');
+  if (el) el.innerText = val || lastApiResult?.weather?.location || "Adventure";
+}
+window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
+
+window.globalUpdateActiveMissionPhotoPreview = function() { /* This function is no longer needed as shuffleAdventurePhoto handles all updates */ };
+window.globalUpdateActiveMissionPhotoPreview = globalUpdateActiveMissionPhotoPreview;
+
+</script>

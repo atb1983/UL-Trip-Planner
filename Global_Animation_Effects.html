@@ -1,0 +1,117 @@
+<script>
+/**
+ * Global_Animation_Effects.html
+ * Contains functions related to UI animations and visual effects.
+ */
+
+/**
+ * Bespoke sequence for Mission Commitment.
+ * Features a screen shake and tactical "Datalink" messaging.
+ */
+function globalFireMissionCommitSequence() {
+  console.log("🛰️ [SYSTEM] Gear Recommendations Syncing...");
+  
+  // 1. Confetti Side-Bursts (Gold and Blue)
+  if (typeof confetti === 'function') {
+    confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+    confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+  }
+
+  if (missionReadyToastFired) return;
+  missionReadyToastFired = true;
+  
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  modalTitle.innerText = "🛰️ GEAR LOADOUT";
+  modalBody.innerHTML = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER AND WARNINGS REVIEW COMPLETED</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
+      <button onclick="closeWebAppModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  
+  // 3. UI "Lock" Behavior: Shake and Pulse
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    // Add a temporary shake animation
+    resultView.style.transition = 'none';
+    const shakeIntensity = 4;
+    let startTime = null;
+    
+    const shake = (timestamp) => {
+      if (!startTime) startTime = timestamp;
+      const progress = timestamp - startTime;
+      if (progress < 400) {
+        const x = (Math.random() - 0.5) * shakeIntensity;
+        const y = (Math.random() - 0.5) * shakeIntensity;
+        resultView.style.transform = `translate(${x}px, ${y}px)`;
+        requestAnimationFrame(shake);
+      } else {
+        resultView.style.transform = '';
+        resultView.style.transition = 'filter 0.4s ease';
+        // Pulse brightness like a scan
+        resultView.style.filter = 'brightness(1.4) saturate(1.2)';
+        setTimeout(() => resultView.style.filter = '', 400);
+      }
+    };
+    requestAnimationFrame(shake);
+  }
+};
+window.globalFireMissionCommitSequence = globalFireMissionCommitSequence;
+window.fireMissionCommitSequence = globalFireMissionCommitSequence; // Legacy Alias
+
+/**
+ * Celebration sequence for mission commitment.
+ * Replaces the basic showToast with a visual "Success" event.
+ */
+function globalFireSuccessSequence(customMsg) {
+  console.log("🚀 [SUCCESS] Mission Committed!");
+  
+  // 1. Confetti Burst (if canvas-confetti is available)
+  if (typeof confetti === 'function') {
+    const duration = 3 * 1000;
+    const end = Date.now() + duration;
+
+    (function frame() {
+      confetti({
+        particleCount: 3,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+      confetti({
+        particleCount: 3,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+  }
+
+  // 2. Celebration Feedback
+  if (typeof showToast === 'function') {
+    const msg = customMsg || "⚡ TRIP READY: You are ready to start the adventure at anytime.";
+    showToast(msg, "ready");
+  }
+  
+  // 3. UI Haptic-like Flash
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    resultView.style.transition = 'filter 0.2s ease';
+    resultView.style.filter = 'brightness(1.5) saturate(1.2)';
+    setTimeout(() => resultView.style.filter = '', 200);
+  }
+};
+window.globalFireSuccessSequence = globalFireSuccessSequence;
+window.fireSuccessSequence = globalFireSuccessSequence; // Legacy Alias
+
+</script>

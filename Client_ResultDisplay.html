@@ -167,7 +167,7 @@ function _updateBasicUI(r) { // Global function
   }
 
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
-  renderChecklist(r.essentialsList);
+  renderChecklist(r.essentialsList, r.gearCategories);
   document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
   const updateInfoEl = document.getElementById('out-update-info');
   if (window.isMissionLocked && r.deployedAt) {
@@ -179,7 +179,7 @@ function _updateBasicUI(r) { // Global function
   // Swap legacy briefing with enhanced shared component
   const briefingContainer = document.getElementById('out-briefing');
   const photoUrl = localStorage.getItem('active_mission_photo_url') || ADVENTURE_IMAGES[0];
-  briefingContainer.innerHTML = window.generateMissionCardHtml(r, {
+  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, {
       photoUrl: photoUrl,
       isDashboard: false,
       showShuffle: true
@@ -305,7 +305,7 @@ function _updateWeatherCard(r) {
   // 1. Snapshot & Header
   const snapshotIcon = weatherCardElement.querySelector('#weather-snapshot-icon');
   const snapshotTemp = weatherCardElement.querySelector('#weather-snapshot-temp');
-  if (snapshotIcon) snapshotIcon.innerText = getWeatherEmoji(cur.condition, cur.isNight);
+  if (snapshotIcon) snapshotIcon.innerText = window.globalGetWeatherEmoji(cur.condition, cur.isNight);
   if (snapshotTemp) snapshotTemp.innerText = Math.round(cur.temp) + "°C";
   
   const mockBadge = document.getElementById('mock-badge');
@@ -333,7 +333,7 @@ function _updateWeatherCard(r) {
     if (!slot) return;
     applyWeatherStyles(prefix + '-temp', 'temp', slot.temp);
     const iconEl = document.getElementById(prefix + '-icon');
-    if (iconEl) iconEl.innerText = getWeatherEmoji(slot.condition, isNight);
+    if (iconEl) iconEl.innerText = window.globalGetWeatherEmoji(slot.condition, isNight);
     applyWeatherStyles(prefix + '-feel', 'feel', slot.feel);
     
     const windEl = document.getElementById(prefix + '-wind');
@@ -596,7 +596,7 @@ function _renderValueAsPackable(val, sectionKey = 'other') {
     const isCons = item ? !!item.isConsumable : (sectionKey === 'nutrition');
     const isRec = item ? !!item.isRecommended : false;
 
-    return window.renderClientPackableItem(officialName, isPacked, weight, icon, category, isCons, isWorn, isRec, "", item?.imgUrl, item?.desc, "", item?.tempRange);
+    return window.globalRenderClientPackableItem(officialName, isPacked, weight, icon, category, isCons, isWorn, isRec, "", item?.imgUrl, item?.desc, "", item?.tempRange);
   }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
 }
 
@@ -618,15 +618,15 @@ function _updateGearSections(r) { // Global function
       const showRow = row.cond ? row.cond(row.v) : true;
       if (showRow) {
         const packableValue = _renderValueAsPackable(row.v, sec.key);
-        htmlContent += window.createGearRow(row.l, packableValue);
+        htmlContent += window.globalCreateGearRow(row.l, packableValue);
       }
     });
 
     htmlContent += window._renderCustomItemsForSection(sec.key);
 
     const statsValues = _getStatsValuesFromSection(sec);
-    const stats = window._getCategoryStats(statsValues);
-    el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${window._renderCategoryFooter(stats, sec.key)}</div>`;
+    const stats = window.globalGetCategoryStats(statsValues);
+    el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${window.globalRenderCategoryFooter(stats, sec.key)}</div>`;
   });
 }
 
@@ -646,13 +646,13 @@ function _updateNutrition(r) { // Global function
       return matchesKws && (isDogSearch ? matchesDog : !matchesDog);
     });
     
-    if (!item) return window.createGearRow(label, rateText); 
+    if (!item) return window.globalCreateGearRow(label, rateText); 
     
     const isChecked = savedState[item.name] === true;
     // Match category card style: use 'Nutrition' (capitalized) to bypass checklist-specific 
     // styling (extra padding/border) while keeping the correct category in tooltips.
-    const itemHtml = window.renderClientPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, !!item.isRecommended, rateText);
-    return window.createGearRow(label, itemHtml);
+    const itemHtml = window.globalRenderClientPackableItem(item.name, isChecked, item.weight, item.icon, 'Nutrition', true, false, !!item.isRecommended, rateText);
+    return window.globalCreateGearRow(label, itemHtml);
   };
 
   let html = renderNutRow("💧 Water (Human)", ["water"], `${m.hWaterRate.toFixed(2)}L / hr (active)`);
@@ -684,8 +684,8 @@ function _updateNutrition(r) { // Global function
 
   html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
 
-  const stats = window._getCategoryStats(nutItems.map(i => i.name));
-  html += `<div id="footer-wrapper-nutrition">${window._renderCategoryFooter(stats, 'nutrition')}</div>`;
+  const stats = window.globalGetCategoryStats(nutItems.map(i => i.name));
+  html += `<div id="footer-wrapper-nutrition">${window.globalRenderCategoryFooter(stats, 'nutrition')}</div>`;
   cont.innerHTML = html;
 }
 
@@ -708,7 +708,7 @@ function filterEssentials(category, btn) {
   });
 }
 
-function renderChecklist(list, syncedGearNames = []) { // Global function
+function renderChecklist(list, gearCategories = {}) { // Global function
   const cont = document.getElementById('checklist-container');
   if (!cont) return;
   cont.innerHTML = "";
@@ -735,7 +735,7 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
     items.sort((a, b) => ((b.consumable || b.isConsumable) ? 1 : 0) - ((a.consumable || a.isConsumable) ? 1 : 0));
 
     // Add Category Header
-    const color = CATEGORY_COLORS[catKey] || CATEGORY_COLORS['other'];
+    const color = (gearCategories[catKey] && gearCategories[catKey].color) || '#95a5a6';
     html += `<div class="checklist-category-header" style="color: ${color}; border-bottom: 1px solid rgba(255,255,255,0.05); margin: 18px 0 8px 5px; padding-bottom: 4px; font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8;">${labelMap[catKey]}</div>`;
 
     items.forEach(item => {
@@ -743,11 +743,11 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
       const isWorn = !!item.isWorn;
       const isChecked = isWorn || savedState[item.name] === true;
 
-      const itemHtml = window.renderClientPackableItem(
+      const itemHtml = window.globalRenderClientPackableItem(
         item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn, !!item.isRecommended
       );
 
-      html += window.createGearRow("", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);
+      html += window.globalCreateGearRow("", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);
       globalIdx++;
     });
   });
@@ -759,10 +759,10 @@ function renderChecklist(list, syncedGearNames = []) { // Global function
   filterEssentials(); // Apply current filter after full list is rendered
   
   // Add footer to Essentials
-  const essStats = window._getCategoryStats(list.filter(i => i.categoryType !== 'nutrition').map(i => i.name));
+  const essStats = window.globalGetCategoryStats(list.filter(i => i.categoryType !== 'nutrition').map(i => i.name));
   const footerDiv = document.createElement('div');
   footerDiv.id = 'footer-wrapper-essentials';
-  footerDiv.innerHTML = window._renderCategoryFooter(essStats, 'essentials');
+  footerDiv.innerHTML = window.globalRenderCategoryFooter(essStats, 'essentials');
   cont.appendChild(footerDiv);
 
   // Handled by main Orchestrator draw()
