@@ -101,7 +101,8 @@ class MissionPlanner {
       ...reportData,
       totalList: uniqueList,
       weight: uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2),
-      nutritionMeta: nutrition
+      nutritionMeta: nutrition,
+      gearCategories: APP_CONSTANTS.GEAR_CATEGORIES
     };
 
     console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);

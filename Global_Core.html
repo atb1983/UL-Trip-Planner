@@ -1,0 +1,154 @@
+<script>
+/**
+ * Global_Core.html
+ * Core global state, constants, and fundamental utilities accessible across all client-side components.
+ */
+
+// Shared Global State (Declared first to avoid ReferenceErrors in components)
+let lastApiResult = null;
+let isProcessing = false;
+let missionReadyToastFired = false;
+window.isMissionLocked = false;
+window.isMissionCompleted = false;
+window.gearRecalculationTriggered = false;
+
+/**
+ * Calculates the great-circle distance between two points (Haversine formula).
+ * @returns {number} Distance in kilometers.
+ */
+function globalCalculateDistance(lat1, lon1, lat2, lon2) {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+  const R = 6371; // Earth's radius in km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+window.globalCalculateDistance = globalCalculateDistance;
+window.calculateDistance = globalCalculateDistance; // Legacy Alias
+
+const globalGearUtils = {
+  normalize(s) {
+    if (!s) return "";
+    return s.toString()
+      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+      .replace(/\s+/g, ' ') // Collapse extra whitespace
+      .trim()
+      .toLowerCase();
+  }
+};
+window.globalGearUtils = globalGearUtils; // Expose globally
+
+window.ADVENTURE_IMAGES = [
+  'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80', // Autumn forest path (new default)
+  'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80', // Tent in mountains
+  'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80', // Hiker on ridge
+  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=80', // Snowy peak
+  'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=1200&q=80', // Forest path
+  'https://images.unsplash.com/photo-1518173944816-c816ac3ff16e?auto=format&fit=crop&w=1200&q=80', // Desert landscape
+  'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=1200&q=80', // Canyon river
+  'https://images.unsplash.com/photo-1502790671504-542ad7f679c4?auto=format&fit=crop&w=1200&q=80', // Milky Way over mountains
+  'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80', // Autumn forest
+  'https://images.unsplash.com/photo-1533109721025-dc87597984bd?auto=format&fit=crop&w=1200&q=80', // Coastal hike
+  'https://images.unsplash.com/photo-1519681583203-b5472a15b939?auto=format&fit=crop&w=1200&q=80', // Winter mountains
+  'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'  // Lake with canoe
+];
+
+window.MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
+
+function globalGetSeasonFromMonth(m) {
+  if (m >= 2 && m <= 4) return "Spring 🌸";
+  if (m >= 5 && m <= 7) return "Summer ☀️";
+  if (m >= 8 && m <= 10) return "Autumn 🍂";
+  return "Winter ❄️";
+}
+window.globalGetSeasonFromMonth = globalGetSeasonFromMonth;
+window.getSeasonFromMonth = globalGetSeasonFromMonth; // Legacy Alias
+
+function globalIsValidUrl(string) {
+  if (!string || string.trim() === "") return true;
+  try {
+    const url = new URL(string);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch (_) {
+    return false;
+  }
+}
+window.globalIsValidUrl = globalIsValidUrl;
+window.isValidUrl = globalIsValidUrl; // Legacy Alias
+window.GearUtils = globalGearUtils; // Legacy Alias
+
+window.globalCategoryColors = {
+  'nutrition': '#2ecc71', // Green
+  'safety': '#e74c3c',    // Red
+  'base': '#3498db',      // Blue
+  'other': '#9b59b6'      // Purple
+};
+
+window.globalCategoryBgColors = {
+  'nutrition': 'rgba(46, 204, 113, 0.05)',
+  'safety': 'rgba(231, 76, 60, 0.05)',
+  'base': 'rgba(52, 152, 219, 0.05)',
+  'other': 'rgba(155, 89, 182, 0.05)'
+};
+
+function globalGetWeatherEmoji(condition, isNight) {
+  const c = (condition || "").toLowerCase();
+  if (c.includes("thunderstorm")) return "⛈️";
+  if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
+  if (c.includes("snow")) return "❄️";
+  if (c.includes("clear")) return isNight ? "🌙" : "☀️";
+  if (c.includes("cloud")) return "☁️";
+  if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+  return isNight ? "🌙" : "🌡️";
+}
+window.globalGetWeatherEmoji = globalGetWeatherEmoji;
+window.getWeatherEmoji = globalGetWeatherEmoji; // Legacy Alias
+
+function globalGetMoonEmoji(p) {
+  if (p < 0.05 || p > 0.95) return "🌑";
+  if (p < 0.2) return "🌒";
+  if (p < 0.3) return "🌓";
+  if (p < 0.45) return "🌔";
+  if (p < 0.55) return "🌕";
+  if (p < 0.7) return "🌖";
+  if (p < 0.8) return "🌗";
+  return "🌘";
+}
+window.globalGetMoonEmoji = globalGetMoonEmoji;
+window.getMoonEmoji = globalGetMoonEmoji; // Legacy Alias
+
+/**
+ * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
+ */
+function globalGetSlotSeverity(slot, isHighIntensity) {
+  if (!slot) return null;
+  const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
+  const f = parseInt(slot.feel.toString().replace('°C', ''));
+  const T = APP_CONFIG;
+  let reasons = [], severity = 0;
+
+  if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+    severity = 2;
+    if (r >= T.RAIN_CRITICAL) reasons.push("⛈️ Heavy Rain");
+    if (w >= T.WIND_CRITICAL) reasons.push("🚩 High Wind");
+    if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push("🥵 Extreme Heat");
+    if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push("🧊 Freezing");
+  } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+    severity = 1;
+    if (r >= T.RAIN_ADVISORY) reasons.push("🌧️ Rain");
+    if (w >= T.WIND_ADVISORY) reasons.push("💨 Breezy");
+    if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push("❄️ Chill");
+    if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push("🌡️ Warm");
+  }
+  return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
+}
+window.globalGetSlotSeverity = globalGetSlotSeverity;
+
+</script>

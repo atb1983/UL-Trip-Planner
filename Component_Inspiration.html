@@ -27,7 +27,7 @@ window.generateInspiration = function(hasLastAdventure) {
     // 2. Calculate Distances and Filter "Too Far" (Max 500km for inspiration)
     const validPlaces = places.map(p => {
       if (userLat && userLon && p.lat && p.lon) {
-        p.distAway = window.calculateDistance(userLat, userLon, p.lat, p.lon);
+        p.distAway = window.globalCalculateDistance(userLat, userLon, p.lat, p.lon);
       }
       return p;
     }).filter(p => {

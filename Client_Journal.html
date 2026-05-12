@@ -360,7 +360,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
   try {
     const r = missionResult;
     const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
-    const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0];
+    const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0]; // No change here
     const dogComing = !!r.dogComing;
     const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
     const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
@@ -401,8 +401,8 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
 
     panel.innerHTML = `
       <div class="log-editor-card" style="padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-        <div class="journal-summary-header-sticky">
-          ${window.generateMissionCardHtml ? window.generateMissionCardHtml(r, {
+        <div class="journal-summary-header-sticky"> <!-- No change here -->
+          ${window.globalGenerateMissionCardHtml ? window.globalGenerateMissionCardHtml(r, {
             photoUrl: photoUrl,
             title: draft.title || "",
             tags: draft.tags || [],
@@ -462,7 +462,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-purple" id="tags-section" data-section-id="tags-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>🏷️ Tags</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content">
               <div class="log-textarea-group" style="margin-bottom: 15px;">
@@ -486,22 +486,22 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-green" id="location-feedback-section" data-section-id="location-feedback-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>📍 Location Feedback (${r.briefing?.location || 'Manual Location'})</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content">
-              ${renderIconSelector('location-impression', 'Overall Impression', [
+              ${window.globalRenderIconSelector('location-impression', 'Overall Impression', [
                 {val: 'bad', icon: '😞', label: 'Bad'},
                 {val: 'ok', icon: '😐', label: 'Okay'},
                 {val: 'great', icon: '🤩', label: 'Great'}
               ], draft.locationImpression)}
 
-              ${renderIconSelector('location-ease', 'Ease of Finding', [
+              ${window.globalRenderIconSelector('location-ease', 'Ease of Finding', [
                 {val: 'hard', icon: '🗺️', label: 'Hard'},
                 {val: 'ok', icon: '🧭', label: 'Okay'},
                 {val: 'easy', icon: '✅', label: 'Easy'}
               ], draft.locationEase)}
 
-              ${renderIconSelector('location-recommend', 'Would you recommend?', [
+              ${window.globalRenderIconSelector('location-recommend', 'Would you recommend?', [
                 {val: 'no', icon: '❌', label: 'No'},
                 {val: 'maybe', icon: '🤔', label: 'Maybe'},
                 {val: 'yes', icon: '👍', label: 'Yes'}
@@ -520,7 +520,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-purple" id="visual-memories-section" data-section-id="visual-memories-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>📸 Visual Memories</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content">
               <div class="log-textarea-group" style="margin-bottom: 0;">
@@ -528,7 +528,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 <input type="text" id="trip-photo-url" class="log-textarea" style="padding: 12px; min-height: auto;"
                        placeholder="Paste an image URL (Unsplash, Imgur, etc.)" value="${draft.photoUrl || ''}"
                        oninput="debouncedSaveJournalDraft(); updateJournalPhotoPreview();">
-                <img id="journal-photo-preview" src="${draft.photoUrl || ''}"
+                <img id="journal-photo-preview" src="${draft.photoUrl || ''}" <!-- No change here -->
                      class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}" 
                      style="width: 100%; border-radius: 8px; margin-top: 10px;"
                      onerror="this.classList.add('hidden')">
@@ -545,7 +545,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-blue" id="activity-logistics-section" style="margin-top: 10px;" data-section-id="activity-logistics-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>🏃 Activity Logistics</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
                 <div class="slider-group" style="margin-bottom: 0;">
@@ -558,7 +558,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 </div>
               </div>
             <div class="journal-section-content">
-              ${renderIconSelector('actual-intensity', '⚡ Mission Intensity', [
+              ${window.globalRenderIconSelector('actual-intensity', '⚡ Mission Intensity', [
                 {val: 'recovery', icon: '🧘', label: 'Easy'},
                 {val: 'moderate', icon: '🥾', label: 'Moderate'},
                 {val: 'hard', icon: '🔥', label: 'Hard'},
@@ -570,7 +570,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-blue" id="environmental-performance-section" data-section-id="environmental-performance-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>🌍 Environmental Performance</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content">
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -609,7 +609,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-orange" id="pack-weight-analysis-section" data-section-id="pack-weight-analysis-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>⚖️ Pack Weight Analysis</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
               <div class="slider-group" style="margin-bottom: 0; margin-top: 15px;">
                 <label>⚖️ Actual (kg) <span id="log-actual-pack-val" class="slider-value">${draft.actualWeight ? draft.actualWeight + 'kg' : (r.weight ? r.weight + 'kg' : '')}</span></label>
@@ -625,7 +625,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 </div>
               </div>
             <div class="journal-section-content">
-              ${renderIconSelector('pack-performance', '⚖️ Pack Performance', [
+              ${window.globalRenderIconSelector('pack-performance', '⚖️ Pack Performance', [
                 {val: 'heavy', icon: '🎒', label: 'Heavy'},
                 {val: 'ideal', icon: '✅', label: 'Ideal'},
                 {val: 'technical', icon: '⚡', label: 'Technical'}
@@ -640,23 +640,23 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 <span class="section-status-icon"></span>
               </span>
               <div class="journal-section-content">
-                ${renderIconSelector('campsite-selection', '📍 Campsite Selection', [
+                ${window.globalRenderIconSelector('campsite-selection', '📍 Campsite Selection', [
                   {val: 'exposed', icon: '🌬️', label: 'Exposed'}, {val: 'established', icon: '🏕️', label: 'Established'}, {val: 'optimal', icon: '💎', label: 'Optimal'}
                 ], draft.campsiteSelection)}
 
-                ${renderIconSelector('shelter-pitch', '🔨 Shelter Pitch Quality', [
+                ${window.globalRenderIconSelector('shelter-pitch', '🔨 Shelter Pitch Quality', [
                   {val: 'slack', icon: '📉', label: 'Slack'}, {val: 'taut', icon: '✅', label: 'Taut'}, {val: 'bomber', icon: '🛡️', label: 'Bomber'}
                 ], draft.shelterPitch)}
 
-                ${renderIconSelector('camp-kitchen', '🍳 Camp Kitchen Efficiency', [
+                ${window.globalRenderIconSelector('camp-kitchen', '🍳 Camp Kitchen Efficiency', [
                   {val: 'clumsy', icon: '🐌', label: 'Clumsy'}, {val: 'fluid', icon: '🍳', label: 'Fluid'}, {val: 'dialed', icon: '⚡', label: 'Dialed'}
                 ], draft.campKitchen)}
 
-                ${renderIconSelector('shelter-perf', '⛺ Shelter Performance', [
+                ${window.globalRenderIconSelector('shelter-perf', '⛺ Shelter Performance', [
                   {val: 'compromised', icon: '⚠️', label: 'Compromised'}, {val: 'solid', icon: '🏠', label: 'Solid'}, {val: 'impervious', icon: '🛡️', label: 'Impervious'}
                 ], draft.shelterPerf)}
 
-                ${renderIconSelector('sleep-quality', '😴 Sleep Quality', [
+                ${window.globalRenderIconSelector('sleep-quality', '😴 Sleep Quality', [
                   {val: 'fragmented', icon: '😵', label: 'Fragmented'}, {val: 'restorative', icon: '😴', label: 'Restorative'}, {val: 'recharged', icon: '🔋', label: 'Recharged'}
                 ], draft.sleepQuality)}
               </div>
@@ -668,11 +668,11 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
                 <span>🐾 Canine Companion</span>
                 <span class="section-status-icon"></span>
               </span>
-              ${renderIconSelector('dog-behavior', '🐾 Dog Behavior', [
+              ${window.globalRenderIconSelector('dog-behavior', '🐾 Dog Behavior', [
                 {val: 'calm', icon: '🧘', label: 'Calm'}, {val: 'good', icon: '🎾', label: 'Good'}, {val: 'chaos', icon: '🌪️', label: 'Chaos'}
               ], draft.dogBehaviorRating)}
               <div class="journal-section-content">
-                ${renderIconSelector('dog-health', '❤️ Health & Energy', [
+                ${window.globalRenderIconSelector('dog-health', '❤️ Health & Energy', [
                   {val: 'tired', icon: '📉', label: 'Tired'}, {val: 'stable', icon: '✅', label: 'Stable'}, {val: 'beast', icon: '🔋', label: 'Full Send'}
                 ], draft.dogHealthRating)}
               </div>
@@ -681,22 +681,22 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-yellow" id="vibe-conditions-section" data-section-id="vibe-conditions-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>✨ Vibe & Conditions</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
-              ${renderIconSelector('trip', 'Overall Experience', [
+              ${window.globalRenderIconSelector('trip', 'Overall Experience', [
                 {val: 'meh', icon: '😞', label: 'Meh'},
                 {val: 'good', icon: '🙂', label: 'Good'},
                 {val: 'epic', icon: '🤩', label: 'Epic'}
               ], draft.trip)}
             <div class="journal-section-content">
 
-              ${renderIconSelector('fcst', 'Forecast Accuracy', [
+              ${window.globalRenderIconSelector('fcst', 'Forecast Accuracy', [
                 {val: 'wrong', icon: '❌', label: 'Wrong'},
                 {val: 'close', icon: '🌤️', label: 'Close'},
                 {val: 'spoton', icon: '✅', label: 'Spot On'}
               ], draft.fcst)}
 
-              ${renderIconSelector('comfort', 'Thermal Comfort', [
+              ${window.globalRenderIconSelector('comfort', 'Thermal Comfort', [
                 {val: 'cold', icon: '🥶', label: 'Cold'},
                 {val: 'perfect', icon: '✅', label: 'Perfect'},
                 {val: 'hot', icon: '🥵', label: 'Hot'}
@@ -707,22 +707,22 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-red" id="technical-performance-section" data-section-id="technical-performance-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>⚙️ Technical Performance</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
-              ${renderIconSelector('terrain', '🏔️ Terrain Difficulty', [
+              ${window.globalRenderIconSelector('terrain', '🏔️ Terrain Difficulty', [
                 {val: 'easy', icon: '🛣️', label: 'Easy'},
                 {val: 'moderate', icon: '🥾', label: 'Moderate'},
                 {val: 'brutal', icon: '🧗', label: 'Brutal'}
               ], draft.terrainRating)}
             <div class="journal-section-content">
               
-              ${renderIconSelector('gear-perf', '🎒 Gear Performance', [
+              ${window.globalRenderIconSelector('gear-perf', '🎒 Gear Performance', [
                 {val: 'fail', icon: '❌', label: 'Fail'},
                 {val: 'good', icon: '🛠️', label: 'Okay'},
                 {val: 'perfect', icon: '💎', label: 'Solid'}
               ], draft.gearRating)}
 
-              ${renderIconSelector('navigation', '🧭 Navigation Accuracy', [
+              ${window.globalRenderIconSelector('navigation', '🧭 Navigation Accuracy', [
                 {val: 'lost', icon: '🗺️', label: 'Lost'},
                 {val: 'good', icon: '📡', label: 'Good'},
                 {val: 'pro', icon: '🎯', label: 'Pro'}
@@ -733,17 +733,17 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-green" id="resources-fuel-section" data-section-id="resources-fuel-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>💧 Resources & Fuel</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
-              ${renderIconSelector('water', 'Water Consumption', [
+              ${window.globalRenderIconSelector('water', 'Water Consumption', [
                 {val: 'critical', icon: '💀', label: 'Ran Out'}, {val: 'ideal', icon: '✅', label: 'Ideal'}, {val: 'excess', icon: '💧', label: 'Excess'}
               ], draft.water)}
             <div class="journal-section-content">
 
-              ${renderIconSelector('food', 'Food Supply', [
+              ${window.globalRenderIconSelector('food', 'Food Supply', [
                 {val: 'hungry', icon: '🍕', label: 'Hungry'}, {val: 'ideal', icon: '✅', label: 'Ideal'}, {val: 'excess', icon: '🍞', label: 'Leftovers'}
               ], draft.food)}
-              ${renderIconSelector('resource-management', '🍶 Resource Management', [
+              ${window.globalRenderIconSelector('resource-management', '🍶 Resource Management', [
                 {val: 'poor', icon: '🗑️', label: 'Poor'},
                 {val: 'good', icon: '♻️', label: 'Good'},
                 {val: 'excellent', icon: '🌟', label: 'Excellent'}
@@ -754,10 +754,10 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section" id="reflections-section" data-section-id="reflections-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>📝 Reflections</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content">
-              ${renderIconSelector('overall-reflection', 'Overall Reflection', [
+              ${window.globalRenderIconSelector('overall-reflection', 'Overall Reflection', [
                 {val: 'learning', icon: '🧠', label: 'Learning Experience'},
                 {val: 'success', icon: '✅', label: 'Success'},
                 {val: 'epic', icon: '🤩', label: 'Epic Win'}
@@ -782,7 +782,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
           <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
             <span class="journal-section-title" onclick="toggleJournalSection(this)">
               <span>🏁 Mission Review</span>
-              <span class="section-status-icon"></span>
+              <span class="section-status-icon"></span> <!-- No change here -->
             </span>
             <div class="journal-section-content" id="review-content-summary"></div>
           </div>
@@ -791,7 +791,7 @@ window.renderTripNotesPanel = function(missionResult, logEntry = null) {
          <div id="journal-narrative-preview-container" style="padding: 0 20px; margin-bottom: 15px;">
            <div class="journal-section sec-blue" id="journal-narrative-section" data-section-id="journal-narrative-section">
               <span class="journal-section-title" onclick="window.toggleJournalSection(this)">
-                <span>📖 Live Narrative Preview</span>
+                <span>📖 Live Narrative Preview</span> <!-- No change here -->
                 <span class="section-status-icon"></span>
               </span>
               <div class="journal-section-content" id="journal-narrative-content-box" style="padding: 15px 0;">
@@ -1193,7 +1193,7 @@ window.updateJournalPhotoPreview = function() {
   const preview = document.getElementById('journal-photo-preview');
   
   if (preview && url && window.isValidUrl(url)) {
-    preview.src = url;
+    preview.src = url; // No change here
     preview.classList.remove('hidden');
     const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${url}')`;
     document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = bgStyle);
@@ -1525,7 +1525,7 @@ window.renderTripLogs = function(query = '') {
       weather: { ...missionSummary.weather, location: missionSummary.weather?.location || missionSummary.cityInput }
     };
 
-    const cardHtml = window.generateMissionCardHtml(pseudoResult, { // Pass the richer pseudoResult
+    const cardHtml = window.globalGenerateMissionCardHtml(pseudoResult, { // Pass the richer pseudoResult
       photoUrl: logEntry.photoUrl || pseudoResult.photoUrl,
       title: logEntry.title,
       tags: logEntry.tags,
@@ -1690,7 +1690,7 @@ function _renderLogDetailsHtml(logEntry, index) {
 
     return `
       <div style="padding: 20px; background: #1a1a1a; color: #eee; font-size: 14px; line-height: 1.6;">
-        ${window.generateMissionCardHtml(r, {
+        ${window.globalGenerateMissionCardHtml(r, {
           photoUrl: j.photoUrl,
           title: j.title,
           tags: j.tags,
@@ -1789,25 +1789,6 @@ function _renderLogDetailsHtml(logEntry, index) {
  * Global UI Rendering Helpers
  * Moved to global scope to ensure availability during dynamic HTML generation.
  */
-const renderRating = (id, label, icon, currentVal) => `
-  <div class="rating-row">
-    <label>${label}</label>
-    <div class="rating-container" id="${id}-rating-box" data-value="${currentVal || 0}" onclick="debouncedSaveJournalDraft()">
-      ${[1,2,3,4,5].map(v => `<span class="rating-icon" onclick="setRating('${id}', ${v})">${icon}</span>`).join('')}
-    </div>
-  </div>`;
-
-const renderIconSelector = (id, label, options, currentVal) => `
-  <div class="log-textarea-group" style="margin-bottom: 20px;">
-    <label>${label}</label>
-    <div class="icon-selector" id="sel-${id}">
-      ${options.map(opt => `
-        <div class="icon-option ${currentVal === opt.val ? 'active' : ''}" data-val="${opt.val}" onclick="setJournalOption('${id}', '${opt.val}')">
-          <span>${opt.icon}</span><small>${opt.label}</small>
-        </div>`).join('')}
-    </div>
-  </div>`;
-
 window.shuffleJournalPhoto = function() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   let newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];

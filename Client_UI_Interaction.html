@@ -81,7 +81,7 @@ function switchMainTab(tabId) {
       // Only trigger the intro sequence if moving from briefing to gear.
       // This prevents the modal from firing on initial app load if 'gear' was the last active tab.
       if (!missionReadyToastFired && !window.isMissionLocked && previousTab === 'briefing') {
-        fireMissionCommitSequence(); // Shows recommendation intro if not already seen
+        window.globalFireMissionCommitSequence(); // Shows recommendation intro if not already seen
         missionReadyToastFired = true; // Set the flag after showing
       }
     }
@@ -1316,7 +1316,7 @@ function _updateMissionStatus(percent, skipCelebration = false) {
 
     // Only fire celebration if not explicitly skipped AND mission is not already locked (Resume mode)
     if (!skipCelebration && !window.isMissionLocked) {
-      fireSuccessSequence("⚡ ALL GEAR PACKED: Your entire loadout is verified. You can proceed now!");
+      window.globalFireSuccessSequence("⚡ ALL GEAR PACKED: Your entire loadout is verified. You can proceed now!");
     }
     
     statusDiv.innerHTML = bannerHtml;
@@ -1411,7 +1411,7 @@ function applyWeatherStyles(id, type, value, icon) { // Global function
   const el = document.getElementById(id);
   if (!el) return;
   const val = parseInt(value.toString().replace('°C', ''));
-  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; } // Uses APP_CONSTANTS
+  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; } // Uses globalAPP_CONSTANTS
   const T = APP_CONFIG;
 
   let color = "#fff"; // Default White

@@ -18,7 +18,7 @@ function togglePackItem(el, itemName, skipSync = false) {
   // 1. Resolve Official Name from totalList (Source of Truth)
   let officialName = itemName;
   if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
-    const match = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === normalizedName);
+    const match = lastApiResult.totalList.find(i => window.globalGearUtils.normalize(i.name) === normalizedName);
     if (match) officialName = match.name;
   }
 
@@ -71,12 +71,12 @@ function _batchTogglePackItems(toProcess, targetState, callback = null, skipCele
     const rawName = icon.getAttribute('data-name');
     if (!rawName) return;
     
-    const norm = GearUtils.normalize(rawName);
+    const norm = window.globalGearUtils.normalize(rawName);
     
     // Resolve Official Name (Source of Truth)
     let officialName = rawName;
     if (typeof lastApiResult !== 'undefined' && lastApiResult.totalList) {
-      const match = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === norm);
+      const match = lastApiResult.totalList.find(i => window.globalGearUtils.normalize(i.name) === norm);
       if (match) officialName = match.name;
     }
     namesSet.add(officialName); // Add official name to set for server sync
@@ -237,7 +237,7 @@ function updateAllFooters() {
     if (!wrapper) return;
     
     const stats = window._getCategoryStats(cat.values);
-    const remaining = stats.total - stats.packed;
+    const remaining = stats.total - stats.packed; // No change here
     const isComplete = remaining === 0 && stats.total > 0;
 
     // Visually highlight card header if section is complete
@@ -285,7 +285,7 @@ function updateAllFooters() {
     } else {
       // Full replacement if DOM structure is missing
       const isComplete = remaining === 0 && stats.total > 0;
-      const footerHtml = window._renderCategoryFooter(stats, cat.key);
+      const footerHtml = window.globalRenderCategoryFooter(stats, cat.key);
       wrapper.innerHTML = footerHtml;
       const newFooterEl = wrapper.querySelector('.category-footer');
       if (newFooterEl) newFooterEl.style.color = isComplete ? '#2ecc71' : 'inherit';
@@ -712,11 +712,11 @@ function _syncUIPackedState() {
     if (!rawName) return;
 
     // Resolve official name from totalList if available
-    let officialName = rawName;
-    if (lastApiResult && lastApiResult.totalList) {
-      const norm = GearUtils.normalize(rawName);
-      const match = lastApiResult.totalList.find(i => GearUtils.normalize(i.name) === norm);
-      if (match) officialName = match.name;
+    let officialName = rawName; // No change here
+    if (lastApiResult && lastApiResult.totalList) { // No change here
+      const norm = window.globalGearUtils.normalize(rawName); // No change here
+      const match = lastApiResult.totalList.find(i => window.globalGearUtils.normalize(i.name) === norm); // No change here
+      if (match) officialName = match.name; // No change here
     }
 
     const shouldBePacked = saved[officialName] === true;
@@ -783,7 +783,7 @@ function updateCategoryPackAllIcons() {
   };
 
   for (const key in categoryMap) {
-    const stats = window._getCategoryStats(categoryMap[key]);
+    const stats = window.globalGetCategoryStats(categoryMap[key]);
     const icon = document.getElementById(`pack-all-${key}-icon`);
     
     if (icon) {
