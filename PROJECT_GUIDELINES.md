@@ -56,6 +56,7 @@ This document serves as the standard for development on the UL Trip Planner proj
 - Use a Utils file for utility functions.
 - Use a Services file for service functions.
 - Use a Components file for component functions.
+- don´t use military wording, this a friendly trip planner
 
 
 ---
