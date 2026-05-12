@@ -66,7 +66,7 @@ const SituationReportView = {
     
     // Extract clean name for the click handler to avoid HTML breakage
     // Escape double quotes for data attributes
-    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').trim();
+    const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').replace(/&amp;/g, '&').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
     const displayText = displayName || name;

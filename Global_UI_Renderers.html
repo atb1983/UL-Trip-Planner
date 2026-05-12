@@ -135,7 +135,10 @@ window.closeWebAppModal = globalCloseWebAppModal;
 function globalGetCategoryStats(containerSelector) {
   if (!lastApiResult) return { packed: 0, total: 0, weight: 0, packedWeight: 0, leftWeight: 0, leftItems: [] };
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const container = document.querySelector(containerSelector);
+  
+  // Resilient selector: handle both IDs and classes/complex selectors
+  const selector = (containerSelector.startsWith('#') || containerSelector.startsWith('.')) ? containerSelector : `#${containerSelector}`;
+  const container = document.querySelector(selector);
   if (!container) return { packed: 0, total: 0, weight: 0, packedWeight: 0, leftWeight: 0, leftItems: [] };
 
   let totalCount = 0;
@@ -145,7 +148,7 @@ function globalGetCategoryStats(containerSelector) {
   const packedItems = [], leftItems = [];
 
   // Query all packable items within the specified container
-  const packableElements = container.querySelectorAll('.gear-item-packable');
+  const packableElements = container.querySelectorAll('.gear-item-packable[data-name]');
 
   packableElements.forEach(el => {
     const name = el.getAttribute('data-name');
