@@ -56,7 +56,7 @@ function globalSwitchMainTab(tabId) {
     // Explicitly call renderTripNotesPanel when the journal tab is activated
     if (tabId === 'journal') {
       console.log("> [UI-NAV] Journal tab activated. Checking prerequisites...");
-      console.log("> [UI-NAV] window.renderTripNotesPanel available:", !!window.renderTripNotesPanel);
+      console.log("> [UI-NAV] window.globalRenderTripNotesPanel available:", !!window.globalRenderTripNotesPanel);
       console.log("> [UI-NAV] lastApiResult available:", !!lastApiResult);
       
       if (window.globalRenderTripNotesPanel && lastApiResult) {
