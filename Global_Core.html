@@ -29,7 +29,6 @@ function globalCalculateDistance(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 window.globalCalculateDistance = globalCalculateDistance;
-window.calculateDistance = globalCalculateDistance; // Legacy Alias
 
 const globalGearUtils = {
   normalize(s) {
@@ -69,7 +68,6 @@ function globalGetSeasonFromMonth(m) {
   return "Winter ❄️";
 }
 window.globalGetSeasonFromMonth = globalGetSeasonFromMonth;
-window.getSeasonFromMonth = globalGetSeasonFromMonth; // Legacy Alias
 
 function globalIsValidUrl(string) {
   if (!string || string.trim() === "") return true;
@@ -81,8 +79,6 @@ function globalIsValidUrl(string) {
   }
 }
 window.globalIsValidUrl = globalIsValidUrl;
-window.isValidUrl = globalIsValidUrl; // Legacy Alias
-window.GearUtils = globalGearUtils; // Legacy Alias
 
 window.globalCategoryColors = {
   'nutrition': '#2ecc71', // Green
@@ -109,7 +105,6 @@ function globalGetWeatherEmoji(condition, isNight) {
   return isNight ? "🌙" : "🌡️";
 }
 window.globalGetWeatherEmoji = globalGetWeatherEmoji;
-window.getWeatherEmoji = globalGetWeatherEmoji; // Legacy Alias
 
 function globalGetMoonEmoji(p) {
   if (p < 0.05 || p > 0.95) return "🌑";
@@ -122,7 +117,6 @@ function globalGetMoonEmoji(p) {
   return "🌘";
 }
 window.globalGetMoonEmoji = globalGetMoonEmoji;
-window.getMoonEmoji = globalGetMoonEmoji; // Legacy Alias
 
 /**
  * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)

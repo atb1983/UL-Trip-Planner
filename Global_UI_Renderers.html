@@ -18,7 +18,6 @@ function globalRenderRating(id, label, icon, currentVal) { return `
     </div>
   </div>`; }
 window.globalRenderRating = globalRenderRating;
-window.renderRating = globalRenderRating; // Legacy Alias
 
 /**
  * Global UI Component: Renders an icon selector.
@@ -36,7 +35,6 @@ function globalRenderIconSelector(id, label, options, currentVal) { return `
     </div>
   </div>`; }
 window.globalRenderIconSelector = globalRenderIconSelector;
-window.renderIconSelector = globalRenderIconSelector; // Legacy Alias
 
 /**
  * Wraps a gear item name with a packable icon for the UI tables.
@@ -94,8 +92,6 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   `;
 }
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
-// Legacy Alias
-window.renderClientPackableItem = globalRenderClientPackableItem;
 
 /**
  * Calculates packing statistics for a given set of item values.
@@ -160,8 +156,6 @@ function globalGetCategoryStats(values) {
   return { packed: packedCount, total: totalCount, weight: totalWeight, packedWeight, leftWeight, packedItems, leftItems, remaining: (totalCount - packedCount) };
 };
 window.globalGetCategoryStats = globalGetCategoryStats;
-// Legacy Alias
-window._getCategoryStats = globalGetCategoryStats;
 
 /**
  * Global UI Component: Generates a standard gear row with hazard highlights.
@@ -178,8 +172,6 @@ function globalCreateGearRow(label, value, additionalClass = "") {
   return `<div class="${finalClass}"><span class="label">${label}</span><b>${value}</b></div>`;
 };
 window.globalCreateGearRow = globalCreateGearRow;
-// Legacy Alias
-window.createGearRow = globalCreateGearRow;
 
 /**
  * Renders custom trip items for a specific section.
@@ -202,8 +194,6 @@ function globalRenderCustomItemsForSection(sectionKey) {
   return html;
 };
 window.globalRenderCustomItemsForSection = globalRenderCustomItemsForSection;
-// Legacy Alias (used with underscore in ResultDisplay)
-window._renderCustomItemsForSection = globalRenderCustomItemsForSection;
 
 /**
  * Renders the footer statistics for a gear category.
@@ -238,8 +228,6 @@ function globalRenderTooltipContent(stats) {
   return (packedTxt || leftTxt) ? `<div class="custom-tooltip" style="width:220px; left:auto; right:0; transform:none; text-transform:none; letter-spacing:0; font-size:11px; line-height:1.4; padding: 12px;">${packedTxt}${leftTxt}</div>` : "";
 };
 window.globalRenderTooltipContent = globalRenderTooltipContent;
-// Legacy Alias
-window._renderTooltipContent = globalRenderTooltipContent;
 
 window.globalShuffleAdventurePhoto = function(isDashboard = true) {
   const newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];

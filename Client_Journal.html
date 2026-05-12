@@ -1192,7 +1192,7 @@ window.updateJournalPhotoPreview = function() {
   const url = document.getElementById('trip-photo-url')?.value;
   const preview = document.getElementById('journal-photo-preview');
   
-  if (preview && url && window.isValidUrl(url)) {
+  if (preview && url && window.globalIsValidUrl(url)) {
     preview.src = url; // No change here
     preview.classList.remove('hidden');
     const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${url}')`;
@@ -1359,7 +1359,7 @@ window.saveCurrentTripLog = function(event) {
     sleepQuality: document.querySelector('#sel-sleep-quality .icon-option.active')?.getAttribute('data-val') || null,
     dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val') || null,
     dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val') || null,
-    season: window.getSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
+    season: window.globalGetSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
     // Explicitly add totalList, weather, briefing, and other top-level mission parameters
     // from fullMissionDataForLog to the top level of logEntry for easier access in history view.
     totalList: fullMissionDataForLog.totalList || [],
