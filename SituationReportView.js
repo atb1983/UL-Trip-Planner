@@ -243,8 +243,8 @@ const SituationReportView = {
   },
 
   renderVisibilityContent(data) {
-    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title}</b><br>` +
-                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
+    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${data.title === "NIGHT MISSION" ? '⚠️' : ''}</b><br>` +
+                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span> ${data.title === "NIGHT MISSION" ? '⚠️' : ''}`;
     return `
       <div style="margin-top:8px;">${content}</div>
  
@@ -593,15 +593,18 @@ const SituationReportView = {
 
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
-    const rows = days.map(day => `
+    const rows = days.map(day => {
+      const high = Math.round(day.peak.temp ?? day.peak.feel ?? 0);
+      const low = Math.round(day.cold.temp ?? day.cold.feel ?? 0);
+      return `
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${WeatherProcessingService.getWeatherEmoji(day.peak.condition)}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${high}° / ${low}°C</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
       </div>
-    `).join('');
+    `}).join('');
     return `
       <div class="gear-grid" style="display: table; width: 100%; border-collapse: collapse;">${rows}</div>
     `;

@@ -67,7 +67,15 @@ const SituationReportPresenter = {
     const weatherRain = maxRain ? Math.round(maxRain) : "0";
     const weatherFeelsLike = check.feelsLike ? Math.round(check.feelsLike) : weatherTemp;
     
-    const fullWeatherTooltip = `${clothingWeatherTooltip}\n\nTemperature: ${weatherTemp}°C (feels ${weatherFeelsLike}°C)\nWind: ${weatherWind} km/h\nHumidity: ${weatherHumidity}%\nPrecipitation: ${weatherRain}%\nCondition: ${weatherCondition}`;
+    let fullWeatherTooltip = `${clothingWeatherTooltip}\n\nTemperature: ${weatherTemp}°C (feels ${weatherFeelsLike}°C)\nWind: ${weatherWind} km/h\nHumidity: ${weatherHumidity}%\nPrecipitation: ${weatherRain}%\nCondition: ${weatherCondition}`;
+    
+    // Append hazards to tooltip
+    const hazards = adviceList.filter(a => a.type !== 'tip');
+    if (hazards.length > 0) {
+      fullWeatherTooltip += `\n\n<b>⚠️ TACTICAL ALERTS:</b>\n`;
+      hazards.forEach(h => { fullWeatherTooltip += `• ${h.title}: ${h.text}\n`; });
+    }
+
     Object.assign(gearLogistics, { weatherIcon: clothingWeatherIcon, weatherTooltip: fullWeatherTooltip });
 
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
@@ -168,18 +176,33 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, totalPackWeight, ulTarget);
 
     // 3. Prepare the grid HTML for the interactive cards
-    const sections = [
-      `<div id="weather-card-placeholder"></div>`, // Weather Card
-      `<div id="environmental-trends-card-placeholder"></div>`, // Environmental Trends Card
-      `<div id="tactical-pulse-card-placeholder"></div>`, // Tactical Pulse Card       
-      `<div id="pitch-assistant-card-placeholder"></div>`, // Pitch Assistant Card
-      `<div id="sky-timeline-card-placeholder"></div>`, // Sky Timeline Card
-      `<div id="advice-tips-card-placeholder"></div>` // Advice & Tips Card
-    ].filter(s => !!s);
+    const defaultOrder = ['weather', 'trends', 'pulse', 'pitch', 'sky', 'advice'];
+    const savedOrder = JSON.parse(localStorage.getItem('briefing_card_order') || 'null') || defaultOrder;
+    
+    const sectionMap = {
+      'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '📡' },
+      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
+      'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
+      'pitch': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
+      'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
+      'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
+    };
 
+    // Reorder based on preference
+    const sortedSections = savedOrder.map(key => {
+      const item = sectionMap[key];
+      if (!item) return null;
+      // Wrap in draggable container
+      return `<div class="draggable-briefing-card" draggable="true" data-card-id="${key}" ondragstart="globalHandleBriefingDragStart(event)" ondragover="globalHandleBriefingDragOver(event)" ondrop="globalHandleBriefingDrop(event)">${item.html}</div>`;
+    }).filter(s => !!s);
 
-    const gridIcons = ['📡', '🛡️', '📈', '🏕️', '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'), '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'), '🌌', '💡'];
-    const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
+    // Map icons to the new sorted order (Essentials/Extras logic remains special at the end)
+    const sortedIcons = savedOrder.map(key => sectionMap[key].icon);
+    // Append the standard 🎒 and ✚ icons which usually appear in slots 4/5 or similar
+    sortedIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('essentials-card-placeholder'));
+    sortedIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('extras-card-placeholder'));
+
+    const sectionsHtml = TripDashboardComponent.renderGrid(sortedSections, sortedIcons);
 
     // Map severity to a thematic color name for CSS classes, 
     // but prefer the actual hazard color to distinguish Cold (Blue) from Danger (Red)
