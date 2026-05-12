@@ -1202,7 +1202,7 @@ window.globalSubmitUnifiedItem = function() {
  * Trip-Specific Custom Items Management
  */
 window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, mode = 'quick') {
-  window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // Expose globally
+  // window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // This line is redundant if using function declaration
   let item = null;
   if (editId) {
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
@@ -1214,7 +1214,7 @@ window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, m
   if (!modalTitle || !modalBody) return;
 
   modalTitle.innerText = editId ? "✏️ EDIT CUSTOM ITEM" : "✚ ADD CUSTOM ITEM";
-  window._customItemCategory = item ? item.category : "";
+  window._customItemCategory = item ? item.category : ""; // No change here
   window._selectedCustIcon = item ? item.icon : "📦";
   window._customItemWizardStep = 1;
   
@@ -1229,7 +1229,7 @@ window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, m
 
   const suggestions = categorySuggestions[sectionKey] || categorySuggestions['default'];
 
-  modalBody.innerHTML = `
+  modalBody.innerHTML = ` // No change here
     <div style="padding: 20px;">
       <!-- Mode Toggle -->
       <div class="segmented-control" style="margin-bottom: 20px; max-width: 200px; margin-left: auto;">
@@ -1343,6 +1343,10 @@ window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, m
     window.globalSetCustType(item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'));
     window.globalSetCustCat(item.category);
   }
+}
+window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // Expose globally
+
+
 }
 
 function globalRemoveCustomItem(id, name) {
