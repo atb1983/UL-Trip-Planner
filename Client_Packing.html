@@ -8,7 +8,8 @@
 /**
  * Toggles the 'packed' state of a gear item.
  */
-function togglePackItem(el, itemName, skipSync = false) {
+function globalTogglePackItem(el, itemName, skipSync = false) {
+  window.globalTogglePackItem = globalTogglePackItem; // Expose globally
   const isPacked = !el.classList.contains('active');
   const normalizedName = window.globalGearUtils.normalize(itemName); // Still needed for server logic
 
@@ -48,12 +49,12 @@ function togglePackItem(el, itemName, skipSync = false) {
   // 4. Background Sync with Server
   if (!skipSync) {
     google.script.run
-      .withFailureHandler(handleGlobalError)
+      .withFailureHandler(globalHandleGlobalError)
       .toggleItemPacked(officialName, isPacked);
   }
 
   // 5. Reactive UI Refresh
-  if (typeof updateProgressBar === 'function') updateProgressBar();
+  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
 }
 
 /**
@@ -96,19 +97,20 @@ function _batchTogglePackItems(toProcess, targetState, callback = null, skipCele
   if (namesToSync.length > 0) {
     google.script.run
       .withSuccessHandler(() => { if (callback) callback(); })
-      .withFailureHandler((err) => { handleGlobalError(err); if (callback) callback(); })
+      .withFailureHandler((err) => { globalHandleGlobalError(err); if (callback) callback(); })
       .toggleMultipleItemsPacked(namesToSync, targetState);
   } else if (callback) { callback(); } // Call callback even if no items to sync
 
   // 4. Final Dashboard Refresh
-  if (typeof updateProgressBar === 'function') updateProgressBar(skipCelebration);
+  if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar(skipCelebration);
 }
 
 /**
  * Toggles the packed state of all items in the Essentials checklist with a staggered animation.
  * @param {HTMLElement} headerIcon - The 'Pack All' icon element in the header.
  */
-function toggleAllPackItems(headerIcon) {
+function globalToggleAllPackItems(headerIcon) {
+  window.globalToggleAllPackItems = globalToggleAllPackItems; // Expose globally
   // Filter for items that are currently visible (not hidden by category filters)
   const allItems = Array.from(document.querySelectorAll('.todo-item')).filter(el => el.style.display !== 'none');
   if (allItems.length === 0) return;
@@ -135,7 +137,8 @@ function toggleAllPackItems(headerIcon) {
 /**
  * Updates the state of the "Pack All" icon for the Essentials checklist.
  */
-function updateToggleAllIconState() {
+function globalUpdateToggleAllIconState() {
+  window.globalUpdateToggleAllIconState = globalUpdateToggleAllIconState; // Expose globally
   const essentials = Array.from(document.querySelectorAll('#checklist-container .todo-item'));
   if (essentials.length === 0) return;
   const allPacked = essentials.every(item => item.classList.contains('checked'));
@@ -150,7 +153,8 @@ function updateToggleAllIconState() {
  * Packs all items suggested in the briefing sections into the checklist.
  * This function is for the main "PACK ALL GEAR" button.
  */
-function packAllRecommendedItems(btnEl) {
+function globalPackAllRecommendedItems(btnEl) {
+  window.globalPackAllRecommendedItems = globalPackAllRecommendedItems; // Expose globally
   if (!lastApiResult) return;
   
   // Target individual gear icons, but only those in VISIBLE mission sections
@@ -174,7 +178,7 @@ function packAllRecommendedItems(btnEl) {
   const toProcess = relevantIcons.filter(icon => icon.classList.contains('active') !== target);
   
   if (toProcess.length === 0) {
-    if (typeof updateProgressBar === 'function') updateProgressBar();
+    if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
     return;
   }
 
@@ -184,7 +188,8 @@ function packAllRecommendedItems(btnEl) {
   }, false); // Never skip celebration when explicitly using the main 'Pack All' action
 }
 
-function packAllCategoryItems(categoryKey, btnEl) {
+function globalPackAllCategoryItems(categoryKey, btnEl) {
+  window.globalPackAllCategoryItems = globalPackAllCategoryItems; // Expose globally
   // Map category keys to their specific DOM containers
   const containerMap = {
     'clothing': 'clothing-card',
@@ -217,7 +222,8 @@ function packAllCategoryItems(categoryKey, btnEl) {
 /**
  * Refreshes only the footer statistics and tooltips for all gear categories.
  */
-function updateAllFooters() {
+function globalUpdateAllFooters() {
+  window.globalUpdateAllFooters = globalUpdateAllFooters; // Expose globally
   if (!lastApiResult) return;
   const r = lastApiResult;
 
@@ -293,7 +299,8 @@ function updateAllFooters() {
   });
 }
 
-function updateProgressBar(skipCelebration = false) {
+function globalUpdateProgressBar(skipCelebration = false) {
+  window.globalUpdateProgressBar = globalUpdateProgressBar; // Expose globally
   if (!lastApiResult || !lastApiResult.totalList) return null;
   
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
@@ -489,13 +496,13 @@ function updateProgressBar(skipCelebration = false) {
 
   // Show "Mission Ready" banner if at 100%
   _updateMissionStatus(percent, skipCelebration);
+  
+  if (typeof globalUpdateToggleAllIconState === 'function') globalUpdateToggleAllIconState();
 
-  if (typeof updateToggleAllIconState === 'function') updateToggleAllIconState();
-
-  if (typeof updateCategoryPackAllIcons === 'function') updateCategoryPackAllIcons();
+  if (typeof globalUpdateCategoryPackAllIcons === 'function') globalUpdateCategoryPackAllIcons();
 
   // Reactive update for category footers and their detailed tooltips
-  if (typeof updateAllFooters === 'function') updateAllFooters();
+  if (typeof globalUpdateAllFooters === 'function') globalUpdateAllFooters();
 
   // Return detailed diagnostic summary for use in console debugging or automated tests
   return {
@@ -522,7 +529,8 @@ function updateProgressBar(skipCelebration = false) {
 /**
  * Generates a text file report of the current pack state and downloads it.
  */
-function downloadPackReport() {
+function globalDownloadPackReport() {
+  window.globalDownloadPackReport = globalDownloadPackReport; // Expose globally
   const report = updateProgressBar(); // Get the latest diagnostic summary
   if (!report) {
     alert("No trip data available to generate a report.");
@@ -742,7 +750,8 @@ function _syncUIPackedState() {
  * Toggles the sticky state of the packing dashboard.
  * Persistent across sessions via localStorage.
  */
-function toggleDashboardSticky(event, forceLoad = false) {
+function globalToggleDashboardSticky(event, forceLoad = false) {
+  window.globalToggleDashboardSticky = globalToggleDashboardSticky; // Expose globally
   if (event) event.stopPropagation();
   const dashboard = document.getElementById('gear-packing-dashboard');
   const toggleBtn = document.getElementById('ft-sticky-toggle');
@@ -772,7 +781,8 @@ function toggleDashboardSticky(event, forceLoad = false) {
  * Synchronizes the 'Pack All' icons in the category headers (Clothing, Dog, Sleep)
  * with the actual packed state of the items inside those categories.
  */
-function updateCategoryPackAllIcons() {
+function globalUpdateCategoryPackAllIcons() {
+  window.globalUpdateCategoryPackAllIcons = globalUpdateCategoryPackAllIcons; // Expose globally
   if (!lastApiResult) return;
   
   const categoryMap = {
@@ -797,7 +807,7 @@ function updateCategoryPackAllIcons() {
   }
 }
 
-window.showLargeImageModal = function(url, title) {
+window.globalShowLargeImageModal = function(url, title) {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
@@ -814,7 +824,7 @@ window.showLargeImageModal = function(url, title) {
 /**
  * Unified Gear Dialog: View, Edit, and Create in one interface.
  */
-window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey = null) {
+window.globalOpenUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey = null) {
   if (event) event.stopPropagation();
   
   // 1. Initialize State
@@ -869,7 +879,7 @@ window.openUnifiedGearDialog = function(event, source, mode = 'edit', sectionKey
   window._renderUnifiedDialog();
 };
 
-window._renderUnifiedDialog = function() {
+window.globalRenderUnifiedDialog = function() {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   const s = window._unifiedState;
@@ -901,26 +911,26 @@ window._renderUnifiedDialog = function() {
         <div class="log-textarea-group" style="margin-bottom: 18px;">
           <label style="font-size: 11px; font-weight: 700; color: #666; margin-bottom: 8px;">📂 MISSION SECTION</label>
           <div id="unified-section-btns" class="option-grid" style="grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 5px;">
-            <div class="option-opt ${d.section === 'clothing' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('clothing')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🧥</span>CLOTHING</div>
-            <div class="option-opt ${d.section === 'dog' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('dog')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🐾</span>CANINE</div>
-            <div class="option-opt ${d.section === 'sleep' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('sleep')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🛌</span>SLEEP</div>
-            <div class="option-opt ${d.section === 'nutrition' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('nutrition')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🍎</span>NUTRI</div>
-            <div class="option-opt ${d.section === 'essentials' ? 'active' : ''}" onclick="window._handleSectionAutoCategory('essentials')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">📦</span>ESSEN</div>
+            <div class="option-opt ${d.section === 'clothing' ? 'active' : ''}" onclick="window.globalHandleSectionAutoCategory('clothing')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🧥</span>CLOTHING</div>
+            <div class="option-opt ${d.section === 'dog' ? 'active' : ''}" onclick="window.globalHandleSectionAutoCategory('dog')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🐾</span>CANINE</div>
+            <div class="option-opt ${d.section === 'sleep' ? 'active' : ''}" onclick="window.globalHandleSectionAutoCategory('sleep')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🛌</span>SLEEP</div>
+            <div class="option-opt ${d.section === 'nutrition' ? 'active' : ''}" onclick="window.globalHandleSectionAutoCategory('nutrition')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">🍎</span>NUTRI</div>
+            <div class="option-opt ${d.section === 'essentials' ? 'active' : ''}" onclick="window.globalHandleSectionAutoCategory('essentials')" style="padding: 14px 0; font-size: 9px; border-radius: 12px;"><span style="font-size: 22px; margin-bottom: 4px;">📦</span>ESSEN</div>
           </div>
         </div>
         <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 15px;">
           <div class="log-textarea-group" style="flex: 0 0 50px; margin:0; position: relative;">
             <label style="font-size: 11px; font-weight: 700; color: #666;">ICON</label>
-            <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:4px; height:40px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;">${d.icon}</div>
+            <div id="cust-icon-selector" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="margin-top:4px; height:40px; background:rgba(255,255,255,0.03); border:1px solid #333; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer;">${d.icon}</div> <!-- No change here -->
             <div id="cust-icon-grid" class="hidden autocomplete-dropdown" style="width:220px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; padding:12px;">
-              ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()" style="cursor:pointer; font-size:18px; text-align:center;">${i}</span>`).join('')}
+              ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window.globalRenderUnifiedDialog()" style="cursor:pointer; font-size:18px; text-align:center;">${i}</span>`).join('')}
             </div>
           </div>
           <div class="log-textarea-group" style="flex: 1; margin:0;">
             <label style="font-size: 11px; font-weight: 700; color: #666;">🏷️ ITEM NAME</label>
-            <div style="display:flex; gap: 5px; margin-top:4px;">
-              <input type="text" id="unified-name" class="log-textarea" style="height:40px; font-size:14px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window._handleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
-              <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent(document.getElementById('unified-name').value + ' ' + document.getElementById('unified-cat').value) + '&tbm=isch', '_blank')" 
+            <div style="display:flex; gap: 5px; margin-top:4px;"> <!-- No change here -->
+              <input type="text" id="unified-name" class="log-textarea" style="height:40px; font-size:14px;" value="${d.name}" placeholder="e.g. Hiking Umbrella" oninput="window.globalHandleUnifiedNameInput(this.value); document.getElementById('unified-main-submit').disabled = !this.value.trim();">
+              <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent(document.getElementById('unified-name').value + ' ' + document.getElementById('unified-cat').value) + '&tbm=isch', '_blank')" // No change here
                       style="width: 40px; height: 40px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;" title="Search Google Images">🔍</button>
             </div>
             <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
@@ -937,14 +947,14 @@ window._renderUnifiedDialog = function() {
                    oninput="document.getElementById('unified-weight').value = this.value; window._unifiedState.data.weight = this.value/1000;">
             <small style="font-size: 9px; color: #666; font-weight: 800;">G</small>
           </div>
-          <span onclick="window._autoEstimateUnifiedWeight()" style="cursor:pointer; font-size: 16px; opacity: 0.8; filter: drop-shadow(0 0 5px var(--accent));" title="Magic Auto-Estimate">✨</span>
+          <span onclick="window.globalAutoEstimateUnifiedWeight()" style="cursor:pointer; font-size: 16px; opacity: 0.8; filter: drop-shadow(0 0 5px var(--accent));" title="Magic Auto-Estimate">✨</span>
         </div>
       </div>
 
       <div id="step-2" class="${step !== 2 ? 'hidden' : ''}">
         <div class="log-textarea-group" style="margin-bottom: 12px;">
           <label style="font-size: 11px; font-weight: 700; color: #666;"> CATEGORY TAG</label>
-          <select id="unified-cat" class="log-textarea" style="margin-top:4px; height:38px; font-size:12px; padding: 0 10px;">
+          <select id="unified-cat" class="log-textarea" style="margin-top:4px; height:38px; font-size:12px; padding: 0 10px;"> <!-- No change here -->
             <option value="Base Gear" ${d.category === 'Base Gear' ? 'selected' : ''}>⚙️ Base Gear</option>
             <option value="Clothing" ${d.category === 'Clothing' ? 'selected' : ''}>🧥 Clothing</option>
             <option value="Safety" ${d.category === 'Safety' ? 'selected' : ''}>🩹 Safety</option>
@@ -958,10 +968,10 @@ window._renderUnifiedDialog = function() {
         </div>
         <div class="log-textarea-group">
           <label style="font-size: 11px; font-weight: 700; color: #666;">⚙️ LOGISTICS TYPE</label>
-          <div style="display: flex; gap: 6px; margin-top: 6px;">
-            <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🎒</span>Pack</div>
-            <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>👕</span>Wear</div>
-            <div class="option-opt ${d.type === 'cons' ? 'active' : ''}" onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🍶</span>Cons</div>
+          <div style="display: flex; gap: 6px; margin-top: 6px;"> <!-- No change here -->
+            <div class="option-opt ${d.type === 'carry' ? 'active' : ''}" onclick="window._unifiedState.data.type='carry'; window.globalRenderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🎒</span>Pack</div>
+            <div class="option-opt ${d.type === 'worn' ? 'active' : ''}" onclick="window._unifiedState.data.type='worn'; window.globalRenderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>👕</span>Wear</div>
+            <div class="option-opt ${d.type === 'cons' ? 'active' : ''}" onclick="window._unifiedState.data.type='cons'; window.globalRenderUnifiedDialog()" style="flex:1; padding: 8px 0; font-size:10px;"><span>🍶</span>Cons</div>
           </div>
         </div>
       </div>
@@ -970,7 +980,7 @@ window._renderUnifiedDialog = function() {
         <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px;">
           <div class="log-textarea-group" style="flex: 1; margin: 0; min-width: 0;">
             <label style="font-size: 11px; font-weight: 700; color: #666;">🖼️ IMAGE URL</label>
-            <div style="display:flex; gap: 5px; margin-top:4px;">
+            <div style="display:flex; gap: 5px; margin-top:4px;"> <!-- No change here -->
               <input type="text" id="unified-img" class="log-textarea" style="height:40px; font-size: 12px; flex: 1; min-width: 0;" value="${d.imgUrl}" placeholder="https://..." oninput="const p = document.getElementById('unified-preview-small'); p.src=this.value; p.classList.toggle('hidden', !this.value);">
               <button onclick="window.open('https://www.google.com/search?q=' + encodeURIComponent((document.getElementById('unified-name')?.value || window._unifiedState.data.name) + ' ' + window._unifiedState.data.category) + '&tbm=isch', '_blank')" 
                       style="width: 40px; height: 40px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;" title="Search Google Images">🔍</button>
@@ -983,26 +993,26 @@ window._renderUnifiedDialog = function() {
         </div>
         <div class="log-textarea-group">
           <label style="font-size: 11px; font-weight: 700; color: #666; display: flex; justify-content: space-between; align-items: center;">
-            <span>📝 COMPONENT NOTES</span>
-            <span onclick="window._autoSuggestTechnicalNotes()" style="cursor:pointer; background: rgba(52, 152, 219, 0.1); padding: 2px 6px; border-radius: 4px; color: var(--accent); font-size: 9px;" title="Auto-suggest specs based on item type">✨ SUGGEST SPECS</span>
+            <span>📝 COMPONENT NOTES</span> <!-- No change here -->
+            <span onclick="window.globalAutoSuggestTechnicalNotes()" style="cursor:pointer; background: rgba(52, 152, 219, 0.1); padding: 2px 6px; border-radius: 4px; color: var(--accent); font-size: 9px;" title="Auto-suggest specs based on item type">✨ SUGGEST SPECS</span>
           </label>
           <textarea id="unified-desc" class="log-textarea" rows="2" style="margin-top:4px; padding: 10px; font-size:12px;" placeholder="Technical specs, model...">${d.desc}</textarea>
         </div>
         <label style="display: flex; align-items: center; gap: 10px; margin-top: 10px; cursor: pointer; color: #666; font-size: 11px; font-weight: 800; text-transform: uppercase; line-height: normal;">
           <input type="checkbox" id="unified-sync" style="width: 18px; height: 18px; margin: 0;" ${d.sync ? 'checked' : ''}> 
-          <span style="padding-top: 2px;">Save to Master Library</span>
+          <span style="padding-top: 2px;">Save to Master Library</span> <!-- No change here -->
         </label>
       </div>
 
       <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
-        <div style="display: flex; gap: 10px; align-items: center;">
-          ${step > 1 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step--; window._renderUnifiedDialog()" style="flex: 1; background: #2a2a2a; border: 1px solid #444; margin:0; height: 45px; font-size: 12px;">← BACK</button>` : ''}
-          ${step < 3 ? `<button onclick="window._saveUnifiedStep(); window._unifiedState.step++; window._renderUnifiedDialog()" style="flex: 2; background: #333; margin:0; height: 45px; font-size: 12px; border: 1px solid #444; font-weight: 800;">NEXT PHASE ⮕</button>` : ''}
+        <div style="display: flex; gap: 10px; align-items: center;"> <!-- No change here -->
+          ${step > 1 ? `<button onclick="window.globalSaveUnifiedStep(); window._unifiedState.step--; window.globalRenderUnifiedDialog()" style="flex: 1; background: #2a2a2a; border: 1px solid #444; margin:0; height: 45px; font-size: 12px;">← BACK</button>` : ''}
+          ${step < 3 ? `<button onclick="window.globalSaveUnifiedStep(); window._unifiedState.step++; window.globalRenderUnifiedDialog()" style="flex: 2; background: #333; margin:0; height: 45px; font-size: 12px; border: 1px solid #444; font-weight: 800;">NEXT PHASE ⮕</button>` : ''}
         </div>
         
         <div style="display: flex; gap: 10px;">
-          ${d.id ? `<button onclick="window._deleteUnifiedItem('${d.id}', '${escapedName}')" style="flex: 0 0 45px; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; margin:0; height: 45px; display: flex; align-items: center; justify-content: center; font-size: 16px;" title="Delete Item">🗑️</button>` : ''}
-          <button id="unified-main-submit" onclick="window._submitUnifiedItem()" 
+          ${d.id ? `<button onclick="window.globalDeleteUnifiedItem('${d.id}', '${escapedName}')" style="flex: 0 0 45px; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); color: #ff7675; margin:0; height: 45px; display: flex; align-items: center; justify: center; font-size: 16px;" title="Delete Item">🗑️</button>` : ''}
+          <button id="unified-main-submit" onclick="window.globalSubmitUnifiedItem()" 
                   style="flex: 1; background: ${s.mode === 'edit' ? 'var(--accent)' : '#2ecc71'}; margin:0; font-weight:900; height: 45px; letter-spacing: 1.5px; border: none; box-shadow: 0 4px 15px ${s.mode === 'edit' ? 'rgba(52, 152, 219, 0.2)' : 'rgba(46, 204, 113, 0.2)'};"
                   ${!d.name.trim() ? 'disabled' : ''}>
             ${s.mode === 'edit' ? '⚡ UPDATE COMPONENT' : '🚀 ADD ITEM'}
@@ -1015,7 +1025,8 @@ window._renderUnifiedDialog = function() {
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 };
 
-window._applyQuickWeight = function(name, isCons, isWorn) {
+window.globalApplyQuickWeight = function(name, isCons, isWorn) {
+  window.globalApplyQuickWeight = globalApplyQuickWeight; // Expose globally
   const slider = document.getElementById('view-mode-weight-slider');
   if (!slider) return;
   const weight = parseFloat(slider.value);
@@ -1030,7 +1041,8 @@ window._applyQuickWeight = function(name, isCons, isWorn) {
     .updateSingleWeightOverride(name, weight, isCons, isWorn);
 };
 
-window.updateGearProperty = function(name, property) {
+window.globalUpdateGearProperty = function(name, property) {
+  window.globalUpdateGearProperty = globalUpdateGearProperty; // Expose globally
   const isWorn = (property === 'worn');
   const isCons = (property === 'cons');
   const d = window._unifiedState.data;
@@ -1045,7 +1057,8 @@ window.updateGearProperty = function(name, property) {
     .updateSingleWeightOverride(name, d.weight, isCons, isWorn);
 };
 
-window.openLogicTunerFromPopover = function(event, key, type, section, currentItem) {
+window.globalOpenLogicTunerFromPopover = function(event, key, type, section, currentItem) {
+  window.globalOpenLogicTunerFromPopover = globalOpenLogicTunerFromPopover; // Expose globally
   if (event) event.stopPropagation();
   closeWebAppModal();
   window.openLogicTunerModal(key, type, currentItem, lastApiResult[section], lastApiResult.gearRange, section);
@@ -1057,7 +1070,8 @@ window._handleUnifiedNameInput = function(val) {
     if(dropdown) dropdown.classList.add('hidden');
     return;
   }
-  const query = val.toLowerCase();
+  const query = val.toLowerCase(); // No change here
+  // Use globalGearUtils.normalize for consistent matching
   window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => i.name.toLowerCase().includes(query)).slice(0, 6);
   if (window._currentUnifiedMatches.length === 0) {
     if(dropdown) dropdown.classList.add('hidden');
@@ -1065,7 +1079,7 @@ window._handleUnifiedNameInput = function(val) {
   }
   dropdown.innerHTML = window._currentUnifiedMatches.map((m, idx) => `
     <div class="autocomplete-item" onclick="window._selectUnifiedLibraryItem(${idx})">
-      <span style="font-size:18px;">${m.icon}</span>
+      <span style="font-size:18px;">${m.icon}</span> <!-- No change here -->
       <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
         <span style="font-weight:700; color:#fff;">${m.name}</span>
         <span style="font-size:10px; color:#777;">${m.category}</span>
@@ -1075,7 +1089,8 @@ window._handleUnifiedNameInput = function(val) {
   dropdown.classList.remove('hidden');
 };
 
-window._selectUnifiedLibraryItem = function(idx) {
+window.globalSelectUnifiedLibraryItem = function(idx) {
+  window.globalSelectUnifiedLibraryItem = globalSelectUnifiedLibraryItem; // Expose globally
   const item = window._currentUnifiedMatches[idx];
   if (!item) return;
   const d = window._unifiedState.data;
@@ -1088,10 +1103,10 @@ window._selectUnifiedLibraryItem = function(idx) {
   d.desc = item.desc || "";
   d.temp = item.tempRange || "";
   
-  const dropdown = document.getElementById('unified-autocomplete');
+  const dropdown = document.getElementById('unified-autocomplete'); // No change here
   if (dropdown) dropdown.classList.add('hidden');
   
-  window._renderUnifiedDialog();
+  window.globalRenderUnifiedDialog();
 };
 
 window._handleSectionAutoCategory = function(val) {
@@ -1110,10 +1125,11 @@ window._handleSectionAutoCategory = function(val) {
     s.data.type = mapping[val].type;
     s.data.section = mapping[val].section;
   }
-  window._renderUnifiedDialog();
+  window.globalRenderUnifiedDialog();
 };
 
-window._autoSuggestTechnicalNotes = function() {
+window.globalAutoSuggestTechnicalNotes = function() {
+  window.globalAutoSuggestTechnicalNotes = globalAutoSuggestTechnicalNotes; // Expose globally
   const name = (document.getElementById('unified-name')?.value || window._unifiedState.data.name).toLowerCase();
   const descEl = document.getElementById('unified-desc');
   if (!name || !descEl) return;
@@ -1139,7 +1155,8 @@ window._autoSuggestTechnicalNotes = function() {
   }
 };
 
-window._saveUnifiedStep = function() {
+window.globalSaveUnifiedStep = function() {
+  window.globalSaveUnifiedStep = globalSaveUnifiedStep; // Expose globally
   const s = window._unifiedState;
   if (s.step === 1) {
     s.data.name = document.getElementById('unified-name')?.value || '';
@@ -1153,8 +1170,9 @@ window._saveUnifiedStep = function() {
   }
 };
 
-window._submitUnifiedItem = function() {
-  window._saveUnifiedStep();
+window.globalSubmitUnifiedItem = function() {
+  window.globalSubmitUnifiedItem = globalSubmitUnifiedItem; // Expose globally
+  window.globalSaveUnifiedStep();
   const d = window._unifiedState.data;
   if (!d.name) return alert("Item Name is required.");
 
@@ -1183,7 +1201,8 @@ window._submitUnifiedItem = function() {
 /**
  * Trip-Specific Custom Items Management
  */
-window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 'quick') {
+window.globalOpenCustomItemDialog = function(editId = null, sectionKey = null, mode = 'quick') {
+  window.globalOpenCustomItemDialog = globalOpenCustomItemDialog; // Expose globally
   let item = null;
   if (editId) {
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
@@ -1248,9 +1267,9 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 
         <div class="log-textarea-group" style="flex: 1; margin:0; margin-top: 0;">
           <label style="font-size: 10px;">📂 Category</label>
           <div id="cust-cat-display" class="tags-display-container" style="margin-top:4px; min-height: 28px; display: flex; align-items: center;">
-            ${window._customItemCategory ? `<span class="tag-bubble">${window._customItemCategory} <span class="tag-remove-btn" onclick="window._setCustCat('')">✕</span></span>` : ""}
+            ${window._customItemCategory ? `<span class="tag-bubble">${window._customItemCategory} <span class="tag-remove-btn" onclick="window.globalSetCustCat('')">✕</span></span>` : ""}
           </div>
-          <input type="text" id="cust-cat-input" class="log-textarea" placeholder="+ Category..." style="margin-top:4px; height: 36px; padding: 0 12px; font-size: 12px;" onkeydown="window._handleCustCatInput(event)" value="">
+          <input type="text" id="cust-cat-input" class="log-textarea" placeholder="+ Category..." style="margin-top:4px; height: 36px; padding: 0 12px; font-size: 12px;" onkeydown="window.globalHandleCustCatInput(event)" value="">
         </div>
       </div>
 
@@ -1260,7 +1279,7 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 
          `).join('')}
       </div>
 
-      <div id="pro-fields" class="${mode === 'quick' ? 'hidden' : ''}" style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1);">
+      <div id="pro-fields" class="${mode === 'quick' ? 'hidden' : ''}" style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1);"> <!-- No change here -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px;">
           <div class="log-textarea-group" style="margin:0;">
             <label style="font-size: 10px;">⚙️ Usage Type</label>
@@ -1287,7 +1306,7 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 
         <div class="log-textarea-group" style="margin-bottom: 12px; display: flex; gap: 10px; align-items: flex-end;">
           <div style="flex: 1;">
             <label style="font-size: 10px;">🖼️ Image URL</label>
-            <input type="text" id="cust-img-url" class="log-textarea" placeholder="https://..." style="margin-top:4px;" value="${item ? (item.imgUrl || '') : ''}" oninput="window._updateImgPreview(this.value)">
+            <input type="text" id="cust-img-url" class="log-textarea" placeholder="https://..." style="margin-top:4px;" value="${item ? (item.imgUrl || '') : ''}" oninput="window.globalUpdateImgPreview(this.value)">
           </div>
           <div id="cust-img-preview-box" style="width: 44px; height: 44px; border-radius: 6px; background: #000; border: 1px solid #333; overflow: hidden; display: flex; align-items: center; justify-content: center;">
              <img id="cust-img-preview" src="${item?.imgUrl || ''}" style="width:100%; height:100%; object-fit:cover; display: ${item?.imgUrl ? 'block' : 'none'};">
@@ -1301,13 +1320,13 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 
         </div>
         
         <label style="display: flex; align-items: center; gap: 8px; margin-top: 15px; cursor: pointer; text-transform: none; color: #aaa; font-weight: normal; font-size: 12px;">
-          <input type="checkbox" id="cust-sync-library" style="width: 18px; height: 18px; margin: 0;"> Save to Master Library for future trips
+          <input type="checkbox" id="cust-sync-library" style="width: 18px; height: 18px; margin: 0;"> Save to Master Library for future trips <!-- No change here -->
         </label>
       </div>
 
       <div id="cust-error" style="color: #ff7675; font-size: 11px; font-weight: bold; margin-top: 15px; min-height: 16px; text-align: center; opacity: 0; transition: opacity 0.3s;"></div>
 
-      <button onclick="window._submitCustomItem()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">${editId ? '⚡ UPDATE ITEM' : '🚀 ADD TO TRIP'}</button>
+      <button onclick="window.globalSubmitCustomItem()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">${editId ? '⚡ UPDATE ITEM' : '🚀 ADD TO TRIP'}</button>
     </div>
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
@@ -1321,12 +1340,13 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null, mode = 
   }
 
   if (item) {
-    window._setCustType(item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'));
-    window._setCustCat(item.category);
+    window.globalSetCustType(item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'));
+    window.globalSetCustCat(item.category);
   }
 }
 
-function removeCustomItem(id, name) {
+function globalRemoveCustomItem(id, name) {
+  window.globalRemoveCustomItem = globalRemoveCustomItem; // Expose globally
   if (!confirm(`Remove "${name}" from this trip?`)) return;
   let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
   items = items.filter(i => i.id !== id);

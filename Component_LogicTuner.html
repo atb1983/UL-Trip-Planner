@@ -54,7 +54,7 @@ function loadGearLogicManager() {
     .withSuccessHandler(html => {
       cachedLogicHtml = html;
       container.innerHTML = html;
-    })
+    }) // No change here
     .getGearLogicHtml();
 }
 
@@ -67,9 +67,9 @@ function resetLogicRule(key) {
     google.script.run
       .withSuccessHandler(() => {
         loadGearLogicManager();
-        showToast("Rule reset to default.");
+        globalShowToast("Rule reset to default.");
       })
-      .resetClothingOverride(key);
+      .resetGearOverride('clothing', key);
   }
 }
 
@@ -101,11 +101,11 @@ function editLogicRule(key) {
         // A more advanced UI would allow editing all layers.
         const logicTypeToEdit = 'active'; // Default to 'active' for manager edits
         window.openLogicTunerModal(rule.key, logicTypeToEdit, currentClothingObject[logicTypeToEdit] || rule.gear, currentClothingObject);
-      } else {
-        showToast("Rule not found for editing.");
+      } else { // No change here
+        globalShowToast("Rule not found for editing.");
       }
     })
-    .withFailureHandler(err => alert("Failed to fetch logic data: " + err))
+    .withFailureHandler(globalHandleGlobalError)
     .getClothingLogicData();
 }
 </script>

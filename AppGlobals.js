@@ -13,20 +13,20 @@ const CommonUtils = {
   normalizeGearName(s) {
     if (!s) return "";
     return s.toString()
-      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
-      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
-      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+      .replace(APP_CONSTANTS.REGEX.HTML, '') 
+      .replace(APP_CONSTANTS.REGEX.EMOJI, '') 
+      .replace(APP_CONSTANTS.REGEX.GEAR_MODIFIERS, '') 
       .replace(/\s+/g, ' ') // Collapse extra whitespace
       .trim()
       .toLowerCase();
   },
 
   stripHtml(s) {
-    return s ? s.toString().replace(/<[^>]*>?/gm, '') : "";
+    return s ? s.toString().replace(APP_CONSTANTS.REGEX.HTML, '') : "";
   },
 
   stripEmojis(s) {
-    return s ? s.toString().replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') : "";
+    return s ? s.toString().replace(APP_CONSTANTS.REGEX.EMOJI, '') : "";
   },
 
   capitalize(s) {
@@ -219,14 +219,13 @@ const PackingService = {
       const repo = ServiceRegistry.getGearRepository();
       const libraryNames = repo.getSyncedGearNames();
       const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
-      const dynamicKeywords = ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"];
       
       const validNormNames = [...libraryNames, ...baseNames].map(n => CommonUtils.normalizeGearName(n));
       const packed = this.getPackedItems();
       
       const cleaned = packed.filter(itemName => {
         const norm = CommonUtils.normalizeGearName(itemName);
-        return validNormNames.includes(norm) || dynamicKeywords.some(k => norm.includes(k));
+        return validNormNames.includes(norm) || APP_CONSTANTS.DYNAMIC_GEAR_KEYWORDS.some(k => norm.includes(k));
       });
 
       if (packed.length !== cleaned.length) this.setPackedItems(cleaned);
@@ -364,15 +363,15 @@ function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
   // Default configuration for a fresh start: Walking selected, Solo highlighted
   const defaults = {
-    activity: "Walk 🚶",
-    manualTemp: "gt18",
+    activity: APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY,
+    manualTemp: APP_CONSTANTS.MISSION_DEFAULTS.TEMP_BUCKET,
     cityInput: "",
     weatherMode: "live",
-    sleepMode: "comfort",
+    sleepMode: SLEEP_MODE_COMFORT,
     duration: "day",
     dogComing: false, // Ensures "Solo" is selected
-    userWeight: 75,
-    dogWeight: 10,
+    userWeight: APP_CONSTANTS.MISSION_DEFAULTS.USER_WEIGHT,
+    dogWeight: APP_CONSTANTS.MISSION_DEFAULTS.DOG_WEIGHT,
     startDate: "0",
     mockScenario: "clear"
   };
@@ -529,7 +528,7 @@ function getStorageUsage() {
       bytes += key.length + String(props[key]).length;
     }
     // Total quota for UserProperties is generally 500KB.
-    const totalQuota = 512000; 
+    const totalQuota = APP_CONSTANTS.SYSTEM_QUOTA_BYTES; 
     const percent = Math.min(100, (bytes / totalQuota) * 100).toFixed(1);
     return { bytes, percent, totalQuota };
   } catch (e) {
@@ -636,7 +635,7 @@ function resetWeightOverrides() {
 function updateSingleWeightOverride(name, weight, isConsumable, isWorn, category) {
   const overrides = getWeightOverrides();
   // Clean name to remove icons for consistent mapping in User Properties
-  const cleanKey = name.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+  const cleanKey = name.replace(APP_CONSTANTS.REGEX.EMOJI, '').trim();
   overrides[cleanKey] = { weight, isConsumable, isWorn, category };
   saveWeightOverrides(overrides);
 }

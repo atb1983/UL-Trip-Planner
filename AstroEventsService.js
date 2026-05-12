@@ -36,9 +36,11 @@ const AstroEventsService = {
       try {
         console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
         const parsed = JSON.parse(cachedEvents);
-        const now = new Date();
-        const valid = parsed.filter(event => new Date(event.date) >= now);
-        if (valid.length > 0) return valid;
+        if (Array.isArray(parsed)) {
+          const now = new Date();
+          const valid = parsed.filter(event => new Date(event.date) >= now);
+          if (valid.length > 0) return valid;
+        }
       } catch (e) {
         console.warn("Failed to parse cached astro events, refetching.", e);
       }

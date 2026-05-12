@@ -65,7 +65,7 @@ const AdviceModules = {
   },
   SleepAdvice: {
     check(ctx) {
-      if (ctx.duration === 'overnight' && ctx.sleepMode === 'ultralight') {
+      if (ctx.duration === 'overnight' && ctx.sleepMode === SLEEP_MODE_ULTRALIGHT) {
         ctx.add("Ultralight sleep systems trade comfort and margin for weight. Monitor nighttime lows closely.", "warning", "🛌 SLEEP RISK");
       }
     }

@@ -40,7 +40,7 @@ window.addEventListener('load', function() {
   resetBtn.style = 'position: fixed; bottom: 8px; right: 8px; font-size: 9px; opacity: 0.2; cursor: pointer; color: #fff; z-index: 10000; font-weight: 800; letter-spacing: 1px; border: 1px solid rgba(255,255,255,0.2); padding: 2px 5px; border-radius: 4px; transition: opacity 0.2s;';
   resetBtn.onmouseover = function() { this.style.opacity = '0.8'; };
   resetBtn.onmouseout = function() { this.style.opacity = '0.2'; };
-  resetBtn.onclick = function() { if (typeof clearCache === 'function') clearCache(); };
+  resetBtn.onclick = function() { if (typeof globalClearCache === 'function') globalClearCache(); };
   document.body.appendChild(resetBtn);
 
   // Restore mission lock state from persistency
@@ -68,27 +68,26 @@ window.addEventListener('load', function() {
       if (!state || !state.params) { // Check for state.params as a more robust indicator
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
-        changeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
+        globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
         const p = localParams || state.params;
 
         if (p) {
-          setActivity(p.activity || "Hiking 🏔️");
+          globalSetActivity(p.activity || "Hiking 🏔️");
           document.getElementById('loc-in').value = p.cityInput || "";
-          toggleClearBtn();
-          setForecastSource(p.weatherMode || "live"); // No change here
-          setStartDate(p.startDate || "0");
-          setDuration(p.duration || "quick");
+          globalToggleClearBtn();
+          globalSetForecastSource(p.weatherMode || "live"); // No change here
+          globalSetStartDate(p.startDate || "0");
+          globalSetDuration(p.duration || "quick");
           const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
-          // setSleepMode(preferredSleep, false); // Moved to draw() in Client_ResultDisplay.html to ensure DOM is ready
-          setMockScenario(p.mockScenario || "clear");
+          globalSetMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
-          setDogComing(p.dogComing === undefined ? true : p.dogComing);
+          globalSetDogComing(p.dogComing === undefined ? true : p.dogComing);
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
         }
-
+        
         const localResultStr = localStorage.getItem('lastApiResult');
         const localResult = localResultStr ? JSON.parse(localResultStr) : null;
 
@@ -112,12 +111,12 @@ window.addEventListener('load', function() {
               updateActiveMissionSummaryCard(lastApiResult); 
               const setupView = document.getElementById('setup-view');
               if (setupView) setupView.classList.remove('hidden');
-              changeStep(0);
+              globalChangeStep(0);
               refreshDashboardExtras();
-              displayMissionCompletedStatus();
-              updateActiveMissionBadgeVisibility();
+              globalDisplayMissionCompletedStatus();
+              globalUpdateActiveMissionBadgeVisibility();
             } else {
-              draw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+              globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
           } 
           else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
@@ -137,27 +136,27 @@ window.addEventListener('load', function() {
               if (loader) loader.classList.add('hidden');
               updateActiveMissionSummaryCard(lastApiResult); 
               if (setupView) setupView.classList.remove('hidden');
-              changeStep(0);
+              globalChangeStep(0);
               refreshDashboardExtras();
-              displayMissionCompletedStatus();
-              updateActiveMissionBadgeVisibility();
+              globalDisplayMissionCompletedStatus();
+              globalUpdateActiveMissionBadgeVisibility();
           }
-          updateActiveMissionBadgeVisibility();
+          globalUpdateActiveMissionBadgeVisibility();
         } else {
           if (loader) loader.classList.add('hidden');
           const setupView = document.getElementById('setup-view');
           if (setupView) setupView.classList.remove('hidden');
-          if (showDashboard) changeStep(0);
-          else if (p && p.cityInput) changeStep(3);
-          else changeStep(1); 
+          if (showDashboard) globalChangeStep(0);
+          else if (p && p.cityInput) globalChangeStep(3);
+          else globalChangeStep(1); 
           refreshDashboardExtras();
-          displayMissionCompletedStatus();
+          globalDisplayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
-          updateActiveMissionBadgeVisibility();
+          globalUpdateActiveMissionBadgeVisibility();
         }
       }
-    })
-    .withFailureHandler(handleGlobalError)
+    }) // No change here
+    .withFailureHandler(globalHandleGlobalError)
     .getLastMissionState();
 });
 
@@ -167,10 +166,10 @@ window.addEventListener('load', function() {
 window.resumeActiveTrip = function() {
   if (lastApiResult) {
     const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
-    draw(lastApiResult, target);
+    globalDraw(lastApiResult, target);
     updateActiveMissionSummaryCard(lastApiResult);
-    displayMissionCompletedStatus(); // Clear status if user resumes active trip
-    updateActiveMissionBadgeVisibility();
+    globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
+    globalUpdateActiveMissionBadgeVisibility();
   }
 };
 
@@ -233,10 +232,10 @@ window._confirmStartFreshTrip = function() {
   document.getElementById('setup-view').classList.remove('hidden');
 
   // Jump to profile creation
-  changeStep(1);
-  displayMissionCompletedStatus(); // Clear status on fresh trip
+  globalChangeStep(1);
+  globalDisplayMissionCompletedStatus(); // Clear status on fresh trip
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
-  updateActiveMissionBadgeVisibility();
+  globalUpdateActiveMissionBadgeVisibility();
 };
 window.completedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
@@ -284,7 +283,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       window.completedTabConfettiFired = false; // Reset confetti flag
       missionReadyToastFired = false; // Reset introductory gear dialog flag
       google.script.run
-        .withFailureHandler(handleGlobalError)
+        .withFailureHandler(globalHandleGlobalError)
   } else {
     // Subtle UI feedback for loadout change
     const miniLoader = document.getElementById('loadout-mini-loader');
@@ -299,7 +298,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const dogComing = document.getElementById('dog-coming').checked;
   const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
   const duration = document.getElementById('duration-in').value;
-  const sleepMode = document.getElementById('sleep-mode-in').value;
+  const sleepMode = document.getElementById('sleep-mode-in').value || SLEEP_MODE_COMFORT;
   const weatherMode = document.getElementById('logic-in').value;
   const startDate = document.getElementById('start-date-in').value;
   const mockScenario = document.getElementById('mock-scenario-in').value;
@@ -316,21 +315,21 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     google.script.run
       .withSuccessHandler(r => {
         isProcessing = false;
-        if (progressInterval) clearInterval(progressInterval);
+        if (progressInterval) clearInterval(progressInterval); // No change here
         const progressBar = document.getElementById('main-loader-progress');
         if (progressBar) progressBar.style.width = '100%';
 
         console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); 
-        draw(r, targetTab); 
+        globalDraw(r, targetTab); // No change here
         if (callback) callback(); })
       .withFailureHandler(err => {
         if (progressInterval) clearInterval(progressInterval);
-        console.error("> [RPC] getGearData Failed", err); handleGlobalError(err);
+        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
       })
       .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings);
   } catch (e) {
-    console.error("> [PROCESS] Critical error during RPC initiation:", e);
-    handleGlobalError(e);
+    console.error("> [PROCESS] Critical error during RPC initiation:", e); // No change here
+    globalHandleGlobalError(e);
   }
 };
 

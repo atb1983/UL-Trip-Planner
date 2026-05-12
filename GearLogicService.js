@@ -36,7 +36,7 @@ const GearLogicService = {
     return sheetValues.slice(1).map(row => {
       const activity = row[0];
       const temp = row[1];
-      const loadout = row[2] || "comfort";
+      const loadout = row[2] || SLEEP_MODE_COMFORT;
       const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
       return { activity, temp, loadout, key, gear: row[3], override: overrides[key] || null };
     });

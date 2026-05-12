@@ -1,4 +1,10 @@
 /**
+ * Sleep Mode Constants
+ */
+const SLEEP_MODE_ULTRALIGHT = 'ultralight';
+const SLEEP_MODE_COMFORT = 'comfort';
+
+/**
  * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
  */
 const CONFIG = {
@@ -19,7 +25,42 @@ const CONFIG = {
   }
 };
 
+const APP_URLS = {
+  EXTERNAL: {
+    GOOGLE_MAPS: "https://www.google.com/maps/search/?api=1&query=",
+    OPEN_WEATHER_CITY: "https://openweathermap.org/city/",
+    STELLARIUM: "https://stellarium-web.org/skymap",
+    WIKIPEDIA_QUERY: "https://en.wikipedia.org/w/api.php",
+    WIKIPEDIA_PAGE: "https://en.wikipedia.org/?curid=",
+    WIKIVOYAGE: "https://en.wikivoyage.org/wiki/Special:Search?search=",
+    IP_GEOLOCATION: "https://api.ipgeolocation.io/ipgeo",
+    OPEN_AI: "https://api.openai.com/v1/chat/completions"
+  },
+  ASSETS: {
+    WEATHER_RAIN: "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80",
+    WEATHER_CLEAR: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+    WEATHER_CLOUDS: "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80",
+    WEATHER_FOG: "https://images.unsplash.com/photo-1485236715568-ddc5ee6ca227?auto=format&fit=crop&w=1200&q=80",
+    WEATHER_DEFAULT: "https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80"
+  }
+};
+
 const APP_CONSTANTS = {
+  REGEX: {
+    EMOJI: /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g,
+    HTML: /<[^>]*>?/gm,
+    GEAR_MODIFIERS: /\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi
+  },
+  DYNAMIC_GEAR_KEYWORDS: ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"],
+  OVERNIGHT_ONLY_GEAR: ["Stakes", "Ground Sheet", "Microfiber Towel", "Toothbrush", "Backpack"],
+  MISSION_DEFAULTS: {
+    ACTIVITY: "Walk 🚶",
+    USER_WEIGHT: 75,
+    DOG_WEIGHT: 10,
+    TEMP_BUCKET: "gt18"
+  },
+  INTENSITY_MAP: { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 },
+  SYSTEM_QUOTA_BYTES: 512000,
   AVG_ITEM_WEIGHT: 0.380, // kg
   GEAR_WEIGHT_ESTIMATES: {
     "01. Clothing - Layer 1 (Thermal)": {
@@ -198,27 +239,36 @@ const APP_CONSTANTS = {
     { name: "🧼 Microfiber Towel", weight: 0.04 }, 
     { name: "🪥 Toothbrush & Paste", weight: 0.03 } 
   ],
-  SECTIONS_CONFIG: [
-    { id: 'live-status', title: 'Live Status', icon: '📡' },
-    { id: 'trip-logic', title: 'Trip Intel', icon: '🛡️' },
-    { id: 'environmental-trends', title: 'Trends', icon: '📈' },
-    { id: 'environmental-tactics', title: 'Pitch Assistant', icon: '🏕️' },
-    { id: 'gear-checklist', title: 'Checklist', icon: '🎒' },
-    { id: 'extras', title: 'Extras', icon: '✚' },
-    { id: 'sky-timeline', title: 'Sky Timeline', icon: '🌌' },
-    { id: 'advice-tips', title: 'Advice & Tips', icon: '💡' }
-  ],
   GEAR_CATEGORIES: {
-    'strategy':    { color: '#f1c40f', alpha: 0.05 },
-    'logistics':   { color: '#e67e22', alpha: 0.05 },
-    'environment': { color: '#1abc9c', alpha: 0.1 },
-    'thermal':     { color: '#5dade2', alpha: 0.05 },
-    'navigation':  { color: '#a29bfe', alpha: 0.05 },
-    'safety':      { color: '#e74c3c', alpha: 0.05 },
-    'medical':     { color: '#ff7675', alpha: 0.05 },
-    'intel':       { color: '#34495e', alpha: 0.05 },
-    'nutrition':   { color: '#2ecc71', alpha: 0.05 },
-    'base':        { color: '#3498db', alpha: 0.05 },
-    'other':       { color: '#9b59b6', alpha: 0.05 }
-  }
+    'strategy':    { color: '#f1c40f', alpha: 0.05, label: '💡 Strategy' },
+    'logistics':   { color: '#e67e22', alpha: 0.05, label: '⚙️ Logistics' },
+    'environment': { color: '#1abc9c', alpha: 0.1, label: '🌍 Environment' },
+    'thermal':     { color: '#5dade2', alpha: 0.05, label: '🌡️ Thermal' },
+    'navigation':  { color: '#a29bfe', alpha: 0.05, label: '🧭 Navigation' },
+    'safety':      { color: '#e74c3c', alpha: 0.05, label: '🩹 Safety' },
+    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ Medical' },
+    'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Intel' },
+    'nutrition':   { color: '#2ecc71', alpha: 0.05, label: '🍎 Nutrition' },
+    'base':        { color: '#3498db', alpha: 0.05, label: '⚙️ Base Gear' },
+    'other':       { color: '#9b59b6', alpha: 0.05, label: '📦 Other' }
+  },
+  COLORS: {
+    TEXT_MAIN: '#fff',
+    TEXT_DIM: 'rgba(255,255,255,0.4)',
+    TEXT_MUTE: '#777',
+    TEXT_SOFT: '#bdc3c7',
+    TEXT_LIGHT_GRAY: '#cbd5e0',
+    BORDER_LIGHT: 'rgba(255,255,255,0.05)',
+    BG_GLASS: 'rgba(0,0,0,0.25)',
+    HIGHLIGHT_GOLD: '#f1c40f'
+  },
+  SECTIONS_CONFIG: [
+    { id: 'weather', title: 'Live Forecast' },
+    { id: 'trends', title: 'Environmental Trends' },
+    { id: 'tactical-pulse', title: 'Tactical Pulse' },
+    { id: 'pitch-assistant', title: 'Pitch Assistant' },
+    { id: 'sky-timeline', title: 'Sky Timeline' },
+    { id: 'trip-logic', title: 'Gear Logic' },
+    { id: 'advice-tips', title: 'Advice & Tips' }
+  ]
 };

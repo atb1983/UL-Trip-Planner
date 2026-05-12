@@ -50,6 +50,13 @@ This document serves as the standard for development on the UL Trip Planner proj
 - Do not use `try/catch` blocks for error handling. Instead, use `.withFailureHandler()` to catch RPC failures.
 - Do not use google script user properties for storing user preferences.
 - Do not repeat yourself, Single responsibility principle, Open closed principle, Liskov substitution principle, Interface segregation principle, Dependency inversion principle,
+- Use a Themes file for theme colors, fonts and styles.
+- Use a sStrings file for strings..
+- Use a Config file for constants, colors, and other configuration settings.
+- Use a Utils file for utility functions.
+- Use a Services file for service functions.
+- Use a Components file for component functions.
+
 
 ---
 *Last Updated: May 2026*

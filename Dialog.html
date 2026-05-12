@@ -9,6 +9,10 @@
   <script>
     // Single Source of Truth: Injected from Config.gs
     const APP_CONFIG = <?!= JSON.stringify(APP_CONSTANTS.SCORE_THRESHOLDS) ?>;
+    const APP_URLS = <?!= JSON.stringify(APP_URLS) ?>;
+    // Client-side constants for sleep modes
+    const SLEEP_MODE_ULTRALIGHT = 'ultralight';
+    const SLEEP_MODE_COMFORT = 'comfort';
   </script>
 
   <?!= include('Component_Error'); ?>
@@ -57,7 +61,7 @@
              <div id="storage-bar" style="height: 100%; width: 0%; background: var(--accent); transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);"></div>
           </div>
         </div>
-        <button class="menu-item danger" onclick="handleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
+        <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
       </div>
       <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
         Build: <?!= APP_VERSION ?> | Sync: <?!= getLastUpdatedTimestamp() ?><br>
@@ -72,7 +76,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3 id="modal-title">Settings</h3>
-        <span class="modal-close" onclick="closeWebAppModal()">&times;</span>
+        <span class="modal-close" onclick="globalCloseWebAppModal()">&times;</span>
       </div>
       <div id="modal-body"></div>
     </div>
