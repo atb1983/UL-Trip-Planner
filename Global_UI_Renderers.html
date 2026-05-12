@@ -370,7 +370,7 @@ window.globalGenerateMissionCardHtml = function(r, options = {}) {
   const hasW = !!r.weather?.current;
   const hasHazards = r.snapshots?.intel && r.snapshots.intel !== "STABLE";
   const hazardCountMatch = hasHazards ? r.snapshots.intel.match(/⚠️(\d+)/) : null;
-  const hazardCount = hazardCountMatch ? parseInt(hazardCountMatch[1]) : 0;
+  const hazardCount = hazardCountMatch ? parseInt(hazardCountMatch[1]) : (hasHazards ? 1 : 0);
   const hazardBadge = hasHazards ? `<span class="vis-alert-pulse" style="font-size: 22px; position: absolute; top: -5px; left: -10px; z-index: 3; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));">⚠️</span>` : '';
   const hazardCountBadge = (hazardCount > 1) ? `<span style="position: absolute; top: -10px; right: -10px; background: #e74c3c; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; z-index: 4; border: 1px solid rgba(255,255,255,0.2);">${hazardCount}</span>` : ''
 
@@ -404,7 +404,7 @@ window.globalGenerateMissionCardHtml = function(r, options = {}) {
   </div>
 ` : ''}
       </div>
-      ${r.gearLogistics?.weatherTooltip ? `<div class="custom-tooltip" style="width: 200px; white-space: pre-line; text-align: left;">${r.gearLogistics.weatherTooltip}</div>` : ''}
+      <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${hasHazards ? `\n\n<b>⚠️ HAZARD ALERT:</b>\n${r.advice?.filter(a => a.type !== 'tip').map(a => '• ' + a.title).join('\n')}` : ''}</div>
     </div>` : '';
 
   const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" title="Shuffle background">🔀</button>` : '';
@@ -438,7 +438,7 @@ window.globalGenerateMissionCardHtml = function(r, options = {}) {
       ${activityIconOverlay}
       <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
         <div style="display: flex; flex-direction: column;">
-          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${titleText}${mockBadge}</h3>
+          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); cursor: ${isDashboard ? 'pointer' : 'default'};">${titleText}${mockBadge}</h3>
           ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
           <div id="${isDashboard ? 'active-mission-details' : ''}" style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
             ${statusParts.join(' • ')}
@@ -471,6 +471,45 @@ window.globalGenerateMissionCardHtml = function(r, options = {}) {
 }
 window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
 window.generateMissionCardHtml = globalGenerateMissionCardHtml; // Legacy Alias
+
+
+window.globalOpenTitleEditor = function(event, currentTitle) {
+  if (event) event.stopPropagation();
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = "✏️ EDIT MISSION TITLE";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <div class="log-textarea-group" style="margin-bottom: 15px;">
+        <label style="font-size: 10px;">MISSION TITLE</label>
+        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:4px; height:44px;">
+      </div>
+      <button onclick="window.globalSaveMissionTitle()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">SAVE TITLE</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+};
+
+window.globalSaveMissionTitle = function() {
+  const newTitle = document.getElementById('edit-mission-title-input').value.trim();
+  if (!newTitle) {
+    alert("Mission title cannot be empty.");
+    return;
+  }
+
+  // Update journal_draft in localStorage
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.title = newTitle;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+
+  // Update the UI
+  window.globalUpdateActiveMissionHeaderTitle(newTitle);
+  if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview(); // If journal is open, update narrative
+  globalCloseWebAppModal();
+  globalShowToast("Mission title updated!");
+};
 
 window.globalUpdateActiveMissionHeaderTitle = function(val) {
   const el = document.getElementById('active-mission-title');

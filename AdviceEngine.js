@@ -9,9 +9,13 @@ function getHazardAdvice(p) {
   Object.values(AdviceModules).forEach(module => {
     try { module.check(ctx); } catch (e) { console.error(`Advice Error: ${e.message}`); }
   });
-  
-  const tip = getRandomULTip().replace('🚀 **UL TIP**: ', '');
-  advice.push({ text: tip, type: 'tip', title: '🚀 ROCKET TIP' });
+
+  // Filter duplicates (some modules might trigger same tips)
+  advice = advice.filter((v, i, a) => a.findIndex(t => (t.text === v.text && t.title === v.title)) === i);
+
+
+  // Add the random UL tip directly to the advice array
+  advice.push(getRandomULTip());
   return advice;
 }
 
@@ -145,5 +149,5 @@ function getRandomULTip() {
     "Keep your rain shell in an outside pocket for instant deployment.",
     "Tape hotspots immediately—don't wait for a blister to form."
   ];
-  return `🚀 **UL TIP**: ${tips[Math.floor(Math.random() * tips.length)]}`;
+  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 ROCKET TIP' };
 }
