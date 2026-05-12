@@ -177,8 +177,8 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       console.warn("> [JOURNAL-UI] draw() - window.renderTripNotesPanel is NOT defined. Journal UI will not be rich.");
     }
     
-    updateActiveMissionBadgeVisibility();
-    if (typeof updateProgressBar === 'function') updateProgressBar(true);
+    globalUpdateActiveMissionBadgeVisibility();
+    if (typeof updateProgressBar === 'function') globalUpdateProgressBar(true);
     
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {

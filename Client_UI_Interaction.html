@@ -227,7 +227,7 @@ window.closeAllTooltips = globalCloseAllTooltips;
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
 function globalEnterMissionReadyMode() {
-  const stats = updateProgressBar(); // Get current packing stats
+  const stats = globalUpdateProgressBar(); // Get current packing stats
   const percentPacked = stats?.readiness?.percent || 0;
   const remainingItems = stats.counts.totalPackable - stats.counts.packed;
 

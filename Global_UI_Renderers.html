@@ -84,7 +84,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const packIconTooltip = `${packIconActionText} (${weight.toFixed(3)}kg)`;
 
   return `
-    <span class="gear-item-packable ${packedClass} has-tooltip" onclick="openUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};">
+    <span class="gear-item-packable ${packedClass} has-tooltip" onclick="globalOpenUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};">
       <div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px;">
         <span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>
         <span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}
