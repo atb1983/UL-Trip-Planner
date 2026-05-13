@@ -399,7 +399,7 @@ const JournalService = {
                 <span class="chip-val">${j.dist || '--'}km</span>
               </div>
             </div>
-            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>MISSION</div>' : ''}
+            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>ADVENTURE</div>' : ''}
           </div>
 
           <div class="score-card">
@@ -408,12 +408,12 @@ const JournalService = {
           </div>
           
           <div class="section">
-            <div class="section-title">Mission Intelligence & Performance Narrative</div>
+            <div class="section-title">Trip Performance & Narrative</div>
             <div class="narrative-box">${narrative || 'No journal narrative recorded.'}</div>
           </div>
 
           <div class="section">
-            <div class="section-title">Environmental Intelligence</div>
+            <div class="section-title">Adventure Insights</div>
             <div class="grid">
               <div class="grid-row">
                 <div class="grid-cell"><span class="label">Atmosphere</span><span class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}°C, feels ${r.weather?.current?.feel}°C)</span></div>
@@ -456,7 +456,7 @@ const JournalService = {
           </div>
 
           <div class="section">
-            <div class="section-title">5-Day Mission Forecast</div>
+            <div class="section-title">5-Day Forecast</div>
             <div class="gear-grid">
               ${(r.weather?.days || []).map(day => `
                 <div class="gear-row">
@@ -471,7 +471,7 @@ const JournalService = {
           </div>
 
           <div class="section">
-            <div class="section-title">Tactical Gear Logic & Sustenance</div>
+            <div class="section-title">Smart Planning & Sustenance</div>
             <div class="grid">
               <div class="grid-row">
                 <div class="grid-cell">
@@ -480,7 +480,7 @@ const JournalService = {
                 </div>
                 <div class="grid-cell">
                   <div class="label">Tactics</div>
-                  <div class="val" style="margin-top: 4px;">${r.gearLogistics?.advice || 'No tactical adjustments required.'}</div>
+                  <div class="val" style="margin-top: 4px;">${r.gearLogistics?.advice || 'No planning adjustments required.'}</div>
                 </div>
               </div>
               <div class="grid-row">
@@ -516,9 +516,9 @@ const JournalService = {
           <div class="section">
             ${(() => {
               const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
-              return `<div class="section-title">Mission Tactics & Rocket Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
+              return `<div class="section-title">Trip Planning & Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
             })()}
-            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
+            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
             ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
 
@@ -560,7 +560,7 @@ const JournalService = {
               { t: "PHASE 01: MORNING / START", p: "¿How was your start and immediate strategy?" },
               { t: "PHASE 02: MID-DAY / AFTERNOON", p: "¿How are the conditions and your pace?" },
               { t: "PHASE 03: SUNSET / CAMP", p: "¿What is your plan for the night?" },
-              { t: "PHASE 04: NIGHT OPS / FINISH", p: "Reflection on the mission success." }
+              { t: "PHASE 04: NIGHT / FINISH", p: "Reflection on the trip experience." }
             ];
             return `
               <div class="diary-page">
@@ -569,7 +569,7 @@ const JournalService = {
                   .diary-section-title { font-weight: 900; font-size: 9px; color: #777; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
                   .diary-prompt { font-size: 10px; color: #555; font-style: italic; margin-bottom: 10px; }
                 </style>
-                <div class="diary-header">📓 MISSION LOG: DAY ${idx + 1} &bull; ${dStr}</div>
+                <div class="diary-header">📓 TRIP LOG: DAY ${idx + 1} &bull; ${dStr}</div>
                 <div style="padding: 0 20px;">
                   ${prompts.map(step => `
                     <div class="diary-section">
@@ -618,7 +618,7 @@ const JournalService = {
     else if (j.fcst === 'close') cond.push("conditions stayed mostly true to the plan 🌤️");
     else if (j.fcst === 'wrong') cond.push("the elements were more unpredictable than expected ❌");
     
-    if (j.comfort === 'perfect') cond.push("maintaining a perfect thermal equilibrium 🌡️");
+    if (j.comfort === 'perfect') cond.push("maintaining a perfect temperature 🌡️");
     else if (j.comfort === 'cold') cond.push("pushing through some significant cold 🥶");
     else if (j.comfort === 'hot') cond.push("managing through high-heat exposure 🥵");
     
@@ -684,7 +684,7 @@ const JournalService = {
       'epic': 'was a defining win for the log 🏆'
     };
     if (j.overallReflection) {
-      parts.push(`Ultimately, this mission ${winMap[j.overallReflection] || 'was a great addition to the history'}.`);
+      parts.push(`Ultimately, this adventure ${winMap[j.overallReflection] || 'was a great addition to the history'}.`);
     }
 
     return parts.join('<br><br>');

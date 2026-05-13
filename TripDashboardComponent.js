@@ -21,15 +21,15 @@ const TripDashboardComponent = {
       </div>` : '';
 
     const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
-      ${data.score.alertIcon}🛡️ <b>Safety Score: ${data.score.value}/100</b>
+      ${data.score.alertIcon}🛡️ <b>Trip Score: ${data.score.value}/100</b>
       <div class="score-tooltip"><b>${data.score.generalAdvice}</b><br><br>${data.score.explanation}</div>
     </span>`;
 
     const actEmoji = data.activityIcon || "🥾";
     const isDeployed = !!data.deployedAt;
     const userDefinedTitle = data.missionTitle;
-    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ACTIVE MISSION" : "PREPARING ADVENTURE");
-    const statusLabel = isDeployed ? `Deployed: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
+    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ACTIVE TRIP" : "PREPARING ADVENTURE");
+    const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     const loadoutEmoji = data.sleepMode === SLEEP_MODE_ULTRALIGHT ? '🪶' : '🧳';
