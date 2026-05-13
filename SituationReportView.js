@@ -609,8 +609,8 @@ const SituationReportView = {
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
     const rows = days.map(day => {
-      const high = Math.round(day.peak?.temp ?? (day.peak?.feel ? parseFloat(day.peak.feel) : 0));
-      const low = Math.round(day.cold?.temp ?? (day.cold?.feel ? parseFloat(day.cold.feel) : 0));
+      const high = Math.round(parseFloat(day.peak?.temp || 0));
+      const low = Math.round(parseFloat(day.cold?.temp || 0));
       return `
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
