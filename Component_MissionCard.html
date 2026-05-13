@@ -11,95 +11,115 @@
 function globalGenerateMissionCardHtml(r, options = {}) {
   if (!r) return '';
   
-  // 1. Internal State Hydration (The "Smart" Layer)
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  const storedPhoto = localStorage.getItem('active_mission_photo_url');
-  
   const { 
+    photoUrl = (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : ""), 
+    title = "", 
+    tags = [],
     isDashboard = false,
-    isPastLog = false,
-    showShuffle = !isPastLog,
-    actionButtonsHtml = "",
-    // Use passed options OR fallback to smart internal state
-    photoUrl = (isPastLog ? options.photoUrl : (storedPhoto || window.ADVENTURE_IMAGES[0])),
-    title = (isPastLog ? options.title : (draft.title || "ACTIVE MISSION")),
-    tags = (isPastLog ? options.tags : (draft.tags || [])),
-    activityLink = (isPastLog ? options.activityLink : draft.activityLink)
+    reRenderDashboard = false,
+    showShuffle = true,
+    actionButtonsHtml = "" 
   } = options;
 
-  // 2. Data Preparation
   const location = r.weather?.location || r.cityInput || "Location Unknown";
   const date = r.timestamp ? new Date(r.timestamp) : new Date();
   const activityLabel = r.activity || 'Adventure';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
   const season = window.globalGetSeasonFromMonth(isNaN(date.getMonth()) ? new Date().getMonth() : date.getMonth());
-  const score = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
-  const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+  const score = (r.briefing && r.briefing.score && typeof r.briefing.score.value !== 'undefined') ? r.briefing.score.value : '--';
   const weight = r.weight || "0.00";
+  const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
   `).join('') : '';
 
+  const isDeployed = !!r.deployedAt;
   const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
+  const titleText = (title && title.trim()) ? title : "ACTIVE MISSION";
+  const updateInfo = r.briefing?.updateInfo || "";
 
-  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING...</div>` : '';
+  const statusParts = [];
+  if (isDeployed) statusParts.push(`🗓️ Deployed: ${r.deployedAt}`);
+  else if (!isMock) statusParts.push(`🗓️ ${r.briefing?.modeLabel || 'Live'}`);
+  statusParts.push(season);
+  if (updateInfo) statusParts.push(updateInfo);
+
+  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
+  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+
+  let baseWeight = 0, consumableWeight = 0, wornWeight = 0;
+  if (r.totalList) {
+    r.totalList.forEach(item => {
+      const w = parseFloat(item.weight || 0);
+      if (item.isWorn) wornWeight += w;
+      else if (item.isConsumable) consumableWeight += w;
+      else baseWeight += w;
+    });
+  }
+  const weightTooltipContent = `<b>Total Pack Weight: ${weight}kg</b><br>Base: ${baseWeight.toFixed(2)}kg<br>Consumables: ${consumableWeight.toFixed(2)}kg<br>Worn: ${wornWeight.toFixed(2)}kg`;
+
+  const currentTemp = r.weather?.current?.temp ?? 'N/A';
+  const currentCondition = r.weather?.current?.condition ?? 'Unknown';
+  const isNight = r.weather ? (r.weather.dt < r.weather.sunriseRaw || r.weather.dt > r.weather.sunsetRaw) : false;
+  const weatherIcon = (currentCondition !== 'Unknown') ? window.globalGetWeatherEmoji(currentCondition, isNight) : '🌡️';
+  
+  const hasW = !!r.weather?.current;
+  const hasHazards = r.snapshots?.intel && r.snapshots.intel !== "STABLE";
+  const hazardCountMatch = hasHazards ? r.snapshots.intel.match(/⚠️(\d+)/) : null;
+  const hazardCount = hazardCountMatch ? parseInt(hazardCountMatch[1]) : (hasHazards ? 1 : 0);
+  const hazardBadge = hasHazards ? `<span class="vis-alert-pulse" style="font-size: 22px; position: absolute; top: -5px; left: -10px; z-index: 3; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));">⚠️</span>` : '';
+  const hazardCountBadge = (hazardCount > 1) ? `<span style="position: absolute; top: -10px; right: -10px; background: #e74c3c; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; z-index: 4; border: 1px solid rgba(255,255,255,0.2);">${hazardCount}</span>` : '';
+
+  const weatherSummaryHtml = hasW ? 
+    `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; margin-bottom: auto;">
+      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">${hazardBadge}${hazardCountBadge}${weatherIcon}</span>
+      <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
+        <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
+        ${isOvernight && r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
+      </div>
+      <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${hasHazards ? `\n\n<b>⚠️ HAZARD ALERT:</b>\n${r.advice?.filter(a => a.type !== 'tip').map(a => '• ' + a.title).join('\n')}` : ''}</div>
+    </div>` : '';
+
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" title="Shuffle background">🔀</button>` : '';
+  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...</div>` : '';
 
   const missionSpecsHtml = r.briefing ? `
-    <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.7); font-weight: 600;">
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.7); text-transform: none; font-weight: 600;">
       <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}</div>
       <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">🕒</span> ${durationLabel}</div>
       <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">👥</span> 👤 ${r.briefing.crew?.userWeight}kg${r.briefing.crew?.dogComing ? ` + 🐾 ${r.briefing.crew?.dogWeight}kg` : ""}</div>
     </div>` : '';
 
-  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" style="background:none; border:none; font-size:18px; cursor:pointer; opacity:0.6; position:absolute; top:15px; right:15px; z-index:10;" title="Shuffle photo">🔀</button>` : '';
-
   return `
     <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
-      ${shuffleBtn}
-      <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.15; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
-      
-      <div style="position: relative; z-index: 2;">
-        <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" 
-            onclick="${!isPastLog ? `globalOpenTitleEditor(event, '${title.replace(/'/g, "\\'")}')` : ''}" 
-            style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); cursor: ${!isPastLog ? 'pointer' : 'default'};">
-          ${title}${mockBadge}
-        </h3>
-        ${(title !== location) ? `<div style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
-        <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
-          🗓️ ${r.briefing?.modeLabel || (isPastLog ? 'Logged' : 'Live')} • ${season}
+      <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
+        <div style="display: flex; flex-direction: column;">
+          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); cursor: ${isDashboard ? 'pointer' : 'default'};">${titleText}${mockBadge}</h3>
+          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
+          <div id="${isDashboard ? 'active-mission-details' : ''}" style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">${statusParts.join(' • ')}</div>
+          ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? `<a id="${isDashboard ? 'active-mission-activity-link' : ''}" href="${r.activityLink}" target="_blank" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
+          ${missionSpecsHtml}${countdownHtml}
         </div>
-        ${activityLink ? `<a href="${activityLink}" target="_blank" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
-        ${missionSpecsHtml}
-        ${countdownHtml}
+        <div style="display: flex; align-items: center;">${actionButtonsHtml}${shuffleBtn}</div>
       </div>
-
       <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 25px; position: relative; z-index: 2;">
-        <div style="display: flex; gap: 15px; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 10px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);">
-          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;">
-            <small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase;">SAFETY</small>
-            <b style="font-size: 14px; color: ${scoreColor};">${score < 60 ? '⚠️' : '🛡️'} ${score}</b>
-            <div class="custom-tooltip" style="width: 240px; text-align: left;">${r.briefing?.score?.explanation || 'Safety margin evaluated.'}</div>
-          </div>
-          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;">
-            <small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase;">WEIGHT</small>
-            <b style="font-size: 14px;">⚖️ ${weight}kg</b>
-            <div class="custom-tooltip" style="width: 180px;">Total verified mass for this mission.</div>
-          </div>
+        <div style="display: flex; gap: 20px; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); width: fit-content;">
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">SAFETY SCORE</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px; color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b><div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div></div>
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">WEIGHT</small><b id="${isDashboard ? 'active-mission-weight' : ''}" style="font-size: 14px;">⚖️ ${weight}kg</b><div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div></div>
+          <div style="text-align:center;"><small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">INTENSITY</small><b id="${isDashboard ? 'active-mission-intensity' : ''}" style="font-size: 14px;">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b></div>
         </div>
-        ${actionButtonsHtml}
+        ${r.weather ? weatherSummaryHtml : ''}
       </div>
-      <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 15px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
+      <input type="hidden" id="${isDashboard ? 'active-mission-photo-url' : 'trip-photo-url'}" value="${photoUrl}">
+      <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
     </div>
   `;
 }
 window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
 
-/**
- * State Actions: Shuffle
- */
-function globalShuffleAdventurePhoto(isDashboard = true) {
+function globalShuffleAdventurePhoto(isDashboard = true, reRenderDashboard = false) {
   const images = window.ADVENTURE_IMAGES;
   const newPhotoUrl = images[Math.floor(Math.random() * images.length)];
   

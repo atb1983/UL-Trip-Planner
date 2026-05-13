@@ -113,12 +113,12 @@
 
     <!-- Management Grid: Active only when idle -->
     <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr;">
-      <div class="mgmt-card has-tooltip" onclick="openBucketListModal(this)">
+      <div class="mgmt-card has-tooltip" onclick="window.globalOpenBucketListModal(this)">
         <span class="mgmt-icon">🌟</span>
         <span class="mgmt-label">Saved Locations</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your bucket list destinations.</div>
       </div>
-      <div class="mgmt-card has-tooltip" onclick="window.openGearConfigurationDirect(this)">
+      <div class="mgmt-card has-tooltip" onclick="window.globalOpenGearConfigurationDirect(this)">
         <span class="mgmt-icon">⚙️</span>
         <span class="mgmt-label">Gear Configuration</span>
         <div class="custom-tooltip" style="width: 150px; top: 105%; bottom: auto;">Tune the gear recommendation engine.</div>
@@ -191,7 +191,7 @@
     <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">𖦏</span>
   </div>
   
-  <button id="btn-open-bucket" onclick="openBucketListModal(this)" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%; transition: all 0.2s;">🌟 OPEN BUCKET LIST</button>
+  <button id="btn-open-bucket" onclick="window.globalOpenBucketListModal(this)" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%; transition: all 0.2s;">🌟 OPEN BUCKET LIST</button>
 
   <!-- Recent Locations History -->
   <div id="recent-locations" class="recent-locations-container hidden"></div>
