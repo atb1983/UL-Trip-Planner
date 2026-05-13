@@ -3,10 +3,22 @@
  */
 const SituationReportView = {
   renderCard(text, type = 'info', title = '') {
-    const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
-    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid ${logisticsColor}; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
+    // Map internal advice types to defined gear categories for thematic coloring
+    const typeToCategory = {
+      'warning': 'medical',    // Reddish
+      'weather': 'thermal',    // Blueish
+      'dog': 'other',          // Purplish
+      'rural': 'environment',  // Teal/Green
+      'tip': 'strategy',       // Yellowish
+      'nutrition': 'nutrition',// Green
+      'clothing': 'logistics'  // Orange
+    };
+
+    const category = typeToCategory[type] || 'logistics';
+    const cardColor = this.getCategoryColor(category);
+    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid ${cardColor}; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
     // Added 'dashboard-card-animate' class for the entrance animation
-    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${logisticsColor}; margin-bottom: 24px; position: relative; overflow: hidden;">${titleHtml}${text}</div>`;
+    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; margin-bottom: 24px; position: relative; overflow: hidden;">${titleHtml}${text}</div>`;
   },
 
   /**
