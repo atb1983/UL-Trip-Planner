@@ -439,14 +439,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     console.log("> [JOURNAL-UI] Rendering header with photo:", draft.photoUrl);
     panel.innerHTML = `
       <div class="log-editor-card" style="padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-        <div class="journal-summary-header-sticky"> <!-- No change here -->
-          ${window.globalGenerateMissionCardHtml ? window.globalGenerateMissionCardHtml(r, {
-            photoUrl: draft.photoUrl,
-            title: draft.title || "",
-            tags: draft.tags || [],
-            isDashboard: false,
-            actionButtonsHtml: '',
-            showShuffle: true
+        <div class="journal-summary-header-sticky">
+          ${window.globalGenerateMissionCardHtml ? window.globalGenerateMissionCardHtml(r, { 
+            isDashboard: false, 
+            showShuffle: true 
           }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         </div>
         

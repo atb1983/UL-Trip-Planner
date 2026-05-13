@@ -1,0 +1,189 @@
+<script>
+/**
+ * Component_MissionCard.html
+ * A "Smart Component" that handles the rendering and state management of the 
+ * Mission Summary Card across the Dashboard, Journal, and Ready views.
+ */
+
+/**
+ * Core Renderer: Pulls from mission data and localStorage to draw the card.
+ */
+function globalGenerateMissionCardHtml(r, options = {}) {
+  if (!r) return '';
+  
+  // 1. Internal State Hydration (The "Smart" Layer)
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  const storedPhoto = localStorage.getItem('active_mission_photo_url');
+  
+  const { 
+    isDashboard = false,
+    isPastLog = false,
+    showShuffle = !isPastLog,
+    actionButtonsHtml = "",
+    // Use passed options OR fallback to smart internal state
+    photoUrl = (isPastLog ? options.photoUrl : (storedPhoto || window.ADVENTURE_IMAGES[0])),
+    title = (isPastLog ? options.title : (draft.title || "ACTIVE MISSION")),
+    tags = (isPastLog ? options.tags : (draft.tags || [])),
+    activityLink = (isPastLog ? options.activityLink : draft.activityLink)
+  } = options;
+
+  // 2. Data Preparation
+  const location = r.weather?.location || r.cityInput || "Location Unknown";
+  const date = r.timestamp ? new Date(r.timestamp) : new Date();
+  const activityLabel = r.activity || 'Adventure';
+  const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+  const season = window.globalGetSeasonFromMonth(isNaN(date.getMonth()) ? new Date().getMonth() : date.getMonth());
+  const score = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
+  const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71';
+  const weight = r.weight || "0.00";
+
+  const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
+    <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
+  `).join('') : '';
+
+  const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
+
+  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING...</div>` : '';
+
+  const missionSpecsHtml = r.briefing ? `
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.7); font-weight: 600;">
+      <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}</div>
+      <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">🕒</span> ${durationLabel}</div>
+      <div style="display: flex; align-items: center; gap: 5px;"><span style="font-size: 14px;">👥</span> 👤 ${r.briefing.crew?.userWeight}kg${r.briefing.crew?.dogComing ? ` + 🐾 ${r.briefing.crew?.dogWeight}kg` : ""}</div>
+    </div>` : '';
+
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" style="background:none; border:none; font-size:18px; cursor:pointer; opacity:0.6; position:absolute; top:15px; right:15px; z-index:10;" title="Shuffle photo">🔀</button>` : '';
+
+  return `
+    <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
+      ${shuffleBtn}
+      <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.15; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
+      
+      <div style="position: relative; z-index: 2;">
+        <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" 
+            onclick="${!isPastLog ? `globalOpenTitleEditor(event, '${title.replace(/'/g, "\\'")}')` : ''}" 
+            style="margin:0; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); cursor: ${!isPastLog ? 'pointer' : 'default'};">
+          ${title}${mockBadge}
+        </h3>
+        ${(title !== location) ? `<div style="font-size: 14px; color: rgba(255,255,255,0.8); margin-top: 4px; font-weight: 600;">📍 ${location}</div>` : ''}
+        <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800;">
+          🗓️ ${r.briefing?.modeLabel || (isPastLog ? 'Logged' : 'Live')} • ${season}
+        </div>
+        ${activityLink ? `<a href="${activityLink}" target="_blank" style="display:inline-block; margin-top:8px; font-size:9px; font-weight:800; color:#fff; background:rgba(255,255,255,0.1); padding:3px 8px; border-radius:12px; text-decoration:none; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2); letter-spacing:0.5px;">🔗 ACTIVITY</a>` : ''}
+        ${missionSpecsHtml}
+        ${countdownHtml}
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 25px; position: relative; z-index: 2;">
+        <div style="display: flex; gap: 15px; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); padding: 10px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);">
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;">
+            <small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase;">SAFETY</small>
+            <b style="font-size: 14px; color: ${scoreColor};">${score < 60 ? '⚠️' : '🛡️'} ${score}</b>
+            <div class="custom-tooltip" style="width: 240px; text-align: left;">${r.briefing?.score?.explanation || 'Safety margin evaluated.'}</div>
+          </div>
+          <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; cursor: help;">
+            <small style="display:block; font-size:8px; opacity:0.6; color: #fff; text-transform: uppercase;">WEIGHT</small>
+            <b style="font-size: 14px;">⚖️ ${weight}kg</b>
+            <div class="custom-tooltip" style="width: 180px;">Total verified mass for this mission.</div>
+          </div>
+        </div>
+        ${actionButtonsHtml}
+      </div>
+      <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 15px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
+    </div>
+  `;
+}
+window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
+
+/**
+ * State Actions: Shuffle
+ */
+function globalShuffleAdventurePhoto(isDashboard = true) {
+  const images = window.ADVENTURE_IMAGES;
+  const newPhotoUrl = images[Math.floor(Math.random() * images.length)];
+  
+  localStorage.setItem('active_mission_photo_url', newPhotoUrl);
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.photoUrl = newPhotoUrl;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+
+  // Immediate Reactive Update
+  const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
+  document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = bgStyle);
+  
+  const darkBg = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${newPhotoUrl}')`;
+  ['ready-mission-summary-card', 'trip-ready-indicator'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.backgroundImage = (id === 'trip-ready-indicator') ? `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${newPhotoUrl}')` : darkBg;
+  });
+  
+  const completedCard = document.querySelector('#view-completed-tab .card');
+  if (completedCard) completedCard.style.backgroundImage = darkBg;
+  
+  globalShowToast("Photo shuffled! 📸");
+}
+window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
+
+/**
+ * State Actions: Title Editing
+ */
+function globalOpenTitleEditor(event, currentTitle) {
+  if (event) event.stopPropagation();
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = "✏️ EDIT MISSION TITLE";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <div class="log-textarea-group" style="margin-bottom: 15px;">
+        <label style="font-size: 10px;">MISSION TITLE</label>
+        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:4px; height:44px;">
+      </div>
+      <button onclick="window.globalSaveMissionTitle()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">SAVE TITLE</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalOpenTitleEditor = globalOpenTitleEditor;
+
+function globalSaveMissionTitle() {
+  const newTitle = document.getElementById('edit-mission-title-input').value.trim();
+  if (!newTitle) return alert("Mission title cannot be empty.");
+
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  draft.title = newTitle;
+  localStorage.setItem('journal_draft', JSON.stringify(draft));
+
+  window.globalUpdateActiveMissionHeaderTitle(newTitle);
+  if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
+  globalCloseWebAppModal();
+  globalShowToast("Mission title updated!");
+}
+window.globalSaveMissionTitle = globalSaveMissionTitle;
+
+function globalUpdateActiveMissionHeaderTitle(val) {
+  document.querySelectorAll('#active-mission-title, #journal-header-title').forEach(el => {
+    // Preserve the mock badge if it exists
+    const badge = el.querySelector('.mock-badge');
+    el.innerText = val;
+    if (badge) el.appendChild(badge);
+  });
+}
+window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
+</script>
+
+<style>
+  .active-mission-bg {
+    transition: background-image 0.5s ease-in-out;
+  }
+  .pulse-animation {
+    animation: title-pulse 0.7s ease-out;
+  }
+  @keyframes title-pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); color: var(--accent); }
+    100% { transform: scale(1); }
+  }
+</style>

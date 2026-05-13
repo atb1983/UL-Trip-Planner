@@ -267,33 +267,6 @@ function globalRenderTooltipContent(stats) {
 };
 window.globalRenderTooltipContent = globalRenderTooltipContent;
 
-window.globalShuffleAdventurePhoto = function(isDashboard = true) {
-  const newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
-  
-  // Sync with state persistence
-  localStorage.setItem('active_mission_photo_url', newPhotoUrl);
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  draft.photoUrl = newPhotoUrl;
-  localStorage.setItem('journal_draft', JSON.stringify(draft));
-
-  // Update all hidden inputs globally
-  document.querySelectorAll('#active-mission-photo-url, #trip-photo-url').forEach(el => el.value = newPhotoUrl);
-
-  // Update all visible header cards
-  const summaryBg = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
-  document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = summaryBg);
-  
-  // Specifically target the Ready and Completed tab cards (darker style)
-  const darkBg = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${newPhotoUrl}')`;
-  const readyCard = document.getElementById('ready-mission-summary-card');
-  if (readyCard) readyCard.style.backgroundImage = darkBg;
-  const completedCard = document.querySelector('#view-completed-tab .card');
-  if (completedCard) completedCard.style.backgroundImage = darkBg;
-  
-  const gearReadyCard = document.getElementById('trip-ready-indicator');
-  if (gearReadyCard) gearReadyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
-};
-window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 
 /**
  * Shared Component: Generates the HTML for the Mission Summary Card.
@@ -524,51 +497,8 @@ window.globalUpdateActiveMissionHeaderTitle = function(val) {
 };
 window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
 
-/**
- * Draggable Briefing Card Handlers
- */
-window.globalHandleBriefingDragStart = function(e) {
-  e.dataTransfer.setData('text/plain', e.target.getAttribute('data-card-id'));
-  e.target.style.opacity = '0.5';
-};
 
-window.globalHandleBriefingDragOver = function(e) {
-  e.preventDefault();
-  const card = e.target.closest('.draggable-briefing-card');
-  if (card) card.style.border = '2px dashed var(--accent)';
-};
 
-window.globalHandleBriefingDrop = function(e) {
-  e.preventDefault();
-  const draggedId = e.dataTransfer.getData('text/plain');
-  const targetCard = e.target.closest('.draggable-briefing-card');
-  if (!targetCard) return;
-  
-  const targetId = targetCard.getAttribute('data-card-id');
-  if (draggedId === targetId) return;
-
-  // Update storage order
-  const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];
-  let currentOrder = JSON.parse(localStorage.getItem('briefing_card_order')) || defaultOrder;
-  
-  const fromIndex = currentOrder.indexOf(draggedId);
-  const toIndex = currentOrder.indexOf(targetId);
-  
-  currentOrder.splice(fromIndex, 1);
-  currentOrder.splice(toIndex, 0, draggedId);
-  
-  localStorage.setItem('briefing_card_order', JSON.stringify(currentOrder));
-  
-  // Visual cleanup and refresh
-  document.querySelectorAll('.draggable-briefing-card').forEach(c => {
-    c.style.opacity = '1';
-    c.style.border = 'none';
-  });
-  
-  if (window.process) window.process(true); // Trigger UI refresh to reflect new order
-};
-
-window.globalUpdateActiveMissionPhotoPreview = function() { /* This function is no longer needed as shuffleAdventurePhoto handles all updates */ };
 window.globalUpdateActiveMissionPhotoPreview = globalUpdateActiveMissionPhotoPreview;
 
 </script>

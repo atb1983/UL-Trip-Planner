@@ -438,15 +438,7 @@ function updateActiveMissionSummaryCard(r) {
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
   
-  container.innerHTML = window.globalGenerateMissionCardHtml(r, {
-    photoUrl: photoUrl,
-    title: draft.title || "", // The component now handles the ACTIVE MISSION logic internally
-    tags: draft.tags || [],
-    activityLink: draft.activityLink, // Pass activity link from draft
-    isDashboard: true,
-    showShuffle: true,
-    reRenderDashboard: true // Indicate that dashboard should be re-rendered
-  }) 
+  container.innerHTML = window.globalGenerateMissionCardHtml(r, { isDashboard: true });
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);

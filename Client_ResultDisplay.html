@@ -236,12 +236,7 @@ function _updateBasicUI(r) { // Global function
 
   // Swap legacy briefing with enhanced shared component
   const briefingContainer = document.getElementById('out-briefing');
-  const photoUrl = localStorage.getItem('active_mission_photo_url') || ADVENTURE_IMAGES[0];
-  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, {
-      photoUrl: photoUrl,
-      isDashboard: false,
-      showShuffle: true
-  });
+  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { isDashboard: false });
 
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
