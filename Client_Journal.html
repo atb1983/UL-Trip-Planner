@@ -98,16 +98,15 @@ window.quickVibeLog = globalQuickVibeLog;
 /**
  * Progressive Disclosure: Navigation logic.
  */
-window.globalChangeJournalPhase = function(delta) {
-  window.globalChangeJournalPhase = globalChangeJournalPhase; // Expose globally
+function globalChangeJournalPhase(delta) {
   const newIdx = window.currentJournalPhaseIdx + delta;
   if (newIdx >= 0 && newIdx < window.journalWizardConfig.activePhases.length) {
-    window.globalGoToJournalPhase(newIdx);
+    globalGoToJournalPhase(newIdx);
   }
-};
+}
+window.globalChangeJournalPhase = globalChangeJournalPhase;
 
-window.globalGoToJournalPhase = function(idx) {
-  window.globalGoToJournalPhase = globalGoToJournalPhase; // Expose globally
+function globalGoToJournalPhase(idx) {
   // Validation: Enforcement of Adventure Title on first step
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   if (idx !== 0 && (!draft.title || !draft.title.trim())) {
@@ -122,15 +121,15 @@ window.globalGoToJournalPhase = function(idx) {
   }
 
   window.currentJournalPhaseIdx = idx;
-  window.updateJournalWizardUI();
+  globalUpdateJournalWizardUI();
   window.scrollTo({ top: 0, behavior: 'smooth' }); // No change here
-};
+}
+window.globalGoToJournalPhase = globalGoToJournalPhase;
 
 /**
  * Aggregates all ratings and highlights into a final summary before committing.
  */
-window.globalPopulateReviewSection = function() {
-  window.globalPopulateReviewSection = globalPopulateReviewSection; // Expose globally
+function globalPopulateReviewSection() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   const container = document.getElementById('review-content-summary');
   if (!container) return;
@@ -198,10 +197,10 @@ window.globalPopulateReviewSection = function() {
   `;
 
   container.innerHTML = html;
-};
+}
+window.globalPopulateReviewSection = globalPopulateReviewSection;
 
-window.globalUpdateJournalWizardUI = function() {
-  window.globalUpdateJournalWizardUI = globalUpdateJournalWizardUI; // Expose globally
+function globalUpdateJournalWizardUI() {
   const config = window.journalWizardConfig;
   if (!config) return;
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
@@ -217,7 +216,7 @@ window.globalUpdateJournalWizardUI = function() {
     if (sid === 'journal-narrative-section') return;
 
     // Populate review if active
-    if (currentPhase.id === 'review' && sid === 'journal-review-section') window.globalPopulateReviewSection();
+    if (currentPhase.id === 'review' && sid === 'journal-review-section') globalPopulateReviewSection();
 
     // Section is visible only if it belongs to the current phase
     let isVisible = currentPhase.sections.includes(sid);
@@ -268,24 +267,22 @@ window.globalUpdateJournalWizardUI = function() {
   }
 
   globalUpdateAdventureNarrativePreview();
-};
-
-window.updateJournalWizardUI = globalUpdateJournalWizardUI;
+}
+window.globalUpdateJournalWizardUI = globalUpdateJournalWizardUI;
 
 /**
  * Wizard Logic: Handle Next Button click.
  */
-window.globalHandleJournalNext = function() {
-  window.globalHandleJournalNext = globalHandleJournalNext; // Expose globally
+function globalHandleJournalNext() {
   const config = window.journalWizardConfig;
   const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
   if (isLast) {
-    window.saveCurrentTripLog();
+    globalSaveCurrentTripLog();
   } else {
-    window.changeJournalPhase(1);
+    globalChangeJournalPhase(1);
   }
-};
-window.handleJournalNext = globalHandleJournalNext;
+}
+window.globalHandleJournalNext = globalHandleJournalNext;
 
 /**
  * Real-time dopamine loop: Updates a visual card preview as they type.
@@ -307,30 +304,29 @@ window.globalUpdateSocialPreview = function() {
     previewTags.innerHTML = draft.tags.map(t => `<span style="font-size: 9px; background: rgba(162, 155, 254, 0.1); color: #a29bfe; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(162, 155, 254, 0.2);">${t}</span>`).join('');
   }
 };
-window.updateSocialPreview = globalUpdateSocialPreview;
 
 /**
  * Sharing Handlers: Fixes Uncaught TypeError by providing global definitions.
  */
-window.globalShareAdventureNarrative = function() {
+function globalShareAdventureNarrative() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   if (!lastApiResult) return globalShowToast("No trip data available to share.");
   
   google.script.run
     .withSuccessHandler(text => { if (text) copyToClipboard(text, "Social summary copied! 📋"); })
     .getShortAdventureNarrative(draft, lastApiResult);
-};
-window.shareAdventureNarrative = globalShareAdventureNarrative;
+}
+window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 
-window.globalShareAdventure = function() {
+function globalShareAdventure() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   if (!lastApiResult) return globalShowToast("No mission data available.");
 
   google.script.run
     .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW"); })
     .generateSocialShareHtml(draft, lastApiResult);
-};
-window.shareAdventure = globalShareAdventure;
+}
+window.globalShareAdventure = globalShareAdventure;
 
 /**
  * Intelligent Pre-fill: Generates reasonable defaults based on mission parameters.
@@ -494,7 +490,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-purple" id="tags-section" data-section-id="tags-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>🏷️ Tags</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span>
@@ -502,23 +498,23 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
               <div class="log-textarea-group" style="margin-bottom: 15px;">
                 <label>Add Tags (e.g., #newplace, #bikepacking)</label>
                 <input type="text" id="tag-input" class="log-textarea" style="padding: 12px; min-height: auto;"
-                       placeholder="Type a tag and press Enter" onkeydown="handleTagInput(event)">
+                       placeholder="Type a tag and press Enter" onkeydown="globalHandleTagInput(event)">
               </div> <!-- No change here -->
               <div id="tags-display" class="tags-display-container">
                 <!-- Tags will be rendered here -->
               </div>
               <div id="tag-suggestions" class="tag-suggestions-container"> <!-- No change here -->
-                <span class="tag-suggestion-item" onclick="addTag('bikepacking')">#bikepacking</span>
-                <span class="tag-suggestion-item" onclick="addTag('newplace')">#newplace</span>
-                <span class="tag-suggestion-item" onclick="addTag('ultralight')">#ultralight</span>
-                <span class="tag-suggestion-item" onclick="addTag('winter')">#winter</span>
-                <span class="tag-suggestion-item" onclick="addTag('solo')">#solo</span>
+                <span class="tag-suggestion-item" onclick="globalAddTag('bikepacking')">#bikepacking</span>
+                <span class="tag-suggestion-item" onclick="globalAddTag('newplace')">#newplace</span>
+                <span class="tag-suggestion-item" onclick="globalAddTag('ultralight')">#ultralight</span>
+                <span class="tag-suggestion-item" onclick="globalAddTag('winter')">#winter</span>
+                <span class="tag-suggestion-item" onclick="globalAddTag('solo')">#solo</span>
               </div>
             </div>
           </div>
 
           <div class="journal-section sec-green" id="location-feedback-section" data-section-id="location-feedback-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📍 Location Feedback (${r.briefing?.location || 'Manual Location'})</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -552,7 +548,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-purple" id="visual-memories-section" data-section-id="visual-memories-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📸 Visual Memories</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -577,7 +573,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-blue" id="activity-logistics-section" style="margin-top: 10px;" data-section-id="activity-logistics-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>🏃 Activity Logistics</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -602,7 +598,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-blue" id="environmental-performance-section" data-section-id="environmental-performance-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>🌍 Environmental Performance</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -641,7 +637,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-orange" id="pack-weight-analysis-section" data-section-id="pack-weight-analysis-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>⚖️ Pack Weight Analysis</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -669,7 +665,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 
           ${isOvernight ? `
             <div class="journal-section sec-violet" id="overnight-experience-section" data-section-id="overnight-experience-section">
-              <span class="journal-section-title" onclick="toggleJournalSection(this)">
+              <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
                 <span>⛺ Overnight Experience</span>
                 <span class="section-status-icon"></span>
               </span> <!-- No change here -->
@@ -698,7 +694,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 
           ${dogComing ? `
             <div class="journal-section sec-purple" id="canine-companion-section" data-section-id="canine-companion-section">
-              <span class="journal-section-title" onclick="toggleJournalSection(this)">
+              <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
                 <span>🐾 Canine Companion</span>
                 <span class="section-status-icon"></span>
               </span> <!-- No change here -->
@@ -713,7 +709,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </div>` : ''}
 
           <div class="journal-section sec-yellow" id="vibe-conditions-section" data-section-id="vibe-conditions-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>✨ Vibe & Conditions</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -739,7 +735,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-red" id="technical-performance-section" data-section-id="technical-performance-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>⚙️ Technical Performance</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -765,7 +761,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section sec-green" id="resources-fuel-section" data-section-id="resources-fuel-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>💧 Resources & Fuel</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -786,7 +782,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           </div>
 
           <div class="journal-section" id="reflections-section" data-section-id="reflections-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📝 Reflections</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -814,7 +810,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 
           <!-- Review Section -->
           <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>🏁 Mission Review</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
@@ -824,7 +820,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 
          <div id="journal-narrative-preview-container" style="padding: 0 20px; margin-bottom: 15px;">
            <div class="journal-section sec-blue" id="journal-narrative-section" data-section-id="journal-narrative-section">
-              <span class="journal-section-title" onclick="window.toggleJournalSection(this)">
+              <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
                 <span>📖 Live Narrative Preview</span> <!-- No change here -->
                 <span class="section-status-icon"></span> <!-- No change here -->
               </span>
@@ -887,8 +883,8 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     
 
     window.currentJournalPhaseIdx = 0;
-    window.updateJournalWizardUI();
-    window.updateJournalSectionVisuals(); // Update completion glow and status icons
+    globalUpdateJournalWizardUI();
+    globalUpdateJournalSectionVisuals(); // Update completion glow and status icons
     console.log("> [JOURNAL-UI] Journal rendering logic complete.");
 
   } catch (err) {
@@ -901,8 +897,7 @@ window.globalRenderTripNotesPanel = globalRenderTripNotesPanel;
 /**
  * Quickly populates the journal draft with 'Good' or 'Ideal' default values.
  */
-window.globalPopulateGoodDefaults = function() {
-  window.globalPopulateGoodDefaults = globalPopulateGoodDefaults; // Expose globally
+function globalPopulateGoodDefaults() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   
   // Basic Vibe
@@ -951,11 +946,11 @@ window.globalPopulateGoodDefaults = function() {
 
     // --- NEW: Navigate to the Review step ---
     const reviewPhaseIndex = window.journalWizardConfig.activePhases.findIndex(p => p.id === 'review');
-    if (reviewPhaseIndex !== -1) window.globalGoToJournalPhase(reviewPhaseIndex);
+    if (reviewPhaseIndex !== -1) globalGoToJournalPhase(reviewPhaseIndex);
     globalUpdateAdventureNarrativePreview();
   }
-  window.populateGoodDefaults = globalPopulateGoodDefaults;
-};
+}
+window.globalPopulateGoodDefaults = globalPopulateGoodDefaults;
 
 /**
  * Updates the live narrative preview by calling the server.
@@ -984,14 +979,13 @@ window.globalUpdateAdventureNarrativePreview = function() {
     })
     .getAdventureNarrative(draft, lastApiResult);
 };
-window.updateAdventureNarrativePreview = globalUpdateAdventureNarrativePreview;
 
 /**
  * Toggles the collapse state of a journal section.
  * This function needs to be globally accessible because it's called from onclick attributes.
  * It now uses the globally defined JOURNAL_SECTIONS_CONFIG.
  */
-window.globalToggleJournalSection = function(titleEl, forceCollapsed = null, skipAnimation = false) {
+function globalToggleJournalSection(titleEl, forceCollapsed = null, skipAnimation = false) {
   const sectionEl = titleEl.closest('.journal-section'); // No change here
   if (!sectionEl) return;
 
@@ -1020,30 +1014,30 @@ window.globalToggleJournalSection = function(titleEl, forceCollapsed = null, ski
       }, 350); // Match CSS transition duration
     }
   }
-};
-window.toggleJournalSection = globalToggleJournalSection;
+}
+window.globalToggleJournalSection = globalToggleJournalSection;
 
 /**
  * Navigates to a specific journal section, ensuring it is expanded automatically.
  */
-window.globalNavigateToJournalSection = function(sectionId) {
+function globalNavigateToJournalSection(sectionId) {
   const sectionEl = document.getElementById(sectionId);
   if (!sectionEl) return;
 
   // Expand the section if it is currently collapsed
   if (sectionEl.classList.contains('collapsed')) {
     const titleEl = sectionEl.querySelector('.journal-section-title');
-    if (titleEl) window.toggleJournalSection(titleEl, false);
+    if (titleEl) globalToggleJournalSection(titleEl, false);
   }
   
   sectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-window.navigateToJournalSection = globalNavigateToJournalSection;
+}
+window.globalNavigateToJournalSection = globalNavigateToJournalSection;
 
 /**
  * Helper to update section glow and status icons based on current draft.
  */
-window.globalUpdateJournalSectionVisuals = function() {
+function globalUpdateJournalSectionVisuals() {
   if (!lastApiResult) return;
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}'); // No change here
   
@@ -1080,8 +1074,8 @@ window.globalUpdateJournalSectionVisuals = function() {
   // Update new overall progress bar
   const overallBar = document.getElementById('journal-overall-progress-bar');
   if (overallBar) overallBar.style.width = pct + '%';
-};
-window.updateJournalSectionVisuals = globalUpdateJournalSectionVisuals;
+}
+window.globalUpdateJournalSectionVisuals = globalUpdateJournalSectionVisuals;
 
 /**
  * Debounce utility function.
@@ -1095,9 +1089,9 @@ const debounce = (func, delay) => {
 };
 
 // FIX: Defined as a wrapper to avoid initialization order issues (now global)
-window.globalDebouncedSaveJournalDraft = debounce(() => window.globalSaveJournalDraft(), 1000);
+window.globalDebouncedSaveJournalDraft = debounce(() => globalSaveJournalDraft(), 1000);
 
-window.globalSaveJournalDraft = function() {
+function globalSaveJournalDraft() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   
   draft.isPreFilled = false; // Mark as "touched" once saved
@@ -1249,13 +1243,13 @@ window.globalUpdateJournalPhotoPreview = function() {
   } else if (preview) {
     preview.classList.add('hidden');
   }
-};
+}
+window.globalUpdateJournalPhotoPreview = globalUpdateJournalPhotoPreview;
 
-window.updateJournalPhotoPreview = globalUpdateJournalPhotoPreview;
 /**
  * Exports only the journal report as a PDF.
  */
-window.globalDownloadJournalOnlyPdf = function(event) {
+function globalDownloadJournalOnlyPdf(event) {
   if (!lastApiResult) return alert("No adventure data to export.");
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
@@ -1293,12 +1287,13 @@ window.globalDownloadJournalOnlyPdf = function(event) {
     })
     .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
     .exportJournalOnlyPdf(cleanResult);
-};
-window.downloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
+}
+window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
+
 /**
  * Export Trip to PDF (Re-added for Journal context)
  */
-window.globalDownloadTripReport = function(event) {
+function globalDownloadTripReport(event) {
   if (!lastApiResult) return alert("No adventure data to export.");
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
@@ -1334,11 +1329,10 @@ window.globalDownloadTripReport = function(event) {
     })
     .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
     .exportMissionPdf(cleanResult);
-};
-window.downloadTripReport = globalDownloadTripReport;
+}
+window.globalDownloadTripReport = globalDownloadTripReport;
 
-window.globalSaveCurrentTripLog = function(event) {
-  window.globalSaveCurrentTripLog = globalSaveCurrentTripLog; // Expose globally
+function globalSaveCurrentTripLog(event) {
   if (!lastApiResult) return alert("No trip data to save.");
 
   const btn = (event && event.target) || document.getElementById('btn-finish-adventure');
@@ -1450,18 +1444,18 @@ window.globalSaveCurrentTripLog = function(event) {
 
   // Navigate to the final "Completed" tab
   if (typeof switchMainTab === 'function') switchMainTab('completed');
-};
+}
+window.globalSaveCurrentTripLog = globalSaveCurrentTripLog;
 
-window.globalClosePastLogs = function() {
-  window.globalClosePastLogs = globalClosePastLogs; // Expose globally
+function globalClosePastLogs() {
   document.getElementById('trip-logs-overlay').classList.add('hidden');
-};
+}
+window.globalClosePastLogs = globalClosePastLogs;
 
 /**
  * Renders the list of past trip logs.
  */
-window.renderTripLogs = function(query = '') {
-  window.globalRenderTripLogs = globalRenderTripLogs; // Expose globally
+function globalRenderTripLogs(query = '') {
   const viewMode = localStorage.getItem('logs_view_mode') || 'card'; // No change here
   const showDetails = true; // Always show stats
   
@@ -1542,7 +1536,7 @@ window.renderTripLogs = function(query = '') {
 
       const row = document.createElement('div');
       row.className = 'trip-log-history-card';
-      row.onclick = (e) => window.loadLogEntry(logEntry.originalIndex, e);
+      row.onclick = (e) => globalLoadLogEntry(logEntry.originalIndex, e);
       row.innerHTML = ` <!-- No change here -->
           <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div> <!-- No change here -->
         <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div> <!-- No change here -->
@@ -1552,9 +1546,9 @@ window.renderTripLogs = function(query = '') {
         </div>
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
-          <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
-          <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
-          <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
+          <button onclick="globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
+          <button onclick="globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
+          <button onclick="globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
       container.appendChild(row);
    
@@ -1586,9 +1580,9 @@ window.renderTripLogs = function(query = '') {
       isDashboard: false,
       showShuffle: false,
       actionButtonsHtml: `
-        <button onclick="window.loadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
-        <button onclick="window.deleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
-        <button onclick="window.downloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
+        <button onclick="globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
+        <button onclick="globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
+        <button onclick="globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
       `,
       isPastLog: true // Indicate this is a past log
     });
@@ -1598,34 +1592,35 @@ window.renderTripLogs = function(query = '') {
     logCard.innerHTML = cardHtml;
     container.appendChild(logCard);
   }); // No change here
-};
+}
+window.globalRenderTripLogs = globalRenderTripLogs;
 
-window.globalSetLogsViewMode = function(mode) {
-  window.globalSetLogsViewMode = globalSetLogsViewMode; // Expose globally
+function globalSetLogsViewMode(mode) {
   localStorage.setItem('logs_view_mode', mode);
-  window.globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
-};
+  globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+}
+window.globalSetLogsViewMode = globalSetLogsViewMode;
 
-window.globalToggleHistoryDetails = function(checked) {
-  window.globalToggleHistoryDetails = globalToggleHistoryDetails; // Expose globally
+function globalToggleHistoryDetails(checked) {
   localStorage.setItem('logs_show_details', checked);
-  window.globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
-};
+  globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+}
+window.globalToggleHistoryDetails = globalToggleHistoryDetails;
 
-window.globalSortTripLogs = function() {
-  window.globalSortTripLogs = globalSortTripLogs; // Expose globally
-  window.globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
-};
+function globalSortTripLogs() {
+  globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+}
+window.globalSortTripLogs = globalSortTripLogs;
 
-window.globalFilterTripLogs = function(val) {
-  window.globalFilterTripLogs = globalFilterTripLogs; // Expose globally
-  window.globalRenderTripLogs(val);
-};
+function globalFilterTripLogs(val) {
+  globalRenderTripLogs(val);
+}
+window.globalFilterTripLogs = globalFilterTripLogs;
 
 /**
  * Loads and displays the full details of a selected trip log entry.
  */
-window.loadLogEntry = function(originalIndex, event) {
+function globalLoadLogEntry(originalIndex, event) {
   if (event) event.stopPropagation();
   const logs = journalRepo.getAll();
   const logEntry = logs[originalIndex];
@@ -1641,10 +1636,10 @@ window.loadLogEntry = function(originalIndex, event) {
   modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
   modalBody.innerHTML = _renderLogDetailsHtml(logEntry, originalIndex);
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-};
+}
+window.globalLoadLogEntry = globalLoadLogEntry;
 
-window.globalDeleteTripLog = function(index, event) {
-  window.globalDeleteTripLog = globalDeleteTripLog; // Expose globally
+function globalDeleteTripLog(index, event) {
   if (event) event.stopPropagation();
   window._pendingDeleteIndex = index; // Fix: Store index globally for confirm dialog
   showConfirmDialog(
@@ -1654,25 +1649,24 @@ window.globalDeleteTripLog = function(index, event) {
     "CANCEL",
     "_confirmDeleteTripLog"
   );
-};
+}
+window.globalDeleteTripLog = globalDeleteTripLog;
 
-window.globalConfirmDeleteTripLog = function() {
-  window.globalConfirmDeleteTripLog = globalConfirmDeleteTripLog; // Expose globally
+function globalConfirmDeleteTripLog() {
   const index = window._pendingDeleteIndex;
   if (index !== undefined && index !== null) {
     journalRepo.delete(index);
     globalShowToast("Trip log deleted.");
-    window.globalRenderTripLogs();
+    globalRenderTripLogs();
     window._pendingDeleteIndex = null;
   }
-  window._confirmDeleteTripLog = window.globalConfirmDeleteTripLog;
-};
+}
+window.globalConfirmDeleteTripLog = globalConfirmDeleteTripLog;
 
 /**
  * Downloads the PDF report for a specific log entry from the history.
  */
-window.globalDownloadHistoryLogPdf = function(index, event) {
-  window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf; // Expose globally
+function globalDownloadHistoryLogPdf(index, event) {
   if (event) event.stopPropagation();
   const logs = journalRepo.getAll();
   const logEntry = logs[index];
@@ -1702,7 +1696,8 @@ window.globalDownloadHistoryLogPdf = function(index, event) {
     })
     .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalHtml; btn.disabled = false; })
     .exportJournalOnlyPdf(cleanResult);
-};
+}
+window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 
 /**
  * Renders the full details of a log entry into HTML, similar to the PDF structure.
@@ -1851,8 +1846,7 @@ function _renderLogDetailsHtml(logEntry, index) {
  * Global UI Rendering Helpers
  * Moved to global scope to ensure availability during dynamic HTML generation.
  */
-window.globalShuffleJournalPhoto = function() {
-  window.globalShuffleJournalPhoto = globalShuffleJournalPhoto; // Expose globally
+function globalShuffleJournalPhoto() {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   let newPhotoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
   while (newPhotoUrl === draft.photoUrl && window.ADVENTURE_IMAGES.length > 1) {
@@ -1861,10 +1855,10 @@ window.globalShuffleJournalPhoto = function() {
   draft.photoUrl = newPhotoUrl;
   localStorage.setItem('journal_draft', JSON.stringify(draft));
   if (typeof lastApiResult !== 'undefined' && lastApiResult) {
-    window.globalRenderTripNotesPanel(lastApiResult);
+    globalRenderTripNotesPanel(lastApiResult);
   }
-};
-window.shuffleJournalPhoto = globalShuffleJournalPhoto;
+}
+window.globalShuffleJournalPhoto = globalShuffleJournalPhoto;
 
 /**
  * Quickly populates the journal draft with 'Good' or 'Ideal' default values.
