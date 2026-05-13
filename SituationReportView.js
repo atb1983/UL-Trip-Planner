@@ -48,8 +48,8 @@ const SituationReportView = {
            style="text-align: center; padding: 24px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.4)); 
                   border: 1px solid ${nutritionColor}66; margin-bottom: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border-radius: 12px;">
         <div style="font-size: 48px; margin-bottom: 12px;">🚀</div>
-        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">TRIP READY</h3>
-        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9;">All gear is packed and verified. You are ready for adventure.</p>
+        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">READY TO GO</h3>
+        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9;">All your gear is ready. Have an amazing trip!</p>
       </div>
     `;
   },
@@ -244,8 +244,8 @@ const SituationReportView = {
   },
 
   renderVisibilityContent(data) {
-    const isNightHazard = data.title === "NIGHT MISSION" || data.title === "VISIBILITY HAZARD";
-    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${isNightHazard ? '⚠️' : ''}</b><br>` +
+    const isNightNotice = data.title === "NIGHT ADVENTURE" || data.title === "VISIBILITY NOTICE";
+    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${isNightNotice ? '⚠️' : ''}</b><br>` +
                     `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
     return `
       <div style="margin-top:8px;">${content}</div>
@@ -263,8 +263,8 @@ const SituationReportView = {
           : `We suggest ${data.clothing} due to ${data.advice}`);
     
     const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
-      `<div style="margin-bottom: 8px;">⚡ <b>Tactics:</b> ${tactics}</div>` +
-      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> profile <i style="opacity: 0.7; font-size: 0.9em;">(optimized for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
+      `<div style="margin-bottom: 8px;">⚡ <b>Planning:</b> ${tactics}</div>` +
+      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> setup <i style="opacity: 0.7; font-size: 0.9em;">(best for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
       `</div>`;
 
     return `
@@ -281,7 +281,7 @@ const SituationReportView = {
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
 
     const tacticsLine = !hasWarnings
-      ? `Operational profile: Standard layers.`
+      ? `Trip profile: Standard layers.`
       : `Prioritizing ${data.clothing} due to ${data.advice}`;
 
     const warningIndicator = hasWarnings ? `<span style="color:${strategyColor}; margin-left: 6px; font-size: 14px;" title="Tactical Alerts Active">⚠️</span>` : '';
@@ -295,7 +295,7 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: ${logisticsColor}; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> GEAR LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> TRIP LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
@@ -304,7 +304,7 @@ const SituationReportView = {
             Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
           </div>
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: ${baseColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Tactics</div>
+            <div style="color: ${baseColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Planning</div>
             ${tacticsLine}
           </div>
           <div style="margin-top:4px; opacity:0.3; font-size:0.9em; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
@@ -327,7 +327,7 @@ const SituationReportView = {
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
 
-    const terrainShieldHtml = windSpeed >= 15 ? `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 14px; color: ${navColor};">🛡️ <b>Terrain Shield:</b> Seeking the <b>${lee.fullName} (${lee.compass})</b> side of a hill or ridge will provide maximum protection from the ${windSpeed}km/h inflow.</div>` : "";
+    const terrainShieldHtml = windSpeed >= 15 ? `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 14px; color: ${navColor};">🛡️ <b>Terrain Shield:</b> The <b>${lee.fullName} (${lee.compass})</b> side of a hill will provide the best protection from the ${windSpeed}km/h wind.</div>` : "";
 
     // Granular Moon Phase mapping
     const isFullMoon = EnvironmentUtils.isHighAmbientLight(moonPhase);
@@ -373,7 +373,7 @@ const SituationReportView = {
       envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${navColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${navColor});">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create sinks. Avoid riverbeds.</div></div>`;
     }
     if (isColdExposure && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});"></span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Invert bottles to prevent freezing at the cap.</div></div>`;
-    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Anchor with rocks.</span></small><div class="custom-tooltip" style="width:200px;">Supplement stakes with rocks.</div></div>`;
+    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Secure with extra rocks.</span></small><div class="custom-tooltip" style="width:200px;">Use rocks to help your stakes in the wind.</div></div>`;
     if (rain >= 50 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">🌧️</span> <b>Heavy Rain:</b><br><span style="margin-left: 18px;">Dig a trench.</span></small><div class="custom-tooltip" style="width:200px;">Divert water from pooling.</div></div>`;
     if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Use mesh protection.</div></div>`;
     if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Check gear and body.</div></div>`;
@@ -468,7 +468,7 @@ const SituationReportView = {
 
     // Tarp Orientation Tips based on compass direction
     const orientationTips = {
-      'N': '📐 Orient ridgeline N-S; pitch the windward edge lower.',
+      'N': '📐 Set ridgeline N-S; keep the windward edge lower.',
       'NE': '📐 Orient ridgeline NE-SW; anchor windward corners first.',
       'E': '📐 Orient ridgeline E-W; keep the windward edge flush to ground.',
       'SE': '📐 Orient ridgeline SE-NW; use a low-profile storm pitch.',
@@ -517,13 +517,13 @@ const SituationReportView = {
           roseItems.join('') + 
         `</div>` +
         `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Mission Strategy</small>` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Adventure Strategy</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
-            `💡 ${isOvernight ? `Around sunset, wind will be flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Pitch the shelter ⛺ with the rear facing <b>${compass}</b> for maximum stability. <br><br>${tarpTip}` : `Wind is flowing from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Consider this when choosing exposed routes or managing your thermal layers.`}${terrainShieldHtml}` +
+            `💡 ${isOvernight ? `Around sunset, wind will be from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Set your shelter ⛺ with the back to the <b>${compass}</b> for the best stability. <br><br>${tarpTip}` : `Wind is from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Consider this when picking your path.`}${terrainShieldHtml}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 25px;">` +
-          `<div style="font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">Environmental Details</div>` +
+            `<div style="font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">Adventure Details</div>` +
           `<div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px;">` +
             `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
           `</div>` +

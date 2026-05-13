@@ -89,6 +89,7 @@ class MissionPlanner {
       deployedAt: params.deployedAt || null,
       answers: params.answers || {}, // Pass current UI answers for completion status
       logicOverridden: logicOverridden,
+      isNewTrip: params.isNewTrip || false,
       briefingOrder: clientBriefingOrder
     };
 

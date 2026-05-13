@@ -36,7 +36,7 @@
     <div class="mission-step-line" id="mline-2"></div>
     <div class="mission-step disabled locked-tab" id="mstep-summary" onclick="globalSwitchMainTab('summary')">
       <div class="step-circle">6</div>
-      <span class="step-label" data-base-label="Ready">Ready 🔒</span>
+      <span class="step-label" data-base-label="Set">Set 🔒</span>
     </div>
     <div class="mission-step-line" id="mline-3"></div>
     <div class="mission-step disabled locked-tab" id="mstep-journal" onclick="globalSwitchMainTab('journal')">
@@ -64,8 +64,8 @@
   <div id="view-briefing-tab" class="result-tab-content">
     <div id="out-status"></div>
 
-    <div id="out-briefing"></div> <!-- Main briefing card with score and general info -->
-    <div id="out-briefing-grid"></div> <!-- Interactive sections grid container -->
+    <div id="out-briefing" style="position: relative;"></div> <!-- Main overview card with score and info -->
+    <div id="out-briefing-grid"></div> <!-- Interactive sections container -->
 
     <!-- Hidden containers for components that will be moved into the grid -->
     <div class="hidden-component-container hidden">
@@ -77,7 +77,7 @@
       <?!= include('Component_AdviceTipsCard'); ?>
     </div>
     
-    <button class="btn-primary next-step-btn" onclick="switchMainTab('gear')">🛡️ REVIEW RECOMMENDED GEAR →</button>
+    <button class="btn-primary next-step-btn" onclick="switchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>
   </div>
 
   <!-- Tab 2: Gear & Packing --> 
@@ -129,8 +129,8 @@
     </div>
     
     <div id="trip-ready-indicator" class="card hidden" style="text-align: center; padding: 30px 20px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(46, 204, 113, 0.3); margin-bottom: 15px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
-      <h3 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">🚀 TRIP READY</h3>
-      <p style="color: #eee; font-size: 14px;">All gear is packed and verified. You are ready for adventure.</p>
+      <h3 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">🚀 READY TO GO</h3>
+      <p style="color: #eee; font-size: 14px;">All your gear is ready. Have a great adventure!</p>
     </div>
 
    <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
@@ -174,18 +174,18 @@
       <div id="custom-items-container"></div>
       <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
     </div>
-    <button id="btn-mission-ready" class="next-step-btn" onclick="enterMissionReadyMode()" style="margin-bottom: 20px;">🚀 TRIP READY: START ADVENTURE</button>
+    <button id="btn-mission-ready" class="next-step-btn" onclick="enterMissionReadyMode()" style="margin-bottom: 20px;">🚀 ALL SET: START ADVENTURE</button>
 
-    <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div> <!-- Spacer for sticky dashboard -->
+    <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div>
 
-    <!-- Mission Control Dashboard -->
+    <!-- Packing Dashboard -->
     <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
  <!-- Top bar -->
       <div class="dashboard-topbar">
 
     <div id="ft-legend" class="tracker-legend has-tooltip" onclick="toggleCustomTooltip(event, this)">
       ● STATUS: --
-      <div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Evaluates if your current pack weight is within your target or exceeds safety limits.</div>
+      <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Checks if your pack weight is within your target.</div>
     </div>
 
     <div
@@ -213,7 +213,7 @@
         <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="toggleCustomTooltip(event, this)">
           <small>TOTAL PACK</small>
           <div class="weight-value" style="font-size: 19px; transition: color 0.4s ease;"><span id="ft-current-weight">0.00</span><span class="unit">kg</span></div>
-          <div class="custom-tooltip" style="width: 180px;"><b>Total Pack Weight:</b> Total mission weight including everything carried and worn (Base + Consumables + Worn).</div>
+          <div class="custom-tooltip" style="width: 180px;"><b>Total Weight:</b> Your full adventure weight including everything carried and worn.</div>
         </div>
 
         <div style="flex: 0.4; display: flex; justify-content: flex-end;">
@@ -258,14 +258,14 @@
   <div id="view-summary-tab" class="result-tab-content hidden">
     <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
        <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
-       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">TRIP READY</h2>
+       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">ADVENTURE TIME</h2>
        <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
-         <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 DEPLOYED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+         <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
        </div>
        <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
        <p style="font-size: 16px; line-height: 1.7; color: #eee; max-width: 400px; margin: 0 auto;"><span id="journal-instruction"></span></p>
        <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
-         <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Unlock Trip to Edit Gear">🔓</button>
+         <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Unlock to change gear">🔓</button>
          <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.2);" title="Add to Google Calendar">🗓️</button>
        </div>
        <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
@@ -287,8 +287,8 @@
   <div id="view-completed-tab" class="result-tab-content hidden">
     <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
        <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🏆</div>
-       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP ACCOMPLISHED</h2>
-       <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete and the technical log has been securely stored in your history.</p>
+       <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP COMPLETED</h2>
+       <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete and your trip log has been added to your history.</p>
        
        <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
          <button onclick="globalDownloadTripSummary()" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 DOWNLOAD FINAL REPORT</button>
@@ -384,6 +384,35 @@
     background: linear-gradient(135deg, #2ecc71, #27ae60);
     border: 1px solid rgba(255,255,255,0.3);
     box-shadow: 0 0 20px rgba(46, 204, 113, 0.4);
+  }
+</style>
+<style>
+  /* Shuffle Background Button */
+  .shuffle-bg-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    width: 32px;
+    height: 32px;
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .shuffle-bg-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+    background: rgba(0, 0, 0, 0.5);
+    border-color: var(--accent);
   }
 </style>
 <style>

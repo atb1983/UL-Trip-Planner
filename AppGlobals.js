@@ -126,7 +126,7 @@ const SessionService = {
       // CacheService limit is 100KB per entry.
       if (data.length < 100000) {
         cache.put(key, data, 21600); // Cache for 6 hours
-        console.log(`> [CACHE] Result stored. Key: ${key.substring(0, 15)}... Size: ${(data.length / 1024).toFixed(2)}KB`);
+        console.log(`> [CACHE] Plan stored. Key: ${key.substring(0, 15)}... Size: ${(data.length / 1024).toFixed(2)}KB`);
       } else {
         console.warn("> [CACHE] Result too large for server-side cache. Skipping.");
       }
@@ -169,13 +169,13 @@ const SessionService = {
     props.setProperty('IS_MISSION_LOCKED', isLocked ? 'true' : 'false');
     
     if (isLocked) {
-      // If locking (committing), set the deployment timestamp if it's missing
+      // If locking (committing), set the trip start timestamp if it's missing
       if (!props.getProperty('MISSION_DEPLOYED_AT')) {
         const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
         props.setProperty('MISSION_DEPLOYED_AT', now);
       }
     } else {
-      // If mission is unlocked, clear the deployed timestamp as it's no longer "active"
+      // If trip is unlocked, clear the start timestamp as it's no longer "active"
       props.deleteProperty('MISSION_DEPLOYED_AT');
     }
   },
@@ -250,7 +250,7 @@ const PackingService = {
  */
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
-    console.log(`> [RPC] getGearData initiated: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
+    console.log(`> [RPC] Planning gear: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
 
     const props = PropertiesService.getUserProperties();
     const isLocked = SessionService.getLocked();
@@ -266,7 +266,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     }
     
     if (forceRefresh) {
-      console.log("> [RPC] Force refresh requested. Clearing Mission Lock...");
+      console.log("> [RPC] Force refresh requested. Clearing Trip Lock...");
       SessionService.setLocked(false);
     }
 
@@ -278,10 +278,16 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
 
     if (!forceRefresh && !forceDueToUnlock) {
       const cachedResult = SessionService.getResult(params);
-      if (cachedResult) return cachedResult;
+      if (cachedResult) {
+        cachedResult.isNewTrip = false;
+        return cachedResult;
+      }
     }
 
     SessionService.saveParams(params);
+
+    // Mark as new trip so the planner and presenter can trigger initialization logic
+    params.isNewTrip = true;
 
     // Use client-provided settings and overrides
     const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), clientSettings);
@@ -290,6 +296,9 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     if (forceDueToUnlock) {
       result.weatherRefreshedOnUnlock = true;
     }
+
+    // Mark this as a new trip since no cached result was found.
+    result.isNewTrip = true;
 
     // Store timestamp for staleness check
     props.setProperty('LAST_RESULT_TS', Date.now().toString());
@@ -371,7 +380,7 @@ function runPackingSanityCheck() {
 
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
-  // Default configuration for a fresh start: Walking selected, Solo highlighted
+  // Default setup for a fresh start: Walking selected, Solo highlighted
   const defaults = {
     activity: APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY,
     manualTemp: APP_CONSTANTS.MISSION_DEFAULTS.TEMP_BUCKET,
@@ -450,8 +459,8 @@ function getSheetUrl() {
 }
 
 function getLocationLabel(cityInput) {
-  if (typeof cityInput === "string") return cityInput || "Manual Location";
-  return "Manual Location";
+  if (typeof cityInput === "string") return cityInput || "Custom Location";
+  return "Custom Location";
 }
 
 /**
@@ -948,12 +957,12 @@ function generateAdventureGuide(name) {
   const apiKey = PropertiesService.getScriptProperties().getProperty("OPENAI_API_KEY");
   if (!apiKey) return { success: false, error: "OpenAI API Key is missing. Please add it to Script Properties." };
 
-  const prompt = `As a technical ultralight mountain guide, generate a detailed 3-day adventure itinerary for ${name}. 
+  const prompt = `As a friendly ultralight adventure guide, generate a detailed 3-day adventure itinerary for ${name}. 
   Include: 
   1. Daily milestones (Est. Distance, Elevation, Difficulty).
   2. Water window analysis (When to filter/carry).
-  3. Technical gear alerts (Micro-spikes, high-vis, bear canisters, etc).
-  4. Camping selection tactics for this terrain.
+  3. Essential gear alerts (Micro-spikes, sun protection, bear canisters, etc).
+  4. Camping selection tips for this terrain.
   Format as high-density, professional HTML. Use <h3> headers, <b> for highlights, and relevant emojis. 
   Wrap everything in a <div style="font-family: sans-serif; color: #eee; line-height: 1.6; padding: 20px;">.`;
 
@@ -965,7 +974,7 @@ function generateAdventureGuide(name) {
       payload: JSON.stringify({
         model: "gpt-4o",
         messages: [
-          { role: "system", content: "You are a professional wilderness guide planning high-performance missions." },
+          { role: "system", content: "You are a helpful wilderness guide planning fun adventures." },
           { role: "user", content: prompt }
         ],
         temperature: 0.7
