@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day') {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "") {
     if (!hourly || hourly.length === 0) return "";
 
     const now = Math.floor(Date.now() / 1000);
@@ -287,8 +287,9 @@ const SkyTimelineUI = {
     
     const astroHtml = insights.map(formatRow).join("");
     const lunarHtml = lunarInsights.map(formatRow).join("");
+    const escapedLoc = (location || "").replace(/'/g, "\\'");
     const lunarSection = lunarInsights.length > 0 ? 
-      `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog()" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
+      `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog('${escapedLoc}')" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
     
     const skyStyles = this._getStyles(trackGradient);
 

@@ -46,32 +46,24 @@ function showGearDialog() {
 }
 
 function showAstroEventsDialog(loc = null) {
-  const state = getLastMissionState();
-  const weatherMode = state.params?.weatherMode || "live";
-  const target = loc || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
-  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
-  
+  const config = AstroEventsPresenter.getDialogConfig(loc);
   const template = HtmlService.createTemplateFromFile('AstroEventsDialog');
-  template.initialCoords = JSON.stringify(coords);
-  template.events = JSON.stringify(state.result?.weather?.astroEvents || []);
-  template.initialLocation = target;
-  template.weatherMode = weatherMode;
+  template.initialCoords = JSON.stringify(config.coords);
+  template.events = JSON.stringify(config.events); // Events will be fetched client-side via RPC
+  template.initialLocation = config.location;
+  template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
   try { SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook'); } catch (e) { return html.getContent(); }
 }
 
 function showLunarPhaseDialog(loc = null) {
-  const state = getLastMissionState();
-  const weatherMode = state.params?.weatherMode || "live";
-  const target = loc || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
-  const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
-
+  const config = LunarPhasePresenter.getDialogConfig(loc);
   const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
-  template.initialCoords = JSON.stringify(coords);
-  template.events = JSON.stringify(state.result?.weather?.astroEvents || []);
-  template.initialLocation = target;
-  template.weatherMode = weatherMode;
+  template.initialCoords = JSON.stringify(config.coords);
+  template.events = JSON.stringify(config.events);
+  template.initialLocation = config.location;
+  template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
   try { SpreadsheetApp.getUi().showModalDialog(html, 'Lunar Phase Forecast'); } catch (e) { return html.getContent(); }

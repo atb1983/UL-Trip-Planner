@@ -339,7 +339,7 @@ const SituationReportPresenter = {
           const coords = weatherObj.coord || { lat: 40.41, lon: -3.70 };
           skyTimelineHtml = SkyTimelineUI.render(
             d1.hourly, d1.sunsetRaw, d1.sunriseRaw, weatherObj.moonPhase, coords, filteredAstro,
-            WeatherProcessingService.getWeatherEmoji.bind(WeatherProcessingService), duration
+            WeatherProcessingService.getWeatherEmoji.bind(WeatherProcessingService), duration, location
           );
           skyTimelineHtml += `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">📍 Celestial event tracking and astronomical windows.</div>`;
         } else {

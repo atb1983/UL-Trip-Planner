@@ -317,14 +317,14 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
  * RPC to fetch astronomical events for the UI.
  */
 function getAstroEventsData(location = null, mode = null) {
-  return WeatherCoordinator.getAstroEvents(location, mode);
+  return AstroEventsPresenter.getForecast(location, mode);
 }
 
 /**
  * RPC to fetch lunar phase data for the UI.
  */
 function getLunarForecastData(location = null, mode = null) {
-  return WeatherCoordinator.getLunarForecast(location, mode);
+  return LunarPhasePresenter.getForecast(location, mode);
 }
 
 /**
