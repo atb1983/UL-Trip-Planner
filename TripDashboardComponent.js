@@ -129,6 +129,42 @@ const TripDashboardComponent = {
         .dashboard-card-animate {
           animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
         }
+              /* Tooltip Safety - Prevents cutoffs on edges */
+        .has-tooltip, .mission-score-badge {
+          position: relative;
+        }
+        .custom-tooltip, .score-tooltip {
+          position: absolute;
+          bottom: 115%;
+          left: 50%;
+          transform: translateX(-50%);
+          background: #111;
+          color: #eee;
+          padding: 10px;
+          border-radius: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+          z-index: 1000;
+          visibility: hidden;
+          opacity: 0;
+          transition: opacity 0.2s, transform 0.2s;
+          pointer-events: none;
+          text-transform: none;
+          width: max-content;
+          min-width: 140px;
+          max-width: 250px;
+        }
+        .has-tooltip.active .custom-tooltip, .mission-score-badge.active .score-tooltip {
+          visibility: visible;
+          opacity: 1;
+          transform: translateX(-50%) translateY(-10px);
+        }
+        /* Edge specific adjustments */
+        .tooltip-left .custom-tooltip { left: 0; transform: none; }
+        .tooltip-left.active .custom-tooltip { transform: translateY(-10px); }
+        .tooltip-right .custom-tooltip, .mission-score-badge .score-tooltip { left: auto; right: 0; transform: none; }
+        .tooltip-right.active .custom-tooltip, .mission-score-badge.active .score-tooltip { transform: translateY(-10px); }
+        
         /* Use a loop or dynamic generation for staggered delays if using a CSS preprocessor, 
            otherwise standard nth-child is best for raw CSS. */
         .briefing-sections-grid > div {
