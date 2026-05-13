@@ -40,16 +40,17 @@ const SituationReportView = {
   /**
    * Renders a "Trip Ready" indicator card for the Gear tab.
    */
-  renderTripReadyIndicator(isComplete) {
+  renderTripReadyIndicator(isComplete, bgImg = "") {
     const hiddenClass = isComplete ? '' : 'hidden';
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
+    const bgStyle = bgImg ? `background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.4));`;
     return `
-      <div id="trip-ready-indicator" class="card ${hiddenClass} dashboard-card-animate" 
-           style="text-align: center; padding: 24px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.4)); 
-                  border: 1px solid ${nutritionColor}66; margin-bottom: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border-radius: 12px;">
-        <div style="font-size: 48px; margin-bottom: 12px;">🚀</div>
-        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">READY TO GO</h3>
-        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9;">All your gear is ready. Have an amazing trip!</p>
+      <div id="ready-mission-summary-card" class="card ${hiddenClass} dashboard-card-animate" 
+           style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid ${nutritionColor}; 
+                  margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 12px; ${bgStyle}">
+        <div style="font-size: 48px; margin-bottom: 12px; position: relative; z-index: 1;">🚀</div>
+        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">READY TO GO</h3>
+        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9; position: relative; z-index: 1;">All your gear is ready. Have an amazing trip!</p>
       </div>
     `;
   },

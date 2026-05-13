@@ -313,7 +313,7 @@ const SituationReportPresenter = {
         percent: packingProgressPercent,
         packedCount: packedItemsCount,
         totalCount: totalItemsCount,
-        readyIndicatorHtml: SituationReportView.renderTripReadyIndicator(isMissionPacked)
+        readyIndicatorHtml: SituationReportView.renderTripReadyIndicator(isMissionPacked, environmentalTrendsBg)
       },
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
