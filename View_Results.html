@@ -321,7 +321,24 @@
     window.open(url, '_blank');
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
-  window.openGoogleCalendarEvent = globalOpenGoogleCalendarEvent; // Alias for backward compatibility/caching issues
+  window.openGoogleCalendarEvent = globalOpenGoogleCalendarEvent; 
+
+  /**
+   * Opens the Saved Locations (Bucket List) manager modal.
+   * Resolves ReferenceError: openBucketListModal is not defined.
+   */
+  function globalOpenBucketListModal() {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withFailureHandler(err => {
+          if (typeof globalHandleError === 'function') globalHandleError(err);
+          else console.error("Bucket List Error:", err);
+        })
+        .showBucketListDialog(true); // true = disable internal selection, manager mode only
+    }
+  }
+  window.globalOpenBucketListModal = globalOpenBucketListModal;
+  window.openBucketListModal = globalOpenBucketListModal; // Alias to resolve existing menu calls
 </script>
 
 <style>

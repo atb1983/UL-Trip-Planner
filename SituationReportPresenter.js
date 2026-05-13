@@ -59,7 +59,7 @@ const SituationReportPresenter = {
     else if (isChilly) { clothingWeatherIcon = "❄️"; clothingWeatherTooltip = "Chilly Windows"; }
     else { clothingWeatherIcon = "👕"; clothingWeatherTooltip = "Standard Clothing Conditions"; }
 
-    // build comprehensive weather tooltip
+    // Build comprehensive weather tooltip
     const weatherTemp = Math.round(check.temp || targetTemp || 0);
     const weatherCondition = check.condition || "N/A";
     const weatherWind = Math.round(check.wind || 0);

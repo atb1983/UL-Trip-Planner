@@ -55,7 +55,7 @@ const AdviceModules = {
         const text = isHot ? "Critical safety margin. Prioritize shade and constant hydration." : "Critical safety margin. Prioritize staying dry.";
         ctx.add(text, "warning", title);
       }
-      if (ctx.duration === 'quick' && ctx.isNight) ctx.add("Mission starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
+      if (ctx.duration === 'quick' && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
     }
   },
   TerrainAdvice: {

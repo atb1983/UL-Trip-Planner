@@ -546,7 +546,7 @@ const SituationReportView = {
     return `
       <div id="briefing-essentials-list" style="margin-top:8px;">${items}</div>
       <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
-        📍 Primary equipment and survival essentials for this mission.
+        📍 Primary equipment and essentials for this trip.
       </div>
     `;
   },
@@ -559,7 +559,7 @@ const SituationReportView = {
         ${windGraph ? `<div class="graph-clickable-wrapper" data-graph-type="wind" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')"><div style="margin-bottom: 0;">${windGraph}<div style="text-align:center; font-size:12px; color:#777; margin-top:2px;">Wind Speed</div></div></div>` : ''}
       </div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Meteorological trend analysis for the active mission window.
+        📍 Meteorological trend analysis for the active trip window.
       </div>
     `;
   },
