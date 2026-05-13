@@ -943,7 +943,7 @@ window.globalPopulateGoodDefaults = function() {
   
   // Refresh the entire panel to show selected icons immediately
   if (lastApiResult) {
-    window.renderTripNotesPanel(lastApiResult);
+    window.globalRenderTripNotesPanel(lastApiResult);
     globalShowToast("✨ Applied Ideal Defaults");
     // Re-render tags after populating defaults
     const updatedDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
@@ -1908,7 +1908,7 @@ window.globalAddTag = function(tagText) {
   if (!draft.tags.includes(tagText)) {
     draft.tags.push(tagText);
     localStorage.setItem('journal_draft', JSON.stringify(draft));
-    window.renderTags(draft.tags);
+    window.globalRenderTags(draft.tags);
     window.debouncedSaveJournalDraft();
     
     // Add pulse animation to the header title for visual confirmation
@@ -1949,7 +1949,7 @@ window.globalRemoveTag = function(tagText) {
   if (draft.tags) {
     draft.tags = draft.tags.filter(tag => tag !== tagText);
     localStorage.setItem('journal_draft', JSON.stringify(draft));
-    window.renderTags(draft.tags);
+    window.globalRenderTags(draft.tags);
     window.debouncedSaveJournalDraft();
   }
 };
