@@ -52,9 +52,9 @@ const APP_CONSTANTS = {
     GEAR_MODIFIERS: /\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi
   },
   DYNAMIC_GEAR_KEYWORDS: ["water", "food", "electrolytes", "sunscreen", "repellent", "tweezers", "bivy", "satellite"],
-  OVERNIGHT_ONLY_GEAR: ["Stakes", "Ground Sheet", "Microfiber Towel", "Toothbrush", "Backpack"],
+  OVERNIGHT_ONLY_GEAR: ["Stakes", "Ground Sheet", "Towel", "Toothbrush", "Backpack"],
   MISSION_DEFAULTS: {
-    ACTIVITY: "Walk 🚶",
+    ACTIVITY: "Walking 🚶",
     USER_WEIGHT: 75,
     DOG_WEIGHT: 10,
     TEMP_BUCKET: "gt18"
@@ -240,14 +240,14 @@ const APP_CONSTANTS = {
     { name: "🪥 Toothbrush & Paste", weight: 0.03 } 
   ],
   GEAR_CATEGORIES: {
-    'strategy':    { color: '#f1c40f', alpha: 0.05, label: '💡 Strategy' },
-    'logistics':   { color: '#e67e22', alpha: 0.05, label: '⚙️ Logistics' },
+    'strategy':    { color: '#f1c40f', alpha: 0.05, label: '💡 Planning' },
+    'logistics':   { color: '#e67e22', alpha: 0.05, label: '⚙️ Details' },
     'environment': { color: '#1abc9c', alpha: 0.1, label: '🌍 Environment' },
-    'thermal':     { color: '#5dade2', alpha: 0.05, label: '🌡️ Thermal' },
+    'thermal':     { color: '#5dade2', alpha: 0.05, label: '🌡️ Comfort' },
     'navigation':  { color: '#a29bfe', alpha: 0.05, label: '🧭 Navigation' },
-    'safety':      { color: '#e74c3c', alpha: 0.05, label: '🩹 Safety' },
-    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ Medical' },
-    'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Intel' },
+    'safety':      { color: '#e74c3c', alpha: 0.05, label: '🩹 Care' },
+    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ First Aid' },
+    'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Insights' },
     'nutrition':   { color: '#2ecc71', alpha: 0.05, label: '🍎 Nutrition' },
     'base':        { color: '#3498db', alpha: 0.05, label: '⚙️ Base Gear' },
     'other':       { color: '#9b59b6', alpha: 0.05, label: '📦 Other' }
@@ -266,9 +266,9 @@ const APP_CONSTANTS = {
     { id: 'weather', title: 'Live Forecast' },
     { id: 'trends', title: 'Environmental Trends' },
     { id: 'tactical-pulse', title: 'Tactical Pulse' },
-    { id: 'pitch-assistant', title: 'Pitch Assistant' },
+    { id: 'pitch-assistant', title: 'Camping Guide' },
     { id: 'sky-timeline', title: 'Sky Timeline' },
-    { id: 'trip-logic', title: 'Gear Logic' },
+    { id: 'trip-logic', title: 'Smart Logic' },
     { id: 'advice-tips', title: 'Advice & Tips' }
   ]
 };

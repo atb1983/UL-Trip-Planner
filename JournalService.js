@@ -17,9 +17,9 @@ const JournalService = {
    */
   exportPdf(r) {
     try {
-      const loc = r.weather?.location || r.cityInput || "Manual Location";
+      const loc = r.weather?.location || r.cityInput || "Adventure Location";
       const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-      const act = r.activity || "Mission";
+      const act = r.activity || "Adventure";
       const mapsLink = r.weather?.coord ? `https://www.google.com/maps/search/?api=1&query=${r.weather.coord.lat},${r.weather.coord.lon}` : null;
       const isCertified = (r.briefing?.score?.value >= 90);
       const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
@@ -32,17 +32,17 @@ const JournalService = {
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
 
-      // Filter checklist for packed or worn items only as requested
+      // Filter checklist for packed or worn items only
       const packedMap = PackingService.getPackedMap();
       const checklistItems = (r.totalList || []).filter(item => item.isWorn || packedMap[item.name]);
       
-      // Define mission-aligned category order and colors
+      // Define trip-aligned category order and colors
       const categories = [
         { id: 'clothing', label: '🧥 CLOTHING', color: '#e67e22' },
         { id: 'dog', label: '🐾 CANINE GEAR', color: '#9b59b6' },
         { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: '#8b5cf6' },
         { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: '#2ecc71' },
-        { id: 'safety', label: '🩹 SAFETY & MEDICAL', color: '#e74c3c' },
+        { id: 'safety', label: '🩹 CARE & SAFETY', color: '#e74c3c' },
         { id: 'base', label: '⚙️ BASE GEAR', color: '#3498db' },
         { id: 'other', label: '📦 OTHER', color: '#95a5a6' }
       ];
@@ -133,12 +133,12 @@ const JournalService = {
         <body>
           <div class="mission-card">
             <div class="watermark">${r.briefing?.activityIcon || '🥾'}</div>
-            <div class="card-title">VERIFIED LOADOUT: ${loc}</div>
+            <div class="card-title">ADVENTURE GEAR: ${loc}</div>
             <div class="card-meta">${act} &bull; ${r.duration.toUpperCase()} &bull; ${date}</div>
             
             <div class="chip-container">
               <div class="chip">
-                <span class="chip-label">Safety Score</span>
+                <span class="chip-label">Trip Score</span>
                 <span class="chip-val" style="color: ${r.briefing?.score?.color || '#2ecc71'}">${r.briefing?.score?.value}/100</span>
               </div>
               <div class="chip">
@@ -151,30 +151,30 @@ const JournalService = {
               </div>
             </div>
             <div style="margin-top: 15px; font-size: 8px; opacity: 0.6;">
-              ${mapsLink ? `📍 Mission Datalink: ${mapsLink}` : ''}
+              ${mapsLink ? `📍 Trip Link: ${mapsLink}` : ''}
             </div>
-            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>MISSION</div>' : ''}
+            ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>ADVENTURE</div>' : ''}
           </div>
 
           <div class="section">
-            <div class="section-title">Atmospheric Context & Pulse</div>
+            <div class="section-title">Atmosphere & Live Outlook</div>
             ${dress(r.pulseContentHtml, '#3498db', '#ebf5fb')}
             ${dress(r.envTrendsContentHtml, '#3498db', '#f8f9f9')}
           </div>
 
           <div class="section">
-            <div class="section-title">Hazard Trajectory & Outlook</div>
+            <div class="section-title">Adventure Timeline & Outlook</div>
             ${dress(r.timelineContentHtml, '#f1c40f', '#fef9e7')}
             ${dress(r.forecastContentHtml, '#3498db', '#fcfcfc')}
           </div>
 
           <div class="section">
-            <div class="section-title">Environmental Strategy (Pitch Assistant)</div>
+            <div class="section-title">Camping & Pitch Guide</div>
             ${dress(r.envTacticsContentHtml, '#1abc9c', '#e8f8f5')}
           </div>
 
           <div class="section">
-            <div class="section-title">Celestial Outlook & Sky Awareness</div>
+            <div class="section-title">Sky & Celestial Outlook</div>
             ${dress(r.celestialOutlookHtml, '#9b59b6', '#f5eef8')}
           </div>
 
@@ -184,12 +184,12 @@ const JournalService = {
           </div>
 
           <div class="section">
-            <div class="section-title">Technical Mission Log (Trip Intel)</div>
+            <div class="section-title">Adventure Insights & Log</div>
             ${dress(r.techSummaryHtml, '#34495e', '#f4f6f7')}
           </div>
 
           <div class="section">
-            <div class="section-title">Tactical Gear Logic</div>
+            <div class="section-title">Planning Logic</div>
             ${dress(r.gearLogicContentHtml, '#e67e22', '#fdf2e9')}
           </div>
 
@@ -197,14 +197,14 @@ const JournalService = {
           <div class="section">
             ${(() => {
               const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
-              return `<div class="section-title">Mission Tactics & Rocket Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
+              return `<div class="section-title">Trip Planning & Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
             })()}
-            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Tactical Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
+            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
             ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
 
           <div class="section">
-            <div class="section-title">Trip Logistics</div>
+            <div class="section-title">Trip Details</div>
             ${dress(r.nutritionSummaryHtml)}
           </div>
 
@@ -214,7 +214,7 @@ const JournalService = {
           </div>
 
           <div class="footer">
-            Mission Intelligence System &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Verified on ${date}
+            Trip Planning System &bull; ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v1.4'} &bull; Created on ${date}
           </div>
         </body>
         </html>`;
