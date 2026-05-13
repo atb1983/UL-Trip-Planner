@@ -135,15 +135,19 @@ const AdviceModules = {
       if (month >= 5 && month <= 7) {
         ctx.add("Peak harvest season in rural Spain. Expect heavy machinery on tracks and intense field activity during cooler early mornings and late evenings.", "rural", "🚜 HARVEST PEAK");
       }
-      
       // Autumn sowing
       if (month >= 8 && month <= 10) {
         ctx.add("Autumn sowing season: Expect intermittent tractor movement and soil preparation on rural tracks.", "rural", "🚜 AGRO ACTIVITY");
       }
 
+      ctx.add("Respect private property: Always close gates behind you to prevent livestock from escaping. Do not disturb farm animals.", "rural", "🐄 FARM ETIQUETTE");
+      if (month >= 3 && month <= 10) { // Broader season for farm dog activity
+        ctx.add("Be aware of farm dogs, especially near isolated cortijos or livestock. Approach cautiously and avoid sudden movements.", "rural", "🐕 FARM DOGS");
+      }
+
       // Chemical/Irrigation alerts
       if (month >= 2 && month <= 8) {
-        ctx.add("Chemical spraying window (March-August): If you see tractor lights in fields at night, move upwind. Avoid drinking from 'Acequias' (irrigation channels) due to runoff.", "rural", "🧪 AGRO-CHEMICAL ALERT");
+        ctx.add("Chemical spraying window (March-August): If you see tractor lights in fields at night, move upwind to avoid drift. Avoid drinking from 'Acequias' (irrigation channels) due to potential runoff.", "rural", "🧪 AGRO-CHEMICAL ALERT");
       }
       if (month >= 3 && month <= 9) {
         ctx.add("Irrigation hazard: Tracks near channels can be extremely slippery. Avoid walking on concrete edges of water channels.", "rural", "💧 SLIPPERY TRACKS");
@@ -166,15 +170,19 @@ const AdviceModules = {
       const isWeekend = [6, 0].includes(day);
 
       if (isSeason && isWeekend) {
-        ctx.add("Peak hunting weekend. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles). Activity is highest at sunrise and sunset.", "rural", "🏹 HUNTING PEAK");
+        ctx.add("Peak hunting weekend. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles). Activity is highest at sunrise and sunset. Wear bright colors.", "rural", "🏹 HUNTING PEAK");
       }
-      
+
       if (isSeason && ctx.isNight) {
         ctx.add("Night hunting (Wild Boar control) may be active. If moving after dark, use a headlamp to ensure you are identified by hunters in fixed positions.", "rural", "🐗 NIGHT HUNTING");
       }
 
       if (isSeason) {
         ctx.add("If you hear multiple shots or see groups with dogs (Montería), stay on main firebreaks. If you must cross a valley, make noise or wear bright colors to be identified.", "rural", "🏹 BALLISTIC SAFETY");
+        ctx.add("Avoid hunting blinds and high seats. They are often camouflaged and can be dangerous if you are not seen.", "rural", "⚠️ HUNTING BLINDS");
+        ctx.add("Check local hunting calendars ('calendario de caza') for specific dates and zones, especially if planning off-trail routes.", "rural", "🗓️ HUNTING CALENDAR");
+        ctx.add("Always wear bright, visible clothing (e.g., blaze orange or bright yellow) when in rural areas during hunting season, even if not on a weekend.", "rural", "🟠 VISIBLE CLOTHING");
+
       }
     }
   },
@@ -188,8 +196,9 @@ const AdviceModules = {
       if (isSpain) {
         ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA");
       }
-
-      ctx.add("Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks.", "tip", "🥷 STEALTH TACTICS");
+      ctx.add("Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks. Leave no trace.", "tip", "🥷 STEALTH TACTICS");
+      ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE");
+      ctx.add("Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", "tip", "💧 WATER SOURCE ETIQUETTE");
 
       if (ctx.isNight) {
         ctx.add("Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", "tip", "🔦 LIGHT DISCIPLINE");
@@ -212,13 +221,24 @@ const AdviceModules = {
         ctx.add("Mosquito activity is high, especially near irrigation channels and wetlands. Use mesh and repellent at dusk/dawn.", "rural", "🦟 MOSQUITO ALERT");
       }
 
+      // Wild Boar
+      if (month >= 8 || month <= 2) { // Peak activity late summer to winter
+        ctx.add("Wild boar are active, especially at night. Avoid disturbing them and secure food properly. If encountered, make noise and slowly back away.", "rural", "🐗 WILD BOAR ALERT");
+      }
+
       // Snakes: Spring to Autumn
       if (month >= 2 && month <= 9) {
-        ctx.add("Snakes are active. Be cautious around stone walls, rock piles, and sunny scrubland.", "rural", "🐍 REPTILE ALERT");
+        ctx.add("Snakes are active. Be cautious around stone walls, rock piles, and sunny scrubland. Watch your step and avoid putting hands where you can't see.", "rural", "🐍 REPTILE ALERT");
+      }
+
+      // General wildlife
+      if (month >= 3 && month <= 6) { // Nesting/breeding season
+        ctx.add("Wildlife breeding season: Be extra cautious not to disturb nesting birds or young animals. Keep a respectful distance.", "rural", "🐣 WILDLIFE BREEDING");
       }
 
       // Guard Dogs
       ctx.add("Livestock areas: If you encounter Mastins (guard dogs), stay calm, do not run, and slowly create distance. They are protecting their flock.", "rural", "🐕 GUARD DOGS");
+      ctx.add("Do not feed wild animals. It habituates them to humans and can lead to aggressive behavior and dependency.", "rural", "🚫 DO NOT FEED");
     }
   },
   FloodAdvice: {
@@ -235,7 +255,19 @@ const AdviceModules = {
       const hasRain = (ctx.maxRain || 0) > 20 || (ctx.weatherObj && ctx.weatherObj.recentRain);
 
       if (isFloodMonth && hasRain) {
-        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds) or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD");
+        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD");
+        ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT");
+      }
+    }
+  },
+  NavigationAdvice: {
+    check(ctx) {
+      if (ctx.duration === 'overnight' || ctx.duration === 'day') {
+        ctx.add("Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", "tip", "🗺️ ANALOG NAVIGATION");
+        ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION");
+      }
+      if (ctx.isNight) {
+        ctx.add("Night navigation is challenging. Confirm your route and waypoints before dark. Use a headlamp with a red-light mode.", "warning", "🔦 NIGHT NAVIGATION");
       }
     }
   },

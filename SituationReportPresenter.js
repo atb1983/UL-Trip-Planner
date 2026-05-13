@@ -235,6 +235,48 @@ const SituationReportPresenter = {
     const actLower = activity.toLowerCase();
     const actEmoji = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
 
+    const weatherCardData = {
+      // Current (Now Column)
+      'w-now-temp': Math.round(parseFloat(check.temp || 0)) + "°C",
+      'w-now-icon': WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+      'w-now-feel': "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
+      'w-now-wind': (check.wind || 0) + " km/h",
+      'w-now-rain': (check.rain || 0) + "%",
+      'w-now-hum': (check.humidity || 0) + "%",
+      
+      // Today Overview & Astro
+      'd1-label-main': `🗓️ ${d1Info.name.toUpperCase()} (${d1.dateLabel})`,
+      'sunrise-today': d1.sunrise,
+      'sunset-today': d1.sunset,
+      'w-peak-time-header': "@" + d1.peakTime,
+      'w-today-min-time-header': "@" + d1.coldTime,
+
+      // Today Max (t1) and Min (t2)
+      't1-temp': Math.round(parseFloat(d1.peak.temp || 0)) + "°C",
+      't1-icon': WeatherProcessingService.getWeatherEmoji(d1.peak.condition, false),
+      't1-feel': "Feels " + d1.peak.feel,
+      't1-wind': d1.peak.wind + " km/h",
+      't1-rain': d1.peak.rain + "%",
+      't1-hum': d1.peak.humidity + "%",
+      't2-temp': Math.round(parseFloat(d1.cold.temp || 0)) + "°C",
+      't2-icon': WeatherProcessingService.getWeatherEmoji(d1.cold.condition, true),
+      't2-feel': "Feels " + d1.cold.feel,
+      't2-wind': d1.cold.wind + " km/h",
+      't2-rain': d1.cold.rain + "%",
+      't2-hum': d1.cold.humidity + "%",
+
+      // Tomorrow Overview (t3 Min, t4 Max)
+      'd2-label': weatherObj.days[startIdx + 1] ? `🗓️ TOMORROW (${weatherObj.days[startIdx + 1].dateLabel})` : "🗓️ TOMORROW (--)",
+      'w-cold-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].coldTime : "@--:--",
+      'w-tom-peak-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].peakTime : "@--:--",
+      't3-temp': weatherObj.days[startIdx + 1] ? Math.round(parseFloat(weatherObj.days[startIdx + 1].cold.temp || 0)) + "°C" : "--°C",
+      't3-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].cold.condition, true) : "",
+      't3-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].cold.feel : "Feels --°C",
+      't4-temp': weatherObj.days[startIdx + 1] ? Math.round(weatherObj.days[startIdx + 1].peak.temp) + "°C" : "--°C",
+      't4-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].peak.condition, false) : "",
+      't4-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].peak.feel : "Feels --°C"
+    };
+
     const report = {
       briefing: { 
         score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
@@ -248,47 +290,7 @@ const SituationReportPresenter = {
           condition: check.condition || "Clear",
           icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
         },
-        weatherCard: {
-          // Current (Now Column)
-          'w-now-temp': Math.round(parseFloat(check.temp || 0)) + "°C",
-          'w-now-icon': WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
-          'w-now-feel': "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
-          'w-now-wind': (check.wind || 0) + " km/h",
-          'w-now-rain': (check.rain || 0) + "%",
-          'w-now-hum': (check.humidity || 0) + "%",
-          
-          // Today Overview & Astro
-          'd1-label-main': `🗓️ ${d1Info.name.toUpperCase()} (${d1.dateLabel})`,
-          'sunrise-today': d1.sunrise,
-          'sunset-today': d1.sunset,
-          'w-peak-time-header': "@" + d1.peakTime,
-          'w-today-min-time-header': "@" + d1.coldTime,
-
-          // Today Max (t1) and Min (t2)
-          't1-temp': Math.round(parseFloat(d1.peak.temp || 0)) + "°C",
-          't1-icon': WeatherProcessingService.getWeatherEmoji(d1.peak.condition, false),
-          't1-feel': "Feels " + d1.peak.feel,
-          't1-wind': d1.peak.wind + " km/h",
-          't1-rain': d1.peak.rain + "%",
-          't1-hum': d1.peak.humidity + "%",
-          't2-temp': Math.round(parseFloat(d1.cold.temp || 0)) + "°C",
-          't2-icon': WeatherProcessingService.getWeatherEmoji(d1.cold.condition, true),
-          't2-feel': "Feels " + d1.cold.feel,
-          't2-wind': d1.cold.wind + " km/h",
-          't2-rain': d1.cold.rain + "%",
-          't2-hum': d1.cold.humidity + "%",
-
-          // Tomorrow Overview (t3 Min, t4 Max)
-          'd2-label': weatherObj.days[startIdx + 1] ? `🗓️ TOMORROW (${weatherObj.days[startIdx + 1].dateLabel})` : "🗓️ TOMORROW (--)",
-          'w-cold-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].coldTime : "@--:--",
-          'w-tom-peak-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].peakTime : "@--:--",
-          't3-temp': weatherObj.days[startIdx + 1] ? Math.round(parseFloat(weatherObj.days[startIdx + 1].cold.temp || 0)) + "°C" : "--°C",
-          't3-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].cold.condition, true) : "",
-          't3-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].cold.feel : "Feels --°C",
-          't4-temp': weatherObj.days[startIdx + 1] ? Math.round(weatherObj.days[startIdx + 1].peak.temp) + "°C" : "--°C",
-          't4-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].peak.condition, false) : "",
-          't4-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].peak.feel : "Feels --°C"
-        },
+        weatherCard: weatherCardData,
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
@@ -347,7 +349,7 @@ const SituationReportPresenter = {
       essentialsList: essentials,
       advice: adviceList,
       adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`,
-      weatherCard: report.briefing.weatherCard,
+      weatherCard: weatherCardData,
       gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
       journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "TRIP LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
       primaryAstroEventSummary: primaryAstroEventSummary,
