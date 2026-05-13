@@ -115,10 +115,70 @@ const AdviceModules = {
   },
   TickAdvice: {
     check(ctx) {
-      const month = new Date().getMonth();
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const month = date.getMonth();
       // Ticks are active March (2) to October (9) when temps are above 4°C
       if (month >= 2 && month <= 9 && (ctx.temp || 0) > 4) {
         ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT");
+      }
+    }
+  },
+  AgricultureAdvice: {
+    check(ctx) {
+      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
+      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
+      if (!isSpain) return;
+
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const month = date.getMonth(); // 0-11
+      // Summer Harvest: June (5), July (6), August (7)
+      if (month >= 5 && month <= 7) {
+        ctx.add("Peak harvest season in rural Spain. Expect heavy machinery on tracks and intense field activity during cooler early mornings and late evenings.", "rural", "🚜 HARVEST PEAK");
+      }
+
+      // Chemical/Irrigation alerts
+      if (month >= 2 && month <= 8) {
+        ctx.add("Spring/Summer chemical spraying: If you see tractor lights in fields at night, move upwind to avoid drift. Avoid drinking from 'Acequias' (irrigation channels) even if filtered.", "rural", "🧪 AGRO-CHEMICAL ALERT");
+      }
+      if (month >= 4 && month <= 9) {
+        ctx.add("Irrigation tracks can be extremely slippery when wet. Avoid walking on the narrow concrete edges of water channels.", "rural", "💧 IRRIGATION HAZARD");
+      }
+    }
+  },
+  HuntingAdvice: {
+    check(ctx) {
+      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
+      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
+      if (!isSpain) return;
+
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const month = date.getMonth(); // 0-11
+      const day = date.getDay(); // 0-6 (0 is Sunday)
+      
+      // General Season: October (9) to February (1)
+      const isSeason = (month >= 9 || month <= 1);
+      // High activity on weekends: Thu(4), Fri(5), Sat(6), Sun(0)
+      const isWeekend = [4, 5, 6, 0].includes(day);
+
+      if (isSeason && isWeekend) {
+        ctx.add("Active hunting season. Weekend activity is common. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles).", "rural", "🏹 HUNTING SEASON");
+      }
+
+      if (isSeason) {
+        ctx.add("If you hear multiple shots or see groups with dogs (Montería), stay on main firebreaks. If you must cross a valley, make noise or wear bright colors to be identified.", "rural", "🏹 BALLISTIC SAFETY");
+      }
+    }
+  },
+  StealthCampingAdvice: {
+    check(ctx) {
+      if (ctx.duration !== 'overnight') return;
+      
+      ctx.add("Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks.", "tip", "🥷 STEALTH TACTICS");
+      
+      if (ctx.isNight) {
+        ctx.add("Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", "tip", "🔦 LIGHT DISCIPLINE");
+        ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION");
+        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to avoid smoke and light signatures.", "warning", "🚫 NO FIRES");
       }
     }
   },

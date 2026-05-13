@@ -26,7 +26,7 @@ const SituationReportPresenter = {
     });
 
     // 5. Planning Advice & Section Counters
-    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode });
+    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = adviceList.filter(a => a.type === 'tip').length;
     const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
