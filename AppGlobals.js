@@ -397,7 +397,7 @@ function getLastMissionState() {
   // to ensure the UI can correctly highlight a valid option after a reset.
   let defaultActivity = APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY;
   try {
-    const syncedNames = getSyncedGearNames();
+     const syncedNames = getSyncedGearNames();
     if (syncedNames.length > 0) defaultActivity = syncedNames[0];
   } catch (e) { console.warn("Default activity resolution failed:", e.message); }
 
