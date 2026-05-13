@@ -472,10 +472,16 @@ const SituationReportView = {
 
       if (!content) return `<div></div>`;
 
-      return `<div class="${interactive ? 'has-tooltip' : ''}" ${interactive ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} ` +
+      // Determine horizontal alignment based on grid column to prevent cutoffs
+      const column = gridIdx % 5;
+      let alignClass = "";
+      if (column === 0) alignClass = "tooltip-left";
+      if (column === 4) alignClass = "tooltip-right";
+
+      return `<div class="${interactive ? 'has-tooltip' : ''} ${alignClass}" ${interactive ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} ` +
              `style="display:flex; align-items:center; justify-content:center; position:relative; cursor:${interactive ? 'help' : 'default'}; ${style}">` +
                `${content}` +
-               (interactive ? `<div class="custom-tooltip" style="width: 130px; font-size: 10px; line-height: 1.3; padding: 8px;">${tooltip}</div>` : "") +
+               (interactive ? `<div class="custom-tooltip" style="min-width: 130px; font-size: 10px; line-height: 1.3; padding: 8px;">${tooltip}</div>` : "") +
              `</div>`;
     });
 
