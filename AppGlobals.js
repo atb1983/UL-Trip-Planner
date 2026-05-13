@@ -109,8 +109,16 @@ const ErrorHandler = {
 
 const SessionService = {
   saveParams(params) { 
-    // Mission parameters are now managed client-side in localStorage to minimize PropertiesService usage.
-    // Server-side persistence for raw parameter state is discontinued.
+    if (!params) return;
+    try {
+      const props = PropertiesService.getUserProperties();
+      // Prune heavy properties to stay within PropertiesService limits
+      const safeParams = { ...params };
+      delete safeParams.clientOverrides;
+      delete safeParams.clientPackedState;
+      delete safeParams.clientAnswers;
+      props.setProperty('LAST_MISSION_PARAMS', JSON.stringify(safeParams));
+    } catch (e) { console.warn("Session save failed:", e.message); }
   },
   
   /**
@@ -380,9 +388,22 @@ function runPackingSanityCheck() {
 
 function getLastMissionState() {
   const props = PropertiesService.getUserProperties();
+  
+  // Recover last used mission parameters if available on the server
+  const savedParams = props.getProperty('LAST_MISSION_PARAMS');
+  const lastParams = savedParams ? JSON.parse(savedParams) : null;
+
+  // Resolve the default activity: prefer the first item in the synced library 
+  // to ensure the UI can correctly highlight a valid option after a reset.
+  let defaultActivity = APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY;
+  try {
+    const syncedNames = getSyncedGearNames();
+    if (syncedNames.length > 0) defaultActivity = syncedNames[0];
+  } catch (e) { console.warn("Default activity resolution failed:", e.message); }
+
   // Default setup for a fresh start: Walking selected, Solo highlighted
   const defaults = {
-    activity: APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY,
+    activity: defaultActivity,
     manualTemp: APP_CONSTANTS.MISSION_DEFAULTS.TEMP_BUCKET,
     cityInput: "",
     weatherMode: "live",
@@ -396,7 +417,7 @@ function getLastMissionState() {
   };
 
   return {
-    params: defaults,
+    params: lastParams || defaults,
     result: null, // Result is managed client-side in localStorage
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt()
