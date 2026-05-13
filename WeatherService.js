@@ -37,7 +37,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   formatSlot(match, isRealTime = false) {
-    if (!match) return { temp: "--°C", feel: "--°C", wind: "-- km/h", rain: "--%", humidity: "--%", condition: "Unknown", thermalIcon: "" };
+    if (!match) return { temp: 0, feel: "0°C", wind: 0, rain: 0, humidity: 0, condition: "Unknown", thermalIcon: "" };
     
     // Reverted to 2.5 data structure
     const tempVal = Math.round(match.main ? match.main.temp : (match.temp || 0));

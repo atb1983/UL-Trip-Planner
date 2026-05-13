@@ -135,13 +135,18 @@ const AdviceModules = {
       if (month >= 5 && month <= 7) {
         ctx.add("Peak harvest season in rural Spain. Expect heavy machinery on tracks and intense field activity during cooler early mornings and late evenings.", "rural", "🚜 HARVEST PEAK");
       }
+      
+      // Autumn sowing
+      if (month >= 8 && month <= 10) {
+        ctx.add("Autumn sowing season: Expect intermittent tractor movement and soil preparation on rural tracks.", "rural", "🚜 AGRO ACTIVITY");
+      }
 
       // Chemical/Irrigation alerts
       if (month >= 2 && month <= 8) {
-        ctx.add("Spring/Summer chemical spraying: If you see tractor lights in fields at night, move upwind to avoid drift. Avoid drinking from 'Acequias' (irrigation channels) even if filtered.", "rural", "🧪 AGRO-CHEMICAL ALERT");
+        ctx.add("Chemical spraying window (March-August): If you see tractor lights in fields at night, move upwind. Avoid drinking from 'Acequias' (irrigation channels) due to runoff.", "rural", "🧪 AGRO-CHEMICAL ALERT");
       }
-      if (month >= 4 && month <= 9) {
-        ctx.add("Irrigation tracks can be extremely slippery when wet. Avoid walking on the narrow concrete edges of water channels.", "rural", "💧 IRRIGATION HAZARD");
+      if (month >= 3 && month <= 9) {
+        ctx.add("Irrigation hazard: Tracks near channels can be extremely slippery. Avoid walking on concrete edges of water channels.", "rural", "💧 SLIPPERY TRACKS");
       }
     }
   },
@@ -154,14 +159,18 @@ const AdviceModules = {
       const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
       const month = date.getMonth(); // 0-11
       const day = date.getDay(); // 0-6 (0 is Sunday)
-      
+
       // General Season: October (9) to February (1)
       const isSeason = (month >= 9 || month <= 1);
-      // High activity on weekends: Thu(4), Fri(5), Sat(6), Sun(0)
-      const isWeekend = [4, 5, 6, 0].includes(day);
+      // High activity on weekends per Spanish data: Sat(6), Sun(0)
+      const isWeekend = [6, 0].includes(day);
 
       if (isSeason && isWeekend) {
-        ctx.add("Active hunting season. Weekend activity is common. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles).", "rural", "🏹 HUNTING SEASON");
+        ctx.add("Peak hunting weekend. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles). Activity is highest at sunrise and sunset.", "rural", "🏹 HUNTING PEAK");
+      }
+      
+      if (isSeason && ctx.isNight) {
+        ctx.add("Night hunting (Wild Boar control) may be active. If moving after dark, use a headlamp to ensure you are identified by hunters in fixed positions.", "rural", "🐗 NIGHT HUNTING");
       }
 
       if (isSeason) {
@@ -172,13 +181,61 @@ const AdviceModules = {
   StealthCampingAdvice: {
     check(ctx) {
       if (ctx.duration !== 'overnight') return;
-      
+
+      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
+      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
+
+      if (isSpain) {
+        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA");
+      }
+
       ctx.add("Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks.", "tip", "🥷 STEALTH TACTICS");
-      
+
       if (ctx.isNight) {
         ctx.add("Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", "tip", "🔦 LIGHT DISCIPLINE");
         ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION");
         ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to avoid smoke and light signatures.", "warning", "🚫 NO FIRES");
+      }
+    }
+  },
+  WildlifeAdvice: {
+    check(ctx) {
+      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
+      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
+      if (!isSpain) return;
+
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const month = date.getMonth();
+
+      // Mosquitoes: April (3) to October (9)
+      if (month >= 3 && month <= 9) {
+        ctx.add("Mosquito activity is high, especially near irrigation channels and wetlands. Use mesh and repellent at dusk/dawn.", "rural", "🦟 MOSQUITO ALERT");
+      }
+
+      // Snakes: Spring to Autumn
+      if (month >= 2 && month <= 9) {
+        ctx.add("Snakes are active. Be cautious around stone walls, rock piles, and sunny scrubland.", "rural", "🐍 REPTILE ALERT");
+      }
+
+      // Guard Dogs
+      ctx.add("Livestock areas: If you encounter Mastins (guard dogs), stay calm, do not run, and slowly create distance. They are protecting their flock.", "rural", "🐕 GUARD DOGS");
+    }
+  },
+  FloodAdvice: {
+    check(ctx) {
+      const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
+      const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
+      if (!isSpain) return;
+
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const month = date.getMonth();
+      
+      // Flash flood risk (Autumn/Spring storms)
+      const isFloodMonth = [2, 3, 4, 8, 9, 10].includes(month);
+      const hasRain = (ctx.maxRain || 0) > 20 || (ctx.weatherObj && ctx.weatherObj.recentRain);
+
+      if (isFloodMonth && hasRain) {
+        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds) or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD");
       }
     }
   },

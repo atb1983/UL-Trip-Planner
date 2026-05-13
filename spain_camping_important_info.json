@@ -1,0 +1,311 @@
+{
+  "country": "Spain",
+  "scope": "General Spain-wide outdoor, camping, agriculture, hunting, fire, environmental and health-related guidance (regional laws may vary).",
+  "sources": {
+    "miteco": "https://www.miteco.gob.es",
+    "red_parques_nacionales": "https://www.miteco.gob.es/es/red-parques-nacionales/",
+    "boe": "https://www.boe.es",
+    "proteccion_civil": "https://www.proteccioncivil.es",
+    "castilla_la_mancha_hunting": "https://www.castillalamancha.es/actualidad/galeriaimagenes/el-gobierno-regional-publica-la-nueva-orden-de-vedas-que-fija-los-periodos-habiles-de-caza-y-vedas-0",
+    "fedme": "https://fedme.es"
+  },
+  "agriculture": {
+    "spring_march_june": {
+      "activity_level": "low_to_moderate",
+      "activities": [
+        "weed control",
+        "fertilisation",
+        "tractor passes",
+        "crop treatments"
+      ],
+      "human_presence": "occasional",
+      "night_activity": "rare"
+    },
+    "summer_june_august": {
+      "activity_level": "very_high",
+      "activities": [
+        "harvest",
+        "combine harvesters",
+        "continuous machinery movement",
+        "grain transport"
+      ],
+      "human_presence": "high",
+      "night_activity": "possible during harvest"
+    },
+    "autumn_september_november": {
+      "activity_level": "moderate",
+      "activities": [
+        "ploughing",
+        "soil preparation",
+        "sowing winter cereals"
+      ],
+      "human_presence": "intermittent",
+      "night_activity": "rare"
+    },
+    "winter_december_february": {
+      "activity_level": "very_low",
+      "activities": [
+        "minimal machinery use",
+        "field dormancy"
+      ],
+      "human_presence": "low",
+      "night_activity": "almost none"
+    }
+  },
+  "hunting": {
+    "general_season": {
+      "typical_range": "October to February",
+      "activity_level": "moderate_to_high_on_weekends",
+      "common_times": [
+        "sunrise to mid-morning",
+        "late afternoon before sunset"
+      ]
+    },
+    "small_game": {
+      "species": [
+        "rabbit",
+        "partridge",
+        "wood pigeon"
+      ],
+      "peak_days": [
+        "Saturday",
+        "Sunday"
+      ]
+    },
+    "big_game": {
+      "species": [
+        "wild boar",
+        "deer"
+      ],
+      "activity_pattern": "localized organized hunts"
+    },
+    "night_hunting": {
+      "allowed": "restricted_exception",
+      "details": "Wild boar control hunts from fixed positions may be authorized."
+    }
+  },
+  "camping": {
+    "general_rule": {
+      "wild_camping_status": "generally_prohibited_or_restricted",
+      "notes": [
+        "Each autonomous community regulates camping independently.",
+        "Most regions prohibit visible or permanent camping outside official campsites."
+      ]
+    },
+    "forbidden_or_sensitive_areas": {
+      "national_parks": {
+        "status": "strictly_forbidden",
+        "examples": [
+          "Picos de Europa",
+          "Sierra Nevada National Park",
+          "Ordesa y Monte Perdido",
+          "Doñana"
+        ]
+      },
+      "natural_parks": {
+        "status": "usually_restricted"
+      },
+      "coastal_areas": {
+        "status": "commonly_prohibited"
+      },
+      "private_land": {
+        "status": "permission_required"
+      },
+      "active_agricultural_land": {
+        "status": "discouraged_or_prohibited"
+      },
+      "hunting_grounds_cotos": {
+        "status": "not_recommended"
+      }
+    },
+    "sometimes_tolerated": {
+      "remote_scrubland": {
+        "conditions": [
+          "far from tourism",
+          "far from houses",
+          "minimal visibility"
+        ]
+      },
+      "high_mountain_bivouac": {
+        "conditions": [
+          "one-night bivouac",
+          "sunset to sunrise",
+          "small non-permanent setup"
+        ]
+      }
+    },
+    "low_profile_behavior": [
+      "arrive late",
+      "leave early",
+      "single small tent",
+      "no noise",
+      "no fire",
+      "leave no trace"
+    ]
+  },
+  "fire_rules": {
+    "high_risk_fire_season": {
+      "typical_range": "June to October"
+    },
+    "campfires": {
+      "summer": "almost_always_prohibited",
+      "winter": "sometimes_allowed_with_permits"
+    },
+    "portable_stoves": {
+      "gas_stoves": {
+        "summer": "sometimes_restricted",
+        "winter": "more_tolerated"
+      }
+    },
+    "fire_detection_risk": {
+      "major_risk_factors": [
+        "smoke",
+        "light visible at distance",
+        "fire smell",
+        "wind",
+        "dry vegetation"
+      ]
+    }
+  },
+  "health_and_environmental_hazards": {
+    "mosquitoes": {
+      "general_activity_period": "April to October",
+      "peak_activity": {
+        "months": [
+          "June",
+          "July",
+          "August",
+          "September"
+        ],
+        "times": [
+          "sunset",
+          "night",
+          "sunrise"
+        ]
+      },
+      "high_risk_areas": [
+        "rivers",
+        "wetlands",
+        "rice fields",
+        "reservoirs",
+        "irrigation channels",
+        "stagnant water"
+      ],
+      "low_risk_areas": [
+        "dry inland scrubland",
+        "windy plateaus",
+        "dry cereal fields"
+      ],
+      "prevention": [
+        "repellent",
+        "tent mesh",
+        "long sleeves"
+      ]
+    },
+    "ticks": {
+      "general_activity_period": "March to October",
+      "peak_activity": [
+        "April",
+        "May",
+        "June"
+      ],
+      "high_risk_areas": [
+        "tall grass",
+        "forest edges",
+        "dense scrub",
+        "livestock areas"
+      ],
+      "lower_risk_areas": [
+        "dry open terrain",
+        "rocky areas",
+        "short grass"
+      ],
+      "health_risks": [
+        "tick bites",
+        "Lyme disease",
+        "Mediterranean spotted fever"
+      ],
+      "prevention": [
+        "check socks and legs",
+        "light-colored clothing",
+        "repellent",
+        "body inspection after hiking"
+      ]
+    },
+    "wild_boars": {
+      "activity_pattern": [
+        "night",
+        "dawn"
+      ],
+      "risk_level": "usually_low"
+    },
+    "snakes": {
+      "general_activity_period": "Spring to early autumn",
+      "risk_level": "low",
+      "high_risk_areas": [
+        "rock piles",
+        "stone walls",
+        "sunny scrubland"
+      ]
+    },
+    "heat_and_sun": {
+      "high_risk_period": "June to September",
+      "major_risks": [
+        "heat exhaustion",
+        "dehydration",
+        "sun exposure"
+      ],
+      "highest_risk_times": [
+        "13:00-18:00"
+      ]
+    },
+    "wind_and_dust": {
+      "common_in": [
+        "Castilla-La Mancha",
+        "Aragón",
+        "dry plateaus"
+      ],
+      "high_wind_warning": {
+        "moderate": "20-30 km/h gusts",
+        "high": "40+ km/h gusts"
+      }
+    },
+    "stray_dogs_and_guard_dogs": {
+      "common_locations": [
+        "livestock areas",
+        "isolated farms"
+      ],
+      "recommended_behavior": [
+        "stay calm",
+        "do not run",
+        "slowly create distance"
+      ]
+    },
+    "water_and_flooding": {
+      "risk_periods": [
+        "autumn storms",
+        "spring storms"
+      ],
+      "high_risk_locations": [
+        "dry riverbeds",
+        "ramblas",
+        "seasonal streams"
+      ]
+    }
+  },
+  "visibility_and_detection": {
+    "low_visibility_conditions": [
+      "dry scrubland",
+      "winter",
+      "outside hunting season",
+      "no lights or fires"
+    ],
+    "high_visibility_conditions": [
+      "summer harvest season",
+      "weekend hunting season",
+      "visible tents",
+      "light sources at night",
+      "smoke or fire"
+    ]
+  }
+}
