@@ -331,8 +331,8 @@ const SkyTimelineUI = {
     const isPartlyCloudy = (slot.clouds || 0) > 15 && (slot.clouds || 0) <= 50;
     const isCloudy = (slot.clouds || 0) > 50;
     const isCloudyOrPartly = isCloudy || isPartlyCloudy;
-    const isHumid = (slot.humidity || 0) >= 85;
-    const isHot = (slot.temp || 0) >= 30;
+    const isHumid = parseFloat(slot.humidity || 0) >= 85;
+    const isHot = (slot.temp || 0) >= 35; // Align with T.THERMAL_CRITICAL_HIGH (35)
     const isCold = (slot.temp || 0) <= 5;
 
     // 1. Calculate Star Opacity
