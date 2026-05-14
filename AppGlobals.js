@@ -1082,22 +1082,36 @@ function migrateToMongoDB() {
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
 function getFavoritePlaces(lat, lon) {
+    console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}`);
+
   const props = PropertiesService.getUserProperties();
   const stored = props.getProperty('FAVORITE_PLACES');
-  let favorites = stored ? JSON.parse(stored) : [];
-  console.log(`> [BUCKET] Retrieved ${favorites.length} saved favorites.`);
+    console.log(`> [BUCKET] Raw storage retrieval length: ${stored ? stored.length : 0} chars.`);
+
+   let favorites = [];
+  try {
+    favorites = stored ? JSON.parse(stored) : [];
+    if (!Array.isArray(favorites)) {
+      console.warn("> [BUCKET] Data retrieved is not an array. Resetting to empty.");
+      favorites = [];
+    }
+  } catch (e) {
+    console.error(`> [BUCKET] JSON Parse Failure: ${e.message}`);
+    favorites = [];
+  }
+
+  console.log(`> [BUCKET] Parsed ${favorites.length} persistent records.`);
   
   // If coordinates are provided, supplement favorites with dynamic nearby discovery
   const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);
   if (hasCoords) {
-    console.log(`> [BUCKET] Coordinates detected (${lat}, ${lon}). Initiating discovery scan...`);
+    console.log(`> [BUCKET] Proximity detected. Scanning for nearby discovery...`);
     const nearby = fetchNearbyLocations(lat, lon); // fetchNearbyLocations already slices to 20
     
-    // De-duplicate: remove nearby suggestions that are already in favorites by name
-    const favNames = new Set(favorites.map(f => f.name.toLowerCase().trim()));
-    const discovery = nearby.filter(n => !favNames.has(n.name.toLowerCase().trim()));
+      const favNames = new Set(favorites.map(f => (f.name || "").toLowerCase().trim()));
+    const discovery = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
     
-    console.log(`> [BUCKET] Merged ${discovery.length} discovered locations with ${favorites.length} favorites.`);
+  console.log(`> [BUCKET] Returning ${favorites.length} items (no discovery).`);
     return [...favorites, ...discovery];
   }
   
@@ -1168,12 +1182,23 @@ function fetchNearbyLocations(lat, lon) {
 }
 
 function saveFavoritePlace(place) {
-  const places = getFavoritePlaces();
-  const target = place.name.trim().toLowerCase();
-  const existing = places.findIndex(p => p.name.trim().toLowerCase() === target);
-  if (existing > -1) places[existing] = place;
-  else places.push(place);
-  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
+  console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
+  // Force retrieval of only saved items by passing nulls to bypass discovery merging
+  let places = getFavoritePlaces(null, null);
+  if (!Array.isArray(places)) places = [];
+    const target = place.name.trim().toLowerCase();
+
+  const existing = places.findIndex(p => p.name && p.name.trim().toLowerCase() === target);
+  if (existing > -1) {
+      console.log(`> [BUCKET] Updating existing record at index ${existing}.`);
+    places[existing] = place;
+  } else { 
+    console.log(`> [BUCKET] Adding new unique record.`);
+    places.push(place);
+  }
+
+  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));  
+  console.log(`> [BUCKET] Save complete. New list size: ${places.length}`);
   return true;
 }
 

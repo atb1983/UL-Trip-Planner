@@ -110,7 +110,7 @@
 
     <div class="toolbar">
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search archive..." oninput="window.BucketActions.filter(this.value)">
+        <input type="text" id="searchInput" placeholder="Search ..." oninput="window.BucketActions.filter(this.value)">
       </div>
       <button class="btn-nearby" id="btnNearby" onclick="window.BucketActions.refreshProximity()">📍 NEARBY</button>
     </div>
@@ -208,7 +208,6 @@
                 </div>
               </div>
               <div class="card-actions">
-                <button class="btn-action success" onclick="window.BucketActions.guide('${p.name.replace(/'/g, "\\'")}', this)">🧠 Guide</button>
                 ${selectBtn}
                 <button class="btn-action" onclick="window.BucketActions.map(${p.lat}, ${p.lon})">🗺️ Map</button>
                 <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
