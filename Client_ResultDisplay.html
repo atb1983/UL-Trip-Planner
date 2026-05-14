@@ -340,86 +340,64 @@ function _updateBasicUI(r) { // Global function
  */
 function globalUpdateWeatherCard(r) {
   const w = r.weather;
-  if (!w || !w.days || w.days.length === 0) return;
+  const cardData = r.weatherCard;
 
-  const cur = w.current;
-  const d1 = w.days[0];
-  const d2 = w.days[1];
+  if (!w || !cardData) return;
 
-  // Get the weather card element once
-  const weatherCardElement = document.getElementById('weather-card-id'); // No change here
-  if (!weatherCardElement || !w) {
-    console.warn("Weather card element 'weather-card-id' not found. Skipping _updateWeatherCard.");
-    return;
+  const weatherCardElement = document.getElementById('weather-card-id');
+  if (!weatherCardElement) return;
+
+  // 1. Data-Driven UI Population
+  // We iterate through the pre-formatted weatherCard object from the server.
+  // These keys correspond exactly to the HTML IDs in Component_WeatherCard.html.
+  for (const [id, val] of Object.entries(cardData)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+
+    el.innerText = val;
+    
+    // Apply thematic styling (colors/fonts) to temperature and feel strings
+    if (id.endsWith('-temp')) globalApplyWeatherStyles(id, 'temp', val);
+    else if (id.endsWith('-feel')) globalApplyWeatherStyles(id, 'feel', val);
   }
 
-  // 1. Snapshot & Header
-  const snapshotIcon = weatherCardElement.querySelector('#weather-snapshot-icon');
-  const snapshotTemp = weatherCardElement.querySelector('#weather-snapshot-temp');
-  if (snapshotIcon) snapshotIcon.innerText = window.globalGetWeatherEmoji(cur.condition, cur.isNight); // No change here
-  if (snapshotTemp) snapshotTemp.innerText = Math.round(cur.temp) + "°C";
-  
+  // 2. Specialized Display Logic
+  const startIdx = parseInt(r.startDate) || 0;
+
+  // Visibility: Only show the 'Now' column if the mission starts today
+  const nowCol = document.getElementById('w-now-col');
+  if (nowCol) nowCol.style.display = (startIdx === 0) ? 'block' : 'none';
+
+  // Visibility: Hide Tomorrow's card if data is unavailable (e.g. short missions)
+  const d2Card = document.getElementById('card-cold');
+  if (d2Card) {
+     const hasTomorrow = !!cardData['t3-temp'] && cardData['t3-temp'] !== '--°C';
+     d2Card.classList.toggle('hidden', !hasTomorrow);
+  }
+
+  // Snapshot: Synchronize minimized card header with current or peak conditions
+  const snapshotIcon = document.getElementById('weather-snapshot-icon');
+  const snapshotTemp = document.getElementById('weather-snapshot-temp');
+  if (snapshotIcon) snapshotIcon.innerText = cardData['w-now-icon'] || cardData['t1-icon'] || '🌡️';
+  if (snapshotTemp) snapshotTemp.innerText = cardData['w-now-temp'] || cardData['t1-temp'] || '--°C';
+
+  // Thematic Background: Match the card overlay with environmental conditions
+  const weatherCondition = (w.current?.condition || "").toLowerCase();
+  let imgUrl = APP_URLS.ASSETS.WEATHER_DEFAULT;
+  if (weatherCondition.includes("rain")) imgUrl = APP_URLS.ASSETS.WEATHER_RAIN;
+  else if (weatherCondition.includes("clear") || weatherCondition.includes("sun")) imgUrl = APP_URLS.ASSETS.WEATHER_CLEAR;
+  else if (weatherCondition.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
+  else if (weatherCondition.includes("fog") || weatherCondition.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
+  weatherCardElement.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
+
+  // Ensure summary small text (expanded state date label) is synced
+  const headerSmall = weatherCardElement.querySelector('summary small');
+  if (headerSmall && w.days && w.days[0]) {
+    headerSmall.innerText = `• ${w.days[0].weekday} ${w.days[0].dateLabel}`;
+  }
+
   const mockBadge = document.getElementById('mock-badge');
   if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
-  
-  // Ensure summary small text (expanded state) is synced
-  const headerSmall = weatherCardElement.querySelector('summary small');
-  if (headerSmall) headerSmall.innerText = `• ${d1.weekday} ${d1.dateLabel}`;
-
-  // 1.5 Update Dynamic Background based on condition
-  const cond = cur.condition.toLowerCase(); // No change here
-  const card = weatherCardElement;
-  if (card) {
-    let imgUrl = APP_URLS.ASSETS.WEATHER_DEFAULT;
-    if (cond.includes("rain") || cond.includes("drizzle")) imgUrl = APP_URLS.ASSETS.WEATHER_RAIN;
-    if (cond.includes("clear") || cond.includes("sun")) imgUrl = APP_URLS.ASSETS.WEATHER_CLEAR;
-    if (cond.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
-    if (cond.includes("fog") || cond.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
-    
-    card.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
-  }
-
-  // 2. Data Population Helper
-  const fillCol = (prefix, slot, isNight) => {
-    if (!slot) return;
-    window.globalApplyWeatherStyles(prefix + '-temp', 'temp', slot.temp);
-    const iconEl = document.getElementById(prefix + '-icon');
-    if (iconEl) iconEl.innerText = window.globalGetWeatherEmoji(slot.condition, isNight);
-    window.globalApplyWeatherStyles(prefix + '-feel', 'feel', slot.feel);
-    
-    const windEl = document.getElementById(prefix + '-wind');
-    if (windEl) windEl.innerText = Math.round(slot.wind || 0) + 'km/h';
-    const rainEl = document.getElementById(prefix + '-rain');
-    if (rainEl) rainEl.innerText = (slot.rain || 0) + '%';
-    const humEl = document.getElementById(prefix + '-hum');
-    if (humEl) humEl.innerText = (slot.humidity || 0) + '%';
-  };
-
-  // 3. Fill Today's Columns
-  document.getElementById('d1-label-main').innerText = `🗓️ ${d1.weekday.toUpperCase()} (${d1.dateLabel})`;
-  fillCol('w-now', cur, cur.isNight);
-  
-  const nowCol = document.getElementById('w-now-col');
-  if (nowCol) nowCol.style.display = (parseInt(r.startDate) === 0) ? 'block' : 'none';
-
-  fillCol('t2', d1.cold, false);
-  fillCol('t1', d1.peak, false);
-
-  document.getElementById('w-today-min-time-header').innerText = "@" + (d1.coldTime || "--:--");
-  document.getElementById('w-peak-time-header').innerText = "@" + (d1.peakTime || "--:--");
-
-  // 4. Fill Tomorrow's Section
-  const d2Card = document.getElementById('card-cold');
-  if (d2 && d2Card) {
-    d2Card.classList.remove('hidden');
-    document.getElementById('d2-label').innerText = `🗓️ ${d2.weekday.toUpperCase()} (${d2.dateLabel})`;
-    fillCol('t3', d2.cold, false);
-    fillCol('t4', d2.peak, false);
-    document.getElementById('w-cold-time-header').innerText = "@" + (d2.coldTime || "--:--");
-    document.getElementById('w-tom-peak-time-header').innerText = "@" + (d2.peakTime || "--:--");
-  } else if (d2Card) {
-    d2Card.classList.add('hidden');
-  }
 
   // 5. Daylight Progress Bar
   const dlWrapper = document.getElementById('daylight-progress-wrapper');
