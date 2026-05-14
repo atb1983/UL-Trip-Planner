@@ -438,9 +438,27 @@
 
   /* Interactive Weather Trends Enhancements */
   #environmental-trends-card-placeholder {
-    cursor: pointer;
+    cursor: grab;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     border-radius: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding-bottom: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) rgba(255,255,255,0.05);
+  }
+  #environmental-trends-card-placeholder:active {
+    cursor: grabbing;
+  }
+  #environmental-trends-card-placeholder::-webkit-scrollbar {
+    height: 4px;
+  }
+  #environmental-trends-card-placeholder::-webkit-scrollbar-thumb {
+    background: var(--accent);
+    border-radius: 10px;
   }
   #environmental-trends-card-placeholder:hover {
     transform: translateY(-4px);

@@ -269,7 +269,7 @@ const SituationReportPresenter = {
       't2-hum': d1.cold.humidity + "%",
 
       // Tomorrow Overview (t3 Min, t4 Max)
-      'd2-label': weatherObj.days[startIdx + 1] ? `🗓️ TOMORROW (${weatherObj.days[startIdx + 1].dateLabel})` : "🗓️ TOMORROW (--)",
+      'd2-label': weatherObj.days[startIdx + 1] ? `🗓️ ${getMissionDayLabel(startIdx + 1).name.toUpperCase()} (${weatherObj.days[startIdx + 1].dateLabel})` : "🗓️ FUTURE (--)",
       'w-cold-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].coldTime : "@--:--",
       'w-tom-peak-time-header': weatherObj.days[startIdx + 1] ? "@" + weatherObj.days[startIdx + 1].peakTime : "@--:--",
       't3-temp': weatherObj.days[startIdx + 1] ? Math.round(parseFloat(weatherObj.days[startIdx + 1].cold?.temp || 0)) + "°C" : "--°C",
