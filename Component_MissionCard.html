@@ -186,7 +186,16 @@ function globalSaveMissionTitle() {
   draft.title = newTitle;
   localStorage.setItem('journal_draft', JSON.stringify(draft));
 
+  // Synchronize the Journal input field if it's currently rendered
+  const journalTitleInput = document.getElementById('journal-title');
+  if (journalTitleInput) {
+    journalTitleInput.value = newTitle;
+    if (window.globalUpdateCharCounter) window.globalUpdateCharCounter('journal-title', 50);
+  }
+
   window.globalUpdateActiveMissionHeaderTitle(newTitle);
+  
+  if (window.globalUpdateJournalSectionVisuals) window.globalUpdateJournalSectionVisuals();
   if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
   globalCloseWebAppModal();
   globalShowToast("Mission title updated!");
