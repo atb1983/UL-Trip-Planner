@@ -96,6 +96,8 @@ const ErrorHandler = {
   format(e) {
     const stack = e.stack || "";
     const match = stack.match(/at\s+(?:[^\s]+\s+)?\(?([^:\s]+):(\d+)/);
+    // Ensure fileName is always a string, even if undefined
+    // This prevents issues with `fileName.includes` later if match is null
     let fileName = e.fileName || (match ? match[1] : "macros");
     const lineNumber = e.lineNumber || (match ? match[2] : "Unknown");
     if (fileName && !fileName.includes('.')) fileName += ".gs";
@@ -108,6 +110,8 @@ const ErrorHandler = {
 };
 
 const SessionService = {
+  MAX_RECENT_LOCATIONS: 5, // Define a constant for max recent locations
+
   saveParams(params) { 
     if (!params) return;
     try {
@@ -117,6 +121,19 @@ const SessionService = {
       delete safeParams.clientOverrides;
       delete safeParams.clientPackedState;
       delete safeParams.clientAnswers;
+
+      // Update recent locations
+      if (params.cityInput && params.cityInput.trim()) {
+          let recentLocations = this.getRecentLocations();
+          const newLocationName = params.cityInput.trim();
+
+          // Remove if already exists to move it to the top
+          recentLocations = recentLocations.filter(loc => loc.name.toLowerCase() !== newLocationName.toLowerCase());
+          recentLocations.unshift({ name: newLocationName, lastUsed: Date.now() }); // Add to the beginning, only name and timestamp
+          recentLocations = recentLocations.slice(0, this.MAX_RECENT_LOCATIONS); // Keep only the latest N
+
+          props.setProperty('RECENT_LOCATIONS', JSON.stringify(recentLocations));
+      }
       props.setProperty('LAST_MISSION_PARAMS', JSON.stringify(safeParams));
     } catch (e) { console.warn("Session save failed:", e.message); }
   },
@@ -161,6 +178,19 @@ const SessionService = {
     return null;
   },
 
+  /**
+   * Retrieves the list of recently used locations.
+   */
+  getRecentLocations() {
+    const props = PropertiesService.getUserProperties();
+    const stored = props.getProperty('RECENT_LOCATIONS');
+    try {
+        return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+        console.error("Error parsing RECENT_LOCATIONS:", e.message);
+        return [];
+    }
+  },
   /**
    * Internal helper to create a unique fingerprint for a specific mission setup.
    */
