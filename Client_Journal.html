@@ -944,23 +944,27 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   </button>
 
    <!-- Skip Button -->
-          <button id="btn-journal-skip" 
-                  onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
-                  class="btn-wizard secondary" 
-                  style="
-                    width: 36px;
-                    height: 36px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 16px;
-                    margin: 0;
-                    min-width: 36px;
-                    flex-shrink: 0;
-                  " 
-                  title="Skip to Finish">
-            ⏩
-          </button>
+<button id="btn-journal-skip" 
+        onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
+        class="btn-wizard secondary" 
+        style="
+          height: 48px;
+          width: 48px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 16px;
+          margin: 0;
+          min-width: 48px;
+          padding: 0;
+          vertical-align: middle;
+          flex-shrink: 0;
+          line-height: 1;
+          box-sizing: border-box;
+        " 
+        title="Skip to Finish">
+  ⏩
+</button>
           
 </div>
       </div>
@@ -1837,7 +1841,7 @@ function globalDeleteTripLog(index, event) {
     "This action cannot be undone. Are you sure you want to delete this trip log?",
     "YES, DELETE",
     "CANCEL",
-    "_confirmDeleteTripLog"
+    "globalConfirmDeleteTripLog"
   );
 }
 window.globalDeleteTripLog = globalDeleteTripLog;
@@ -1846,7 +1850,7 @@ function globalConfirmDeleteTripLog() {
   const index = window._pendingDeleteIndex;
   if (index !== undefined && index !== null) {
     journalRepo.delete(index);
-    globalShowToast("Trip log deleted.");
+    globalShowToast("🗑️ Trip log permanently deleted.");
     globalRenderTripLogs();
     window._pendingDeleteIndex = null;
   }
