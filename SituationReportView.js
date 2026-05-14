@@ -33,6 +33,20 @@ const SituationReportView = {
     return cfg.color;
   },
 
+  /**
+   * Returns a weather emoji based on condition strings.
+   */
+  getWeatherEmoji(condition, isNight = false) {
+    const c = (condition || "").toLowerCase();
+    if (c.includes("thunderstorm")) return "⛈️";
+    if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
+    if (c.includes("snow")) return "❄️";
+    if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
+    if (c.includes("cloud")) return "☁️";
+    if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+    return isNight ? "🌙" : "🌡️";
+  },
+
   _getCategoryStyles(category, useDefault = false) {
     if (useDefault) return { color: 'var(--accent)', background: 'transparent' };
     
@@ -621,7 +635,7 @@ const SituationReportView = {
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${WeatherProcessingService.getWeatherEmoji(day.peak.condition)}</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${high}° / ${low}°C</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
       </div>
