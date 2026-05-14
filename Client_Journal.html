@@ -131,66 +131,94 @@ function globalPopulateReviewSection() {
 
   const r = (typeof lastApiResult !== 'undefined' ? lastApiResult : null) || {}; 
 
-  let html = `<div class="review-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">`;
+  // Header for the report
+  let html = `<div style="margin-bottom: 20px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;">
+    <div style="font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 2px;">Mission Recon Report</div>
+    <div style="font-size: 18px; font-weight: 900; color: #fff; margin-top: 5px;">${draft.title || 'Adventure Log'}</div>
+  </div>`;
+
+  // Structured Summary Table
+  const plannedDistText = r.activity === 'Walk 🚶' ? '5-10 km' : (r.activity === 'Hiking 🏔️' ? '15-30 km' : (r.activity === 'Cycling 🚴' ? '40-80 km' : (r.activity === 'Running 🏃' ? '10-20 km' : 'N/A')));
+  const plannedWeight = parseFloat(r.weight) || 0;
+  const actualWeight = parseFloat(draft.actualWeight) || 0;
+  const weightDiff = (actualWeight - plannedWeight).toFixed(2);
+  const diffColor = weightDiff > 0 ? '#ff7675' : (weightDiff < 0 ? '#2ecc71' : '#888');
+
+  html += `
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; overflow: hidden;">
+      <thead>
+        <tr style="background: rgba(255,255,255,0.05);">
+          <th style="padding: 10px; text-align: left; color: #666; font-weight: 800; text-transform: uppercase; width: 40%;">Metric</th>
+          <th style="padding: 10px; text-align: left; color: #666; font-weight: 800; text-transform: uppercase;">Logged Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+          <td style="padding: 10px; color: #aaa;">✨ Mission Vibe</td>
+          <td style="padding: 10px; font-weight: bold; color: #fff;">${{ 'meh': '😞 Meh', 'good': '🙂 Good', 'epic': '🤩 Epic' }[draft.trip] || '--'}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+          <td style="padding: 10px; color: #aaa;">📏 Total Distance</td>
+          <td style="padding: 10px; font-weight: bold; color: #fff;">${draft.dist || '--'} km <small style="font-weight:normal; opacity:0.4; margin-left:5px;">(Est: ${plannedDistText})</small></td>
+        </tr>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+          <td style="padding: 10px; color: #aaa;">⏱️ Duration</td>
+          <td style="padding: 10px; font-weight: bold; color: #fff;">${draft.dur || '--'} hrs</td>
+        </tr>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+          <td style="padding: 10px; color: #aaa;">⚖️ Final Pack Weight</td>
+          <td style="padding: 10px; font-weight: bold; color: #fff;">${actualWeight ? actualWeight + 'kg' : '--'} <span style="color:${diffColor}; font-size:10px; font-weight:normal;">(${weightDiff > 0 ? '+' : ''}${weightDiff}kg)</span></td>
+        </tr>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+          <td style="padding: 10px; color: #aaa;">🛡️ Safety Score</td>
+          <td style="padding: 10px; font-weight: bold; color: #fff;">${r.briefing?.score?.value || '--'}/100</td>
+        </tr>
+        <tr>
+          <td style="padding: 10px; color: #aaa;">🧠 Outcome</td>
+          <td style="padding: 10px; font-weight: bold; color: var(--accent);">${{ 'learning': 'Valuable Lesson', 'success': 'Mission Success', 'epic': 'Definitive Win' }[draft.overallReflection] || '--'}</td>
+        </tr>
+      </tbody>
+    </table>
+  `;
+
+  // Detailed Performance Grid
+  html += `<div style="font-size: 10px; font-weight: 800; color: #555; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; padding-left: 5px;">Performance Breakdown</div>`;
+  html += `<div class="review-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px;">`;
   
   const ratings = [
-    { label: 'Vibe', val: draft.trip, map: { meh: '😞 Meh', good: '🙂 Good', epic: '🤩 Epic' } },
     { label: 'Forecast', val: draft.fcst, map: { wrong: '❌ Wrong', close: '🌤️ Close', spoton: '✅ Spot On' } },
-    { label: 'Comfort', val: draft.comfort, map: { cold: '🥶 Cold', perfect: '✅ Perfect', hot: '🥵 Hot' } },
+    { label: 'Thermal', val: draft.comfort, map: { cold: '🥶 Cold', perfect: '✅ Perfect', hot: '🥵 Hot' } },
     { label: 'Terrain', val: draft.terrainRating, map: { easy: '🛣️ Easy', moderate: '🥾 Moderate', brutal: '🧗 Brutal' } },
     { label: 'Gear', val: draft.gearRating, map: { fail: '❌ Fail', good: '🛠️ Okay', perfect: '💎 Solid' } },
-    { label: 'Pack', val: draft.packPerformanceRating, map: { heavy: '🎒 Heavy', ideal: '✅ Ideal', technical: '⚡ Tech' } },
-    { label: 'Success', val: draft.overallReflection, map: { learning: '🧠 Learning', success: '✅ Success', epic: '🤩 Epic Win' } }
+    { label: 'Navigation', val: draft.navigationRating, map: { lost: '🗺️ Lost', good: '📡 Good', pro: '🎯 Pro' } },
+    { label: 'Pack', val: draft.packPerformanceRating, map: { heavy: '🎒 Heavy', ideal: '✅ Ideal', technical: '⚡ Tech' } }
   ];
 
   ratings.forEach(rItem => {
     if (rItem.val) {
       html += `
-        <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-          <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">${rItem.label}</small>
-          <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${rItem.map[rItem.val] || rItem.val}</div>
+        <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+          <small style="font-size:9px; color:#666; text-transform:uppercase;">${rItem.label}</small>
+          <div style="font-size:12px; font-weight:700; color:#eee;">${rItem.map[rItem.val] || rItem.val}</div>
         </div>`;
     }
   });
 
-  const plannedWeight = parseFloat(r.weight) || 0;
-  const actualWeight = parseFloat(draft.actualWeight) || 0;
-  if (actualWeight > 0) {
-    const weightDiff = (actualWeight - plannedWeight).toFixed(2);
-    const diffColor = weightDiff > 0 ? '#ff7675' : (weightDiff < 0 ? '#2ecc71' : '#eee');
-    html += `
-      <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-        <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">Actual Weight</small>
-        <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${actualWeight.toFixed(2)}kg <span style="color:${diffColor}; font-size:11px;">(${weightDiff > 0 ? '+' : ''}${weightDiff}kg)</span></div>
-      </div>`;
-  }
-
-  const plannedDistText = r.activity === 'Walk 🚶' ? '5-10 km' : (r.activity === 'Hiking 🏔️' ? '15-30 km' : (r.activity === 'Cycling 🚴' ? '40-80 km' : (r.activity === 'Running 🏃' ? '10-20 km' : 'N/A')));
-  const actualDist = parseFloat(draft.dist) || 0;
-  if (actualDist > 0) {
-    html += `
-      <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-        <small style="display:block; font-size:9px; color:#666; text-transform:uppercase; letter-spacing:0.5px;">Distance</small>
-        <div style="font-size:13px; font-weight:700; color:#eee; margin-top:2px;">${actualDist.toFixed(1)}km <span style="color:#666; font-size:10px;">(Planned: ${plannedDistText})</span></div>
-      </div>`;
-  }
-
   html += `</div>`;
-  
+
   if (draft.notes || draft.challenges) {
-     html += `<div style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 10px;">`;
-     if (draft.notes) html += `<div style="margin-bottom: 8px;"><small style="color:#666; font-size:9px; text-transform:uppercase;">🔥 Highs</small><p style="margin:2px 0; font-size:12px; font-style:italic; color:#bdc3c7;">"${draft.notes}"</p></div>`;
-     if (draft.challenges) html += `<div><small style="color:#666; font-size:9px; text-transform:uppercase;">🧗 Challenges</small><p style="margin:2px 0; font-size:12px; font-style:italic; color:#bdc3c7;">"${draft.challenges}"</p></div>`;
+     html += `<div style="margin-top: 20px; background: rgba(0,0,0,0.15); border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);">`;
+     if (draft.notes) html += `<div style="margin-bottom: 12px;"><small style="color:var(--accent); font-size:9px; text-transform:uppercase; font-weight:800;">🔥 Mission Highs</small><p style="margin:5px 0 0 0; font-size:13px; font-style:italic; color:#eee; line-height:1.4;">"${draft.notes}"</p></div>`;
+     if (draft.challenges) html += `<div><small style="color:#ff7675; font-size:9px; text-transform:uppercase; font-weight:800;">🧗 Key Challenges</small><p style="margin:5px 0 0 0; font-size:13px; font-style:italic; color:#ccc; line-height:1.4;">"${draft.challenges}"</p></div>`;
      html += `</div>`;
   }
 
   html += `
-    <div style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
-      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
-      <button onclick="window.shareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 11px; height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
+    <div style="margin-top: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
+      <button onclick="window.shareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
     </div>
   `;
-
   container.innerHTML = html;
 }
 window.globalPopulateReviewSection = globalPopulateReviewSection;
@@ -794,6 +822,17 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </div>
           </div>
 
+          <!-- Review Section -->
+          <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
+              <span>🏁 Mission Review</span>
+              <span class="section-status-icon"></span> <!-- No change here -->
+            </span> <!-- No change here -->
+            <div class="journal-section-content" id="review-content-summary"></div>
+          </div>
+        </div>
+
+
           <div class="journal-section" id="reflections-section" data-section-id="reflections-section">
             <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📝 Reflections</span>
@@ -820,17 +859,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </span>
             </div>
           </div>
-
-          <!-- Review Section -->
-          <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
-            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-              <span>🏁 Mission Review</span>
-              <span class="section-status-icon"></span> <!-- No change here -->
-            </span> <!-- No change here -->
-            <div class="journal-section-content" id="review-content-summary"></div>
-          </div>
-        </div>
-
+          
          <div id="journal-narrative-preview-container" style="padding: 0 20px; margin-bottom: 15px;">
            <div class="journal-section sec-blue" id="journal-narrative-section" data-section-id="journal-narrative-section">
               <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
