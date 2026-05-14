@@ -169,7 +169,7 @@ const SituationReportPresenter = {
     const forecastContentHtml = SituationReportView.renderForecastContent(weatherObj.days || []);
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
-    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx);
+    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, duration);
     const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
 
     const envTrendsContentHtml = SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml);
@@ -550,9 +550,12 @@ const SituationReportPresenter = {
   },
 
   _getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity) {
-    const cond = (check.condition || "").toLowerCase();
-    if (cond.includes("rain")) return APP_URLS.ASSETS.WEATHER_RAIN;
-    if (cond.includes("cloud")) return APP_URLS.ASSETS.WEATHER_CLOUDS;
+    // Scan the entire mission window for significant weather to set a meaningful background
+    const slots = weatherObj.missionSlots || [check];
+    const conditions = slots.map(s => (s.condition || "").toLowerCase());
+    
+    if (conditions.some(c => c.includes("rain"))) return APP_URLS.ASSETS.WEATHER_RAIN;
+    if (conditions.some(c => c.includes("cloud"))) return APP_URLS.ASSETS.WEATHER_CLOUDS;
     return APP_URLS.ASSETS.WEATHER_CLEAR;
   },
 

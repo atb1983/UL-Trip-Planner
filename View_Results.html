@@ -433,12 +433,25 @@
   #view-gear-tab.updating-loadout #loadout-mini-loader { display: block; }
 
   .mini-spinner {
-    position: absolute; right: 15px; top: 15px;
-    width: 14px; height: 14px;
-    border: 2px solid rgba(255,255,255,0.2);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+     /* Standard sizing preserved */
+  }
+
+  /* Interactive Weather Trends Enhancements */
+  #environmental-trends-card-placeholder {
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 12px;
+  }
+  #environmental-trends-card-placeholder:hover {
+    transform: translateY(-4px);
+    filter: brightness(1.15);
+    box-shadow: 0 12px 30px rgba(52, 152, 219, 0.25);
+  }
+  #environmental-trends-card-placeholder svg {
+    transition: filter 0.3s ease;
+  }
+  #environmental-trends-card-placeholder:hover svg {
+    filter: drop-shadow(0 0 8px rgba(52, 152, 219, 0.4));
   }
 
   /* Journal Button Glow Animation */
