@@ -260,9 +260,6 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
   try {
     console.log(`> [RPC] Planning gear: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
 
-    const props = PropertiesService.getUserProperties();
-    const isLocked = SessionService.getLocked();
-    let forceDueToUnlock = false;
 
     // Detect if we just unlocked and the data is older than 30 minutes
     if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true' && !forceRefresh) { // Only check staleness if not already forcing refresh
@@ -1026,7 +1023,6 @@ function getTripLogs() {
 function deleteTripLog(index) {
   return JournalService.deleteLog(index);
 }
-
 /**
  * MIGRATION UTILITY
  * Transfers data from Spreadsheet to your MongoDB backend.

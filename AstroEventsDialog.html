@@ -161,10 +161,10 @@
        */
       const AstroOutlook = {
         config: {
-          initialLoc: "<?= initialLocation ?>",
-          weatherMode: "<?= weatherMode ?>",
-          coords: JSON.parse('<?!= initialCoords || "{}" ?>'), // Ensure coords is always a valid JSON object
-          initialEvents: JSON.parse('<?!= (typeof events !== "undefined") ? events : "[]" ?>') // Pre-populated events
+          initialLoc: `<?!= initialLocation || "" ?>`,
+          weatherMode: `<?!= weatherMode || "live" ?>`,
+          coords: <?!= initialCoords || "{}" ?>, 
+          initialEvents: <?!= (typeof events !== "undefined" && events) ? events : "[]" ?>
         },
         state: {
           events: [],
@@ -185,12 +185,14 @@
         init() {
           const loading = document.getElementById('loading');
           if (loading) loading.style.display = 'block';
+          this.log("Initializing Astro Outlook...");
           
           if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
 
-          if (this.config.initialEvents && this.config.initialEvents.length > 0) {
+          if (Array.isArray(this.config.initialEvents) && this.config.initialEvents.length > 0) {
             // Use pre-populated data immediately
-            this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords });
+            this.log("Using pre-populated mission data.");
+            this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords || {} });
           } else {
             // Fallback to fetching if no initial events are provided (e.g., opened from menu)
             this.server
@@ -203,17 +205,24 @@
         log(msg) { console.log(`[ASTRO] ${msg}`); },
 
         handleSuccess(data) {
-          document.getElementById('loading').style.display = 'none';
+          const loading = document.getElementById('loading');
+          if (loading) loading.style.display = 'none';
           
-          if (data && data.error) return this.showError(data.error);
-          
-          this.state.events = data.events || [];
-          document.getElementById('location-display').innerText = '📍 ' + (data.location || "Default");
-          
-          this.log(`DATA: Received ${this.state.events.length} events from ${data.location}`);
-          document.getElementById('loading').style.display = 'none';
-          this.log("UI: Initializing render sequence...");
-          this.render();
+          try {
+            if (!data) throw new Error("No response received from the celestial engine.");
+            if (data.error) return this.showError(data.error);
+            
+            this.state.events = data.events || [];
+            if (data.coords) this.config.coords = data.coords;
+            
+            const locDisplay = document.getElementById('location-display');
+            if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
+            
+            this.log(`Ready: ${this.state.events.length} events found for ${data.location}`);
+            this.render();
+          } catch (e) {
+            this.showError(e.message);
+          }
         },
 
         stopHeartbeat(status) {
