@@ -36,7 +36,12 @@ const JOURNAL_SECTIONS_CONFIG = [
     getValueIcon: (draft) => ({ 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[draft.trip] || null)
   },
 
-  { id: 'resources-fuel-section', label: 'Resources', icon: '💧', color: window.globalUISectionColors.green,
+  { id: 'location-feedback-section', label: 'Location', icon: '📍', color: window.globalUISectionColors.blue,
+    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || (!!draft.locationNotes && draft.locationNotes.trim().length > 0),
+    getValueIcon: (draft) => ({ 'bad': '😞', 'ok': '😐', 'great': '🤩' }[draft.locationImpression] || null)
+  },
+
+  { id: 'resources-fuel-section', label: 'Sustainment', icon: '💧', color: window.globalUISectionColors.green,
     check: (draft, r) => !!draft.water || !!draft.food || !!draft.resourceManagementRating,
     getValueIcon: (draft) => ({ 'critical': '💀', 'ideal': '✅', 'excess': '💧' }[draft.water] || null)
   },
@@ -44,11 +49,6 @@ const JOURNAL_SECTIONS_CONFIG = [
     id: 'pack-weight-analysis-section', label: 'Pack', icon: '⚖️', color: window.globalUISectionColors.orange,
     check: (draft, r) => !!draft.actualWeight || !!draft.packPerformanceRating,
     getValueIcon: (draft) => ({ 'heavy': '🎒', 'ideal': '✅', 'technical': '⚡' }[draft.packPerformanceRating] || null)
-  },
-  {
-    id: 'location-feedback-section', label: 'Location', icon: '📍', color: window.globalUISectionColors.green,
-    check: (draft, r) => !!draft.locationImpression || !!draft.locationEase || !!draft.locationRecommend || (!!draft.locationNotes && draft.locationNotes.trim().length > 0),
-    getValueIcon: (draft) => ({ 'bad': '😞', 'ok': '😐', 'great': '🤩' }[draft.locationImpression] || null)
   },
   {
     id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: window.globalUISectionColors.violet, conditional: (r) => (r.duration || "").toLowerCase() === 'overnight',
@@ -60,14 +60,19 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
-  {
-    id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: window.globalUISectionColors.blue,
+  { // Renamed label to Activity Metrics to match section title
+    id: 'activity-logistics-section', label: 'Activity Metrics', icon: '🏃', color: window.globalUISectionColors.orange,
     check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
     getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
   },
   { id: 'reflections-section', label: 'Reflect', icon: '📝', color: window.globalUISectionColors.green,
     check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
+  },
+  { // Moved mission-goal-section here
+    id: 'mission-goal-section', label: 'Goals', icon: '🎯', color: window.globalUISectionColors.yellow,
+    check: (draft, r) => !!draft.goalAchievement,
+    getValueIcon: (draft) => ({ 'low': '📉', 'met': '🎯', 'exceeded': '🚀' }[draft.goalAchievement] || null)
   }
 ];
 
@@ -213,6 +218,10 @@ function globalPopulateReviewSection() {
       <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
       <button onclick="window.shareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
     </div>
+    <div style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 15px;">
+      <button onclick="window.globalViewDetailedLoadout()" style="width: 100%; margin:0; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📦 VIEW DETAILED LOADOUT</button>
+    </div>
+
   `;
   container.innerHTML = html;
 }
@@ -280,7 +289,7 @@ function globalUpdateJournalWizardUI() {
 
   if (btnPrev) btnPrev.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
   if (btnNext) { // No change here
-    btnNext.innerHTML = isLast ? '🏁 FINISH ADVENTURE' : 'NEXT PHASE ⮕';
+    btnNext.innerHTML = isLast ? '🏁 SAVE & ARCHIVE' : 'NEXT PHASE ⮕';
     btnNext.style.background = isLast ? '#2ecc71' : 'var(--accent)';
   }
 
@@ -321,6 +330,28 @@ window.globalUpdateSocialPreview = function() {
   if (previewTags && draft.tags) {
     previewTags.innerHTML = draft.tags.map(t => `<span style="font-size: 9px; background: rgba(162, 155, 254, 0.1); color: #a29bfe; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(162, 155, 254, 0.2);">${t}</span>`).join('');
   }
+};
+
+/**
+ * Automated Image Recon: Searches Unsplash for a high-quality photo of the location.
+ */
+window.globalSearchUnsplashForTrip = function() {
+  const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "mountain";
+  globalShowToast(`📡 Searching Unsplash for "${loc}"...`);
+  
+  google.script.run
+    .withSuccessHandler(url => {
+      if (url) {
+        document.getElementById('trip-photo-url').value = url;
+        document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
+        globalUpdateJournalPhotoPreview();
+        globalDebouncedSaveJournalDraft();
+        globalShowToast("📸 Photo updated from Unsplash!");
+      } else {
+        globalShowToast("⚠️ No matching photos found.", "error");
+      }
+    })
+    .searchUnsplash(loc);
 };
 
 /**
@@ -414,12 +445,12 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     isSimpleMission: (missionResult.duration === 'quick'),
     activePhases: [
       { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section'] },
-      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
+      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section', 'mission-goal-section'] },
       { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section'] },
       { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
-      { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
+      { id: 'resources', title: 'Sustainment', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
       { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
-      { id: 'review', title: 'Finish', icon: '🏁', sections: ['reflections-section', 'journal-review-section'] }
+      { id: 'review', title: 'Finish', icon: '🏁', sections: ['reflections-section'] }
     ]
   };
 
@@ -608,9 +639,9 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </div>
           </div>
 
-          <div class="journal-section sec-blue" id="activity-logistics-section" style="margin-top: 10px;" data-section-id="activity-logistics-section">
+          <div class="journal-section sec-orange" id="activity-logistics-section" style="margin-top: 10px;" data-section-id="activity-logistics-section">
             <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-              <span>🏃 Activity Logistics</span>
+              <span>🏃 Activity Metrics</span>
               <span class="section-status-icon"></span> <!-- No change here -->
             </span> <!-- No change here -->
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
@@ -624,7 +655,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
                 </div>
               </div>
             <div class="journal-section-content">
-              ${window.globalRenderIconSelector('actual-intensity', '⚡ Mission Intensity', [
+              ${window.globalRenderIconSelector('actual-intensity', '⚡ Effort Level', [
                 {val: 'recovery', icon: '🧘', label: 'Easy'},
                 {val: 'moderate', icon: '🥾', label: 'Moderate'},
                 {val: 'hard', icon: '🔥', label: 'Hard'},
@@ -699,6 +730,20 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </div>
           </div>
 
+          <div class="journal-section sec-yellow" id="mission-goal-section" data-section-id="mission-goal-section" style="margin-top: 10px;">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
+              <span>🎯 Mission Goals</span>
+              <span class="section-status-icon"></span>
+            </span>
+            <div class="journal-section-content">
+              ${window.globalRenderIconSelector('goal-achievement', 'Goal Achievement', [
+                {val: 'low', icon: '📉', label: 'Under Target'},
+                {val: 'met', icon: '🎯', label: 'Met'},
+                {val: 'exceeded', icon: '🚀', label: 'Exceeded'}
+              ], draft.goalAchievement)}
+            </div>
+          </div>
+          
           ${isOvernight ? `
             <div class="journal-section sec-violet" id="overnight-experience-section" data-section-id="overnight-experience-section">
               <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
@@ -843,6 +888,14 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
                 <textarea id="trip-challenges" class="log-textarea" rows="3" // No change here
                        placeholder="What failed? Lessons for next time..." oninput="globalUpdateCharCounter('trip-challenges', 500); globalDebouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span> <!-- No change here -->
+              </div>
+
+              <div class="log-textarea-group">
+                <label>Unexpected Events / Surprises</label>
+                <textarea id="unexpected-events" class="log-textarea" rows="3"
+                       placeholder="Did anything unexpected happen? Good or bad surprises..."
+                       oninput="globalUpdateCharCounter('unexpected-events', 500); globalDebouncedSaveJournalDraft();">${draft.unexpectedEvents || ''}</textarea>
+                <span id="unexpected-events-counter" class="char-counter">0/500</span>
               </div>
 
               <!-- Final Recon Report moved inside Reflections -->
@@ -1213,6 +1266,7 @@ function globalSaveJournalDraft() {
   draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
   draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
 
+  draft.goalAchievement = document.querySelector('#sel-goal-achievement .icon-option.active')?.getAttribute('data-val');
   // REACTIVE HEADER: Update both Journal and Dashboard headers
   const titleText = (draft.title && draft.title.trim()) ? draft.title : "ACTIVE TRIP";
   const isMock = lastApiResult?.briefing?.modeLabel === "Simulation" || lastApiResult?.briefing?.modeLabel === "🧪 Mock Forecast";
@@ -1481,6 +1535,7 @@ function globalSaveCurrentTripLog(event) {
     dogBehaviorRating: document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val') || null,
     dogHealthRating: document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val') || null,
     season: window.globalGetSeasonFromMonth(new Date(lastApiResult.timestamp).getMonth()), // Use mission timestamp
+    goalAchievement: document.querySelector('#sel-goal-achievement .icon-option.active')?.getAttribute('data-val') || null,
     // Explicitly add totalList, weather, briefing, and other top-level mission parameters
     // from fullMissionDataForLog to the top level of logEntry for easier access in history view.
     totalList: fullMissionDataForLog.totalList || [],
@@ -1890,6 +1945,7 @@ function _renderLogDetailsHtml(logEntry, index) {
             <p><strong>Overall Reflection:</strong> ${fmtVal(j.overallReflection)}</p>
             ${j.notes ? `<p><strong>Highlights & Wins:</strong> ${j.notes}</p>` : ''}
             ${j.challenges ? `<p><strong>Challenges & Lessons:</strong> ${j.challenges}</p>` : ''}
+            ${j.unexpectedEvents ? `<p><strong>Unexpected Events:</strong> ${j.unexpectedEvents}</p>` : ''}
           </div>
         </div>
       </div>
