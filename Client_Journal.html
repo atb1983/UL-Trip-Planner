@@ -1850,10 +1850,21 @@ window.globalDeleteTripLog = globalDeleteTripLog;
 function globalConfirmDeleteTripLog() {
   const index = window._pendingDeleteIndex;
   if (index !== undefined && index !== null) {
-    journalRepo.delete(index);
-    globalShowToast("🗑️ Trip log permanently deleted.");
-    globalRenderTripLogs();
-    window._pendingDeleteIndex = null;
+    const logCardElement = document.querySelector(`[data-original-index="${index}"]`);
+    if (logCardElement) {
+      logCardElement.classList.add('deleting-log-card');
+      setTimeout(() => {
+        journalRepo.delete(index);
+        globalShowToast("🗑️ Trip log permanently deleted.");
+        globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+        window._pendingDeleteIndex = null;
+      }, 300); // Matches the CSS animation duration
+    } else {
+      journalRepo.delete(index);
+      globalShowToast("🗑️ Trip log permanently deleted.");
+      globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+      window._pendingDeleteIndex = null;
+    }
   }
 }
 window.globalConfirmDeleteTripLog = globalConfirmDeleteTripLog;
