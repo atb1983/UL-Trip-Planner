@@ -103,7 +103,7 @@
     <div class="archive-header">
       <div class="header-title">
         <h2>Destinations</h2>
-        <div style="font-size: 10px; color: #555; font-weight: 800; margin-top: 4px;">MISSION INTEL REPOSITORY</div>
+        <div style="font-size: 10px; color: #555; font-weight: 800; margin-top: 4px;">DESTIONATION REPOSITORY</div>
       </div>
       <div class="header-stats">
         <div class="stat-badge" id="archive-count">0 SAVED</div>
@@ -151,22 +151,17 @@
           }
 
           try {
-            console.log("> [BUCKET-V2] init() - Requesting position...");
-            // First, get the user's position
+            // Resolve Position (GPS -> IP -> Last Known Fallback)
             const loc = await this.getPos();
-            console.log("> [BUCKET-V2] init() - Position received:", loc);
             this.state.coords = loc;
 
             let places = [];
-            console.log("> [BUCKET-V2] init() - Requesting places from server...");
             
             places = await new Promise((res, rej) => {
               const handler = srv.withSuccessHandler(res).withFailureHandler(rej);
-              console.log(`> [BUCKET-V2] init() - Dispatching getFavoritePlaces call. Params: lat=${loc?.lat}, lon=${loc?.lon}`);
               if (loc && loc.lat !== null && loc.lon !== null) handler.getFavoritePlaces(loc.lat, loc.lon);
               else handler.getFavoritePlaces();
             });
-            console.log(`> [BUCKET-V2] init() - Server returned ${places?.length || 0} items.`);
 
             this.state.items = Array.isArray(places) ? places : [];
             this.state.coords = loc;
@@ -242,17 +237,14 @@
 
           try {
             btn.disabled = true;
-            btn.innerText = "⏳ VALIDATING";
+            btn.innerText = "⏳ VERIFYING";
             
-            // 1. Geocode via server
             const res = await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
             if (!res.success) throw new Error(res.error);
 
-            // 2. Enrich metadata
-            btn.innerText = "✨ ENRICHING";
-            const meta = await this.enrich(res.name);
+            btn.innerText = "✨ SYNCING DATA";
+            const meta = await new Promise(r => this.server.withSuccessHandler(r).globalEnrichLocationMetadata(res.name));
 
-            // 3. Save
             btn.innerText = "💾 SAVING";
             await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).saveFavoritePlace({
               name: res.name, lat: res.lat, lon: res.lon,
@@ -267,23 +259,8 @@
             alert("Archival Failure: " + e.message);
           } finally {
             btn.disabled = false;
-            btn.innerText = "Integrate";
+            btn.innerText = "Add";
           }
-        },
-
-        async enrich(name) {
-          const srv = this.server;
-          const out = { img: '', details: '', wiki: '' };
-          try {
-            const ddg = await new Promise(r => srv.withSuccessHandler(r).searchDuckDuckGo(name));
-            out.img = ddg?.img || '';
-            out.details = ddg?.details || '';
-            out.wiki = ddg?.url || '';
-
-            if (!out.img) out.img = await new Promise(r => srv.withSuccessHandler(r).searchUnsplash(name));
-            if (!out.wiki) out.wiki = await new Promise(r => srv.withSuccessHandler(r).searchWikipedia(name));
-          } catch(e) {}
-          return out;
         },
 
         guide(name, btn) {
@@ -335,21 +312,21 @@
         /* Utils */
         getPos() {
           return new Promise(resolve => {
-            if (!navigator.geolocation) {
-              console.warn("> [BUCKET-V2] Geolocation API not supported.");
-              return resolve(null);
-            }
-            console.log("> [BUCKET-V2] getPos() - Requesting browser position...");
+            // Try GPS
             navigator.geolocation.getCurrentPosition(
               p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
               () => {
-                console.log("> [BUCKET-V2] getPos() - GPS failed. Falling back to IP Geolocation...");
+                // Fallback to IP
                 this.server.withSuccessHandler(res => {
-                  if (res) { console.log("> [BUCKET-V2] getPos() - IP success."); resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) }); }
-                  else { console.warn("> [BUCKET-V2] getPos() - IP failed."); resolve(null); }
+                  if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
+                  else {
+                    // Last Fallback: Known user coords
+                    const last = localStorage.getItem('user_location_coords');
+                    resolve(last ? JSON.parse(last) : null);
+                  }
                 }).getIpLocation();
               },
-              { timeout: 5000 }
+              { timeout: 3500 }
             );
           });
         },
