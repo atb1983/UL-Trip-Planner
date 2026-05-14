@@ -64,7 +64,7 @@ function globalSwitchMainTab(tabId) {
         window.globalRenderTripNotesPanel(lastApiResult);
       } else if (tabId === 'completed') {
         if (!window.globalCompletedTabConfettiFired) {
-          globalCreateConfetti();
+          window.globalCreateConfetti();
           window.globalCompletedTabConfettiFired = true;
         }
       } else {

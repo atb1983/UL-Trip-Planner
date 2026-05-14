@@ -69,11 +69,6 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
   },
-  { // Moved mission-goal-section here
-    id: 'mission-goal-section', label: 'Goals', icon: '🎯', color: window.globalUISectionColors.yellow,
-    check: (draft, r) => !!draft.goalAchievement,
-    getValueIcon: (draft) => ({ 'low': '📉', 'met': '🎯', 'exceeded': '🚀' }[draft.goalAchievement] || null)
-  }
 ];
 
 /**
@@ -282,9 +277,11 @@ function globalUpdateJournalWizardUI() {
   // 3. Update Navigation Buttons
   const btnPrev = document.getElementById('btn-journal-prev');
   const btnNext = document.getElementById('btn-journal-next');
+  const btnSkip = document.getElementById('btn-journal-skip');
   const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
 
   if (btnPrev) btnPrev.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
+  if (btnSkip) btnSkip.style.display = isLast ? 'none' : 'flex';
   if (btnNext) { // No change here
     btnNext.innerHTML = isLast ? '🏁 SAVE & ARCHIVE' : 'NEXT PHASE ⮕';
     btnNext.style.background = isLast ? '#2ecc71' : 'var(--accent)';
@@ -473,7 +470,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     isSimpleMission: (missionResult.duration === 'quick'),
     activePhases: [
       { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section'] },
-      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section', 'mission-goal-section'] },
+      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
       { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section'] },
       { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
       { id: 'resources', title: 'Sustainment', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
@@ -757,20 +754,6 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
               ], draft.packPerformanceRating)}
             </div>
           </div>
-
-          <div class="journal-section sec-yellow" id="mission-goal-section" data-section-id="mission-goal-section" style="margin-top: 10px;">
-            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-              <span>🎯 Mission Goals</span>
-              <span class="section-status-icon"></span>
-            </span>
-            <div class="journal-section-content">
-              ${window.globalRenderIconSelector('goal-achievement', 'Goal Achievement', [
-                {val: 'low', icon: '📉', label: 'Under Target'},
-                {val: 'met', icon: '🎯', label: 'Met'},
-                {val: 'exceeded', icon: '🚀', label: 'Exceeded'}
-              ], draft.goalAchievement)}
-            </div>
-          </div>
           
           ${isOvernight ? `
             <div class="journal-section sec-violet" id="overnight-experience-section" data-section-id="overnight-experience-section">
@@ -950,15 +933,22 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 <div class="journal-wizard-footer">
   <button id="btn-journal-prev"
           onclick="window.globalChangeJournalPhase(-1)"
-          class="btn-wizard secondary">
+          class="btn-wizard secondary" style="flex: 0 0 auto;">
     ← Back
   </button>
 
-  <button id="btn-journal-next"
-          onclick="window.globalHandleJournalNext()"
-          class="btn-wizard primary">
-    Next Phase →
-  </button>
+  <div style="display: flex; gap: 8px; align-items: center; flex: 1; justify-content: flex-end;">
+    <button id="btn-journal-skip" 
+            onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
+            class="btn-wizard secondary" 
+            style="padding: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 16px; margin:0;" 
+            title="Skip to Finish">⏩</button>
+    <button id="btn-journal-next"
+            onclick="window.globalHandleJournalNext()"
+            class="btn-wizard primary" style="flex: 1; margin: 0; max-width: 180px;">
+      Next Phase →
+    </button>
+  </div>
 </div>
       </div>
 
@@ -1054,6 +1044,9 @@ function globalPopulateGoodDefaults() {
   // Tech Performance
   draft.terrainRating = 'moderate'; draft.gearRating = 'perfect'; draft.navigationRating = 'pro';
   
+  // Activity Metrics
+  draft.intensity = 'moderate';
+
   // Resources & Pack
   draft.water = 'ideal'; draft.food = 'ideal'; draft.resourceManagementRating = 'excellent';
   draft.packPerformanceRating = 'ideal';
