@@ -355,7 +355,6 @@ const SituationReportPresenter = {
         }) +
         `<script>` +
           `if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');` +
-          `${isNewTrip ? "if(typeof globalInitializeJournalDraft === 'function') globalInitializeJournalDraft();" : ""}` +
           `function globalSetMockScenario(s) { const el = document.getElementById('mock-scenario-select'); if(el) { el.value = s; if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true); } }` +
           `window.globalSetMockScenario = globalSetMockScenario;` +
         `</script>`

@@ -71,6 +71,11 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     lastApiResult = r;
     localStorage.setItem('lastApiResult', JSON.stringify(r)); // Store the full result client-side
     
+    // Initialize journal draft with dynamic title and tags for new trips
+    if (r.isNewTrip && window.globalInitializeJournalDraft) {
+      window.globalInitializeJournalDraft(r);
+    }
+
     const loader = document.getElementById('loader');
 
     const resultView = document.getElementById('result-view');
