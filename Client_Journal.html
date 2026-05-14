@@ -62,7 +62,7 @@ const JOURNAL_SECTIONS_CONFIG = [
   },
   { // Renamed label to Activity Metrics to match section title
     id: 'activity-logistics-section', label: 'Activity Metrics', icon: '🏃', color: window.globalUISectionColors.orange,
-    check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
+    check: (draft, r) => !!draft.intensity,
     getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
   },
   { id: 'reflections-section', label: 'Reflect', icon: '📝', color: window.globalUISectionColors.green,
@@ -1350,6 +1350,9 @@ function globalSaveJournalDraft() {
   if (typeof JOURNAL_SECTIONS_CONFIG !== 'undefined') {
     window.globalRenderJournalSectionNav(lastApiResult, draft, JOURNAL_SECTIONS_CONFIG);
   }
+  
+  // Reactive Phase Update: Ensure the top stepper icons update their completion status immediately
+  if (typeof window.globalUpdateJournalWizardUI === 'function') window.globalUpdateJournalWizardUI();
   window.globalUpdateJournalSectionVisuals();
   window.globalUpdateSocialPreview(); // Ensure social preview updates in real-time
   window.globalUpdateAdventureNarrativePreview(); // Trigger live narrative update
