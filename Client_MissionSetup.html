@@ -438,7 +438,11 @@ function updateActiveMissionSummaryCard(r) {
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
   
-  container.innerHTML = window.globalGenerateMissionCardHtml(r, { isDashboard: true });
+  container.innerHTML = window.globalGenerateMissionCardHtml(r, { 
+    isDashboard: true,
+    title: draft.title,
+    tags: draft.tags
+  });
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);

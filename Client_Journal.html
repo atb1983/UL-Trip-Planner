@@ -340,7 +340,7 @@ function globalInitializeJournalDraft(r) {
     missionTimestamp: r.timestamp,
     title: `${activityName} in ${location}`,
     isPreFilled: true,
-    photoUrl: localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : ""),
+    photoUrl: r.environmentalTrendsBg,
     tags: [`#${activityName.toLowerCase().replace(/[^a-z0-9]/g, '')}`, `#${r.duration}`]
   };
 
@@ -426,7 +426,8 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
 
     // Requirement: Pre-populate Visual Memories with summary bg image URL if empty
     if (!draft.photoUrl) {
-      draft.photoUrl = localStorage.getItem('active_mission_photo_url') || (window.ADVENTURE_IMAGES ? window.ADVENTURE_IMAGES[0] : "");
+      draft.photoUrl = r.environmentalTrendsBg;
+      draft.isPreFilled = true;
       localStorage.setItem('journal_draft', JSON.stringify(draft));
     }
 
@@ -439,7 +440,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
         <div class="journal-summary-header-sticky">
           ${window.globalGenerateMissionCardHtml ? window.globalGenerateMissionCardHtml(r, { 
             isDashboard: false, 
-            showShuffle: true 
+            showShuffle: true,
+            photoUrl: r.environmentalTrendsBg,
+            title: draft.title,
+            tags: draft.tags
           }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         </div>
         
@@ -504,13 +508,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
               <div id="tags-display" class="tags-display-container">
                 <!-- Tags will be rendered here -->
               </div>
-              <div id="tag-suggestions" class="tag-suggestions-container"> <!-- No change here -->
-                <span class="tag-suggestion-item" onclick="globalAddTag('bikepacking')">#bikepacking</span>
-                <span class="tag-suggestion-item" onclick="globalAddTag('newplace')">#newplace</span>
-                <span class="tag-suggestion-item" onclick="globalAddTag('ultralight')">#ultralight</span>
-                <span class="tag-suggestion-item" onclick="globalAddTag('winter')">#winter</span>
-                <span class="tag-suggestion-item" onclick="globalAddTag('solo')">#solo</span>
-              </div>
+              <div id="tag-suggestions" class="tag-suggestions-container"></div>
             </div>
           </div>
 
@@ -874,7 +872,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     window.globalUpdateCharCounter('trip-notes', 500);
     
     // Initialize tags
-    if (draft.tags) globalRenderTags(draft.tags);
+    globalRenderTags(draft.tags || []);
 
     // Wizard sections should be expanded by default within their phase view
     document.querySelectorAll('.journal-section').forEach(sec => {
@@ -1164,6 +1162,14 @@ function globalSaveJournalDraft() {
     el.innerHTML = tagsHtml;
   });
 
+  // Activity Link Sync: Update all card link buttons immediately as the user types
+  if (typeof lastApiResult !== 'undefined' && lastApiResult) lastApiResult.activityLink = draft.activityLink;
+  const linkIsValid = draft.activityLink && window.globalIsValidUrl(draft.activityLink);
+  document.querySelectorAll('.card-activity-link').forEach(el => {
+    el.href = draft.activityLink || '#';
+    el.classList.toggle('hidden', !linkIsValid);
+  });
+
   // Background Sync
   if (draft.photoUrl) {
     const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${draft.photoUrl}')`;
@@ -1180,11 +1186,11 @@ function globalSaveJournalDraft() {
 
   // Re-render nav on draft save, but only if JOURNAL_SECTIONS_CONFIG is accessible
   if (typeof JOURNAL_SECTIONS_CONFIG !== 'undefined') {
-    renderJournalSectionNav(lastApiResult, draft, JOURNAL_SECTIONS_CONFIG);
+    window.globalRenderJournalSectionNav(lastApiResult, draft, JOURNAL_SECTIONS_CONFIG);
   }
-  updateJournalSectionVisuals();
-  window.updateSocialPreview(); // Ensure social preview updates in real-time
-  updateAdventureNarrativePreview(); // Trigger live narrative update
+  window.globalUpdateJournalSectionVisuals();
+  window.globalUpdateSocialPreview(); // Ensure social preview updates in real-time
+  window.globalUpdateAdventureNarrativePreview(); // Trigger live narrative update
 };
 
 window.globalSetJournalOption = function(id, val) {
@@ -1887,7 +1893,7 @@ window.globalHandleTagInput = function(event) {
     let tagText = input.value.trim();
     if (tagText) {
       if (!tagText.startsWith('#')) tagText = '#' + tagText;
-      window.addTag(tagText.toLowerCase());
+      window.globalAddTag(tagText.toLowerCase());
       input.value = '';
     }
   }
@@ -1896,22 +1902,22 @@ window.handleTagInput = globalHandleTagInput;
 /**
  * Adds a tag to the draft and updates the UI.
  */
-window.globalAddTag = function(tagText) {
-  window.globalAddTag = globalAddTag; // Expose globally
+function globalAddTag(tagText) {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   if (!draft.tags) draft.tags = [];
   if (!draft.tags.includes(tagText)) {
     draft.tags.push(tagText);
     localStorage.setItem('journal_draft', JSON.stringify(draft));
     window.globalRenderTags(draft.tags);
-    window.debouncedSaveJournalDraft();
+    window.globalDebouncedSaveJournalDraft();
     
     // Add pulse animation to the header title for visual confirmation
     document.querySelectorAll('#journal-header-title, #active-mission-title').forEach(el => {
       el.classList.add('pulse-animation');
       setTimeout(() => el.classList.remove('pulse-animation'), 700); // Match animation duration
     });
-
+    
+    if (window.globalRenderTagSuggestions) window.globalRenderTagSuggestions();
 
     // --- Interactive Tags Logic: Expand relevant phases when tags are added ---
     if (window.journalWizardConfig && window.journalWizardConfig.activePhases) {
@@ -1945,7 +1951,7 @@ window.globalRemoveTag = function(tagText) {
     draft.tags = draft.tags.filter(tag => tag !== tagText);
     localStorage.setItem('journal_draft', JSON.stringify(draft));
     window.globalRenderTags(draft.tags);
-    window.debouncedSaveJournalDraft();
+    window.globalDebouncedSaveJournalDraft();
   }
 };
 window.removeTag = globalRemoveTag;
