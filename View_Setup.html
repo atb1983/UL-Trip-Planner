@@ -116,7 +116,7 @@
       <div class="mgmt-card has-tooltip" onclick="window.globalOpenBucketListModal(this)">
         <span class="mgmt-icon">🌟</span>
         <span class="mgmt-label">Saved Locations</span>
-        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your bucket list destinations.</div>
+        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
       </div>
       <div class="mgmt-card has-tooltip" onclick="window.globalOpenGearConfigurationDirect(this)">
         <span class="mgmt-icon">⚙️</span>
@@ -187,11 +187,70 @@
   <div class="input-badge" style="width: 100%; height: 48px; display: flex; align-items: center; padding-left: 15px;">
     <span style="font-size: 16px; opacity: 0.4;">🔍</span>
     <input type="text" id="loc-in" placeholder="e.g. Madrid, ES" class="location-input" autocomplete="off" oninput="toggleClearBtn()">
-    <span id="clear-loc-btn" onclick="clearLocation()" style="cursor: pointer; padding-right: 10px; font-size: 14px; opacity: 0.4; display: none;" title="Clear Location">✖️</span>
-    <span id="gps-btn" onclick="useCurrentLocation()" style="cursor: pointer; padding-right: 15px; font-size: 20px; opacity: 0.8;" title="Use My Location">𖦏</span>
+<span 
+  id="clear-loc-btn" 
+  onclick="clearLocation()" 
+  style="
+    cursor: pointer;
+    padding-right: 10px;
+    font-size: 14px;
+    opacity: 0.4;
+    display: none;
+  "
+  title="Clear selected location">
+  ✖️
+</span>
+
+<span 
+  id="gps-btn" 
+  onclick="useCurrentLocation()" 
+  style="
+    cursor: pointer;
+    padding-right: 15px;
+    font-size: 20px;
+    opacity: 0.85;
+  "
+  title="Use my current GPS location">
+  𖦏
+</span>
+
+<!-- Vertical Separator -->
+<span style="
+  display: inline-block;
+  width: 1px;
+  height: 22px;
+  background: rgba(255,255,255,0.2);
+  margin: 0 12px 0 2px;
+  vertical-align: middle;
+"></span>
+
+<!-- Bucket List Button -->
+<span 
+  id="btn-open-bucket" 
+  onclick="window.globalOpenBucketListModal(this)" 
+  style="
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(4px);
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+    opacity: 0.9;
+  "
+  title="Open Saved Locations"
+  onmouseenter="this.style.background='rgba(255,255,255,0.12)'; this.style.transform='translateY(-1px)'"
+  onmouseleave="this.style.background='rgba(255,255,255,0.06)'; this.style.transform='translateY(0)'">
+  
+  <span style="font-size: 18px;">🌟</span>
+  <span style="font-weight: 500;">Saved Locations</span>
+</span>
   </div>
   
-  <button id="btn-open-bucket" onclick="window.globalOpenBucketListModal(this)" style="margin-top: 10px; background: rgba(255,255,255,0.05); border: 1px dashed #444; font-size: 11px; padding: 10px; color: #888; width: 100%; transition: all 0.2s;">🌟 OPEN BUCKET LIST</button>
 
   <!-- Recent Locations History -->
   <div id="recent-locations" class="recent-locations-container hidden"></div>
@@ -208,11 +267,11 @@
   <div id="mock-scenario-box" class="hidden" style="margin-top: 15px;">
     <label>Mock Scenario</label>
     <div id="mock-scenario-opts" class="option-grid">
-      <div class="option-opt active" data-value="clear" onclick="setMockScenario('clear')"><span>☀️</span>Clear</div>
-      <div class="option-opt" data-value="bad" onclick="setMockScenario('bad')"><span>🚨</span>Bad</div>
-      <div class="option-opt" data-value="extreme" onclick="setMockScenario('extreme')"><span>⛈️</span>Extreme</div>
-      <div class="option-opt" data-value="heat" onclick="setMockScenario('heat')"><span>🔥</span>Heat</div>
-      <div class="option-opt" data-value="night" onclick="setMockScenario('night')"><span>🌙</span>Night</div>
+      <div class="option-opt active" data-value="clear" onclick="window.globalSetMockScenario('clear')"><span>☀️</span>Clear</div>
+      <div class="option-opt" data-value="bad" onclick="window.globalSetMockScenario('bad')"><span>🚨</span>Bad</div>
+      <div class="option-opt" data-value="extreme" onclick="window.globalSetMockScenario('extreme')"><span>⛈️</span>Extreme</div>
+      <div class="option-opt" data-value="heat" onclick="window.globalSetMockScenario('heat')"><span>🔥</span>Heat</div>
+      <div class="option-opt" data-value="night" onclick="window.globalSetMockScenario('night')"><span>🌙</span>Night</div>
     </div>
     <input type="hidden" id="mock-scenario-in" value="clear">
   </div>

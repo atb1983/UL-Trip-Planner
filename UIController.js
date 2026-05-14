@@ -79,14 +79,14 @@ function showSyncDialog() {
 }
 
 /**
- * Launches the Bucket List dialog. 
+ * Launches the Saved Locations List dialog. 
  * @param {boolean} isSelectionDisabled - If true, hides/disables the 'Select' button.
  */
 function showBucketListDialog(isSelectionDisabled = false) {
   const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
   template.isSelectionDisabled = isSelectionDisabled;
   const html = template.evaluate().setWidth(600).setHeight(700);
-  try { SpreadsheetApp.getUi().showModalDialog(html, '🌟 My Bucket List'); } catch (e) { return html.getContent(); }
+  try { SpreadsheetApp.getUi().showModalDialog(html, '🌟 Saved Locations'); } catch (e) { return html.getContent(); }
 }
 
 function showBucketListManagementDialog() {
