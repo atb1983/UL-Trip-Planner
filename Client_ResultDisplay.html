@@ -137,7 +137,10 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
     // Update backgrounds for Ready and Completed tabs to match current trip photo (using globalShuffleAdventurePhoto)
     const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-    let photoUrl = journalDraft.photoUrl || localStorage.getItem('active_mission_photo_url');
+    
+    // Logic: Use user-provided photo if they edited the journal. 
+    // Otherwise, keep the aesthetic nature photo for the Ready/Completed tabs.
+    let photoUrl = (journalDraft.photoUrl && !journalDraft.isPreFilled) ? journalDraft.photoUrl : localStorage.getItem('active_mission_photo_url');
     
     // Ensure we always have a nature background for a rich UI
     if (!photoUrl || photoUrl === "null" || photoUrl === "" || photoUrl === "undefined") {
@@ -234,7 +237,13 @@ function _updateBasicUI(r) { // Global function
 
   // Swap legacy briefing with enhanced shared component
   const briefingContainer = document.getElementById('out-briefing');
-  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { isDashboard: false });
+  const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { 
+    isDashboard: false,
+    photoUrl: r.environmentalTrendsBg,
+    title: journalDraft.title,
+    tags: journalDraft.tags
+  });
 
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
