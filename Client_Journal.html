@@ -1730,7 +1730,7 @@ function globalRenderTripLogs(query = '') {
 
       const row = document.createElement('div');
       row.className = 'trip-log-history-card';
-      row.onclick = (e) => globalLoadLogEntry(logEntry.originalIndex, e);
+      row.setAttribute('data-original-index', logEntry.originalIndex);
       row.innerHTML = ` <!-- No change here -->
           <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div> <!-- No change here -->
         <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div> <!-- No change here -->
@@ -1783,6 +1783,7 @@ function globalRenderTripLogs(query = '') {
 
     const logCard = document.createElement('div');
     logCard.className = 'trip-log-history-card';
+    logCard.setAttribute('data-original-index', logEntry.originalIndex);
     logCard.innerHTML = cardHtml;
     container.appendChild(logCard);
   }); // No change here
@@ -1874,9 +1875,8 @@ function globalDownloadHistoryLogPdf(index, event) {
   btn.innerHTML = '⏳';
   btn.disabled = true;
 
-  const cleanResult = JSON.parse(JSON.stringify(logEntry.missionParams));
-  cleanResult.journal = logEntry; 
-  cleanResult.photoUrl = logEntry.photoUrl || cleanResult.photoUrl;
+  // Pass the entire logEntry directly, as JournalService.exportJournalOnlyPdf expects it as the missionResult
+  const missionResultForPdf = logEntry;
 
   google.script.run
     .withSuccessHandler(base64 => {
@@ -1884,12 +1884,12 @@ function globalDownloadHistoryLogPdf(index, event) {
         alert("PDF Export failed: " + base64.error);
       } else {
         _downloadPdfFromBase64(base64, `Journal_Report_${(logEntry.title || logEntry.missionParams.locationLabel).replace(/\s+/g, '_')}.pdf`);
-      }
+      } 
       btn.innerHTML = originalHtml;
       btn.disabled = false;
     })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalHtml; btn.disabled = false; })
-    .exportJournalOnlyPdf(cleanResult);
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalHtml; btn.disabled = false; }) // No change here
+    .exportJournalOnlyPdf(missionResultForPdf);
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 
@@ -2069,6 +2069,7 @@ window.addEventListener('beforeunload', function (e) { // No change here
     e.returnValue = '';
   }
 });
+
 
 /**
  * Handles adding a tag from the input field.
