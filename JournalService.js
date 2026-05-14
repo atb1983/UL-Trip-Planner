@@ -687,6 +687,20 @@ const JournalService = {
       parts.push(`Ultimately, this adventure ${winMap[j.overallReflection] || 'was a great addition to the history'}.`);
     }
 
+    // 8. Goal Achievement
+    if (j.goalAchievement) {
+      const goalMap = {
+        'low': 'fell short of the intended objectives 📉',
+        'met': 'perfectly met the mission goals 🎯',
+        'exceeded': 'surpassed all planned objectives 🚀'
+      };
+      parts.push(`In terms of objectives, I ${goalMap[j.goalAchievement]}.`);
+    }
+
+    if (j.unexpectedEvents) {
+      parts.push(`Note: ${j.unexpectedEvents}`);
+    }
+
     return parts.join('<br><br>');
   },
 
