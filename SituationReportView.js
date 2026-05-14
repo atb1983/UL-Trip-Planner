@@ -781,4 +781,67 @@ const SituationReportView = {
     `;
   },
 
+  /**
+   * Renders a highly interactive Favorite Place Card for the Bucket List UI.
+   */
+  renderFavoritePlaceCard(place, userLat, userLon) {
+    const distLabel = place.distance ? `<span style="font-size: 10px; opacity: 0.6;">📍 ${place.distance.toFixed(1)}km away</span>` : "";
+    const favIcon = place.isFavorite ? "⭐" : "☆";
+    const wikiBtn = place.wiki ? `<button class="btn-mini-action" onclick="globalOpenExternal('${place.wiki}')" title="Read Wikipedia">📖</button>` : "";
+    
+    return `
+      <div class="favorite-card dashboard-card-animate" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px; margin-bottom: 12px; position: relative;">
+        <div style="display: flex; gap: 12px;">
+          <div style="width: 60px; height: 60px; border-radius: 8px; background-image: url('${place.img || APP_URLS.ASSETS.WEATHER_DEFAULT}'); background-size: cover; background-position: center; flex-shrink: 0;"></div>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <h4 style="margin: 0; font-size: 14px; color: var(--accent);">${place.name}</h4>
+              <span onclick="globalToggleFavoriteMarker('${place.name}', this)" style="cursor: pointer; font-size: 18px;" title="Toggle Priority">${favIcon}</span>
+            </div>
+            <div style="margin-top: 4px;">${distLabel}</div>
+            <p style="margin: 6px 0; font-size: 11px; opacity: 0.7; line-height: 1.4;">${place.details || "Landmark discovery."}</p>
+            
+            <div style="display: flex; gap: 6px; margin-top: 10px;">
+              <button class="btn-mini-action" onclick="globalCopyLocation('${place.name}')" title="Copy Name">📋</button>
+              <button class="btn-mini-action" onclick="globalShowLocationGuide('${place.name}')" title="AI Adventure Guide">🚀</button>
+              ${wikiBtn}
+              <button class="btn-primary-mini" style="margin-left: auto; font-size: 10px; padding: 4px 10px;" onclick="globalSelectLocation('${place.name}')">SELECT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <style>
+        .btn-mini-action { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; }
+        .btn-mini-action:hover { background: rgba(52, 152, 219, 0.2); border-color: var(--accent); }
+        .btn-primary-mini { background: var(--accent); border: none; color: #fff; border-radius: 4px; cursor: pointer; font-weight: bold; }
+      </style>
+    `;
+  },
+
+  /**
+   * Renders a quick-overview chip for Recently Used Locations.
+   */
+  renderRecentLocationChip(loc) {
+    return `
+      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation('${loc.name}')" 
+           style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
+        <span style="font-size: 12px;">🕒</span>
+        <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
+        <div class="custom-tooltip" style="width: 160px; bottom: 130%; top: auto;">
+          <div style="font-weight: bold; color: var(--accent); margin-bottom: 4px;">Quick Overview</div>
+          <div style="font-size: 10px; line-height: 1.4;">
+            Last used: ${new Date(loc.lastUsed).toLocaleDateString()}<br>
+            ${loc.distanceLabel || "Coordinates cached"}
+          </div>
+          <div style="margin-top: 6px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 9px; opacity: 0.7;">
+            Click to auto-populate destination.
+          </div>
+        </div>
+      </div>
+      <style>
+        .recent-loc-chip:hover { background: rgba(52, 152, 219, 0.15); border-color: var(--accent); transform: translateY(-1px); }
+      </style>
+    `;
+  }
+
 };
