@@ -9,8 +9,11 @@
       </div>
     </div>
     <div onclick="globalOpenExternal('maps')" style="flex: 2 1 0; text-align: center; padding: 0 10px; cursor: pointer;"
-      title="Open in Google Maps">
-      <h2 id="out-head" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);"></h2>
+      title="Open location in Google Maps">
+      <h2 id="out-head" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
+        <span id="out-location-name"></span>
+        <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+      </h2>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
       <!-- Global Menu for secondary actions like Sync, Debug, Reset -->
@@ -261,6 +264,11 @@
        <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">ADVENTURE TIME</h2>
        <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
          <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+        </div>
+        <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
+          <span id="summary-location-name"></span>
+          <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
+          <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
        </div>
        <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
        <p style="font-size: 16px; line-height: 1.7; color: #eee; max-width: 400px; margin: 0 auto;"><span id="journal-instruction"></span></p>

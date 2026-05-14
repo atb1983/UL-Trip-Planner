@@ -17,7 +17,7 @@ const SituationReportPresenter = {
 
     // 3. Evening Context, Lighting & Visibility
     const isLowVisibility = (check.condition || "").toLowerCase().match(/fog|mist|haze/);
-    const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime } = this._getNightContext(weatherObj, check, startIdx, duration);
+    const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails } = this._getNightContext(weatherObj, check, startIdx, duration, cityInput);
 
     // 4. Safety Scoring
     const score = WeatherProcessingService.calculateScore({
@@ -298,6 +298,7 @@ const SituationReportPresenter = {
         activityIcon: actEmoji,
         currentWeather: {
           temp: check.temp,
+          feel: check.feel,
           condition: check.condition || "Clear",
           icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
         },
@@ -312,7 +313,8 @@ const SituationReportPresenter = {
         sectionsConfig,
         navigationStepsHtml, // Add this
         deployedAt,
-        missionTitle: answers?.journal?.title || null // Pass journal title from client answers
+        missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
+        locationDetails // NEW: Add detailed location info
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       snapshots,
@@ -442,22 +444,46 @@ const SituationReportPresenter = {
     return { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind };
   },
 
-  _getNightContext(weatherObj, check, startIdx, duration) {
-    const day = weatherObj.days[startIdx];
+  _getNightContext(weatherObj, check, startIdx, duration, cityInput) {
+    const arrivalDay = weatherObj.days[startIdx];
+    const todayAtLoc = weatherObj.days[0];
     const now = Math.floor(Date.now() / 1000);
-    const isCurrentlyNight = now < day.sunriseRaw || now > day.sunsetRaw;
     
-    const nightSlots = (weatherObj.missionSlots || []).filter(s => s.dt < day.sunriseRaw || s.dt > day.sunsetRaw);
+    // Correctly determine if it is night RIGHT NOW at the location for the Pulse indicator
+    const isCurrentlyNight = now < todayAtLoc.sunriseRaw || now > todayAtLoc.sunsetRaw;
+    
+    // nightMinutes should be calculated per-slot against the specific astronomical data of the slot's day.
+    // This ensures multi-day or future trips don't incorrectly group daylight hours into "night".
+    const nightSlots = (weatherObj.missionSlots || []).filter(s => {
+      const sDay = weatherObj.days.find(d => Math.abs(d.dt - s.dt) < 43200) || arrivalDay;
+      return s.dt < sDay.sunriseRaw || s.dt > sDay.sunsetRaw;
+    });
+    
     const isNightMission = nightSlots.length > 0;
     const nightMinutes = nightSlots.length * 60;
     
+    const h = Math.floor(nightMinutes / 60);
+    const m = Math.round(nightMinutes % 60);
+    const nightDurationText = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m} minutes`;
+
     const visibilityDetail = isNightMission 
-      ? `Night activity detected (${Math.round(nightMinutes)}m). Headlamp usage mandatory.` 
+      ? `Night activity detected (${nightDurationText}). Headlamp usage mandatory.` 
       : "High daylight clarity for the mission duration.";
 
-    const missionStartTime = new Date((weatherObj.current.dt || now) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    // NEW: Detailed location info for display
+    const locationDetails = {
+      name: cityInput || weatherObj.location,
+      lat: weatherObj?.coord?.lat,
+      lon: weatherObj?.coord?.lon,
+      currentTemp: weatherObj?.current?.temp,
+      currentCondition: weatherObj?.current?.condition,
+      currentWeatherIcon: WeatherProcessingService.getWeatherEmoji(weatherObj?.current?.condition, isCurrentlyNight)
+    };
+    // Reflect the actual time the mission starts (Now vs future arrival window)
+    const startTs = (startIdx === 0) ? (weatherObj.current.dt || now) : arrivalDay.dt;
+    const missionStartTime = new Date(startTs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime };
+    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails };
   },
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
