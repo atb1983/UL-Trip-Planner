@@ -286,6 +286,7 @@ const SituationReportPresenter = {
         modeLabel, 
         location, 
         updateInfo, 
+        lastUpdatedRaw: weatherObj.lastUpdatedRaw,
         severityColor: severityClass,
         activityIcon: actEmoji,
         currentWeather: {

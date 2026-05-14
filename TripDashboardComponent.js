@@ -32,6 +32,19 @@ const TripDashboardComponent = {
     const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
+    // Data Staleness Logic (Threshold: 1 Hour)
+    const dataAgeMs = data.lastUpdatedRaw ? (Date.now() - data.lastUpdatedRaw) : 0;
+    const isDataOld = data.lastUpdatedRaw && dataAgeMs > 3600000; 
+
+    const updateInfoHtml = data.updateInfo ? (isDataOld 
+      ? ` &bull; <span class="has-tooltip briefing-stale-warning" onclick="globalToggleCustomTooltip(event, this)">⚠️ ${data.updateInfo}<div class="custom-tooltip" style="width: 180px;"><b>Data Stale</b><br>Forecast was fetched over 1 hour ago. Conditions may have changed significantly.</div></span>`
+      : ` &bull; ${data.updateInfo}`) : '';
+
+    const refreshBtn = isDataOld ? `
+      <button class="briefing-refresh-btn briefing-tab-only" 
+              onclick="event.stopPropagation(); this.classList.add('loading'); if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true);" 
+              title="Refresh Forecast & Analysis">🔄</button>` : '';
+
     const loadoutEmoji = data.sleepMode === SLEEP_MODE_ULTRALIGHT ? '🪶' : '🧳';
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
@@ -57,8 +70,8 @@ const TripDashboardComponent = {
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap;">
-              🗓️ ${statusLabel} &bull; 📍 ${data.location}${data.updateInfo ? ` &bull; ${data.updateInfo}` : ''}
-              <button class="briefing-refresh-btn briefing-tab-only" onclick="event.stopPropagation(); if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true);" title="Refresh Forecast & Analysis">🔄</button>
+              🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
+              ${refreshBtn}
             </div>
           </div>
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
@@ -142,11 +155,22 @@ const TripDashboardComponent = {
           font-size: 10px;
           padding: 2px 4px;
           margin-left: 6px;
-          transition: all 0.2s;
+          transition: all 0.2s, transform 0.1s;
           display: none;
           line-height: 1;
         }
+        @keyframes briefing-spin { 100% { transform: rotate(360deg); } }
+        .briefing-refresh-btn.loading {
+          animation: briefing-spin 1s linear infinite !important;
+          pointer-events: none;
+          opacity: 0.7;
+        }
         .briefing-refresh-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent); }
+        .briefing-stale-warning {
+          color: #ff7675;
+          font-weight: 800;
+          cursor: help;
+        }
         [data-active-tab="briefing"] .briefing-tab-only { display: inline-flex; }
 
               /* Tooltip Safety - Prevents cutoffs on edges */
