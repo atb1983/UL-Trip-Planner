@@ -929,31 +929,46 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
         </div>
 
     
-        <!-- Wizard Navigation Footer -->
+    <!-- Wizard Navigation Footer -->
 <div class="journal-wizard-footer">
   <button id="btn-journal-prev"
           onclick="window.globalChangeJournalPhase(-1)"
-          class="btn-wizard secondary" style="flex: 0 0 auto;">
+          class="btn-wizard secondary">
     ← Back
   </button>
 
-  <div style="display: flex; gap: 8px; align-items: center; flex: 1; justify-content: flex-end;">
-    <button id="btn-journal-skip" 
-            onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
-            class="btn-wizard secondary" 
-            style="padding: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 16px; margin:0;" 
-            title="Skip to Finish">⏩</button>
-    <button id="btn-journal-next"
-            onclick="window.globalHandleJournalNext()"
-            class="btn-wizard primary" style="flex: 1; margin: 0; max-width: 180px;">
-      Next Phase →
-    </button>
-  </div>
+  <button id="btn-journal-next"
+          onclick="window.globalHandleJournalNext()"
+          class="btn-wizard primary">
+    Next Phase →
+  </button>
+
+   <!-- Skip Button -->
+          <button id="btn-journal-skip" 
+                  onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
+                  class="btn-wizard secondary" 
+                  style="
+                    width: 36px;
+                    height: 36px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 16px;
+                    margin: 0;
+                    min-width: 36px;
+                    flex-shrink: 0;
+                  " 
+                  title="Skip to Finish">
+            ⏩
+          </button>
+          
 </div>
       </div>
 
-      <!-- Back to Top Button -->
-      <button id="back-to-top-btn" class="back-to-top-btn hidden" onclick="window.globalScrollToTop()">⬆️</button>
+
+  </div>
+</div>
+      </div>
 
     `;
 
@@ -1587,6 +1602,15 @@ function globalSaveCurrentTripLog(event) {
   // Persist strictly to Local Browser Storage
   journalRepo.save(logEntry);
 
+  // CLEANUP: Purge active session data from local storage now that it is archived.
+  // This prevents the "Ghost Resume" bug where the trip reloads automatically on restart.
+  localStorage.removeItem('lastApiResult');
+  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('mission_deployed_at');
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('journal_mode');
+  localStorage.setItem('show_dashboard_on_load', 'true'); // Ensure we land on Dashboard on reload
+
   // MARK TRIP AS FINISHED
   window.isMissionCompleted = true;
   localStorage.setItem('is_mission_completed', 'true');
@@ -1712,9 +1736,9 @@ function globalRenderTripLogs(query = '') {
         </div>
         <div class="row-score" style="color:${scoreColor}">${score}</div>
         <div class="row-actions">
-          <button onclick="globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
-          <button onclick="globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
-          <button onclick="globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
+          <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View">👁️</button>
+          <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
+          <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
       container.appendChild(row);
    
@@ -1746,9 +1770,9 @@ function globalRenderTripLogs(query = '') {
       isDashboard: false,
       showShuffle: false,
       actionButtonsHtml: `
-        <button onclick="globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
-        <button onclick="globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
-        <button onclick="globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
+        <button onclick="window.globalLoadLogEntry(${logEntry.originalIndex}, event)" class="history-btn-icon" title="View Details">👁️</button>
+        <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete Log">🗑️</button>
+        <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="Download PDF">📝</button>
       `,
       isPastLog: true // Indicate this is a past log
     });
@@ -2001,8 +2025,8 @@ function _renderLogDetailsHtml(logEntry, index) {
       </div>
 
       <div style="margin-top: 30px; display: flex; gap: 12px;">
-        <button onclick="window.downloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📝 DOWNLOAD MISSION PDF</button>
-        <button onclick="closeWebAppModal()" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
+        <button onclick="window.globalDownloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📝 DOWNLOAD MISSION PDF</button>
+        <button onclick="window.globalCloseWebAppModal()" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
       </div>
     </div>
   `;
