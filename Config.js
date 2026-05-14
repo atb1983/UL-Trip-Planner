@@ -246,7 +246,7 @@ const APP_CONSTANTS = {
     'thermal':     { color: '#5dade2', alpha: 0.05, label: '🌡️ Comfort' },
     'navigation':  { color: '#a29bfe', alpha: 0.05, label: '🧭 Navigation' },
     'safety':      { color: '#e74c3c', alpha: 0.05, label: '🩹 Care' },
-    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ First Aid' },
+    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ Medical' },
     'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Insights' },
     'nutrition':   { color: '#2ecc71', alpha: 0.05, label: '🍎 Nutrition' },
     'base':        { color: '#3498db', alpha: 0.05, label: '⚙️ Base Gear' },

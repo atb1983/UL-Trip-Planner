@@ -329,6 +329,44 @@
     window.open(url, '_blank');
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
+
+  /**
+   * Handles switching between Temperature, Rain, and Wind trend tabs.
+   */
+  function globalSwitchTrendTab(btn, type) {
+    const container = btn.closest('.trends-widget');
+    if (!container) return;
+    
+    const buttons = container.querySelectorAll('.trend-btn');
+    buttons.forEach(b => {
+      b.classList.remove('active');
+      b.style.background = 'transparent';
+      b.style.color = '#888';
+      b.style.borderColor = 'rgba(255,255,255,0.1)';
+    });
+    
+    btn.classList.add('active');
+    btn.style.background = 'rgba(255,255,255,0.1)';
+    btn.style.color = '#fff';
+    btn.style.borderColor = 'var(--accent)';
+
+    const panes = container.querySelectorAll('.trend-pane');
+    panes.forEach(p => p.style.display = 'none');
+    
+    const target = container.querySelector('#trend-tab-' + type);
+    if (target) {
+      target.style.display = 'block';
+      target.classList.add('dashboard-card-animate');
+    }
+  }
+  window.globalSwitchTrendTab = globalSwitchTrendTab;
+
+  function globalToggleIndividualGraphFullScreen(event, type) {
+    // Placeholder for future expanded view logic
+    console.log(`> [UI] Inspecting ${type} trend details.`);
+  }
+  window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
+
 </script>
 
 <style>
@@ -345,6 +383,12 @@
   .filter-bar .filter-btn.active {
     background: rgba(255,255,255,0.1);
     color: #fff;
+  }
+
+  /* Trend Tab Interactivity */
+  .trend-btn:hover {
+    background: rgba(255,255,255,0.08) !important;
+    color: #fff !important;
   }
 </style>
 

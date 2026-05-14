@@ -423,6 +423,13 @@ function getLastMissionState() {
   const savedParams = props.getProperty('LAST_MISSION_PARAMS');
   const lastParams = savedParams ? JSON.parse(savedParams) : null;
 
+  // Attempt to recover the last calculated result from the server cache.
+  // This is essential for server-side dialogs (Astro/Lunar) to access location data.
+  let lastResult = null;
+  if (lastParams) {
+    lastResult = SessionService.getResult(lastParams);
+  }
+
   // Resolve the default activity: prefer the first item in the synced library 
   // to ensure the UI can correctly highlight a valid option after a reset.
   let defaultActivity = APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY;
@@ -448,7 +455,7 @@ function getLastMissionState() {
 
   return {
     params: lastParams || defaults,
-    result: null, // Result is managed client-side in localStorage
+    result: lastResult, 
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt()
   };
