@@ -100,6 +100,7 @@
       <div class="loading-msg" id="loading-text">Loading ...</div>
     </div>
 
+
     <div class="add-section">
       <label style="font-size: 9px; font-weight: 800; color: #555; text-transform: uppercase; display: block; margin-bottom: 8px;">Add New Location</label>
       <div class="input-row">
@@ -173,7 +174,6 @@
 
         render() {
           const container = document.getElementById('placesGrid');
-          const countEl = document.getElementById('archive-count');
           const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
           
           const q = this.state.query.toLowerCase();
@@ -181,7 +181,7 @@
             p.name.toLowerCase().includes(q) || (p.note && p.note.toLowerCase().includes(q))
           );
 
-          countEl.innerText = `${this.state.items.length} ARCHIVED`;
+    
           container.innerHTML = '';
 
           if (filtered.length === 0) {
