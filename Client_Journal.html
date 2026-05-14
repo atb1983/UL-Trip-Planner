@@ -336,16 +336,35 @@ function globalInitializeJournalDraft(r) {
   const activityName = r.activity.split(' ')[0] || "Mission";
   const location = r.weather?.location || r.cityInput || "the Wild";
   
+  const tags = [`#${activityName.toLowerCase().replace(/[^a-z0-9]/g, '')}`, `#${r.duration}`];
+
+  // 1. Crew & Loadout context
+  if (r.dogComing) tags.push('#canine');
+  else tags.push('#solo');
+  if (r.sleepMode === 'ultralight') tags.push('#ultralight');
+
+  // 2. Thermal & Weather context
+  const temp = r.tempUsed || 0;
+  if (temp <= 0) tags.push('#freezing');
+  else if (temp <= 8) tags.push('#cold');
+  else if (temp >= 28) tags.push('#hot');
+
+  if (r.weather?.current?.condition?.toLowerCase().includes('rain') || (r.maxRain && r.maxRain > 30)) {
+    tags.push('#rainy');
+  }
+
+  // 3. Seasonal context
+  const month = new Date(r.timestamp || Date.now()).getMonth();
+  const season = (month >= 2 && month <= 4) ? 'spring' : (month >= 5 && month <= 7) ? 'summer' : (month >= 8 && month <= 10) ? 'autumn' : 'winter';
+  tags.push(`#${season}`);
+
   const newDraft = {
     missionTimestamp: r.timestamp,
     title: `${activityName} in ${location}`,
     isPreFilled: true,
     photoUrl: r.environmentalTrendsBg,
-    tags: [`#${activityName.toLowerCase().replace(/[^a-z0-9]/g, '')}`, `#${r.duration}`]
+    tags: Array.from(new Set(tags)) // Ensure unique tags
   };
-
-  if (r.sleepMode === 'ultralight') newDraft.tags.push('#ultralight');
-  if (r.dogComing) newDraft.tags.push('#canine');
 
   // Intelligence: Scaled Distance & Time Estimates
   const act = r.activity.toLowerCase();
