@@ -466,11 +466,11 @@ function globalShowPastLogs() {
   if (overlay) {
     overlay.classList.remove('hidden');
     
-    // Safety: Check if the renderer is available (it's in Client_PastTripLogs)
-    if (typeof window.renderTripLogs === 'function') {
-      window.renderTripLogs();
+    // Safety: Check if the renderer is available (it's in Client_Journal)
+    if (typeof window.globalRenderTripLogs === 'function') {
+      window.globalRenderTripLogs();
     } else {
-      console.error("Renderer 'window.renderTripLogs' not found. Check if Client_PastTripLogs is included correctly.");
+      console.error("Renderer 'window.globalRenderTripLogs' not found. Check if Client_Journal is included correctly.");
       globalShowToast("⚠️ History renderer not loaded.");
     }
   }

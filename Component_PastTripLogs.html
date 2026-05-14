@@ -7,15 +7,15 @@
     </div>
     <div class="logs-search-wrapper">
       <span class="logs-search-icon">🔍</span>
-      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="globalFilterTripLogs(this.value)">
-      <select id="logs-sort-select" class="logs-sort-select" onchange="globalSortTripLogs()">
+      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="window.globalFilterTripLogs(this.value)">
+      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()">
         <option value="date">📅 Sort by Date</option>
         <option value="distance">📏 Sort by Distance</option>
         <option value="score">🛡️ Sort by Safety</option>
       </select>
       <div class="logs-view-toggle">
-        <button onclick="globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
-        <button onclick="globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📝</button>
+        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
+        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📝</button>
       </div>
     </div>
     <div id="logs-list-container" class="logs-list"></div>
