@@ -215,7 +215,7 @@ function globalPopulateReviewSection() {
 
   html += `
     <div style="margin-top: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
-      <button onclick="window.downloadJournalOnlyPdf(event)" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
+      <button onclick="window.globalDownloadJournalOnlyPdf(event)" style="margin:0; background: rgba(46, 204, 113, 0.1); border: 1px solid rgba(46, 204, 113, 0.3); color: #2ecc71; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📝 EXPORT PDF</button>
       <button onclick="window.globalShareAdventure()" style="margin:0; background: rgba(155, 89, 182, 0.1); border: 1px solid rgba(155, 89, 182, 0.3); color: #9b59b6; font-size: 12px; height: 48px; border-radius: 12px; font-weight: 800; cursor: pointer;">📲 SOCIAL CARD</button>
     </div>
 
@@ -364,12 +364,35 @@ function globalShareAdventureNarrative() {
 }
 window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 
-function globalShareAdventure() {
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+function globalShareAdventure(event) {
   if (!lastApiResult) return globalShowToast("No mission data available.");
 
+  const btn = event ? event.target : null;
+  if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
+
+  const originalText = btn ? btn.innerText : '📲 SOCIAL CARD';
+  if (btn) {
+    btn.innerText = "⏳ CREATING CARD...";
+    btn.disabled = true;
+  }
+
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+
   google.script.run
-    .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW"); })
+    .withSuccessHandler(html => { 
+      if (btn) {
+        btn.innerText = originalText;
+        btn.disabled = false;
+      }
+      if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW"); 
+    })
+    .withFailureHandler(err => {
+      if (btn) {
+        btn.innerText = originalText;
+        btn.disabled = false;
+      }
+      globalHandleGlobalError(err);
+    })
     .generateSocialShareHtml(draft, lastApiResult);
 }
 window.globalShareAdventure = globalShareAdventure;
@@ -379,6 +402,14 @@ window.globalShareAdventure = globalShareAdventure;
  */
 function globalInitializeJournalDraft(r) {
   if (!r) return {};
+  
+  const existing = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  // Persistent draft check: If we have an existing draft for this specific mission result, don't overwrite it.
+  if (existing.missionTimestamp === r.timestamp) {
+    console.log("> [JOURNAL] Active draft found for this mission. Resuming session.");
+    return existing;
+  }
+
   const activityName = r.activity.split(' ')[0] || "Mission";
   const location = r.weather?.location || r.cityInput || "the Wild";
   
@@ -1217,53 +1248,65 @@ function globalSaveJournalDraft() {
     draft.missionTimestamp = lastApiResult.timestamp;
   }
 
-  draft.title = document.getElementById('journal-title')?.value;
-  draft.desc = document.getElementById('journal-desc')?.value;
-  draft.photoUrl = document.getElementById('trip-photo-url')?.value;
-  draft.activityLink = document.getElementById('activity-link')?.value;
-  draft.notes = document.getElementById('trip-notes')?.value;
-  draft.overallReflection = document.querySelector('#sel-overall-reflection .icon-option.active')?.getAttribute('data-val');
-  draft.challenges = document.getElementById('trip-challenges')?.value;
-  draft.tags = JSON.parse(localStorage.getItem('journal_draft') || '{}').tags || []; // Ensure tags are saved
+  // Helper to update draft only if element/selection is found, preventing overwriting with undefined.
+  const updateField = (key, id) => {
+    const el = document.getElementById(id);
+    if (el) draft[key] = el.value;
+  };
+  const updateSelector = (key, sel) => {
+    const val = document.querySelector(sel)?.getAttribute('data-val');
+    if (val !== undefined && val !== null) draft[key] = val;
+  };
+
+  updateField('title', 'journal-title');
+  updateField('desc', 'journal-desc');
+  updateField('photoUrl', 'trip-photo-url');
+  updateField('activityLink', 'activity-link');
+  updateField('notes', 'trip-notes');
+  updateField('challenges', 'trip-challenges');
+  updateField('unexpectedEvents', 'unexpected-events');
+  
+  updateSelector('overallReflection', '#sel-overall-reflection .icon-option.active');
 
   // Location Feedback
-  draft.locationImpression = document.querySelector('#sel-location-impression .icon-option.active')?.getAttribute('data-val');
-  draft.locationEase = document.querySelector('#sel-location-ease .icon-option.active')?.getAttribute('data-val');
-  draft.locationRecommend = document.querySelector('#sel-location-recommend .icon-option.active')?.getAttribute('data-val');
-  draft.locationNotes = document.getElementById('location-notes')?.value;
+  updateSelector('locationImpression', '#sel-location-impression .icon-option.active');
+  updateSelector('locationEase', '#sel-location-ease .icon-option.active');
+  updateSelector('locationRecommend', '#sel-location-recommend .icon-option.active');
+  updateField('locationNotes', 'location-notes');
 
   // Activity Logistics
-  draft.dist = document.getElementById('log-actual-dist')?.value;
-  draft.dur = document.getElementById('log-actual-dur')?.value;
-  draft.intensity = document.querySelector('#sel-actual-intensity .icon-option.active')?.getAttribute('data-val');
+  updateField('dist', 'log-actual-dist');
+  updateField('dur', 'log-actual-dur');
+  updateSelector('intensity', '#sel-actual-intensity .icon-option.active');
 
   // Vibe & Conditions
-  draft.trip = document.querySelector('#sel-trip .icon-option.active')?.getAttribute('data-val');
-  draft.fcst = document.querySelector('#sel-fcst .icon-option.active')?.getAttribute('data-val');
-  draft.comfort = document.querySelector('#sel-comfort .icon-option.active')?.getAttribute('data-val');
+  updateSelector('trip', '#sel-trip .icon-option.active');
+  updateSelector('fcst', '#sel-fcst .icon-option.active');
+  updateSelector('comfort', '#sel-comfort .icon-option.active');
 
   // Technical Performance
-  draft.terrainRating = document.querySelector('#sel-terrain .icon-option.active')?.getAttribute('data-val');
-  draft.gearRating = document.querySelector('#sel-gear-perf .icon-option.active')?.getAttribute('data-val');
-  draft.navigationRating = document.querySelector('#sel-navigation .icon-option.active')?.getAttribute('data-val');
+  updateSelector('terrainRating', '#sel-terrain .icon-option.active');
+  updateSelector('gearRating', '#sel-gear-perf .icon-option.active');
+  updateSelector('navigationRating', '#sel-navigation .icon-option.active');
 
   // Pack Weight & Resources
-  draft.actualWeight = document.getElementById('log-actual-pack')?.value;
-  draft.packPerformanceRating = document.querySelector('#sel-pack-performance .icon-option.active')?.getAttribute('data-val');
-  draft.water = document.querySelector('#sel-water .icon-option.active')?.getAttribute('data-val');
-  draft.food = document.querySelector('#sel-food .icon-option.active')?.getAttribute('data-val');
-  draft.resourceManagementRating = document.querySelector('#sel-resource-management .icon-option.active')?.getAttribute('data-val');
+  updateField('actualWeight', 'log-actual-pack');
+  updateSelector('packPerformanceRating', '#sel-pack-performance .icon-option.active');
+  updateSelector('water', '#sel-water .icon-option.active');
+  updateSelector('food', '#sel-food .icon-option.active');
+  updateSelector('resourceManagementRating', '#sel-resource-management .icon-option.active');
 
   // Overnight & Dog (Conditional)
-  draft.campsiteSelection = document.querySelector('#sel-campsite-selection .icon-option.active')?.getAttribute('data-val');
-  draft.shelterPitch = document.querySelector('#sel-shelter-pitch .icon-option.active')?.getAttribute('data-val');
-  draft.campKitchen = document.querySelector('#sel-camp-kitchen .icon-option.active')?.getAttribute('data-val');
-  draft.shelterPerf = document.querySelector('#sel-shelter-perf .icon-option.active')?.getAttribute('data-val');
-  draft.sleepQuality = document.querySelector('#sel-sleep-quality .icon-option.active')?.getAttribute('data-val');
-  draft.dogBehaviorRating = document.querySelector('#sel-dog-behavior .icon-option.active')?.getAttribute('data-val');
-  draft.dogHealthRating = document.querySelector('#sel-dog-health .icon-option.active')?.getAttribute('data-val');
+  updateSelector('campsiteSelection', '#sel-campsite-selection .icon-option.active');
+  updateSelector('shelterPitch', '#sel-shelter-pitch .icon-option.active');
+  updateSelector('campKitchen', '#sel-camp-kitchen .icon-option.active');
+  updateSelector('shelterPerf', '#sel-shelter-perf .icon-option.active');
+  updateSelector('sleepQuality', '#sel-sleep-quality .icon-option.active');
+  updateSelector('dogBehaviorRating', '#sel-dog-behavior .icon-option.active');
+  updateSelector('dogHealthRating', '#sel-dog-health .icon-option.active');
 
-  draft.goalAchievement = document.querySelector('#sel-goal-achievement .icon-option.active')?.getAttribute('data-val');
+  updateSelector('goalAchievement', '#sel-goal-achievement .icon-option.active');
+
   // REACTIVE HEADER: Update both Journal and Dashboard headers
   const titleText = (draft.title && draft.title.trim()) ? draft.title : "ACTIVE TRIP";
   const isMock = lastApiResult?.briefing?.modeLabel === "Simulation" || lastApiResult?.briefing?.modeLabel === "🧪 Mock Forecast";
