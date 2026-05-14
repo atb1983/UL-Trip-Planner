@@ -875,6 +875,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     globalRenderTags(draft.tags || []);
 
     // Wizard sections should be expanded by default within their phase view
+    // No change here
     document.querySelectorAll('.journal-section').forEach(sec => {
       const titleEl = sec.querySelector('.journal-section-title');
       if (titleEl) globalToggleJournalSection(titleEl, false, true);
@@ -882,6 +883,8 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     
 
     window.currentJournalPhaseIdx = 0;
+
+    globalRenderTagSuggestions(); // Initialize tag suggestions on render
     globalUpdateJournalWizardUI();
     globalUpdateJournalSectionVisuals(); // Update completion glow and status icons
     console.log("> [JOURNAL-UI] Journal rendering logic complete.");
@@ -892,6 +895,38 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   }
 };
 window.globalRenderTripNotesPanel = globalRenderTripNotesPanel;
+
+/**
+ * Renders tag suggestions based on common tags and current mission context.
+ */
+window.globalRenderTagSuggestions = function() {
+  const suggestionsContainer = document.getElementById('tag-suggestions-container');
+  if (!suggestionsContainer) return;
+
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+  const currentTags = new Set(draft.tags || []);
+
+  // Combine general mission tags with journal-specific ones
+  const allPossibleTags = [
+    ...(window.MISSION_TAGS || []), // From Global_Core.html
+    '#solitude', '#challenge', '#scenic', '#wildlife', '#minimalist',
+    '#coldweather', '#hotweather', '#rainy', '#windy', '#snow',
+    '#firstaid', '#emergency', '#navigation', '#gearfail', '#gearwin',
+    '#ultralight', '#lightweight', '#heavyload', '#dogfriendly', '#overnight',
+    '#daytrip', '#quicktrip', '#learning', '#success', '#epic'
+  ];
+
+  const filteredSuggestions = Array.from(new Set(allPossibleTags)) // Ensure uniqueness
+    .filter(tag => !currentTags.has(tag))
+    .sort(); // Alphabetical order
+
+  suggestionsContainer.innerHTML = `
+    <div style="font-size: 9px; font-weight: 800; color: #555; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Suggestions</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+      ${filteredSuggestions.map(tag => `<span class="tag-suggestion-item" onclick="window.globalAddTag('${tag}')">${tag}</span>`).join('')}
+    </div>
+  `;
+};
 
 /**
  * Quickly populates the journal draft with 'Good' or 'Ideal' default values.
