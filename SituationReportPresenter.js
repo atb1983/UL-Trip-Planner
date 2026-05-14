@@ -275,9 +275,16 @@ const SituationReportPresenter = {
       't3-temp': weatherObj.days[startIdx + 1] ? Math.round(parseFloat(weatherObj.days[startIdx + 1].cold?.temp || 0)) + "°C" : "--°C",
       't3-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].cold.condition, true) : "",
       't3-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].cold.feel : "Feels --°C",
+      't3-wind': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].cold?.wind || 0) + " km/h" : "--",
+      't3-rain': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].cold?.rain || 0) + "%" : "--",
+      't3-hum': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].cold?.humidity || 0) + "%" : "--",
+
       't4-temp': weatherObj.days[startIdx + 1] ? Math.round(parseFloat(weatherObj.days[startIdx + 1].peak?.temp || 0)) + "°C" : "--°C",
       't4-icon': weatherObj.days[startIdx + 1] ? WeatherProcessingService.getWeatherEmoji(weatherObj.days[startIdx + 1].peak.condition, false) : "",
-      't4-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].peak.feel : "Feels --°C"
+      't4-feel': weatherObj.days[startIdx + 1] ? "Feels " + weatherObj.days[startIdx + 1].peak.feel : "Feels --°C",
+      't4-wind': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].peak?.wind || 0) + " km/h" : "--",
+      't4-rain': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].peak?.rain || 0) + "%" : "--",
+      't4-hum': weatherObj.days[startIdx + 1] ? (weatherObj.days[startIdx + 1].peak?.humidity || 0) + "%" : "--"
     };
 
     const report = {
