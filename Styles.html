@@ -150,6 +150,12 @@
       bottom: 125%;
     }
 
+    /* Tooltip Alignment Fixes */
+    .tooltip-left .custom-tooltip { left: 0; transform: none; }
+    .tooltip-left .custom-tooltip::after { left: 20px; margin-left: 0; }
+    .tooltip-right .custom-tooltip { left: auto; right: 0; transform: none; }
+    .tooltip-right .custom-tooltip::after { left: auto; right: 20px; margin-left: 0; }
+
     /* Force hide arrows for briefing cards in Styles.html to avoid global summary interference */
     details.sit-rep-details summary::after { display: none !important; content: none !important; }
     details.sit-rep-details[open] summary::after { display: flex !important; content: '▾' !important; margin-left: auto; }
@@ -1670,6 +1676,8 @@ body {
       letter-spacing: 0.5px;
     }
 
+    
+
     /* Gear Checklist Config Icon */
     .gear-config-btn {
       margin-left: auto;
@@ -1718,6 +1726,14 @@ body {
   transform: translateY(-1px) scale(1.02);
   filter: brightness(1.1);
 }
+
+/* Animation for deleting log cards */
+@keyframes fadeOutSlideUp {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-20px); }
+}
+.deleting-log-card { animation: fadeOutSlideUp 0.3s ease-out forwards; pointer-events: none; }
+
 
 .add-to-checklist-btn {
   margin-left: 10px;

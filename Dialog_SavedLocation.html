@@ -293,14 +293,10 @@
         },
 
         remove(name) {
-          if (window.parent?.showConfirmDialog) {
-            window.parent.showConfirmDialog("DELETE RECORD?", `Permanently purge "${name}" from archives?`, "YES, PURGE", "CANCEL", "bucketV2DeleteProxy");
-            window._pendingDel = name;
-          }
-        },
-
-        saveNote(name, note) {
-          this.server.withSuccessHandler(() => this.showToast("Note Synchronized")).updateFavoriteNote(name, note);
+          this.server.withSuccessHandler(() => {
+            this.init(); // Re-render the list after deletion
+            this.showToast(`'${name}' purged from archives.`);
+          }).deleteFavoritePlace(name);
         },
 
         async refreshProximity() {
@@ -352,16 +348,8 @@
         }
       };
 
-      // Global proxy for the parent confirmation dialog
-      window.bucketV2DeleteProxy = function() {
-        if (window._pendingDel) {
-          const name = window._pendingDel;
-          window.BucketActions.server.withSuccessHandler(() => {
-            window.BucketActions.init();
-            window.BucketActions.showToast("Record Purged");
-          }).deleteFavoritePlace(name);
-          window._pendingDel = null;
-        }
+      window.BucketActions.saveNote = function(name, note) {
+        window.BucketActions.server.withSuccessHandler(() => window.BucketActions.showToast("Note Synchronized")).updateFavoriteNote(name, note);
       };
 
       document.addEventListener('DOMContentLoaded', () => window.BucketActions.init());

@@ -253,7 +253,7 @@ const JournalService = {
       
       const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A';
 
-      // Use the same grouped gear logic as the mission report for consistency
+      // Use the same grouped gear logic as the mission report for consistency 
       const packedMap = PackingService.getPackedMap();
       const checklistItems = (r.totalList || []).filter(item => item.isWorn || packedMap[item.name]);
       
@@ -402,7 +402,7 @@ const JournalService = {
             ${isCertified ? '<div class="certified-seal"><span>🛡️</span>CERTIFIED<br>ADVENTURE</div>' : ''}
           </div>
 
-          <div class="score-card">
+          <div class="score-card"> 
             <div style="font-size: 13px; font-weight: bold; color: ${r.briefing?.score?.color || '#333'};">Safety Score: ${r.briefing?.score?.value}/100</div>
             <div style="font-size: 10px; margin-top: 4px; white-space: pre-line; color: #555;">${r.briefing?.score?.explanation || ''}</div>
           </div>
@@ -415,17 +415,17 @@ const JournalService = {
           <div class="section">
             <div class="section-title">Adventure Insights</div>
             <div class="grid">
-              <div class="grid-row">
+              <div class="grid-row"> 
                 <div class="grid-cell"><span class="label">Atmosphere</span><span class="val">${r.weather?.current?.condition || 'N/A'} (${r.weather?.current?.temp}°C, feels ${r.weather?.current?.feel}°C)</span></div>
                 <div class="grid-cell"><span class="label">Peak Window</span><span class="val">🚩 ${r.weather?.current?.wind || '0'} km/h | 🌧️ ${r.weather?.current?.rain || '0'}%</span></div>
               </div>
-              <div class="grid-row">
+              <div class="grid-row"> 
                 <div class="grid-cell"><span class="label">Celestial</span><span class="val">🌙 ${EnvironmentUtils.getMoonPhaseName(r.weather?.moonPhase || 0)} | ✨ ${r.primaryAstroEventSummary || 'Stable'}</span></div>
                 <div class="grid-cell"><span class="label">Pitch Guide</span><span class="val">${r.snapshots?.pitch || 'Standard Site Selection'}</span></div>
               </div>
             </div>
 
-            ${(r.envTrendsContentHtml || hourlyData.length > 0) ? `
+            ${(missionResult.envTrendsContentHtml || hourlyData.length > 0) ? `
               <div style="margin-top: 15px;">
                 <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Tactical Pitch & Environmental Trends</div>
                 ${r.envTrendsContentHtml || SituationReportView.renderEnvironmentalTrendsContent(
@@ -439,10 +439,10 @@ const JournalService = {
           <div class="section">
             <div class="section-title">Celestial Outlook & Sky Map</div>
             ${astroEvents.length > 0 ? `
-              <div class="gear-grid">
+              <div class="gear-grid"> 
                 ${astroEvents.slice(0, 1).map(ev => {
-                  const skyUrl = r.weather?.coord ? `https://stellarium-web.org/skymap?lat=${r.weather.coord.lat}&lng=${r.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
-                  return `
+                  const skyUrl = missionResult.weather?.coord ? `https://stellarium-web.org/skymap?lat=${missionResult.weather.coord.lat}&lng=${missionResult.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  return ` 
                   <div class="gear-row">
                     <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
                     <div class="gear-cell"><b>Primary Event: ${ev.name}</b> ${skyUrl ? `<a href="${skyUrl}" style="color: #3498db; text-decoration: none; font-size: 8px; margin-left: 5px;">[VIEW SKY MAP]</a>` : ''}</div>
@@ -450,7 +450,7 @@ const JournalService = {
                 }).join('')}
               </div>` : ''}
             <div style="margin-top: 10px; background: #000; border-radius: 8px; padding: 10px; overflow: hidden;">
-              <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div>
+              <div style="font-size: 7px; color: #666; text-transform: uppercase; margin-bottom: 5px;">24H Sky Awareness Timeline</div> 
               ${r.celestialOutlookHtml || ''}
             </div>
           </div>
@@ -458,7 +458,7 @@ const JournalService = {
           <div class="section">
             <div class="section-title">5-Day Forecast</div>
             <div class="gear-grid">
-              ${(r.weather?.days || []).map(day => `
+              ${(missionResult.weather?.days || []).map(day => `
                 <div class="gear-row">
                   <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
                   <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
@@ -473,20 +473,20 @@ const JournalService = {
           <div class="section">
             <div class="section-title">Smart Planning & Sustenance</div>
             <div class="grid">
-              <div class="grid-row">
+              <div class="grid-row"> 
                 <div class="grid-cell">
                   <div class="label">Operational Profile</div>
-                  <div class="val" style="margin-top: 4px;"><b>${r.gearLogistics?.gearRange || 'Standard'} Setup</b> optimized for ${r.gearLogistics?.minTemp || '--'}° feel${r.gearLogistics?.sleepTxt || ''}.</div>
+                  <div class="val" style="margin-top: 4px;"><b>${missionResult.gearLogistics?.gearRange || 'Standard'} Setup</b> optimized for ${missionResult.gearLogistics?.minTemp || '--'}° feel${missionResult.gearLogistics?.sleepTxt || ''}.</div>
                 </div>
                 <div class="grid-cell">
                   <div class="label">Tactics</div>
-                  <div class="val" style="margin-top: 4px;">${r.gearLogistics?.advice || 'No planning adjustments required.'}</div>
+                  <div class="val" style="margin-top: 4px;">${missionResult.gearLogistics?.advice || 'No planning adjustments required.'}</div>
                 </div>
               </div>
-              <div class="grid-row">
+              <div class="grid-row"> 
                 <div class="grid-cell">
                   <div class="label">Metabolic Intake</div>
-                  <div class="val" style="margin-top: 4px;">${r.nutritionMeta?.totalWater?.toFixed(1)}L Hydration &bull; ${r.nutritionMeta?.totalCals?.toLocaleString()} kcal Requirement</div>
+                  <div class="val" style="margin-top: 4px;">${missionResult.nutritionMeta?.totalWater?.toFixed(1)}L Hydration &bull; ${missionResult.nutritionMeta?.totalCals?.toLocaleString()} kcal Requirement</div>
                 </div>
                 <div class="grid-cell">
                   <div class="label">Sustainment Rates</div>
@@ -512,14 +512,14 @@ const JournalService = {
             </div>
           </div>
 
-          ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
+          ${(missionResult.advice && missionResult.advice.length > 0) || missionResult.gearLogistics?.advice ? `
           <div class="section">
             ${(() => {
-              const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
+              const totalTips = (missionResult.gearLogistics?.advice ? 1 : 0) + (missionResult.advice?.length || 0);
               return `<div class="section-title">Trip Planning & Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
             })()}
-            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Strategy</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
-            ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
+            ${missionResult.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Strategy</b><div style="font-size: 9px;">${missionResult.gearLogistics.advice}</div></div>` : ''}
+            ${(missionResult.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
 
           <div class="section">

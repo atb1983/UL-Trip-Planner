@@ -571,7 +571,7 @@ const SituationReportView = {
         `</div>` +
         `<div style="margin-top: 25px;">` +
             `<div style="font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">Adventure Details</div>` +
-          `<div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px;">` +
+          `<div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; overflow: visible;">` +
             `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
           `</div>` +
         `</div>`;
