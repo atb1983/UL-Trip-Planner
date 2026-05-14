@@ -10,15 +10,7 @@ function doGet() {
 
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
-  const optionsMenu = ui.createMenu('⚙️ System Options')
-    .addItem('🔭 Astro Events Outlook', 'showAstroEventsDialog')
-    .addItem('🌙 Lunar Phase Forecast', 'showLunarPhaseDialog')
-    .addItem('🤖 Gear Logic Manager', 'showLogicManagerDialog')
-    .addItem('⚖️ Gear Weight Settings', 'showSettingsDialog')
-    .addItem('🌟 SAVED LOCATIONS Manager', 'showBucketListManagementDialog')
-    .addItem('🔄 Refresh App', 'showGearDialog')
-    .addSeparator();
-
+  
   if (CONFIG.DATA_SOURCE === 'SHEETS') {
     optionsMenu.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo').addSeparator();
   }
@@ -26,9 +18,7 @@ function onOpen() {
 
   ui.createMenu('🏔️ Trip Planner')
     .addItem('🏔️ Plan Trip', 'showGearDialog')
-    .addItem('🔄 Sync My Gear', 'showSyncDialog')
-    .addSeparator()
-    .addSubMenu(optionsMenu)
+
     .addToUi();
 }
 

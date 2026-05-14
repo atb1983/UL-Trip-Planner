@@ -66,6 +66,7 @@ const TripDashboardComponent = {
         <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5;">
           ${planSummary}
         </div>
+        ${data.navigationStepsHtml}
       </div>`;
 
     return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
@@ -172,6 +173,58 @@ const TripDashboardComponent = {
         }
         .briefing-bg-overlay { animation: floatIcon 12s ease-in-out infinite; }
         .briefing-bg-overlay-secondary { animation: floatIconReverse 18s ease-in-out infinite; }
+
+        /* Trip Wizard Navigation Styles */
+        .trip-wizard-nav {
+          display: flex;
+          justify-content: space-around;
+          align-items: flex-start; /* Align items to the top to keep titles consistent */
+          margin-top: 25px;
+          padding: 10px 0;
+          border-top: 1px solid rgba(255,255,255,0.1);
+          border-bottom: 1px solid rgba(255,255,255,0.1);
+          background: rgba(0,0,0,0.2);
+          border-radius: 8px;
+          box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+        }
+        .nav-step {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          cursor: pointer;
+          padding: 5px 8px;
+          transition: all 0.2s ease;
+          flex: 1; /* Distribute space evenly */
+          max-width: 120px; /* Limit width to prevent titles from getting too long */
+        }
+        .nav-step:hover {
+          background: rgba(255,255,255,0.05);
+          border-radius: 6px;
+        }
+        .nav-step-number {
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          background: rgba(255,255,255,0.15);
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: bold;
+          font-size: 14px;
+          margin-bottom: 5px;
+          border: 1px solid rgba(255,255,255,0.2);
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .nav-step-title {
+          font-size: 10px;
+          color: #fff;
+          opacity: 0.8;
+          font-weight: 600;
+          text-transform: uppercase;
+          line-height: 1.2;
+        }
       </style>`;
   },
 
