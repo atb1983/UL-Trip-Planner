@@ -1107,41 +1107,47 @@ function getFavoritePlaces(lat, lon) {
 function fetchNearbyLocations(lat, lon) {
   try {
     const radius = 50000; // Regional scan: 50km radius for better landmark discovery
-    console.log(`> [NEARBY] Fetching nearby locations for lat: ${lat}, lon: ${lon}`);
+    console.log(`> [NEARBY] Scanning 50km radius for coordinates: ${lat}, ${lon}`);
     const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=50&format=json&origin=*`;
-    console.log(`> [NEARBY] Wikipedia GeoSearch URL: ${url}`);
     const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    console.log(`> [NEARBY] Wikipedia GeoSearch Response Code: ${response.getResponseCode()}`);
-    if (response.getResponseCode() !== 200) { console.warn(`> [NEARBY] Wikipedia GeoSearch failed with code ${response.getResponseCode()}`); return []; }
+    if (response.getResponseCode() !== 200) return [];
     
     const data = JSON.parse(response.getContentText());
     const results = data.query.geosearch || [];
     if (results.length === 0) return [];
 
-    // Batch fetch thumbnails and short extracts
-    const titles = results.map(r => r.title).join('|');
-    const enrichedUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles)}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
-    console.log(`> [NEARBY] Wikipedia Enriched URL: ${enrichedUrl}`);
+    // Batch fetch thumbnails and short extracts using pageids for precision
+    const pageIds = results.map(r => r.pageid).join('|');
+    const enrichedUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageIds}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
     const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
-    console.log(`> [NEARBY] Wikipedia Enriched Response Code: ${enrichedRes.getResponseCode()}`);
-    const enrichedData = JSON.parse(enrichedRes.getContentText());
+    
+    let enrichedData = { query: { pages: {} } };
+    try { 
+      if (enrichedRes.getResponseCode() === 200) enrichedData = JSON.parse(enrichedRes.getContentText()); 
+    } catch(e) {}
+
     const pages = enrichedData.query.pages || {};
 
     const items = results.map(r => {
-      const page = Object.values(pages).find(p => p.pageid === r.pageid) || {};
+      const page = pages[r.pageid] || {};
       const name = r.title;
-      const details = page.extract || "Nearby location for technical exploration.";
+      let details = page.extract || "";
+      if (!details) {
+        const distVal = Math.round(r.dist || 0);
+        details = `Significant landmark located approx ${distVal}m from search vector.`;
+      }
       
       // Nature prioritization keywords
-      const natureKeywords = ["park", "reserve", "forest", "mountain", "nature", "trail", "lake", "river", "valley", "wilderness", "conservation", "wildlife", "summit", "canyon"];
+      const natureKeywords = ["park", "reserve", "forest", "mountain", "nature", "trail", "lake", "river", "valley", "wilderness", "conservation", "wildlife", "summit", "canyon", "peak", "sierra"];
       const lowerText = (name + " " + details).toLowerCase();
       const priority = natureKeywords.some(k => lowerText.includes(k)) ? 1 : 0;
 
+      const defaultImg = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
       return {
         name: name,
         lat: parseFloat(r.lat),
         lon: parseFloat(r.lon),
-        img: page.thumbnail ? page.thumbnail.source : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
+        img: page.thumbnail ? page.thumbnail.source : defaultImg,
         details: details || "Landmark discovered via regional geosearch.",
         wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
         voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
@@ -1150,7 +1156,7 @@ function fetchNearbyLocations(lat, lon) {
       };
     });
 
-    console.log(`> [NEARBY] Processed ${items.length} nearby items.`);
+    console.log(`> [NEARBY] Discovered ${items.length} spots.`);
     return items.sort((a, b) => b.priority - a.priority).slice(0, 20);
   } catch (e) {
     console.error("> [RPC] Nearby fetch failed:", e.message);
@@ -1207,18 +1213,65 @@ function deleteFavoritePlace(name) {
 /**
  * RPC Proxy for DuckDuckGo Instant Answer API.
  */
-function searchDuckDuckGo(query) {
+function globalEnrichLocationMetadata(query) {
+  const out = { img: '', details: '', wiki: '', source: 'none' };
+  if (!query) return out;
+
+  const cleanName = query.split(',')[0].trim(); // "Madrid, ES" -> "Madrid"
+  
   try {
-    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+    // 1. Primary: DuckDuckGo (Fast, wide coverage)
+    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanName)}&format=json&no_html=1&skip_disambig=1`;
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) return {};
-    const data = JSON.parse(res.getContentText());
-    return { 
-      img: data.Image || "", 
-      details: data.AbstractText || "",
-      url: data.AbstractURL || ""
-    };
-  } catch (e) { return {}; }
+    if (res.getResponseCode() === 200) {
+      const data = JSON.parse(res.getContentText());
+      out.img = data.Image || "";
+      out.details = data.AbstractText || "";
+      out.wiki = data.AbstractURL || "";
+      if (out.details) out.source = 'ddg';
+    }
+
+    // 2. Fallback: Wikivoyage (Travel-specific metadata)
+    if (!out.details) {
+      const voyageUrl = `https://en.wikivoyage.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(cleanName)}&format=json&exchars=200&origin=*`;
+      const vRes = UrlFetchApp.fetch(voyageUrl, { muteHttpExceptions: true });
+      if (vRes.getResponseCode() === 200) {
+        const vData = JSON.parse(vRes.getContentText());
+        const pages = vData.query.pages;
+        const pageId = Object.keys(pages)[0];
+        if (pageId !== "-1") {
+          out.details = pages[pageId].extract || "";
+          out.wiki = `https://en.wikivoyage.org/wiki/${encodeURIComponent(cleanName)}`;
+          out.source = 'voyage';
+        }
+      }
+    }
+    
+    // 3. Fallback: Wikipedia Extract (General knowledge)
+    if (!out.details) {
+      const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(cleanName)}&format=json&exchars=140&origin=*`;
+      const wikiRes = UrlFetchApp.fetch(wikiUrl, { muteHttpExceptions: true });
+      if (wikiRes.getResponseCode() === 200) {
+        const wData = JSON.parse(wikiRes.getContentText());
+        const pages = wData.query.pages;
+        const pageId = Object.keys(pages)[0];
+        if (pageId !== "-1") {
+          out.details = pages[pageId].extract || "";
+          out.source = 'wiki';
+        }
+      }
+    }
+
+    // 4. Image Logic: Try Wikipedia Page Image if DDG failed
+    if (!out.img) out.img = getWikipediaPageImage(cleanName);
+    
+    // 5. Final Visual Fallback: Premium Nature Image if nothing else found
+    if (!out.img) out.img = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
+    
+    if (!out.details) out.details = "Regional destination identified for exploration.";
+    
+    return out;
+  } catch (e) { return out; }
 }
 
 function resetFavoritesToDefault() {
