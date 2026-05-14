@@ -25,16 +25,17 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.photoUrl || !!draft.activityLink,
     getValueIcon: (draft) => draft.photoUrl ? '📸' : null
   },
+    {
+    id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: window.globalUISectionColors.red,
+    check: (draft, r) => !!draft.terrainRating && !!draft.gearRating && !!draft.navigationRating,
+    getValueIcon: (draft) => ({ 'easy': '🛣️', 'moderate': '🥾', 'brutal': '🧗' }[draft.terrainRating] || null)
+  },
   {
     id: 'vibe-conditions-section', label: 'Vibe', icon: '✨', color: window.globalUISectionColors.yellow,
     check: (draft, r) => !!draft.trip && !!draft.fcst && !!draft.comfort,
     getValueIcon: (draft) => ({ 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[draft.trip] || null)
   },
-  {
-    id: 'technical-performance-section', label: 'Tech', icon: '⚙️', color: window.globalUISectionColors.red,
-    check: (draft, r) => !!draft.terrainRating && !!draft.gearRating && !!draft.navigationRating,
-    getValueIcon: (draft) => ({ 'easy': '🛣️', 'moderate': '🥾', 'brutal': '🧗' }[draft.terrainRating] || null)
-  },
+
   { id: 'resources-fuel-section', label: 'Resources', icon: '💧', color: window.globalUISectionColors.green,
     check: (draft, r) => !!draft.water || !!draft.food || !!draft.resourceManagementRating,
     getValueIcon: (draft) => ({ 'critical': '💀', 'ideal': '✅', 'excess': '💧' }[draft.water] || null)
@@ -58,12 +59,6 @@ const JOURNAL_SECTIONS_CONFIG = [
     id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: window.globalUISectionColors.purple, conditional: (r) => !!r.dogComing,
     check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
-  },
-  {
-    id: 'environmental-performance-section', label: 'Weather', icon: '🌍', color: window.globalUISectionColors.blue,
-    check: (draft, r) => true, // Telemetry is auto-completed
-    getValueIcon: (draft, r) => r.weather ? '🌍' : null,
-    isTelemetry: true
   },
   {
     id: 'activity-logistics-section', label: 'Logistics', icon: '🏃', color: window.globalUISectionColors.blue,
@@ -395,13 +390,14 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   window.journalWizardConfig = (missionResult.journalConfig && missionResult.journalConfig.activePhases) ? missionResult.journalConfig : {
     isSimpleMission: (missionResult.duration === 'quick'),
     activePhases: [
-      { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
+      { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section'] },
+            { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
+
       { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
-      { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section', 'environmental-performance-section'] },
       { id: 'resources', title: 'Metrics', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
       { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
       { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
-      { id: 'review', title: 'Finish', icon: '🏁', sections: ['journal-review-section'] }
+      { id: 'review', title: 'Finish', icon: '🏁', sections: ['reflections-section', 'journal-review-section'] }
     ]
   };
 
