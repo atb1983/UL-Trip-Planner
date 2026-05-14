@@ -1206,9 +1206,11 @@ function validateLocation(query) {
 }
 
 function deleteFavoritePlace(name) {
-  const places = getFavoritePlaces();
+  let places = getFavoritePlaces(null, null);
+  if (!Array.isArray(places)) return true;
+
   const target = name.trim().toLowerCase();
-  const filtered = places.filter(p => p.name.trim().toLowerCase() !== target);
+  const filtered = places.filter(p => p.name && p.name.trim().toLowerCase() !== target);
   PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
   return true;
 }
