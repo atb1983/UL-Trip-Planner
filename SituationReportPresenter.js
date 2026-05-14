@@ -346,10 +346,10 @@ const SituationReportPresenter = {
           backgroundImage: environmentalTrendsBg
         }) +
         `<script>` +
-          `if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity}', ${level}, '${check.condition}');` +
+          `if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');` +
           `${isNewTrip ? "if(typeof globalInitializeJournalDraft === 'function') globalInitializeJournalDraft();" : ""}` +
-          `window.globalSetMockScenario = function(s) { const el = document.getElementById('mock-scenario-select'); if(el) { el.value = s; if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true); } };` +
-          `window.setMockScenario = window.globalSetMockScenario;` +
+          `function globalSetMockScenario(s) { const el = document.getElementById('mock-scenario-select'); if(el) { el.value = s; if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true); } }` +
+          `window.globalSetMockScenario = globalSetMockScenario;` +
         `</script>`
       ),
       sectionsHtml: sectionsHtml,
@@ -369,3 +369,4 @@ const SituationReportPresenter = {
     
     return report;
   },
+};
