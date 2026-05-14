@@ -527,7 +527,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
               <div id="tags-display" class="tags-display-container">
                 <!-- Tags will be rendered here -->
               </div>
-              <div id="tag-suggestions" class="tag-suggestions-container"></div>
+              <div id="tag-suggestions-container" class="tag-suggestions-container"></div>
             </div>
           </div>
 
@@ -1939,8 +1939,7 @@ window.addEventListener('beforeunload', function (e) { // No change here
 /**
  * Handles adding a tag from the input field.
  */
-window.globalHandleTagInput = function(event) {
-  window.globalHandleTagInput = globalHandleTagInput; // Expose globally
+function globalHandleTagInput(event) {
   if (event.key === 'Enter' || event.keyCode === 13) {
     event.preventDefault();
     const input = document.getElementById('tag-input'); // No change here
@@ -1951,7 +1950,8 @@ window.globalHandleTagInput = function(event) {
       input.value = '';
     }
   }
-};
+}
+window.globalHandleTagInput = globalHandleTagInput;
 window.handleTagInput = globalHandleTagInput;
 /**
  * Adds a tag to the draft and updates the UI.
@@ -1998,8 +1998,7 @@ window.addTag = globalAddTag;
 /**
  * Removes a tag from the draft and updates the UI.
  */
-window.globalRemoveTag = function(tagText) {
-  window.globalRemoveTag = globalRemoveTag; // Expose globally
+function globalRemoveTag(tagText) {
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   if (draft.tags) {
     draft.tags = draft.tags.filter(tag => tag !== tagText);
@@ -2007,13 +2006,13 @@ window.globalRemoveTag = function(tagText) {
     window.globalRenderTags(draft.tags);
     window.globalDebouncedSaveJournalDraft();
   }
-};
+}
+window.globalRemoveTag = globalRemoveTag;
 window.removeTag = globalRemoveTag;
 /**
  * Renders the tags as bubbles in the UI.
  */
-window.globalRenderTags = function(tags) {
-  window.globalRenderTags = globalRenderTags; // Expose globally
+function globalRenderTags(tags) {
   const tagsDisplay = document.getElementById('tags-display');
   if (tagsDisplay) {
     tagsDisplay.innerHTML = tags.map(tag => `
