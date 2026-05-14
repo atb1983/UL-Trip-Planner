@@ -35,7 +35,11 @@ const VisualizationService = {
     const timeLabelsSvg = hourlyData.map((h, i) => {
       if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        return `<text x="${x}" y="${height - padding + 15}" font-size="8" fill="#777" text-anchor="middle">${h.time}</text>`;
+        const isDayBoundary = h.time === "00:00";
+        const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
+        const fill = isDayBoundary ? "#fff" : "#777";
+        const weight = isDayBoundary ? "bold" : "normal";
+        return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
       }
       return '';
     }).join('');
@@ -140,7 +144,11 @@ const VisualizationService = {
     const timeLabelsSvg = hourlyData.map((h, i) => {
       if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        return `<text x="${x}" y="${height - padding + 15}" font-size="8" fill="#777" text-anchor="middle">${h.time}</text>`;
+        const isDayBoundary = h.time === "00:00";
+        const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
+        const fill = isDayBoundary ? "#fff" : "#777";
+        const weight = isDayBoundary ? "bold" : "normal";
+        return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
       }
       return '';
     }).join('');
@@ -215,7 +223,11 @@ const VisualizationService = {
     const timeLabelsSvg = hourlyData.map((h, i) => {
       if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        return `<text x="${x}" y="${height - padding + 15}" font-size="8" fill="#777" text-anchor="middle">${h.time}</text>`;
+        const isDayBoundary = h.time === "00:00";
+        const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
+        const fill = isDayBoundary ? "#fff" : "#777";
+        const weight = isDayBoundary ? "bold" : "normal";
+        return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
       }
       return '';
     }).join('');

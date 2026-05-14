@@ -282,16 +282,30 @@ const SituationReportView = {
 
 
   renderGearLogisticsContent(data) {
-    const isStandard = data.clothing.includes("Standard layers");
-    const tactics = (data.advice === "No tactical adjustments.")
-      ? `${data.clothing} recommended.`
-      : (isStandard
-          ? `${data.clothing} recommended. Note: ${data.advice}`
-          : `We suggest ${data.clothing} due to ${data.advice}`);
+    const isStandardClothing = data.clothing === "Standard layers"; //
+    let tacticsLine = ""; //
+
+    if (isStandardClothing) { //
+      tacticsLine = `Standard layers recommended for ${data.clothingReason}.`; //
+    } else { //
+      tacticsLine = `${data.clothing} recommended due to ${data.clothingReason}.`; //
+    }
+
+    if (data.advice && data.advice !== "No tactical adjustments.") { //
+      tacticsLine += ` Note: ${data.advice}`; //
+    }
+
+    let setupWarning = ""; //
+    if (data.minTemp <= APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_CRITICAL_LOW) { //
+      setupWarning = `<span style="color: #e74c3c; font-weight: bold;">⚠️ CRITICAL COLD: Risk of frostbite/hypothermia.</span> Ensure adequate insulation and monitor exposure.`; //
+    } else if (data.minTemp < APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_ADVISORY_LOW) { //
+      setupWarning = `<span style="color: #f1c40f; font-weight: bold;">❄️ COLD ADVISORY:</span> Prepare for chilly conditions.`; //
+    }
     
     const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
-      `<div style="margin-bottom: 8px;">⚡ <b>Planning:</b> ${tactics}</div>` +
-      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> setup <i style="opacity: 0.7; font-size: 0.9em;">(best for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` +
+       `<div style="margin-bottom: 8px;">⚡ <b>Planning:</b> ${tacticsLine}</div>` + //
+      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> setup <i style="opacity: 0.7; font-size: 0.9em;">(best for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` + //
+      (setupWarning ? `<div style="margin-top: 10px; padding: 8px 12px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 4px;">${setupWarning}</div>` : '') + //
       `</div>`;
 
     return `
@@ -586,10 +600,23 @@ const SituationReportView = {
 
   renderEnvironmentalTrendsContent(tempGraph, rainGraph, windGraph) {
     return `
-      <div style="margin-top: 8px;">
-        ${tempGraph ? `<div class="graph-clickable-wrapper" data-graph-type="temperature" onclick="globalToggleIndividualGraphFullScreen(event, 'temperature')"><div style="margin-bottom: 15px;">${tempGraph}<div style="text-align:center; font-size:12px; color:#777; margin-top:2px;">Temperature</div></div></div>` : ''}
-        ${rainGraph ? `<div class="graph-clickable-wrapper" data-graph-type="rain" onclick="globalToggleIndividualGraphFullScreen(event, 'rain')"><div style="margin-bottom: 15px;">${rainGraph}<div style="text-align:center; font-size:12px; color:#777; margin-top:2px;">Rain Probability</div></div></div>` : ''}
-        ${windGraph ? `<div class="graph-clickable-wrapper" data-graph-type="wind" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')"><div style="margin-bottom: 0;">${windGraph}<div style="text-align:center; font-size:12px; color:#777; margin-top:2px;">Wind Speed</div></div></div>` : ''}
+      <div class="trends-widget" style="margin-top: 8px;">
+        <div class="trends-nav" style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
+          <button class="trend-btn active" onclick="globalSwitchTrendTab(this, 'temp')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">🌡️ TEMP</button>
+          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'rain')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">🌧️ RAIN</button>
+          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'wind')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">💨 WIND</button>
+        </div>
+        <div class="trends-display">
+          <div id="trend-tab-temp" class="trend-pane active">
+            ${tempGraph ? `<div class="graph-clickable-wrapper" data-graph-type="temperature" onclick="globalToggleIndividualGraphFullScreen(event, 'temperature')">${tempGraph}</div>` : '<div style="opacity:0.3; text-align:center; padding: 20px;">Data Unavailable</div>'}
+          </div>
+          <div id="trend-tab-rain" class="trend-pane" style="display: none;">
+            ${rainGraph ? `<div class="graph-clickable-wrapper" data-graph-type="rain" onclick="globalToggleIndividualGraphFullScreen(event, 'rain')">${rainGraph}</div>` : '<div style="opacity:0.3; text-align:center; padding: 20px;">Data Unavailable</div>'}
+          </div>
+          <div id="trend-tab-wind" class="trend-pane" style="display: none;">
+            ${windGraph ? `<div class="graph-clickable-wrapper" data-graph-type="wind" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')">${windGraph}</div>` : '<div style="opacity:0.3; text-align:center; padding: 20px;">Data Unavailable</div>'}
+          </div>
+        </div>
       </div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
         📍 Meteorological trend analysis for the active trip window.
@@ -606,8 +633,8 @@ const SituationReportView = {
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">
-            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 8px;">${dateStr}</div>
-            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 13px;">${dateStr}</div>
+            <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
               <b>Primary Event: ${primaryEvent.name}</b> 
               ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}
             </div>

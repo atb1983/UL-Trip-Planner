@@ -54,10 +54,15 @@ const SituationReportPresenter = {
     const gearLogistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
 
     // Determine a primary weather condition for clothing icon
+    // This logic is now primarily for the icon/tooltip, the detailed advice is in gearLogistics.
     let clothingWeatherIcon = "";
     let clothingWeatherTooltip = "";
-    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; }
-    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; }
+    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; } //
+    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; } //
+    // The original logic here was simplified, but the detailed reasoning is now in gearLogistics.clothingReason.
+    // This block primarily sets the icon and a general tooltip.
+    // The detailed explanation for "Rain shells" or "Heavy insulation" is now handled by the new `clothingReason` field.
+    // The "Muddy trails" part is handled by `terrainMsg` and integrated into `gearLogistics.advice`.
     else if (isHot) { clothingWeatherIcon = "🥵"; clothingWeatherTooltip = "High UV & Heat"; }
     else if (targetTemp <= T.THERMAL_CRITICAL_LOW) { clothingWeatherIcon = "🧊"; clothingWeatherTooltip = "Freezing Conditions"; }
     else if (isChilly) { clothingWeatherIcon = "❄️"; clothingWeatherTooltip = "Chilly Windows"; }
@@ -147,7 +152,7 @@ const SituationReportPresenter = {
     const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
 
     const snapshots = {
-      intel: maxWeatherSeverity === 2 ? "⚠️ ACTION NEEDED" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE"),
+      intel: maxWeatherSeverity === 2 ? "⚠️ IMPORTANT" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE"),
       pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
       tips: tipCount > 0 ? `${tipCount} IMPORTANT TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE"
@@ -515,11 +520,16 @@ const SituationReportPresenter = {
 
   _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden) {
     const sleepTxt = isULloadout ? " (Ultralight)" : " (Comfort)";
-    let clothing = "Standard layers";
-    if (maxRain >= 40) clothing = "Rain shells";
-    else if (targetTemp < 5) clothing = "Heavy insulation";
-    
-    return { clothing, advice: terrainMsg || "No tactical adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden };
+    let clothing = "Standard layers"; //
+    let clothingReason = "standard conditions"; //
+    if (maxRain >= 40) { //
+      clothing = "Rain shells"; //
+      clothingReason = "heavy rain"; //
+    } else if (targetTemp < 5) { //
+      clothing = "Heavy insulation"; //
+      clothingReason = "cold temperatures"; //
+    }
+    return { clothing, clothingReason, advice: terrainMsg || "No tactical adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden }; //
   },
 
   _getMissionArrivalText(weatherObj, startIdx) {
