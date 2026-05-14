@@ -331,6 +331,79 @@
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 
   /**
+   * Displays a toast notification.
+   * @param {string} message - The message to display.
+   * @param {string} type - 'success', 'error', 'info', 'ready'.
+   */
+  function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.classList.add('toast', `toast-${type}`);
+    toast.textContent = message;
+
+    container.appendChild(toast);
+
+    // Trigger reflow to enable transition
+    void toast.offsetWidth;
+
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateY(0)';
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(-20px)';
+      toast.addEventListener('transitionend', () => toast.remove());
+    }, 3000);
+  }
+  window.showToast = showToast;
+
+  /**
+   * Copies the given location name to the clipboard.
+   */
+  function globalCopyLocation(locationName) {
+    navigator.clipboard.writeText(locationName)
+      .then(() => showToast(`'${locationName}' copied to clipboard!`, 'success'))
+      .catch(err => showToast('Failed to copy location.', 'error'));
+  }
+  window.globalCopyLocation = globalCopyLocation;
+
+  /**
+   * Shows an AI-powered adventure guide for the given location.
+   */
+  function globalShowLocationGuide(locationName) {
+    showToast(`Generating AI guide for '${locationName}'...`, 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.success) {
+          showWebAppModal(res.html, `AI Adventure Guide: ${locationName}`);
+          showToast('Adventure guide ready!', 'success');
+        } else {
+          showToast(`Error generating guide: ${res.error}`, 'error');
+        }
+      })
+      .withFailureHandler(err => showToast(`Server error: ${err.message}`, 'error'))
+      .generateAdventureGuide(locationName);
+  }
+  window.globalShowLocationGuide = globalShowLocationGuide;
+
+  /**
+   * Toggles the favorite marker for a location.
+   */
+  function globalToggleFavoriteMarker(locationName, element) {
+    const isCurrentlyFavorite = element.textContent === '⭐';
+    const newFavStatus = !isCurrentlyFavorite;
+    google.script.run
+      .withSuccessHandler(() => {
+        element.textContent = newFavStatus ? '⭐' : '☆';
+        showToast(`${locationName} ${newFavStatus ? 'added to' : 'removed from'} favorites.`, 'success');
+      }).withFailureHandler(err => showToast(`Failed to update favorite status: ${err.message}`, 'error'))
+      .toggleFavoriteMarker(locationName, newFavStatus);
+  }
+  window.globalToggleFavoriteMarker = globalToggleFavoriteMarker;
+
+  /**
    * Handles switching between Temperature, Rain, and Wind trend tabs.
    */
   function globalSwitchTrendTab(btn, type) {
