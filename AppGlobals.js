@@ -1221,11 +1221,25 @@ function validateLocation(query) {
   try {
     if (!query || query.trim().length < 2) throw new Error("Location name is too short.");
     
-    // Use the existing reverse lookup system
-    const data = WeatherCoordinator.reverseGeocode(null, null, query);
-    if (!data || !data.name || data.name.includes("NaN")) throw new Error("Could not verify location.");
+    // Correct Forward Geocoding: We need name, lat, and lon for a query string.
+    const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+    if (!apiKey) throw new Error("System configuration error: API Key missing.");
+
+    const url = `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${apiKey}`;
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const data = JSON.parse(res.getContentText());
+
+    if (res.getResponseCode() !== 200 || !data || data.length === 0) {
+      console.warn(`> [BUCKET] OWM Geocode failed for "${query}". Code: ${res.getResponseCode()}`);
+      throw new Error("Location not found. Please be more specific (e.g. 'City, Country').");
+    }
+
+    const loc = data[0];
+    const officialName = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
     
-    return { success: true, name: data.name, lat: data.lat, lon: data.lon };
+    console.log(`> [BUCKET] Geocode Resolved: "${officialName}" at ${loc.lat}, ${loc.lon}`);
+    
+    return { success: true, name: officialName, lat: loc.lat, lon: loc.lon };
   } catch (e) {
     console.error(`> [BUCKET] Validation failed for "${query}": ${e.message}`);
     // Return object instead of throwing to prevent client-side "validating..." hang
