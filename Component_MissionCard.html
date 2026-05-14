@@ -78,7 +78,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
         ${isOvernight && r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
       </div>
-      <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${hasHazards ? `\n\n<b>⚠️ HAZARD ALERT:</b>\n${r.advice?.filter(a => a.type !== 'tip').map(a => '• ' + a.title).join('\n')}` : ''}</div>
+      <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${hasHazards ? `\n\n<b>⚠️ HAZARD ALERT:</b>\n${(r.advice || []).filter(a => a.type !== 'tip').map(a => '• ' + a.title).join('\n')}` : ''}</div>
     </div>` : '';
 
   const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" title="Shuffle background">🔀</button>` : '';

@@ -373,7 +373,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   }
 
   // FALLBACK: Ensure Wizard Phase definitions exist even if missing from mission data (using globalUISectionColors)
-  window.journalWizardConfig = missionResult.journalConfig || {
+  window.journalWizardConfig = (missionResult.journalConfig && missionResult.journalConfig.activePhases) ? missionResult.journalConfig : {
     isSimpleMission: (missionResult.duration === 'quick'),
     activePhases: [
       { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section', 'reflections-section'] },
@@ -406,7 +406,8 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0]; // No change here
     const dogComing = !!r.dogComing;
     const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
-    const hazardsSummary = r.briefing?.score?.explanation?.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
+    const explanationStr = r.briefing?.score?.explanation || "";
+    const hazardsSummary = explanationStr.split('\n').filter(line => line.includes('-') && line.includes(':')).map(l => l.replace('• ', '').trim()).join(', ') || "No specific hazards noted.";
     const plannedDurationText = r.duration === 'quick' ? '1-3 hrs' : (r.duration === 'day' ? '8 hrs' : '14+ hrs');
     const plannedDistanceText = r.activity === 'Walk 🚶' ? '5-10 km' : (r.activity === 'Hiking 🏔️' ? '15-30 km' : (r.activity === 'Cycling 🚴' ? '40-80 km' : (r.activity === 'Running 🏃' ? '10-20 km' : 'N/A')));
 
