@@ -56,7 +56,10 @@ const TripDashboardComponent = {
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 5; margin-bottom: 12px;">
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
-            <div class="briefing-meta-info">🗓️ ${statusLabel} &bull; 📍 ${data.location}</div>
+            <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap;">
+              🗓️ ${statusLabel} &bull; 📍 ${data.location}${data.updateInfo ? ` &bull; ${data.updateInfo}` : ''}
+              <button class="briefing-refresh-btn briefing-tab-only" onclick="event.stopPropagation(); if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true);" title="Refresh Forecast & Analysis">🔄</button>
+            </div>
           </div>
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
             ${missionScoreBadge}
@@ -130,6 +133,22 @@ const TripDashboardComponent = {
         .dashboard-card-animate {
           animation: dashboardFadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) both;
         }
+        .briefing-refresh-btn {
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 4px;
+          color: #fff;
+          cursor: pointer;
+          font-size: 10px;
+          padding: 2px 4px;
+          margin-left: 6px;
+          transition: all 0.2s;
+          display: none;
+          line-height: 1;
+        }
+        .briefing-refresh-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent); }
+        [data-active-tab="briefing"] .briefing-tab-only { display: inline-flex; }
+
               /* Tooltip Safety - Prevents cutoffs on edges */
         .has-tooltip, .mission-score-badge {
           position: relative;
