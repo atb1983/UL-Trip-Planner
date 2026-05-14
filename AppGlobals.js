@@ -25,6 +25,21 @@ const CommonUtils = {
     return s ? s.toString().replace(APP_CONSTANTS.REGEX.HTML, '') : "";
   },
 
+  /**
+   * Calculates the approximate distance between two points in km.
+   */
+  calculateDistance(lat1, lon1, lat2, lon2) {
+    if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+    const R = 6371; // km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  },
+
   stripEmojis(s) {
     return s ? s.toString().replace(APP_CONSTANTS.REGEX.EMOJI, '') : "";
   },
@@ -129,7 +144,9 @@ const SessionService = {
 
           // Remove if already exists to move it to the top
           recentLocations = recentLocations.filter(loc => loc.name.toLowerCase() !== newLocationName.toLowerCase());
-          recentLocations.unshift({ name: newLocationName, lastUsed: Date.now() }); // Add to the beginning, only name and timestamp
+      
+             // Try to include coordinates if available in params (often passed from client state)
+          recentLocations.unshift({ name: newLocationName, lastUsed: Date.now(), lat: params.lat, lon: params.lon });
           recentLocations = recentLocations.slice(0, this.MAX_RECENT_LOCATIONS); // Keep only the latest N
 
           props.setProperty('RECENT_LOCATIONS', JSON.stringify(recentLocations));
@@ -1118,8 +1135,8 @@ function migrateToMongoDB() {
 /**
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
-function getFavoritePlaces(lat, lon) {
-    console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}`);
+function getFavoritePlaces(lat, lon, sortBy = 'title') {
+  console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
 
   const props = PropertiesService.getUserProperties();
   const stored = props.getProperty('FAVORITE_PLACES');
@@ -1138,6 +1155,24 @@ function getFavoritePlaces(lat, lon) {
   }
 
   console.log(`> [BUCKET] Parsed ${favorites.length} persistent records.`);
+  
+    // Enrich with distance if user location is known
+  if (lat && lon) {
+    favorites.forEach(f => {
+      if (f.lat && f.lon) f.distance = CommonUtils.calculateDistance(lat, lon, f.lat, f.lon);
+    });
+  }
+
+  // Sorting logic
+  if (sortBy === 'distance' && lat && lon) {
+    favorites.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
+  } else {
+    favorites.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  }
+
+  // Pin "Favorites" (Markers) to the top
+  favorites.sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
+
   
   // If coordinates are provided, supplement favorites with dynamic nearby discovery
   const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);

@@ -53,6 +53,7 @@
       .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
       .btn-nearby { background: rgba(52, 152, 219, 0.1); border: 1px solid #3498db; color: #3498db; padding: 10px 15px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
       .btn-nearby:hover { background: #3498db; color: #fff; }
+      .sort-select { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: #eee; font-size: 11px; font-weight: 800; outline: none; cursor: pointer; }
 
       /* Card List */
       .places-container { display: flex; flex-direction: column; gap: 15px; }
@@ -74,6 +75,7 @@
       .card-actions { display: flex; gap: 8px; padding: 0 15px 15px 15px; }
       .btn-action { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: #ccc; font-size: 10px; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: all 0.2s; }
       .btn-action:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: #555; }
+      .btn-action.mini { flex: 0 0 32px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
       .btn-action.primary { background: rgba(52, 152, 219, 0.15); color: #3498db; border-color: #3498db; }
       .btn-action.success { background: rgba(46, 204, 113, 0.15); color: #2ecc71; border-color: #2ecc71; }
       .btn-action.danger { flex: 0 0 40px; color: #ff7675; }
@@ -112,6 +114,10 @@
       <div class="search-box">
         <input type="text" id="searchInput" placeholder="Search ..." oninput="window.BucketActions.filter(this.value)">
       </div>
+      <select class="sort-select" onchange="window.BucketActions.setSort(this.value)">
+        <option value="title">SORT: A-Z</option>
+        <option value="distance">SORT: DISTANCE</option>
+      </select>
       <button class="btn-nearby" id="btnNearby" onclick="window.BucketActions.refreshProximity()">📍 NEARBY</button>
     </div>
 
@@ -123,7 +129,7 @@
        * BUCKET LIST V2 ARCHITECTURE
        */
       window.BucketActions = {
-        state: { items: [], query: '', coords: null },
+        state: { items: [], query: '', coords: null, sortBy: 'title' },
         
         get server() {
           const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
@@ -150,8 +156,8 @@
             
             places = await new Promise((res, rej) => {
               const handler = srv.withSuccessHandler(res).withFailureHandler(rej);
-              if (loc && loc.lat !== null && loc.lon !== null) handler.getFavoritePlaces(loc.lat, loc.lon);
-              else handler.getFavoritePlaces();
+              if (loc && loc.lat !== null && loc.lon !== null) handler.getFavoritePlaces(loc.lat, loc.lon, this.state.sortBy);
+              else handler.getFavoritePlaces(null, null, this.state.sortBy);
             });
 
             this.state.items = Array.isArray(places) ? places : [];
@@ -173,6 +179,11 @@
           } catch (e) {
             this.showError("Archival Access Denied: " + e.message);
           }
+        },
+
+        setSort(mode) {
+          this.state.sortBy = mode;
+          this.init();
         },
 
         render() {
@@ -202,21 +213,29 @@
             
             const distHtml = (p.dist !== undefined && p.dist !== null) ? `<span class="place-dist">📍 ${Math.round(p.dist)} KM</span>` : '<span class="place-dist" style="opacity:0.3;">📍 DIST UNKNOWN</span>';
             const selectBtn = selectionDisabled ? '' : `<button class="btn-action primary" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}')">Select</button>`;
+            const favIcon = p.isFavorite ? '⭐' : '☆';
+            const wikiBtn = p.wiki ? `<button class="btn-action mini" onclick="window.open('${p.wiki}', '_blank')" title="Wikipedia">📖</button>` : '';
             
             card.innerHTML = `
               <div class="card-main">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image">
                 <div class="place-body">
                   <div class="place-header">
-                    <span class="place-name">${p.name}</span>
-                    ${distHtml}
+                    <div style="display:flex; flex-direction:column; min-width:0;">
+                      <span class="place-name">${p.name}</span>
+                      ${distHtml}
+                    </div>
+                    <span onclick="window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite})" style="cursor:pointer; font-size:18px; margin-left:10px;">${favIcon}</span>
                   </div>
                   <div class="place-desc">${p.details || 'Technical reconnaissance pending...'}</div>
                 </div>
               </div>
               <div class="card-actions">
                 ${selectBtn}
-                <button class="btn-action" onclick="window.BucketActions.map(${p.lat}, ${p.lon})">🗺️ Map</button>
+                <button class="btn-action mini" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="View Map">🗺️</button>
+                <button class="btn-action mini" onclick="window.BucketActions.guide('${p.name.replace(/'/g, "\\'")}', this)" title="AI Itinerary">🚀</button>
+                ${wikiBtn}
+                <button class="btn-action mini" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</button>
                 <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
               </div>
               <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value)">${p.note || ''}</textarea>
@@ -276,6 +295,21 @@
               alert("AI Guide Error: Server unreachable or context lost.");
             }
           }).generateAdventureGuide(name);
+        },
+
+        copy(name) {
+          navigator.clipboard.writeText(name).then(() => {
+            this.showToast("Location name copied!");
+          }).catch(() => {
+            this.showToast("Failed to copy.");
+          });
+        },
+
+        toggleFavorite(name, isFav) {
+          this.server.withSuccessHandler(() => {
+            this.showToast(isFav ? "Added to favorites" : "Removed from favorites");
+            this.init();
+          }).toggleFavoriteMarker(name, isFav);
         },
 
         filter(val) {
