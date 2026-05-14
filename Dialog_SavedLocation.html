@@ -100,7 +100,6 @@
       <div class="loading-msg" id="loading-text">Loading ...</div>
     </div>
 
-
     <div class="add-section">
       <label style="font-size: 9px; font-weight: 800; color: #555; text-transform: uppercase; display: block; margin-bottom: 8px;">Add New Location</label>
       <div class="input-row">
@@ -144,6 +143,7 @@
           try {
             // Resolve Position (GPS -> IP -> Last Known Fallback)
             const loc = await this.getPos();
+            console.log("> [BUCKET-V2] Reference position resolved:", loc);
             this.state.coords = loc;
 
             let places = [];
@@ -155,10 +155,11 @@
             });
 
             this.state.items = Array.isArray(places) ? places : [];
-            this.state.coords = loc;
+            console.log(`> [BUCKET-V2] Received ${this.state.items.length} locations from server.`);
 
             if (loc) {
               this.state.items.forEach(p => {
+                if (!p.name) console.warn("> [BUCKET-V2] Item found with missing name:", p);
                 if (p.lat && p.lon) p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
               });
               this.state.items.sort((a, b) => (a.dist || 99999) - (b.dist || 99999));
@@ -174,14 +175,18 @@
 
         render() {
           const container = document.getElementById('placesGrid');
+          const countEl = document.getElementById('archive-count');
           const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
           
           const q = this.state.query.toLowerCase();
+          console.log(`> [BUCKET-V2] Rendering list. Total: ${this.state.items.length}, Query: "${q}"`);
+          if (this.state.items.length > 0) console.log("> [BUCKET-V2] Sample item structure:", this.state.items[0]);
+
           const filtered = this.state.items.filter(p => 
             p.name.toLowerCase().includes(q) || (p.note && p.note.toLowerCase().includes(q))
           );
 
-    
+          if (countEl) countEl.innerText = `${this.state.items.length} ARCHIVED`;
           container.innerHTML = '';
 
           if (filtered.length === 0) {
@@ -193,7 +198,7 @@
             const card = document.createElement('div');
             card.className = 'place-card';
             
-            const distHtml = p.dist ? `<span class="place-dist">📍 ${Math.round(p.dist)} KM</span>` : '';
+            const distHtml = (typeof p.dist === 'number') ? `<span class="place-dist">📍 ${Math.round(p.dist)} KM</span>` : '';
             const selectBtn = selectionDisabled ? '' : `<button class="btn-action primary" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}')">Select</button>`;
             
             card.innerHTML = `

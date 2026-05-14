@@ -1105,12 +1105,13 @@ function getFavoritePlaces(lat, lon) {
   // If coordinates are provided, supplement favorites with dynamic nearby discovery
   const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);
   if (hasCoords) {
-    console.log(`> [BUCKET] Proximity detected. Scanning for nearby discovery...`);
+    console.log(`> [BUCKET] Proximity detected (${lat}, ${lon}). Scanning for nearby discovery...`);
     const nearby = fetchNearbyLocations(lat, lon); // fetchNearbyLocations already slices to 20
     
       const favNames = new Set(favorites.map(f => (f.name || "").toLowerCase().trim()));
     const discovery = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
     
+  console.log(`> [BUCKET] Merging ${favorites.length} saved favorites with ${discovery.length} discovered spots.`);
   console.log(`> [BUCKET] Returning ${favorites.length} items (no discovery).`);
     return [...favorites, ...discovery];
   }
@@ -1185,6 +1186,7 @@ function saveFavoritePlace(place) {
   console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
   // Force retrieval of only saved items by passing nulls to bypass discovery merging
   let places = getFavoritePlaces(null, null);
+  console.log(`> [BUCKET] Existing persistent records before save: ${places.length}`);
   if (!Array.isArray(places)) places = [];
     const target = place.name.trim().toLowerCase();
 
@@ -1197,6 +1199,7 @@ function saveFavoritePlace(place) {
     places.push(place);
   }
 
+  console.log(`> [BUCKET] Writing to PropertiesService: ${place.name} (${place.lat}, ${place.lon})`);
   PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));  
   console.log(`> [BUCKET] Save complete. New list size: ${places.length}`);
   return true;
