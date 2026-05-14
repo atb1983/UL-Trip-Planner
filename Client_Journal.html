@@ -65,12 +65,7 @@ const JOURNAL_SECTIONS_CONFIG = [
     check: (draft, r) => !!draft.dist || !!draft.dur || !!draft.intensity,
     getValueIcon: (draft) => ({ 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[draft.intensity] || null)
   },
-  {
-    id: 'journal-review-section', label: 'Review', icon: '🏁', color: window.globalUISectionColors.green,
-    check: () => true,
-    getValueIcon: () => '🏁'
-  },
-  { id: 'reflections-section', label: 'Reflect', icon: '📝', color: window.globalUISectionColors.gray,
+  { id: 'reflections-section', label: 'Reflect', icon: '📝', color: window.globalUISectionColors.green,
     check: (draft, r) => !!draft.overallReflection,
     getValueIcon: (draft) => ({ 'learning': '🧠', 'success': '✅', 'epic': '🤩' }[draft.overallReflection] || null)
   }
@@ -239,7 +234,7 @@ function globalUpdateJournalWizardUI() {
     if (sid === 'journal-narrative-section') return;
 
     // Populate review if active
-    if (currentPhase.id === 'review' && sid === 'journal-review-section') globalPopulateReviewSection();
+    if (currentPhase.id === 'review' && sid === 'reflections-section') globalPopulateReviewSection();
 
     // Section is visible only if it belongs to the current phase
     let isVisible = currentPhase.sections.includes(sid);
@@ -822,18 +817,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
             </div>
           </div>
 
-          <!-- Review Section -->
-          <div class="journal-section sec-green" id="journal-review-section" data-section-id="journal-review-section">
-            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-              <span>🏁 Trip Review</span>
-              <span class="section-status-icon"></span> <!-- No change here -->
-            </span> <!-- No change here -->
-            <div class="journal-section-content" id="review-content-summary"></div>
-          </div>
         </div>
 
 
-          <div class="journal-section" id="reflections-section" data-section-id="reflections-section">
+          <div class="journal-section sec-green" id="reflections-section" data-section-id="reflections-section">
             <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📝 Reflections</span>
               <span class="section-status-icon"></span> <!-- No change here -->
@@ -856,7 +843,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
                 <textarea id="trip-challenges" class="log-textarea" rows="3" // No change here
                        placeholder="What failed? Lessons for next time..." oninput="globalUpdateCharCounter('trip-challenges', 500); globalDebouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span> <!-- No change here -->
-            </span>
+              </div>
+
+              <!-- Final Recon Report moved inside Reflections -->
+              <div id="review-content-summary" style="margin-top: 25px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 20px;"></div>
             </div>
           </div>
 
