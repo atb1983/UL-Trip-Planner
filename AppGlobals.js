@@ -259,10 +259,13 @@ const PackingService = {
 function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
     console.log(`> [RPC] Planning gear: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
-
+    
+    const props = PropertiesService.getUserProperties();
+    const isLocked = SessionService.getLocked();
+    let forceDueToUnlock = false;
 
     // Detect if we just unlocked and the data is older than 30 minutes
-    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true' && !forceRefresh) { // Only check staleness if not already forcing refresh
+    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true' && !forceRefresh) {
        const lastTs = parseInt(props.getProperty('LAST_RESULT_TS') || '0');
        if (Date.now() - lastTs > 1800000) { // 30 mins
          forceDueToUnlock = true;

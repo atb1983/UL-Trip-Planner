@@ -289,7 +289,7 @@ const SituationReportPresenter = {
         severityColor: severityClass,
         activityIcon: actEmoji,
         currentWeather: {
-          temp: getTemp(check),
+          temp: check.temp,
           condition: check.condition || "Clear",
           icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
         },
@@ -337,7 +337,7 @@ const SituationReportPresenter = {
         TripDashboardComponent.renderBriefing({ 
           score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
           modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
-          currentWeather: { temp: getTemp(check), condition: check.condition || "Clear", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight) },
+          currentWeather: { temp: check.temp, condition: check.condition || "Clear", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight) },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
           intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
@@ -369,4 +369,192 @@ const SituationReportPresenter = {
     
     return report;
   },
+
+  /* Internal Helpers */
+
+  _prepareAstroData(weatherObj, startIdx, duration) {
+    const day = weatherObj.days[startIdx];
+    const events = (weatherObj.astroEvents || []).map(ev => ({
+      ...ev,
+      date: (ev.date instanceof Date) ? ev.date : new Date(ev.date)
+    }));
+
+    const primaryEvent = events.length > 0 ? events[0] : null;
+    const primaryAstroEventSummary = primaryEvent ? primaryEvent.name : 'No special events.';
+
+    const skyTimelineHtml = SkyTimelineUI.render(
+      day.hourly || [],
+      day.sunsetRaw,
+      day.sunriseRaw,
+      weatherObj.moonPhase,
+      weatherObj.coord || { lat: 40.41, lon: -3.70 },
+      events,
+      WeatherProcessingService.getWeatherEmoji,
+      duration,
+      weatherObj.location
+    );
+
+    return { primaryEvent, primaryAstroEventSummary, skyTimelineHtml };
+  },
+
+  _getWeatherCheckSlot(weatherObj, duration, startIdx) {
+    const day = weatherObj.days[startIdx];
+    return (startIdx === 0) ? weatherObj.current : day.start;
+  },
+
+  _scanHazards(weatherObj, check, duration, startIdx, isHighIntensity) {
+    const filteredSlots = weatherObj.missionSlots || [];
+    const hazardsByDate = {};
+    let maxWeatherSeverity = 0;
+    let maxWeatherColor = "";
+    let maxRain = 0;
+    let maxWind = 0;
+
+    filteredSlots.forEach(slot => {
+      const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
+      const dateLabel = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+      const time = new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+      const dMatch = weatherObj.days.find(d => Math.abs(d.dt - slot.dt) < 43200);
+      const dateKey = dMatch ? dMatch.dateLabel : dateLabel;
+
+      if (sev.severity > 0) {
+        if (!hazardsByDate[dateKey]) hazardsByDate[dateKey] = [];
+        hazardsByDate[dateKey].push({ time, sev });
+        
+        if (sev.severity > maxWeatherSeverity) {
+          maxWeatherSeverity = sev.severity;
+          maxWeatherColor = sev.color;
+        }
+      }
+
+      maxRain = Math.max(maxRain, slot.rain || 0);
+      maxWind = Math.max(maxWind, slot.wind || 0);
+    });
+
+    return { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind };
+  },
+
+  _getNightContext(weatherObj, check, startIdx, duration) {
+    const day = weatherObj.days[startIdx];
+    const now = Math.floor(Date.now() / 1000);
+    const isCurrentlyNight = now < day.sunriseRaw || now > day.sunsetRaw;
+    
+    const nightSlots = (weatherObj.missionSlots || []).filter(s => s.dt < day.sunriseRaw || s.dt > day.sunsetRaw);
+    const isNightMission = nightSlots.length > 0;
+    const nightMinutes = nightSlots.length * 60;
+    
+    const visibilityDetail = isNightMission 
+      ? `Night activity detected (${Math.round(nightMinutes)}m). Headlamp usage mandatory.` 
+      : "High daylight clarity for the mission duration.";
+
+    const missionStartTime = new Date((weatherObj.current.dt || now) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime };
+  },
+
+  _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
+    return [
+      { id: 'intel', title: 'Tactical Intel', count: warningCount },
+      { id: 'tips', title: 'Rocket Tips', count: tipCount },
+      { id: 'logic', title: 'Smart Logic', active: logicOverridden }
+    ];
+  },
+
+  _renderNavigationSteps(sectionsConfig) {
+    return `<div class="trip-wizard-nav">` +
+             `<div class="nav-step" onclick="globalSwitchMainTab('briefing')"><div class="nav-step-number">4</div><div class="nav-step-title">Briefing</div></div>` +
+             `<div class="nav-step" onclick="globalSwitchMainTab('gear')"><div class="nav-step-number">5</div><div class="nav-step-title">Gear</div></div>` +
+           `</div>`;
+  },
+
+  _prepareDateLabels(weatherObj, startIdx, duration, d1Info) {
+    const labels = [];
+    const d1 = weatherObj.days[startIdx];
+    labels.push({ date: d1.dateLabel, weekday: d1.weekday, label: d1Info.name, icon: d1Info.icon });
+    
+    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
+      const d2 = weatherObj.days[startIdx + 1];
+      labels.push({ date: d2.dateLabel, weekday: d2.weekday, label: "Day 2", icon: "⏭️" });
+    }
+    return labels;
+  },
+
+  _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden) {
+    const sleepTxt = isULloadout ? " (Ultralight)" : " (Comfort)";
+    let clothing = "Standard layers";
+    if (maxRain >= 40) clothing = "Rain shells";
+    else if (targetTemp < 5) clothing = "Heavy insulation";
+    
+    return { clothing, advice: terrainMsg || "No tactical adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden };
+  },
+
+  _getMissionArrivalText(weatherObj, startIdx) {
+    return startIdx === 0 ? "Arriving Today" : `Arriving in ${startIdx}d`;
+  },
+
+  _calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, sunsetRaw, missionStartTime) {
+    const now = Math.floor(Date.now() / 1000);
+    if (isCurrentlyNight || now > sunsetRaw) return "0h 0m";
+    const diff = sunsetRaw - now;
+    return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+  },
+
+  _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity) {
+    return "Stable atmospheric conditions.";
+  },
+
+  _getHourlyDataForGraphs(weatherObj, startIdx) {
+    return weatherObj.days[startIdx]?.hourly || [];
+  },
+
+  _generateGraphs(hourlyData) {
+    return {
+      temperatureGraphHtml: VisualizationService.generateTemperatureGraphSvg(hourlyData),
+      rainGraphHtml: VisualizationService.generateRainGraphSvg(hourlyData),
+      windGraphHtml: VisualizationService.generateWindGraphSvg(hourlyData)
+    };
+  },
+
+  _getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity) {
+    const cond = (check.condition || "").toLowerCase();
+    if (cond.includes("rain")) return APP_URLS.ASSETS.WEATHER_RAIN;
+    if (cond.includes("cloud")) return APP_URLS.ASSETS.WEATHER_CLOUDS;
+    return APP_URLS.ASSETS.WEATHER_CLEAR;
+  },
+
+  _getSeverityClass(color, severity) {
+    if (severity === 2) return "severe";
+    if (severity === 1) return "caution";
+    return "stable";
+  },
+
+  _getGeneralTripAdvice(score) {
+    if (score >= 90) return "Excellent margin.";
+    if (score >= 70) return "Good conditions.";
+    return "Caution advised.";
+  },
+
+  _getJournalConfig(duration) {
+    return { isOvernight: duration === 'overnight' };
+  },
+
+  _compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, astro, totalList, nutrition, advice) {
+    const date = dateLabels[0]?.date || "Unknown";
+    const notes = [
+      `TRIP LOG: ${activity.toUpperCase()}`,
+      `LOCATION: ${location}`,
+      `WINDOW: ${date} (${duration.toUpperCase()})`,
+      `SAFETY SCORE: ${score.value}/100`,
+      `---------------------------------`,
+      `THERMAL: Target ${targetTemp}°C (Range: ${gearRange})`,
+      `PEAK WIND: ${maxWind}km/h | PEAK RAIN: ${maxRain}%`,
+      `CELESTIAL: ${astro}`,
+      `---------------------------------`,
+      `GEAR: ${totalList.length} items verified.`,
+      `LOADOUT: ${nutrition.totalWater.toFixed(1)}L Water, ${nutrition.totalCals.toLocaleString()} kcal`,
+      `ADVICE: ${advice || 'No tactical adjustments.'}`
+    ];
+    return notes.join('\n');
+  }
 };
