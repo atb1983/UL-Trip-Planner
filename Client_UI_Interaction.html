@@ -1822,6 +1822,7 @@ window.toggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
  */
 function globalSwitchTrendTab(btn, type) {
   const container = btn.closest('.trends-widget');
+  const card = btn.closest('.sit-rep-details');
   if (!container) return;
   
   const buttons = container.querySelectorAll('.trend-btn');
@@ -1836,6 +1837,16 @@ function globalSwitchTrendTab(btn, type) {
   btn.style.background = 'rgba(255,255,255,0.1)';
   btn.style.color = '#fff';
   btn.style.borderColor = 'var(--accent)';
+
+  // Reactive Card Styling: Update border color to match the selected metric
+  if (card) {
+    const colors = {
+      'temp': '#f1c40f', // Yellow for temperature
+      'rain': '#3498db', // Blue for rain
+      'wind': '#2ecc71'  // Green for wind
+    };
+    card.style.borderLeftColor = colors[type] || '#2ecc71';
+  }
 
   const panes = container.querySelectorAll('.trend-pane');
   panes.forEach(p => p.style.display = 'none');

@@ -33,13 +33,23 @@ const VisualizationService = {
     const numTimeLabels = Math.min(hourlyData.length, 6); // Max 6 time labels
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
     const timeLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Add labels for every timeLabelInterval or the last point
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const isDayBoundary = h.time === "00:00";
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
         return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
+      }
+      return '';
+    }).join('');
+
+    // Data point labels
+    const dataLabelsSvg = hourlyData.map((h, i) => {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const y = height - padding - ((h.slot.temp - minTemp) / tempRange) * (height - 2 * padding);
+        return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.temp)}°</text>`;
       }
       return '';
     }).join('');
@@ -85,6 +95,9 @@ const VisualizationService = {
 
         <!-- Temperature line -->
         <polyline points="${points}" fill="none" stroke="url(#tempGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Data point labels -->
+        ${dataLabelsSvg}
 
         <!-- Legend -->
         ${this._generateGraphLegend('tempGradient', padding, height - padding + 30, width - 2 * padding, ['Hot', 'Mild', 'Cold'])}
@@ -141,7 +154,7 @@ const VisualizationService = {
 
     const numTimeLabels = Math.min(hourlyData.length, 6);
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
-    const timeLabelsSvg = hourlyData.map((h, i) => {
+    let timeLabelsSvg = hourlyData.map((h, i) => {
       if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const isDayBoundary = h.time === "00:00";
@@ -151,6 +164,15 @@ const VisualizationService = {
         return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
       }
       return '';
+    }).join('');
+
+    // Data point labels
+    const dataLabelsSvg = hourlyData.map((h, i) => {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding);
+        return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.rain)}%</text>`;
+      }
     }).join('');
 
     const rainLabels = [0, 50, 100];
@@ -186,6 +208,9 @@ const VisualizationService = {
         <!-- Rain probability line -->
         <polyline points="${points}" fill="none" stroke="url(#rainGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 
+        <!-- Data point labels -->
+        ${dataLabelsSvg}
+
         <!-- Legend -->
         ${this._generateGraphLegend('rainGradient', padding, height - padding + 30, width - 2 * padding, ['Low Rain', 'Moderate Rain', 'High Rain'])}
 
@@ -220,7 +245,7 @@ const VisualizationService = {
 
     const numTimeLabels = Math.min(hourlyData.length, 6);
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
-    const timeLabelsSvg = hourlyData.map((h, i) => {
+    let timeLabelsSvg = hourlyData.map((h, i) => {
       if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const isDayBoundary = h.time === "00:00";
@@ -230,6 +255,15 @@ const VisualizationService = {
         return `<text x="${x}" y="${height - padding + 15}" font-size="8" font-weight="${weight}" fill="${fill}" text-anchor="middle">${label}</text>`;
       }
       return '';
+    }).join('');
+
+    // Data point labels
+    const dataLabelsSvg = hourlyData.map((h, i) => {
+      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
+        return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.wind)}</text>`;
+      }
     }).join('');
 
     const windLabels = [0, Math.round(maxWind / 2), Math.round(maxWind * 0.8)];
@@ -264,6 +298,9 @@ const VisualizationService = {
 
         <!-- Wind speed line -->
         <polyline points="${points}" fill="none" stroke="url(#windGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Data point labels -->
+        ${dataLabelsSvg}
 
         <!-- Legend -->
         ${this._generateGraphLegend('windGradient', padding, height - padding + 30, width - 2 * padding, ['High Wind', 'Moderate Wind', 'Low Wind'])}
