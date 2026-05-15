@@ -260,7 +260,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
     else { totalBaseWeight += weight; carryCount++; }
   });
 
-  const totalVerifiedWeight = baseWeight + consWeight + wornWeight;
+  const totalVerifiedSkinOut = baseWeight + consWeight + wornWeight;
   const totalPlannedWeight = totalBaseWeight + totalConsWeight + totalWornWeight;
   const percentPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
 
@@ -283,20 +283,20 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const legendEl = document.getElementById('ft-legend');
   if (legendEl) {
     legendEl.style.color = statusColor;
-    legendEl.innerHTML = `● STATUS: ${statusText} (${totalVerifiedWeight.toFixed(2)}kg)` + 
+    legendEl.innerHTML = `● STATUS: ${statusText} (${baseWeight.toFixed(2)}kg)` + 
                          `<div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Your loadout is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
   }
 
   const baseWeightSpan = document.getElementById('ft-base-weight');
   if (baseWeightSpan) {
-    baseWeightSpan.innerText = `${baseWeight.toFixed(2)} / ${totalBaseWeight.toFixed(2)}`;
+    baseWeightSpan.innerText = `${baseWeight.toFixed(2)}kg`;
     // Synchronize the color of the Base Pack display with the Status color
     if (baseWeightSpan.parentElement) baseWeightSpan.parentElement.style.color = statusColor;
   }
 
   const currentWeightSpan = document.getElementById('ft-current-weight');
   if (currentWeightSpan) {
-    currentWeightSpan.innerText = `${totalVerifiedWeight.toFixed(2)} / ${totalPlannedWeight.toFixed(2)}`;
+    currentWeightSpan.innerText = `${totalVerifiedSkinOut.toFixed(2)}kg`;
     if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; // Reset Total Pack color
   }
 
@@ -367,7 +367,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   }
 
   return {
-    weights: { base: baseWeight, packed: totalVerifiedWeight, worn: wornWeight }, // No change here
+    weights: { base: baseWeight, packed: totalVerifiedSkinOut, worn: wornWeight },
     counts: { totalPackable: totalCount, packed: packedCount },
     readiness: { percent: percentPacked },
     leftItems: leftItems // Now returning the list of unpacked items

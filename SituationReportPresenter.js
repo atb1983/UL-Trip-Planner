@@ -215,10 +215,10 @@ const SituationReportPresenter = {
     const isMissionPacked = totalItemsCount > 0 && packedItemsCount === totalItemsCount;
     const packingProgressPercent = totalItemsCount > 0 ? Math.round((packedItemsCount / totalItemsCount) * 100) : 0;
 
-    const totalPackWeight = totalList.reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
+    const basePackWeight = totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
     const ulTarget = context.ulTarget || 5.0;
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
-    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, totalPackWeight, ulTarget);
+    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget);
 
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];

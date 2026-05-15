@@ -101,7 +101,7 @@ class MissionPlanner {
       ...result,
       ...reportData,
       totalList: uniqueList,
-      weight: uniqueList.reduce((acc, item) => acc + item.weight, 0).toFixed(2),
+      weight: uniqueList.filter(i => !i.isWorn).reduce((acc, item) => acc + item.weight, 0).toFixed(2),
       nutritionMeta: nutrition,
       gearCategories: APP_CONSTANTS.GEAR_CATEGORIES
     };
