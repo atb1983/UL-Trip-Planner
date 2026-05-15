@@ -127,20 +127,6 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
 
   // Refresh Dashboard Metrics and all relevant footers
   if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
-  
-  // Refresh visible category footers
-  if (typeof globalRenderCategoryFooter === 'function') {
-    const mapping = { 
-      'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 
-      'nutrition': 'out-nutrition', 'essentials': 'checklist-container' 
-    };
-    Object.entries(mapping).forEach(([key, containerId]) => {
-      const footerWrapper = document.getElementById(`footer-wrapper-${key}`);
-      if (footerWrapper) {
-        footerWrapper.innerHTML = window.globalRenderCategoryFooter(`#${containerId}`, key);
-      }
-    });
-  }
 
   // Persist to Server in a single batch call
   google.script.run
@@ -363,6 +349,18 @@ function globalUpdateProgressBar(skipCelebration = false) {
   if (typeof globalUpdateMissionStatus === 'function') {
     globalUpdateMissionStatus(percentPacked, skipCelebration);
   }
+
+  // NEW: Synchronize category-specific footers now that the DOM is stable
+  const mapping = { 
+    'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 
+    'nutrition': 'out-nutrition', 'essentials': 'checklist-container' 
+  };
+  Object.entries(mapping).forEach(([key, containerId]) => {
+    const footerWrapper = document.getElementById(`footer-wrapper-${key}`);
+    if (footerWrapper && typeof window.globalRenderCategoryFooter === 'function') {
+      footerWrapper.innerHTML = window.globalRenderCategoryFooter(`#${containerId}`, key);
+    }
+  });
 
   return {
     weights: { base: baseWeight, packed: totalVerifiedSkinOut, worn: wornWeight },
