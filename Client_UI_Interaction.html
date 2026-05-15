@@ -1809,11 +1809,42 @@ function globalToggleIndividualGraphFullScreen(event, graphType) {
     overlay.classList.add('hidden');
     document.body.style.overflow = '';
     // Re-render the trends card to restore the original content
-    if (typeof _updateTrendsCard === 'function' && lastApiResult) {
-      _updateTrendsCard(lastApiResult);
+    if (typeof globalUpdateTrendsCard === 'function' && lastApiResult) {
+      globalUpdateTrendsCard(lastApiResult);
     }
   }
 }
 window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
 window.toggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
+
+/**
+ * Handles switching between Temperature, Rain, and Wind trend tabs in the Weather Trends card.
+ */
+function globalSwitchTrendTab(btn, type) {
+  const container = btn.closest('.trends-widget');
+  if (!container) return;
+  
+  const buttons = container.querySelectorAll('.trend-btn');
+  buttons.forEach(b => {
+    b.classList.remove('active');
+    b.style.background = 'transparent';
+    b.style.color = '#888';
+    b.style.borderColor = 'rgba(255,255,255,0.1)';
+  });
+  
+  btn.classList.add('active');
+  btn.style.background = 'rgba(255,255,255,0.1)';
+  btn.style.color = '#fff';
+  btn.style.borderColor = 'var(--accent)';
+
+  const panes = container.querySelectorAll('.trend-pane');
+  panes.forEach(p => p.style.display = 'none');
+  
+  const target = container.querySelector('#trend-tab-' + type);
+  if (target) {
+    target.style.display = 'block';
+    target.classList.add('dashboard-card-animate');
+  }
+}
+window.globalSwitchTrendTab = globalSwitchTrendTab;
 </script>
