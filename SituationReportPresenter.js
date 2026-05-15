@@ -244,8 +244,8 @@ const SituationReportPresenter = {
     });
 
     // Inject static essentials/extras icons at their standard positions (usually 4 and 5 in the 8-grid)
-    gridIcons.splice(4, 0, '🎒' + SituationReportView.renderPackAllIcon('briefing-essentials-list'));
-    gridIcons.splice(5, 0, '✚' + SituationReportView.renderPackAllIcon('briefing-extras-list'));
+    gridIcons.splice(4, 0, '<span class="pack-icon">🎒</span>' + SituationReportView.renderPackAllIcon('briefing-essentials-list'));
+    gridIcons.splice(5, 0, '<span class="pack-icon">✚</span>' + SituationReportView.renderPackAllIcon('briefing-extras-list'));
 
     const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
 
