@@ -598,13 +598,19 @@ const SituationReportView = {
     `;
   },
 
-  renderEnvironmentalTrendsContent(tempGraph, rainGraph, windGraph) {
+  renderEnvironmentalTrendsContent(tempGraph, rainGraph, windGraph, summaries = {}, isStormAlert = false) { // Add isStormAlert
+    const tSum = summaries.temp ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.temp.max)}° / ${Math.round(summaries.temp.min)}°</small>` : "";
+    const rSum = summaries.rain !== undefined ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.rain)}% PEAK</small>` : "";
+    const wSum = summaries.wind !== undefined ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.wind)} km/h</small>` : "";
+
+    const stormClass = isStormAlert ? 'storm-alert' : ''; // New: Add storm-alert class
+
     return `
-      <div class="trends-widget" style="margin-top: 8px;">
-        <div class="trends-nav" style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
-          <button class="trend-btn active" onclick="globalSwitchTrendTab(this, 'temp')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">🌡️ TEMP</button>
-          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'rain')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">🌧️ RAIN</button>
-          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'wind')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 4px 12px; border-radius: 20px; font-size: 10px; cursor: pointer; transition: all 0.2s;">💨 WIND</button>
+      <div class="trends-widget ${stormClass}" style="margin-top: 8px;">
+        <div class="trends-nav" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
+          <button class="trend-btn active" onclick="globalSwitchTrendTab(this, 'temp')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 8px 4px; border-radius: 12px; font-size: 10px; cursor: pointer; transition: all 0.2s; font-weight: 800;">🌡️ TEMP ${tSum}</button>
+          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'rain')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 8px 4px; border-radius: 12px; font-size: 10px; cursor: pointer; transition: all 0.2s; font-weight: 800;">🌧️ RAIN ${rSum}</button>
+          <button class="trend-btn" onclick="globalSwitchTrendTab(this, 'wind')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: #888; padding: 8px 4px; border-radius: 12px; font-size: 10px; cursor: pointer; transition: all 0.2s; font-weight: 800;">💨 WIND ${wSum}</button>
         </div>
         <div class="trends-display">
           <div id="trend-tab-temp" class="trend-pane active">
@@ -617,6 +623,9 @@ const SituationReportView = {
             ${windGraph ? `<div class="graph-clickable-wrapper" data-graph-type="wind" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')">${windGraph}</div>` : '<div style="opacity:0.3; text-align:center; padding: 20px;">Data Unavailable</div>'}
           </div>
         </div>
+      </div>
+      <div style="margin-top: 5px; text-align: center;">
+        <small style="font-size: 9px; opacity: 0.4; letter-spacing: 1.5px; font-weight: 800;">🔍 TAP GRAPH TO INSPECT DATA</small>
       </div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
         📍 Meteorological trend analysis for the active trip window.

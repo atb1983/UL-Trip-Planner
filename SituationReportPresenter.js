@@ -177,7 +177,18 @@ const SituationReportPresenter = {
     const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, duration);
     const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
 
-    const envTrendsContentHtml = SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml);
+    const trendsSummaries = {
+      temp: hourlyDataForGraphs.length ? {
+        max: Math.max(...hourlyDataForGraphs.map(h => h.temp)),
+        min: Math.min(...hourlyDataForGraphs.map(h => h.temp))
+      } : null,
+      rain: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => (h.pop || 0) * 100)) : 0,
+      wind: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => h.windSpeed || 0)) : 0
+    };
+
+    const isStormAlert = maxRain >= 80; // Define isStormAlert here
+
+    const envTrendsContentHtml = SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml, trendsSummaries, isStormAlert); // Pass isStormAlert
 
     // Prepare Grouped Loadout for PDF and persistent Gear view
     const categories = [
