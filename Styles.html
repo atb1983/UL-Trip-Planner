@@ -510,49 +510,50 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     }
 
-    .checklist-header-summary { margin-bottom: 15px; }
-    .summary-top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-
     @keyframes row-entrance {
       from { opacity: 0; transform: translateX(-12px); }
       to { opacity: 1; transform: translateX(0); }
     }
 
-    .todo-item { 
-      display: flex; align-items: stretch; background: transparent; padding: 0; border-radius: 0; margin-bottom: 0; cursor: pointer; font-size: 19px; text-align: left; 
+    /* Styling for Essentials & Extras items (formerly .todo-item) */
+    .gear-row.essentials-item {
+      /* Inherit flex, align-items, padding, border-radius, margin-bottom, cursor, text-align from .gear-row */
+      /* font-size: 18px; is already set by .gear-row */
       animation: row-entrance 0.4s ease-out backwards;
     }
     /* Consumable Highlight */
-    .todo-item.consumable { background: rgba(52, 152, 219, 0.1); }
+    .gear-row.essentials-item.consumable { background: rgba(52, 152, 219, 0.1); }
     
     /* Worn Gear Highlight */
-    .todo-item.worn { background: rgba(149, 165, 166, 0.05); opacity: 0.8; }
-    .todo-item.worn span { font-style: italic; color: #bdc3c7; }
+    .gear-row.essentials-item.worn { opacity: 0.8; }
+    .gear-row.essentials-item.worn .strike-label { font-style: italic; color: #bdc3c7; }
 
-    .todo-item.base { border-left: 4px solid #3498db; padding-left: 10px; }
-    .todo-item.safety { border-left: 4px solid #e74c3c; padding-left: 10px; }
-    .todo-item.other { border-left: 4px solid #9b59b6; padding-left: 10px; }
-    .todo-item.nutrition { border-left: 4px solid #2ecc71; padding-left: 10px; }
-    .todo-item b { justify-content: flex-start !important; }
-    .todo-item .gear-item-packable { width: 100%; }
+    /* Category-specific left borders and padding for essentials */
+    .gear-row.essentials-item.base { border-left: 4px solid #3498db; padding-left: 10px; }
+    .gear-row.essentials-item.safety { border-left: 4px solid #e74c3c; padding-left: 10px; }
+    .gear-row.essentials-item.other { border-left: 4px solid #9b59b6; padding-left: 10px; }
+    .gear-row.essentials-item.nutrition { border-left: 4px solid #2ecc71; padding-left: 10px; }
 
-    .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; }
-    .todo-item span { line-height: 1.3; position: relative; }
-    .todo-item.checked { opacity: 0.3; transition: opacity 0.3s; }
+    /* Ensure the packable item takes full width within the gear-row */
+    .gear-row.essentials-item .gear-item-packable { width: 100%; }
 
-    /* Animated Strike-through for Checklist */
-    .todo-item span::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 50%;
-      width: 0;
-      height: 2px;
-      background: #aaa;
-      transition: width 0.3s ease-in-out;
-      pointer-events: none;
+    /* Adjust font size for the label within essentials items to match other gear rows */
+    .gear-row.essentials-item .label {
+      font-size: 18px; /* Match .gear-row default */
     }
-    .todo-item.checked span::after { width: 100%; }
+
+    /* Ensure the pack icon is aligned correctly */
+    .gear-row.essentials-item .pack-icon {
+      /* No specific changes needed here, as it's part of gear-item-packable */
+    }
+
+    /* Checked state for essentials items */
+    .gear-row.essentials-item.checked { opacity: 0.3; transition: opacity 0.3s; }
+    /* Strike-through is already handled by .gear-item-packable.packed .strike-label::after */
+
+    /* Remove the specific checkbox styling from .todo-item if it's not used */
+    /* .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; } */
+    /* .todo-item span { line-height: 1.3; position: relative; } */
 
     .weight-breakdown {
       margin-top: 15px;
