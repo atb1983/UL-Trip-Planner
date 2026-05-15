@@ -1271,6 +1271,34 @@ function toggleFavoriteMarker(name, isFav) {
 }
 
 /**
+ * Consolidated RPC: Validates, enriches, and saves a favorite place in one trip.
+ * Significantly improves "Add" speed by reducing round-trips.
+ */
+function addFavoritePlaceEnriched(query) {
+  try {
+    console.log(`> [BUCKET] Fast-track add initiated for: ${query}`);
+    const validation = validateLocation(query);
+    if (!validation.success) return validation;
+
+    const meta = globalEnrichLocationMetadata(validation.name);
+    const place = {
+      name: validation.name, 
+      lat: validation.lat, 
+      lon: validation.lon,
+      img: meta.img, 
+      details: meta.details, 
+      wiki: meta.wiki,
+      voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(validation.name)}`
+    };
+
+    saveFavoritePlace(place);
+    return { success: true, name: validation.name, place: place };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
+/**
  * RPC to get enriched recent locations for the Step 2 overview.
  */
 function getEnrichedRecentLocations(userLat, userLon) {
