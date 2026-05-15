@@ -663,6 +663,52 @@ window.globalSelectLocation = globalSelectLocation;
 window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
 
 /**
+ * Renders the Recently Used Locations list in Step 2.
+ */
+function globalRenderRecentLocations() {
+  const container = document.getElementById('recent-locations-list');
+  if (!container) return;
+
+  const history = JSON.parse(localStorage.getItem('location_history') || '[]');
+  if (history.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  const coords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
+
+  google.script.run
+    .withSuccessHandler(chipsHtmlArray => {
+      if (chipsHtmlArray && chipsHtmlArray.length > 0) {
+        container.classList.remove('hidden');
+        container.innerHTML = `
+          <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Used</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            ${chipsHtmlArray.join('')}
+          </div>
+        `;
+      } else {
+        container.classList.add('hidden');
+      }
+    })
+    .getEnrichedRecentLocations(coords.lat, coords.lon);
+}
+window.globalRenderRecentLocations = globalRenderRecentLocations;
+
+/**
+ * Toggles the favorite status of a location marker in the UI.
+ */
+function globalToggleFavoriteMarker(name, el) {
+  if (!name || !el) return;
+  const isFav = el.innerText === "☆";
+  el.innerText = isFav ? "⭐" : "☆";
+  google.script.run
+    .withFailureHandler(globalHandleGlobalError)
+    .toggleFavoriteMarker(name, isFav);
+}
+window.globalToggleFavoriteMarker = globalToggleFavoriteMarker;
+
+/**
  * Persists a location name to the client-side history in localStorage.
  */
 function globalSaveToLocationHistory(name) {

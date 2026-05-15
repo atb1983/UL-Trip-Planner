@@ -504,10 +504,6 @@
         }
       };
 
-      window.BucketActions.saveNote = function(name, note) {
-        window.BucketActions.server.withSuccessHandler(() => window.BucketActions.showToast("Note Synchronized")).updateFavoriteNote(name, note);
-      };
-
       document.addEventListener('DOMContentLoaded', () => window.BucketActions.init());
     </script>
   </body>
