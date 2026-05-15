@@ -225,17 +225,18 @@ class MissionPlanner {
           const cleanLower = clean.toLowerCase();
 
           // Apply specific rules based on item context
-          // Dog clothing items should be worn
-          // Check if the item name (clean) appears in any of the dog gear values (active, sleep, extra)
-          if (Object.values(result.dog || {}).some(dogVal => typeof dogVal === 'string' && dogVal.includes(clean))) {
-            itemIsWorn = true;
+          // Dog gear section: Only Active is worn. Static (sleep) and Extra are packable.
+          const isDogWorn = result.dog?.active && result.dog.active.includes(clean);
+          const isDogPacked = ['sleep', 'extra'].some(k => result.dog?.[k] && result.dog[k].includes(clean));
+          if (isDogWorn || isDogPacked) {
+            itemIsWorn = !!isDogWorn;
             catType = 'dog';
           }
 
-          // Human clothing items should be worn (except Shell and Extra)
-          const humanWornKeys = ['active', 'static', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'];
+          // Human clothing items should be worn (except Static, Shell and Extra)
+          const humanWornKeys = ['active', 'bottom', 'shoes', 'gloves', 'accessories', 'socks'];
           const isHumanWorn = humanWornKeys.some(k => result.clothing[k] && result.clothing[k].includes(clean));
-          const isHumanPacked = ['shell', 'extra'].some(k => result.clothing[k] && result.clothing[k].includes(clean));
+          const isHumanPacked = ['static', 'shell', 'extra'].some(k => result.clothing[k] && result.clothing[k].includes(clean));
           if (isHumanWorn) itemIsWorn = true;
           if (isHumanPacked) itemIsWorn = false;
           if (isHumanWorn || isHumanPacked) catType = 'clothing';

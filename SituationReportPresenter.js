@@ -95,7 +95,7 @@ const SituationReportPresenter = {
              weight: found ? (parseFloat(found[1]) || 0) : 0, 
              isRecommended: true, 
              categoryType: category,
-             isWorn: ['clothing', 'dog'].includes(category) 
+             isWorn: false 
            });
         }
       });
