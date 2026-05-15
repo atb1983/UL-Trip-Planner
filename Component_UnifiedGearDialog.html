@@ -90,6 +90,34 @@ window._renderUnifiedDialog = function() {
   // Fallback for image placeholder
   const displayImg = d.imgUrl || 'https://images.unsplash.com/photo-1512418490979-92798ccc1380?auto=format&fit=crop&w=300&q=60';
 
+  // Define subcategories for each mission section
+  const subcategoryMap = {
+    'clothing': [
+      { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
+      { id: 'static', i: '🧥', l: 'STATIC' }, { id: 'bottom', i: '👖', l: 'BOTTOM' },
+      { id: 'socks', i: '🧦', l: 'SOCKS' }, { id: 'shoes', i: '👟', l: 'SHOES' },
+      { id: 'gloves', i: '🧤', l: 'GLOVES' }, { id: 'accessories', i: '👓', l: 'ACCESSORIES' },
+      { id: 'extra', i: '➕', l: 'EXTRA' }
+    ],
+    'dog': [
+      { id: 'active', i: '🐕', l: 'ACTIVE' }, { id: 'sleep', i: '💤', l: 'STATIC' },
+      { id: 'extra', i: '➕', l: 'EXTRA' }
+    ],
+    'sleep': [
+      { id: 'tent', i: '⛺', l: 'SHELTER' }, { id: 'pad', i: '📏', l: 'PAD' },
+      { id: 'bag', i: '🛌', l: 'BAG' }, { id: 'base', i: '👕', l: 'BASE' },
+      { id: 'acc', i: '🧣', l: 'ACCESSORIES' }
+    ],
+    'nutrition': [
+      { id: 'water', i: '💧', l: 'WATER' }, { id: 'food', i: '🍎', l: 'FOOD' },
+      { id: 'electrolytes', i: '⚡', l: 'ELECTRO' }
+    ],
+    'essentials': [
+      { id: 'base', i: '⚙️', l: 'BASE GEAR' }, { id: 'safety', i: '🩹', l: 'SAFETY' },
+      { id: 'other', i: '📦', l: 'OTHER' }
+    ]
+  };
+
   const sectionMap = {
     'clothing': { i:'CP', l:'CLOTHING' }, 
     'dog': { i:'🐾', l:'DOG GEAR' }, 
@@ -98,6 +126,11 @@ window._renderUnifiedDialog = function() {
     'essentials': { i:'📦', l:'ESSENTIALS' }
   };
   const currentSec = sectionMap[d.section] || sectionMap['essentials'];
+  const subMap = subcategoryMap[d.section] || [];
+  const currentSub = subMap.find(sub => sub.id === d.logicType) || subMap[0] || { i: '⚙️', l: 'TYPE' };
+
+  const logIcon = d.type === 'carry' ? '🎒' : (d.type === 'worn' ? '👕' : '🍶');
+  const logLabel = d.type === 'carry' ? 'PACKED' : (d.type === 'worn' ? 'WORN' : 'CONSUME');
 
   let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
 
@@ -106,6 +139,7 @@ window._renderUnifiedDialog = function() {
        
        <!-- Card Header: Icon & Title -->
        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+       <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
           <div class="tappable-image-view has-tooltip" onclick="window._promptForImageUrl()" style="background-image: url('${displayImg}');">
              <div class="image-edit-overlay">📸</div>
              <div class="custom-tooltip">Change Image</div>
@@ -120,6 +154,29 @@ window._renderUnifiedDialog = function() {
                   </div>
                   <div id="sec-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
                      ${Object.keys(sectionMap).map(id => `<div onclick="window._handleSectionAutoCategory('${id}')"><span>${sectionMap[id].i}</span> ${sectionMap[id].l}</div>`).join('')}
+                  </div>
+                </div>
+
+             <div style="display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap;">
+                <!-- Integrated Subcategory Badge -->
+                <div style="position: relative;">
+                  <div class="metadata-badge" onclick="document.getElementById('sub-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
+                     <span style="margin-right:4px;">${currentSub.i}</span> ${currentSub.l} ▾
+                  </div>
+                  <div id="sub-quick-grid" class="hidden cat-picker-grid" style="width: 160px;">
+                     ${subMap.map(item => `<div onclick="window._unifiedState.data.logicType='${item.id}'; window._renderUnifiedDialog()"><span>${item.i}</span> ${item.l}</div>`).join('')}
+                  </div>
+                </div>
+
+                <!-- Integrated Logistics Badge -->
+                <div style="position: relative;">
+                  <div class="metadata-badge" onclick="document.getElementById('log-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
+                     <span style="margin-right:4px;">${logIcon}</span> ${logLabel} ▾
+                  </div>
+                  <div id="log-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
+                     <div onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()"><span>🎒</span> PACKED GEAR</div>
+                     <div onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()"><span>👕</span> WORN ON BODY</div>
+                     <div onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()"><span>🍶</span> CONSUMABLE</div>
                   </div>
                 </div>
 
@@ -152,6 +209,7 @@ window._renderUnifiedDialog = function() {
 
        <!-- Card Footer: Logistics Mode & Weight integrated Metadata -->
        <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 15px; margin-top: 5px;">
+       <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; margin-top: 5px;">
           
           <!-- Logistics Mode (Tappable Icon) -->
           <div style="position: relative;">
@@ -177,6 +235,22 @@ window._renderUnifiedDialog = function() {
                <input type="number" step="1" id="unified-weight-num" value="${Math.round(d.weight * 1000)}" 
                       oninput="window._unifiedState.data.weight = this.value/1000;">
              <span class="unit">GRAMS</span>
+          <!-- Tappable Slider Weight UX -->
+          <div class="weight-slider-ux">
+             <div class="weight-trigger" onclick="document.getElementById('weight-panel').classList.toggle('hidden')">
+                <span id="weight-val-display">${d.weight.toFixed(2)}</span><small>KG</small>
+             </div>
+             <div id="weight-panel" class="weight-slider-floating hidden">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                   <span style="font-size:9px; font-weight:800; color:var(--accent);">MASS SCALE</span>
+                   <span style="font-size:9px; color:#666;">MAX 10.0kg</span>
+                </div>
+                <input type="range" min="0" max="10" step="0.01" value="${d.weight}" 
+                       oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = parseFloat(this.value).toFixed(2);">
+                <div style="text-align:center; margin-top:5px; font-size:10px; font-family:monospace; color:#888;">
+                   ${Math.round(d.weight * 1000)}g
+                </div>
+             </div>
           </div>
        </div>
     </div>
@@ -223,7 +297,8 @@ function _submitUnifiedItem() { // Internal helper
   const newItem = { 
     id: d.id || 'custom_' + Date.now(), 
     name: d.name, weight: d.weight, isWorn: d.type === 'worn', 
-    isConsumable: d.type === 'cons', category: d.category,
+    isConsumable: d.type === 'cons', category: d.category, 
+    logicType: d.logicType,
     isUL: d.isUL,
     imgUrl: d.imgUrl, desc: d.desc, icon: d.icon,
     section: d.section || 'essentials'
@@ -294,11 +369,11 @@ window._selectUnifiedLibraryItem = _selectUnifiedLibraryItem;
 function _handleSectionAutoCategory(val) { // Internal helper
   const s = window._unifiedState;
   const mapping = {
-    'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing' },
-    'dog': { cat: 'Clothing', icon: '🐾', type: 'worn', section: 'dog' },
-    'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep' },
-    'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition' },
-    'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials' }
+    'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing', sub: 'active' },
+    'dog': { cat: 'Clothing', icon: '🐾', type: 'worn', section: 'dog', sub: 'active' },
+    'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep', sub: 'tent' },
+    'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition', sub: 'water' },
+    'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials', sub: 'base' }
   };
 
   if (mapping[val]) {
@@ -306,6 +381,7 @@ function _handleSectionAutoCategory(val) { // Internal helper
     s.data.icon = mapping[val].icon;
     s.data.type = mapping[val].type;
     s.data.section = mapping[val].section;
+    s.data.logicType = mapping[val].sub;
   }
   window._renderUnifiedDialog();
 };
@@ -393,12 +469,35 @@ function _handleSectionAutoCategory(val) { // Internal helper
   .weight-input-mini {
     background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 8px;
     display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,0.05);
+  .weight-slider-ux { position: relative; }
+  .weight-trigger {
+    background: rgba(0,0,0,0.4); padding: 6px 14px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.1); cursor: pointer;
+    display: flex; align-items: baseline; gap: 4px; transition: all 0.2s;
   }
   .weight-input-mini input {
     width: 50px; background: transparent; border: none; color: var(--accent);
     font-family: 'Consolas', monospace; font-size: 18px; font-weight: 900; text-align: right; outline: none;
+  .weight-trigger:hover { background: rgba(52, 152, 219, 0.1); border-color: var(--accent); }
+  .weight-trigger span { font-family: 'Consolas', monospace; font-size: 20px; font-weight: 900; color: var(--accent); }
+  .weight-trigger small { font-size: 9px; font-weight: 900; color: #444; }
+
+  .weight-slider-floating {
+    position: absolute; bottom: 120%; right: 0; width: 180px;
+    background: #111; border: 1px solid #444; border-radius: 12px;
+    padding: 12px; z-index: 1100; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    animation: tabFadeIn 0.2s ease-out;
   }
   .weight-input-mini .unit { font-size: 8px; font-weight: 900; color: #444; letter-spacing: 0.5px; }
+  .weight-slider-floating input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px;
+    background: #333; outline: none; margin: 10px 0;
+  }
+  .weight-slider-floating input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.5);
+  }
 
   .btn-save-hero {
     flex: 1; height: 50px; background: #2ecc71; border: none; border-radius: 12px;
