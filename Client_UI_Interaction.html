@@ -766,6 +766,16 @@ function globalSetForecastSource(val) {
   _updateSelection('#forecast-opts', val, 'logic-in');
   const isMock = val === 'mock';
   document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
+
+  // Toggle Location Selector visibility: Only show for Live mode
+  const locGroup = document.getElementById('location-setup-group');
+  if (locGroup) locGroup.classList.toggle('hidden', isMock);
+
+  if (isMock) {
+    // Ensure location field has a value for validation logic in mock mode
+    const locIn = document.getElementById('loc-in');
+    if (locIn && !locIn.value) locIn.value = "Mock City, MC";
+  }
   
   // If switching to Mock, ensure the sub-options (scenarios) are correctly highlighted
   if (isMock) {
@@ -1175,6 +1185,13 @@ function globalChangeStep(stepNumber) { // Global function
 
   // Requirement: Validate location manually typed in Step 2 when clicking Next
   if (stepNumber > currentStep && currentStep === 2) {
+    const weatherMode = document.getElementById('logic-in').value;
+    if (weatherMode === 'mock') {
+      // Skip server geocoding validation for mock mode
+      globalApplyStepTransition(stepNumber);
+      return;
+    }
+
     const loc = document.getElementById('loc-in').value.trim();
     if (!loc) {
       alert("Please provide a location.");
