@@ -178,8 +178,9 @@ function globalPackAllEssentialsAndExtras(btn) {
 
   globalProcessPackingAction('multiple', btn, null, allIcons);
   if (typeof globalShowToast === 'function') {
-    const targetState = !btn.classList.contains('active'); // Re-evaluate after globalProcessPackingAction
-    globalShowToast(targetState ? "Verified Essentials & Extras" : "Essentials & Extras Reset", "info", 2000);
+    // Determine the intended action (pack or unpack) BEFORE globalProcessPackingAction updates the button's class
+    const wasPackedBefore = btn.classList.contains('active');
+    globalShowToast(wasPackedBefore ? "Essentials & Extras Reset" : "Verified Essentials & Extras", "info", 2000);
   }
 }
 window.globalPackAllEssentialsAndExtras = globalPackAllEssentialsAndExtras;
