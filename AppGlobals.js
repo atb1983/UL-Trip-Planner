@@ -1024,48 +1024,6 @@ function generateSocialShareHtml(journalData, missionData) {
 function exportJournalOnlyPdf(missionResult) {
   return JournalService.exportJournalPdf(missionResult);
 }
-
-/**
- * RPC to generate an AI-powered adventure guide for a location.
- */
-function generateAdventureGuide(name) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty("OPENAI_API_KEY");
-  if (!apiKey) return { success: false, error: "OpenAI API Key is missing. Please add it to Script Properties." };
-
-  const prompt = `As a friendly ultralight adventure guide, generate a detailed 3-day adventure itinerary for ${name}. 
-  Include: 
-  1. Daily milestones (Est. Distance, Elevation, Difficulty).
-  2. Water window analysis (When to filter/carry).
-  3. Essential gear alerts (Micro-spikes, sun protection, bear canisters, etc).
-  4. Camping selection tips for this terrain.
-  Format as high-density, professional HTML. Use <h3> headers, <b> for highlights, and relevant emojis. 
-  Wrap everything in a <div style="font-family: sans-serif; color: #eee; line-height: 1.6; padding: 20px;">.`;
-
-  try {
-    const response = UrlFetchApp.fetch("https://api.openai.com/v1/chat/completions", {
-      method: "post",
-      contentType: "application/json",
-      headers: { "Authorization": `Bearer ${apiKey}` },
-      payload: JSON.stringify({
-        model: "gpt-4o",
-        messages: [
-          { role: "system", content: "You are a helpful wilderness guide planning fun adventures." },
-          { role: "user", content: prompt }
-        ],
-        temperature: 0.7
-      }),
-      muteHttpExceptions: true
-    });
-
-    const data = JSON.parse(response.getContentText());
-    if (response.getResponseCode() !== 200) throw new Error(data.error?.message || "API Failure");
-
-    return { success: true, html: data.choices[0].message.content };
-  } catch (e) {
-    return { success: false, error: e.message };
-  }
-}
-
 /**
  * Retrieves all stored trip logs.
  */

@@ -663,6 +663,21 @@ window.globalSelectLocation = globalSelectLocation;
 window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
 
 /**
+ * Persists a location name to the client-side history in localStorage.
+ */
+function globalSaveToLocationHistory(name) {
+  if (!name) return;
+  try {
+    let history = JSON.parse(localStorage.getItem('location_history') || '[]');
+    // Remove if exists to move to top, then limit to 5 entries
+    history = history.filter(loc => loc.toLowerCase() !== name.toLowerCase());
+    history.unshift(name);
+    localStorage.setItem('location_history', JSON.stringify(history.slice(0, 5)));
+  } catch (e) { console.warn("Failed to save location history:", e); }
+}
+window.globalSaveToLocationHistory = globalSaveToLocationHistory;
+
+/**
  * UI Selection Helpers (SOLID: DRY)
  */
 function _updateSelection(containerSelector, val, inputId) {
