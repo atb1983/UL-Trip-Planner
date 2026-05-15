@@ -220,7 +220,7 @@ window._renderUnifiedDialog = function() {
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
              <!-- Temp -->
              <div style="position: relative;">
-                <div class="metadata-badge ${isTempAligned ? 'aligned-active' : ''}" onclick="document.getElementById('temp-quick-grid').classList.toggle('hidden')">
+                <div class="metadata-badge ${isTempAligned ? 'aligned-active' : ''}" onclick="window._toggleUnifiedGrid(event, 'temp-quick-grid')">
                    <span>${currentTempObj.i}</span> ${currentTempObj.label} ▾
                 </div>
                 <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
@@ -230,7 +230,7 @@ window._renderUnifiedDialog = function() {
 
              <!-- Section -->
              <div style="position: relative;">
-               <div class="metadata-badge" onclick="document.getElementById('sec-quick-grid').classList.toggle('hidden')">
+               <div class="metadata-badge" onclick="window._toggleUnifiedGrid(event, 'sec-quick-grid')">
                   <span>${currentSec.i}</span> ${currentSec.l} ▾
                </div>
                <div id="sec-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
@@ -240,7 +240,7 @@ window._renderUnifiedDialog = function() {
 
              <!-- Subcat -->
              <div style="position: relative;">
-               <div class="metadata-badge" onclick="document.getElementById('sub-quick-grid').classList.toggle('hidden')">
+               <div class="metadata-badge" onclick="window._toggleUnifiedGrid(event, 'sub-quick-grid')">
                   <span>${currentSub.i}</span> ${currentSub.l} ▾
                </div>
                <div id="sub-quick-grid" class="hidden cat-picker-grid" style="width: 160px;">
@@ -250,7 +250,7 @@ window._renderUnifiedDialog = function() {
 
              <!-- Category -->
              <div style="position: relative;">
-               <div class="metadata-badge" style="color: ${accentColor};" onclick="document.getElementById('cat-quick-grid').classList.toggle('hidden')">
+               <div class="metadata-badge" style="color: ${accentColor};" onclick="window._toggleUnifiedGrid(event, 'cat-quick-grid')">
                   📁 ${d.category.toUpperCase()} ▾
                </div>
                <div id="cat-quick-grid" class="hidden cat-picker-grid">
@@ -268,7 +268,7 @@ window._renderUnifiedDialog = function() {
                           oninput="window._unifiedState.data.desc = this.value">${d.desc}</textarea>
              </div>
              <div style="width: 140px; display: flex; flex-direction: column; gap: 8px;">
-                <div class="weight-trigger" onclick="document.getElementById('weight-panel').classList.toggle('hidden')" style="height: 50px; justify-content: center; background: #000;">
+                <div class="weight-trigger" onclick="window._toggleUnifiedGrid(event, 'weight-panel')" style="height: 50px; justify-content: center; background: #000;">
                    <span id="weight-val-display" style="font-size: 26px;">${d.unit === 'g' ? Math.round(d.weight * 1000) : d.weight.toFixed(2)}</span><small style="font-size: 11px; margin-left: 2px;">${d.unit.toUpperCase()}</small>
                 </div>
                 <div style="display: flex; gap: 4px;">
@@ -305,7 +305,7 @@ window._renderUnifiedDialog = function() {
        <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 15px;">
           <div style="flex: 1;">
              <div style="display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap;">
-                <div class="metadata-badge ${logLabel === 'WORN' ? 'ul-active' : ''}" onclick="document.getElementById('log-quick-grid').classList.toggle('hidden')">
+                <div class="metadata-badge ${logLabel === 'WORN' ? 'ul-active' : ''}" onclick="window._toggleUnifiedGrid(event, 'log-quick-grid')">
                    <span>${logIcon}</span> ${logLabel}
                 </div>
                 <div id="log-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
@@ -323,7 +323,7 @@ window._renderUnifiedDialog = function() {
              </div>
           </div>
           
-          <div class="editable-icon-trigger" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="background: #000; border-radius: 10px;">
+          <div class="editable-icon-trigger" onclick="window._toggleUnifiedGrid(event, 'cust-icon-grid')" style="background: #000; border-radius: 10px;">
              <span>${d.icon}</span>
              <div id="cust-icon-grid" class="hidden icon-picker-grid" onclick="event.stopPropagation()">
                ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()">${i}</span>`).join('')}
@@ -617,6 +617,36 @@ function _handleTempRangeSelection(val, icon, label) {
   window._renderUnifiedDialog();
 }
 window._handleTempRangeSelection = _handleTempRangeSelection;
+
+window._closeAllUnifiedGrids = function() {
+  const selectors = ['.cat-picker-grid', '.icon-picker-grid', '.weight-slider-floating', '.autocomplete-dropdown'];
+  selectors.forEach(sel => {
+    document.querySelectorAll(sel).forEach(el => el.classList.add('hidden'));
+  });
+};
+
+window._toggleUnifiedGrid = function(event, id) {
+  if (event) event.stopPropagation();
+  const el = document.getElementById(id);
+  if (!el) return;
+  const isHidden = el.classList.contains('hidden');
+  window._closeAllUnifiedGrids();
+  if (isHidden) el.classList.remove('hidden');
+};
+
+if (!window._unifiedDialogListenerAttached) {
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.metadata-badge') && 
+        !e.target.closest('.cat-picker-grid') && 
+        !e.target.closest('.editable-icon-trigger') && 
+        !e.target.closest('.icon-picker-grid') &&
+        !e.target.closest('.weight-trigger') && 
+        !e.target.closest('.weight-slider-floating')) {
+      window._closeAllUnifiedGrids();
+    }
+  });
+  window._unifiedDialogListenerAttached = true;
+}
 
 </script>
 
