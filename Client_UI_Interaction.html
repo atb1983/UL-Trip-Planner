@@ -1848,5 +1848,31 @@ function globalSwitchTrendTab(btn, type) {
     target.classList.add('dashboard-card-animate');
   }
 }
+
+function _searchImageForUnifiedDialog() {
+  const d = window._unifiedState.data;
+  const query = d.name.trim();
+  if (!query) {
+    globalShowToast("Enter a technical label first to search.", "error");
+    return;
+  }
+
+  globalShowToast(`📡 Recon: Searching for "${query}"...`);
+  google.script.run
+    .withSuccessHandler(url => {
+      if (url) {
+        d.imgUrl = url;
+        window._renderUnifiedDialog();
+        globalShowToast("Target image acquired! 📸");
+      } else {
+        globalShowToast("No imagery found in public recon databases.", "error");
+      }
+    })
+    .withFailureHandler(err => {
+      globalShowToast("Recon search timed out.", "error");
+    })
+    .searchUnsplash(query);
+}
+window._searchImageForUnifiedDialog = _searchImageForUnifiedDialog;
 window.globalSwitchTrendTab = globalSwitchTrendTab;
 </script>
