@@ -16,7 +16,7 @@ const UNIFIED_SECTION_MAP = {
 // Added icons to temperature ranges
 const UNIFIED_TEMP_RANGES = [
   { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
-  { val: 'gt18', label: '>18º', i: '🥵' },
+  { val: 'gt18', label: '>18º', i: '🔥' },
   { val: 'range15_18', label: '15–18°C', i: '☀️' },
   { val: 'range12_15', label: '12–15°C', i: '🍃' },
   { val: 'range8_12', label: '8–12°C', i: '🌤️' },
@@ -132,21 +132,27 @@ window._renderUnifiedDialog = function() {
   const s = window._unifiedState;
   const d = s.data;
   
-  // Mission Alignment Logic: Check if selected range matches active mission temperature
-  const currentTempRange = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
+  // 1. Mission Alignment Logic: Identify if gear matches the CURRENT trip forecast
   let isTempAligned = false;
-  const missionTemp = (typeof lastApiResult !== 'undefined' && lastApiResult?.tempUsed) ? lastApiResult.tempUsed : null;
-  if (missionTemp !== null) {
+  const tripTemp = lastApiResult?.tempUsed;
+  if (tripTemp !== undefined) {
+    const rangeMatch = UNIFIED_TEMP_RANGES.find(r => {
+        if (r.val === 'any') return false;
+        if (r.val === 'gt18' && tripTemp > 18) return true;
+        if (r.val === 'range15_18' && tripTemp >= 15 && tripTemp <= 18) return true;
+        if (r.val === 'range12_15' && tripTemp >= 12 && tripTemp < 15) return true;
+        if (r.val === 'range8_12' && tripTemp >= 8 && tripTemp < 12) return true;
+        if (r.val === 'range5_8' && tripTemp >= 5 && tripTemp < 8) return true;
+        if (r.val === 'range2_5' && tripTemp >= 2 && tripTemp < 5) return true;
+        if (r.val === 'range0_2' && tripTemp >= 0 && tripTemp < 2) return true;
+        if (r.val === 'lt0' && tripTemp < 0) return true;
+        return false;
+    });
+    if (rangeMatch && d.selectedTempRange === rangeMatch.val) isTempAligned = true;
     if (d.selectedTempRange === 'any') isTempAligned = true;
-    else if (d.selectedTempRange === 'gt18' && missionTemp > 18) isTempAligned = true;
-    else if (d.selectedTempRange === 'range15_18' && missionTemp >= 15 && missionTemp <= 18) isTempAligned = true;
-    else if (d.selectedTempRange === 'range12_15' && missionTemp >= 12 && missionTemp < 15) isTempAligned = true;
-    else if (d.selectedTempRange === 'range8_12' && missionTemp >= 8 && missionTemp < 12) isTempAligned = true;
-    else if (d.selectedTempRange === 'range5_8' && missionTemp >= 5 && missionTemp < 8) isTempAligned = true;
-    else if (d.selectedTempRange === 'range2_5' && missionTemp >= 2 && missionTemp < 5) isTempAligned = true;
-    else if (d.selectedTempRange === 'range0_2' && missionTemp >= 0 && missionTemp < 2) isTempAligned = true;
-    else if (d.selectedTempRange === 'lt0' && missionTemp < 0) isTempAligned = true;
   }
+
+  const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
 
   modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
@@ -217,6 +223,22 @@ window._renderUnifiedDialog = function() {
           
           <div style="flex: 1; position: relative; min-width: 0;">
              <div style="display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap;">
+                <!-- Integrated Image Recon (Search) -->
+                <div class="metadata-badge has-tooltip" onclick="window._searchImageForUnifiedDialog()" style="background: rgba(162, 155, 254, 0.1); border-color: rgba(162, 155, 254, 0.3); color: #a29bfe;">
+                   <span>🔍</span> RECON
+                   <div class="custom-tooltip" style="width: 150px;">Search Unsplash for images</div>
+                </div>
+
+                <!-- Integrated Temperature Badge -->
+                <div style="position: relative;">
+                   <div class="metadata-badge ${isTempAligned ? 'aligned-active' : ''}" onclick="document.getElementById('temp-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
+                      <span style="margin-right:4px;">${currentTempObj.i}</span> ${currentTempObj.label} ▾
+                   </div>
+                   <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
+                      ${UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
+                   </div>
+                </div>
+
                 <!-- Integrated Section Badge -->
                 <div style="position: relative;">
                   <div class="metadata-badge" onclick="document.getElementById('sec-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
@@ -296,10 +318,10 @@ window._renderUnifiedDialog = function() {
              <div id="weight-panel" class="weight-slider-floating hidden">
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                    <span style="font-size:9px; font-weight:800; color:var(--accent);">MASS SCALE</span>
-                   <span style="font-size:9px; color:#666;">MAX 2.5kg</span>
+                   <span style="font-size:9px; color:#666;">MAX ${d.weight > 2.5 ? (d.weight > 5 ? '10kg' : '5kg') : '2.5kg'}</span>
                 </div>
-                <input type="range" min="0" max="2.5" step="0.01" value="${d.weight}" 
-                       oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = parseFloat(this.value).toFixed(2);">
+                <input type="range" min="0" max="${d.weight > 2.5 ? (d.weight > 5 ? 10 : 5) : 2.5}" step="0.01" value="${d.weight}" 
+                       oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = parseFloat(this.value).toFixed(2); if(this.value > 2.5) window._renderUnifiedDialog();">
                 <div style="text-align:center; margin-top:5px; font-size:10px; font-family:monospace; color:#888;">
                    ${Math.round(d.weight * 1000)}g
                 </div>
