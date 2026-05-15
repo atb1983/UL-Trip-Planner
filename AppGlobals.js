@@ -303,7 +303,7 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
+function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
     console.log(`> [RPC] Planning gear: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
     
@@ -326,7 +326,7 @@ function getGearData(activity, manualTemp, cityInput, weatherMode, sleepMode = "
     }
 
 
-    let params = { activity, manualTemp, cityInput, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers };
+    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers };
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
@@ -1093,7 +1093,7 @@ function migrateToMongoDB() {
 /**
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
-function getFavoritePlaces(lat, lon, sortBy = 'title') {
+function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
 
   const props = PropertiesService.getUserProperties();
@@ -1110,7 +1110,7 @@ function getFavoritePlaces(lat, lon, sortBy = 'title') {
   } catch (e) { favorites = []; }
   
     // Enrich with distance if user location is known
-  if (lat && lon) {
+  if (lat !== null && lon !== null) {
     favorites.forEach(f => {
       if (f.lat && f.lon) f.distance = CommonUtils.calculateDistance(lat, lon, f.lat, f.lon);
     });
@@ -1261,11 +1261,11 @@ function addFavoritePlaceEnriched(query) {
 /**
  * RPC to get enriched recent locations for the Step 2 overview.
  */
-function getEnrichedRecentLocations(userLat, userLon) {
+function getEnrichedRecentLocations(userLat = null, userLon = null) {
   const recents = SessionService.getRecentLocations();
   return recents.map(loc => { // Map each location object to its rendered HTML chip
     let distance = null;
-    if (userLat && userLon && loc.lat && loc.lon) {
+    if (userLat !== null && userLon !== null && loc.lat && loc.lon) {
       distance = CommonUtils.calculateDistance(userLat, userLon, loc.lat, loc.lon);
     }
     const enrichedLoc = {
