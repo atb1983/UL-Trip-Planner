@@ -72,14 +72,24 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
   if (window._unifiedState.sourceEl) {
     const el = window._unifiedState.sourceEl;
     const d = window._unifiedState.data;
-    d.name = el.getAttribute('data-name') || '';
+    const rawName = el.getAttribute('data-name') || '';
+    const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+    const emojiMatch = rawName.match(emojiRegex);
+
+    if (emojiMatch) {
+      d.icon = emojiMatch[emojiMatch.length - 1]; // Detect emoji for the icon picker
+      d.name = rawName.replace(emojiRegex, '').trim(); // Strip emoji from the name field
+    } else {
+      d.name = rawName;
+      d.icon = el.getAttribute('data-icon') || '📦';
+    }
+
     d.displayName = el.getAttribute('data-display-name') || '';
     d.weight = parseFloat(el.getAttribute('data-weight') || 0);
     d.category = el.getAttribute('data-category') || 'Other';
     d.type = el.getAttribute('data-worn') === 'true' ? 'worn' : (el.getAttribute('data-cons') === 'true' ? 'cons' : 'carry');
     d.isRec = el.getAttribute('data-rec') === 'true';
     d.imgUrl = el.getAttribute('data-img') || '';
-    d.icon = el.getAttribute('data-icon') || '📦';
     d.desc = el.getAttribute('data-desc') || '';
     d.isUL = el.getAttribute('data-ul') === 'true';
     d.temp = el.getAttribute('data-temp') || '';
@@ -377,9 +387,18 @@ function _handleUnifiedNameInput(val) { // Internal helper
 function _selectUnifiedLibraryItem(idx) {
   const item = window._currentUnifiedMatches[idx];
   if (!item) return; // No change here
+
+  const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+  const emojiMatch = item.name.match(emojiRegex);
+  const cleanName = item.name.replace(emojiRegex, '').trim();
+  const detectedIcon = (emojiMatch && emojiMatch.length > 0) ? emojiMatch[emojiMatch.length - 1] : (item.icon || '📦');
+
   window._unifiedState.data = {
     ...window._unifiedState.data,
-    name: item.name, displayName: item.displayName || '', weight: item.weight, icon: item.icon,
+    name: cleanName,
+    displayName: item.displayName || '',
+    weight: item.weight,
+    icon: detectedIcon,
     category: item.category, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'),
     imgUrl: item.imgUrl || '', desc: item.desc || '', temp: item.tempRange || ''
   };
