@@ -57,10 +57,12 @@ let _unifiedState = { // Changed to let, as it's internal state
   mode: 'create', // 'view', 'edit', 'create'
   sourceEl: null,
   data: {
-    id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry', 
+    id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
+    brand: '', 
     temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
     section: 'essentials',
     isUL: false,
+    unit: 'kg', // 'kg' or 'g'
     isRec: false, logicKey: '', logicType: '', logicSection: '',
     selectedTempRange: 'any' // Initialize selected temp range
   }
@@ -74,10 +76,12 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
     mode: mode, // 'view', 'edit', 'create'
     sourceEl: (source instanceof HTMLElement) ? source : null,
     data: {
-      id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry', 
+      id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
+      brand: '',
       temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
       section: sectionKey || 'essentials',
       isUL: false,
+      unit: 'kg',
       isRec: false, logicKey: '', logicType: '', logicSection: sectionKey,
       selectedTempRange: 'any' // Initialize selected temp range
     }
@@ -100,6 +104,7 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
     d.temp = el.getAttribute('data-temp') || '';
     d.id = el.getAttribute('data-custom-id') || '';
     d.selectedTempRange = el.getAttribute('data-temp') || 'any'; // Initialize selected temp range
+    d.brand = el.getAttribute('data-brand') || '';
     d.logicKey = el.getAttribute('data-logic-key') || '';
     d.logicType = el.getAttribute('data-logic-type') || '';
     d.logicSection = el.getAttribute('data-section') || '';
@@ -132,6 +137,10 @@ window._renderUnifiedDialog = function() {
   const s = window._unifiedState;
   const d = s.data;
   
+  // 0. Library Match Indicator
+  const isKnownMatch = window.cachedRichGearLibrary?.some(i => i.name.toLowerCase() === d.name.toLowerCase());
+  const matchIcon = isKnownMatch ? '<span style="color:#2ecc71; margin-left:8px;" title="Matches Library Entry">💎</span>' : '';
+
   // 1. Mission Alignment Logic: Identify if gear matches the CURRENT trip forecast
   let isTempAligned = false;
   const tripTemp = lastApiResult?.tempUsed;
@@ -151,59 +160,27 @@ window._renderUnifiedDialog = function() {
     if (rangeMatch && d.selectedTempRange === rangeMatch.val) isTempAligned = true;
     if (d.selectedTempRange === 'any') isTempAligned = true;
   }
+  
+  // 2. Benchmarking: Impact on Total Pack
+  const totalPackW = parseFloat(lastApiResult?.weight || 0);
+  const impactPct = (totalPackW > 0 && d.weight > 0) ? ((d.weight / totalPackW) * 100).toFixed(1) : 0;
+  const impactColor = impactPct > 15 ? '#ff7675' : (impactPct > 5 ? '#f1c40f' : '#2ecc71');
 
   const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
 
   modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
-  // Get Category Color: Map display name to ID (e.g. "Base Gear" -> "base")
   const sectionToCatMap = { 'clothing': 'clothing', 'dog': 'dog', 'sleep': 'sleep', 'nutrition': 'nutrition', 'essentials': 'base' };
   const targetCat = sectionToCatMap[d.section] || 'other';
-  
   const accentColor = (typeof lastApiResult !== 'undefined' && lastApiResult?.gearCategories?.[targetCat]) ? 
                       lastApiResult.gearCategories[targetCat].color : 
                       (targetCat === 'base' ? '#3498db' : (targetCat === 'clothing' ? '#e67e22' : '#95a5a6'));
 
-  // Fallback for image placeholder
   const displayImg = d.imgUrl || 'https://images.unsplash.com/photo-1512418490979-92798ccc1380?auto=format&fit=crop&w=300&q=60';
 
-  // Define subcategories for each mission section
-  const subcategoryMap = {
-    'clothing': [
-      { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
-      { id: 'static', i: '🧥', l: 'STATIC' }, { id: 'bottom', i: '👖', l: 'BOTTOM' },
-      { id: 'socks', i: '🧦', l: 'SOCKS' }, { id: 'shoes', i: '👟', l: 'SHOES' },
-      { id: 'gloves', i: '🧤', l: 'GLOVES' }, { id: 'accessories', i: '👓', l: 'ACCESSORIES' },
-      { id: 'extra', i: '➕', l: 'EXTRA' }
-    ],
-    'dog': [
-      { id: 'active', i: '🐕', l: 'ACTIVE' }, { id: 'sleep', i: '💤', l: 'STATIC' },
-      { id: 'extra', i: '➕', l: 'EXTRA' }
-    ],
-    'sleep': [
-      { id: 'tent', i: '⛺', l: 'SHELTER' }, { id: 'pad', i: '📏', l: 'PAD' },
-      { id: 'bag', i: '🛌', l: 'BAG' }, { id: 'base', i: '👕', l: 'BASE' },
-      { id: 'acc', i: '🧣', l: 'ACCESSORIES' }
-    ],
-    'nutrition': [
-      { id: 'water', i: '💧', l: 'WATER' }, { id: 'food', i: '🍎', l: 'FOOD' },
-      { id: 'electrolytes', i: '⚡', l: 'ELECTRO' }
-    ],
-    'essentials': [
-      { id: 'base', i: '⚙️', l: 'BASE GEAR' }, { id: 'safety', i: '🩹', l: 'SAFETY' },
-      { id: 'other', i: '📦', l: 'OTHER' }
-    ]
-  };
-
-  const sectionMap = {
-    'clothing': { i:'CP', l:'CLOTHING' }, 
-    'dog': { i:'🐾', l:'DOG GEAR' }, 
-    'sleep': { i:'🛌', l:'SLEEP' }, 
-    'nutrition': { i:'🍎', l:'NUTRITION' }, 
-    'essentials': { i:'📦', l:'ESSENTIALS' }
-  };
+  const sectionMap = UNIFIED_SECTION_MAP;
   const currentSec = sectionMap[d.section] || sectionMap['essentials'];
-  const subMap = subcategoryMap[d.section] || [];
+  const subMap = UNIFIED_SUBCATEGORY_MAP[d.section] || [];
   const currentSub = subMap.find(sub => sub.id === d.logicType) || subMap[0] || { i: '⚙️', l: 'TYPE' };
 
   const logIcon = d.type === 'carry' ? '🎒' : (d.type === 'worn' ? '👕' : '🍶');
@@ -211,137 +188,146 @@ window._renderUnifiedDialog = function() {
 
   let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
 
-    <!-- The Interactive Live Card -->
-    <div class="editor-card-preview" style="border-left: 5px solid ${accentColor};">
+    <div class="editor-card-preview" style="border-top: 4px solid ${accentColor};">
        
-       <!-- Card Header: Icon & Title -->
-       <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
+       <div style="display: flex; gap: 20px; margin-bottom: 20px;">
           <div class="tappable-image-view has-tooltip" onclick="window._promptForImageUrl()" style="background-image: url('${displayImg}');">
              <div class="image-edit-overlay">📸</div>
              <div class="custom-tooltip">Change Image</div>
           </div>
           
           <div style="flex: 1; position: relative; min-width: 0;">
-             <div style="display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap;">
-                <!-- Integrated Image Recon (Search) -->
-                <div class="metadata-badge has-tooltip" onclick="window._searchImageForUnifiedDialog()" style="background: rgba(162, 155, 254, 0.1); border-color: rgba(162, 155, 254, 0.3); color: #a29bfe;">
-                   <span>🔍</span> RECON
-                   <div class="custom-tooltip" style="width: 150px;">Search Unsplash for images</div>
-                </div>
-
-                <!-- Integrated Temperature Badge -->
-                <div style="position: relative;">
-                   <div class="metadata-badge ${isTempAligned ? 'aligned-active' : ''}" onclick="document.getElementById('temp-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
-                      <span style="margin-right:4px;">${currentTempObj.i}</span> ${currentTempObj.label} ▾
-                   </div>
-                   <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
-                      ${UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
-                   </div>
-                </div>
-
-                <!-- Integrated Section Badge -->
-                <div style="position: relative;">
-                  <div class="metadata-badge" onclick="document.getElementById('sec-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
-                     <span style="margin-right:4px;">${currentSec.i}</span> ${currentSec.l} ▾
-                  </div>
-                  <div id="sec-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
-                     ${Object.keys(UNIFIED_SECTION_MAP).map(id => `<div onclick="window._handleSectionAutoCategory('${id}')"><span>${UNIFIED_SECTION_MAP[id].i}</span> ${UNIFIED_SECTION_MAP[id].l}</div>`).join('')}
-                  </div>
-                </div>
-
-                <!-- Integrated Subcategory Badge -->
-                <div style="position: relative;">
-                  <div class="metadata-badge" onclick="document.getElementById('sub-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
-                     <span style="margin-right:4px;">${currentSub.i}</span> ${currentSub.l} ▾
-                  </div>
-                  <div id="sub-quick-grid" class="hidden cat-picker-grid" style="width: 160px;">
-                     ${subMap.map(item => `<div onclick="window._unifiedState.data.logicType='${item.id}'; window._renderUnifiedDialog()"><span>${item.i}</span> ${item.l}</div>`).join('')}
-                  </div>
-                </div>
-
-                <!-- Integrated Logistics Badge -->
-                <div style="position: relative;">
-                  <div class="metadata-badge" onclick="document.getElementById('log-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
-                     <span style="margin-right:4px;">${logIcon}</span> ${logLabel} ▾
-                  </div>
-                  <div id="log-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
-                     <div onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()"><span>🎒</span> PACKED GEAR</div>
-                     <div onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()"><span>👕</span> WORN ON BODY</div>
-                     <div onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()"><span>🍶</span> CONSUMABLE</div>
-                  </div>
-                </div>
-
-                <!-- Integrated Category Badge -->
-                <div style="position: relative;">
-                  <div class="metadata-badge" onclick="document.getElementById('cat-quick-grid').classList.toggle('hidden')" style="color: ${accentColor}; background: rgba(${window.globalHexToRgb ? window.globalHexToRgb(accentColor) : '255,255,255'}, 0.1); border-color: ${accentColor}44;">
-                     ${d.category.toUpperCase()} ▾
-                  </div>
-                  <div id="cat-quick-grid" class="hidden cat-picker-grid">
-                     ${['Base Gear', 'Clothing', 'Safety', 'Electronics', 'Tools', 'Nutrition', 'Sleep', 'Luxury', 'Other'].map(c => `<div onclick="window._unifiedState.data.category='${c}'; window._renderUnifiedDialog()">${c}</div>`).join('')}
-                  </div>
-                </div>
+             <div style="font-size: 9px; font-weight: 900; color: ${accentColor}; letter-spacing: 1.5px; margin-bottom: 4px; text-transform: uppercase;">Identity Reference</div>
+             <div style="display:flex; align-items:center; margin-bottom: 8px;">
+               <input type="text" id="unified-name" class="card-input-name" value="${d.name}" placeholder="Technical Label..."
+                      oninput="window._handleUnifiedNameInput(this.value); window._unifiedState.data.name = this.value;"
+                      onkeydown="window._handleAutocompleteKeydown(event)">
+               ${matchIcon}
              </div>
-
-             <input type="text" id="unified-name" class="card-input-name" value="${d.name}" placeholder="Technical Label..." 
-                    oninput="window._handleUnifiedNameInput(this.value); window._unifiedState.data.name = this.value;">
-             <input type="text" id="unified-display-name" class="card-input-nickname" value="${d.displayName || ''}" placeholder="Show Name / Nickname (optional)..." 
-                    oninput="window._unifiedState.data.displayName = this.value;">
+             <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="text" id="unified-brand" class="card-input-nickname" style="border:none; padding: 4px 0; flex: 0.7;" value="${d.brand || ''}" placeholder="Manufacturer..." 
+                       oninput="window._unifiedState.data.brand = this.value;">
+                <div style="width: 1px; height: 12px; background: rgba(255,255,255,0.1);"></div>
+                <input type="text" id="unified-display-name" class="card-input-nickname" style="border:none; padding: 4px 0; flex: 1;" value="${d.displayName || ''}" placeholder="Custom Nickname..." 
+                       oninput="window._unifiedState.data.displayName = this.value;">
+             </div>
              <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
           </div>
        </div>
-       <div style="display: flex; gap: 10px; align-items: flex-start; margin-bottom: 15px;">
-          <div class="editable-icon-trigger" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="width: 40px; height: 40px; font-size: 22px;">
-             <span id="card-icon-display">${d.icon}</span>
+
+       <div style="margin-bottom: 20px;">
+          <div style="font-size: 9px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">Classification & Environment</div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+             <!-- Temp -->
+             <div style="position: relative;">
+                <div class="metadata-badge ${isTempAligned ? 'aligned-active' : ''}" onclick="document.getElementById('temp-quick-grid').classList.toggle('hidden')">
+                   <span>${currentTempObj.i}</span> ${currentTempObj.label} ▾
+                </div>
+                <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
+                   ${UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
+                </div>
+             </div>
+
+             <!-- Section -->
+             <div style="position: relative;">
+               <div class="metadata-badge" onclick="document.getElementById('sec-quick-grid').classList.toggle('hidden')">
+                  <span>${currentSec.i}</span> ${currentSec.l} ▾
+               </div>
+               <div id="sec-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
+                  ${Object.keys(UNIFIED_SECTION_MAP).map(id => `<div onclick="window._handleSectionAutoCategory('${id}')"><span>${UNIFIED_SECTION_MAP[id].i}</span> ${UNIFIED_SECTION_MAP[id].l}</div>`).join('')}
+               </div>
+             </div>
+
+             <!-- Subcat -->
+             <div style="position: relative;">
+               <div class="metadata-badge" onclick="document.getElementById('sub-quick-grid').classList.toggle('hidden')">
+                  <span>${currentSub.i}</span> ${currentSub.l} ▾
+               </div>
+               <div id="sub-quick-grid" class="hidden cat-picker-grid" style="width: 160px;">
+                  ${subMap.map(item => `<div onclick="window._unifiedState.data.logicType='${item.id}'; window._renderUnifiedDialog()"><span>${item.i}</span> ${item.l}</div>`).join('')}
+               </div>
+             </div>
+
+             <!-- Category -->
+             <div style="position: relative;">
+               <div class="metadata-badge" style="color: ${accentColor};" onclick="document.getElementById('cat-quick-grid').classList.toggle('hidden')">
+                  📁 ${d.category.toUpperCase()} ▾
+               </div>
+               <div id="cat-quick-grid" class="hidden cat-picker-grid">
+                  ${['Base Gear', 'Clothing', 'Safety', 'Electronics', 'Tools', 'Nutrition', 'Sleep', 'Luxury', 'Other'].map(c => `<div onclick="window._unifiedState.data.category='${c}'; window._renderUnifiedDialog()">${c}</div>`).join('')}
+               </div>
+             </div>
+          </div>
+       </div>
+
+       <div style="margin-bottom: 20px;">
+          <div style="font-size: 9px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">Technical Specifications</div>
+          <div style="display: flex; gap: 15px; align-items: flex-start;">
+             <div style="flex: 1;">
+                <textarea id="unified-desc" class="card-input-desc" rows="3" style="margin-top:0;" placeholder="Add technical specs, fabrics, or notes..." 
+                          oninput="window._unifiedState.data.desc = this.value">${d.desc}</textarea>
+             </div>
+             <div style="width: 140px; display: flex; flex-direction: column; gap: 8px;">
+                <div class="weight-trigger" onclick="document.getElementById('weight-panel').classList.toggle('hidden')" style="height: 50px; justify-content: center; background: #000;">
+                   <span id="weight-val-display" style="font-size: 26px;">${d.unit === 'g' ? Math.round(d.weight * 1000) : d.weight.toFixed(2)}</span><small style="font-size: 11px; margin-left: 2px;">${d.unit.toUpperCase()}</small>
+                </div>
+                <div style="display: flex; gap: 4px;">
+                   <div class="metadata-badge has-tooltip" onclick="window._searchImageForUnifiedDialog()" style="flex:1; background: rgba(162, 155, 254, 0.1); color: #a29bfe; border-color: rgba(162, 155, 254, 0.2);">
+                      🔍 RECON
+                      <div class="custom-tooltip" style="width: 140px;">Search Unsplash</div>
+                   </div>
+                   <div class="metadata-badge has-tooltip ${d.sync ? 'sync-active' : ''}" style="flex:1;" onclick="window._unifiedState.data.sync = !window._unifiedState.data.sync; window._renderUnifiedDialog();">
+                      📡 SYNC
+                      <div class="custom-tooltip" style="width: 140px;">Add to Library</div>
+                   </div>
+                </div>
+             </div>
+          </div>
+       </div>
+
+       <div id="weight-panel" class="weight-slider-floating hidden" style="bottom: 80px; right: 20px; width: 220px;">
+          <div style="display:flex; gap:8px; margin-bottom:12px; align-items: center;">
+             <input type="number" id="manual-weight-in" step="0.01" value="${d.weight}" class="card-input-desc" style="width:80px; height:36px; padding:0 10px; font-weight:bold; color:var(--accent); text-align: center; border: 1px solid #444;" 
+                    oninput="window._handleManualWeightInput(this.value)">
+             <div class="unit-toggle" style="display:flex; background:#000; border-radius:8px; overflow:hidden; border:1px solid #333; flex: 1;">
+                <div onclick="window._updateUnifiedWeightUnit('kg')" class="${d.unit === 'kg' ? 'active' : ''}" style="flex:1; padding:8px 0; font-size:10px; cursor:pointer; text-align:center; font-weight:800;">KG</div>
+                <div onclick="window._updateUnifiedWeightUnit('g')" class="${d.unit === 'g' ? 'active' : ''}" style="flex:1; padding:8px 0; font-size:10px; cursor:pointer; text-align:center; font-weight:800;">G</div>
+             </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+             <span style="font-size:9px; font-weight:900; color:var(--accent); letter-spacing: 1px;">MASS SCALE</span>
+             <span style="font-size:9px; color:#666;">MAX ${d.weight > 2.5 ? (d.weight > 5 ? '10kg' : '5kg') : '2.5kg'}</span>
+          </div>
+          <input type="range" min="0" max="${d.weight > 2.5 ? (d.weight > 5 ? 10 : 5) : 2.5}" step="0.01" value="${d.weight}" 
+                 oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = window._unifiedState.data.unit === 'g' ? Math.round(this.value * 1000) : parseFloat(this.value).toFixed(2); if(this.value > 2.5) window._renderUnifiedDialog();">
+       </div>
+
+       <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 15px;">
+          <div style="flex: 1;">
+             <div style="display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap;">
+                <div class="metadata-badge ${logLabel === 'WORN' ? 'ul-active' : ''}" onclick="document.getElementById('log-quick-grid').classList.toggle('hidden')">
+                   <span>${logIcon}</span> ${logLabel}
+                </div>
+                <div id="log-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
+                   <div onclick="window._unifiedState.data.type='carry'; window._renderUnifiedDialog()"><span>🎒</span> PACKED</div>
+                   <div onclick="window._unifiedState.data.type='worn'; window._renderUnifiedDialog()"><span>👕</span> WORN</div>
+                   <div onclick="window._unifiedState.data.type='cons'; window._renderUnifiedDialog()"><span>🍶</span> CONSUMABLE</div>
+                </div>
+                <div class="metadata-badge ${d.isUL ? 'ul-active' : ''}" onclick="window._unifiedState.data.isUL = !window._unifiedState.data.isUL; window._renderUnifiedDialog();">
+                   <span>${d.isUL ? '🪶' : '⚖️'}</span> ${d.isUL ? 'ULTRALIGHT' : 'STANDARD'}
+                </div>
+             </div>
+             <div style="font-size: 8px; font-weight: 900; color: #444; text-transform: uppercase; margin-top: 4px;">MASS IMPACT ANALYSIS: ${impactPct}%</div>
+             <div style="height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; margin-top: 4px;">
+                <div style="width: ${impactPct}%; height: 100%; background: ${impactColor}; box-shadow: 0 0 8px ${impactColor};"></div>
+             </div>
+          </div>
+          
+          <div class="editable-icon-trigger" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="background: #000; border-radius: 10px;">
+             <span>${d.icon}</span>
              <div id="cust-icon-grid" class="hidden icon-picker-grid" onclick="event.stopPropagation()">
                ${['🎒', '👕', '🧥', '👖', '🧦', '👟', '⛺', '🛌', '🍶', '🥣', '🩹', '💊', '🔪', '🛠️', '🔋', '📱', '⌚', '📸', '🌂', '🐕', '🗺️', '📦'].map(i => `<span onclick="window._unifiedState.data.icon='${i}'; window._renderUnifiedDialog()">${i}</span>`).join('')}
              </div>
-          </div>
-          <textarea id="unified-desc" class="card-input-desc" rows="2" placeholder="Technical notes or specs..." 
-                    oninput="window._unifiedState.data.desc = this.value">${d.desc}</textarea>
-       </div>
-
-       <!-- Card Footer: Logistics Mode & Weight integrated Metadata -->
-       <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; margin-top: 5px;">
-          
-          <div style="display: flex; gap: 6px; align-items: center;">
-            <!-- Ultralight Toggle Badge (Direct DOM update) -->
-            <div class="metadata-badge ${d.isUL ? 'ul-active' : ''}" onclick="window._unifiedState.data.isUL = !window._unifiedState.data.isUL; this.classList.toggle('ul-active', window._unifiedState.data.isUL); this.querySelector('span:first-child').innerText = window._unifiedState.data.isUL ? '🪶' : '⚖️'; this.querySelector('span:last-child').innerText = window._unifiedState.data.isUL ? 'ULTRALIGHT' : 'STANDARD';" style="cursor: pointer;">
-             <span style="font-size: 14px; margin-right: 4px;">${d.isUL ? '🪶' : '⚖️'}</span>
-             <span>${d.isUL ? 'ULTRALIGHT' : 'STANDARD'}</span>
-          </div>
-
-          <!-- Tappable Slider Weight UX -->
-          <div class="weight-slider-ux">
-             <div class="weight-trigger" onclick="document.getElementById('weight-panel').classList.toggle('hidden')">
-                <span id="weight-val-display">${d.weight.toFixed(2)}</span><small>KG</small>
-             </div>
-             <div id="weight-panel" class="weight-slider-floating hidden">
-                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                   <span style="font-size:9px; font-weight:800; color:var(--accent);">MASS SCALE</span>
-                   <span style="font-size:9px; color:#666;">MAX ${d.weight > 2.5 ? (d.weight > 5 ? '10kg' : '5kg') : '2.5kg'}</span>
-                </div>
-                <input type="range" min="0" max="${d.weight > 2.5 ? (d.weight > 5 ? 10 : 5) : 2.5}" step="0.01" value="${d.weight}" 
-                       oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = parseFloat(this.value).toFixed(2); if(this.value > 2.5) window._renderUnifiedDialog();">
-                <div style="text-align:center; margin-top:5px; font-size:10px; font-family:monospace; color:#888;">
-                   ${Math.round(d.weight * 1000)}g
-                </div>
-             </div>
-          </div>
-
-          <!-- Integrated Sync Toggle (Now inside card footer) -->
-          <div class="metadata-badge has-tooltip ${d.sync ? 'sync-active' : ''}" 
-               onclick="window._unifiedState.data.sync = !window._unifiedState.data.sync; window._renderUnifiedDialog();"
-               title="Add to Master Library">
-            <span style="font-size: 14px; margin-right: 4px;">${d.sync ? '✅' : '➕'}</span>
-            <span>LIBRARY</span>
-            <div class="custom-tooltip" style="width: 180px; text-align: center;">
-              ${d.sync 
-                ? 'Item will be saved to your Master Gear Database. Tap to unmark.' 
-                : 'Mark this to save the item to your Master Gear Database. Tap to mark.'
-              }
-            </div>
-          </div>
-
           </div>
        </div>
     </div>
@@ -349,7 +335,8 @@ window._renderUnifiedDialog = function() {
     <!-- 5. Actions -->
     <div style="margin-top: 25px; display: flex; gap: 10px;">
         ${d.id ? `<button onclick="window._deleteUnifiedItem('${d.id}', '${d.name.replace(/'/g, "\\'")}')" class="btn-delete-icon">🗑️</button>` : ''}
-        <button id="unified-main-submit" onclick="window._submitUnifiedItem()" class="btn-save-hero">
+        ${!d.id ? `<button onclick="window._saveAndAddAnother()" class="btn-save-hero" style="background:#444; box-shadow:none; flex: 0.8; font-size:12px;">+ ADD ANOTHER</button>` : ''}
+        <button id="unified-main-submit" onclick="window._submitUnifiedItem()" class="btn-save-hero" style="flex:1.2;">
           ${s.mode === 'edit' ? 'SAVE CHANGES' : 'ADD TO MISSION'}
         </button>
     </div>
@@ -379,7 +366,7 @@ function _syncDataFromInputs() {
   d.sync = document.getElementById('unified-sync')?.checked || false;
 }
 
-function _submitUnifiedItem() { // Internal helper
+function _submitUnifiedItem(keepOpen = false) { // Internal helper
   _syncDataFromInputs();
   const d = window._unifiedState.data;
   if (!d.name.trim()) return alert("Item Name is required.");
@@ -387,11 +374,13 @@ function _submitUnifiedItem() { // Internal helper
   const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
   const newItem = { 
     id: d.id || 'custom_' + Date.now(), 
-    name: d.name, displayName: d.displayName, weight: d.weight, isWorn: d.type === 'worn',
+    name: d.name, displayName: d.displayName, weight: d.weight, 
+    brand: d.brand,
+    isWorn: d.type === 'worn',
     isConsumable: d.type === 'cons', category: d.category, 
     logicType: d.logicType,
     isUL: d.isUL,
-    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon,
+    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon, unit: d.unit,
     section: d.section || 'essentials'
   };
   if (['clothing', 'dog', 'sleep'].includes(d.section)) newItem.tempRange = d.selectedTempRange; // Only save tempRange if relevant
@@ -404,7 +393,7 @@ function _submitUnifiedItem() { // Internal helper
   localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
   if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
 
-  closeWebAppModal();
+  if (!keepOpen) closeWebAppModal();
   window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
   showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
 }
@@ -440,15 +429,25 @@ function _handleUnifiedNameInput(val) { // Internal helper
     return;
   }
 
-  dropdown.innerHTML = window._currentUnifiedMatches.map((m, idx) => `
-    <div class="autocomplete-item" data-idx="${idx}">
+  const itemsHtml = window._currentUnifiedMatches.map((m, idx) => `
+    <div class="autocomplete-item" data-idx="${idx}" onclick="window._selectUnifiedLibraryItem(${idx})">
       <span style="font-size:18px;">${m.icon}</span>
       <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
-        <span style="font-weight:700; color:#fff;">${m.name}</span>
-        <span style="font-size:10px; color:#777;">${m.category}</span>
+        <span class="item-name-code">${m.name.toUpperCase()}</span>
+        <span class="item-sub-code">> PATH: ${m.category.toUpperCase()}</span>
       </div>
       <span class="item-meta">${m.weight.toFixed(3)}kg</span>
     </div>`).join('');
+
+  dropdown.innerHTML = `
+    <div class="autocomplete-header">[ SYSTEM QUERY: "${val.toUpperCase()}" ]</div>
+    <div class="autocomplete-scroll-area">${itemsHtml}</div>
+    <div class="autocomplete-footer">
+      <span>[↑↓] NAVIGATE</span>
+      <span>[ENTER] SELECT</span>
+      <span style="color: var(--accent);">MATCHES: ${window._currentUnifiedMatches.length}</span>
+    </div>
+  `;
     
   dropdown.classList.remove('hidden');
   // Reset active item on new input
@@ -628,11 +627,12 @@ window._handleTempRangeSelection = _handleTempRangeSelection;
     background: rgba(255,255,255,0.04);
     padding: 20px;
     border-radius: 16px;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    box-shadow: 0 15px 50px rgba(0,0,0,0.7);
     border: 1px solid rgba(255,255,255,0.12);
     position: relative;
     overflow: hidden;
-    transition: border-left-color 0.4s ease, background 0.4s ease;
+    background-image: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+    transition: border-top-color 0.4s ease, background 0.4s ease;
   }
 
   .card-input-name {
@@ -728,6 +728,7 @@ window._handleTempRangeSelection = _handleTempRangeSelection;
   .metadata-badge.ul-active { color: #f1c40f; border-color: rgba(241, 196, 15, 0.4); background: rgba(241, 196, 15, 0.1); }
   .metadata-badge.sync-active { color: #2ecc71; border-color: rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.1); }
   .metadata-badge.aligned-active { border-color: rgba(46, 204, 113, 0.5); background: rgba(46, 204, 113, 0.15); box-shadow: 0 0 12px rgba(46, 204, 113, 0.25); color: #2ecc71; }
+  .unit-toggle .active { background: var(--accent) !important; color: #fff; }
 
   .cat-picker-grid {
     position: absolute; top: 110%; left: 0; width: 160px;
@@ -787,19 +788,53 @@ window._handleTempRangeSelection = _handleTempRangeSelection;
   }
 
   .autocomplete-dropdown {
-    position: absolute; top: 100%; left: 0; right: 0;
-    background: #1e1e1e; border: 1px solid #444;
-    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
-    z-index: 2000; max-height: 220px; overflow-y: auto;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    position: absolute; top: calc(100% + 5px); left: 0; right: 0;
+    background: #050505 !important; border: 1px solid var(--accent);
+    border-radius: 4px;
+    z-index: 2000; max-height: 320px;
+    box-shadow: 0 15px 50px rgba(0,0,0,0.9), 0 0 15px rgba(52, 152, 219, 0.2);
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    display: flex; flex-direction: column;
   }
+  .autocomplete-header {
+    background: rgba(52, 152, 219, 0.15);
+    padding: 6px 12px; font-size: 9px; font-weight: 900;
+    color: var(--accent); letter-spacing: 1px;
+    border-bottom: 1px solid rgba(52, 152, 219, 0.3);
+  }
+  .autocomplete-footer {
+    background: #000; padding: 6px 12px; font-size: 8px; color: #555;
+    border-top: 1px solid #222; display: flex; justify-content: space-between;
+    font-weight: 800;
+  }
+  .autocomplete-scroll-area { max-height: 240px; overflow-y: auto; }
+
   .autocomplete-item {
-    padding: 12px 15px; border-bottom: 1px solid #333;
+    padding: 10px 12px; border-bottom: 1px solid #111;
     cursor: pointer; display: flex; align-items: center; gap: 12px;
-    font-size: 14px; transition: background 0.2s;
+    font-size: 13px; transition: all 0.1s ease;
+    border-left: 3px solid transparent;
   }
-  .autocomplete-item:hover, .autocomplete-item.active { background: rgba(52, 152, 219, 0.15); color: var(--accent); }
-  .autocomplete-item .item-meta { font-size: 10px; color: #777; margin-left: auto; font-family: monospace; }
+  .autocomplete-item:hover, .autocomplete-item.active { 
+    background: rgba(52, 152, 219, 0.2) !important; 
+    color: #fff !important; 
+    border-left-color: var(--accent);
+    padding-left: 9px;
+  }
+
+  .item-name-code { font-weight: 700; color: #fff; display: block; }
+  .item-sub-code { font-size: 9px; color: #555; font-weight: normal; }
+  .autocomplete-item.active .item-sub-code { color: rgba(52, 152, 219, 0.8); }
+
+  .autocomplete-item .item-meta { 
+    font-size: 11px; color: #444; margin-left: auto; 
+    font-family: monospace; font-weight: 800;
+  }
+  .autocomplete-item.active .item-meta { color: var(--accent); }
+
+  /* Custom Scrollbar for Terminal Look */
+  .autocomplete-scroll-area::-webkit-scrollbar { width: 4px; }
+  .autocomplete-scroll-area::-webkit-scrollbar-thumb { background: #333; }
 
   .image-status-badge {
     position: absolute;
