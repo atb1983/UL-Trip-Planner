@@ -1549,69 +1549,7 @@ window.globalCloseWebAppModal = globalCloseWebAppModal;
 
 function globalCopyGearList() {
   const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
-  copyToClipboard(items, "List copied!");
-}
-
-function copyToClipboard(text, msg) {
-  const textArea = document.createElement("textarea");
-  textArea.value = text;
-  document.body.appendChild(textArea);
-  textArea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textArea);
-  if (msg) alert(msg);
-
-  container.classList.remove('hidden');
-  container.innerHTML = `
-    <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Used</div> <!-- No change here -->
-    <div style="display: flex; flex-wrap: wrap; gap: 6px;"> <!-- No change here -->
-      ${history.map(loc => `<div class="recent-loc-chip" onclick="window.globalUseRecentLocation('${loc.replace(/'/g, "\\'")}')"><span>📍</span> ${loc}</div>`).join('')}
-    </div>
-  `;
-};
-
-window.globalUseRecentLocation = function(name) {
-  const input = document.getElementById('loc-in');
-  if (input) {
-    input.value = name; // No change here
-    window.globalToggleClearBtn();
-    window.globalSaveToLocationHistory(name);
-  }
-};
-
-function applyWeatherStyles(id, type, value, icon) { // Global function
-  window.globalApplyWeatherStyles = applyWeatherStyles; // Expose globally
-  const el = document.getElementById(id); // No change here
-  if (!el) return;
-  const val = parseInt(value.toString().replace('°C', ''));
-  if (isNaN(val)) { el.innerText = "--"; el.style.color = "#fff"; return; } // Uses globalAPP_CONSTANTS
-  const T = APP_CONFIG;
-
-  let color = "#fff"; // Default White
-  if (type === 'temp' || type === 'feel') {
-    if (val <= T.THERMAL_CRITICAL_LOW || (type === 'feel' && val <= T.THERMAL_FEEL_LOW)) color = "#1c4595"; // Dark Blue
-    else if (val >= T.THERMAL_CRITICAL_HIGH) color = "#ff7675"; // Red
-    else if (val < T.THERMAL_ADVISORY_LOW) color = "#3498db"; // Blue
-    else if (val >= T.THERMAL_ADVISORY_HIGH_INTENSITY) color = "#e67e22"; // Orange
-  } else if (type === 'wind') {
-    if (val >= T.WIND_CRITICAL) color = "#ff7675"; 
-    else if (val >= T.WIND_ADVISORY) color = "#f1c40f";
-  } else if (type === 'rain') {
-    if (val >= T.RAIN_CRITICAL) color = "#ff7675";
-    else if (val >= T.RAIN_ADVISORY) color = "#f1c40f";
-  } else if (type === 'hum') {
-    if (val >= 85) color = "#ff7675"; // Red: Saturated
-    else if (val >= 60) color = "#f1c40f"; // Yellow: High Humidity
-  }
-
-  el.style.color = color;
-  if (type === 'feel') {
-    el.innerText = `🌡️ Feels ${val}°C`;
-  } else {
-    const iconPrefix = (type === 'wind') ? "🚩 " : "";
-    const unit = (type === 'temp') ? "°C" : (type === 'wind' ? "km/h" : "%");
-    el.innerText = iconPrefix + val + unit;
-  }
+  globalCopyToClipboard(items, "List copied!");
 }
 
 /**
