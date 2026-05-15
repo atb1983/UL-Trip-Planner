@@ -822,8 +822,8 @@ const SituationReportView = {
    * Renders a quick-overview chip for Recently Used Locations.
    */
   renderRecentLocationChip(loc) {
-    return `
-      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation('${loc.name}')" 
+    return ` 
+      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>

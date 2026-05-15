@@ -624,31 +624,43 @@ function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
 };
 
 /**
- * Interface for BucketListDialog to pass back a selection.
+ * Core method to handle location selection from Bucket List, Geosearch, or History.
+ * Updates the UI, persists coordinates, and manages setup wizard transitions.
  */
-window.selectBucketLocation = function(name, suggestedActivity = null, startDateVal = null) {
+function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = null, startDateVal = null) {
   const input = document.getElementById('loc-in');
-  if (input) {
-    input.value = name;
-    window.globalToggleClearBtn();
-    window.globalSaveToLocationHistory(name);
+  if (!input) return;
 
-    if (suggestedActivity) {
-      setActivity(suggestedActivity);
-    }
-
-    if (startDateVal !== null) {
-      setStartDate(startDateVal.toString());
-    }
-
-    // If we are on the dashboard (Step 0), jump to the duration setup (Step 3)
-    const step0 = document.getElementById('step-0');
-    if (step0 && !step0.classList.contains('hidden')) {
-        globalChangeStep(3);
-    }
+  input.value = name;
+  window.globalToggleClearBtn();
+  
+  // Store coordinates in localStorage for `process` to pick up during planning
+  if (lat !== null && lon !== null) {
+    localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
   }
-  closeWebAppModal();
-};
+  
+  window.globalSaveToLocationHistory(name);
+
+  if (suggestedActivity && typeof window.globalSetActivity === 'function') {
+    window.globalSetActivity(suggestedActivity);
+  }
+
+  if (startDateVal !== null && typeof window.globalSetStartDate === 'function') {
+    window.globalSetStartDate(startDateVal.toString());
+  }
+
+  // Jump to duration setup if selection happened from the dashboard
+  const step0 = document.getElementById('step-0');
+  if (step0 && !step0.classList.contains('hidden')) {
+    window.globalChangeStep(3);
+  }
+  
+  if (typeof window.globalCloseWebAppModal === 'function') {
+    window.globalCloseWebAppModal();
+  }
+}
+window.globalSelectLocation = globalSelectLocation;
+window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
 
 /**
  * UI Selection Helpers (SOLID: DRY)
@@ -1470,30 +1482,6 @@ function copyToClipboard(text, msg) {
   document.execCommand('copy');
   document.body.removeChild(textArea);
   if (msg) alert(msg);
-}
-
-/**
- * Recent Locations Management Logic
- */
-window.globalSaveToLocationHistory = function(name) {
-  if (!name || name.includes("NaN")) return;
-  let history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
-  history = history.filter(loc => loc.toLowerCase() !== name.toLowerCase());
-  history.unshift(name);
-  if (history.length > 5) history = history.slice(0, 5);
-  localStorage.setItem('recent_locations', JSON.stringify(history));
-  window.globalRenderRecentLocations();
-};
-
-window.globalRenderRecentLocations = function() {
-  const container = document.getElementById('recent-locations');
-  if (!container) return;
-  const history = JSON.parse(localStorage.getItem('recent_locations') || '[]');
-  
-  if (history.length === 0) {
-    container.classList.add('hidden');
-    return;
-  }
 
   container.classList.remove('hidden');
   container.innerHTML = `
