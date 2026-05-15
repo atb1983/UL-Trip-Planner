@@ -176,10 +176,9 @@ function globalPackAllEssentialsAndExtras(btn) {
   }
   if (allIcons.length === 0) return;
 
+  const wasPackedBefore = btn.classList.contains('active');
   globalProcessPackingAction('multiple', btn, null, allIcons);
   if (typeof globalShowToast === 'function') {
-    // Determine the intended action (pack or unpack) BEFORE globalProcessPackingAction updates the button's class
-    const wasPackedBefore = btn.classList.contains('active');
     globalShowToast(wasPackedBefore ? "Essentials & Extras Reset" : "Verified Essentials & Extras", "info", 2000);
   }
 }
@@ -190,11 +189,10 @@ window.globalPackAllEssentialsAndExtras = globalPackAllEssentialsAndExtras;
  * Called from the Mission Control Dashboard button.
  */
 function globalPackAllMissionItems(btn) {
+  const wasPackedBefore = btn.classList.contains('active');
   globalProcessPackingAction('all', btn);
 
   if (typeof globalShowToast === 'function') {
-    // Determine the intended action (pack or unpack) BEFORE globalProcessPackingAction updates the button's class
-    const wasPackedBefore = btn.classList.contains('active');
     globalShowToast(wasPackedBefore ? "Checklist Reset" : "Verified All Gear", "info", 2000);
   }
 }
