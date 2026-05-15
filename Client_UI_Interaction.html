@@ -666,7 +666,7 @@ window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog
  * Renders the Recently Used Locations list in Step 2.
  */
 function globalRenderRecentLocations() {
-  const container = document.getElementById('recent-locations-list');
+  const container = document.getElementById('recent-locations');
   if (!container) return;
 
   const history = JSON.parse(localStorage.getItem('location_history') || '[]');
