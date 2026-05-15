@@ -10,7 +10,8 @@ let _unifiedState = { // Changed to let, as it's internal state
   data: {
     id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
     temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
-    section: 'essentials', 
+    section: 'essentials',
+    isUL: false,
     isRec: false, logicKey: '', logicType: '', logicSection: ''
   }
 };
@@ -25,7 +26,8 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
     data: {
       id: '', name: '', weight: 0, category: 'Other', type: 'carry', 
       temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
-      section: sectionKey || 'essentials', 
+      section: sectionKey || 'essentials',
+      isUL: false,
       isRec: false, logicKey: '', logicType: '', logicSection: sectionKey
     }
   };
@@ -42,6 +44,7 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
     d.imgUrl = el.getAttribute('data-img') || '';
     d.icon = el.getAttribute('data-icon') || '📦';
     d.desc = el.getAttribute('data-desc') || '';
+    d.isUL = el.getAttribute('data-ul') === 'true';
     d.temp = el.getAttribute('data-temp') || '';
     d.id = el.getAttribute('data-custom-id') || '';
     d.logicKey = el.getAttribute('data-logic-key') || '';
@@ -49,7 +52,7 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
     d.logicSection = el.getAttribute('data-section') || '';
     // If editing an existing item, try to find its saved section
     const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-    const saved = items.find(i => i.id === d.id || i.name === d.name);
+    const saved = items.find(i => (d.id && i.id === d.id) || i.name === d.name);
     if (saved?.section) d.section = saved.section;
 
   } else if (mode === 'edit' && source?.id) {
@@ -87,55 +90,55 @@ window._renderUnifiedDialog = function() {
   // Fallback for image placeholder
   const displayImg = d.imgUrl || 'https://images.unsplash.com/photo-1512418490979-92798ccc1380?auto=format&fit=crop&w=300&q=60';
 
-  let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
-    
-    <!-- 1. Quick Section Pre-sets -->
-    <div id="unified-section-btns" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 20px;">
-      ${[
-        {id:'clothing', i:'🧥', l:'CLOTH'}, {id:'dog', i:'🐾', l:'DOG'}, 
-        {id:'sleep', i:'🛌', l:'SLEEP'}, {id:'nutrition', i:'🍎', l:'NUTRI'}, 
-        {id:'essentials', i:'📦', l:'ESSEN'}
-      ].map(item => `
-        <div class="option-opt ${d.section === item.id ? 'active' : ''}" 
-              onclick="window._handleSectionAutoCategory('${item.id}')" 
-              style="padding: 8px 0; font-size: 8px; border-radius: 10px; min-height: auto;">
-          <span style="font-size: 18px; margin-bottom: 2px; display: block;">${item.i}</span>${item.l}
-        </div>
-      `).join('')}
-    </div>
+  const sectionMap = {
+    'clothing': { i:'CP', l:'CLOTHING' }, 
+    'dog': { i:'🐾', l:'DOG GEAR' }, 
+    'sleep': { i:'🛌', l:'SLEEP' }, 
+    'nutrition': { i:'🍎', l:'NUTRITION' }, 
+    'essentials': { i:'📦', l:'ESSENTIALS' }
+  };
+  const currentSec = sectionMap[d.section] || sectionMap['essentials'];
 
-    <!-- 2. The Interactive Live Card -->
+  let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
+
+    <!-- The Interactive Live Card -->
     <div class="editor-card-preview" style="border-left: 5px solid ${accentColor};">
        
        <!-- Card Header: Icon & Title -->
-       <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
+       <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
           <div class="tappable-image-view has-tooltip" onclick="window._promptForImageUrl()" style="background-image: url('${displayImg}');">
              <div class="image-edit-overlay">📸</div>
              <div class="custom-tooltip">Change Image</div>
           </div>
           
           <div style="flex: 1; position: relative; min-width: 0;">
-             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <div style="font-size: 9px; color: #555; font-weight: 800; letter-spacing: 1px;">ITEM NAME</div>
+             <div style="display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+                <!-- Integrated Section Badge -->
+                <div style="position: relative;">
+                  <div class="metadata-badge" onclick="document.getElementById('sec-quick-grid').classList.toggle('hidden')" style="border-color: rgba(255,255,255,0.2);">
+                     <span style="margin-right:4px;">${currentSec.i}</span> ${currentSec.l} ▾
+                  </div>
+                  <div id="sec-quick-grid" class="hidden cat-picker-grid" style="width: 150px;">
+                     ${Object.keys(sectionMap).map(id => `<div onclick="window._handleSectionAutoCategory('${id}')"><span>${sectionMap[id].i}</span> ${sectionMap[id].l}</div>`).join('')}
+                  </div>
+                </div>
+
                 <!-- Integrated Category Badge -->
                 <div style="position: relative;">
-                  <div class="metadata-badge" onclick="document.getElementById('cat-quick-grid').classList.toggle('hidden')" style="color: ${accentColor}; background: rgba(${window.globalHexToRgb ? window.globalHexToRgb(accentColor) : '255,255,255'}, 0.15);">
+                  <div class="metadata-badge" onclick="document.getElementById('cat-quick-grid').classList.toggle('hidden')" style="color: ${accentColor}; background: rgba(${window.globalHexToRgb ? window.globalHexToRgb(accentColor) : '255,255,255'}, 0.1); border-color: ${accentColor}44;">
                      ${d.category.toUpperCase()} ▾
                   </div>
-                  <div id="cat-quick-grid" class="hidden cat-picker-grid" style="top: 110%; right: 0; left: auto;">
-                     ${['Base Gear', 'Clothing', 'Safety', 'Electronics', 'Tools', 'Nutrition', 'Sleep', 'Luxury', 'Other'].map(c => `
-                       <div onclick="window._unifiedState.data.category='${c}'; window._renderUnifiedDialog()">${c}</div>
-                     `).join('')}
+                  <div id="cat-quick-grid" class="hidden cat-picker-grid">
+                     ${['Base Gear', 'Clothing', 'Safety', 'Electronics', 'Tools', 'Nutrition', 'Sleep', 'Luxury', 'Other'].map(c => `<div onclick="window._unifiedState.data.category='${c}'; window._renderUnifiedDialog()">${c}</div>`).join('')}
                   </div>
                 </div>
              </div>
+
              <input type="text" id="unified-name" class="card-input-name" value="${d.name}" placeholder="Technical Label..." 
                     oninput="window._handleUnifiedNameInput(this.value); window._unifiedState.data.name = this.value;">
              <div id="unified-autocomplete" class="autocomplete-dropdown hidden"></div>
           </div>
        </div>
-
-       <!-- Card Body: Description & Icon Picker -->
        <div style="display: flex; gap: 10px; align-items: flex-start; margin-bottom: 15px;">
           <div class="editable-icon-trigger" onclick="document.getElementById('cust-icon-grid').classList.toggle('hidden')" style="width: 40px; height: 40px; font-size: 22px;">
              <span id="card-icon-display">${d.icon}</span>
@@ -163,7 +166,13 @@ window._renderUnifiedDialog = function() {
             </div>
           </div>
 
-          <!-- Better Weight UX: Integrated Numeric Control -->
+          <!-- Ultralight Toggle Badge -->
+          <div class="metadata-badge ${d.isUL ? 'ul-active' : ''}" onclick="window._unifiedState.data.isUL = !window._unifiedState.data.isUL; window._renderUnifiedDialog()" style="cursor: pointer;">
+             <span style="font-size: 14px; margin-right: 4px;">${d.isUL ? '🪶' : '⚖️'}</span>
+             <span>${d.isUL ? 'ULTRALIGHT' : 'STANDARD'}</span>
+          </div>
+
+          <!-- Weight UX -->
           <div class="weight-input-mini">
                <input type="number" step="1" id="unified-weight-num" value="${Math.round(d.weight * 1000)}" 
                       oninput="window._unifiedState.data.weight = this.value/1000;">
@@ -214,7 +223,8 @@ function _submitUnifiedItem() { // Internal helper
   const newItem = { 
     id: d.id || 'custom_' + Date.now(), 
     name: d.name, weight: d.weight, isWorn: d.type === 'worn', 
-    isConsumable: d.type === 'cons', category: d.category, 
+    isConsumable: d.type === 'cons', category: d.category,
+    isUL: d.isUL,
     imgUrl: d.imgUrl, desc: d.desc, icon: d.icon,
     section: d.section || 'essentials'
   };
@@ -369,14 +379,16 @@ function _handleSectionAutoCategory(val) { // Internal helper
     border: 1px solid rgba(255,255,255,0.1);
   }
   .metadata-badge:hover { background: rgba(255,255,255,0.12); filter: brightness(1.1); }
+  .metadata-badge.ul-active { color: #f1c40f; border-color: #f1c40f88; background: rgba(241, 196, 15, 0.1); }
 
   .cat-picker-grid {
-    position: absolute; top: 110%; left: 0; width: 140px;
+    position: absolute; top: 110%; left: 0; width: 160px;
     background: #1a1a1a; border: 1px solid #444; border-radius: 8px;
     padding: 5px; z-index: 1000; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
   }
-  .cat-picker-grid div { padding: 6px 10px; font-size: 11px; cursor: pointer; color: #ccc; transition: all 0.2s; }
+  .cat-picker-grid div { padding: 8px 12px; font-size: 11px; cursor: pointer; color: #ccc; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
   .cat-picker-grid div:hover { background: rgba(255,255,255,0.05); color: #fff; }
+  .cat-picker-grid div span { font-size: 16px; opacity: 0.7; }
 
   .weight-input-mini {
     background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 8px;
