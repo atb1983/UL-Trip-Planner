@@ -108,7 +108,7 @@ const SituationReportView = {
     
     // Popover Context attributes
     const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
-    const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}" data-img="${img}" data-desc="${desc.replace(/"/g, '&quot;')}" data-temp="${temp}"`;
+    const contextAttr = `data-name="${cleanNameForJs}" data-display-name="${(displayName || '').replace(/"/g, '&quot;')}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}" data-img="${img}" data-desc="${desc.replace(/"/g, '&quot;')}" data-temp="${temp}"`;
     const clickHandler = `onclick="globalOpenUnifiedGearDialog(event, this, 'edit')"`;
 
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
@@ -134,6 +134,7 @@ const SituationReportView = {
     const rows = rules.map(r => {
       const isModified = !!r.override;
       const gearDisplay = (r.override || r.gear || "-").replace(/<[^>]*>?/gm, '').trim();
+      const gearNickname = r.override?.displayName || '';
       
       // Heuristic for type icons in the manager table
       const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt'].some(k => r.key.toLowerCase().includes(k));
@@ -144,7 +145,7 @@ const SituationReportView = {
           <td style="white-space:nowrap;"><b>${r.activity}</b></td>
           <td style="white-space:nowrap;"><span class="badge-temp">${r.temp}</span></td>
           <td style="white-space:nowrap; text-transform:capitalize;"><small>${r.loadout}</small></td>
-          <td class="gear-cell">${typeIcon} ${gearDisplay}</td>
+          <td class="gear-cell">${typeIcon} ${gearNickname ? `<b>${gearNickname}</b> <small style="opacity:0.6;">(${gearDisplay})</small>` : gearDisplay}</td>
           <td style="text-align:right; white-space:nowrap;">
             <button class="btn-mini" onclick="globalEditLogicRule('${r.key}')">⚙️</button>
             ${isModified ? `<button class="btn-mini btn-reset" onclick="globalResetLogicRule('${r.key}')">Reset</button>` : ''}
