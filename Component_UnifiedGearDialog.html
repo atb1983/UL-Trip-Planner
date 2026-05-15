@@ -237,10 +237,16 @@ window._renderUnifiedDialog = function() {
   const logIcon = d.type === 'carry' ? '🎒' : (d.type === 'worn' ? '👕' : '🍶');
   const logLabel = d.type === 'carry' ? 'PACKED' : (d.type === 'worn' ? 'WORN' : 'CONSUME');
 
+  // Reactive Background Logic: Use valid image URL as card background with dark overlay for readability
+  const hasValidImg = d.imgUrl && (typeof globalIsValidUrl === 'function' ? globalIsValidUrl(d.imgUrl) : d.imgUrl.startsWith('http'));
+  const cardBgStyle = hasValidImg 
+    ? `background-image: linear-gradient(rgba(10,10,10,0.65), rgba(5,5,5,0.85)), url('${d.imgUrl}'); background-size: cover; background-position: center;`
+    : `background: rgba(255,255,255,0.03);`;
+
   let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
 
     <!-- The Interactive Live Card -->
-    <div class="editor-card-preview" style="border-left: 5px solid ${accentColor};">
+    <div class="editor-card-preview" style="border-left: 5px solid ${accentColor}; ${cardBgStyle}">
        
        <!-- Card Header: Icon & Title -->
        <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
@@ -362,7 +368,6 @@ window._renderUnifiedDialog = function() {
                        oninput="window._unifiedState.data.weight = parseFloat(this.value); document.getElementById('weight-val-display').innerText = parseFloat(this.value).toFixed(2);">              
              </div>
           </div>
-          !-- Ultralight Toggle Badge (Direct DOM update) -->
             <div class="metadata-badge ${d.isUL ? 'ul-active' : ''}" onclick="window._unifiedState.data.isUL = !window._unifiedState.data.isUL; this.classList.toggle('ul-active', window._unifiedState.data.isUL); this.querySelector('span:first-child').innerText = window._unifiedState.data.isUL ? '🪶' : '⚖️'; this.querySelector('span:last-child').innerText = window._unifiedState.data.isUL ? 'ULTRALIGHT' : 'STANDARD';" style="cursor: pointer;">
                <span style="font-size: 14px; margin-right: 4px;">${d.isUL ? '🪶' : '⚖️'}</span>               
             </div>
