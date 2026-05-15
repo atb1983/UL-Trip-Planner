@@ -64,7 +64,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
   const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
   
-  const contextAttr = `data-name="${cleanNameForJs}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
+  const contextAttr = `data-name="${cleanNameForJs}" data-display-name="${(displayName || '').replace(/"/g, '&quot;')}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
   const normName = window.globalGearUtils.normalize(cleanNameForJs);
   const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
@@ -224,7 +224,7 @@ function globalRenderCustomItemsForSection(sectionKey) {
       'briefing-extras-list': 'briefing-extras-list' // For extras section
     };
     const containerId = sectionToContainerIdMap[item.section] || item.section; // Fallback to section itself if not mapped
-    const itemHtml = window.globalRenderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, "", item.imgUrl, item.desc, item.id, item.tempRange, containerId);
+    const itemHtml = window.globalRenderClientPackableItem(item.name, isPacked, item.weight, activeIcon, item.category || "Custom", item.isConsumable, item.isWorn, false, item.displayName || "", item.imgUrl, item.desc, item.id, item.tempRange, containerId);
     html += window.globalCreateGearRow(item.category || "Custom", itemHtml, "gear-row-custom");
   });
   return html;

@@ -782,14 +782,15 @@ function getGearLibraryFull() {
 
     return masterGear.slice(1).map(row => ({
       name: row[0] ? row[0].toString().trim() : "",
-      weight: parseFloat(row[1]) || 0,
-      category: row[2] || "Other",
-      isConsumable: row[3] === true || row[3] === "TRUE",
-      isWorn: row[4] === true || row[4] === "TRUE",
-      icon: row[5] || "📦",
-      desc: row[6] || "",
-      tempRange: row[7] || "",
-      imgUrl: row[8] || ""
+      displayName: row[1] ? row[1].toString().trim() : "", // New column for Display Name
+      weight: parseFloat(row[2]) || 0, // Shifted index
+      category: row[3] || "Other", // Shifted index
+      isConsumable: row[4] === true || row[4] === "TRUE", // Shifted index
+      isWorn: row[5] === true || row[5] === "TRUE", // Shifted index
+      icon: row[6] || "📦", // Shifted index
+      desc: row[7] || "", // Shifted index
+      tempRange: row[8] || "", // Shifted index
+      imgUrl: row[9] || "" // Shifted index
     })).filter(i => !!i.name);
   } catch (e) {
     console.error("Failed to fetch rich gear library:", e.message);
@@ -805,10 +806,10 @@ function saveCustomItemToLibrary(item) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Item Name", "Weight", "Category", "Consumable", "Worn", "Icon", "Description", "Temp Range", "Image URL"]);
+      sheet.appendRow(["Item Name", "Display Name", "Weight", "Category", "Consumable", "Worn", "Icon", "Description", "Temp Range", "Image URL"]);
     }
     
-    sheet.appendRow([item.name, item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
+    sheet.appendRow([item.name, item.displayName || '', item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
     return true;
   } catch (e) {
     console.error("Library sync failed: " + e.message);
