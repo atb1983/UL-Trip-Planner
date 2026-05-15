@@ -649,10 +649,10 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
     window.globalSetStartDate(startDateVal.toString());
   }
 
-  // Jump to duration setup if selection happened from the dashboard
+  // Navigate to Environment Setup (Step 2) if selection happened from the dashboard
   const step0 = document.getElementById('step-0');
   if (step0 && !step0.classList.contains('hidden')) {
-    window.globalChangeStep(3);
+    window.globalChangeStep(2);
   }
   
   if (typeof window.globalCloseWebAppModal === 'function') {

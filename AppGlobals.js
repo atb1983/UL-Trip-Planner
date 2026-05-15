@@ -1107,12 +1107,7 @@ function getFavoritePlaces(lat, lon, sortBy = 'title') {
       console.warn("> [BUCKET] Data retrieved is not an array. Resetting to empty.");
       favorites = [];
     }
-  } catch (e) {
-    console.error(`> [BUCKET] JSON Parse Failure: ${e.message}`);
-    favorites = [];
-  }
-
-  console.log(`> [BUCKET] Parsed ${favorites.length} persistent records.`);
+  } catch (e) { favorites = []; }
   
     // Enrich with distance if user location is known
   if (lat && lon) {
@@ -1121,32 +1116,39 @@ function getFavoritePlaces(lat, lon, sortBy = 'title') {
     });
   }
 
-  // Sorting logic
-  if (sortBy === 'distance' && lat && lon) {
-    favorites.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
-  } else {
-    favorites.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  }
-
-  // Pin "Favorites" (Markers) to the top
-  favorites.sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
-
-  
   // If coordinates are provided, supplement favorites with dynamic nearby discovery
+  let combined = [...favorites];
   const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);
   if (hasCoords) {
     console.log(`> [BUCKET] Proximity detected (${lat}, ${lon}). Scanning for nearby discovery...`);
     const nearby = fetchNearbyLocations(lat, lon); // fetchNearbyLocations already slices to 20
     
-      const favNames = new Set(favorites.map(f => (f.name || "").toLowerCase().trim()));
+    const favNames = new Set(favorites.map(f => (f.name || "").toLowerCase().trim()));
     const discovery = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
-    
-  console.log(`> [BUCKET] Merging ${favorites.length} saved favorites with ${discovery.length} discovered spots.`);
-  console.log(`> [BUCKET] Returning ${favorites.length} items (no discovery).`);
-    return [...favorites, ...discovery];
+
+    // Enrich discovery items with distance so they sort correctly against saved items
+    discovery.forEach(d => {
+      d.distance = CommonUtils.calculateDistance(lat, lon, d.lat, d.lon);
+      d.isFavorite = false;
+    });
+    combined = [...favorites, ...discovery];
   }
   
-  return favorites;
+  // Unified Global Sorting: The user's selection is now the PRIMARY key.
+  combined.sort((a, b) => {
+    if (sortBy === 'distance') {
+      const distA = a.distance ?? 999999;
+      const distB = b.distance ?? 999999;
+      if (distA !== distB) return distA - distB;
+    } else {
+      const cmp = (a.name || "").toLowerCase().localeCompare((b.name || "").toLowerCase());
+      if (cmp !== 0) return cmp;
+    }
+    // Tie-breaker: Favorites higher
+    return (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0);
+  });
+
+  return combined;
 }
 
 /**
