@@ -407,25 +407,36 @@ function _handleUnifiedNameInput(val) { // Internal helper
     return;
   }
   const query = val.toLowerCase();
-  window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => i.name.toLowerCase().includes(query)).slice(0, 6);
-  if (window._currentUnifiedMatches.length === 0) {
+  window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => _isFuzzyMatch(query, i.name));
+
+  // Check if an exact match is already present in the input field
+  const currentNameInput = document.getElementById('unified-name');
+  const isExactMatchInInput = currentNameInput && currentNameInput.value.toLowerCase() === query;
+
+  if (window._currentUnifiedMatches.length === 0 || isExactMatchInInput) {
     if (dropdown) dropdown.classList.add('hidden');
     return;
   }
+
   dropdown.innerHTML = window._currentUnifiedMatches.map((m, idx) => `
-    <div class="autocomplete-item" onclick="event.stopPropagation(); window._selectUnifiedLibraryItem(${idx})">
+    <div class="autocomplete-item" data-idx="${idx}">
       <span style="font-size:18px;">${m.icon}</span>
       <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
         <span style="font-weight:700; color:#fff;">${m.name}</span>
         <span style="font-size:10px; color:#777;">${m.category}</span>
       </div>
       <span class="item-meta">${m.weight.toFixed(3)}kg</span>
-    </div>`).join(''); // No change here
+    </div>`).join('');
+    
   dropdown.classList.remove('hidden');
+  // Reset active item on new input
+  window._unifiedState.activeAutocompleteItem = -1;
 }
+window._handleUnifiedNameInput = _handleUnifiedNameInput;
+
 function _selectUnifiedLibraryItem(idx) {
   const item = window._currentUnifiedMatches[idx];
-  if (!item) return; // No change here
+  if (!item) return;
 
   const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
   const emojiMatch = item.name.match(emojiRegex);
@@ -438,12 +449,86 @@ function _selectUnifiedLibraryItem(idx) {
     displayName: item.displayName || '',
     weight: item.weight,
     icon: detectedIcon,
-    category: item.category, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'), // No change here
-    imgUrl: item.imgUrl || '', desc: item.desc || '', temp: item.tempRange || '', selectedTempRange: item.tempRange || 'any' // Also set selectedTempRange
+    category: item.category, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'),
+    imgUrl: item.imgUrl || '', desc: item.desc || '', temp: item.tempRange || '', selectedTempRange: item.tempRange || 'any'
   };
   window._renderUnifiedDialog();
+  document.getElementById('unified-autocomplete').classList.add('hidden'); // Hide dropdown after selection
 }
 window._selectUnifiedLibraryItem = _selectUnifiedLibraryItem;
+
+// Fuzzy matching utility
+function _isFuzzyMatch(query, targetName) {
+  const q = query.toLowerCase().trim();
+  const t = targetName.toLowerCase().trim();
+
+  if (q.length === 0 || t.length === 0) return false;
+
+  // 1. Direct substring match (e.g., "sock" in "merino socks")
+  if (t.includes(q)) return true;
+
+  // 2. All words in query are present in target (e.g., "merino sock" in "merino wool socks")
+  const queryWords = q.split(/\s+/).filter(word => word.length > 0);
+  if (queryWords.length > 0 && queryWords.every(word => t.includes(word))) {
+    return true;
+  }
+
+  // 3. Simple character-by-character comparison with a small tolerance for mismatches
+  // This helps with minor typos like "soks" vs "socks"
+  if (Math.abs(q.length - t.length) <= 2) { // Allow up to 2 character difference in length
+    let mismatches = 0;
+    for (let i = 0; i < Math.min(q.length, t.length); i++) {
+      if (q[i] !== t[i]) {
+        mismatches++;
+      }
+    }
+    if (mismatches <= 1) return true; // Allow up to 1 mismatch for short strings
+  }
+
+  return false;
+}
+
+// Keyboard navigation for autocomplete
+window._unifiedState.activeAutocompleteItem = -1; // Initialize active item index
+
+function _handleAutocompleteKeydown(event) {
+  const dropdown = document.getElementById('unified-autocomplete');
+  if (dropdown.classList.contains('hidden')) return;
+
+  const items = Array.from(dropdown.querySelectorAll('.autocomplete-item'));
+  if (items.length === 0) return;
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem + 1) % items.length;
+    _highlightAutocompleteItem(items);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem - 1 + items.length) % items.length;
+    _highlightAutocompleteItem(items);
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    if (window._unifiedState.activeAutocompleteItem > -1) {
+      items[window._unifiedState.activeAutocompleteItem].click();
+    } else {
+      // If no item is highlighted, but Enter is pressed, treat it as manual input
+      dropdown.classList.add('hidden');
+    }
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    dropdown.classList.add('hidden');
+    window._unifiedState.activeAutocompleteItem = -1;
+  }
+}
+
+function _highlightAutocompleteItem(items) {
+  items.forEach((item, idx) => {
+    item.classList.toggle('active', idx === window._unifiedState.activeAutocompleteItem);
+    if (idx === window._unifiedState.activeAutocompleteItem) {
+      item.scrollIntoView({ block: 'nearest' });
+    }
+  });
+}
 
 // Function to check and display image load status
 function _checkImageLoadStatus() {
@@ -560,16 +645,22 @@ window._handleTempRangeSelection = _handleTempRangeSelection;
   .card-input-name::placeholder { color: #333; }
 
   .card-input-desc {
-    width: 100%; background: transparent; border: none;
-    font-size: 13px; color: #888; font-style: italic;
-    padding: 0; outline: none; resize: none;
+    width: 100%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+    font-size: 12px; color: #aaa; font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    padding: 10px; outline: none; resize: none; line-height: 1.4; border-radius: 8px;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .card-input-desc:focus {
+    border-color: rgba(52, 152, 219, 0.4);
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.1);
+    color: #eee;
   }
 
   .editable-icon-trigger {
-    width: 50px; height: 50px; border-radius: 12px;
+    width: 44px; height: 44px; border-radius: 12px;
     background: rgba(255,255,255,0.05);
     display: flex; align-items: center; justify-content: center;
-    font-size: 28px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+    font-size: 24px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
     transition: all 0.2s; position: relative;
   }
   .editable-icon-trigger:hover { background: rgba(255,255,255,0.1); transform: scale(1.05); }
@@ -671,5 +762,47 @@ window._handleTempRangeSelection = _handleTempRangeSelection;
     color: #eee;
     font-size: 14px;
     margin-top: 5px;
+  }
+
+  .autocomplete-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: #1e1e1e; border: 1px solid #444;
+    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
+    z-index: 2000; max-height: 220px; overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .autocomplete-item {
+    padding: 12px 15px; border-bottom: 1px solid #333;
+    cursor: pointer; display: flex; align-items: center; gap: 12px;
+    font-size: 14px; transition: background 0.2s;
+  }
+  .autocomplete-item:hover, .autocomplete-item.active { background: rgba(52, 152, 219, 0.15); color: var(--accent); }
+  .autocomplete-item .item-meta { font-size: 10px; color: #777; margin-left: auto; font-family: monospace; }
+
+  .image-status-badge {
+    position: absolute;
+    bottom: 4px;
+    left: 4px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 10;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .image-status-badge.valid {
+    background: rgba(46, 204, 113, 0.6);
+    border-color: rgba(46, 204, 113, 0.8);
+  }
+  .image-status-badge.broken {
+    background: rgba(231, 76, 60, 0.6);
+    border-color: rgba(231, 76, 60, 0.8);
   }
 </style>
