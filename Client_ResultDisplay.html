@@ -802,7 +802,8 @@ function globalRenderChecklist(list, gearCategories = {}) { // Global function
         item.name, isChecked, item.weight, item.icon, item.categoryType, isCons, isWorn, !!item.isRecommended, "", item?.imgUrl, item?.desc, "", item?.tempRange, 'checklist-container'
       );
 
-      html += window.globalCreateGearRow("", itemHtml, `todo-item ${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''}`);
+      const labelIcon = item.icon || '📦'; // Use item's icon as label for consistency
+      html += window.globalCreateGearRow(labelIcon, itemHtml, `${catKey} ${isChecked ? 'checked' : ''} ${isWorn ? 'worn' : ''} essentials-item`);
       globalIdx++;
     });
   });
