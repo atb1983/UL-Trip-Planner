@@ -74,7 +74,7 @@ window._renderUnifiedDialog = function() {
   const modalBody = document.getElementById('modal-body');
   const s = window._unifiedState;
   const d = s.data;
-
+  
   modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
   // Get Category Color: Map display name to ID (e.g. "Base Gear" -> "base")
@@ -307,14 +307,16 @@ function _handleSectionAutoCategory(val) { // Internal helper
     position: relative;
     animation: tabFadeIn 0.4s ease-out;
   }
-  
+
   .card-input-name {
     width: 100%; background: transparent; border: none;
-    font-size: 22px; font-weight: 900; color: #fff;
+    font-size: 20px; font-weight: 900; color: #fff;
+    text-transform: uppercase; letter-spacing: 0.5px;
     padding: 0; outline: none; border-bottom: 1px solid transparent;
     transition: border-color 0.2s;
   }
   .card-input-name:focus { border-color: rgba(255,255,255,0.2); }
+  .card-input-name::placeholder { color: #333; }
 
   .card-input-desc {
     width: 100%; background: transparent; border: none;
@@ -340,39 +342,46 @@ function _handleSectionAutoCategory(val) { // Internal helper
   .icon-picker-grid span { cursor: pointer; font-size: 20px; text-align: center; padding: 5px; border-radius: 6px; transition: background 0.2s; }
   .icon-picker-grid span:hover { background: rgba(255,255,255,0.1); }
 
-  .card-badge-editable {
-    padding: 4px 12px; border-radius: 20px; font-size: 10px; font-weight: 800;
-    letter-spacing: 0.5px; cursor: pointer; transition: filter 0.2s;
+  .tappable-image-view {
+    width: 60px; height: 60px; border-radius: 12px;
+    background-size: cover; background-position: center;
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: all 0.2s; flex-shrink: 0;
   }
-  .card-badge-editable:hover { filter: brightness(1.2); }
+  .image-edit-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; opacity: 0; transition: opacity 0.2s;
+  }
+  .tappable-image-view:hover .image-edit-overlay { opacity: 1; }
+  .tappable-image-view:hover { transform: scale(1.05); border-color: var(--accent); }
+
+  .metadata-badge {
+    padding: 4px 10px; border-radius: 8px; font-size: 9px; font-weight: 900; 
+    cursor: pointer; transition: all 0.2s; color: #fff;
+    background: rgba(255,255,255,0.05); display: flex; align-items: center;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .metadata-badge:hover { background: rgba(255,255,255,0.12); filter: brightness(1.1); }
 
   .cat-picker-grid {
-    position: absolute; bottom: 110%; left: 0; width: 140px;
+    position: absolute; top: 110%; left: 0; width: 140px;
     background: #1a1a1a; border: 1px solid #444; border-radius: 8px;
     padding: 5px; z-index: 1000; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
   }
   .cat-picker-grid div { padding: 6px 10px; font-size: 11px; cursor: pointer; color: #ccc; transition: all 0.2s; }
   .cat-picker-grid div:hover { background: rgba(255,255,255,0.05); color: #fff; }
 
-  .card-weight-editable {
-    background: #000; padding: 4px 8px; border-radius: 6px; border: 1px solid #333;
-    display: flex; align-items: center; gap: 4px;
+  .weight-input-mini {
+    background: rgba(0,0,0,0.3); padding: 4px 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,0.05);
   }
-  .card-weight-editable input {
-    width: 40px; background: transparent; border: none; color: var(--accent);
-    font-family: monospace; font-size: 14px; font-weight: 800; text-align: right; outline: none;
+  .weight-input-mini input {
+    width: 50px; background: transparent; border: none; color: var(--accent);
+    font-family: 'Consolas', monospace; font-size: 18px; font-weight: 900; text-align: right; outline: none;
   }
-  .card-weight-editable span { font-size: 9px; font-weight: 900; color: #444; }
-
-  .logistics-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .log-opt {
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 12px; padding: 12px 5px; text-align: center; font-size: 10px;
-    font-weight: 800; color: #666; cursor: pointer; transition: all 0.2s;
-  }
-  .log-opt span { display: block; font-size: 20px; margin-bottom: 4px; filter: grayscale(1); opacity: 0.4; }
-  .log-opt.active { background: rgba(52, 152, 219, 0.1); border-color: var(--accent); color: #fff; }
-  .log-opt.active span { filter: grayscale(0); opacity: 1; }
+  .weight-input-mini .unit { font-size: 8px; font-weight: 900; color: #444; letter-spacing: 0.5px; }
 
   .btn-save-hero {
     flex: 1; height: 50px; background: #2ecc71; border: none; border-radius: 12px;
