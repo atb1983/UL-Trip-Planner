@@ -867,13 +867,9 @@ window.toggleTripNotes = globalToggleTripNotes;
 function globalOpenQuickReview() {
   if (!lastApiResult) return;
   
-  // Combine mission library items with trip-specific custom gear
-  const items = [..._getVisibleMissionItems(lastApiResult)];
-  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-  customItems.forEach(ci => items.push({ name: ci.name, weight: ci.weight, isWorn: !!ci.isWorn }));
-
-  const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  const leftToPack = items.filter(i => !i.isWorn && saved[i.name] !== true);
+  // Get the latest packing stats, which includes the list of items left to pack
+  const packingStats = globalUpdateProgressBar(true); // Call with true to skip celebration
+  const leftToPack = packingStats.leftItems; // This is already formatted HTML
 
   let html = '<div style="padding: 20px;">';
   if (leftToPack.length === 0) {
@@ -881,12 +877,7 @@ function globalOpenQuickReview() {
   } else {
     html += `<h4 style="margin-top:0; color:var(--accent); font-size:12px; text-transform:uppercase; letter-spacing:1px;">REMAINING ITEMS (${leftToPack.length})</h4>`;
     html += '<div style="max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid #333;">';
-    leftToPack.forEach(item => {
-      html += `<div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size:14px; color:#eee;">${item.name}</span>
-                <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${item.weight.toFixed(2)}kg</b>
-               </div>`;
-    });
+    html += leftToPack.join(''); // Directly use the pre-formatted HTML strings
     html += '</div>';
   }
   html += '<button onclick="globalCloseWebAppModal()" style="margin-top:20px; background:#444; font-size:14px;">CLOSE REVIEW</button></div>';

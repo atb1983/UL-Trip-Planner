@@ -193,8 +193,9 @@ function globalPackAllMissionItems(btn) {
   globalProcessPackingAction('all', btn);
 
   if (typeof globalShowToast === 'function') {
-    const targetPacked = !btn.classList.contains('active'); // Button state is updated in the generalized action
-    globalShowToast(targetPacked ? "Verified All Gear" : "Checklist Reset", "info", 2000);
+    // Determine the intended action (pack or unpack) BEFORE globalProcessPackingAction updates the button's class
+    const wasPackedBefore = btn.classList.contains('active');
+    globalShowToast(wasPackedBefore ? "Checklist Reset" : "Verified All Gear", "info", 2000);
   }
 }
 window.globalPackAllMissionItems = globalPackAllMissionItems;
@@ -222,6 +223,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   let totalCount = 0;
   let packedCount = 0;
   let wornCount = 0, carryCount = 0, consCount = 0;
+  const leftItems = [];
 
   // Use a Set to de-duplicate items that might appear in both Briefing and Category sections
   const processedNormNames = new Set();
@@ -243,6 +245,14 @@ function globalUpdateProgressBar(skipCelebration = false) {
       if (isWorn) wornWeight += weight;
       else if (isCons) consWeight += weight;
       else baseWeight += weight;
+    } else {
+      // Populate the list of items remaining for the Quick Review modal
+      const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').trim() || name;
+      const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
+      leftItems.push(`<div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size:14px; color:#eee;">${displayText}</span>
+                        <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
+                      </div>`);
     }
 
     if (isWorn) { totalWornWeight += weight; wornCount++; }
@@ -357,9 +367,10 @@ function globalUpdateProgressBar(skipCelebration = false) {
   }
 
   return {
-    weights: { base: baseWeight, packed: totalVerifiedWeight, worn: wornWeight },
+    weights: { base: baseWeight, packed: totalVerifiedWeight, worn: wornWeight }, // No change here
     counts: { totalPackable: totalCount, packed: packedCount },
-    readiness: { percent: percentPacked }
+    readiness: { percent: percentPacked },
+    leftItems: leftItems // Now returning the list of unpacked items
   };
 }
 window.globalUpdateProgressBar = globalUpdateProgressBar;
