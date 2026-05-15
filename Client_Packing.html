@@ -213,6 +213,11 @@ function globalUpdateProgressBar(skipCelebration = false) {
   let baseWeight = 0;
   let consWeight = 0;
   let wornWeight = 0;
+
+  let totalBaseWeight = 0;
+  let totalConsWeight = 0;
+  let totalWornWeight = 0;
+
   let totalCount = 0;
   let packedCount = 0;
   let wornCount = 0, carryCount = 0, consCount = 0;
@@ -232,21 +237,20 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const isPacked = savedState[name] === true;
 
     totalCount++;
-    if (isPacked) packedCount++;
-
-    if (isWorn) {
-      wornWeight += weight;
-      wornCount++;
-    } else if (isCons) {
-      consWeight += weight;
-      consCount++;
-    } else {
-      baseWeight += weight;
-      carryCount++;
+    if (isPacked) {
+      packedCount++;
+      if (isWorn) wornWeight += weight;
+      else if (isCons) consWeight += weight;
+      else baseWeight += weight;
     }
+
+    if (isWorn) { totalWornWeight += weight; wornCount++; }
+    else if (isCons) { totalConsWeight += weight; consCount++; }
+    else { totalBaseWeight += weight; carryCount++; }
   });
 
-  const currentPackWeight = baseWeight + consWeight + wornWeight;
+  const totalVerifiedWeight = baseWeight + consWeight + wornWeight;
+  const totalPlannedWeight = totalBaseWeight + totalConsWeight + totalWornWeight;
   const percentPacked = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
 
   // Update Dashboard Text Labels
@@ -257,10 +261,10 @@ function globalUpdateProgressBar(skipCelebration = false) {
   let statusText = "TRADITIONAL";
   let statusColor = "#e74c3c"; // Red
 
-  if (baseWeight <= ulTarget) {
+  if (totalBaseWeight <= ulTarget) {
     statusText = "ULTRALIGHT";
     statusColor = "#2ecc71"; // Green
-  } else if (baseWeight <= ulTarget * 1.8) {
+  } else if (totalBaseWeight <= ulTarget * 1.8) {
     statusText = "LIGHTWEIGHT";
     statusColor = "#f1c40f"; // Yellow
   }
@@ -268,20 +272,20 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const legendEl = document.getElementById('ft-legend');
   if (legendEl) {
     legendEl.style.color = statusColor;
-    legendEl.innerHTML = `● STATUS: ${statusText} (${currentPackWeight.toFixed(2)}kg)` + 
+    legendEl.innerHTML = `● STATUS: ${statusText} (${totalVerifiedWeight.toFixed(2)}kg)` + 
                          `<div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Your loadout is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
   }
 
   const baseWeightSpan = document.getElementById('ft-base-weight');
   if (baseWeightSpan) {
-    baseWeightSpan.innerText = baseWeight.toFixed(2);
+    baseWeightSpan.innerText = `${baseWeight.toFixed(2)} / ${totalBaseWeight.toFixed(2)}`;
     // Synchronize the color of the Base Pack display with the Status color
     if (baseWeightSpan.parentElement) baseWeightSpan.parentElement.style.color = statusColor;
   }
 
   const currentWeightSpan = document.getElementById('ft-current-weight');
   if (currentWeightSpan) {
-    currentWeightSpan.innerText = currentPackWeight.toFixed(2);
+    currentWeightSpan.innerText = `${totalVerifiedWeight.toFixed(2)} / ${totalPlannedWeight.toFixed(2)}`;
     if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; // Reset Total Pack color
   }
 
@@ -330,7 +334,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-cons-count', consCount);
 
   // Update Dashboard Bar Segments
-  const maxScale = Math.max(10, currentPackWeight);
+  const maxScale = Math.max(10, totalPlannedWeight);
   const getPct = (val) => (val / maxScale * 100) + '%';
 
   const carryBar = document.getElementById('ft-carry-segment');
@@ -352,7 +356,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   }
 
   return {
-    weights: { base: baseWeight, packed: currentPackWeight, worn: wornWeight },
+    weights: { base: baseWeight, packed: totalVerifiedWeight, worn: wornWeight },
     counts: { totalPackable: totalCount, packed: packedCount },
     readiness: { percent: percentPacked }
   };
