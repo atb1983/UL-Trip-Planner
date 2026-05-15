@@ -8,7 +8,7 @@ class MissionPlanner {
   }
 
   plan(params, forceRefresh) {
-    console.log(`> [PLANNER] Starting mission plan for ${params.cityInput}...`);
+    console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0;

@@ -29,7 +29,7 @@
         align-items: flex-end;
         margin-bottom: 25px;
         border-bottom: 1px solid var(--border);
-        padding-bottom: 15px;
+        padding-bottom: 12px;
       }
       .header-title h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; color: var(--accent); text-transform: uppercase; }
       .header-stats { text-align: right; }
@@ -37,19 +37,23 @@
 
       /* Add Form - Integrated into a technical panel */
       .add-section { background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 25px; position: relative; }
-      .input-row { display: flex; gap: 10px; }
+      .input-row { display: flex; gap: 10px; align-items: center; }
       .input-row input {
         flex: 1; background: #000; border: 1px solid #333; border-radius: 8px; padding: 12px 15px; color: #fff; outline: none; font-size: 14px; transition: border-color 0.3s;
       }
       .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(241, 196, 15, 0.2); }
-      .btn-add { background: var(--accent); color: #000; border: none; padding: 0 20px; border-radius: 8px; font-weight: 900; cursor: pointer; transition: all 0.2s; font-size: 12px; text-transform: uppercase; }
+      .btn-add { background: var(--accent); color: #000; border: none; padding: 0 15px; border-radius: 8px; font-weight: 900; cursor: pointer; transition: all 0.2s; font-size: 12px; text-transform: uppercase; height: 40px; display: flex; align-items: center; justify-content: center; }
       .btn-add:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
       .btn-add:disabled { opacity: 0.5; cursor: not-allowed; }
 
       /* Toolbar (Search & Nearby) */
-      .toolbar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+      .toolbar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 8px 15px; }
       .search-box { flex: 1; position: relative; }
-      .search-box input { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 35px; color: #eee; font-size: 13px; outline: none; }
+      .search-box input { width: 100%; background: transparent; border: none; padding: 10px 0 10px 30px; color: #eee; font-size: 13px; outline: none; }
+      .search-box input:focus {
+        box-shadow: none;
+        border-color: transparent;
+      }
       .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
       .btn-nearby { background: rgba(52, 152, 219, 0.1); border: 1px solid #3498db; color: #3498db; padding: 10px 15px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
       .btn-nearby:hover { background: #3498db; color: #fff; }
@@ -58,14 +62,14 @@
       /* Card List */
       .places-container { display: flex; flex-direction: column; gap: 15px; }
       .place-card {
-        background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+        background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; /* Changed to hidden for notes collapse */
         display: flex; flex-direction: column; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
       }
       .place-card:hover { border-color: #444; transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
       
       .card-main { display: flex; padding: 15px; gap: 15px; align-items: flex-start; }
       .place-image { width: 85px; height: 85px; border-radius: 10px; object-fit: cover; background: #000; border: 1px solid rgba(255,255,255,0.05); }
-      
+
       .place-body { flex: 1; min-width: 0; }
       .place-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
       .place-name { font-weight: 800; font-size: 16px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -75,16 +79,54 @@
       .card-actions { display: flex; gap: 8px; padding: 0 15px 15px 15px; }
       .btn-action { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: #ccc; font-size: 10px; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: all 0.2s; }
       .btn-action:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: #555; }
+      .place-card.is-favorite { border-color: rgba(241, 196, 15, 0.3); background: linear-gradient(145deg, rgba(241, 196, 15, 0.05), var(--card)); }
       .btn-action.mini { flex: 0 0 32px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
       .btn-action.primary { background: rgba(52, 152, 219, 0.15); color: #3498db; border-color: #3498db; }
       .btn-action.success { background: rgba(46, 204, 113, 0.15); color: #2ecc71; border-color: #2ecc71; }
       .btn-action.danger { flex: 0 0 40px; color: #ff7675; }
       .btn-action.danger:hover { background: rgba(231, 76, 60, 0.2); border-color: #e74c3c; }
+      
+      /* Notes Section */
+      .place-notes-wrapper { position: relative; border-top: 1px solid rgba(255,255,255,0.03); }
+      .place-notes { width: 100%; background: #000; border: none; padding: 12px 15px; color: #bdc3c7; font-size: 11px; font-style: italic; resize: none; outline: none; max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out, padding 0.3s ease-out; }
+      .place-notes.expanded { max-height: 150px; padding-top: 12px; padding-bottom: 12px; }
+      .place-notes:focus { color: #fff; background: rgba(255,255,255,0.02); }
+      .notes-toggle-btn {
+        position: absolute; top: 0; right: 0; background: rgba(255,255,255,0.05); border: none; color: #888; font-size: 10px; padding: 4px 8px; border-bottom-left-radius: 8px; cursor: pointer; transition: all 0.2s; z-index: 1;
+      }
+      .notes-toggle-btn:hover { background: rgba(52, 152, 219, 0.2); color: var(--accent); }
+      .sync-indicator { 
+        position: absolute; bottom: 8px; right: 12px; font-size: 10px; color: #2ecc71; 
+        opacity: 0; transition: opacity 0.3s; pointer-events: none; font-weight: 800;
+      }
+      .syncing .sync-indicator { opacity: 1; }
 
-      .place-notes { width: 100%; background: #000; border: none; border-top: 1px solid rgba(255,255,255,0.03); padding: 12px 15px; color: #bdc3c7; font-size: 11px; font-style: italic; resize: none; outline: none; }
+      /* Empty State */
+      .empty-state {
+        text-align: center; padding: 50px 20px; color: #888; font-size: 14px;
+        background: var(--glass); border: 1px dashed var(--border); border-radius: 12px;
+        margin-top: 20px;
+      }
+      .empty-state .icon { font-size: 40px; margin-bottom: 15px; }
 
       /* Global States */
       #loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: opacity 0.5s; }
+      
+      /* Inline Activity Indicators */
+      .card-busy { opacity: 0.6; pointer-events: none; filter: grayscale(0.5); }
+      .card-busy::after {
+        content: "⌛ SYNCING..."; position: absolute; inset: 0; background: rgba(0,0,0,0.4);
+        display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: var(--accent); border-radius: 14px;
+      }
+      
+      @keyframes shimmer { 0% { opacity: 0.3; } 50% { opacity: 0.7; } 100% { opacity: 0.3; } }
+      .shimmer-text { animation: shimmer 1.5s infinite; }
+
+      .btn-spinner { 
+        width: 12px; height: 12px; border: 2px solid rgba(0,0,0,0.2); border-top-color: #000; 
+        border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; margin-right: 8px; vertical-align: middle;
+      }
+
       .spinner { width: 40px; height: 40px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
       @keyframes spin { 100% { transform: rotate(360deg); } }
       .loading-msg { font-size: 11px; font-weight: 800; color: #666; letter-spacing: 2px; text-transform: uppercase; }
@@ -98,7 +140,7 @@
     <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
 
     <div id="loading-overlay">
-      <div class="spinner"></div>
+      <div class="spinner" style="width: 40px; height: 40px; border-width: 3px;"></div>
       <div class="loading-msg" id="loading-text">Loading ...</div>
     </div>
 
@@ -122,6 +164,11 @@
     </div>
 
     <div id="placesGrid" class="places-container"></div>
+    <div id="emptyState" class="empty-state hidden">
+      <div class="icon">🤷‍♂️</div>
+      <p>No saved locations yet. Add one above!</p>
+      <p style="font-size: 11px; opacity: 0.7;">Or use the "Nearby" button to discover local spots.</p>
+    </div>
     <div id="toast" class="toast"></div>
 
     <script>
@@ -129,15 +176,17 @@
        * BUCKET LIST V2 ARCHITECTURE
        */
       window.BucketActions = {
-        state: { items: [], query: '', coords: null, sortBy: 'title' },
+        state: { items: [], query: '', coords: null, sortBy: 'title', isBusy: false },
         
         get server() {
           const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
           return s;
-        },
+        }, // No change here
 
         async init() {
           console.log("> [BUCKET-V2] Initializing Archival Link...");
+          if (this.state.isBusy) return;
+          
           const overlay = document.getElementById('loading-overlay');
           const srv = this.server;
 
@@ -175,7 +224,7 @@
 
             overlay.style.opacity = '0';
             setTimeout(() => overlay.classList.add('hidden'), 500);
-            this.render();
+            this.render(); // No change here
           } catch (e) {
             this.showError("Archival Access Denied: " + e.message);
           }
@@ -188,15 +237,18 @@
 
         render() {
           const container = document.getElementById('placesGrid');
-          const countEl = document.getElementById('archive-count');
+          const emptyState = document.getElementById('emptyState');
+          const countEl = document.getElementById('archive-count'); // Assuming this is in the header
           const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
           
           const q = this.state.query.toLowerCase();
           console.log(`> [BUCKET-V2] Rendering list. Total: ${this.state.items.length}, Query: "${q}"`);
           if (this.state.items.length > 0) console.log("> [BUCKET-V2] Sample item structure:", this.state.items[0]);
 
+          // Filter by search query
           const filtered = this.state.items.filter(p => 
             p.name.toLowerCase().includes(q) || (p.note && p.note.toLowerCase().includes(q))
+            // Add more fields to search if needed, e.g., p.details
           );
 
           if (countEl) countEl.innerText = `${this.state.items.length} ARCHIVED`;
@@ -204,6 +256,7 @@
 
           if (filtered.length === 0) {
             container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING RECORDS FOUND</div>`;
+            emptyState.classList.remove('hidden');
             return;
           }
 
@@ -211,8 +264,8 @@
             const card = document.createElement('div');
             card.className = 'place-card';
             
-            const distHtml = (p.dist !== undefined && p.dist !== null) ? `<span class="place-dist">📍 ${Math.round(p.dist)} KM</span>` : '<span class="place-dist" style="opacity:0.3;">📍 DIST UNKNOWN</span>';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-action primary" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}')">Select</button>`;
+            const distHtml = (p.dist !== undefined && p.dist !== null) ? `<span class="place-dist" style="font-size: 10px; opacity: 0.6;">📍 ${Math.round(p.dist)}km away</span>` : '<span class="place-dist" style="opacity:0.3;">📍 Distance unknown</span>';
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-action primary" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Select</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const wikiBtn = p.wiki ? `<button class="btn-action mini" onclick="window.open('${p.wiki}', '_blank')" title="Wikipedia">📖</button>` : '';
             
@@ -220,7 +273,7 @@
               <div class="card-main">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image">
                 <div class="place-body">
-                  <div class="place-header">
+                    <div class="place-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
                     <div style="display:flex; flex-direction:column; min-width:0;">
                       <span class="place-name">${p.name}</span>
                       ${distHtml}
@@ -229,16 +282,21 @@
                   </div>
                   <div class="place-desc">${p.details || 'Technical reconnaissance pending...'}</div>
                 </div>
+                <div id="card-overlay-${idx}" class="hidden"></div>
               </div>
               <div class="card-actions">
                 ${selectBtn}
-                <button class="btn-action mini" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="View Map">🗺️</button>
+                <button class="btn-action mini" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="View Map">📍</button>
                 <button class="btn-action mini" onclick="window.BucketActions.guide('${p.name.replace(/'/g, "\\'")}', this)" title="AI Itinerary">🚀</button>
                 ${wikiBtn}
                 <button class="btn-action mini" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</button>
-                <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}')">🗑️</button>
+                <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)">🗑️</button>
               </div>
-              <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value)">${p.note || ''}</textarea>
+              <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
+                <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
+                <button class="notes-toggle-btn" onclick="window.BucketActions.toggleNotes(${idx}, this)" title="Toggle Notes">...</button>
+                <span class="sync-indicator">SAVED ✓</span>
+              </div>
             `;
             container.appendChild(card);
           });
@@ -252,27 +310,14 @@
 
           try {
             btn.disabled = true;
-            btn.innerText = "⏳ GEOLOCATING";
+            btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">PROCESSING...</span>`;
             
-            const res = await new Promise((res, rej) => this.server.withSuccessHandler(res).withFailureHandler(rej).validateLocation(val));
-            if (!res.success) throw new Error(res.error);
-            
-            console.log("> [BUCKET-V2] Add validated:", res);
-
-            btn.innerText = "✨ SYNCING DATA";
-            const meta = await new Promise(r => this.server.withSuccessHandler(r).globalEnrichLocationMetadata(res.name));
-
-            btn.innerText = "💾 SAVING";
-            const saveResult = await new Promise((resolve, rej) => this.server.withSuccessHandler(resolve).withFailureHandler(rej).saveFavoritePlace({
-              name: res.name, lat: res.lat, lon: res.lon,
-              img: meta.img, details: meta.details, wiki: meta.wiki,
-              voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(res.name)}`
-            }));
+            const res = await new Promise((resolve, rej) => this.server.withSuccessHandler(resolve).withFailureHandler(rej).addFavoritePlaceEnriched(val));
+            if (!res.success) throw new Error(res.error || "Failed to process location.");
 
             input.value = '';
             this.showToast(`✅ Archived: ${res.name}`);
-            console.log("> [BUCKET-V2] Save result:", saveResult);
-            this.init();
+            await this.init(); // Refresh list to show new item with distances
           } catch (e) {
             alert("Archival Failure: " + e.message);
           } finally {
@@ -305,31 +350,94 @@
           });
         },
 
-        toggleFavorite(name, isFav) {
+        toggleFavorite(name, isFav, el) {
+          const srv = this.server;
+          if (srv && typeof srv.toggleFavoriteMarker === 'function') {
+            // Optimistic UI Update
+            const card = el.closest('.place-card');
+            if (card) card.classList.add('card-busy');
+            el.textContent = isFav ? '⭐' : '☆';
+            
+            srv.withSuccessHandler((success) => {
+              if (card) card.classList.remove('card-busy'); // No change here
+              if (!success) {
+                el.textContent = !isFav ? '⭐' : '☆';
+                this.showToast("Sync Error: Persistence failed.");
+                return;
+              }
+              // Re-sort the list after a favorite change to ensure pinned items are at the top
+              // This is a client-side sort for immediate feedback, followed by a full re-render
+              this.state.items.sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
+              if (this.state.sortBy === 'distance' && this.state.coords) {
+                this.state.items.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
+              }
+              this.render();
+              // Update local state without re-fetching everything
+              const item = this.state.items.find(i => i.name === name);
+              if (item) item.isFavorite = isFav;
+              this.showToast(isFav ? "Added to favorites" : "Removed from favorites");
+            }).toggleFavoriteMarker(name, isFav);
+          } else {
+            this.showError("Server function 'toggleFavoriteMarker' not available. Please ensure the script is deployed correctly.");
+          }
+        },
+
+        saveNote(name, note, idx) { // Added idx parameter
+          const wrapper = document.getElementById(`notes-wrapper-${idx}`);
+          if (wrapper) wrapper.classList.add('syncing');
+
+          // Update local state immediately
+          const item = this.state.items.find(i => i.name === name);
+          if (item) item.note = note;
+          
+          // If notes are collapsed, expand them briefly to show sync indicator
+          const notesEl = wrapper?.querySelector('.place-notes');
+          if (notesEl && !notesEl.classList.contains('expanded')) {
+            notesEl.classList.add('expanded');
+          }
+          
           this.server.withSuccessHandler(() => {
-            this.showToast(isFav ? "Added to favorites" : "Removed from favorites");
-            this.init();
-          }).toggleFavoriteMarker(name, isFav);
+            setTimeout(() => { if (wrapper) wrapper.classList.remove('syncing'); }, 1500);
+          }).updateFavoriteNote(name, note);
         },
 
-        filter(val) {
-          this.state.query = val;
-          this.render();
-        },
+        select(name, lat = null, lon = null) {
+        if (window.parent?.globalSelectLocation) {
 
-        select(name) {
-          if (window.parent?.selectBucketLocation) window.parent.selectBucketLocation(name);
-          else alert("Selected: " + name);
+            window.parent.globalSelectLocation(name, lat, lon);
+           } else if (window.parent?.selectBucketLocation) {
+            window.parent.selectBucketLocation(name, lat, lon);
+          } else {
+            alert("Selected: " + name);
+          }
         },
 
         map(lat, lon) {
           if (lat && lon) window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank');
         },
 
-        remove(name) {
-          this.server.withSuccessHandler(() => {
-            this.init(); // Re-render the list after deletion
-            this.showToast(`'${name}' purged from archives.`);
+        toggleNotes(idx, btn) {
+          const wrapper = document.getElementById(`notes-wrapper-${idx}`);
+          const notesEl = wrapper?.querySelector('.place-notes');
+          if (notesEl) {
+            const isExpanded = notesEl.classList.toggle('expanded');
+            btn.innerText = isExpanded ? '▲' : '...';
+            // If expanding, ensure scrollHeight is calculated correctly
+            if (isExpanded) notesEl.style.maxHeight = notesEl.scrollHeight + 'px';
+            else notesEl.style.maxHeight = '0';
+          }
+        },
+        remove(name, el) {
+          const card = el.closest('.place-card');
+          if (card) {
+            card.style.transition = 'all 0.4s ease';
+            card.style.opacity = '0';
+            card.style.transform = 'translateX(20px)';
+          }
+
+          this.server.withSuccessHandler(() => { // No change here
+            setTimeout(() => this.init(), 400); // Re-render after animation
+            this.showToast(`'${name}' purged.`);
           }).deleteFavoritePlace(name);
         },
 
@@ -341,7 +449,7 @@
         /* Utils */
         getPos() {
           return new Promise(resolve => {
-            // Try GPS
+            // Try GPS (No change here)
             navigator.geolocation.getCurrentPosition(
               p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
               () => {
@@ -364,7 +472,7 @@
           const R = 6371;
           const dLat = (lat2 - lat1) * Math.PI / 180;
           const dLon = (lon2 - lon1) * Math.PI / 180;
-          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2); // No change here
           return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         },
 

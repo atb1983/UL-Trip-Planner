@@ -1254,6 +1254,42 @@ function fetchNearbyLocations(lat, lon) {
   }
 }
 
+/**
+ * RPC to toggle the 'isFavorite' status of a bucket list item.
+ */
+function toggleFavoriteMarker(name, isFav) {
+  let places = getFavoritePlaces(null, null);
+  const target = name.trim().toLowerCase();
+  const idx = places.findIndex(p => p.name && p.name.trim().toLowerCase() === target);
+  
+  if (idx > -1) {
+    places[idx].isFavorite = isFav;
+    PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
+    return true;
+  }
+  return false;
+}
+
+/**
+ * RPC to get enriched recent locations for the Step 2 overview.
+ */
+function getEnrichedRecentLocations(userLat, userLon) {
+  const recents = SessionService.getRecentLocations();
+  return recents.map(loc => { // Map each location object to its rendered HTML chip
+    let distance = null;
+    if (userLat && userLon && loc.lat && loc.lon) {
+      distance = CommonUtils.calculateDistance(userLat, userLon, loc.lat, loc.lon);
+    }
+    const enrichedLoc = {
+      ...loc,
+      distance: distance,
+      distanceLabel: distance ? `${distance.toFixed(1)} km away` : "Distance unknown"
+    };
+    // Use the server-side SituationReportView to render the chip HTML
+    return SituationReportView.renderRecentLocationChip(enrichedLoc);
+  });
+}
+
 function saveFavoritePlace(place) {
   console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
   // Force retrieval of only saved items by passing nulls to bypass discovery merging

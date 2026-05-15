@@ -335,7 +335,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   localStorage.setItem('last_mission_params', JSON.stringify(params));
 
   try {
-    google.script.run
+    google.script.run // No change here
       .withSuccessHandler(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
@@ -347,9 +347,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         if (callback) callback(); })
       .withFailureHandler(err => {
         if (progressInterval) clearInterval(progressInterval);
-        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
+        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err); // No change here
       })
-      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings, clientPackedState, clientBriefingOrder);
+      .getGearData(activity, "gt18", location, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings, clientPackedState, clientBriefingOrder, lat, lon);
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e); // No change here
     globalHandleGlobalError(e);
