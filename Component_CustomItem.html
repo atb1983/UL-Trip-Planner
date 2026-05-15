@@ -8,30 +8,3 @@ window.openCustomItemDialog = function(editId = null, sectionKey = null) {
   window.openUnifiedGearDialog(null, { id: editId }, 'edit', sectionKey);
 };
 </script>
-
-<style>
-  .autocomplete-dropdown {
-    position: absolute; top: 100%; left: 0; right: 0;
-    background: #1e1e1e; border: 1px solid #444;
-    border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
-    z-index: 2000; max-height: 220px; overflow-y: auto;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-  }
-  .autocomplete-item {
-    padding: 12px 15px; border-bottom: 1px solid #333;
-    cursor: pointer; display: flex; align-items: center; gap: 12px;
-    font-size: 14px; transition: background 0.2s;
-  }
-  .autocomplete-item:hover { background: rgba(52, 152, 219, 0.15); color: var(--accent); }
-  .autocomplete-item .item-meta { font-size: 10px; color: #777; margin-left: auto; font-family: monospace; }
-
-  .btn-cust-submit {
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-  .btn-cust-submit:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.2);
-    box-shadow: 0 5px 15px rgba(52, 152, 219, 0.4);
-  }
-  .btn-cust-submit:active { transform: translateY(0) scale(0.98); }
-</style>
