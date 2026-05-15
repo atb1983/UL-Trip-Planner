@@ -15,7 +15,7 @@ function _updateItemUI(itemName, isPacked) {
     icon.classList.toggle('active', isPacked);
     const parent = icon.closest('.gear-item-packable');
     if (parent) parent.classList.toggle('packed', isPacked);
-    const todoParent = icon.closest('.todo-item');
+    const todoParent = icon.closest('.gear-row');
     if (todoParent) todoParent.classList.toggle('checked', isPacked);
 
     const isWorn = icon.getAttribute('data-worn') === 'true';

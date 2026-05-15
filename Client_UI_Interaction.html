@@ -1539,7 +1539,7 @@ window.closeWebAppModal = globalCloseWebAppModal;
 window.globalCloseWebAppModal = globalCloseWebAppModal;
 
 function globalCopyGearList() {
-  const items = Array.from(document.querySelectorAll('.todo-item span')).map(s => "☐ " + s.innerText).join('\n');
+  const items = Array.from(document.querySelectorAll('.gear-item-packable .strike-label')).map(s => "☐ " + s.innerText).join('\n');
   globalCopyToClipboard(items, "List copied!");
 }
 
