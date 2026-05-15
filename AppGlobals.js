@@ -1095,6 +1095,7 @@ function migrateToMongoDB() {
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
 function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
+  console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`); // New log for entry confirmation
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
 
   const props = PropertiesService.getUserProperties();
@@ -1117,23 +1118,9 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
     });
   }
 
-  // If coordinates are provided, supplement favorites with dynamic nearby discovery
-  let combined = [...favorites];
-  const hasCoords = (lat !== undefined && lat !== null) && (lon !== undefined && lon !== null);
-  if (hasCoords) {
-    console.log(`> [BUCKET] Proximity detected (${lat}, ${lon}). Scanning for nearby discovery...`);
-    const nearby = fetchNearbyLocations(lat, lon); // fetchNearbyLocations already slices to 20
-    
-    const favNames = new Set(favorites.map(f => (f.name || "").toLowerCase().trim()));
-    const discovery = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
-
-    // Enrich discovery items with distance so they sort correctly against saved items
-    discovery.forEach(d => {
-      d.distance = CommonUtils.calculateDistance(lat, lon, d.lat, d.lon);
-      d.isFavorite = false;
-    });
-    combined = [...favorites, ...discovery];
-  }
+  // Proximity discovery is now decoupled and handled client-side via fetchNearbyLocations 
+  // to ensure the initial load of saved locations is near-instant.
+  let combined = favorites;
   
   // Unified Global Sorting: The user's selection is now the PRIMARY key.
   combined.sort((a, b) => {
@@ -1155,60 +1142,138 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 /**
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
-function fetchNearbyLocations(lat, lon) {
+function fetchNearbyLocations(lat, lon, forceMock = false) {
+  console.log(`> [NEARBY-SERVER] === Entry Verified ===`);
+  console.log(`> [NEARBY-SERVER] Received Request - Lat: ${lat}, Lon: ${lon}, Mock: ${forceMock}`);
   try {
-    const radius = 50000; // Regional scan: 50km radius for better landmark discovery
-    console.log(`> [NEARBY] Scanning 50km radius for coordinates: ${lat}, ${lon}`);
-    const url = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=50&format=json&origin=*`;
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (response.getResponseCode() !== 200) return [];
+    const radius = 50000; // 50km regional scan
+    console.log(`> [NEARBY-SERVER] Discovery Directive Initiated.`);
+    console.log(`> [NEARBY-SERVER] Params: Lat=${lat} (${typeof lat}), Lon=${lon} (${typeof lon}), Radius=${radius}m`);
+
+    if (forceMock) {
+      console.log(`> [NEARBY-SERVER] Direct Mock override detected. Bypassing external APIs.`);
+      const mockSpots = [
+        {
+          name: "Mystic Hollow Trail", 
+          lat: parseFloat(lat) + 0.015, lon: parseFloat(lon) - 0.02,
+          img: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
+          details: "A legendary mock trail through dense fog and ancient pines.",
+          wiki: "https://en.wikipedia.org/wiki/Hiking_trail",
+          voyage: "https://en.wikivoyage.org/wiki/Hiking",
+          isLocal: true, priority: 5
+        },
+        {
+          name: "Echo Lake Sanctuary",
+          lat: parseFloat(lat) - 0.04, lon: parseFloat(lon) + 0.03,
+          img: "https://images.unsplash.com/photo-1439853949127-fa647821eba0?auto=format&fit=crop&w=800&q=80",
+          details: "Silent waters that perfectly reflect the surrounding peaks in this simulation.",
+          wiki: "https://en.wikipedia.org/wiki/Lake",
+          voyage: "https://en.wikivoyage.org/wiki/Nature_reserve",
+          isLocal: true, priority: 4
+        }
+      ];
+      console.log(`> [NEARBY-SERVER] Returning ${mockSpots.length} simulated locations.`);
+      return mockSpots;
+    }
+
+    console.log(`> [NEARBY-SERVER] Mode: LIVE. Querying Wikivoyage and Wikipedia for regional landmarks...`);
     
-    const data = JSON.parse(response.getContentText());
-    const results = data.query.geosearch || [];
-    if (results.length === 0) return [];
+    // Helper to perform geosearch on a specific Wikimedia domain
+    const geoSearch = (domain, limit) => {
+      const url = `https://${domain}/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=${limit}&format=json&origin=*`;
+      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      console.log(`> [NEARBY-SERVER] API Status (${domain}): ${res.getResponseCode()}`);
+      if (res.getResponseCode() !== 200) return [];
+      const data = JSON.parse(res.getContentText());
+      const resCount = (data.query.geosearch || []).length;
+      console.log(`> [NEARBY-SERVER] Found ${resCount} results from ${domain}`);
+      return (data.query.geosearch || []).map(r => ({ ...r, domain }));
+    };
 
-    // Batch fetch thumbnails and short extracts using pageids for precision
-    const pageIds = results.map(r => r.pageid).join('|');
-    const enrichedUrl = `https://en.wikipedia.org/w/api.php?action=query&pageids=${pageIds}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
-    const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
+    // Prioritize Wikivoyage for travel-specific highlights, supplemental from Wikipedia
+    const voyageResults = geoSearch('en.wikivoyage.org', 25);
+    const wikiResults = geoSearch('en.wikipedia.org', 30);
     
-    let enrichedData = { query: { pages: {} } };
-    try { 
-      if (enrichedRes.getResponseCode() === 200) enrichedData = JSON.parse(enrichedRes.getContentText()); 
-    } catch(e) {}
+    console.log(`> [NEARBY-SERVER] Raw hits: Wikivoyage (${voyageResults.length}), Wikipedia (${wikiResults.length})`);
 
-    const pages = enrichedData.query.pages || {};
-
-    const items = results.map(r => {
-      const page = pages[r.pageid] || {};
-      const name = r.title;
-      let details = page.extract || "";
-      if (!details) {
-        const distVal = Math.round(r.dist || 0);
-        details = `Significant landmark located approx ${distVal}m from search vector.`;
+    // Merge and de-duplicate by title (Wikivoyage takes precedence in combined order)
+    const combined = [...voyageResults, ...wikiResults];
+    const seen = new Set();
+    const uniqueResults = [];
+    for (const r of combined) {
+      const key = r.title.toLowerCase().trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueResults.push(r);
+      } else {
+        console.log(`> [NEARBY-SERVER] Filtered redundant article: "${r.title}"`);
       }
-      
-      // Nature prioritization keywords
-      const natureKeywords = ["park", "reserve", "forest", "mountain", "nature", "trail", "lake", "river", "valley", "wilderness", "conservation", "wildlife", "summit", "canyon", "peak", "sierra"];
-      const lowerText = (name + " " + details).toLowerCase();
-      const priority = natureKeywords.some(k => lowerText.includes(k)) ? 1 : 0;
+    }
 
-      const defaultImg = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
-      return {
-        name: name,
-        lat: parseFloat(r.lat),
-        lon: parseFloat(r.lon),
-        img: page.thumbnail ? page.thumbnail.source : defaultImg,
-        details: details || "Landmark discovered via regional geosearch.",
-        wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
-        voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
-        isLocal: true, 
-        priority: priority
-      };
+    console.log(`> [NEARBY-SERVER] Multi-source merge complete. ${uniqueResults.length} unique candidates identified within ${radius/1000}km.`);
+
+    if (uniqueResults.length === 0) {
+      console.log("> [NEARBY-SERVER] Scan found zero geo-tagged articles in 50km radius.");
+      return [];
+    }
+
+    const items = [];
+    ['en.wikivoyage.org', 'en.wikipedia.org'].forEach(domain => {
+      const subset = uniqueResults.filter(r => r.domain === domain);
+      if (subset.length === 0) return;
+
+      const pageIds = subset.map(r => r.pageid).join('|');
+      const enrichedUrl = `https://${domain}/w/api.php?action=query&pageids=${pageIds}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
+      console.log(`> [NEARBY-SERVER] Enrichment URL for ${domain}: ${enrichedUrl}`);
+      const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
+      console.log(`> [NEARBY-SERVER] Enrichment response status for ${domain}: ${enrichedRes.getResponseCode()}`);
+      
+      let enrichedData = { query: { pages: {} } };
+      if (enrichedRes.getResponseCode() === 200) {
+        try { 
+          enrichedData = JSON.parse(enrichedRes.getContentText()); 
+        } catch(e) {
+          console.warn(`> [NEARBY-SERVER] JSON parse failed for ${domain} enrichment: ${e.message}`);
+        }
+      }
+
+      const pages = enrichedData.query.pages || {};
+      console.log(`> [NEARBY-SERVER] ${domain} enrichment: ${Object.keys(pages).length}/${subset.length} pages returned metadata.`);
+
+      subset.forEach(r => {
+        const page = pages[r.pageid] || {};
+        const name = r.title;
+        let details = page.extract || "";
+        if (!details) {
+          const distVal = Math.round(r.dist || 0);
+          console.log(`> [NEARBY-SERVER] No summary available for "${name}" (PageID: ${r.pageid})`);
+          details = `Regional landmark identified approx ${distVal}m from search vector.`;
+        }
+        
+        // Priority Algorithm: Travel Guides (domain weight) + Nature Landmarks (keyword weight)
+        let priority = (domain === 'en.wikivoyage.org') ? 2 : 0;
+        const natureKeywords = ["park", "reserve", "forest", "mountain", "nature", "trail", "lake", "river", "valley", "wilderness", "conservation", "wildlife", "summit", "canyon", "peak", "sierra"];
+        const lowerText = (name + " " + details).toLowerCase();
+        if (natureKeywords.some(k => lowerText.includes(k))) priority += 1;
+
+        const defaultImg = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
+        items.push({
+          name: name,
+          lat: parseFloat(r.lat),
+          lon: parseFloat(r.lon),
+          img: page.thumbnail ? page.thumbnail.source : defaultImg,
+          details: details,
+          wiki: domain === 'en.wikipedia.org' ? `https://en.wikipedia.org/?curid=${r.pageid}` : `https://en.wikivoyage.org/?curid=${r.pageid}`,
+          voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(name)}`,
+          isLocal: true, 
+          priority: priority
+        });
+      });
     });
 
-    console.log(`> [NEARBY] Discovered ${items.length} spots.`);
-    return items.sort((a, b) => b.priority - a.priority).slice(0, 20);
+    const sorted = items.sort((a, b) => b.priority - a.priority).slice(0, 20);
+    console.log(`> [NEARBY-SERVER] Scan successful. Dispatched ${sorted.length} localized spots to client UI.`);
+    return sorted;
   } catch (e) {
     console.error("> [RPC] Nearby fetch failed:", e.message);
     return [];

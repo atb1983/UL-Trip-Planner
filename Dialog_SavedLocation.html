@@ -130,6 +130,14 @@
       .spinner { width: 40px; height: 40px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
       @keyframes spin { 100% { transform: rotate(360deg); } }
       .loading-msg { font-size: 11px; font-weight: 800; color: #666; letter-spacing: 2px; text-transform: uppercase; }
+      
+      /* GPS Animation */
+      @keyframes pulse-gps {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.3); opacity: 0.7; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .pulsing-gps { animation: pulse-gps 1.2s infinite ease-in-out; color: var(--accent) !important; }
 
       /* Tooltip pattern for Dialog */
       .has-tooltip { position: relative; }
@@ -200,51 +208,180 @@
         get server() {
           const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
           return s;
-        }, // No change here
+        },
 
-        async init() {
+        /**
+         * Manually refreshes the user's location and updates the UI.
+         */
+        async refreshRefLocation() {
+          const btn = document.getElementById('gps-ref-btn');
+          const text = document.getElementById('ref-point-text');
+          if (btn) btn.classList.add('pulsing-gps');
+          if (text) text.innerText = "CALIBRATING...";
+          
+          try {
+            const loc = await this.getPos();
+            if (loc && loc.lat) {
+              this.state.coords = loc;
+              localStorage.setItem('user_location_coords', JSON.stringify(loc));
+              this.updateRefUI(loc);
+              
+              // Update existing items with new distances
+              this.state.items.forEach(p => {
+                if (p.lat && p.lon) p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
+              });
+              this.render();
+              this.showToast("Position synchronized.");
+            }
+          } catch(e) { this.showToast("GPS Link Failure."); } 
+          finally { if (btn) btn.classList.remove('pulsing-gps'); }
+        },
+
+        updateRefUI(loc) {
+          const text = document.getElementById('ref-point-text');
+          if (!text) return;
+          if (loc && loc.lat) {
+            text.innerText = `FROM: ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
+            text.style.color = 'var(--accent)';
+          } else {
+            text.innerText = "STATION UNKNOWN";
+            text.style.color = '#ff7675';
+          }
+        },
+
+        CACHE_KEY_DISCOVERY: 'cached_discovery_items',
+        CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
+
+        init() {
           console.log("> [BUCKET-V2] Initializing Archival Link...");
           if (this.state.isBusy) return;
           
           const overlay = document.getElementById('loading-overlay');
-          const srv = this.server;
+          if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          if (!srv) {
-            this.showError("System Link Failure: Context lost.");
-            return;
+          // UI Optimization: Attempt to use cached coordinates for immediate distance calculation
+          const cached = localStorage.getItem('user_location_coords');
+          if (cached) {
+            console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cached);
+            try { 
+              this.state.coords = JSON.parse(cached); 
+              this.updateRefUI(this.state.coords);
+            } catch(e) {}
           }
 
-          try {
-            // Resolve Position (GPS -> IP -> Last Known Fallback)
-            const loc = await this.getPos();
-            console.log("> [BUCKET-V2] Reference position resolved:", loc);
-            this.state.coords = loc;
-
-            let places = [];
-            
-            places = await new Promise((res, rej) => {
-              const handler = srv.withSuccessHandler(res).withFailureHandler(rej);
-              if (loc && loc.lat !== null && loc.lon !== null) handler.getFavoritePlaces(loc.lat, loc.lon, this.state.sortBy);
-              else handler.getFavoritePlaces(null, null, this.state.sortBy);
-            });
-
+          // Fast Load Stage: Fetch saved favorites immediately
+          this.server.withSuccessHandler(places => {
             this.state.items = Array.isArray(places) ? places : [];
-            console.log(`> [BUCKET-V2] Received ${this.state.items.length} locations from server.`);
-
-            if (loc && loc.lat) {
+            
+            if (this.state.coords?.lat) {
               this.state.items.forEach(p => {
-                if (!p.name) console.warn("> [BUCKET-V2] Item found with missing name:", p);
-                if (p.lat !== undefined && p.lon !== undefined && p.lat !== null && p.lon !== null) {
-                   p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
-                }
+                if (p.lat && p.lon) p.dist = this.haversine(this.state.coords.lat, this.state.coords.lon, p.lat, p.lon);
               });
             }
 
             overlay.style.opacity = '0';
             setTimeout(() => overlay.classList.add('hidden'), 500);
-            this.render(); // No change here
-          } catch (e) {
-            this.showError("Archival Access Denied: " + e.message);
+            this.render();
+            
+          }).withFailureHandler(err => this.showError(err.message))
+            .getFavoritePlaces(this.state.coords?.lat, this.state.coords?.lon, this.state.sortBy);
+        },
+
+        /**
+         * Background Task: Resolves precise location and fetches nearby discovery items without blocking.
+         */
+        async backgroundDiscovery() {
+          // 1. Check local cache first for instant restoration
+          console.log("> [BUCKET-V2] Checking discovery cache...");
+          const cachedData = localStorage.getItem(this.CACHE_KEY_DISCOVERY);
+          if (cachedData) {
+            try {
+              const { timestamp, items: cachedNearby } = JSON.parse(cachedData);
+              if (Date.now() - timestamp < this.CACHE_TTL_DISCOVERY) {
+                console.log("> [BUCKET-V2] Serving discovery items from cache.");
+                this.mergeDiscovery(cachedNearby);
+                return; // Skip server call if cache is fresh
+              }
+            } catch (e) { localStorage.removeItem(this.CACHE_KEY_DISCOVERY); }
+          }
+
+          const loc = await this.getPos();
+          console.log(`> [BUCKET-V2] Discovery link established at: ${loc?.lat}, ${loc?.lon}`);
+
+          if (loc && loc.lat) {
+            this.state.coords = loc;
+            this.updateRefUI(loc);
+            // Update favorites with accurate distances
+            this.state.items.forEach(p => {
+              if (p.lat && p.lon) p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
+            });
+            this.render();
+
+            // 2. Fetch fresh data from Wikipedia if no valid cache
+            console.log(`> [BUCKET-V2] RPC Dispatch Initiated for: ${loc.lat}, ${loc.lon}`);
+            
+            // PRE-CALL DIAGNOSTICS: Verify link before attempting dispatch
+            if (!this.server) {
+                console.error("> [BUCKET-V2] Dispatch Aborted: google.script.run is unavailable.");
+                return this.showError("System Link Failure: Context lost.");
+            }
+
+            // Dispatched with explicit 3-param signature for better GAS proxy compatibility
+            this.server.withSuccessHandler(nearby => {
+              console.log(`> [BUCKET-V2] Server response received. Type: ${typeof nearby}, Array: ${Array.isArray(nearby)}, Length: ${nearby?.length}`);
+              
+              if (!nearby || nearby.length === 0) {
+                console.log("> [BUCKET-V2] Server returned zero new locations.");
+                return;
+              }
+              
+              console.log("> [BUCKET-V2] New locations found! Updating local cache and merging...");
+              localStorage.setItem(this.CACHE_KEY_DISCOVERY, JSON.stringify({
+                timestamp: Date.now(),
+                items: nearby
+              }));
+
+              this.mergeDiscovery(nearby);
+            })
+            .withFailureHandler(err => {
+              console.error("> [BUCKET-V2] Critical RPC Failure in fetchNearbyLocations:", err);
+              this.showToast("Discovery link broken.");
+            }).fetchNearbyLocations(loc.lat, loc.lon, false);
+          }
+        },
+
+        /**
+         * Integrates discovery items into the current list, avoiding duplicates.
+         */
+        mergeDiscovery(nearby) {
+          console.log(`> [BUCKET-V2] mergeDiscovery: Processing ${nearby.length} raw candidates.`);
+          console.log(`> [BUCKET-V2] state.items (saved favorites) size: ${this.state.items.length}`);
+          
+          const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
+          const discovery = nearby.filter(n => {
+            const key = (n.name || "").toLowerCase().trim();
+            const isFav = favNames.has(key);
+            if (isFav) console.log(`> [BUCKET-V2] Filtering out "${n.name}" (Duplicate of saved favorite)`);
+            return n.name && !isFav;
+          });
+          
+          discovery.forEach(d => {
+            if (this.state.coords?.lat) d.dist = this.haversine(this.state.coords.lat, this.state.coords.lon, d.lat, d.lon);
+            d.isFavorite = false;
+          });
+
+          const currentNames = new Set(this.state.items.map(i => i.name.toLowerCase().trim()));
+          const uniqueNew = discovery.filter(d => {
+            const key = (d.name || "").toLowerCase().trim();
+            const exists = currentNames.has(key);
+            if (exists) console.log(`> [BUCKET-V2] Filtering out "${d.name}" (Already in display list)`);
+            return !exists;
+          });
+
+          console.log(`> [BUCKET-V2] Unique filter results: ${uniqueNew.length} new items to add.`);
+          if (uniqueNew.length > 0) {
+            this.state.items = [...this.state.items, ...uniqueNew];
+            this.render();
           }
         },
 
@@ -479,18 +616,26 @@
         },
 
         async refreshProximity() {
-          this.showToast("Recalculating vectors...");
-          await this.init();
+          const btn = document.getElementById('btnNearby');
+          btn.disabled = true;
+          btn.innerHTML = `<span class="btn-spinner"></span> SCANNING...`;
+          localStorage.removeItem(this.CACHE_KEY_DISCOVERY); // FORCE CACHE PURGE
+          this.backgroundDiscovery(); // Explicitly call discovery here
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.innerHTML = `📍 DISCOVER NEARBY`;
+          }, 2000);
         },
 
         /* Utils */
         getPos() {
           return new Promise(resolve => {
+            console.log("> [BUCKET-V2] Requesting precise geolocation telemetry...");
             // Try GPS (No change here)
             navigator.geolocation.getCurrentPosition(
               p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
               () => {
-                // Fallback to IP
+                console.log("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
                 this.server.withSuccessHandler(res => {
                   if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
                   else {
