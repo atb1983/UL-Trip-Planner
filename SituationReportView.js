@@ -816,6 +816,65 @@ const SituationReportView = {
         .recent-loc-chip:hover { background: rgba(52, 152, 219, 0.15); border-color: var(--accent); transform: translateY(-1px); }
       </style>
     `;
+  },
+
+  /**
+   * Renders a high-end location card for the bucket list and discovery.
+   */
+  renderLocationCard(loc, isDiscovery = false, isSelectionDisabled = false) {
+    const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
+    const isFav = loc.isFavorite;
+    const distBadge = loc.distance ? `<div class="loc-card-badge">📍 ${loc.distance.toFixed(1)} km</div>` : '';
+    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})">Deploy Mission 🏔️</button>` : '';
+    const favIcon = isFav ? '⭐' : '☆';
+    const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
+    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Technical Details">🌐</a>` : '';
+    const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80";
+
+    return `
+      <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
+        <div class="loc-card-visual" style="background-image: url('${bgImg}')">
+          <div class="loc-card-scrim"></div>
+          ${distBadge}
+          <div class="loc-card-fav" onclick="globalToggleFavoriteMarker('${loc.name.replace(/'/g, "\\'")}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
+        </div>
+        <div class="loc-card-body">
+          <div class="loc-card-info"><h4 class="loc-card-name">${loc.name}</h4><p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p></div>
+          <div class="loc-card-footer"><div class="loc-card-meta-actions">${wikiBtn}</div>${selectAction}</div>
+        </div>
+      </div>`;
+  },
+
+  renderLocationTabs() {
+    return `
+      <div class="loc-tabs">
+        <button class="loc-tab active" onclick="globalSwitchLocTab(this, 'saved')">⭐ Saved spots</button>
+        <button class="loc-tab" onclick="globalSwitchLocTab(this, 'discovery')">🛰️ Regional Scan</button>
+      </div>`;
+  },
+
+  getLocationDialogStyles() {
+    const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
+    return `
+      <style>
+        .loc-tabs { display: flex; gap: 8px; margin-bottom: 20px; background: rgba(255,255,255,0.03); padding: 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        .loc-tab { flex: 1; padding: 12px; border: none; background: transparent; color: #777; font-weight: 800; cursor: pointer; border-radius: 8px; transition: 0.3s; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .loc-tab.active { background: ${navColor}; color: #fff; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3); }
+        .loc-modern-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; display: flex; transition: 0.3s; height: 130px; margin-bottom: 12px; }
+        .loc-modern-card:hover { transform: translateY(-2px); border-color: ${navColor}; background: rgba(255,255,255,0.06); }
+        .loc-card-visual { width: 130px; background-size: cover; background-position: center; position: relative; }
+        .loc-card-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 40%, rgba(10,10,10,0.85) 100%); }
+        .loc-card-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.7); padding: 2px 8px; border-radius: 6px; font-size: 9px; font-weight: 900; border: 1px solid rgba(255,255,255,0.1); color: #fff; }
+        .loc-card-fav { position: absolute; bottom: 8px; left: 8px; font-size: 20px; cursor: pointer; transition: 0.2s; z-index: 5; }
+        .loc-card-body { flex: 1; padding: 12px 16px; display: flex; flex-direction: column; justify-content: space-between; }
+        .loc-card-name { margin: 0; font-size: 16px; font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+        .loc-card-desc { font-size: 11px; color: #aaa; margin: 4px 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .loc-card-footer { display: flex; justify-content: space-between; align-items: center; }
+        .loc-card-btn-primary { background: ${navColor}; color: #fff; padding: 6px 12px; border-radius: 8px; border: none; font-size: 10px; font-weight: 900; cursor: pointer; transition: 0.2s; text-transform: uppercase; }
+        .loc-card-btn-primary:hover { filter: brightness(1.2); transform: scale(1.03); }
+        .loc-card-action-icon { opacity: 0.5; text-decoration: none; font-size: 16px; transition: 0.2s; }
+        .loc-card-action-icon:hover { opacity: 1; transform: scale(1.1); }
+      </style>`;
   }
 
 };

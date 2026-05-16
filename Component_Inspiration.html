@@ -52,6 +52,8 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
       ? localPool[Math.floor(Math.random() * localPool.length)]
       : selectionPool[Math.floor(Math.random() * selectionPool.length)];
 
+    if (!rand) return; // Exit if no valid location found
+
     // 4. Mission Idea Generator
     const activities = [
       { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: "https://images.unsplash.com/photo-1516733968668-dbdce39c46ef?auto=format&fit=crop&w=800&q=80" },
@@ -68,7 +70,7 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     const act = activities[Math.floor(Math.random() * activities.length)];
     const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
     const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
-    const city = rand.name.split(',')[0].trim();
+    const city = (rand.name || "Destination").split(',')[0].trim();
     const missionIdea = `${act.label} about ${dist}km near ${city} ${time.label}`;
     
     // 5. Proximity & Travel Metadata
@@ -84,10 +86,11 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     }
     const travelLabel = travelInfo.length > 0 ? ` • ${travelInfo.join(' ')}` : '';
 
-    const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${rand.name.toUpperCase()}`;
+    const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${(rand.name || "DESTINATION").split(',')[0].toUpperCase()}`;
 
+    const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
     inspSlot.innerHTML = `
-      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${act.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 125px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative; transition: all 0.3s;" onclick="window.selectBucketLocation('${rand.name.replace(/'/g, "\\'")}', '${act.val}', '${time.val}')">
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${act.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 125px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative; transition: all 0.3s;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val}', '${time.val}')">
          <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
          <div onclick="window.refreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
          <div style="font-size: 9px; color: rgba(255,255,255,0.6); margin-bottom: 6px; font-weight: 800; letter-spacing: 0.5px;">${fromToLabel}</div>
@@ -96,7 +99,6 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
       </div> <!-- No change here -->
     `;
   };
-  window.generateInspiration = globalGenerateInspiration;
   
   if (cached) {
     handlePlaces(JSON.parse(cached));
@@ -104,6 +106,9 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     google.script.run.withSuccessHandler(handlePlaces).getFavoritePlaces();
   }
 };
+
+window.globalGenerateInspiration = globalGenerateInspiration;
+window.generateInspiration = globalGenerateInspiration;
 
 window.globalRefreshInspiration = function(event) {
   window.globalRefreshInspiration = globalRefreshInspiration; // Expose globally

@@ -87,6 +87,7 @@ window.addEventListener('load', function() {
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
+        if (showDashboard) refreshDashboardExtras();
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');

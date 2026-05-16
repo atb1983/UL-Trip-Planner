@@ -22,7 +22,20 @@
         padding: 15px;
         line-height: 1.4;
       }
-      
+      .place-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.place-name {
+  font-weight: 600;
+}
+
+.distance {
+  margin-left: auto;
+}
       /* Modern Segmented Navigation */
       .tab-navigation {
         display: flex;
@@ -127,8 +140,8 @@
       .place-name { font-weight: 900; font-size: 15px; color: #fff; letter-spacing: 0.3px; margin-bottom: 4px; }
       .dist-badge { 
         display: inline-block; padding: 1px 6px; border-radius: 4px; 
-        background: rgba(0,0,0,0.3); font-size: 9px; font-weight: 900; 
-        color: var(--gold); border: 1px solid rgba(241, 196, 15, 0.2); vertical-align: middle;
+        background: rgba(0,0,0,0.3); font-size: 12px; font-weight: 900; 
+        color: var(--gold); border: 1px solid rgba(160, 131, 12, 0.2); vertical-align: middle;
       }
       .place-desc { font-size: 11px; color: #aaa; line-height: 1.4; margin-top: 6px; }
 
@@ -713,8 +726,10 @@
             </div>
           ` + candidates.map((item, idx) => {
             const dVal = (refCoords?.lat) ? Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
-            const distHtml = (dVal !== null) ? `<span class="dist-badge" style="margin-left: 8px;">📍 ${dVal}km</span>` : '<span class="dist-badge unknown" style="margin-left: 8px;">📍 unknown</span>';
-            const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
+const distHtml = (dVal !== null)
+  ? `<span class="dist-badge">📍 ${dVal}km</span>`
+  : `<span class="dist-badge unknown">📍 unknown</span>`;
+              const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
             return `
               <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
@@ -891,11 +906,18 @@
             card.innerHTML = `
               <div class="card-main">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'">
-                <div class="place-body">
+              <div class="place-body">
+                
+                <div class="place-header">
                   <div class="place-name">${p.name}</div>
                   ${distHtml}
-                  <div class="place-desc">${p.details || 'Destination data synchronized.'}</div>
                 </div>
+
+                <div class="place-desc">
+                  ${p.details || 'Destination data synchronized.'}
+                </div>
+
+              </div>
               </div>
               <div class="card-actions">
                 <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
