@@ -147,12 +147,41 @@
       .btn-icon.fav.active { color: var(--gold); border-color: var(--gold); }
       .btn-icon.danger:hover { color: #ff7675; border-color: #ff7675; background: rgba(231, 76, 60, 0.1); }
 
+      .dist-badge.unknown {
+        opacity: 0.5;
+        border-color: rgba(255, 255, 255, 0.1);
+        color: #888;
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .discovery-checkbox {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        accent-color: var(--accent);
+      }
+
       .btn-select {
         margin-left: auto;
         background: var(--accent); color: #fff;
         border: none; padding: 8px 16px; border-radius: 8px;
         font-size: 10px; font-weight: 900; text-transform: uppercase;
         cursor: pointer; transition: 0.2s;
+      }
+      .btn-spinner {
+        width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.2);
+        border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;
+        display: inline-block; margin-right: 8px; vertical-align: middle;
+      }
+      .card-busy { position: relative; }
+      .card-busy::after {
+        content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.5);
+        z-index: 5; border-radius: 20px; backdrop-filter: blur(2px);
+      }
+      .card-busy-spinner {
+        position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        z-index: 6; width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.2);
+        border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;
       }
       .btn-add:hover { filter: brightness(1.1); transform: translateY(-1px); }
       .btn-select:hover { transform: scale(1.05); filter: brightness(1.1); box-shadow: 0 0 15px rgba(52, 152, 219, 0.3); }
@@ -193,6 +222,13 @@
       .search-container input { width: 100%; padding: 12px 12px 12px 40px; }
       .sort-select { padding: 0 12px; height: 43px; font-weight: 800; cursor: pointer; }
       .search-container .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
+
+      @keyframes pulseHighlight {
+        0% { box-shadow: 0 0 0 0 rgba(241, 196, 15, 0.4); border-color: var(--gold); }
+        70% { box-shadow: 0 0 0 10px rgba(241, 196, 15, 0); border-color: var(--gold); }
+        100% { box-shadow: 0 0 0 0 rgba(241, 196, 15, 0); border-color: var(--glass-border); }
+      }
+      .pulse-highlight { animation: pulseHighlight 2.0s ease-out forwards; }
 
       .hidden { display: none !important; }
       
@@ -321,10 +357,19 @@
           document.getElementById('tab-btn-discovery').classList.toggle('active', !isSaved);
           document.getElementById('tab-btn-discovery').classList.toggle('discovery', !isSaved);
 
-          if (!isSaved && this.state.coords) {
+          if (!isSaved) {
             const modalInput = document.getElementById('modalRefInput');
             if (modalInput && !modalInput.value) {
-              modalInput.value = `${this.state.coords.lat.toFixed(4)}, ${this.state.coords.lon.toFixed(4)}`;
+              const cachedName = localStorage.getItem('user_location_name');
+              const cachedCoords = localStorage.getItem('user_location_coords');
+              if (cachedName) {
+                modalInput.value = cachedName;
+              } else if (cachedCoords) {
+                try {
+                  const c = JSON.parse(cachedCoords);
+                  modalInput.value = `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`;
+                } catch(e) {}
+              }
             }
           }
         },
@@ -349,62 +394,34 @@
           finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
         },
 
-        /**
-         * Manually refreshes the user's location and updates the UI.
-         */
-        async refreshRefLocation() {
-          const btn = document.getElementById('gps-ref-btn');
-          const text = document.getElementById('ref-point-text');
-          if (btn) btn.classList.add('pulsing-gps');
-          if (text) text.innerText = "CALIBRATING...";
-          
-          try {
-            const loc = await this.getPos();
-            if (loc && loc.lat) {
-              this.state.coords = loc;
-              localStorage.setItem('user_location_coords', JSON.stringify(loc));
-              this.updateRefUI(loc);
-              
-              // Update existing items with new distances
-              this.state.items.forEach(p => {
-                if (p.lat && p.lon) p.dist = this.haversine(loc.lat, loc.lon, p.lat, p.lon);
-              });
-              this.render();
-              this.showToast("Position synchronized.");
-            }
-          } catch(e) { this.showToast("GPS Link Failure."); } 
-          finally { if (btn) btn.classList.remove('pulsing-gps'); }
-        },
-
-        updateRefUI(loc) {
-          const text = document.getElementById('ref-point-text');
-          if (!text) return;
-          if (loc && loc.lat) {
-            text.innerText = `FROM: ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
-            text.style.color = 'var(--accent)';
-          } else {
-            text.innerText = "STATION UNKNOWN";
-            text.style.color = '#ff7675';
-          }
-        },
-
         CACHE_KEY_DISCOVERY: 'cached_discovery_items',
         CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
 
-        init() {
+        init(newItemName = null, isUpdate = false) {
           console.log("> [BUCKET-V2] Initializing Archival Link...");
           if (this.state.isBusy) return;
           
           const overlay = document.getElementById('loading-overlay');
+          if (overlay && !isUpdate) {
+            overlay.classList.remove('hidden');
+            overlay.style.opacity = '1';
+          }
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          // UI Optimization: Attempt to use cached coordinates for immediate distance calculation
-          const cached = localStorage.getItem('user_location_coords');
-          if (cached) {
-            console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cached);
+          // UI Optimization: Attempt to use Step 2 location for immediate distance calculation and context
+          const cachedCoords = localStorage.getItem('user_location_coords');
+          const cachedName = localStorage.getItem('user_location_name');
+
+          if (cachedCoords && cachedCoords !== "null") {
+            console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cachedCoords);
             try { 
-              this.state.coords = JSON.parse(cached); 
-              this.updateRefUI(this.state.coords);
+              this.state.coords = JSON.parse(cachedCoords); 
+              
+              // Set initial search center if found in Step 2
+              const modalInput = document.getElementById('modalRefInput');
+              if (modalInput && !modalInput.value) {
+                modalInput.value = cachedName || `${this.state.coords.lat.toFixed(4)}, ${this.state.coords.lon.toFixed(4)}`;
+              }
             } catch(e) {}
           }
 
@@ -418,12 +435,17 @@
               });
             }
 
-            overlay.style.opacity = '0';
-            setTimeout(() => overlay.classList.add('hidden'), 500);
-            this.render();
+            this.render(newItemName);
             
+            if (overlay) {
+              overlay.style.opacity = '0';
+              setTimeout(() => overlay.classList.add('hidden'), 500);
+            }
           }).withFailureHandler(err => this.showError(err.message))
-            .getFavoritePlaces(this.state.coords?.lat, this.state.coords?.lon, this.state.sortBy);
+            .getFavoritePlaces(
+              this.state.coords ? this.state.coords.lat : null, 
+              this.state.coords ? this.state.coords.lon : null, 
+              this.state.sortBy);
         },
 
         /**
@@ -452,7 +474,6 @@
 
           console.log(`> [BUCKET-V2] backgroundDiscovery: Reference resolved at ${loc.lat}, ${loc.lon}`);
           this.state.coords = loc;
-          this.updateRefUI(loc);
 
           const referenceCoords = loc;
 
@@ -552,10 +573,17 @@
         /**
          * Filters the current discovery result by name.
          */
-        filterDiscoveryResults(query) {
+        filterDiscoveryResults() {
           if (!this.state.rawDiscoveryResult) return;
-          const q = query.toLowerCase().trim();
-          const filtered = q ? this.state.rawDiscoveryResult.filter(it => it.name && it.name.toLowerCase().includes(q)) : this.state.rawDiscoveryResult;
+          const q = document.getElementById('modalSearchFilter').value.toLowerCase().trim();
+          const cat = document.getElementById('modalCategoryFilter').value;
+          
+          const filtered = this.state.rawDiscoveryResult.filter(it => {
+            const matchQuery = !q || (it.name && it.name.toLowerCase().includes(q));
+            const itemCat = (it.category || 'Landmark').toLowerCase();
+            const matchCat = cat === 'all' || itemCat === cat;
+            return matchQuery && matchCat;
+          });
           this.showDiscoveryPicker(filtered, true); 
         },
 
@@ -580,6 +608,8 @@
           if (!isPreFiltered) {
              const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
              candidates = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
+             // Reset UI filters when new data arrives
+             document.getElementById('modalCategoryFilter').value = 'all';
           }
 
           if (candidates.length === 0) {
@@ -595,22 +625,32 @@
           const refCoords = this.state.discoveryReference || this.state.coords;
           
           container.innerHTML = `
-            <div class="discovery-item-row" style="background: rgba(255,255,255,0.04); border-bottom: 1px solid var(--border);" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
-              <input type="checkbox" id="discovery-select-all" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
-              <div class="discovery-info">
-                <div class="name" style="color: var(--accent); font-size: 11px;">SELECT ALL SPOTS</div>
-                <div class="meta">${candidates.length} unique travel spots identified</div>
+            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
+              <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
+              <div class="place-body">
+                <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
+                <div class="place-desc">${candidates.length} unique travel spots identified</div>
               </div>
             </div>
           ` + candidates.map((item, idx) => {
-            const dist = (refCoords?.lat) ? `${Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon))}km` : 'Nearby';
+            const dVal = (refCoords?.lat) ? Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
+            const distHtml = (dVal !== null) ? `<div class="dist-badge">📏 ${dVal}km</div>` : '<div class="dist-badge unknown">📍 Distance unknown</div>';
+            const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
+            
             return `
-              <div class="discovery-item-row" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked;">
-                <input type="checkbox" data-idx="${idx}" onclick="event.stopPropagation()">
-                <img src="${item.img}" class="discovery-thumb">
-                <div class="discovery-info">
-                  <div class="name">${item.name}</div>
-                  <div class="meta">📍 ${dist} • ${item.isLocal ? 'Voyage Guide' : 'Wikipedia'}</div>
+              <div class="place-card" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
+                <div class="card-main">
+                  <img src="${item.img}" class="place-image">
+                  <div class="place-body">
+                    <div class="place-name">${item.name}</div>
+                    ${distHtml}
+                    <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
+                  </div>
+                </div>
+                <div class="card-actions">
+                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation()">
+                  <div class="btn-icon" onclick="window.BucketActions.map(${item.lat}, ${item.lon})" title="Tactical Map">📍</div>
+                  ${wikiBtn}
                 </div>
               </div>
             `;
@@ -726,7 +766,7 @@
           });
         },
 
-        render() {
+        render(highlightName = null) {
           const container = document.getElementById('placesGrid');
           const emptyState = document.getElementById('emptyState');
           const countEl = document.getElementById('archive-count');
@@ -755,9 +795,13 @@
           filtered.forEach((p, idx) => {
             const card = document.createElement('div');
             card.className = 'place-card';
+            if (highlightName && p.name === highlightName) {
+              card.id = 'newly-added-item';
+              card.classList.add('pulse-highlight');
+            }
             
             const dVal = p.dist !== undefined ? p.dist : p.distance;
-            const distHtml = (dVal !== undefined && dVal !== null) ? `<div class="dist-badge">📏 ${Math.round(dVal)}km</div>` : '<div class="dist-badge" style="opacity:0.3; border-color:transparent;">📍 ? km</div>';
+            const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📏 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 Location unknown</div>';
             const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Plan trip</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const favActive = p.isFavorite ? 'active' : '';
@@ -787,6 +831,16 @@
             `;
             container.appendChild(card);
           });
+
+          if (highlightName) {
+            setTimeout(() => {
+              const newEl = document.getElementById('newly-added-item');
+              if (newEl) {
+                newEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                newEl.removeAttribute('id');
+              }
+            }, 100);
+          }
         },
 
         async add() {
@@ -804,12 +858,12 @@
 
             input.value = '';
             this.showToast(`✅ Saved: ${res.name}`);
-            await this.init(); // Refresh list to show new item with distances
+            this.init(res.name, true); // Refresh list with localized feedback
           } catch (e) {
             alert("Save Failure: " + e.message);
           } finally {
             btn.disabled = false;
-            btn.innerText = "Add";
+            btn.innerText = "SAVE";
           }
         },
 
@@ -824,13 +878,22 @@
         toggleFavorite(name, isFav, el) {
           const srv = this.server;
           if (srv && typeof srv.toggleFavoriteMarker === 'function') {
-            // Optimistic UI Update
             const card = el.closest('.place-card');
-            if (card) card.classList.add('card-busy');
+            if (card) {
+               card.classList.add('card-busy');
+               const spin = document.createElement('div');
+               spin.className = 'card-busy-spinner';
+               card.appendChild(spin);
+            }
+            
             el.textContent = isFav ? '⭐' : '☆';
             
             srv.withSuccessHandler((success) => {
-              if (card) card.classList.remove('card-busy'); // No change here
+              if (card) {
+                card.classList.remove('card-busy');
+                const spin = card.querySelector('.card-busy-spinner');
+                if (spin) spin.remove();
+              }
               if (!success) {
                 el.textContent = !isFav ? '⭐' : '☆';
                 this.showToast("Sync Error: Persistence failed.");
@@ -906,7 +969,7 @@
           }
 
           this.server.withSuccessHandler(() => { // No change here
-            setTimeout(() => this.init(), 400); // Re-render after animation
+            setTimeout(() => this.init(null, true), 400); // Re-render without full overlay
             this.showToast(`'${name}' removed.`);
           }).deleteFavoritePlace(name);
         },
