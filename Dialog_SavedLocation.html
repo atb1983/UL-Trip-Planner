@@ -508,6 +508,8 @@
             const loc = await this.globalGetPos();
             if (loc && loc.lat) {
               this.state.coords = loc; // Update shared reference point
+              // Sync reference point for dashboard travel estimates
+              localStorage.setItem('user_location_coords', JSON.stringify(loc));
               this.globalRender();    // Recalculate distances for "Saved" tab
               
               this.server.withSuccessHandler(res => {
@@ -515,6 +517,9 @@
                 input.value = name || "Unknown Location";
                 input.style.color = 'var(--accent)';
                 if (clearBtn) clearBtn.style.display = 'block';
+                
+                // Sync base name for dashboard "FROM" label
+                if (name) localStorage.setItem('user_location_name', name);
                 this.globalShowToast("GPS position resolved.");
               }).withFailureHandler(() => {
                 input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
@@ -640,6 +645,10 @@
               this.state.rawDiscoveryResult = nearby;
               this.state.discoveryReference = referenceCoords;
               this.state.discoveryTimestamp = Date.now();
+
+              // PRO UPGRADE: Prime the Dashboard Inspiration engine with these results
+              localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
+
               // Apply current filter selection (including category picked in advance)
               this.globalFilterDiscoveryResults(); 
             } else {
@@ -718,6 +727,11 @@
                if (res && res.success && typeof res.lat === 'number') {
                  targetCoords = { lat: res.lat, lon: res.lon };
                  this.state.resolvedLocations[refInput] = targetCoords;
+                 
+                 // Update dashboard context to match this search origin
+                 localStorage.setItem('user_location_coords', JSON.stringify(targetCoords));
+                 localStorage.setItem('user_location_name', res.name);
+
                  this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
                } else {
                  this.globalShowToast("Location not identified.");
