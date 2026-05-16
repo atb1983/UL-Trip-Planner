@@ -829,8 +829,8 @@ const SituationReportView = {
     const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Start Adventure 🏔️</button>` : '';
     const favIcon = isFav ? '⭐' : '☆';
     const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
-    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Open Technical Wiki">🌐</a>` : '';
-    const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80";
+    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Open Wiki">🌐</a>` : '';
+    const bgImg = loc.img || "https://images.unsplash.com/photo-1573339607881-208e75e4b267?auto=format&fit=crop&w=1200&q=80";
 
     return `
       <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
@@ -849,8 +849,8 @@ const SituationReportView = {
   renderLocationTabs() {
     return `
       <div class="loc-tabs">
-        <button class="loc-tab active" onclick="globalSwitchLocTab(this, 'saved')">My Favorites</button>
-        <button class="loc-tab" onclick="globalSwitchLocTab(this, 'discovery')">Explore Nearby</button>
+        <button class="loc-tab active" onclick="globalSwitchLocTab(this, 'saved')">⭐ My Favorites</button>
+        <button class="loc-tab" onclick="globalSwitchLocTab(this, 'discovery')">🛰️ Explore Nearby</button>
       </div>`;
   },
 
