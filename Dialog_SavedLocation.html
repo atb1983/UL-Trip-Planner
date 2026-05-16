@@ -300,6 +300,19 @@
     <!-- Hidden State Logic -->
     <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
 
+    <!-- Global Header: Shared Search Center & Reference Point -->
+    <div class="search-center-header" style="background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--glass-border); padding: 15px; margin: -15px -15px 20px -15px;">
+        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">🛰️ LOCATION AWARENESS / SEARCH CENTER</label>
+        <div style="display: flex; gap: 10px; align-items: center; background: #000; padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
+          <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
+          <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
+          <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
+          <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Use Current GPS Position">𖦏</span>
+        </div>
+        <div style="font-size: 9px; color: #555; margin-top: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">All distances are calculated from this reference point.</div>
+    </div>
+
+
     <!-- Main Tab Navigation -->
     <div class="tab-navigation">
       <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')">⭐ Saved</button>
@@ -340,17 +353,6 @@
     <!-- VIEW 2: NEARBY DISCOVERY -->
     <div id="view-discovery" class="hidden">
        <div class="add-section" style="padding: 20px; border-color: rgba(155, 89, 182, 0.2); background: linear-gradient(180deg, rgba(155, 89, 182, 0.05) 0%, rgba(10,10,10,0) 100%);">
-          <!-- Reference Point Setup -->
-          <div style="margin-bottom: 18px;">
-            <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">🛰️ SEARCH CENTER</label>
-            <div style="display: flex; gap: 10px; align-items: center; background: #000; padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
-              <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;">
-              <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none';" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
-              <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
-              <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Use Current GPS Position">𖦏</span>
-            </div>
-          </div>
-
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
             <div>
               <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">RADIUS</label>
@@ -480,6 +482,9 @@
           try {
             const loc = await this.globalGetPos();
             if (loc && loc.lat) {
+              this.state.coords = loc; // Update shared reference point
+              this.globalRender();    // Recalculate distances for "Saved" tab
+              
               this.server.withSuccessHandler(res => {
                 const name = (res && typeof res === 'object') ? res.name : res;
                 input.value = name || "Unknown Location";
@@ -554,13 +559,6 @@
           // Fast Load Stage: Fetch saved favorites immediately
           this.server.withSuccessHandler(places => {
             this.state.items = Array.isArray(places) ? places : [];
-            
-            if (this.state.coords?.lat) {
-              console.log("> [BUCKET-V2] init: Calculating distances for saved places using current coords.");
-              this.state.items.forEach(p => {
-                if (p.lat && p.lon) p.dist = window.parent.globalCalculateDistance(this.state.coords.lat, this.state.coords.lon, p.lat, p.lon);
-              });
-            }
 
             this.globalRender(newItemName);
           }).withFailureHandler(err => this.showError(err.message))
@@ -918,8 +916,20 @@ const distHtml = (dVal !== null)
         },
 
         globalSortItems() {
-          const { items, sortBy } = this.state;
+          const { items, sortBy, coords } = this.state;
           if (!items || items.length === 0) return;
+
+          // RECALCULATE DISTANCES based on the current Search Center
+          if (coords && coords.lat) {
+            items.forEach(p => {
+              if (p.lat && p.lon) {
+                p.dist = window.parent.globalCalculateDistance(coords.lat, coords.lon, p.lat, p.lon);
+              }
+            });
+          } else {
+            // Clear computed distances if no reference center set
+            items.forEach(p => delete p.dist);
+          }
 
           items.sort((a, b) => {
             // Unify distance properties (server vs client calculated)
