@@ -269,6 +269,15 @@
       }
       .pulse-highlight { animation: pulseHighlight 2.0s ease-out forwards; }
 
+      .toast { 
+        position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); 
+        background: rgba(0,0,0,0.95); color: #fff; padding: 12px 24px; 
+        border-radius: 30px; z-index: 2000; font-size: 12px; font-weight: 800; 
+        border: 1px solid var(--glass-border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        pointer-events: none; display: none; white-space: nowrap; animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      @keyframes toastIn { from { opacity: 0; bottom: 10px; } to { opacity: 1; bottom: 30px; } }
+
       /* Skeleton Shimmer Animation */
       .shimmer {
         background: linear-gradient(90deg, #111 25%, #222 50%, #111 75%);
@@ -1174,7 +1183,7 @@ const distHtml = (dVal !== null)
           this.server.withSuccessHandler(() => {
             this.state.items = this.state.items.filter(i => i.name !== name);
             setTimeout(() => this.init(null, true), 400); 
-            this.showToast(`'${name}' removed.`);
+            this.showToast(`🗑️ Removed: ${name}`);
           }).deleteFavoritePlace(name);
         },
 
