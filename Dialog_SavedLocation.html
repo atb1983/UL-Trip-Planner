@@ -330,10 +330,10 @@
                 <span class="input-label">🛰️ Search Origin</span>
                <div style="display: flex; gap: 10px; flex: 1; align-items: center; background: #000; padding: 10px 15px; border-radius: 10px; border: 1px solid #333;">
                  <input type="text" id="modalRefInput" placeholder="Search from this location..." style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
-                                  <span id="modal-gps-trigger" onclick="window.BucketActions.modalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
+            <span id="modal-gps-trigger" onclick="window.BucketActions.modalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
 
                </div>
-             </div>
+          </div>
 
           <div style="display: flex; gap: 8px; width: 100%;">
             <select id="modalRadiusSelect" class="sort-select" style="flex: 1; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;">
@@ -344,25 +344,24 @@
               <option value="100000">📏 100 KM Scan</option>
               <option value="200000">📏 200 KM Scan</option>
             </select>
-                      <select id="modalCategoryFilter" onchange="window.BucketActions.filterDiscoveryResults()" 
-                  style="width: 110px; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none;">
-            <option value="all">📂 All Types</option>
-            <option value="nature">🏞️ Nature</option>
-            <option value="historic">🏰 Historic</option>
-            <option value="tourist">📍 Tourist</option>
-          </select>
+            <select id="modalCategoryFilter" onchange="window.BucketActions.filterDiscoveryResults()" 
+                    style="flex: 0.7; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
+              <option value="all">📂 All Types</option>
+              <option value="nature">🏞️ Nature</option>
+              <option value="historic">🏰 Historic</option>
+              <option value="tourist">📍 Tourist</option>
+            </select>
             <button id="modalBtnScan" onclick="window.BucketActions.startDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 FIND SPOTS</button>
           </div>
        </div>
 
-       <!-- Search Filter (Visible after scan) -->
-       <div id="modalFilterContainer" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px;">
-          <div style="position: relative; flex: 1; display: flex; align-items: center;">
-            <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;">🔍</span>
-              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." 
-                   oninput="window.BucketActions.filterDiscoveryResults()"                    style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
-            </div>
-
+       <!-- Result Search Filter (Hidden until scan results present) -->
+       <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
+         <div style="position: relative; flex: 1; display: flex; align-items: center;">
+           <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;">🔍</span>
+             <input type="text" id="modalSearchFilter" placeholder="Filter spots..." 
+                  oninput="window.BucketActions.filterDiscoveryResults()"                    style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
+         </div>
        </div>
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
@@ -578,7 +577,8 @@
               this.state.rawDiscoveryResult = nearby;
               this.state.discoveryReference = referenceCoords;
               this.state.discoveryTimestamp = Date.now();
-              this.showDiscoveryPicker(nearby);
+              // Apply current filter selection (including category picked in advance)
+              this.filterDiscoveryResults(); 
             } else {
               console.log("> [BUCKET-V2] backgroundDiscovery: No new regional highlights identified.");
               if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius/1000}km.</div>`;
@@ -631,6 +631,7 @@
             btn.disabled = true;
             btn.innerHTML = `<span class="btn-spinner"></span> SEARCHING...`;
           }
+            document.getElementById('modalFilterContainer').classList.add('hidden'); // Hide filter when starting a new scan
           if (list) {
             list.innerHTML = `<div style="padding: 60px 40px; text-align: center;"><div class="spinner" style="margin: 0 auto 15px auto;"></div><div class="shimmer-text" style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1px;">SEARCHING NEARBY...</div></div>`;
           }
@@ -691,6 +692,8 @@
           const filterRow = document.getElementById('modalFilterContainer');
           if (!container) return;
 
+          const refCoords = this.state.discoveryReference || this.state.coords;
+
           let candidates = nearby;
           if (!isPreFiltered) {
              const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
@@ -700,19 +703,20 @@
           }
 
           // Sort discovery by distance to show nearest first
-          const ref = this.state.discoveryReference;
           candidates.sort((a, b) => {
-            const distA = ref ? this.haversine(ref.lat, ref.lon, a.lat, a.lon) : 0;
-            const distB = ref ? this.haversine(ref.lat, ref.lon, b.lat, b.lon) : 0;
+            const distA = refCoords ? this.haversine(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
+            const distB = refCoords ? this.haversine(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
             return distA - distB;
           });
 
           if (candidates.length === 0) {
             container.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
             if (btnAdd) btnAdd.disabled = true;
+            if (filterRow) filterRow.classList.add('hidden');
             return;
           }
 
+          if (filterRow) filterRow.classList.remove('hidden');
           if (btnAdd) btnAdd.disabled = false;
           this.state.pendingDiscovery = candidates;
 
@@ -729,7 +733,7 @@
               </div>
             </div>
           ` + candidates.map((item, idx) => {
-            const dVal = (ref?.lat) ? Math.round(this.haversine(ref.lat, ref.lon, item.lat, item.lon)) : null;
+            const dVal = (refCoords?.lat) ? Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
 const distHtml = (dVal !== null)
   ? `<span class="dist-badge">📍 ${dVal}km</span>`
   : `<span class="dist-badge unknown">📍 unknown</span>`;
