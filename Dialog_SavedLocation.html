@@ -7,183 +7,198 @@
       :root {
         --bg: #0a0a0a;
         --card: #141414;
-        --accent: #f1c40f;
+        --accent: #3498db; /* Switched to Nav Blue for a more 'Pro' tech feel */
+        --gold: #f1c40f;
         --text: #f0f0f0;
         --border: #2a2a2a;
-        --glass: rgba(255, 255, 255, 0.03);
+        --glass: rgba(255, 255, 255, 0.04);
+        --glass-border: rgba(255, 255, 255, 0.1);
       }
       body {
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: var(--bg);
         color: var(--text);
         margin: 0;
-        padding: 20px;
-        line-height: 1.5;
-        overflow-x: hidden;
+        padding: 15px;
+        line-height: 1.4;
       }
       
-      /* Header & Stats */
-      .archive-header {
+      /* Modern Segmented Navigation */
+      .tab-navigation {
         display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
+        background: var(--glass);
+        padding: 4px;
+        border-radius: 14px;
+        border: 1px solid var(--glass-border);
+        margin-bottom: 20px;
+      }
+      .tab-btn {
+        flex: 1;
+        padding: 10px;
+        border: none;
+        background: transparent;
+        color: #777;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        cursor: pointer;
+        border-radius: 10px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .tab-btn.active {
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+      }
+      .tab-btn.active.discovery {
+        background: #9b59b6;
+        box-shadow: 0 4px 12px rgba(155, 89, 182, 0.3);
+      }
+
+      /* Pro Input Panel */
+      .add-section { 
+        background: rgba(255,255,255,0.02); 
+        border: 1px solid var(--glass-border); 
+        border-radius: 16px; 
+        padding: 16px; 
         margin-bottom: 25px;
-        border-bottom: 1px solid var(--border);
-        padding-bottom: 12px;
       }
-      .header-title h2 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; color: var(--accent); text-transform: uppercase; }
-      .header-stats { text-align: right; }
-      .stat-badge { font-size: 10px; font-weight: 800; background: var(--glass); padding: 4px 10px; border-radius: 20px; color: #888; border: 1px solid rgba(255,255,255,0.05); }
-
-      /* Add Form - Integrated into a technical panel */
-      .add-section { background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 15px; margin-bottom: 25px; position: relative; }
-      .input-row { display: flex; gap: 10px; align-items: center; }
-      .input-row input {
-        flex: 1.5; background: #000; border: 1px solid #333; border-radius: 8px; padding: 12px 15px; color: #fff; outline: none; font-size: 14px; transition: border-color 0.3s;
+      .input-group {
+        display: flex;
+        background: #000;
+        border: 1px solid #333;
+        border-radius: 10px;
+        padding: 4px;
+        transition: border-color 0.3s;
       }
-      .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(241, 196, 15, 0.2); }
-      .btn-add { background: var(--accent); color: #000; border: none; padding: 0 15px; border-radius: 8px; font-weight: 900; cursor: pointer; transition: all 0.2s; font-size: 12px; text-transform: uppercase; height: 40px; display: flex; align-items: center; justify-content: center; }
-      .btn-add:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
-      .btn-add:disabled { opacity: 0.5; cursor: not-allowed; }
-
-      /* Toolbar (Search & Nearby) */
-      .toolbar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; background: var(--glass); border: 1px solid var(--border); border-radius: 12px; padding: 8px 15px; }
-      .search-box { flex: 1; position: relative; }
-      .search-box input { width: 100%; background: transparent; border: none; padding: 10px 0 10px 30px; color: #eee; font-size: 13px; outline: none; }
-      .search-box input:focus {
-        box-shadow: none;
-        border-color: transparent;
+      .input-group:focus-within { border-color: var(--accent); }
+      .input-group input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        padding: 10px 12px;
+        color: #fff;
+        font-size: 14px;
+        outline: none;
       }
-      .search-icon { position: absolute; left: 0; top: 50%; transform: translateY(-50%); opacity: 0.4; font-style: normal; }
-      .btn-nearby { background: rgba(52, 152, 219, 0.1); border: 1px solid #3498db; color: #3498db; padding: 10px 15px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
-      .btn-nearby:hover { background: #3498db; color: #fff; }
-      .sort-select { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: #eee; font-size: 11px; font-weight: 800; outline: none; cursor: pointer; }
+      .btn-add {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        padding: 0 16px;
+        border-radius: 8px;
+        font-weight: 900;
+        font-size: 11px;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
 
       /* Card List */
       .places-container { display: flex; flex-direction: column; gap: 15px; }
       .place-card {
-        background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; /* Changed to hidden for notes collapse */
-        display: flex; flex-direction: column; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
+        background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+        position: relative;
+        animation: cardEntrance 0.5s ease-out backwards;
       }
-      .place-card:hover { border-color: #444; transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+      @keyframes cardEntrance {
+        from { opacity: 0; transform: translateY(15px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .place-card:hover { 
+        border-color: var(--accent); 
+        background: rgba(255,255,255,0.06); 
+        transform: translateY(-2px); 
+      }
       
-      .card-main { display: flex; padding: 15px; gap: 15px; align-items: flex-start; }
-      .place-image { width: 85px; height: 85px; border-radius: 10px; object-fit: cover; background: #000; border: 1px solid rgba(255,255,255,0.05); }
+      .card-main { display: flex; padding: 16px; gap: 16px; align-items: center; }
+      .place-image { 
+        width: 70px; height: 70px; border-radius: 12px; 
+        object-fit: cover; background: #000; 
+        border: 1px solid var(--glass-border);
+        flex-shrink: 0;
+      }
 
       .place-body { flex: 1; min-width: 0; }
-      .place-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
-      .place-name { font-weight: 800; font-size: 16px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .place-dist { font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 0.5px; opacity: 0.8; }
-      .place-desc { font-size: 12px; color: #888; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
-
-      .card-actions { display: flex; gap: 8px; padding: 0 15px 15px 15px; }
-      .btn-action { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: #ccc; font-size: 10px; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: all 0.2s; }
-      .btn-action:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: #555; }
-      .place-card.is-favorite { border-color: rgba(241, 196, 15, 0.3); background: linear-gradient(145deg, rgba(241, 196, 15, 0.05), var(--card)); }
-      .btn-action.mini { flex: 0 0 32px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; }
-      .btn-action.primary { background: rgba(52, 152, 219, 0.15); color: #3498db; border-color: #3498db; }
-      .btn-action.success { background: rgba(46, 204, 113, 0.15); color: #2ecc71; border-color: #2ecc71; }
-      .btn-action.danger { flex: 0 0 32px; color: #ff7675; font-size: 14px; }
-      .btn-action.danger:hover { background: rgba(231, 76, 60, 0.2); border-color: #e74c3c; }
-      
-      /* Notes Section */
-      .place-notes-wrapper { position: relative; border-top: 1px solid rgba(255,255,255,0.03); }
-      .place-notes { width: 100%; background: #000; border: none; padding: 12px 15px; color: #bdc3c7; font-size: 11px; font-style: italic; resize: none; outline: none; max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out, padding 0.3s ease-out; }
-      .place-notes.expanded { max-height: 150px; padding-top: 12px; padding-bottom: 12px; }
-      .place-notes:focus { color: #fff; background: rgba(255,255,255,0.02); }
-      .notes-toggle-btn {
-        position: absolute; top: 0; right: 0; background: rgba(255,255,255,0.05); border: none; color: #888; font-size: 10px; padding: 4px 8px; border-bottom-left-radius: 8px; cursor: pointer; transition: all 0.2s; z-index: 1;
+      .place-name { font-weight: 900; font-size: 15px; color: #fff; letter-spacing: 0.3px; margin-bottom: 4px; }
+      .dist-badge { 
+        display: inline-block; padding: 2px 8px; border-radius: 6px; 
+        background: rgba(0,0,0,0.3); font-size: 9px; font-weight: 900; 
+        color: var(--gold); border: 1px solid rgba(241, 196, 15, 0.2);
       }
-      .notes-toggle-btn:hover { background: rgba(52, 152, 219, 0.2); color: var(--accent); }
-      .sync-indicator { 
-        position: absolute; bottom: 8px; right: 12px; font-size: 10px; color: #2ecc71; 
-        opacity: 0; transition: opacity 0.3s; pointer-events: none; font-weight: 800;
+      .place-desc { font-size: 11px; color: #aaa; line-height: 1.4; margin-top: 6px; }
+
+      .card-actions { 
+        display: flex; align-items: center; gap: 8px; 
+        padding: 12px 16px; background: rgba(0,0,0,0.2);
+        border-top: 1px solid var(--glass-border);
       }
-      .syncing .sync-indicator { opacity: 1; }
-
-      /* Empty State */
-      .empty-state {
-        text-align: center; padding: 50px 20px; color: #888; font-size: 14px;
-        background: var(--glass); border: 1px dashed var(--border); border-radius: 12px;
-        margin-top: 20px;
-      }
-      .empty-state .icon { font-size: 40px; margin-bottom: 15px; }
-
-      /* Global States */
-      #loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: opacity 0.5s; }
-      
-      /* Inline Activity Indicators */
-      .card-busy { opacity: 0.6; pointer-events: none; filter: grayscale(0.5); }
-      .card-busy::after {
-        content: "⌛ SYNCING..."; position: absolute; inset: 0; background: rgba(0,0,0,0.4);
-        display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: var(--accent); border-radius: 14px;
-      }
-      
-      @keyframes shimmer { 0% { opacity: 0.3; } 50% { opacity: 0.7; } 100% { opacity: 0.3; } }
-      .shimmer-text { animation: shimmer 1.5s infinite; }
-
-      .btn-spinner { 
-        width: 12px; height: 12px; border: 2px solid rgba(0,0,0,0.2); border-top-color: #000; 
-        border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; margin-right: 8px; vertical-align: middle;
-      }
-
-      .spinner { width: 40px; height: 40px; border: 3px solid rgba(241, 196, 15, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
-      @keyframes spin { 100% { transform: rotate(360deg); } }
-      .loading-msg { font-size: 11px; font-weight: 800; color: #666; letter-spacing: 2px; text-transform: uppercase; }
-
-      /* Modal Overlay System */
-      .modal-overlay {
-        position: fixed; inset: 0;
-        background: rgba(0, 0, 0, 0.9);
-        z-index: 10000;
+      .btn-icon {
+        width: 32px; height: 32px; border-radius: 8px;
         display: flex; align-items: center; justify-content: center;
-        backdrop-filter: blur(8px);
+        background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border);
+        color: #888; cursor: pointer; transition: all 0.2s; font-size: 14px;
       }
+      .btn-icon:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: #777; }
+      .btn-icon.fav.active { color: var(--gold); border-color: var(--gold); }
+      .btn-icon.danger:hover { color: #ff7675; border-color: #ff7675; background: rgba(231, 76, 60, 0.1); }
+
+      .btn-select {
+        margin-left: auto;
+        background: var(--accent); color: #fff;
+        border: none; padding: 8px 16px; border-radius: 8px;
+        font-size: 10px; font-weight: 900; text-transform: uppercase;
+        cursor: pointer; transition: 0.2s;
+      }
+      .btn-add:hover { filter: brightness(1.1); transform: translateY(-1px); }
+      .btn-select:hover { transform: scale(1.05); filter: brightness(1.1); box-shadow: 0 0 15px rgba(52, 152, 219, 0.3); }
       
-      /* GPS Animation */
-      @keyframes pulse-gps {
-        0% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(1.3); opacity: 0.7; }
-        100% { transform: scale(1); opacity: 1; }
+      /* Terminal Style Notes */
+      .place-notes-wrapper { background: #000; padding: 0; transition: all 0.3s ease; border-top: 1px solid rgba(255,255,255,0.05); }
+      .place-notes { 
+        width: 100%; background: transparent; border: none; padding: 0 15px; 
+        color: #00d2ff; font-family: 'Consolas', monospace; font-size: 10px; 
+        max-height: 0; overflow: hidden; transition: 0.3s; resize: none;
       }
-      .pulsing-gps { animation: pulse-gps 1.2s infinite ease-in-out; color: var(--accent) !important; }
+      .place-notes.expanded { max-height: 80px; padding: 12px 15px; }
+      .notes-toggle { 
+        padding: 4px 12px; font-size: 8px; font-weight: 900; color: #555; 
+        text-align: center; cursor: pointer; text-transform: uppercase;
+      }
+      .notes-toggle:hover { color: var(--accent); }
 
-      /* Tooltip pattern for Dialog */
-      .has-tooltip { position: relative; }
-      .custom-tooltip {
-        visibility: hidden; position: absolute; bottom: 125%; left: 50%; transform: translateX(-50%);
-        background: #111; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 10px;
-        white-space: nowrap; border: 1px solid #444; z-index: 10; opacity: 0; transition: 0.2s; pointer-events: none;
+      /* Search Bar Overlay */
+      .toolbar { 
+        display: flex; 
+        gap: 10px; 
+        margin-bottom: 20px; 
+        align-items: center; 
       }
-      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; bottom: 135%; }
-      .tooltip-left .custom-tooltip { left: 0; transform: none; }
-      .tooltip-right .custom-tooltip { left: auto; right: 0; transform: none; }
-      
-      /* Discovery Picker UI */
-      #discovery-picker-overlay .modal-content { max-width: 450px; border-color: #3498db; }
-      #discovery-picker-overlay .modal-header { background: rgba(52, 152, 219, 0.1); }
-      #discovery-picker-overlay .modal-header h3 { color: #3498db; font-size: 16px; }
-      .discovery-item-row { 
-        display: flex; align-items: center; gap: 12px; padding: 12px 15px; 
-        border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: background 0.2s; 
+      .search-container { 
+        position: relative; 
+        flex: 1;
       }
-      .discovery-item-row:hover { background: rgba(52, 152, 219, 0.08); }
-      .discovery-item-row input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: #3498db; margin: 0; }
-      .discovery-thumb { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
-      .discovery-info { flex: 1; min-width: 0; }
-      .discovery-info .name { font-weight: 800; font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
-      .discovery-info .meta { font-size: 10px; color: var(--accent); opacity: 0.8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
-      .picker-footer { padding: 15px; display: flex; gap: 10px; background: #111; border-top: 1px solid var(--border); }
+      .search-container input, .sort-select {
+        background: var(--glass); 
+        border: 1px solid var(--glass-border);
+        border-radius: 12px; 
+        color: #fff; 
+        font-size: 13px; 
+        outline: none;
+      }
+      .search-container input { width: 100%; padding: 12px 12px 12px 40px; }
+      .sort-select { padding: 0 12px; height: 43px; font-weight: 800; cursor: pointer; }
+      .search-container .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
 
-      .btn-primary-compact {
-        background: #3498db; color: #fff; border: none; padding: 6px 12px; border-radius: 6px;
-        font-size: 9px; font-weight: 900; text-transform: uppercase; cursor: pointer;
-        transition: all 0.2s; margin-left: auto; height: 32px;
-      }
-      .btn-primary-compact:hover { filter: brightness(1.1); transform: translateY(-1px); }
-
-      .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 12px 24px; border-radius: 50px; font-size: 12px; font-weight: 800; z-index: 1000; display: none; border: 1px solid var(--accent); box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
       .hidden { display: none !important; }
+      
+      #loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.5s; }
+      .spinner { width: 40px; height: 40px; border: 3px solid rgba(52, 152, 219, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+      @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
@@ -204,21 +219,20 @@
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved">
       <div class="add-section">
-        <label style="font-size: 9px; font-weight: 800; color: #555; text-transform: uppercase; display: block; margin-bottom: 8px;">Add New Location</label>
-        <div class="input-row">
+        <div class="input-group">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" onkeydown="if(event.key==='Enter') window.BucketActions.add()">
-          <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">Add</button>
+          <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">ARCHIVE</button>
         </div>
       </div>
 
       <div class="toolbar">
-        <div class="search-box">
-          <i class="search-icon">🔍</i>
-          <input type="text" id="searchInput" placeholder="Search saved destinations..." oninput="window.BucketActions.filter(this.value)" style="padding-left: 28px;">
+        <div class="search-container">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" placeholder="Filter archived intelligence..." oninput="window.BucketActions.filter(this.value)">
         </div>
         <select class="sort-select" onchange="window.BucketActions.setSort(this.value)">
-          <option value="title">A-Z</option>
-          <option value="distance">DIST</option>
+          <option value="title">ALPHA</option>
+          <option value="distance">PROXIMITY</option>
         </select>
       </div>
 
@@ -295,8 +309,13 @@
           this.state.activeTab = tabId;
           const isSaved = tabId === 'saved';
           
-          document.getElementById('view-saved').classList.toggle('hidden', !isSaved);
-          document.getElementById('view-discovery').classList.toggle('hidden', isSaved);
+          if (isSaved) {
+            document.getElementById('view-saved').classList.remove('hidden');
+            document.getElementById('view-discovery').classList.add('hidden');
+          } else {
+            document.getElementById('view-saved').classList.add('hidden');
+            document.getElementById('view-discovery').classList.remove('hidden');
+          }
           
           document.getElementById('tab-btn-saved').classList.toggle('active', isSaved);
           document.getElementById('tab-btn-discovery').classList.toggle('active', !isSaved);
@@ -450,7 +469,6 @@
             if (nearby && Array.isArray(nearby) && nearby.length > 0) {
               this.state.rawDiscoveryResult = nearby;
               this.state.discoveryReference = referenceCoords;
-              localStorage.setItem(this.CACHE_KEY_DISCOVERY, JSON.stringify({ timestamp: Date.now(), items: nearby }));
               this.showDiscoveryPicker(nearby);
             } else {
               console.log("> [BUCKET-V2] backgroundDiscovery: No new regional highlights identified.");
@@ -597,13 +615,13 @@
               </div>
             `;
           }).join('');
-
-          document.getElementById('discovery-picker-overlay').classList.remove('hidden');
+          
+          document.getElementById('discovery-actions-footer').classList.remove('hidden');
         },
 
         closeDiscoveryPicker() {
-          document.getElementById('discovery-picker-overlay').classList.add('hidden');
           this.state.pendingDiscovery = [];
+          document.getElementById('discovery-actions-footer').classList.add('hidden');
         },
 
         saveSelectedDiscovery() {
@@ -624,7 +642,8 @@
           this.server.withSuccessHandler(() => {
             this.showToast(`✅ Successfully archived ${selected.length} locations.`);
             this.closeDiscoveryPicker();
-            this.init(); // Reload saved items
+            this.switchTab('saved'); // Return to saved collection
+            this.init(); // Refresh the list
           }).withFailureHandler(err => {
             this.showToast("Batch save failed.");
             btn.disabled = false;
@@ -667,9 +686,14 @@
           }
         },
 
+        filter(val) {
+          this.state.query = val;
+          this.render();
+        },
+
         setSort(mode) {
           this.state.sortBy = mode;
-          this.init();
+          this.render();
         },
 
         sortItems() {
@@ -725,51 +749,33 @@
           filtered.forEach((p, idx) => {
             const card = document.createElement('div');
             card.className = 'place-card';
-            if (p.isFavorite) card.classList.add('is-favorite');
             
-            const distHtml = (p.dist !== undefined && p.dist !== null) ? `<span class="place-dist" style="font-size: 10px; opacity: 0.6;">📍 ${Math.round(p.dist)}km away</span>` : '<span class="place-dist" style="opacity:0.3;">📍 Distance unknown</span>';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-primary-compact" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Select</button>`;
+            const distHtml = (p.dist !== undefined && p.dist !== null) ? `<div class="dist-badge">📏 ${Math.round(p.dist)}km</div>` : '';
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Deploy mission</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
-            const wikiBtn = p.wiki ? `<button class="btn-action mini" onclick="window.open('${p.wiki}', '_blank')" title="Open Source Reference">📖</button>` : '';
+            const favActive = p.isFavorite ? 'active' : '';
+            const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
             card.innerHTML = `
               <div class="card-main">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image">
                 <div class="place-body">
-                    <div class="place-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
-                    <div style="display:flex; flex-direction:column; min-width:0;">
-                      <span class="place-name">${p.name}</span>
-                      ${distHtml}
-                    </div>
-                    <span onclick="window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)" style="cursor:pointer; font-size:18px; margin-left:10px;">${favIcon}</span>
-                  </div>
-                  <div class="place-desc">${p.details || 'Technical reconnaissance pending...'}</div>
+                  <div class="place-name">${p.name}</div>
+                  ${distHtml}
+                  <div class="place-desc">${p.details || 'Technical recon synchronized.'}</div>
                 </div>
-                <div id="card-overlay-${idx}" class="hidden"></div>
               </div>
               <div class="card-actions">
-                <div class="has-tooltip tooltip-left">
-                  <button class="btn-action mini" onclick="window.BucketActions.map(${p.lat}, ${p.lon})">📍</button>
-                  <div class="custom-tooltip">View on Maps</div>
-                </div>
-                <div class="has-tooltip">
-                  ${wikiBtn}
-                  <div class="custom-tooltip">Wikipedia</div>
-                </div>
-                <div class="has-tooltip">
-                  <button class="btn-action mini" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')">📋</button>
-                  <div class="custom-tooltip">Copy Name</div>
-                </div>
-                <div class="has-tooltip">
-                  <button class="btn-action danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)">🗑️</button>
-                  <div class="custom-tooltip">Delete</div>
-                </div>
+                <div class="btn-icon fav ${favActive}" onclick="window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
+                <div class="btn-icon" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="Tactical Map">📍</div>
+                ${wikiBtn}
+                <div class="btn-icon" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Intelligence">📋</div>
+                <div class="btn-icon danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Purge Record">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
                 <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
-                <button class="notes-toggle-btn" onclick="window.BucketActions.toggleNotes(${idx}, this)" title="Toggle Notes">...</button>
-                <span class="sync-indicator">SAVED ✓</span>
+                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">Technical Log</div>
               </div>
             `;
             container.appendChild(card);
