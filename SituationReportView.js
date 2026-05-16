@@ -107,9 +107,9 @@ const SituationReportView = {
     const recommendedTag = isRecommended ? `<span style="color:${logisticsColor}; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
     
     // Popover Context attributes
-    const tuneAttr = canTune ? `data-logic-key="${logicContext.key}" data-logic-type="${logicContext.type}" data-section="${logicContext.section}"` : "";
-    const contextAttr = `data-name="${cleanNameForJs}" data-display-name="${(displayName || '').replace(/"/g, '&quot;')}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon="${icon}" data-img="${img}" data-desc="${desc.replace(/"/g, '&quot;')}" data-temp="${temp}"`;
-    const clickHandler = `onclick="globalOpenUnifiedGearDialog(event, this, 'edit')"`;
+    const tuneAttr = canTune ? `data-logic-key=${JSON.stringify(logicContext.key)} data-logic-type=${JSON.stringify(logicContext.type)} data-section=${JSON.stringify(logicContext.section)}` : "";
+    const contextAttr = `data-name=${JSON.stringify(cleanNameForJs)} data-display-name=${JSON.stringify(displayName || '')} data-weight="${weight}" data-category=${JSON.stringify(category)} data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon=${JSON.stringify(icon)} data-img=${JSON.stringify(img)} data-desc=${JSON.stringify(desc)} data-temp=${JSON.stringify(temp)}`;
+    const clickHandler = `onclick="window.globalOpenUnifiedGearDialog(event, this, 'edit')"`;
 
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
     const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
@@ -119,7 +119,7 @@ const SituationReportView = {
                `<span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>` +
                `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +
              `</div>` +
-             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); globalTogglePackItem(this, '${escapedName}')" data-name="${cleanNameForJs}" data-norm-name="${normName}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
+             `<span class="pack-icon ${activeClass}" onclick="event.stopPropagation(); globalTogglePackItem(this, ${JSON.stringify(cleanNameForJs)})" data-name=${JSON.stringify(cleanNameForJs)} data-norm-name=${JSON.stringify(normName)} data-weight="${weight}" data-category=${JSON.stringify(category)} data-cons="${isConsumable}" data-worn="${isWorn}" title="${isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item')}">${packEmoji}</span>` +
            `</span>`;
   },
 
@@ -797,7 +797,7 @@ const SituationReportView = {
    */
   renderRecentLocationChip(loc) {
     return ` 
-      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})"
+      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
@@ -826,18 +826,18 @@ const SituationReportView = {
     const isFav = loc.isFavorite;
     const escapedName = loc.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const distBadge = loc.distance ? `<div class="loc-card-badge">📍 ${loc.distance.toFixed(1)} km</div>` : '';
-    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Deploy Mission 🏔️</button>` : '';
+    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Start Adventure 🏔️</button>` : '';
     const favIcon = isFav ? '⭐' : '☆';
     const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
-    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Technical Details">🌐</a>` : '';
+    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Discovery Link">🌐</a>` : '';
     const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80";
 
     return `
       <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
-        <div class="loc-card-visual" style="background-image: url('${bgImg}')">
+        <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${escapedName}'), '_blank')" title="View photos on Google Images">
           <div class="loc-card-scrim"></div>
           ${distBadge}
-          <div class="loc-card-fav" onclick="globalToggleFavoriteMarker('${escapedName}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
+          <div class="loc-card-fav" onclick="event.stopPropagation(); globalToggleFavoriteMarker('${escapedName}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
         </div>
         <div class="loc-card-body">
           <div class="loc-card-info"><h4 class="loc-card-name">${loc.name}</h4><p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p></div>
@@ -849,8 +849,8 @@ const SituationReportView = {
   renderLocationTabs() {
     return `
       <div class="loc-tabs">
-        <button class="loc-tab active" onclick="globalSwitchLocTab(this, 'saved')">⭐ Saved spots</button>
-        <button class="loc-tab" onclick="globalSwitchLocTab(this, 'discovery')">🛰️ Regional Scan</button>
+        <button class="loc-tab active" onclick="globalSwitchLocTab(this, 'saved')">My Favorites</button>
+        <button class="loc-tab" onclick="globalSwitchLocTab(this, 'discovery')">Explore Nearby</button>
       </div>`;
   },
 
