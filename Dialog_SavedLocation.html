@@ -345,7 +345,7 @@
        </div>
 
        <!-- Search Filter (Visible after scan) -->
-       <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px;">
+       <div id="modalFilterContainer" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px;">
           <div style="position: relative; flex: 1; display: flex; align-items: center;">
             <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;">🔍</span>
               <input type="text" id="modalSearchFilter" placeholder="Filter spots..." 
@@ -357,6 +357,7 @@
             <option value="nature">Nature</option>
             <option value="historic">Historic</option>
             <option value="tourist">Tourist</option>
+          </select>
        </div>
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
@@ -619,7 +620,6 @@
           const refInput = document.getElementById('modalRefInput')?.value.trim();
           
           document.getElementById('modalSearchFilter').value = "";
-          document.getElementById('modalFilterContainer').classList.add('hidden');
           document.getElementById('discovery-actions-footer').classList.add('hidden');
           
           if (btn) {
@@ -695,20 +695,19 @@
           }
 
           // Sort discovery by distance to show nearest first
+          const ref = this.state.discoveryReference;
           candidates.sort((a, b) => {
-            const distA = refCoords ? this.haversine(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
-            const distB = refCoords ? this.haversine(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
+            const distA = ref ? this.haversine(ref.lat, ref.lon, a.lat, a.lon) : 0;
+            const distB = ref ? this.haversine(ref.lat, ref.lon, b.lat, b.lon) : 0;
             return distA - distB;
           });
 
           if (candidates.length === 0) {
             container.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
             if (btnAdd) btnAdd.disabled = true;
-            if (filterRow) filterRow.classList.add('hidden');
             return;
           }
 
-          if (filterRow) filterRow.classList.remove('hidden');
           if (btnAdd) btnAdd.disabled = false;
           this.state.pendingDiscovery = candidates;
 
