@@ -759,7 +759,7 @@
             }
             container.innerHTML = message;
             if (btnAdd) btnAdd.disabled = true;
-            if (filterRow) filterRow.classList.add('hidden');
+            if (filterRow && !isPreFiltered) filterRow.classList.add('hidden');
             return;
           }
 
