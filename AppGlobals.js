@@ -1478,7 +1478,7 @@ function saveFavoritePlace(place) {
 }
 
 function updateFavoriteNote(name, note) {
-  const places = getFavoritePlaces();
+  const places = getFavoritePlaces(null, null); // Skip distance calculations for data update
   const target = name.trim().toLowerCase();
   const idx = places.findIndex(p => p.name.trim().toLowerCase() === target);
   if (idx > -1) {
@@ -1517,6 +1517,29 @@ function validateLocation(query) {
     // Return object instead of throwing to prevent client-side "validating..." hang
     return { success: false, error: e.message };
   }
+}
+
+/**
+ * RPC: Resolves coordinates to a city name or validates a query string.
+ */
+function reverseGeocode(lat, lon, query = null) {
+  try {
+    const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+    if (!apiKey) throw new Error("API Key missing.");
+
+    let url = query 
+      ? `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${apiKey}`
+      : `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${apiKey}`;
+
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const data = JSON.parse(res.getContentText());
+
+    if (res.getResponseCode() !== 200 || !data || data.length === 0) return { success: false, name: query || "Unknown" };
+
+    const loc = data[0];
+    const name = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
+    return { success: true, name: name, lat: loc.lat, lon: loc.lon };
+  } catch (e) { return { success: false, error: e.message }; }
 }
 
 function deleteFavoritePlace(name) {
