@@ -80,9 +80,9 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     let travelInfo = [];
     if (distanceVal > 0) {
       // Always show car travel time
-      travelInfo.push(window.estimateTravelTime(distanceVal, 'car'));
+      travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'car'));
       // Show cycling time only for reasonable distances (< 50km)
-      if (distanceVal < 50) travelInfo.push(window.estimateTravelTime(distanceVal, 'cycle'));
+      if (distanceVal < 50) travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'cycle'));
     }
     const travelLabel = travelInfo.length > 0 ? ` • ${travelInfo.join(' ')}` : '';
 
@@ -158,8 +158,7 @@ window.globalRefreshInspiration = function(event) {
   }
 };
 
-window.globalEstimateTravelTime = function(dist, mode = 'car') {
-  window.globalEstimateTravelTime = globalEstimateTravelTime; // Expose globally
+function globalEstimateTravelTime(dist, mode = 'car') {
   if (!dist || dist <= 0) return '';
   
   const speeds = { 
@@ -175,5 +174,6 @@ window.globalEstimateTravelTime = function(dist, mode = 'car') {
   const m = Math.round(totalMinutes % 60);
   const timeStr = (h > 0) ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
   return `${icons[mode] || '📍'} ~${timeStr}`;
-};
+}
+window.globalEstimateTravelTime = globalEstimateTravelTime;
 </script>

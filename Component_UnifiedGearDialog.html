@@ -65,7 +65,8 @@ let _unifiedState = { // Changed to let, as it's internal state
     unit: 'kg', // 'kg' or 'g'
     isRec: false, logicKey: '', logicType: '', logicSection: '',
     selectedTempRange: 'any' // Initialize selected temp range
-  }
+  },
+  activeAutocompleteItem: -1
 };
 
 function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = null) {
@@ -84,7 +85,8 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
       unit: 'kg',
       isRec: false, logicKey: '', logicType: '', logicSection: sectionKey,
       selectedTempRange: 'any' // Initialize selected temp range
-    }
+    },
+    activeAutocompleteItem: -1
   };
 
   // 2. Hydrate Data
@@ -513,9 +515,6 @@ function _isFuzzyMatch(query, targetName) {
 
   return false;
 }
-
-// Keyboard navigation for autocomplete
-window._unifiedState.activeAutocompleteItem = -1; // Initialize active item index
 
 function _handleAutocompleteKeydown(event) {
   const dropdown = document.getElementById('unified-autocomplete');
