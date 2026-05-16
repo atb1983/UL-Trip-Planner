@@ -339,19 +339,22 @@
 
     <!-- VIEW 2: NEARBY DISCOVERY -->
     <div id="view-discovery" class="hidden">
-       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.3); background: rgba(52, 152, 219, 0.03);">
+       <div class="add-section" style="padding: 20px; border-color: rgba(155, 89, 182, 0.2); background: linear-gradient(180deg, rgba(155, 89, 182, 0.05) 0%, rgba(10,10,10,0) 100%);">
           <!-- Reference Point Setup -->
-             <div style="display: flex; align-items: center; margin-bottom: 15px;">
-                <label class="input-label" for="modalRefInput">🛰️ Search Center</label>
-               <div style="display: flex; gap: 10px; flex: 1; align-items: center; background: #000; padding: 10px 15px; border-radius: 10px; border: 1px solid #333;">
-                 <input type="text" id="modalRefInput" placeholder="Search from this location..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
-            <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
-
-               </div>
+          <div style="margin-bottom: 18px;">
+            <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">🛰️ SEARCH CENTER</label>
+            <div style="display: flex; gap: 10px; align-items: center; background: #000; padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
+              <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;">
+              <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none';" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
+              <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
+              <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Use Current GPS Position">𖦏</span>
+            </div>
           </div>
 
-          <div style="display: flex; gap: 8px; width: 100%;">
-            <select id="modalRadiusSelect" class="sort-select" aria-label="Search radius" style="flex: 1; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div>
+              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">RADIUS</label>
+              <select id="modalRadiusSelect" class="sort-select" aria-label="Search radius" style="width: 100%; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;">
               <option value="5000">📏 5 KM Scan</option>
               <option value="10000" selected>📏 10 KM Scan</option>
               <option value="25000">📏 25 KM Scan</option>
@@ -359,15 +362,19 @@
               <option value="100000">📏 100 KM Scan</option>
               <option value="200000">📏 200 KM Scan</option>
             </select>
-            <select id="modalCategoryFilter" aria-label="Place category" onchange="window.globalBucketActions.globalFilterDiscoveryResults()" 
-                    style="flex: 0.7; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
+            </div>
+            <div>
+              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">CATEGORY</label>
+              <select id="modalCategoryFilter" aria-label="Place category" onchange="window.globalBucketActions.globalFilterDiscoveryResults()" 
+                    style="width: 100%; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
               <option value="all">📂 All Types</option>
               <option value="nature">🏞️ Nature</option>
               <option value="historic">🏰 Historic</option>
               <option value="tourist">📍 Tourist</option>
             </select>
-            <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 FIND SPOTS</button>
+            </div>
           </div>
+          <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);">🚀 START REGIONAL SCAN</button>
        </div>
 
        <!-- Result Search Filter (Hidden until scan results present) -->
@@ -465,6 +472,8 @@
         async globalModalGpsSync() {
           const trigger = document.getElementById('modal-gps-trigger');
           const input = document.getElementById('modalRefInput');
+          const clearBtn = document.getElementById('modal-clear-ref');
+          
           if (trigger) trigger.classList.add('pulsing-gps');
           if (input) input.value = "RESOLVING GPS...";
           
@@ -475,10 +484,12 @@
                 const name = (res && typeof res === 'object') ? res.name : res;
                 input.value = name || "Unknown Location";
                 input.style.color = 'var(--accent)';
+                if (clearBtn) clearBtn.style.display = 'block';
                 this.globalShowToast("GPS position resolved.");
               }).withFailureHandler(() => {
                 input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
                 input.style.color = 'var(--accent)';
+                if (clearBtn) clearBtn.style.display = 'block';
                 this.globalShowToast("GPS Synced (Geocode offline).");
               }).reverseGeocode(loc.lat, loc.lon);
             }
@@ -565,8 +576,11 @@
         async globalBackgroundLandmarks(radius = 10000, forceCoords = null) {
           const listContainer = document.getElementById('discovery-picker-list');
           const srv = this.server;
+          const btn = document.getElementById('modalBtnScan');
+
           if (!srv) {
             console.error("> [BUCKET-V2] Landmarks: RPC Link unavailable.");
+            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
             return;
           }
 
@@ -580,6 +594,7 @@
           if (!loc || loc.lat === null || loc.lat === undefined) {
             console.warn("> [BUCKET-V2] Landmarks: Position resolution failed. Aborting multi-source scan.");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ GPS TELEMETRY FAILED. UNABLE TO SCAN SECTOR.</div>`;
+            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
             return;
           }
 
@@ -608,10 +623,12 @@
               console.log("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
               if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius/1000}km.</div>`;
             }
+            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
           })
           .withFailureHandler(err => {
             this.globalHandleRpcFailure(err, "Landmarks Scan");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
+            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
           }).fetchNearbyLocations(cleanLat, cleanLon, false, radius);
         },
 
@@ -784,12 +801,12 @@
           const ribbonHtml = isNewScan ? '<div class="new-spot-badge">New Spot</div>' : '';
           
           container.innerHTML = `
-            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.globalBucketActions.globalToggleSelectAllDiscovery(cb.checked);">
+            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; min-height: 60px; background: rgba(155, 89, 182, 0.1); border-color: rgba(155, 89, 182, 0.3);">
               <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
-                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
+                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
                 <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
-                <div class="place-desc">${candidates.length} unique travel spots identified<br></div>
+                <div class="place-desc" style="padding-bottom: 8px;">${candidates.length} unique travel spots identified</div>
               </div>
             </div>
           ` + candidates.map((item, idx) => {
