@@ -233,10 +233,10 @@
           </div>
           <div style="display: flex; gap: 8px; width: 100%;">
             <select id="modalRadiusSelect" class="sort-select" style="flex: 1; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000;">
-              <option value="5000">5KM Search Radius</option>
-              <option value="10000" selected>10KM Search Radius</option>
-              <option value="25000">25KM Search Radius</option>
-              <option value="50000">50KM Search Radius</option>
+              <option value="0-10000">0 - 10 KM Search</option>
+              <option value="10000-25000" selected>10 - 25 KM Search</option>
+              <option value="25000-75000">25 - 75 KM Search</option>
+              <option value="75000-200000">75 - 200 KM Search</option>
             </select>
             <button id="modalBtnScan" onclick="window.BucketActions.startDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 11px;">🔍 SCAN AREA</button>
           </div>
@@ -345,7 +345,7 @@
         /**
          * Background Task: Resolves precise location and fetches nearby discovery items without blocking.
          */
-        async backgroundDiscovery(requestedRadius = 10000) {
+        async backgroundDiscovery(maxRadius = 10000, minRadius = 0) {
           const listContainer = document.getElementById('discovery-picker-list');
           const srv = this.server;
           if (!srv) {
@@ -374,7 +374,7 @@
           this.render();
 
           // 3. Multi-Source Discovery Dispatch
-          console.log(`> [BUCKET-V2] backgroundDiscovery: Dispatching RPC to Server (Radius: ${requestedRadius}m)...`);
+          console.log(`> [BUCKET-V2] backgroundDiscovery: Dispatching RPC to Server (Bounds: ${minRadius}-${maxRadius}m)...`);
           
           // Explicitly cast to Number to ensure serializability for the GAS proxy
           const cleanLat = Number(loc.lat);
@@ -388,13 +388,13 @@
               this.showDiscoveryPicker(nearby);
             } else {
               console.log("> [BUCKET-V2] backgroundDiscovery: No new regional highlights identified.");
-              if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${requestedRadius/1000}km.</div>`;
+              if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified in the ${minRadius/1000}-${maxRadius/1000}km band.</div>`;
             }
           })
           .withFailureHandler(err => {
             this.handleRpcFailure(err, "Discovery Scan");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
-          }).fetchNearbyLocations(cleanLat, cleanLon, false, requestedRadius);
+          }).fetchNearbyLocations(cleanLat, cleanLon, false, maxRadius, minRadius);
         },
 
         /**
@@ -431,6 +431,7 @@
 
         async startDiscoveryScan() {
           const radiusVal = document.getElementById('modalRadiusSelect')?.value || 10000;
+          const [minR, maxR] = radiusVal.split('-').map(Number);
           const btn = document.getElementById('modalBtnScan');
           const list = document.getElementById('discovery-picker-list');
           
@@ -443,7 +444,7 @@
           }
 
           localStorage.removeItem(this.CACHE_KEY_DISCOVERY);
-          await this.backgroundDiscovery(parseInt(radiusVal));
+          await this.backgroundDiscovery(maxR, minR);
           
           if (btn) {
             btn.disabled = false;
