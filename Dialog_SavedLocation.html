@@ -903,11 +903,15 @@ const distHtml = (dVal !== null)
             const favActive = p.isFavorite ? 'active' : '';
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
+            const hasNote = p.note && p.note.trim().length > 0;
+            const notesExpandedClass = hasNote ? 'expanded' : '';
+            const notesToggleText = hasNote ? '▲' : 'Trip Notes';
+            const notesMaxHeight = hasNote ? 'max-height: none;' : '';
+
             card.innerHTML = `
               <div class="card-main">
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'">
               <div class="place-body">
-                
                 <div class="place-header">
                   <div class="place-name">${p.name}</div>
                   ${distHtml}
@@ -923,13 +927,12 @@ const distHtml = (dVal !== null)
                 <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
                 <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${p.lat}, ${p.lon})" title="Open Map">📍</div>
                 ${wikiBtn}
-                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}', 'Location name copied!')" title="Copy Name">📋</div>
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
-                <textarea class="place-notes" placeholder="Trip notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
-                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">Trip Notes</div>
+                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" placeholder="Trip notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
+                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">${notesToggleText}</div>
               </div>
             `;
             container.appendChild(card);
