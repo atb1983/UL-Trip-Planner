@@ -1126,10 +1126,10 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 /**
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
-function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
+function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, category = 'all') {
   const timestamp = new Date().toLocaleTimeString();
   console.log(`> [NEARBY-SERVER] Discovery Scan Initiated @ ${timestamp}`);
-  console.log(`> [NEARBY-SERVER] Params -> Lat: ${lat}, Lon: ${lon}, Radius: ${radius}m`);
+  console.log(`> [NEARBY-SERVER] Params -> Lat: ${lat}, Lon: ${lon}, Radius: ${radius}m, Category: ${category}`);
   
   try {
     if (forceMock === true || forceMock === "true") {
@@ -1139,7 +1139,7 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
     // Primary Fallback: OpenStreetMap (Overpass API)
     // No radius limit, free, and excellent for outdoor features.
     console.log(`> [NEARBY-SERVER] BREADCRUMB: Scanning OpenStreetMap (Overpass)...`);
-    const osmResults = fetchOSMNearby(lat, lon, radius);
+    const osmResults = fetchOSMNearby(lat, lon, radius, category);
     if (osmResults && osmResults.length > 0) return osmResults;
 
     // Final Fallback: Wikipedia (Hard 10km limit)
@@ -1155,20 +1155,26 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
 /**
  * Internal helper for OpenStreetMap (Overpass) discovery.
  */
-function fetchOSMNearby(lat, lon, radius) {
+function fetchOSMNearby(lat, lon, radius, category = 'all') {
   console.log(`> [NEARBY-SERVER] Helper: fetchOSMNearby starting (Radius: ${radius}m)...`);
   try {
     const effectiveRadius = Math.min(radius, 200000); 
     const geoFilter = `(around:${effectiveRadius},${lat},${lon})`;
     
+    let categoryQuery = '';
+    if (category === 'nature') {
+      categoryQuery = `node${geoFilter}["natural"~"peak|viewpoint|water|volcano"];way${geoFilter}["natural"~"peak|viewpoint|water|volcano"];`;
+    } else if (category === 'historic') {
+      categoryQuery = `node${geoFilter}["historic"];way${geoFilter}["historic"];`;
+    } else if (category === 'tourist') {
+      categoryQuery = `node${geoFilter}["tourism"];way${geoFilter}["tourism"];`;
+    } else {
+      // Default "All" query
+      categoryQuery = `node${geoFilter}["tourism"];way${geoFilter}["tourism"];node${geoFilter}["natural"~"peak|viewpoint"];node${geoFilter}["historic"];`;
+    }
+
     // Overpass QL: Filtered by area and category
-    const query = `[out:json][timeout:30];(` +
-      `node${geoFilter}["tourism"];` +
-      `way${geoFilter}["tourism"];` +
-      `node${geoFilter}["natural"="peak"];` +
-      `node${geoFilter}["natural"="viewpoint"];` +
-      `node${geoFilter}["historic"];` +
-      `);out center;`;
+    const query = `[out:json][timeout:30];(${categoryQuery});out center;`;
     
     const url = "https://overpass-api.de/api/interpreter";
     const options = {
