@@ -388,8 +388,7 @@
             </div>
             <div>
               <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">📂 CATEGORY</label>
-              <select id="modalCategoryFilter" aria-label="Place category" onchange="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter by feature type"
-                    style="width: 100%; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
+              <select id="modalCategoryFilter" aria-label="Place category" title="Filter by feature type" style="width: 100%; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
               <option value="all">📂 All Types</option>
               <option value="nature">🏞️ Nature</option>
               <option value="historic">🏰 Historic</option>
@@ -755,13 +754,9 @@
         globalFilterDiscoveryResults() {
           if (!this.state.rawDiscoveryResult) return;
           const q = document.getElementById('modalSearchFilter').value.toLowerCase().trim();
-          const cat = document.getElementById('modalCategoryFilter').value;
           
           const filtered = this.state.rawDiscoveryResult.filter(it => {
-            const matchQuery = !q || (it.name && it.name.toLowerCase().includes(q));
-            const itemCat = (it.category || 'Landmark').toLowerCase();
-            const matchCat = cat === 'all' || itemCat === cat;
-            return matchQuery && matchCat;
+            return !q || (it.name && it.name.toLowerCase().includes(q));
           });
           this.globalShowDiscoveryPicker(filtered, true); 
         },
@@ -842,7 +837,7 @@ const distHtml = (dVal !== null)
                 <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${item.name.replace(/'/g, "\\'")}'), '_blank')" title="View photos on Google Images">
                   <div class="place-body">
-                    <div class="place-name">${item.name}${distHtml}</div>
+                    <div class="place-name">${item.name}${distHtml}<span style="font-size: 8px; background: rgba(255,255,255,0.05); color: #888; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(255,255,255,0.1); vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span></div>
                     <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
                   </div>
                 </div>
