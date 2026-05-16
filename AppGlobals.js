@@ -1143,9 +1143,11 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
 function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
+  // Wikimedia API geosearch radius is strictly capped at 10,000m (10km).
+  const effectiveRadius = Math.min(radius, 10000);
   const timestamp = new Date().toLocaleTimeString();
   console.log(`[EXECUTION_START] fetchNearbyLocations @ ${timestamp}`);
-  console.log(`> [NEARBY-SERVER] Input - Lat: ${lat}, Lon: ${lon}, Mock: ${forceMock}, Radius: ${radius}m`);
+  console.log(`> [NEARBY-SERVER] Input - Lat: ${lat}, Lon: ${lon}, Mock: ${forceMock}, Radius: ${radius}m (Capped: ${effectiveRadius}m)`);
   Logger.log(`TRACE: fetchNearbyLocations entered. Mock Mode: ${forceMock}`);
   
   try {
@@ -1184,11 +1186,18 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
       // UrlFetchApp requires the URL string to be properly encoded. 
       // Truncating coordinates to 6 decimals and using %7C instead of | for the separator.
       const coordStr = `${Number(lat).toFixed(6)}%7C${Number(lon).toFixed(6)}`;
-      const url = `https://${domain}/w/api.php?action=query&list=geosearch&gscoord=${coordStr}&gsradius=${radius}&gslimit=${limit}&format=json`;
+      const url = `https://${domain}/w/api.php?action=query&list=geosearch&gscoord=${coordStr}&gsradius=${effectiveRadius}&gslimit=${limit}&format=json`;
       const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       console.log(`> [NEARBY-SERVER] API Status (${domain}): ${res.getResponseCode()}`);
       if (res.getResponseCode() !== 200) return [];
       const data = JSON.parse(res.getContentText());
+      
+      if (data.error) {
+        console.warn(`> [NEARBY-SERVER] API Error (${domain}): ${data.error.info}`);
+        return [];
+      }
+      if (!data.query) return [];
+
       const resCount = (data.query.geosearch || []).length;
       console.log(`> [NEARBY-SERVER] Found ${resCount} results from ${domain}`);
       return (data.query.geosearch || []).map(r => ({ ...r, domain }));
