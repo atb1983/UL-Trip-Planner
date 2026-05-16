@@ -824,8 +824,9 @@ const SituationReportView = {
   renderLocationCard(loc, isDiscovery = false, isSelectionDisabled = false) {
     const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
     const isFav = loc.isFavorite;
+    const escapedName = loc.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const distBadge = loc.distance ? `<div class="loc-card-badge">📍 ${loc.distance.toFixed(1)} km</div>` : '';
-    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})">Deploy Mission 🏔️</button>` : '';
+    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Deploy Mission 🏔️</button>` : '';
     const favIcon = isFav ? '⭐' : '☆';
     const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
     const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Technical Details">🌐</a>` : '';
@@ -836,7 +837,7 @@ const SituationReportView = {
         <div class="loc-card-visual" style="background-image: url('${bgImg}')">
           <div class="loc-card-scrim"></div>
           ${distBadge}
-          <div class="loc-card-fav" onclick="globalToggleFavoriteMarker('${loc.name.replace(/'/g, "\\'")}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
+          <div class="loc-card-fav" onclick="globalToggleFavoriteMarker('${escapedName}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
         </div>
         <div class="loc-card-body">
           <div class="loc-card-info"><h4 class="loc-card-name">${loc.name}</h4><p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p></div>
