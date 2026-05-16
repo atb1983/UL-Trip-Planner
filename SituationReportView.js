@@ -791,54 +791,6 @@ const SituationReportView = {
     `;
   },
 
-  /**
-   * Renders a highly interactive Favorite Place Card for the Bucket List UI.
-   */
-  renderFavoritePlaceCard(place, userLat, userLon) {
-    const distLabel = place.distance ? `<span style="font-size: 10px; opacity: 0.6;">📍 ${place.distance.toFixed(1)}km away</span>` : "";
-    const favIcon = place.isFavorite ? "⭐" : "☆";
-    
-    const wikiBtn = place.wiki ? `
-      <div class="has-tooltip tooltip-right" onclick="globalOpenExternal('${place.wiki}')">
-        <button class="btn-mini-action">📖</button>
-        <div class="custom-tooltip" style="width: 120px;">Open Wikipedia</div>
-      </div>` : "";
-
-    const copyBtn = `
-      <div class="has-tooltip tooltip-right" onclick="globalCopyLocation('${place.name.replace(/'/g, "\\'")}')">
-        <button class="btn-mini-action">📋</button>
-        <div class="custom-tooltip" style="width: 120px;">Copy Name</div>
-      </div>`;
-    
-    return `
-      <div class="favorite-card dashboard-card-animate" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px; margin-bottom: 12px; position: relative; transition: all 0.2s ease;">
-        <div style="display: flex; gap: 12px;">
-          <div style="width: 65px; height: 65px; border-radius: 8px; background-image: url('${place.img || APP_URLS.ASSETS.WEATHER_DEFAULT}'); background-size: cover; background-position: center; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1);"></div>
-          <div style="flex: 1; display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <h4 style="margin: 0; font-size: 14px; color: var(--accent); font-weight: 800;">${place.name}</h4>
-              <span onclick="globalToggleFavoriteMarker('${place.name.replace(/'/g, "\\'")}', this)" style="cursor: pointer; font-size: 18px; line-height: 1;" title="Toggle Priority">${favIcon}</span>
-            </div>
-            <div style="margin-top: 4px;">${distLabel}</div>
-            <p style="margin: 6px 0; font-size: 11px; opacity: 0.7; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${place.details || "Landmark discovered via regional geosearch."}</p>
-            
-            <div style="display: flex; gap: 8px; margin-top: auto; align-items: center;">
-              ${copyBtn}
-              ${wikiBtn}
-              <button class="btn-primary-mini" style="margin-left: auto; font-size: 9px; padding: 3px 12px; height: 26px; text-transform: uppercase; font-weight: 800;" onclick="globalSelectLocation('${place.name.replace(/'/g, "\\'")}')">Select</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <style>
-        .favorite-card:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); }
-        .btn-mini-action { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.2s; display: flex; align-items: center; height: 26px; }
-        .btn-mini-action:hover { background: rgba(52, 152, 219, 0.2); border-color: var(--accent); }
-        .btn-primary-mini { background: var(--accent); border: none; color: #fff; border-radius: 6px; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
-        .btn-primary-mini:hover { filter: brightness(1.1); transform: translateY(-1px); }
-      </style>
-    `;
-  },
 
   /**
    * Renders a quick-overview chip for Recently Used Locations.
