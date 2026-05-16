@@ -426,7 +426,7 @@
          </div>
        </div>
 
-       <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
+       <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
          <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
            Set a search center above,<br>then find interesting places nearby.
          </div>
@@ -852,7 +852,7 @@
                 <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL SPOTS</div>
                 <div class="place-desc" style="padding-bottom: 8px;">${candidates.length} unique travel spots identified</div>
-              </div>
+              </div>            
             </div>
           ` + candidates.map((item, idx) => {
             const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
