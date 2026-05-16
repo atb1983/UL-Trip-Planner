@@ -1298,7 +1298,8 @@ function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
         details: p.vicinity || "Local point of interest.",
         wiki: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${p.place_id}`,
         isLocal: false,
-        priority: p.rating ? Math.round(p.rating * 2) : 0
+        priority: p.rating ? Math.round(p.rating * 2) : 0,
+        category: "Tourist"
       };
     });
   } catch (e) { 
@@ -1352,7 +1353,8 @@ function fetchWikipediaNearby(lat, lon, radius) {
         details: page.extract || `Regional landmark identified approx ${Math.round(r.dist)}m from search area.`,
         wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
         isLocal: true,
-        priority: 0
+        priority: 0,
+        category: "Tourist"
       };
     }).filter(i => !!i);
   } catch (e) { 
