@@ -12,6 +12,14 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
   const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
 
   const handlePlaces = (places) => {
+    // 0. Update Dashboard Badge Count
+    const savedBadge = document.getElementById('saved-locations-count-badge');
+    if (savedBadge) {
+      const count = (places && Array.isArray(places)) ? places.length : 0;
+      savedBadge.innerText = count;
+      savedBadge.style.display = count > 0 ? 'block' : 'none';
+    }
+
     if (!places || places.length === 0) {
       if (!hasLastAdventure) featuredContainer.classList.add('hidden');
       return;
