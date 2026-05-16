@@ -392,9 +392,30 @@
             }
           })
           .withFailureHandler(err => {
-            console.error("> [BUCKET-V2] backgroundDiscovery: RPC Dispatch Failure:", err);
-            if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ DISCOVERY ENGINE OFFLINE.</div>`;
-          }).fetchNearbyLocations(cleanLat, cleanLon, true, requestedRadius);
+            this.handleRpcFailure(err, "Discovery Scan");
+            if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
+          }).fetchNearbyLocations(cleanLat, cleanLon, false, requestedRadius);
+        },
+
+        /**
+         * Centralized failure handler to pipe server-side diagnostic data to the browser console.
+         */
+        handleRpcFailure(err, context = "RPC") {
+          let serverInfo = null;
+          try {
+            serverInfo = JSON.parse(err.message || err);
+          } catch (e) { /* Not a JSON error string */ }
+
+          console.group(`🔴 Server-Side Failure: ${context}`);
+          if (serverInfo) {
+            console.error(`Message: ${serverInfo.error}`);
+            console.error(`Location: ${serverInfo.fileName} (Line: ${serverInfo.lineNumber})`);
+            console.error(`Server Stack Trace:\n${serverInfo.stack}`);
+          } else {
+            console.error(`Message: ${err.message || err}`);
+          }
+          console.groupEnd();
+          this.showToast("System Link Error");
         },
 
         /**

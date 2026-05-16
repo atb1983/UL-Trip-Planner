@@ -1181,7 +1181,10 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
     
     // Helper to perform geosearch on a specific Wikimedia domain
     const geoSearch = (domain, limit) => {
-      const url = `https://${domain}/w/api.php?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=${limit}&format=json&origin=*`;
+      // UrlFetchApp requires the URL string to be properly encoded. 
+      // Truncating coordinates to 6 decimals and using %7C instead of | for the separator.
+      const coordStr = `${Number(lat).toFixed(6)}%7C${Number(lon).toFixed(6)}`;
+      const url = `https://${domain}/w/api.php?action=query&list=geosearch&gscoord=${coordStr}&gsradius=${radius}&gslimit=${limit}&format=json`;
       const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       console.log(`> [NEARBY-SERVER] API Status (${domain}): ${res.getResponseCode()}`);
       if (res.getResponseCode() !== 200) return [];
@@ -1223,8 +1226,9 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
       const subset = uniqueResults.filter(r => r.domain === domain);
       if (subset.length === 0) return;
 
-      const pageIds = subset.map(r => r.pageid).join('|');
-      const enrichedUrl = `https://${domain}/w/api.php?action=query&pageids=${pageIds}&prop=pageimages|extracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json&origin=*`;
+      // pageIds and props must have pipes encoded as %7C for UrlFetchApp integrity
+      const pageIds = subset.map(r => r.pageid).join('%7C');
+      const enrichedUrl = `https://${domain}/w/api.php?action=query&pageids=${pageIds}&prop=pageimages%7Cextracts&exintro&explaintext&exchars=140&pithumbsize=600&format=json`;
       console.log(`> [NEARBY-SERVER] Enrichment URL for ${domain}: ${enrichedUrl}`);
       const enrichedRes = UrlFetchApp.fetch(enrichedUrl, { muteHttpExceptions: true });
       console.log(`> [NEARBY-SERVER] Enrichment response status for ${domain}: ${enrichedRes.getResponseCode()}`);
@@ -1276,8 +1280,8 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
     console.log(`> [NEARBY-SERVER] Scan successful. Dispatched ${sorted.length} localized spots to client UI.`);
     return sorted;
   } catch (e) {
-    console.error("> [RPC] Nearby fetch failed:", e.message);
-    return [];
+    console.error(`> [NEARBY-SERVER] Critical Failure: ${e.message}`);
+    throw new Error(JSON.stringify(ErrorHandler.format(e)));
   }
 }
 
