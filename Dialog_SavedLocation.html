@@ -302,28 +302,28 @@
 
     <!-- Main Tab Navigation -->
     <div class="tab-navigation">
-      <button id="tab-btn-saved" class="tab-btn active" onclick="window.BucketActions.switchTab('saved')">⭐ Saved</button>
-      <button id="tab-btn-discovery" class="tab-btn" onclick="window.BucketActions.switchTab('discovery')">🌐 Discovery</button>
+      <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')">⭐ Saved</button>
+      <button id="tab-btn-discovery" class="tab-btn" onclick="window.globalBucketActions.globalSwitchTab('discovery')">🌐 Discovery</button>
     </div>
 
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved">
       <div class="add-section">
         <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0;">
-          <span class="input-label">Location Name</span>
+          <label class="input-label" for="locationInput">Location Name</label>
           <div class="input-group" style="flex:1;">
-          <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" onkeydown="if(event.key==='Enter') window.BucketActions.add()">
-          <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">SAVE</button>
+          <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" aria-label="New location name" onkeydown="if(event.key==='Enter') window.globalBucketActions.globalAdd()">
+          <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()">SAVE</button>
           </div>
         </div>
       </div>
 
       <div class="toolbar">
         <div class="search-container">
-          <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" placeholder="Search your saved spots..." oninput="window.BucketActions.filter(this.value)">
+          <label class="search-icon" for="searchInput">🔍</label>
+          <input type="text" id="searchInput" placeholder="Search your saved spots..." aria-label="Search saved locations" oninput="window.globalBucketActions.globalFilter(this.value)">
         </div>
-        <select class="sort-select" onchange="window.BucketActions.setSort(this.value)">
+        <select class="sort-select" aria-label="Sort order" onchange="window.globalBucketActions.globalSetSort(this.value)">
           <option value="title">🔤 A-Z</option>
           <option value="distance">📍 Nearby</option>
         </select>
@@ -333,7 +333,7 @@
       <div id="emptyState" class="empty-state hidden">
         <div class="icon">🤷‍♂️</div>
         <p>No saved locations yet. Add one above!</p>
-        <p style="font-size: 11px; opacity: 0.7;">Or use the "Discovery" tab to find regional highlights.</p>
+        <p style="font-size: 11px; opacity: 0.7;">Or use the "Landmarks" tab to find regional highlights.</p>
       </div>
     </div>
 
@@ -342,16 +342,16 @@
        <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.3); background: rgba(52, 152, 219, 0.03);">
           <!-- Reference Point Setup -->
              <div style="display: flex; align-items: center; margin-bottom: 15px;">
-                <span class="input-label">🛰️ Search Origin</span>
+                <label class="input-label" for="modalRefInput">🛰️ Search Center</label>
                <div style="display: flex; gap: 10px; flex: 1; align-items: center; background: #000; padding: 10px 15px; border-radius: 10px; border: 1px solid #333;">
-                 <input type="text" id="modalRefInput" placeholder="Search from this location..." style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
-            <span id="modal-gps-trigger" onclick="window.BucketActions.modalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
+                 <input type="text" id="modalRefInput" placeholder="Search from this location..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
+            <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
 
                </div>
           </div>
 
           <div style="display: flex; gap: 8px; width: 100%;">
-            <select id="modalRadiusSelect" class="sort-select" style="flex: 1; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;">
+            <select id="modalRadiusSelect" class="sort-select" aria-label="Search radius" style="flex: 1; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;">
               <option value="5000">📏 5 KM Scan</option>
               <option value="10000" selected>📏 10 KM Scan</option>
               <option value="25000">📏 25 KM Scan</option>
@@ -359,34 +359,35 @@
               <option value="100000">📏 100 KM Scan</option>
               <option value="200000">📏 200 KM Scan</option>
             </select>
-            <select id="modalCategoryFilter" onchange="window.BucketActions.filterDiscoveryResults()" 
+            <select id="modalCategoryFilter" aria-label="Place category" onchange="window.globalBucketActions.globalFilterDiscoveryResults()" 
                     style="flex: 0.7; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
               <option value="all">📂 All Types</option>
               <option value="nature">🏞️ Nature</option>
               <option value="historic">🏰 Historic</option>
               <option value="tourist">📍 Tourist</option>
             </select>
-            <button id="modalBtnScan" onclick="window.BucketActions.startDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 FIND SPOTS</button>
+            <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 FIND SPOTS</button>
           </div>
        </div>
 
        <!-- Result Search Filter (Hidden until scan results present) -->
        <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
          <div style="position: relative; flex: 1; display: flex; align-items: center;">
-           <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;">🔍</span>
-             <input type="text" id="modalSearchFilter" placeholder="Filter spots..." 
-                  oninput="window.BucketActions.filterDiscoveryResults()"                    style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
+           <label style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;" for="modalSearchFilter">🔍</label>
+             <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
+                  oninput="window.globalBucketActions.globalFilterDiscoveryResults()"                    style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
          </div>
        </div>
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
          <div id="picker-initial-msg" style="padding: 60px 40px; text-align: center; color: #555; font-size: 13px; font-weight: 600; line-height: 1.6;">
            Set a search center above,<br>then find interesting places nearby.
+           Set a search center above,<br>then find interesting places nearby.
          </div>
        </div>
        
        <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
-         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.BucketActions.saveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;">SAVE SELECTED SPOTS</button>
+         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;">SAVE SELECTED SPOTS</button>
        </div>
     </div>
 
@@ -404,26 +405,11 @@
       /**
        * BUCKET LIST V2 ARCHITECTURE
        */
-      window.BucketActions = {
+      window.globalBucketActions = {
         state: { 
           items: [], query: '', coords: null, sortBy: 'title', isBusy: false, 
-          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0, lastSyncLocation: '',
-          activeTab: 'saved'
-        },
-        
-        getSkeletonHtml() {
-          return `
-            <div class="place-card" style="opacity: 0.4; pointer-events: none; margin-bottom: 15px;">
-              <div class="card-main">
-                <div class="place-image shimmer"></div>
-                <div class="place-body">
-                  <div class="shimmer" style="height: 18px; width: 70%; border-radius: 4px; margin-bottom: 8px;"></div>
-                  <div class="shimmer" style="height: 10px; width: 90%; border-radius: 4px; margin-bottom: 4px;"></div>
-                  <div class="shimmer" style="height: 10px; width: 40%; border-radius: 4px;"></div>
-                </div>
-              </div>
-              <div class="card-actions shimmer" style="height: 44px; border: none; opacity: 0.1;"></div>
-            </div>`;
+          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0,
+          activeTab: 'saved', resolvedLocations: {}
         },
 
         get server() {
@@ -431,7 +417,7 @@
           return s;
         },
 
-        switchTab(tabId) {
+        globalSwitchTab(tabId) {
           this.state.activeTab = tabId;
           const isSaved = tabId === 'saved';
           
@@ -476,27 +462,27 @@
         /**
          * Syncs the discovery modal center using GPS.
          */
-        async modalGpsSync() {
+        async globalModalGpsSync() {
           const trigger = document.getElementById('modal-gps-trigger');
           const input = document.getElementById('modalRefInput');
           if (trigger) trigger.classList.add('pulsing-gps');
           if (input) input.value = "RESOLVING GPS...";
           
           try {
-            const loc = await this.getPos();
+            const loc = await this.globalGetPos();
             if (loc && loc.lat) {
               this.server.withSuccessHandler(res => {
                 const name = (res && typeof res === 'object') ? res.name : res;
                 input.value = name || "Unknown Location";
                 input.style.color = 'var(--accent)';
-                this.showToast("GPS position resolved.");
+                this.globalShowToast("GPS position resolved.");
               }).withFailureHandler(() => {
                 input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
                 input.style.color = 'var(--accent)';
-                this.showToast("GPS Synced (Geocode offline).");
+                this.globalShowToast("GPS Synced (Geocode offline).");
               }).reverseGeocode(loc.lat, loc.lon);
             }
-          } catch(e) { this.showToast("GPS Link Failure."); }
+          } catch(e) { this.globalShowToast("GPS Link Failure."); }
           finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
         },
 
@@ -505,13 +491,14 @@
 
         renderSkeletons(containerId, count = 4) {
           const container = document.getElementById(containerId);
-          if (!container) return;
+          if (!container || !window.parent.globalRenderSkeleton) return;
+          const skeletonHtml = window.parent.globalRenderSkeleton();
           let html = '';
-          for(let i=0; i<count; i++) html += this.getSkeletonHtml();
+          for(let i=0; i<count; i++) html += skeletonHtml;
           container.innerHTML = html;
         },
 
-        init(newItemName = null, isUpdate = false) {
+        globalInit(newItemName = null, isUpdate = false) {
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
           
@@ -560,11 +547,11 @@
             if (this.state.coords?.lat) {
               console.log("> [BUCKET-V2] init: Calculating distances for saved places using current coords.");
               this.state.items.forEach(p => {
-                if (p.lat && p.lon) p.dist = this.haversine(this.state.coords.lat, this.state.coords.lon, p.lat, p.lon);
+                if (p.lat && p.lon) p.dist = window.parent.globalCalculateDistance(this.state.coords.lat, this.state.coords.lon, p.lat, p.lon);
               });
             }
 
-            this.render(newItemName);
+            this.globalRender(newItemName);
           }).withFailureHandler(err => this.showError(err.message))
             .getFavoritePlaces(
               this.state.coords ? this.state.coords.lat : null, 
@@ -575,55 +562,55 @@
         /**
          * Background Task: Resolves precise location and fetches nearby discovery items without blocking.
          */
-        async backgroundDiscovery(radius = 10000, forceCoords = null) {
+        async globalBackgroundLandmarks(radius = 10000, forceCoords = null) {
           const listContainer = document.getElementById('discovery-picker-list');
           const srv = this.server;
           if (!srv) {
-            console.error("> [BUCKET-V2] backgroundDiscovery: RPC Link unavailable.");
+            console.error("> [BUCKET-V2] Landmarks: RPC Link unavailable.");
             return;
           }
 
           let loc = forceCoords;
           if (!loc) {
             // 2. Resolve Telemetry
-            console.log("> [BUCKET-V2] backgroundDiscovery: Requesting reference point...");
-            loc = await this.getPos();
+            console.log("> [BUCKET-V2] Landmarks: Requesting reference point...");
+            loc = await this.globalGetPos();
           }
           
           if (!loc || loc.lat === null || loc.lat === undefined) {
-            console.warn("> [BUCKET-V2] backgroundDiscovery: Position resolution failed. Aborting multi-source scan.");
+            console.warn("> [BUCKET-V2] Landmarks: Position resolution failed. Aborting multi-source scan.");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ GPS TELEMETRY FAILED. UNABLE TO SCAN SECTOR.</div>`;
             return;
           }
 
-          console.log(`> [BUCKET-V2] backgroundDiscovery: Reference resolved at ${loc.lat}, ${loc.lon}`);
+          console.log(`> [BUCKET-V2] Landmarks: Reference resolved at ${loc.lat}, ${loc.lon}`);
           this.state.coords = loc;
 
           const referenceCoords = loc;
 
-          // 3. Multi-Source Discovery Dispatch
-          console.log(`> [BUCKET-V2] backgroundDiscovery: Dispatching RPC to Server (Radius: ${radius}m) at ${referenceCoords.lat}, ${referenceCoords.lon}`);
+          // 3. Multi-Source Landmarks Dispatch
+          console.log(`> [BUCKET-V2] Landmarks: Dispatching RPC to Server (Radius: ${radius}m) at ${referenceCoords.lat}, ${referenceCoords.lon}`);
           
           // Explicitly cast to Number to ensure serializability for the GAS proxy
           const cleanLat = Number(referenceCoords.lat);
           const cleanLon = Number(referenceCoords.lon);
 
           srv.withSuccessHandler(nearby => {
-            console.log(`> [BUCKET-V2] backgroundDiscovery: Received ${nearby?.length || 0} candidates.`);
+            console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
             
             if (nearby && Array.isArray(nearby) && nearby.length > 0) {
               this.state.rawDiscoveryResult = nearby;
               this.state.discoveryReference = referenceCoords;
               this.state.discoveryTimestamp = Date.now();
               // Apply current filter selection (including category picked in advance)
-              this.filterDiscoveryResults(); 
+              this.globalFilterDiscoveryResults(); 
             } else {
-              console.log("> [BUCKET-V2] backgroundDiscovery: No new regional highlights identified.");
+              console.log("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
               if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius/1000}km.</div>`;
             }
           })
           .withFailureHandler(err => {
-            this.handleRpcFailure(err, "Discovery Scan");
+            this.globalHandleRpcFailure(err, "Landmarks Scan");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
           }).fetchNearbyLocations(cleanLat, cleanLon, false, radius);
         },
@@ -631,7 +618,7 @@
         /**
          * Centralized failure handler to pipe server-side diagnostic data to the browser console.
          */
-        handleRpcFailure(err, context = "RPC") {
+        globalHandleRpcFailure(err, context = "RPC") {
           let serverInfo = null;
           try {
             serverInfo = JSON.parse(err.message || err);
@@ -646,17 +633,10 @@
             console.error(`Message: ${err.message || err}`);
           }
           console.groupEnd();
-          this.showToast("System Link Error");
+          this.globalShowToast("System Link Error");
         },
 
-        /**
-         * Opens the Discovery Overlay without starting a scan.
-         */
-        openDiscoveryPicker() {
-          this.switchTab('discovery');
-        },
-
-        async startDiscoveryScan() {
+        async globalStartDiscoveryScan() {
           const radiusVal = parseInt(document.getElementById('modalRadiusSelect')?.value || "10000");
           const btn = document.getElementById('modalBtnScan');
           const list = document.getElementById('discovery-picker-list');
@@ -681,6 +661,10 @@
           if (coordMatch) {
             // 1. Direct Coordinate Input Detected
             targetCoords = { lat: parseFloat(coordMatch[1]), lon: parseFloat(coordMatch[2]) };
+          } else if (this.state.resolvedLocations[refInput]) {
+            // 1.5. Cached Geocoding Match
+            targetCoords = this.state.resolvedLocations[refInput];
+            console.log("> [BUCKET] Landmarks: Using cached resolution for", refInput);
           } else if (refInput && refInput.length > 1) {
             // 2. Named Location Geocoding
             const currentCoords = this.state.coords;
@@ -689,16 +673,22 @@
                : null;
             
             if (!formattedCurrent || refInput !== formattedCurrent) {
-            try {
-               const res = await new Promise((resolve, reject) => this.server.withSuccessHandler(resolve).withFailureHandler(reject).reverseGeocode(null, null, refInput));
-               if (res && res.success && typeof res.lat === 'number') targetCoords = { lat: res.lat, lon: res.lon };
-               else throw new Error("Location not identified.");
-            } catch(e) {
-               this.showToast("Lookup Failed: " + e.message);
+            this.server.withSuccessHandler(res => {
+               if (res && res.success && typeof res.lat === 'number') {
+                 targetCoords = { lat: res.lat, lon: res.lon };
+                 this.state.resolvedLocations[refInput] = targetCoords;
+                 this.globalBackgroundLandmarks(radiusVal, targetCoords);
+               } else {
+                 this.globalShowToast("Location not identified.");
+                 if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+                 if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Location not identified.</div>`;
+               }
+            }).withFailureHandler(e => {
+               this.globalShowToast("Lookup Failed");
                if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
-               if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message}</div>`;
-               return;
-            }
+               if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
+            }).reverseGeocode(null, null, refInput);
+            return; // Exit and wait for handler
             } else {
               targetCoords = currentCoords;
             }
@@ -708,13 +698,13 @@
           }
 
           if (!targetCoords) {
-             this.showToast("Origin not defined.");
+             this.globalShowToast("Origin not defined.");
              if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
              if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Enter a location or use GPS first.</div>`;
              return;
           }
 
-          await this.backgroundDiscovery(radiusVal, targetCoords);
+          await this.globalBackgroundLandmarks(radiusVal, targetCoords);
           
           if (btn) {
             btn.disabled = false;
@@ -725,7 +715,7 @@
         /**
          * Filters the current discovery result by name.
          */
-        filterDiscoveryResults() {
+        globalFilterDiscoveryResults() {
           if (!this.state.rawDiscoveryResult) return;
           const q = document.getElementById('modalSearchFilter').value.toLowerCase().trim();
           const cat = document.getElementById('modalCategoryFilter').value;
@@ -736,26 +726,32 @@
             const matchCat = cat === 'all' || itemCat === cat;
             return matchQuery && matchCat;
           });
-          this.showDiscoveryPicker(filtered, true); 
+          this.globalShowDiscoveryPicker(filtered, true); 
         },
 
-        /**
-         * Toggles all checkboxes in the discovery picker.
-         */
-        toggleSelectAllDiscovery(isChecked) {
+        globalSyncSelectAllState() {
+          const checkboxes = Array.from(document.querySelectorAll('#discovery-picker-list .discovery-checkbox[data-idx]'));
+          const master = document.getElementById('discovery-select-all');
+          if (!master || checkboxes.length === 0) return;
+          
+          const allChecked = checkboxes.every(cb => cb.checked);
+          const someChecked = checkboxes.some(cb => cb.checked);
+          master.checked = allChecked;
+          master.indeterminate = someChecked && !allChecked;
+        },
+
+        globalToggleSelectAllDiscovery(isChecked) {
           const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]');
           checkboxes.forEach(cb => cb.checked = isChecked);
         },
 
-        /**
-         * Displays the discovery candidate pool in a selection overlay.
-         */
-        showDiscoveryPicker(candidates, isPreFiltered = false) {
+        globalShowDiscoveryPicker(candidates, isPreFiltered = false) {
           const container = document.getElementById('discovery-picker-list');
           const btnAdd = document.getElementById('btnDiscoveryAdd');
           const filterRow = document.getElementById('modalFilterContainer');
 
-          if (!container) return;
+          if (!container || !window.parent.globalRenderSkeleton) return;
+          const skeletonHtml = window.parent.globalRenderSkeleton();
 
           const refCoords = this.state.discoveryReference || this.state.coords;
 
@@ -774,8 +770,8 @@
 
           // Sort discovery by distance to show nearest first
           candidates.sort((a, b) => {
-            const distA = refCoords ? this.haversine(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
-            const distB = refCoords ? this.haversine(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
+            const distA = refCoords ? window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
+            const distB = refCoords ? window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
             return distA - distB;
           });
 
@@ -788,16 +784,16 @@
           const ribbonHtml = isNewScan ? '<div class="new-spot-badge">New Spot</div>' : '';
           
           container.innerHTML = `
-            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
+            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.globalBucketActions.globalToggleSelectAllDiscovery(cb.checked);">
               <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
-                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
+                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
                 <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
                 <div class="place-desc">${candidates.length} unique travel spots identified<br></div>
               </div>
             </div>
           ` + candidates.map((item, idx) => {
-            const dVal = (refCoords?.lat) ? Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
+            const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
 const distHtml = (dVal !== null)
   ? `<span class="dist-badge">📍 ${dVal}km</span>`
   : `<span class="dist-badge unknown">📍 unknown</span>`;
@@ -814,9 +810,9 @@ const distHtml = (dVal !== null)
                   </div>
                 </div>
                 <div class="card-actions">
-                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation()">
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${item.lat}, ${item.lon})" title="View on Map">📍</div>
+                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
                   ${wikiBtn}
                 </div>
               </div>
@@ -826,12 +822,12 @@ const distHtml = (dVal !== null)
           document.getElementById('discovery-actions-footer').classList.remove('hidden');
         },
 
-        closeDiscoveryPicker() {
+        globalCloseDiscoveryPicker() {
           this.state.pendingDiscovery = [];
           document.getElementById('discovery-actions-footer').classList.add('hidden');
         },
 
-        saveSelectedDiscovery() {
+        globalSaveSelectedDiscovery() {
           const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]:checked');
           const selected = Array.from(checkboxes)
             .filter(cb => cb.id !== 'discovery-select-all')
@@ -840,19 +836,19 @@ const distHtml = (dVal !== null)
               return this.state.pendingDiscovery[idx];
             });
 
-          if (selected.length === 0) return this.showToast("Select at least one spot.");
+          if (selected.length === 0) return this.globalShowToast("Select at least one spot.");
 
           const btn = document.getElementById('btnDiscoveryAdd');
           btn.disabled = true;
           btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
 
           this.server.withSuccessHandler(() => {
-            this.showToast(`✅ Successfully saved ${selected.length} spots.`);
-            this.closeDiscoveryPicker();
-            this.switchTab('saved'); // Return to saved collection
-            this.init(); // Refresh the list
+            this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
+            this.globalCloseDiscoveryPicker();
+            this.globalSwitchTab('saved'); // Return to saved collection
+            this.globalInit(); // Refresh the list
           }).withFailureHandler(err => {
-            this.showToast("Batch save failed.");
+            this.globalShowToast("Batch save failed.");
             btn.disabled = false;
             btn.innerText = "Add Selected";
           }).saveMultipleFavoritePlaces(selected);
@@ -874,7 +870,7 @@ const distHtml = (dVal !== null)
           });
           
           discovery.forEach(d => {
-            if (this.state.coords?.lat) d.dist = this.haversine(this.state.coords.lat, this.state.coords.lon, d.lat, d.lon);
+            if (this.state.coords?.lat) d.dist = window.parent.globalCalculateDistance(this.state.coords.lat, this.state.coords.lon, d.lat, d.lon);
             d.isFavorite = false;
           });
 
@@ -889,22 +885,22 @@ const distHtml = (dVal !== null)
           console.log(`> [BUCKET-V2] Unique filter results: ${uniqueNew.length} new items to add.`);
           if (uniqueNew.length > 0) {
             this.state.items = [...this.state.items, ...uniqueNew];
-            this.render();
+            this.globalRender();
           }
         },
 
-        filter(val) {
+        globalFilter(val) {
           this.state.query = val;
-          this.render();
+          this.globalRender();
         },
 
-        setSort(mode) {
+        globalSetSort(mode) {
           this.state.sortBy = mode;
           localStorage.setItem('bucket_sort_pref', mode);
-          this.render();
+          this.globalRender();
         },
 
-        sortItems() {
+        globalSortItems() {
           const { items, sortBy } = this.state;
           if (!items || items.length === 0) return;
 
@@ -934,7 +930,7 @@ const distHtml = (dVal !== null)
           });
         },
 
-        render(highlightName = null) {
+        globalRender(highlightName = null) {
           const container = document.getElementById('placesGrid');
           const emptyState = document.getElementById('emptyState');
           const countEl = document.getElementById('archive-count');
@@ -943,7 +939,7 @@ const distHtml = (dVal !== null)
           const q = this.state.query.toLowerCase();
           
           // Apply client-side sorting preference
-          this.sortItems();
+          this.globalSortItems();
 
           // Filter by search query
           const filtered = this.state.items.filter(p => 
@@ -970,7 +966,7 @@ const distHtml = (dVal !== null)
             
             const dVal = p.dist !== undefined ? p.dist : p.distance;
             const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📏 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 Location unknown</div>';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Plan trip</button>`;
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Plan trip</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const favActive = p.isFavorite ? 'active' : '';
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
@@ -996,15 +992,15 @@ const distHtml = (dVal !== null)
               </div>
               </div>
               <div class="card-actions">
-                <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${p.lat}, ${p.lon})" title="Open Map">📍</div>
+                <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="Open Map">📍</div>
                 ${wikiBtn}
-                <div class="btn-icon danger" onclick="event.stopPropagation(); window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
+                <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
-                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" placeholder="Trip notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
-                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">${notesToggleText}</div>
+                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
+                <div class="notes-toggle" onclick="window.globalBucketActions.globalToggleNotes(${idx}, this)">${notesToggleText}</div>
               </div>
             `;
             container.appendChild(card);
@@ -1021,40 +1017,44 @@ const distHtml = (dVal !== null)
           }
         },
 
-        async add() {
+        async globalAdd() {
           const input = document.getElementById('locationInput');
           const btn = document.getElementById('btnAdd');
           const val = input.value.trim();
           if (!val || btn.disabled) return;
 
-          try {
-            btn.disabled = true;
-            btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;
-            
-            // Prepend skeleton placeholder for the new item
-            const container = document.getElementById('placesGrid');
-            if (container) {
-              const temp = document.createElement('div');
-              temp.innerHTML = this.getSkeletonHtml();
-              container.insertBefore(temp.firstElementChild, container.firstChild);
+          btn.disabled = true;
+          btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;
+          
+          // Prepend skeleton placeholder for the new item
+          const container = document.getElementById('placesGrid');
+          if (container && window.parent.globalRenderSkeleton) {
+            const temp = document.createElement('div');
+            temp.innerHTML = window.parent.globalRenderSkeleton();
+            container.insertBefore(temp.firstElementChild, container.firstChild);
+          }
+
+          this.server.withSuccessHandler(res => {
+            if (!res || !res.success) {
+              this.globalShowToast(res?.error || "Failed to process location.");
+              this.globalInit(null, true);
+              return;
             }
 
-            const res = await new Promise((resolve, rej) => this.server.withSuccessHandler(resolve).withFailureHandler(rej).addFavoritePlaceEnriched(val));
-            if (!res.success) throw new Error(res.error || "Failed to process location.");
-
             input.value = '';
-            this.showToast(`✅ Saved: ${res.name}`);
-            this.init(res.name, true); // Refresh list with localized feedback
-          } catch (e) {
-            alert("Save Failure: " + e.message);
-          } finally {
+            this.globalShowToast(`✅ Saved: ${res.name}`);
+            this.globalInit(res.name, true); // Refresh list with localized feedback
             btn.disabled = false;
             btn.innerText = "SAVE";
-          }
+          }).withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Location Save");
+            this.globalInit(null, true);
+            btn.disabled = false;
+            btn.innerText = "SAVE";
+          }).addFavoritePlaceEnriched(val);
         },
 
-        copy(text, msg = "Copied to clipboard!") {
-          try {
+        globalCopy(text, msg = "Copied to clipboard!") {
             const textArea = document.createElement("textarea");
             textArea.value = text;
             textArea.setAttribute('readonly', '');
@@ -1068,26 +1068,22 @@ const distHtml = (dVal !== null)
             textArea.setSelectionRange(0, text.length); 
             const successful = document.execCommand('copy');
             document.body.removeChild(textArea);
-            if (successful) this.showToast(msg);
-            else throw new Error("Copy command unsuccessful");
-          } catch (err) {
-            console.error("> [BUCKET] Copy failed:", err);
-            this.showToast("Failed to copy.");
-          }
+          if (successful) this.globalShowToast(msg);
+          else this.globalShowToast("Copy command unsuccessful");
         },
 
-        copyCoords(lat, lon) {
-          this.copy(`${lat}, ${lon}`, "Coordinates copied!");
+        globalCopyCoords(lat, lon) {
+          this.globalCopy(`${lat}, ${lon}`, "Coordinates copied!");
         },
 
-        toggleFavorite(name, isFav, el) {
+        globalToggleFavorite(name, isFav, el) {
           const srv = this.server;
-          if (srv && typeof srv.toggleFavoriteMarker === 'function') {
+          if (srv && typeof srv.toggleFavoriteMarker === 'function' && window.parent.globalRenderSkeleton) {
             const card = el.closest('.place-card');
             if (card) {
                // Temporarily skeletonize card during toggle
                card.dataset.prevHtml = card.innerHTML;
-               card.innerHTML = this.getSkeletonHtml();
+               card.innerHTML = window.parent.globalRenderSkeleton();
             }
             
             el.textContent = isFav ? '⭐' : '☆';
@@ -1098,7 +1094,7 @@ const distHtml = (dVal !== null)
               }
               if (!success) {
                 if (card && card.dataset.prevHtml) card.innerHTML = card.dataset.prevHtml;
-                this.showToast("Sync Error: Persistence failed.");
+                this.globalShowToast("Sync Error: Persistence failed.");
                 return;
               }
 
@@ -1107,23 +1103,23 @@ const distHtml = (dVal !== null)
               if (item) item.isFavorite = isFav;
               
               // Re-sort and re-render for immediate visual feedback
-              this.sortItems();
-              this.render();
+              this.globalSortItems();
+              this.globalRender();
 
-              this.showToast(isFav ? "Added to favorites" : "Removed from favorites");
+              this.globalShowToast(isFav ? "Added to favorites" : "Removed from favorites");
             }).toggleFavoriteMarker(name, isFav);
           } else {
-            this.showError("Server function 'toggleFavoriteMarker' not available. Please ensure the script is deployed correctly.");
+            this.globalShowError("Server function 'toggleFavoriteMarker' not available. Please ensure the script is deployed correctly.");
           }
         },
 
-        saveNote(name, note, idx) { // Added idx parameter
+        globalSaveNote(name, note, idx) {
           const wrapper = document.getElementById(`notes-wrapper-${idx}`);
           const card = wrapper?.closest('.place-card');
 
-          if (card) {
+          if (card && window.parent.globalRenderSkeleton) {
              card.dataset.prevHtml = card.innerHTML;
-             card.innerHTML = this.getSkeletonHtml();
+             card.innerHTML = window.parent.globalRenderSkeleton();
           }
 
           // Update local state immediately
@@ -1137,29 +1133,26 @@ const distHtml = (dVal !== null)
           }
           
           this.server.withSuccessHandler(() => {
-            this.render();
+            this.globalRender();
           }).withFailureHandler(() => {
             if (card && card.dataset.prevHtml) card.innerHTML = card.dataset.prevHtml;
-            this.showToast("Failed to save note.");
+            this.globalShowToast("Failed to save note.");
           }).updateFavoriteNote(name, note);
         },
 
-        select(name, lat = null, lon = null) {
-        if (window.parent?.globalSelectLocation) {
-
+        globalSelect(name, lat = null, lon = null) {
+          if (window.parent?.globalSelectLocation) {
             window.parent.globalSelectLocation(name, lat, lon);
-           } else if (window.parent?.selectBucketLocation) {
+          } else if (window.parent?.selectBucketLocation) {
             window.parent.selectBucketLocation(name, lat, lon);
-          } else {
-            alert("Selected: " + name);
           }
         },
 
-        map(lat, lon) {
+        globalOpenMap(lat, lon) {
           if (lat && lon) window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank');
         },
 
-        toggleNotes(idx, btn) {
+        globalToggleNotes(idx, btn) {
           const wrapper = document.getElementById(`notes-wrapper-${idx}`);
           const notesEl = wrapper?.querySelector('.place-notes');
           if (notesEl) {
@@ -1170,27 +1163,27 @@ const distHtml = (dVal !== null)
             else notesEl.style.maxHeight = '0';
           }
         },
-        remove(name, el) {
+        globalRemove(name, el) {
           const card = el.closest('.place-card');
           if (!confirm(`Permanently delete "${name}" from your collection?`)) return;
           
-          if (card) {
+          if (card && window.parent.globalRenderSkeleton) {
             // Replace with skeleton during deletion
-            card.innerHTML = this.getSkeletonHtml();
+            card.innerHTML = window.parent.globalRenderSkeleton();
             card.style.transform = 'translateX(20px)';
           }
 
           this.server.withSuccessHandler(() => {
             this.state.items = this.state.items.filter(i => i.name !== name);
-            setTimeout(() => this.init(null, true), 400); 
-            this.showToast(`🗑️ Removed: ${name}`);
+            setTimeout(() => this.globalInit(null, true), 400); 
+            this.globalShowToast(`🗑️ Removed: ${name}`);
           }).deleteFavoritePlace(name);
         },
 
         /* Utils */
-        getPos() {
+        globalGetPos() {
           return new Promise(resolve => {
-            console.log("> [BUCKET-V2] Requesting precise geolocation telemetry...");
+            console.log("> [BUCKET-V2] Requesting precise geolocation data...");
             // Try GPS (No change here)
             navigator.geolocation.getCurrentPosition(
               p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
@@ -1210,21 +1203,13 @@ const distHtml = (dVal !== null)
           });
         },
 
-        haversine(lat1, lon1, lat2, lon2) {
-          const R = 6371;
-          const dLat = (lat2 - lat1) * Math.PI / 180;
-          const dLon = (lon2 - lon1) * Math.PI / 180;
-          const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2); // No change here
-          return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        },
-
-        showToast(m) {
+        globalShowToast(m) {
           const t = document.getElementById('toast');
           t.innerText = m; t.style.display = 'block';
           setTimeout(() => t.style.display = 'none', 3000);
         },
 
-        showError(m) {
+        globalShowError(m) {
           const l = document.getElementById('loading-overlay');
           const t = document.getElementById('loading-text');
           l.classList.remove('hidden'); l.style.opacity = '1';
@@ -1232,7 +1217,7 @@ const distHtml = (dVal !== null)
         }
       };
 
-      document.addEventListener('DOMContentLoaded', () => window.BucketActions.init());
+      document.addEventListener('DOMContentLoaded', () => window.globalBucketActions.globalInit());
     </script>
   </body>
 </html>

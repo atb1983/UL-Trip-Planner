@@ -1118,25 +1118,9 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
     });
   }
 
-  // Proximity discovery is now decoupled and handled client-side via fetchNearbyLocations 
+  // Proximity lookup is now decoupled and handled client-side via fetchNearbyLocations 
   // to ensure the initial load of saved locations is near-instant.
-  let combined = favorites;
-  
-  // Unified Global Sorting: The user's selection is now the PRIMARY key.
-  combined.sort((a, b) => {
-    if (sortBy === 'distance') {
-      const distA = a.distance ?? 999999;
-      const distB = b.distance ?? 999999;
-      if (distA !== distB) return distA - distB;
-    } else {
-      const cmp = (a.name || "").toLowerCase().localeCompare((b.name || "").toLowerCase());
-      if (cmp !== 0) return cmp;
-    }
-    // Tie-breaker: Favorites higher
-    return (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0);
-  });
-
-  return combined;
+  return favorites;
 }
 
 /**
