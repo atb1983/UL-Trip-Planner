@@ -329,6 +329,9 @@
     </div>
 
     <div id="toast" class="toast"></div>
+    
+    <!-- History Dropdown (Moved to BucketActions for logic) -->
+    <div id="history-dropdown-container" class="hidden" style="position: absolute; z-index: 1001;"></div>
 
     <script>
       /**
@@ -337,7 +340,7 @@
       window.BucketActions = {
         state: { 
           items: [], query: '', coords: null, sortBy: 'title', isBusy: false, 
-          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null,
+          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0,
           activeTab: 'saved'
         },
         
@@ -351,30 +354,37 @@
           const isSaved = tabId === 'saved';
           
           if (isSaved) {
-            console.log("> [BUCKET] Switching to Saved tab.");
+            console.log("> [BUCKET] Navigating to Saved Collection.");
             document.getElementById('view-saved').classList.remove('hidden');
             document.getElementById('view-discovery').classList.add('hidden');
           } else {
-            console.log("> [BUCKET] Switching to Discovery tab.");
+            console.log("> [BUCKET] Navigating to Landmark Discovery.");
             document.getElementById('view-saved').classList.add('hidden');
             document.getElementById('view-discovery').classList.remove('hidden');
           }
           
-          document.getElementById('tab-btn-saved').classList.toggle('active', isSaved);
+          const btnSaved = document.getElementById('tab-btn-saved');
           document.getElementById('tab-btn-discovery').classList.toggle('active', !isSaved);
-          document.getElementById('tab-btn-discovery').classList.toggle('discovery', !isSaved);
+          btnSaved.classList.toggle('active', isSaved);
+          
+          // UX: Update badge inside the button
+          const badge = btnSaved.querySelector('.tab-badge');
+          if (badge) badge.style.display = isSaved ? 'none' : 'inline-block';
 
           if (!isSaved) {
             const modalInput = document.getElementById('modalRefInput');
-            if (modalInput) { // Always try to populate if cached location exists
+            if (modalInput && !modalInput.value) { // Auto-populate if empty
               const cachedName = localStorage.getItem('user_location_name');
               const cachedCoords = localStorage.getItem('user_location_coords');
+              
               if (cachedName && cachedName !== "null") {
                 modalInput.value = cachedName;
               } else if (cachedCoords && cachedCoords !== "null") {
                 try {
                   const c = JSON.parse(cachedCoords);
-                  modalInput.value = `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`;
+                  this.server.withSuccessHandler(cityName => {
+                    if (cityName) modalInput.value = cityName;
+                  }).reverseGeocode(c.lat, c.lon);
                 } catch(e) {}
               }
             }
@@ -396,7 +406,7 @@
               this.server.withSuccessHandler(cityName => {
                 input.value = cityName;
                 input.style.color = 'var(--accent)';
-                this.showToast("Location resolved.");
+                this.showToast("GPS position resolved.");
               }).withFailureHandler(() => {
                 input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
                 input.style.color = 'var(--accent)';
@@ -411,7 +421,7 @@
         CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
 
         init(newItemName = null, isUpdate = false) {
-          console.log("> [BUCKET-V2] Initializing Archival Link...");
+          console.log("> [BUCKET-V2] Establishing Data Link...");
           if (this.state.isBusy) return;
           
           const overlay = document.getElementById('loading-overlay');
@@ -434,7 +444,14 @@
               
               const modalInput = document.getElementById('modalRefInput');
               if (modalInput && !modalInput.value) {
-                modalInput.value = (cachedName && cachedName !== "null") ? cachedName : (cachedCoords && cachedCoords !== "null" ? `${this.state.coords.lat.toFixed(4)}, ${this.state.coords.lon.toFixed(4)}` : "");
+                if (cachedName && cachedName !== "null") {
+                  modalInput.value = cachedName;
+                } else {
+                  // Proactively resolve coordinates to name for the search center
+                  this.server.withSuccessHandler(cityName => {
+                    if (cityName) modalInput.value = cityName;
+                  }).reverseGeocode(this.state.coords.lat, this.state.coords.lon);
+                }
               }
             } catch(e) {}
           }
@@ -505,6 +522,7 @@
             if (nearby && Array.isArray(nearby) && nearby.length > 0) {
               this.state.rawDiscoveryResult = nearby;
               this.state.discoveryReference = referenceCoords;
+              this.state.discoveryTimestamp = Date.now();
               this.showDiscoveryPicker(nearby);
             } else {
               console.log("> [BUCKET-V2] backgroundDiscovery: No new regional highlights identified.");
@@ -570,7 +588,7 @@
                if (validationResult && validationResult.success) targetCoords = { lat: validationResult.lat, lon: validationResult.lon };
                else throw new Error(validationResult?.error || "Location not identified.");
             } catch(e) {
-               this.showToast("Validation Failed: " + e.message);
+               this.showToast("Lookup Failed: " + e.message);
                if (btn) { btn.disabled = false; btn.innerHTML = `🔍 SCAN AREA`; }
                if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message}</div>`;
                return;
@@ -638,6 +656,9 @@
           if (btnAdd) btnAdd.disabled = false;
           this.state.pendingDiscovery = candidates;
           const refCoords = this.state.discoveryReference || this.state.coords;
+
+          const isNewScan = (Date.now() - (this.state.discoveryTimestamp || 0)) < 60000;
+          const glowClass = isNewScan ? 'new-glow' : '';
           
           container.innerHTML = `
             <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
@@ -653,7 +674,7 @@
             const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
             return `
-              <div class="place-card" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
+              <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
                 <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image">
                   <div class="place-body">
@@ -664,6 +685,7 @@
                 </div>
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation()">
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
                   <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${item.lat}, ${item.lon})" title="View on Map">📍</div>
                   ${wikiBtn}
                 </div>
@@ -829,14 +851,14 @@
                 <div class="place-body">
                   <div class="place-name">${p.name}</div>
                   ${distHtml}
-                  <div class="place-desc">${p.details || 'Location details synchronized.'}</div>
+                  <div class="place-desc">${p.details || 'Destination data synchronized.'}</div>
                 </div>
               </div>
               <div class="card-actions">
                 <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${p.lat}, ${p.lon})" title="View on Map">📍</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${p.lat}, ${p.lon})" title="Open Map">📍</div>
                 ${wikiBtn}
-                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}', 'Location name copied!')" title="Copy Name">📋</div>
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
@@ -883,18 +905,32 @@
           }
         },
 
-        copy(name) {
+        /**
+         * Robust copy-to-clipboard utilizing a hidden textarea fallback for restricted iframes.
+         */
+        copy(text, msg = "Copied to clipboard!") { // Fixed: added parameters to definition
           try {
             const textArea = document.createElement("textarea");
-            textArea.value = name;
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '0';
             document.body.appendChild(textArea);
+            textArea.focus();
             textArea.select();
-            document.execCommand('copy');
+            textArea.setSelectionRange(0, 99999); // Mobile support
+            const successful = document.execCommand('copy');
             document.body.removeChild(textArea);
-            this.showToast("Location name copied!");
+            if (successful) this.showToast(msg);
+            else throw new Error("Copy command unsuccessful");
           } catch (err) {
+            console.error("> [BUCKET] Copy failed:", err);
             this.showToast("Failed to copy.");
           }
+        },
+
+        copyCoords(lat, lon) {
+          this.copy(`${lat}, ${lon}`, "Coordinates copied!");
         },
 
         toggleFavorite(name, isFav, el) {
@@ -985,13 +1021,20 @@
         remove(name, el) {
           const card = el.closest('.place-card');
           if (card) {
+            card.classList.add('card-busy');
+            const spin = document.createElement('div');
+            spin.className = 'card-busy-spinner';
+            card.appendChild(spin);
+            
             card.style.transition = 'all 0.4s ease';
             card.style.opacity = '0';
             card.style.transform = 'translateX(20px)';
           }
 
-          this.server.withSuccessHandler(() => { // No change here
-            setTimeout(() => this.init(null, true), 400); // Re-render without full overlay
+          this.server.withSuccessHandler(() => {
+            // Optimistic update of local state to ensure no "flicker" during re-render
+            this.state.items = this.state.items.filter(i => i.name !== name);
+            setTimeout(() => this.init(null, true), 400); 
             this.showToast(`'${name}' removed.`);
           }).deleteFavoritePlace(name);
         },
