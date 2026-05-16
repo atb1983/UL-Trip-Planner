@@ -631,30 +631,56 @@
             btn.disabled = true;
             btn.innerHTML = `<span class="btn-spinner"></span> SEARCHING...`;
           }
-            document.getElementById('modalFilterContainer').classList.add('hidden'); // Hide filter when starting a new scan
+          document.getElementById('modalFilterContainer').classList.add('hidden');
+
           if (list) {
             list.innerHTML = `<div style="padding: 60px 40px; text-align: center;"><div class="spinner" style="margin: 0 auto 15px auto;"></div><div class="shimmer-text" style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1px;">SEARCHING NEARBY...</div></div>`;
           }
 
-          let targetCoords = this.state.coords;
-          if (refInput && (!targetCoords || refInput !== `${targetCoords.lat.toFixed(4)}, ${targetCoords.lon.toFixed(4)}`)) {
+          let targetCoords = null;
+          const coordMatch = refInput ? refInput.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/) : null;
+
+          if (coordMatch) {
+            // 1. Direct Coordinate Input Detected
+            targetCoords = { lat: parseFloat(coordMatch[1]), lon: parseFloat(coordMatch[2]) };
+          } else if (refInput && refInput.length > 1) {
+            // 2. Named Location Geocoding
+            const currentCoords = this.state.coords;
+            const formattedCurrent = (currentCoords && typeof currentCoords.lat === 'number') 
+               ? `${currentCoords.lat.toFixed(4)}, ${currentCoords.lon.toFixed(4)}` 
+               : null;
+            
+            if (!formattedCurrent || refInput !== formattedCurrent) {
             try {
-               const validationResult = await new Promise((resolve, reject) => this.server.withSuccessHandler(resolve).withFailureHandler(reject).reverseGeocode(null, null, refInput));
-               if (validationResult && validationResult.lat) targetCoords = { lat: validationResult.lat, lon: validationResult.lon };
+               const res = await new Promise((resolve, reject) => this.server.withSuccessHandler(resolve).withFailureHandler(reject).reverseGeocode(null, null, refInput));
+               if (res && res.success && typeof res.lat === 'number') targetCoords = { lat: res.lat, lon: res.lon };
                else throw new Error("Location not identified.");
             } catch(e) {
                this.showToast("Lookup Failed: " + e.message);
-               if (btn) { btn.disabled = false; btn.innerHTML = `🔍 SCAN AREA`; }
+               if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
                if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message}</div>`;
                return;
             }
+            } else {
+              targetCoords = currentCoords;
+            }
+          } else {
+            // 3. Fallback to current session context
+            targetCoords = (this.state.coords && typeof this.state.coords.lat === 'number') ? this.state.coords : null;
+          }
+
+          if (!targetCoords) {
+             this.showToast("Origin not defined.");
+             if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+             if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Enter a location or use GPS first.</div>`;
+             return;
           }
 
           await this.backgroundDiscovery(radiusVal, targetCoords);
           
           if (btn) {
             btn.disabled = false;
-            btn.innerHTML = `🔍 SCAN AREA`;
+            btn.innerHTML = `🔍 FIND SPOTS`;
           }
         },
 
