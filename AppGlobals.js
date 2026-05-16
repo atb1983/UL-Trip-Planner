@@ -1412,7 +1412,7 @@ function toggleFavoriteMarker(name, isFav) {
  */
 function addFavoritePlaceEnriched(query) {
   try {
-    console.log(`> [BUCKET] Fast-track add initiated for: ${query}`);
+    console.log(`> [PLACES] Fast-track save initiated for: ${query}`);
     const validation = validateLocation(query);
     if (!validation.success) return validation;
 
@@ -1439,7 +1439,7 @@ function addFavoritePlaceEnriched(query) {
  */
 function getEnrichedRecentLocations(userLat = null, userLon = null) {
   const recents = SessionService.getRecentLocations();
-  return recents.map(loc => { // Map each location object to its rendered HTML chip
+  return recents.map(loc => { 
     let distance = null;
     if (userLat !== null && userLon !== null && loc.lat && loc.lon) {
       distance = CommonUtils.calculateDistance(userLat, userLon, loc.lat, loc.lon);
@@ -1661,7 +1661,7 @@ function showBucketListDialog(isSelectionDisabled = false) {
  */
 function saveMultipleFavoritePlaces(newPlaces) {
   if (!Array.isArray(newPlaces) || newPlaces.length === 0) return false;
-  console.log(`> [BUCKET] Batch archiving ${newPlaces.length} locations.`);
+  console.log(`> [PLACES] Batch saving ${newPlaces.length} trip spots.`);
   
   const props = PropertiesService.getUserProperties();
   const stored = props.getProperty('FAVORITE_PLACES');
