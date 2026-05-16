@@ -291,11 +291,6 @@
     <!-- Hidden State Logic -->
     <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
 
-    <div id="loading-overlay">
-      <div class="spinner" style="width: 40px; height: 40px; border-width: 3px;"></div>
-      <div class="loading-msg" id="loading-text">Loading ...</div>
-    </div>
-
     <!-- Main Tab Navigation -->
     <div class="tab-navigation">
       <button id="tab-btn-saved" class="tab-btn active" onclick="window.BucketActions.switchTab('saved')">⭐ Saved</button>
@@ -386,6 +381,11 @@
        </div>
     </div>
 
+    <div id="loading-overlay" class="hidden">
+      <div class="spinner" style="width: 40px; height: 40px; border-width: 3px;"></div>
+      <div class="loading-msg" id="loading-text">Loading ...</div>
+    </div>
+
     <div id="toast" class="toast"></div>
     
     <!-- History Dropdown (Moved to BucketActions for logic) -->
@@ -402,6 +402,21 @@
           activeTab: 'saved'
         },
         
+        getSkeletonHtml() {
+          return `
+            <div class="place-card" style="opacity: 0.4; pointer-events: none; margin-bottom: 15px;">
+              <div class="card-main">
+                <div class="place-image shimmer"></div>
+                <div class="place-body">
+                  <div class="shimmer" style="height: 18px; width: 70%; border-radius: 4px; margin-bottom: 8px;"></div>
+                  <div class="shimmer" style="height: 10px; width: 90%; border-radius: 4px; margin-bottom: 4px;"></div>
+                  <div class="shimmer" style="height: 10px; width: 40%; border-radius: 4px;"></div>
+                </div>
+              </div>
+              <div class="card-actions shimmer" style="height: 44px; border: none; opacity: 0.1;"></div>
+            </div>`;
+        },
+
         get server() {
           const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
           return s;
@@ -479,14 +494,20 @@
         CACHE_KEY_DISCOVERY: 'cached_discovery_items',
         CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
 
+        renderSkeletons(containerId, count = 4) {
+          const container = document.getElementById(containerId);
+          if (!container) return;
+          let html = '';
+          for(let i=0; i<count; i++) html += this.getSkeletonHtml();
+          container.innerHTML = html;
+        },
+
         init(newItemName = null, isUpdate = false) {
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
           
-          const overlay = document.getElementById('loading-overlay');
-          if (overlay && !isUpdate) {
-            overlay.classList.remove('hidden');
-            overlay.style.opacity = '1';
+          if (!isUpdate) {
+            this.renderSkeletons('placesGrid');
           }
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
@@ -535,11 +556,6 @@
             }
 
             this.render(newItemName);
-            
-            if (overlay) {
-              overlay.style.opacity = '0';
-              setTimeout(() => overlay.classList.add('hidden'), 500);
-            }
           }).withFailureHandler(err => this.showError(err.message))
             .getFavoritePlaces(
               this.state.coords ? this.state.coords.lat : null, 
@@ -647,22 +663,7 @@
           document.getElementById('modalFilterContainer').classList.add('hidden');
 
           if (list) {
-            let skeletons = '';
-            for(let i=0; i<4; i++) {
-              skeletons += `
-                <div class="place-card" style="opacity: 0.4; pointer-events: none; margin-bottom: 15px;">
-                  <div class="card-main">
-                    <div class="place-image shimmer"></div>
-                    <div class="place-body">
-                      <div class="shimmer" style="height: 18px; width: 70%; border-radius: 4px; margin-bottom: 8px;"></div>
-                      <div class="shimmer" style="height: 10px; width: 90%; border-radius: 4px; margin-bottom: 4px;"></div>
-                      <div class="shimmer" style="height: 10px; width: 40%; border-radius: 4px;"></div>
-                    </div>
-                  </div>
-                  <div class="card-actions shimmer" style="height: 44px; border: none; opacity: 0.1;"></div>
-                </div>`;
-            }
-            list.innerHTML = skeletons;
+            this.renderSkeletons('discovery-picker-list');
           }
 
           let targetCoords = null;
@@ -740,7 +741,7 @@
         /**
          * Displays the discovery candidate pool in a selection overlay.
          */
-        showDiscoveryPicker(nearby, isPreFiltered = false) {
+        showDiscoveryPicker(candidates, isPreFiltered = false) {
           const container = document.getElementById('discovery-picker-list');
           const btnAdd = document.getElementById('btnDiscoveryAdd');
           const filterRow = document.getElementById('modalFilterContainer');
@@ -748,13 +749,6 @@
           if (!container) return;
 
           const refCoords = this.state.discoveryReference || this.state.coords;
-
-          if (!isPreFiltered) {
-             const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
-             candidates = candidates.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
-             // Reset UI filters when new data arrives
-             document.getElementById('modalCategoryFilter').value = 'all';
-          }
 
           if (candidates.length === 0) {
             let message = "";
@@ -790,7 +784,7 @@
                 <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
                 <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
-                <div class="place-desc">${candidates.length} unique travel spots identified</div>
+                <div class="place-desc">${candidates.length} unique travel spots identified<br></div>
               </div>
             </div>
           ` + candidates.map((item, idx) => {
@@ -1028,6 +1022,14 @@ const distHtml = (dVal !== null)
             btn.disabled = true;
             btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;
             
+            // Prepend skeleton placeholder for the new item
+            const container = document.getElementById('placesGrid');
+            if (container) {
+              const temp = document.createElement('div');
+              temp.innerHTML = this.getSkeletonHtml();
+              container.insertBefore(temp.firstElementChild, container.firstChild);
+            }
+
             const res = await new Promise((resolve, rej) => this.server.withSuccessHandler(resolve).withFailureHandler(rej).addFavoritePlaceEnriched(val));
             if (!res.success) throw new Error(res.error || "Failed to process location.");
 
@@ -1074,22 +1076,19 @@ const distHtml = (dVal !== null)
           if (srv && typeof srv.toggleFavoriteMarker === 'function') {
             const card = el.closest('.place-card');
             if (card) {
-               card.classList.add('card-busy');
-               const spin = document.createElement('div');
-               spin.className = 'card-busy-spinner';
-               card.appendChild(spin);
+               // Temporarily skeletonize card during toggle
+               card.dataset.prevHtml = card.innerHTML;
+               card.innerHTML = this.getSkeletonHtml();
             }
             
             el.textContent = isFav ? '⭐' : '☆';
             
             srv.withSuccessHandler((success) => {
               if (card) {
-                card.classList.remove('card-busy');
-                const spin = card.querySelector('.card-busy-spinner');
-                if (spin) spin.remove();
+                // Full re-render handles restoration
               }
               if (!success) {
-                el.textContent = !isFav ? '⭐' : '☆';
+                if (card && card.dataset.prevHtml) card.innerHTML = card.dataset.prevHtml;
                 this.showToast("Sync Error: Persistence failed.");
                 return;
               }
@@ -1111,7 +1110,12 @@ const distHtml = (dVal !== null)
 
         saveNote(name, note, idx) { // Added idx parameter
           const wrapper = document.getElementById(`notes-wrapper-${idx}`);
-          if (wrapper) wrapper.classList.add('syncing');
+          const card = wrapper?.closest('.place-card');
+
+          if (card) {
+             card.dataset.prevHtml = card.innerHTML;
+             card.innerHTML = this.getSkeletonHtml();
+          }
 
           // Update local state immediately
           const item = this.state.items.find(i => i.name === name);
@@ -1124,7 +1128,10 @@ const distHtml = (dVal !== null)
           }
           
           this.server.withSuccessHandler(() => {
-            setTimeout(() => { if (wrapper) wrapper.classList.remove('syncing'); }, 1500);
+            this.render();
+          }).withFailureHandler(() => {
+            if (card && card.dataset.prevHtml) card.innerHTML = card.dataset.prevHtml;
+            this.showToast("Failed to save note.");
           }).updateFavoriteNote(name, note);
         },
 
@@ -1159,13 +1166,8 @@ const distHtml = (dVal !== null)
           if (!confirm(`Permanently delete "${name}" from your collection?`)) return;
           
           if (card) {
-            card.classList.add('card-busy');
-            const spin = document.createElement('div');
-            spin.className = 'card-busy-spinner';
-            card.appendChild(spin);
-            
-            card.style.transition = 'all 0.4s ease';
-            card.style.opacity = '0';
+            // Replace with skeleton during deletion
+            card.innerHTML = this.getSkeletonHtml();
             card.style.transform = 'translateX(20px)';
           }
 
