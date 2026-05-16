@@ -697,25 +697,31 @@
         },
 
         sortItems() {
-          const { items, sortBy, coords } = this.state;
+          const { items, sortBy } = this.state;
           if (!items || items.length === 0) return;
 
           items.sort((a, b) => {
-            const favA = !!a.isFavorite;
-            const favB = !!b.isFavorite;
+            // Unify distance properties (server vs client calculated)
+            const dA = a.dist !== undefined ? a.dist : (a.distance !== undefined ? a.distance : 999999);
+            const dB = b.dist !== undefined ? b.dist : (b.distance !== undefined ? b.distance : 999999);
             
             // Primary Sort: Respect user preference (A-Z or Distance)
             if (sortBy === 'distance') {
-              const distA = a.dist ?? a.distance ?? 999999;
-              const distB = b.dist ?? b.distance ?? 999999;
-              if (distA !== distB) return distA - distB;
+              if (dA !== dB) return dA - dB;
             } else {
-              const cmp = (a.name || "").localeCompare(b.name || "");
+              // Professional A-Z: Case-insensitive, handles numbers correctly
+              const cmp = (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
               if (cmp !== 0) return cmp;
             }
 
-            // Secondary Sort: Favorites higher for ties
-            if (favA !== favB) return favB ? 1 : -1;
+            // Secondary Sort: Favorites higher
+            if (a.isFavorite !== b.isFavorite) return b.isFavorite ? 1 : -1;
+
+            // Tertiary Sort: If distances tied, sort by name
+            if (sortBy === 'distance') {
+              return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
+            }
+
             return 0;
           });
         },
@@ -750,7 +756,8 @@
             const card = document.createElement('div');
             card.className = 'place-card';
             
-            const distHtml = (p.dist !== undefined && p.dist !== null) ? `<div class="dist-badge">📏 ${Math.round(p.dist)}km</div>` : '';
+            const dVal = p.dist !== undefined ? p.dist : p.distance;
+            const distHtml = (dVal !== undefined && dVal !== null) ? `<div class="dist-badge">📏 ${Math.round(dVal)}km</div>` : '<div class="dist-badge" style="opacity:0.3; border-color:transparent;">📍 ? km</div>';
             const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Plan trip</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const favActive = p.isFavorite ? 'active' : '';
