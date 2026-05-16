@@ -394,7 +394,7 @@
           .withFailureHandler(err => {
             console.error("> [BUCKET-V2] backgroundDiscovery: RPC Dispatch Failure:", err);
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ DISCOVERY ENGINE OFFLINE.</div>`;
-          }).fetchNearbyLocations(cleanLat, cleanLon, false, requestedRadius);
+          }).fetchNearbyLocations(cleanLat, cleanLon, true, requestedRadius);
         },
 
         /**
