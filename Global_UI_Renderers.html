@@ -278,4 +278,22 @@ function globalHexToRgb(hex) {
 }
 window.globalHexToRgb = globalHexToRgb;
 
+/**
+ * Renders a skeleton loading card for locations or gear items.
+ */
+function globalRenderSkeleton() {
+  return `
+    <div class="place-card skeleton-card" style="opacity: 0.4; pointer-events: none; margin-bottom: 15px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; overflow: hidden;">
+      <div style="display: flex; padding: 16px; gap: 16px; align-items: center;">
+        <div class="shimmer" style="width: 70px; height: 70px; border-radius: 12px; background: #111;"></div>
+        <div style="flex: 1;">
+          <div class="shimmer" style="height: 18px; width: 70%; border-radius: 4px; margin-bottom: 8px; background: #111;"></div>
+          <div class="shimmer" style="height: 10px; width: 90%; border-radius: 4px; margin-bottom: 4px; background: #111;"></div>
+          <div class="shimmer" style="height: 10px; width: 40%; border-radius: 4px; background: #111;"></div>
+        </div>
+      </div>
+    </div>`;
+}
+window.globalRenderSkeleton = globalRenderSkeleton;
+
 </script>
