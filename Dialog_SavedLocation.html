@@ -269,6 +269,17 @@
       }
       .pulse-highlight { animation: pulseHighlight 2.0s ease-out forwards; }
 
+      /* Skeleton Shimmer Animation */
+      .shimmer {
+        background: linear-gradient(90deg, #111 25%, #222 50%, #111 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.5s infinite linear;
+      }
+      @keyframes shimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+
       .hidden { display: none !important; }
       
       #loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.5s; }
@@ -636,7 +647,22 @@
           document.getElementById('modalFilterContainer').classList.add('hidden');
 
           if (list) {
-            list.innerHTML = `<div style="padding: 60px 40px; text-align: center;"><div class="spinner" style="margin: 0 auto 15px auto;"></div><div class="shimmer-text" style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1px;">SEARCHING NEARBY...</div></div>`;
+            let skeletons = '';
+            for(let i=0; i<4; i++) {
+              skeletons += `
+                <div class="place-card" style="opacity: 0.4; pointer-events: none; margin-bottom: 15px;">
+                  <div class="card-main">
+                    <div class="place-image shimmer"></div>
+                    <div class="place-body">
+                      <div class="shimmer" style="height: 18px; width: 70%; border-radius: 4px; margin-bottom: 8px;"></div>
+                      <div class="shimmer" style="height: 10px; width: 90%; border-radius: 4px; margin-bottom: 4px;"></div>
+                      <div class="shimmer" style="height: 10px; width: 40%; border-radius: 4px;"></div>
+                    </div>
+                  </div>
+                  <div class="card-actions shimmer" style="height: 44px; border: none; opacity: 0.1;"></div>
+                </div>`;
+            }
+            list.innerHTML = skeletons;
           }
 
           let targetCoords = null;
@@ -718,16 +744,29 @@
           const container = document.getElementById('discovery-picker-list');
           const btnAdd = document.getElementById('btnDiscoveryAdd');
           const filterRow = document.getElementById('modalFilterContainer');
+
           if (!container) return;
 
           const refCoords = this.state.discoveryReference || this.state.coords;
 
-          let candidates = nearby;
           if (!isPreFiltered) {
              const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
-             candidates = nearby.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
+             candidates = candidates.filter(n => n.name && !favNames.has(n.name.toLowerCase().trim()));
              // Reset UI filters when new data arrives
              document.getElementById('modalCategoryFilter').value = 'all';
+          }
+
+          if (candidates.length === 0) {
+            let message = "";
+            if (isPreFiltered) {
+              message = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No spots match your current filter criteria.</div>`;
+            } else {
+              message = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
+            }
+            container.innerHTML = message;
+            if (btnAdd) btnAdd.disabled = true;
+            if (filterRow) filterRow.classList.add('hidden');
+            return;
           }
 
           // Sort discovery by distance to show nearest first
@@ -736,13 +775,6 @@
             const distB = refCoords ? this.haversine(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
             return distA - distB;
           });
-
-          if (candidates.length === 0) {
-            container.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
-            if (btnAdd) btnAdd.disabled = true;
-            if (filterRow) filterRow.classList.add('hidden');
-            return;
-          }
 
           if (filterRow) filterRow.classList.remove('hidden');
           if (btnAdd) btnAdd.disabled = false;
@@ -754,8 +786,9 @@
           
           container.innerHTML = `
             <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
-              <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
-              <div class="place-body">
+              <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
+                <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
                 <div class="place-desc">${candidates.length} unique travel spots identified</div>
               </div>
