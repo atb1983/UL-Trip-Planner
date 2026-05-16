@@ -221,18 +221,18 @@
       <div class="add-section">
         <div class="input-group">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" onkeydown="if(event.key==='Enter') window.BucketActions.add()">
-          <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">ARCHIVE</button>
+          <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">SAVE</button>
         </div>
       </div>
 
       <div class="toolbar">
         <div class="search-container">
           <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" placeholder="Filter archived intelligence..." oninput="window.BucketActions.filter(this.value)">
+          <input type="text" id="searchInput" placeholder="Search your saved spots..." oninput="window.BucketActions.filter(this.value)">
         </div>
         <select class="sort-select" onchange="window.BucketActions.setSort(this.value)">
-          <option value="title">ALPHA</option>
-          <option value="distance">PROXIMITY</option>
+          <option value="title">🔤 A-Z</option>
+          <option value="distance">📍 Nearby</option>
         </select>
       </div>
 
@@ -250,7 +250,7 @@
           <!-- Reference Point Setup -->
           <div style="display: flex; gap: 10px; width: 100%; align-items: center; background: #000; padding: 10px 15px; border-radius: 10px; border: 1px solid #333; margin-bottom: 15px;">
             <span id="modal-gps-trigger" onclick="window.BucketActions.modalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db; display: inline-block;" title="Use Current GPS Position">𖦏</span>
-            <input type="text" id="modalRefInput" placeholder="Scan Origin (City or Coords)..." style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
+            <input type="text" id="modalRefInput" placeholder="Search Center (City or Coords)..." style="flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; outline: none; padding: 0;">
           </div>
 
           <div style="display: flex; gap: 8px; width: 100%;">
@@ -262,7 +262,7 @@
               <option value="100000">100 KM Scan</option>
               <option value="200000">200 KM Scan</option>
             </select>
-            <button id="modalBtnScan" onclick="window.BucketActions.startDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 SCAN AREA</button>
+            <button id="modalBtnScan" onclick="window.BucketActions.startDiscoveryScan()" style="flex: 0.8; height: 44px; margin: 0; background: #3498db; color: #fff; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; font-size: 11px; text-transform: uppercase;">🔍 FIND SPOTS</button>
           </div>
        </div>
 
@@ -278,12 +278,12 @@
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
          <div id="picker-initial-msg" style="padding: 60px 40px; text-align: center; color: #555; font-size: 13px; font-weight: 600; line-height: 1.6;">
-           Establish a scan origin above,<br>then initiate a technical reconnaissance scan.
+           Set a search center above,<br>then find interesting places nearby.
          </div>
        </div>
        
        <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
-         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.BucketActions.saveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;">ARCHIVE SELECTED LOCATIONS</button>
+         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.BucketActions.saveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;">SAVE SELECTED SPOTS</button>
        </div>
     </div>
 
@@ -521,10 +521,10 @@
           
           if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `<span class="btn-spinner"></span> ANALYZING...`;
+            btn.innerHTML = `<span class="btn-spinner"></span> SEARCHING...`;
           }
           if (list) {
-            list.innerHTML = `<div style="padding: 60px 40px; text-align: center;"><div class="spinner" style="margin: 0 auto 15px auto;"></div><div class="shimmer-text" style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1px;">ANALYZING SECTOR VECTORS...</div></div>`;
+            list.innerHTML = `<div style="padding: 60px 40px; text-align: center;"><div class="spinner" style="margin: 0 auto 15px auto;"></div><div class="shimmer-text" style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1px;">SEARCHING NEARBY...</div></div>`;
           }
 
           let targetCoords = this.state.coords;
@@ -598,7 +598,7 @@
             <div class="discovery-item-row" style="background: rgba(255,255,255,0.04); border-bottom: 1px solid var(--border);" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
               <input type="checkbox" id="discovery-select-all" onclick="event.stopPropagation(); window.BucketActions.toggleSelectAllDiscovery(this.checked)">
               <div class="discovery-info">
-                <div class="name" style="color: var(--accent); font-size: 11px;">SELECT ALL CANDIDATES</div>
+                <div class="name" style="color: var(--accent); font-size: 11px;">SELECT ALL SPOTS</div>
                 <div class="meta">${candidates.length} unique travel spots identified</div>
               </div>
             </div>
@@ -637,10 +637,10 @@
 
           const btn = document.getElementById('btnDiscoveryAdd');
           btn.disabled = true;
-          btn.innerHTML = `<span class="btn-spinner"></span> ARCHIVING...`;
+          btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
 
           this.server.withSuccessHandler(() => {
-            this.showToast(`✅ Successfully archived ${selected.length} locations.`);
+            this.showToast(`✅ Successfully saved ${selected.length} spots.`);
             this.closeDiscoveryPicker();
             this.switchTab('saved'); // Return to saved collection
             this.init(); // Refresh the list
@@ -737,11 +737,11 @@
             // Add more fields to search if needed, e.g., p.details
           );
 
-          if (countEl) countEl.innerText = `${this.state.items.length} ARCHIVED`;
+          if (countEl) countEl.innerText = `${this.state.items.length} SAVED`;
           container.innerHTML = '';
 
           if (filtered.length === 0) {
-            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING RECORDS FOUND</div>`;
+            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING SPOTS FOUND</div>`;
             emptyState.classList.remove('hidden');
             return;
           }
@@ -751,7 +751,7 @@
             card.className = 'place-card';
             
             const distHtml = (p.dist !== undefined && p.dist !== null) ? `<div class="dist-badge">📏 ${Math.round(p.dist)}km</div>` : '';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Deploy mission</button>`;
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.BucketActions.select('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Plan trip</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const favActive = p.isFavorite ? 'active' : '';
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
@@ -762,20 +762,20 @@
                 <div class="place-body">
                   <div class="place-name">${p.name}</div>
                   ${distHtml}
-                  <div class="place-desc">${p.details || 'Technical recon synchronized.'}</div>
+                  <div class="place-desc">${p.details || 'Location details synchronized.'}</div>
                 </div>
               </div>
               <div class="card-actions">
                 <div class="btn-icon fav ${favActive}" onclick="window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
                 <div class="btn-icon" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="Tactical Map">📍</div>
                 ${wikiBtn}
-                <div class="btn-icon" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Intelligence">📋</div>
-                <div class="btn-icon danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Purge Record">🗑️</div>
+                <div class="btn-icon" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</div>
+                <div class="btn-icon danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
-                <textarea class="place-notes" placeholder="Archival notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
-                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">Technical Log</div>
+                <textarea class="place-notes" placeholder="Trip notes..." onchange="window.BucketActions.saveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
+                <div class="notes-toggle" onclick="window.BucketActions.toggleNotes(${idx}, this)">Trip Notes</div>
               </div>
             `;
             container.appendChild(card);
@@ -790,16 +790,16 @@
 
           try {
             btn.disabled = true;
-            btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">PROCESSING...</span>`;
+            btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;
             
             const res = await new Promise((resolve, rej) => this.server.withSuccessHandler(resolve).withFailureHandler(rej).addFavoritePlaceEnriched(val));
             if (!res.success) throw new Error(res.error || "Failed to process location.");
 
             input.value = '';
-            this.showToast(`✅ Archived: ${res.name}`);
+            this.showToast(`✅ Saved: ${res.name}`);
             await this.init(); // Refresh list to show new item with distances
           } catch (e) {
-            alert("Archival Failure: " + e.message);
+            alert("Save Failure: " + e.message);
           } finally {
             btn.disabled = false;
             btn.innerText = "Add";
@@ -900,7 +900,7 @@
 
           this.server.withSuccessHandler(() => { // No change here
             setTimeout(() => this.init(), 400); // Re-render after animation
-            this.showToast(`'${name}' purged.`);
+            this.showToast(`'${name}' removed.`);
           }).deleteFavoritePlace(name);
         },
 
