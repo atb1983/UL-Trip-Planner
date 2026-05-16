@@ -346,9 +346,11 @@
           const isSaved = tabId === 'saved';
           
           if (isSaved) {
+            console.log("> [BUCKET] Switching to Saved tab.");
             document.getElementById('view-saved').classList.remove('hidden');
             document.getElementById('view-discovery').classList.add('hidden');
           } else {
+            console.log("> [BUCKET] Switching to Discovery tab.");
             document.getElementById('view-saved').classList.add('hidden');
             document.getElementById('view-discovery').classList.remove('hidden');
           }
@@ -359,7 +361,7 @@
 
           if (!isSaved) {
             const modalInput = document.getElementById('modalRefInput');
-            if (modalInput && !modalInput.value) {
+            if (modalInput) { // Always try to populate if cached location exists
               const cachedName = localStorage.getItem('user_location_name');
               const cachedCoords = localStorage.getItem('user_location_coords');
               if (cachedName) {
@@ -409,19 +411,15 @@
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
           // UI Optimization: Attempt to use Step 2 location for immediate distance calculation and context
+          // This ensures this.state.coords is always up-to-date for distance calculations
           const cachedCoords = localStorage.getItem('user_location_coords');
           const cachedName = localStorage.getItem('user_location_name');
 
           if (cachedCoords && cachedCoords !== "null") {
+            console.log("> [BUCKET-V2] init: Found cached user location in localStorage.");
             console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cachedCoords);
             try { 
               this.state.coords = JSON.parse(cachedCoords); 
-              
-              // Set initial search center if found in Step 2
-              const modalInput = document.getElementById('modalRefInput');
-              if (modalInput && !modalInput.value) {
-                modalInput.value = cachedName || `${this.state.coords.lat.toFixed(4)}, ${this.state.coords.lon.toFixed(4)}`;
-              }
             } catch(e) {}
           }
 
@@ -430,6 +428,7 @@
             this.state.items = Array.isArray(places) ? places : [];
             
             if (this.state.coords?.lat) {
+              console.log("> [BUCKET-V2] init: Calculating distances for saved places using current coords.");
               this.state.items.forEach(p => {
                 if (p.lat && p.lon) p.dist = this.haversine(this.state.coords.lat, this.state.coords.lon, p.lat, p.lon);
               });
@@ -639,7 +638,7 @@
             
             return `
               <div class="place-card" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
-                <div class="card-main">
+                <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image">
                   <div class="place-body">
                     <div class="place-name">${item.name}</div>
@@ -649,7 +648,7 @@
                 </div>
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation()">
-                  <div class="btn-icon" onclick="window.BucketActions.map(${item.lat}, ${item.lon})" title="Tactical Map">📍</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${item.lat}, ${item.lon})" title="View on Map">📍</div>
                   ${wikiBtn}
                 </div>
               </div>
@@ -809,7 +808,7 @@
             
             card.innerHTML = `
               <div class="card-main">
-                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'">
                 <div class="place-body">
                   <div class="place-name">${p.name}</div>
                   ${distHtml}
@@ -817,11 +816,11 @@
                 </div>
               </div>
               <div class="card-actions">
-                <div class="btn-icon fav ${favActive}" onclick="window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
-                <div class="btn-icon" onclick="window.BucketActions.map(${p.lat}, ${p.lon})" title="Tactical Map">📍</div>
+                <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.BucketActions.toggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)">${favIcon}</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.map(${p.lat}, ${p.lon})" title="View on Map">📍</div>
                 ${wikiBtn}
-                <div class="btn-icon" onclick="window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</div>
-                <div class="btn-icon danger" onclick="window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.BucketActions.copy('${p.name.replace(/'/g, "\\'")}')" title="Copy Name">📋</div>
+                <div class="btn-icon danger" onclick="event.stopPropagation(); window.BucketActions.remove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">

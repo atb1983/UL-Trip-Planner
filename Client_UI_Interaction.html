@@ -640,6 +640,7 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
   }
   
   window.globalSaveToLocationHistory(name);
+  window.globalSetForecastSource('live'); // Automatically select LIVE when a location is chosen
 
   if (suggestedActivity && typeof window.globalSetActivity === 'function') {
     window.globalSetActivity(suggestedActivity);
