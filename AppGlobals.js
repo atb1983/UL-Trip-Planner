@@ -1250,65 +1250,6 @@ function fetchOSMNearby(lat, lon, radius) {
 }
 
 /**
- * Internal helper for Google Places discovery.
- */
-function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
-  console.log(`> [NEARBY-SERVER] Helper: fetchGooglePlacesNearby starting...`);
-  try {
-    const effectiveRadius = Math.min(maxRadius, 50000); 
-    // Encode pipes for UrlFetchApp compatibility
-    const types = encodeURIComponent("tourist_attraction|park|natural_feature");
-    const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lon}&radius=${effectiveRadius}&type=${types}&key=${apiKey}`;
-    
-    console.log(`> [NEARBY-SERVER] Dispatching Google Places Request (Radius: ${effectiveRadius}m)`);
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (response.getResponseCode() !== 200) {
-      console.warn(`> [NEARBY-SERVER] Google API HTTP Error: ${response.getResponseCode()}`);
-      return [];
-    }
-
-    const data = JSON.parse(response.getContentText());
-    console.log(`> [NEARBY-SERVER] Google API Status: ${data.status}`);
-
-    if (data.status !== "OK") {
-      if (data.error_message) {
-        console.error(`> [NEARBY-SERVER] Google API Error Detail: ${data.error_message}`);
-      }
-      return [];
-    }
-
-    return data.results.map(p => {
-      const dLat = p.geometry.location.lat;
-      const dLon = p.geometry.location.lng;
-      const distKm = CommonUtils.calculateDistance(lat, lon, dLat, dLon);
-
-      // Filter by minimum radius
-      if (distKm < minRadius / 1000) return null;
-
-      const photoRef = p.photos && p.photos.length > 0 ? p.photos[0].photo_reference : null;
-      const imgUrl = photoRef 
-        ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=600&photoreference=${photoRef}&key=${apiKey}`
-        : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
-
-      return {
-        name: p.name,
-        lat: p.geometry.location.lat,
-        lon: p.geometry.location.lng,
-        img: imgUrl,
-        details: p.vicinity || "Local point of interest.",
-        wiki: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${p.place_id}`,
-        isLocal: false,
-        priority: p.rating ? Math.round(p.rating * 2) : 0,
-        category: "Tourist"
-      };
-    });
-  } catch (e) { 
-    console.error(`> [NEARBY-SERVER] Google Places Helper Failed: ${e.message}`);
-    return []; 
-  }
-}
-
-/**
  * Internal helper for Wikipedia discovery.
  */
 function fetchWikipediaNearby(lat, lon, radius) {
