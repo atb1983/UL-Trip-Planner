@@ -829,12 +829,12 @@ const SituationReportView = {
     const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Start Adventure 🏔️</button>` : '';
     const favIcon = isFav ? '⭐' : '☆';
     const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
-    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Discovery Link">🌐</a>` : '';
+    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Open Technical Wiki">🌐</a>` : '';
     const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80";
 
     return `
       <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
-        <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${escapedName}'), '_blank')" title="View photos on Google Images">
+        <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer; transition: filter 0.2s;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${escapedName}'), '_blank')" title="View photos on Google Images">
           <div class="loc-card-scrim"></div>
           ${distBadge}
           <div class="loc-card-fav" onclick="event.stopPropagation(); globalToggleFavoriteMarker('${escapedName}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
@@ -864,6 +864,7 @@ const SituationReportView = {
         .loc-modern-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; display: flex; transition: 0.3s; height: 130px; margin-bottom: 12px; }
         .loc-modern-card:hover { transform: translateY(-2px); border-color: ${navColor}; background: rgba(255,255,255,0.06); }
         .loc-card-visual { width: 130px; background-size: cover; background-position: center; position: relative; }
+        .loc-card-visual:hover { filter: brightness(1.1); }
         .loc-card-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, transparent 40%, rgba(10,10,10,0.85) 100%); }
         .loc-card-badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.7); padding: 2px 8px; border-radius: 6px; font-size: 9px; font-weight: 900; border: 1px solid rgba(255,255,255,0.1); color: #fff; }
         .loc-card-fav { position: absolute; bottom: 8px; left: 8px; font-size: 20px; cursor: pointer; transition: 0.2s; z-index: 5; }
