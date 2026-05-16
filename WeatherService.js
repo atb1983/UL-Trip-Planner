@@ -71,6 +71,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   reverseGeocode(lat, lon) {
+    if (lat === null || lon === null || typeof lat !== 'number' || typeof lon !== 'number') return "Unknown Location";
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     const cache = CacheService.getScriptCache();
     const cached = cache.get(cacheKey);
@@ -600,10 +601,3 @@ const WeatherInteractor = {
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   }
 };
-
-/**
- * LEGACY WRAPPER for UI calls
- */
-function reverseGeocode(lat, lon) {
-  return WeatherInteractor.reverseGeocode(lat, lon);
-}

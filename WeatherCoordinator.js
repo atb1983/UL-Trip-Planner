@@ -39,6 +39,7 @@ const WeatherCoordinator = {
         const data = provider.fetch(query);
         if (data && data.current) {
           return {
+            success: true,
             name: `${data.current.name}, ${data.current.sys.country}`,
             lat: data.current.coord.lat,
             lon: data.current.coord.lon
@@ -46,6 +47,7 @@ const WeatherCoordinator = {
         }
       } catch (e) { return null; }
     }
-    return WeatherInteractor.reverseGeocode(lat, lon);
+    const name = WeatherInteractor.reverseGeocode(lat, lon);
+    return { success: true, name: name, lat: lat, lon: lon };
   }
 };

@@ -1524,22 +1524,12 @@ function validateLocation(query) {
  */
 function reverseGeocode(lat, lon, query = null) {
   try {
-    const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-    if (!apiKey) throw new Error("API Key missing.");
-
-    let url = query 
-      ? `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${apiKey}`
-      : `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${apiKey}`;
-
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    const data = JSON.parse(res.getContentText());
-
-    if (res.getResponseCode() !== 200 || !data || data.length === 0) return { success: false, name: query || "Unknown" };
-
-    const loc = data[0];
-    const name = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
-    return { success: true, name: name, lat: loc.lat, lon: loc.lon };
-  } catch (e) { return { success: false, error: e.message }; }
+    const result = WeatherCoordinator.reverseGeocode(lat, lon, query);
+    if (result && typeof result === 'object') return result;
+    return { success: true, name: result || "Unknown Location", lat, lon };
+  } catch (e) { 
+    return { success: false, error: e.message }; 
+  }
 }
 
 function deleteFavoritePlace(name) {
