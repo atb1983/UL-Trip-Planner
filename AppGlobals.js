@@ -1142,10 +1142,10 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 /**
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
-function fetchNearbyLocations(lat, lon, forceMock = false, maxRadius = 10000, minRadius = 0) {
+function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
   const timestamp = new Date().toLocaleTimeString();
-  console.log(`> [NEARBY-SERVER] Band-Limited Scan Initiated @ ${timestamp}`);
-  console.log(`> [NEARBY-SERVER] Bounds -> Lat: ${lat}, Lon: ${lon}, Min: ${minRadius}m, Max: ${maxRadius}m`);
+  console.log(`> [NEARBY-SERVER] Discovery Scan Initiated @ ${timestamp}`);
+  console.log(`> [NEARBY-SERVER] Params -> Lat: ${lat}, Lon: ${lon}, Radius: ${radius}m`);
   
   try {
     if (forceMock === true || forceMock === "true") {
@@ -1155,12 +1155,12 @@ function fetchNearbyLocations(lat, lon, forceMock = false, maxRadius = 10000, mi
     // Primary Fallback: OpenStreetMap (Overpass API)
     // No radius limit, free, and excellent for outdoor features.
     console.log(`> [NEARBY-SERVER] BREADCRUMB: Scanning OpenStreetMap (Overpass)...`);
-    const osmResults = fetchOSMNearby(lat, lon, maxRadius, minRadius);
+    const osmResults = fetchOSMNearby(lat, lon, radius);
     if (osmResults && osmResults.length > 0) return osmResults;
 
     // Final Fallback: Wikipedia (Hard 10km limit)
     console.log(`> [NEARBY-SERVER] BREADCRUMB: Final fallback to Wikipedia...`);
-    return fetchWikipediaNearby(lat, lon, maxRadius, minRadius);
+    return fetchWikipediaNearby(lat, lon, radius);
 
   } catch (e) {
     console.error(`> [NEARBY-SERVER] Discovery Failed: ${e.message}`);
@@ -1172,16 +1172,28 @@ function fetchNearbyLocations(lat, lon, forceMock = false, maxRadius = 10000, mi
  * Internal helper for OpenStreetMap (Overpass) discovery.
  */
 function fetchOSMNearby(lat, lon, radius) {
-  console.log(`> [NEARBY-SERVER] Helper: fetchOSMNearby starting...`);
+  console.log(`> [NEARBY-SERVER] Helper: fetchOSMNearby starting (Radius: ${radius}m)...`);
   try {
-    const effectiveRadius = Math.min(radius, 50000); 
-    // Overpass QL: Query for viewpoints, peaks, parks, and historic sites
-    const query = `[out:json][timeout:25];(node"tourism";way"tourism";node"natural"="peak";node"natural"="viewpoint";node"historic";);out center;`;
+    const effectiveRadius = Math.min(radius, 200000); 
+    const geoFilter = `(around:${effectiveRadius},${lat},${lon})`;
+    
+    // Overpass QL: Filtered by area and category
+    const query = `[out:json][timeout:30];(` +
+      `node${geoFilter}["tourism"];` +
+      `way${geoFilter}["tourism"];` +
+      `node${geoFilter}["natural"="peak"];` +
+      `node${geoFilter}["natural"="viewpoint"];` +
+      `node${geoFilter}["historic"];` +
+      `);out center;`;
     
     const url = "https://overpass-api.de/api/interpreter";
     const options = {
       method: "post",
-      payload: { data: query },
+      payload: "data=" + encodeURIComponent(query),
+      headers: {
+        "User-Agent": "ULTripPlanner/1.4 (Technical Adventure System)",
+        "Accept": "application/json"
+      },
       muteHttpExceptions: true
     };
 
@@ -1203,9 +1215,6 @@ function fetchOSMNearby(lat, lon, radius) {
       const lonVal = e.lon || (e.center ? e.center.lon : null);
       
       if (!latVal || !lonVal || !tags.name) return null;
-      
-      const distKm = CommonUtils.calculateDistance(lat, lon, parseFloat(latVal), parseFloat(lonVal));
-      if (distKm < minRadius / 1000) return null;
 
       // Scoring: Peaks and Viewpoints get higher priority
       let priority = 0;
@@ -1301,10 +1310,10 @@ function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
 /**
  * Internal helper for Wikipedia discovery.
  */
-function fetchWikipediaNearby(lat, lon, maxRadius, minRadius) {
+function fetchWikipediaNearby(lat, lon, radius) {
   console.log(`> [NEARBY-SERVER] Helper: fetchWikipediaNearby starting...`);
   // Wikipedia geosearch is strictly capped at 10,000m.
-  const effectiveRadius = Math.min(maxRadius, 10000);
+  const effectiveRadius = Math.min(radius, 10000);
   const coordStr = `${Number(lat).toFixed(6)}%7C${Number(lon).toFixed(6)}`;
   
   try {
@@ -1334,10 +1343,7 @@ function fetchWikipediaNearby(lat, lon, maxRadius, minRadius) {
 
     return results.map(r => {
       const page = pages[r.pageid] || {};
-      const distKm = parseFloat(r.dist || 0) / 1000;
       
-      if (distKm < minRadius / 1000) return null;
-
       return {
         name: r.title,
         lat: parseFloat(r.lat),
