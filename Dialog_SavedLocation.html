@@ -450,8 +450,9 @@
           try {
             const loc = await this.getPos();
             if (loc && loc.lat) {
-              this.server.withSuccessHandler(cityName => {
-                input.value = cityName;
+              this.server.withSuccessHandler(res => {
+                const name = (res && typeof res === 'object') ? res.name : res;
+                input.value = name || "Unknown Location";
                 input.style.color = 'var(--accent)';
                 this.showToast("GPS position resolved.");
               }).withFailureHandler(() => {
@@ -502,8 +503,9 @@
                   modalInput.value = cachedName;
                 } else {
                   // Proactively resolve coordinates to name for the search center
-                  this.server.withSuccessHandler(cityName => {
-                    if (cityName) modalInput.value = cityName;
+                  this.server.withSuccessHandler(res => {
+                    const name = (res && typeof res === 'object') ? res.name : res;
+                    if (name) modalInput.value = name;
                   }).reverseGeocode(this.state.coords.lat, this.state.coords.lon);
                 }
               }
@@ -646,7 +648,7 @@
           } else if (refInput && refInput.length > 1) {
             // 2. Named Location Geocoding
             const currentCoords = this.state.coords;
-            const formattedCurrent = (currentCoords && typeof currentCoords.lat === 'number') 
+            const formattedCurrent = (currentCoords && typeof currentCoords.lat === 'number' && typeof currentCoords.lon === 'number') 
                ? `${currentCoords.lat.toFixed(4)}, ${currentCoords.lon.toFixed(4)}` 
                : null;
             
