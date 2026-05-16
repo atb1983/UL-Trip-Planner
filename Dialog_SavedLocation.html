@@ -128,6 +128,14 @@
         position: relative;
         animation: cardEntrance 0.5s ease-out backwards;
       }
+      #view-saved .place-card {
+        background: linear-gradient(180deg, rgba(52, 152, 219, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+        border-color: rgba(52, 152, 219, 0.2);
+      }
+      #view-discovery .place-card {
+        background: linear-gradient(180deg, rgba(155, 89, 182, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+        border-color: rgba(155, 89, 182, 0.2);
+      }
       @keyframes cardEntrance {
         from { opacity: 0; transform: translateY(15px); }
         to { opacity: 1; transform: translateY(0); }
@@ -278,6 +286,10 @@
         font-size: 13px; 
         outline: none;
       }
+      #view-saved .search-container, #view-saved .sort-select {
+        background: linear-gradient(180deg, rgba(52, 152, 219, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
+        border-color: rgba(52, 152, 219, 0.25);
+      }
       .search-container { display: flex; align-items: center; padding: 0 15px; }
       .search-container input { background: transparent; border: none; flex: 1; padding: 12px 10px; color: #fff; font-size: 13px; outline: none; }
       .sort-select { padding: 0 12px; height: 43px; font-weight: 800; cursor: pointer; }
@@ -407,7 +419,7 @@
 
        <!-- Result Search Filter (Hidden until scan results present) -->
        <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
-         <div style="flex: 1; display: flex; align-items: center; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid #333; border-radius: 20px; padding: 0 15px;">
+         <div style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px;">
            <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
                   oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 40px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
