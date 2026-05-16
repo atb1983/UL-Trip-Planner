@@ -1142,19 +1142,20 @@ function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 /**
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
-function fetchNearbyLocations(lat, lon, forceMock = false) {
-  console.log(`> [NEARBY-SERVER] === Entry Verified ===`);
-  console.log(`> [NEARBY-SERVER] Received Request - Lat: ${lat}, Lon: ${lon}, Mock: ${forceMock}`);
+function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000) {
+  const timestamp = new Date().toLocaleTimeString();
+  console.log(`[EXECUTION_START] fetchNearbyLocations @ ${timestamp}`);
+  console.log(`> [NEARBY-SERVER] Input - Lat: ${lat}, Lon: ${lon}, Mock: ${forceMock}, Radius: ${radius}m`);
+  Logger.log(`TRACE: fetchNearbyLocations entered. Mock Mode: ${forceMock}`);
+  
   try {
-    const radius = 50000; // 50km regional scan
-    console.log(`> [NEARBY-SERVER] Discovery Directive Initiated.`);
-    console.log(`> [NEARBY-SERVER] Params: Lat=${lat} (${typeof lat}), Lon=${lon} (${typeof lon}), Radius=${radius}m`);
-
     if (forceMock) {
-      console.log(`> [NEARBY-SERVER] Direct Mock override detected. Bypassing external APIs.`);
+      console.log(`> [NEARBY-SERVER] MOCK_ACTIVE: Suppressing API calls.`);
+      Logger.log("MOCK_ACTIVE: Generating simulated spots...");
+      
       const mockSpots = [
         {
-          name: "Mystic Hollow Trail", 
+          name: "Mystic Hollow Trail (MOCK)", 
           lat: parseFloat(lat) + 0.015, lon: parseFloat(lon) - 0.02,
           img: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
           details: "A legendary mock trail through dense fog and ancient pines.",
@@ -1543,4 +1544,31 @@ function showBucketListDialog(isSelectionDisabled = false) {
   const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
   template.isSelectionDisabled = isSelectionDisabled;
   return template.evaluate().getContent();
+}
+
+/**
+ * RPC to save multiple places to the user's favorites in a single operation.
+ * Handles deduplication against existing saved records.
+ */
+function saveMultipleFavoritePlaces(newPlaces) {
+  if (!Array.isArray(newPlaces) || newPlaces.length === 0) return false;
+  console.log(`> [BUCKET] Batch archiving ${newPlaces.length} locations.`);
+  
+  const props = PropertiesService.getUserProperties();
+  const stored = props.getProperty('FAVORITE_PLACES');
+  let favorites = [];
+  try {
+    favorites = stored ? JSON.parse(stored) : [];
+    if (!Array.isArray(favorites)) favorites = [];
+  } catch (e) { favorites = []; }
+
+  newPlaces.forEach(place => {
+    const target = (place.name || "").trim().toLowerCase();
+    if (!target) return;
+    const exists = favorites.some(f => (f.name || "").trim().toLowerCase() === target);
+    if (!exists) favorites.push({ ...place, isFavorite: false, note: '' });
+  });
+
+  props.setProperty('FAVORITE_PLACES', JSON.stringify(favorites));
+  return true;
 }
