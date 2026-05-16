@@ -340,7 +340,7 @@
       window.BucketActions = {
         state: { 
           items: [], query: '', coords: null, sortBy: 'title', isBusy: false, 
-          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0,
+          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0, lastSyncLocation: '',
           activeTab: 'saved'
         },
         
@@ -421,7 +421,7 @@
         CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
 
         init(newItemName = null, isUpdate = false) {
-          console.log("> [BUCKET-V2] Establishing Data Link...");
+          console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
           
           const overlay = document.getElementById('loading-overlay');
@@ -584,9 +584,9 @@
           let targetCoords = this.state.coords;
           if (refInput && (!targetCoords || refInput !== `${targetCoords.lat.toFixed(4)}, ${targetCoords.lon.toFixed(4)}`)) {
             try {
-               const validationResult = await new Promise((resolve, reject) => this.server.withSuccessHandler(resolve).withFailureHandler(reject).validateLocation(refInput));
-               if (validationResult && validationResult.success) targetCoords = { lat: validationResult.lat, lon: validationResult.lon };
-               else throw new Error(validationResult?.error || "Location not identified.");
+               const validationResult = await new Promise((resolve, reject) => this.server.withSuccessHandler(resolve).withFailureHandler(reject).reverseGeocode(null, null, refInput));
+               if (validationResult && validationResult.lat) targetCoords = { lat: validationResult.lat, lon: validationResult.lon };
+               else throw new Error("Location not identified.");
             } catch(e) {
                this.showToast("Lookup Failed: " + e.message);
                if (btn) { btn.disabled = false; btn.innerHTML = `🔍 SCAN AREA`; }
@@ -644,6 +644,13 @@
              // Reset UI filters when new data arrives
              document.getElementById('modalCategoryFilter').value = 'all';
           }
+
+          // Sort discovery by distance to show nearest first
+          candidates.sort((a, b) => {
+            const distA = refCoords ? this.haversine(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
+            const distB = refCoords ? this.haversine(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
+            return distA - distB;
+          });
 
           if (candidates.length === 0) {
             container.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
@@ -905,20 +912,19 @@
           }
         },
 
-        /**
-         * Robust copy-to-clipboard utilizing a hidden textarea fallback for restricted iframes.
-         */
-        copy(text, msg = "Copied to clipboard!") { // Fixed: added parameters to definition
+        copy(text, msg = "Copied to clipboard!") {
           try {
             const textArea = document.createElement("textarea");
             textArea.value = text;
+            textArea.setAttribute('readonly', '');
             textArea.style.position = 'fixed';
             textArea.style.left = '-9999px';
-            textArea.style.top = '0';
+            textArea.style.top = '-9999px';
             document.body.appendChild(textArea);
+            
             textArea.focus();
             textArea.select();
-            textArea.setSelectionRange(0, 99999); // Mobile support
+            textArea.setSelectionRange(0, text.length); 
             const successful = document.execCommand('copy');
             document.body.removeChild(textArea);
             if (successful) this.showToast(msg);
@@ -1020,6 +1026,8 @@
         },
         remove(name, el) {
           const card = el.closest('.place-card');
+          if (!confirm(`Permanently delete "${name}" from your collection?`)) return;
+          
           if (card) {
             card.classList.add('card-busy');
             const spin = document.createElement('div');
@@ -1032,15 +1040,10 @@
           }
 
           this.server.withSuccessHandler(() => {
-            // Optimistic update of local state to ensure no "flicker" during re-render
             this.state.items = this.state.items.filter(i => i.name !== name);
             setTimeout(() => this.init(null, true), 400); 
             this.showToast(`'${name}' removed.`);
           }).deleteFavoritePlace(name);
-        },
-
-        refreshProximity() {
-          this.openDiscoveryPicker();
         },
 
         /* Utils */
