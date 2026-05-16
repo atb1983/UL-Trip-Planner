@@ -18,7 +18,7 @@
         font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: var(--bg);
         background-image: linear-gradient(rgba(10, 10, 10, 0.88), rgba(10, 10, 10, 0.98)), 
-                          url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&q=70');
+                          url('https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?auto=format&fit=crop&w=1200&q=80');
         background-size: cover;
         background-attachment: fixed;
         color: var(--text);
@@ -281,6 +281,7 @@
       .search-container input { width: 100%; padding: 12px 12px 12px 40px; }
       .sort-select { padding: 0 12px; height: 43px; font-weight: 800; cursor: pointer; }
       .search-container .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.4; }
+      .search-highlight { background: rgba(52, 152, 219, 0.4); color: #fff; border-radius: 2px; padding: 0 2px; font-weight: 900; }
 
       @keyframes pulseHighlight {
         0% { box-shadow: 0 0 0 0 rgba(241, 196, 15, 0.4); border-color: var(--gold); }
@@ -322,7 +323,7 @@
 
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
-        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">Adventure Anchor</label>
+        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">⚓ Adventure Anchor</label>
         <div style="display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.6); padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
           <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
           <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
@@ -334,18 +335,18 @@
 
     <!-- Main Tab Navigation -->
     <div class="tab-navigation">
-      <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')" title="View your collection of favorites">My Favorites</button>
-      <button id="tab-btn-discovery" class="tab-btn" onclick="window.globalBucketActions.globalSwitchTab('discovery')" title="Search for interesting spots nearby">Explore Nearby</button>
+      <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')" title="View your collection of favorites">⭐ My Favorites</button>
+      <button id="tab-btn-discovery" class="tab-btn" onclick="window.globalBucketActions.globalSwitchTab('discovery')" title="Search for interesting spots nearby">🛰️ Explore Nearby</button>
     </div>
 
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved">
       <div class="add-section">
         <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0;">
-          <label class="input-label" for="locationInput">Location Name</label>
+          <label class="input-label" for="locationInput">📍 Location Name</label>
           <div class="input-group" style="flex:1;">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" aria-label="New location name" onkeydown="if(event.key==='Enter') window.globalBucketActions.globalAdd()">
-          <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()" title="Add this location to favorites">ADD</button>
+          <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()" title="Add this location to favorites">➕ ADD</button>
           </div>
         </div>
       </div>
@@ -374,7 +375,7 @@
        <div class="add-section" style="padding: 20px; border-color: rgba(155, 89, 182, 0.2); background: linear-gradient(180deg, rgba(155, 89, 182, 0.08) 0%, rgba(10,10,10,0.2) 100%); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
             <div>
-              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">RADIUS</label>
+              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">📏 RADIUS</label>
               <select id="modalRadiusSelect" class="sort-select" aria-label="Search radius" style="width: 100%; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;" title="Set detection range">
               <option value="5000">📏 5 KM Scan</option>
               <option value="10000" selected>📏 10 KM Scan</option>
@@ -385,7 +386,7 @@
             </select>
             </div>
             <div>
-              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">CATEGORY</label>
+              <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">📂 CATEGORY</label>
               <select id="modalCategoryFilter" aria-label="Place category" onchange="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter by feature type"
                     style="width: 100%; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
               <option value="all">📂 All Types</option>
@@ -395,7 +396,7 @@
             </select>
             </div>
           </div>
-          <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);" title="Initiate nearby scan">🔍 Search Area</button>
+          <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);" title="Initiate nearby scan">📡 Search Area</button>
        </div>
 
        <!-- Result Search Filter (Hidden until scan results present) -->
@@ -415,7 +416,7 @@
        </div>
        
        <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
-         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">Add Selected to Favorites</button>
+         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
        </div>
     </div>
 
@@ -822,7 +823,7 @@
               <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
                 <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
                 <div>
-                <div class="place-name" style="color: var(--accent); font-size: 13px;">SELECT ALL SPOTS</div>
+                <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL SPOTS</div>
                 <div class="place-desc" style="padding-bottom: 8px;">${candidates.length} unique travel spots identified</div>
               </div>
             </div>
@@ -1005,6 +1006,16 @@ const distHtml = (dVal !== null)
           filtered.forEach((p, idx) => {
             const card = document.createElement('div');
             card.className = 'place-card';
+            // Professional Staggered Animation
+            card.style.animationDelay = (idx * 0.04) + 's';
+
+            // Real-time Search Highlighting
+            let displayName = p.name;
+            if (q && q.length > 1) {
+              const regex = new RegExp(`(${q})`, 'gi');
+              displayName = p.name.replace(regex, '<span class="search-highlight">$1</span>');
+            }
+
             if (highlightName && p.name === highlightName) {
               card.id = 'newly-added-item';
               card.classList.add('pulse-highlight');
@@ -1019,7 +1030,7 @@ const distHtml = (dVal !== null)
             
             const hasNote = p.note && p.note.trim().length > 0;
             const notesExpandedClass = hasNote ? 'expanded' : '';
-            const notesToggleText = hasNote ? '▲' : 'Trip Notes';
+            const notesToggleText = hasNote ? '▲' : '📝 Trip Notes';
             const notesMaxHeight = hasNote ? 'max-height: none;' : '';
 
             card.innerHTML = `
@@ -1027,7 +1038,7 @@ const distHtml = (dVal !== null)
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${p.name.replace(/'/g, "\\'")}'), '_blank')" title="View photos on Google Images">
               <div class="place-body">
                 <div class="place-header">
-                  <div class="place-name">${p.name}</div>
+                  <div class="place-name">${displayName}</div>
                   ${distHtml}
                 </div>
 
