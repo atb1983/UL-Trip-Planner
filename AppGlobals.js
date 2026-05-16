@@ -1216,23 +1216,27 @@ function fetchOSMNearby(lat, lon, radius) {
       
       if (!latVal || !lonVal || !tags.name) return null;
 
+      // Category Mapping
+      let mainCategory = "Landmark";
+      if (tags.natural) mainCategory = "Nature";
+      else if (tags.historic) mainCategory = "Historic";
+      else if (tags.tourism) mainCategory = "Tourist";
+
       // Scoring: Peaks and Viewpoints get higher priority
       let priority = 0;
       if (tags.natural === "peak") priority += 10;
       if (tags.tourism === "viewpoint") priority += 8;
       if (tags.historic) priority += 5;
-
-      const category = tags.natural || tags.tourism || tags.historic || "Landmark";
-
       return {
         name: name,
         lat: parseFloat(latVal),
         lon: parseFloat(lonVal),
         img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80", 
-        details: `Discovered via OpenStreetMap. Category: ${category.charAt(0).toUpperCase() + category.slice(1)}.`,
+        details: `Discovered via OpenStreetMap. Type: ${mainCategory}.`,
         wiki: tags.wikipedia ? `https://en.wikipedia.org/wiki/${tags.wikipedia.replace('en:', '')}` : `https://www.openstreetmap.org/${e.type}/${e.id}`,
         isLocal: true,
-        priority: priority
+        priority: priority,
+        category: mainCategory
       };
     }).filter(i => !!i);
 
@@ -1246,6 +1250,64 @@ function fetchOSMNearby(lat, lon, radius) {
   } catch (e) {
     console.error(`> [NEARBY-SERVER] OSM Helper Failed: ${e.message}`);
     return [];
+  }
+}
+
+/**
+ * Internal helper for Google Places discovery.
+ */
+function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
+  console.log(`> [NEARBY-SERVER] Helper: fetchGooglePlacesNearby starting...`);
+  try {
+    const effectiveRadius = Math.min(maxRadius, 50000); 
+    // Encode pipes for UrlFetchApp compatibility
+    const types = encodeURIComponent("tourist_attraction|park|natural_feature");
+    const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lon}&radius=${effectiveRadius}&type=${types}&key=${apiKey}`;
+    
+    console.log(`> [NEARBY-SERVER] Dispatching Google Places Request (Radius: ${effectiveRadius}m)`);
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (response.getResponseCode() !== 200) {
+      console.warn(`> [NEARBY-SERVER] Google API HTTP Error: ${response.getResponseCode()}`);
+      return [];
+    }
+
+    const data = JSON.parse(response.getContentText());
+    console.log(`> [NEARBY-SERVER] Google API Status: ${data.status}`);
+
+    if (data.status !== "OK") {
+      if (data.error_message) {
+        console.error(`> [NEARBY-SERVER] Google API Error Detail: ${data.error_message}`);
+      }
+      return [];
+    }
+
+    return data.results.map(p => {
+      const dLat = p.geometry.location.lat;
+      const dLon = p.geometry.location.lng;
+      const distKm = CommonUtils.calculateDistance(lat, lon, dLat, dLon);
+
+      // Filter by minimum radius
+      if (distKm < minRadius / 1000) return null;
+
+      const photoRef = p.photos && p.photos.length > 0 ? p.photos[0].photo_reference : null;
+      const imgUrl = photoRef 
+        ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=600&photoreference=${photoRef}&key=${apiKey}`
+        : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
+
+      return {
+        name: p.name,
+        lat: p.geometry.location.lat,
+        lon: p.geometry.location.lng,
+        img: imgUrl,
+        details: p.vicinity || "Local point of interest.",
+        wiki: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${p.place_id}`,
+        isLocal: false,
+        priority: p.rating ? Math.round(p.rating * 2) : 0
+      };
+    });
+  } catch (e) { 
+    console.error(`> [NEARBY-SERVER] Google Places Helper Failed: ${e.message}`);
+    return []; 
   }
 }
 
@@ -1618,4 +1680,38 @@ function saveMultipleFavoritePlaces(newPlaces) {
 
   props.setProperty('FAVORITE_PLACES', JSON.stringify(favorites));
   return true;
+}
+
+/**
+ * RPC: Returns professional HTML cards for the user's bucket list.
+ */
+function getSavedLocationsHtml(lat = null, lon = null, isSelectionDisabled = false) {
+  try {
+    const places = getFavoritePlaces(lat, lon);
+    if (!places.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🌟 Your bucket list is empty. Add locations to start planning!</div>`;
+    
+    return places.map(p => SituationReportView.renderLocationCard(p, false, isSelectionDisabled)).join('');
+  } catch (e) { return `<div style="color:#ff7675;">Failed to load saved locations.</div>`; }
+}
+
+/**
+ * RPC: Returns professional discovery cards for nearby points of interest.
+ */
+function getNearbyDiscoveryHtml(lat, lon, radius = 10000) {
+  try {
+    const spots = fetchNearbyLocations(lat, lon, false, radius);
+    if (!spots.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🛰️ No landmarks discovered in this sector. Try increasing the radius.</div>`;
+    
+    return spots.map(s => SituationReportView.renderLocationCard(s, true, false)).join('');
+  } catch (e) { return `<div style="color:#ff7675;">Discovery engine offline.</div>`; }
+}
+
+/**
+ * RPC: Returns the global CSS and header structure for the Location Dialog.
+ */
+function getLocationDialogShell() {
+  return {
+    styles: SituationReportView.getLocationDialogStyles(),
+    tabs: SituationReportView.renderLocationTabs()
+  };
 }

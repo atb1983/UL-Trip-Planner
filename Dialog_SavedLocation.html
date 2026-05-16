@@ -303,13 +303,18 @@
        </div>
 
        <!-- Search Filter (Visible after scan) -->
-       <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px;">
-          <div style="position: relative; display: flex; align-items: center;">
+       <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px;">
+          <div style="position: relative; flex: 1; display: flex; align-items: center;">
             <span style="position: absolute; left: 12px; font-size: 14px; opacity: 0.4;">🔍</span>
-            <input type="text" id="modalSearchFilter" placeholder="Live filter found items..." 
-                   oninput="window.BucketActions.filterDiscoveryResults(this.value)" 
-                   style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
-          </div>
+              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." 
+                   oninput="window.BucketActions.filterDiscoveryResults()"                    style="width: 100%; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; padding: 0 15px 0 40px; color: #fff; font-size: 13px; outline: none;">
+            </div>
+          <select id="modalCategoryFilter" onchange="window.BucketActions.filterDiscoveryResults()" 
+                  style="width: 110px; height: 40px; background: #000; border: 1px solid #333; border-radius: 20px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none;">
+            <option value="all">All Types</option>
+            <option value="nature">Nature</option>
+            <option value="historic">Historic</option>
+            <option value="tourist">Tourist</option>
        </div>
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px;">
@@ -364,9 +369,9 @@
             if (modalInput) { // Always try to populate if cached location exists
               const cachedName = localStorage.getItem('user_location_name');
               const cachedCoords = localStorage.getItem('user_location_coords');
-              if (cachedName) {
+              if (cachedName && cachedName !== "null") {
                 modalInput.value = cachedName;
-              } else if (cachedCoords) {
+              } else if (cachedCoords && cachedCoords !== "null") {
                 try {
                   const c = JSON.parse(cachedCoords);
                   modalInput.value = `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`;
@@ -388,11 +393,17 @@
           try {
             const loc = await this.getPos();
             if (loc && loc.lat) {
-              input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
-              input.style.color = 'var(--accent)';
-              this.showToast("GPS Telemetry Synchronized.");
+              this.server.withSuccessHandler(cityName => {
+                input.value = cityName;
+                input.style.color = 'var(--accent)';
+                this.showToast("Location resolved.");
+              }).withFailureHandler(() => {
+                input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
+                input.style.color = 'var(--accent)';
+                this.showToast("GPS Synced (Geocode offline).");
+              }).reverseGeocode(loc.lat, loc.lon);
             }
-          } catch(e) { this.showToast("GPS Link Failure."); } 
+          } catch(e) { this.showToast("GPS Link Failure."); }
           finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
         },
 
@@ -420,6 +431,11 @@
             console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cachedCoords);
             try { 
               this.state.coords = JSON.parse(cachedCoords); 
+              
+              const modalInput = document.getElementById('modalRefInput');
+              if (modalInput && !modalInput.value) {
+                modalInput.value = (cachedName && cachedName !== "null") ? cachedName : (cachedCoords && cachedCoords !== "null" ? `${this.state.coords.lat.toFixed(4)}, ${this.state.coords.lon.toFixed(4)}` : "");
+              }
             } catch(e) {}
           }
 
