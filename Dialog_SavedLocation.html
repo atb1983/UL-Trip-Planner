@@ -126,9 +126,9 @@
       .place-body { flex: 1; min-width: 0; }
       .place-name { font-weight: 900; font-size: 15px; color: #fff; letter-spacing: 0.3px; margin-bottom: 4px; }
       .dist-badge { 
-        display: inline-block; padding: 2px 8px; border-radius: 6px; 
+        display: inline-block; padding: 1px 6px; border-radius: 4px; 
         background: rgba(0,0,0,0.3); font-size: 9px; font-weight: 900; 
-        color: var(--gold); border: 1px solid rgba(241, 196, 15, 0.2);
+        color: var(--gold); border: 1px solid rgba(241, 196, 15, 0.2); vertical-align: middle;
       }
       .place-desc { font-size: 11px; color: #aaa; line-height: 1.4; margin-top: 6px; }
 
@@ -146,6 +146,24 @@
       .btn-icon:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: #777; }
       .btn-icon.fav.active { color: var(--gold); border-color: var(--gold); }
       .btn-icon.danger:hover { color: #ff7675; border-color: #ff7675; background: rgba(231, 76, 60, 0.1); }
+
+      /* New Spot Ribbon */
+      .new-spot-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background: var(--accent);
+        color: #fff;
+        font-size: 8px;
+        font-weight: 900;
+        padding: 2px 8px;
+        border-radius: 0 0 0 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        z-index: 10;
+        box-shadow: -2px 2px 8px rgba(0,0,0,0.3);
+        pointer-events: none;
+      }
 
       .dist-badge.unknown {
         opacity: 0.5;
@@ -167,6 +185,14 @@
         border: none; padding: 8px 16px; border-radius: 8px;
         font-size: 10px; font-weight: 900; text-transform: uppercase;
         cursor: pointer; transition: 0.2s;
+      }
+      .input-label {
+        font-size: 10px;
+        font-weight: 800;
+        color: #555;
+        text-transform: uppercase;
+        margin-right: 12px;
+        white-space: nowrap;
       }
       .btn-spinner {
         width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.2);
@@ -255,9 +281,12 @@
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved">
       <div class="add-section">
-        <div class="input-group">
+        <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0;">
+          <span class="input-label">Location Name</span>
+          <div class="input-group" style="flex:1;">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" onkeydown="if(event.key==='Enter') window.BucketActions.add()">
           <button class="btn-add" id="btnAdd" onclick="window.BucketActions.add()">SAVE</button>
+          </div>
         </div>
       </div>
 
@@ -431,7 +460,14 @@
           }
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          // UI Optimization: Attempt to use Step 2 location for immediate distance calculation and context
+          // Recover sort preference
+          const savedSort = localStorage.getItem('bucket_sort_pref');
+          if (savedSort) {
+            this.state.sortBy = savedSort;
+            const sortSelect = document.querySelector('.sort-select');
+            if (sortSelect) sortSelect.value = savedSort;
+          }
+
           // This ensures this.state.coords is always up-to-date for distance calculations
           const cachedCoords = localStorage.getItem('user_location_coords');
           const cachedName = localStorage.getItem('user_location_name');
@@ -662,10 +698,10 @@
           if (filterRow) filterRow.classList.remove('hidden');
           if (btnAdd) btnAdd.disabled = false;
           this.state.pendingDiscovery = candidates;
-          const refCoords = this.state.discoveryReference || this.state.coords;
 
           const isNewScan = (Date.now() - (this.state.discoveryTimestamp || 0)) < 60000;
           const glowClass = isNewScan ? 'new-glow' : '';
+          const ribbonHtml = isNewScan ? '<div class="new-spot-badge">New Spot</div>' : '';
           
           container.innerHTML = `
             <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; cursor: pointer; min-height: 60px;" onclick="const cb = this.querySelector('input'); cb.checked = !cb.checked; window.BucketActions.toggleSelectAllDiscovery(cb.checked);">
@@ -677,16 +713,16 @@
             </div>
           ` + candidates.map((item, idx) => {
             const dVal = (refCoords?.lat) ? Math.round(this.haversine(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
-            const distHtml = (dVal !== null) ? `<div class="dist-badge">📏 ${dVal}km</div>` : '<div class="dist-badge unknown">📍 Distance unknown</div>';
+            const distHtml = (dVal !== null) ? `<span class="dist-badge" style="margin-left: 8px;">📍 ${dVal}km</span>` : '<span class="dist-badge unknown" style="margin-left: 8px;">📍 unknown</span>';
             const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
             return `
               <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
+                ${ribbonHtml}
                 <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image">
                   <div class="place-body">
-                    <div class="place-name">${item.name}</div>
-                    ${distHtml}
+                    <div class="place-name">${item.name}${distHtml}</div>
                     <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
                   </div>
                 </div>
