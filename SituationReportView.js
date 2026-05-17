@@ -218,6 +218,31 @@ const SituationReportView = {
   },
 
   /**
+   * Returns specific CSS styles for weather metrics based on safety thresholds.
+   */
+  _getWeatherMetricStyle(val, type) {
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    if (type === 'temp' || type === 'feel') {
+      if (val <= T.THERMAL_CRITICAL_LOW) return 'color: #3498db; font-weight: 800; opacity: 1;';
+      if (val < T.THERMAL_ADVISORY_LOW) return 'color: #5dade2; opacity: 1;';
+      if (val >= T.THERMAL_CRITICAL_HIGH) return 'color: #e74c3c; font-weight: 800; opacity: 1;';
+      if (val >= 28) return 'color: #f1c40f; opacity: 1;';
+    }
+    if (type === 'wind') {
+      if (val >= T.WIND_CRITICAL) return 'color: #ff7675; font-weight: 800; opacity: 1;';
+      if (val >= T.WIND_ADVISORY) return 'color: #f1c40f; opacity: 1;';
+    }
+    if (type === 'rain') {
+      if (val >= T.RAIN_CRITICAL) return 'color: #ff7675; font-weight: 800; opacity: 1;';
+      if (val >= T.RAIN_ADVISORY) return 'color: #3498db; opacity: 1;';
+    }
+    if (type === 'hum') {
+      if (val >= 85) return 'color: #9b59b6; opacity: 1;';
+    }
+    return '';
+  },
+
+  /**
    * Renders a dynamic weather grid for the briefing card.
    * Adaptive Layout: Switches from a fixed grid (2-3 items) to horizontal scroll (4+ items).
    */
@@ -238,6 +263,24 @@ const SituationReportView = {
 
     cols.forEach((c, i) => {
       const isNow = c.label === "NOW";
+
+      // Granular Metric Parsing and Styling
+      const tVal = parseInt(c.temp.match(/-?\d+/)?.[0] || 0);
+      const fVal = parseInt(c.feel.match(/-?\d+/)?.[0] || 0);
+      const wVal = parseInt(c.wind.match(/-?\d+/)?.[0] || 0);
+      const rVal = parseInt(c.rain.match(/-?\d+/)?.[0] || 0);
+      const hVal = parseInt(c.hum.match(/-?\d+/)?.[0] || 0);
+
+      const tStyle = this._getWeatherMetricStyle(tVal, 'temp');
+      const fStyle = this._getWeatherMetricStyle(fVal, 'feel');
+      const wStyle = this._getWeatherMetricStyle(wVal, 'wind');
+      const rStyle = this._getWeatherMetricStyle(rVal, 'rain');
+      const hStyle = this._getWeatherMetricStyle(hVal, 'hum');
+
+      const isHazard = c.severity > 0;
+      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ HAZARD ALERT</b><br>${c.hazard}</div>` : "";
+      const alignClass = (i === 0) ? "tooltip-left" : (i === cols.length - 1 ? "tooltip-right" : "");
+
       const borderStyle = (!isAdaptive && i < cols.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
       const opacity = isNow ? '1' : '0.85';
       
@@ -252,17 +295,18 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate" style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease;">
+        <div class="weather-briefing-col dashboard-card-animate ${isHazard ? 'has-tooltip' : ''} ${alignClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease;">
+          ${tooltipHtml}
           ${hazardBadge}
           <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 8px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: ${isAdaptive ? '19px' : '15px'}; font-weight: 800; color: #fff;">${c.temp}</div>
-          <div style="font-size: 9px; opacity: 0.6; font-style: italic; margin-bottom: 8px;">${c.feel}</div>
+          <div style="font-size: ${isAdaptive ? '19px' : '15px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
+          <div style="font-size: 9px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
           <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 9px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
-            <div>💨 ${c.wind}</div>
-            <div>🌧️ ${c.rain}</div>
-            <div>💧 ${c.hum}</div>
+            <div style="${wStyle}">💨 ${c.wind}</div>
+            <div style="${rStyle}">🌧️ ${c.rain}</div>
+            <div style="${hStyle}">💧 ${c.hum}</div>
           </div>
         </div>`;
     });
