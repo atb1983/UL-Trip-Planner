@@ -527,13 +527,14 @@ const SkyTimelineUI = {
       <style>
         .sky-track { 
           display: flex; overflow-x: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);
-          padding: 10px 0;
+          padding: 10px 6px;
           scroll-snap-type: x mandatory; scroll-behavior: smooth;
           scroll-padding: 0 20px;
           scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; padding-bottom: 4px; cursor: grab; user-select: none;
           overscroll-behavior-x: contain; touch-action: pan-x pan-y;
           background: ${trackGradient}; background-attachment: local;
         }
+        .sky-track:active { cursor: grabbing; }
         .sky-node .stars-layer, .sky-node .icon, .sky-node .shooting-star {
           will-change: transform, opacity;
         }
@@ -576,8 +577,10 @@ const SkyTimelineUI = {
         .node-animation-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 1; pointer-events: none; }
         .sky-node { 
           flex: 0 0 65px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; 
-          padding: 10px 0; position: relative; border-right: 1px solid rgba(255,255,255,0.08); 
-          transition: transform 0.2s ease; cursor: default; scroll-snap-align: start; overflow: visible; background: transparent; 
+          padding: 10px 0; position: relative; 
+          border-radius: 12px; margin: 0 4px;
+          background: rgba(255, 255, 255, 0.05);
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default; scroll-snap-align: start; overflow: visible; 
         }
         /* Contrast Scrim to ensure text accessibility on bright day/golden backgrounds */ 
         .sky-node::after {
