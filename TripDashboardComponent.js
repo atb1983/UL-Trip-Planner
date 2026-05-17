@@ -11,7 +11,7 @@ const TripDashboardComponent = {
     const animStyles = this._getAnimationStyles();
     const cur = data.currentWeather;
 
-    let eventHtml = '';
+    let eventHtml = '', eventBadge = '', eventThemeColor = '#ffffff';
     if (cur && cur.event) {
       const colorMap = {
         'meteor': '#f1c40f',
@@ -20,13 +20,23 @@ const TripDashboardComponent = {
         'planet': '#3498db',
         'moon': '#a29bfe'
       };
-      const themeColor = colorMap[cur.event.type] || '#ffffff';
+      eventThemeColor = colorMap[cur.event.type] || '#ffffff';
       
       eventHtml = `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; margin-top: 6px; overflow: visible;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; margin-top: 6px; overflow: visible;">
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
         <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${cur.event.name}</div>
       </div>`;
+
+      eventBadge = `
+      <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" 
+           style="display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid ${eventThemeColor}44; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
+        <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="filter: drop-shadow(0 0 3px ${eventThemeColor}); font-size: 1.1em;">${this._getEventIcon(cur.event.type)}</span>
+        <span style="font-size: 9px; font-weight: 900; color: ${eventThemeColor}; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.5px;">${cur.event.name.toUpperCase()}</span>
+        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
+          <b style="color: ${eventThemeColor};">Sky Event</b><br>${cur.event.name}
+        </div>
+      </span>`;
     }
 
     let tipsHtml = '';
@@ -101,7 +111,7 @@ const TripDashboardComponent = {
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0; overflow: visible;">
-            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
+            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${eventBadge}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap;">
               🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
               ${refreshBtn}
