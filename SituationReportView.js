@@ -27,9 +27,9 @@ const SituationReportView = {
   renderAdviceRow(text, type, title) {
     const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
     const color = this.getCategoryColor(category);
-    // Synchronize importance: Everything that is tactical intel (not a general Rocket Tip) is important
+    // Synchronize importance: Everything that is trip insight (not a general Rocket Tip) is important
     const isImportant = type !== 'tip';
-    const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">IMPORTANT</span>` : '';
+    const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">ADVISORY</span>` : '';
     const titleHtml = title ? `<div style="color: ${color}; font-size: 12px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
       <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
@@ -42,13 +42,13 @@ const SituationReportView = {
    */
   renderAdviceGroup(type, rowsHtml) {
     const typeToLabel = {
-      'warning': '🚨 Safety & Alerts',
+      'warning': '🚨 Planning & Alerts',
       'weather': '🌦️ Meteorological',
-      'dog': '🐾 Canine Tactics',
+      'dog': '🐾 Canine Advice',
       'rural': '🚜 Regional & Rural',
       'tip': '🚀 Rocket Tips',
       'nutrition': '🍎 Nutrition',
-      'clothing': '🧥 Gear Logistics'
+      'clothing': '🧥 Gear Planning'
     };
     const typeToCategory = {
       'warning': 'medical',
@@ -265,7 +265,7 @@ const SituationReportView = {
     return `
       <div id="briefing-solar-ribbon" class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
-          <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Night Ops')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
+          <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Evening')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
           <span class="solar-times" style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
              ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
           </span>
@@ -514,12 +514,12 @@ const SituationReportView = {
             </div>
           </div>
           <div style="text-align: right;">
-            <div style="font-size: 8px; font-weight: 900; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">${statusLabel}</div>
+            <div style="font-size: 8px; font-weight: 900; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">OUTLOOK: ${statusLabel}</div>
           </div>
         </div>
         <div class="pulse-row" style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="position: absolute; top: 0; left: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.5;"></div>
-          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px;"><span class="status-alert-blink">📡</span> LIVE DATA STREAM</span>
+          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px;"><span class="status-alert-blink">📡</span> CURRENT DATA STREAM</span>
           <div style="font-style: italic; color: #eee;">${nextChangeText}</div>
         </div>
         ${daylightHtml}
@@ -702,12 +702,12 @@ const SituationReportView = {
     const content = `
       <div style="display: flex; flex-direction: column; gap: 8px;">
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ STRATEGIC PROFILE</div>
+          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-          <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🚀 DEPLOYED SETUP</div>
-          <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> package <small style="opacity: 0.6;">(optimized for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
+          <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
+          <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> package <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
         ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
       </div>`;
@@ -727,7 +727,7 @@ const SituationReportView = {
 
     const tacticsLine = !hasWarnings
       ? `Trip profile: Standard layers.`
-      : `Prioritizing ${data.clothing} due to ${data.advice}`;
+      : `Focusing on ${data.clothing} due to ${data.advice}`;
 
     const warningIndicator = hasWarnings ? `<span style="color:${strategyColor}; margin-left: 6px; font-size: 14px;" title="Tactical Alerts Active">⚠️</span>` : '';
     const overrideIndicator = data.logicOverridden ? `<span style="color:${baseColor}; margin-left: 6px; font-size: 14px;" title="Custom Logic Applied">⚙️</span>` : '';
@@ -740,20 +740,20 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: ${logisticsColor}; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> TRIP LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> PLANNING LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: ${nutritionColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
-            Deployed <b>${data.gearRange}</b> technical package${data.sleepTxt}.
+            Selected <b>${data.gearRange}</b> adventure package${data.sleepTxt}.
           </div>
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: ${baseColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Planning</div>
             ${tacticsLine}
           </div>
           <div style="margin-top:4px; opacity:0.3; font-size:0.9em; text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px;">
-            Base weights, nutrition, and hydration volumes are dynamically computed for this trip.
+            Weights, nutrition, and hydration volumes are custom-calculated for this trip.
           </div>
         </div>
       </details>
@@ -778,7 +778,7 @@ const SituationReportView = {
     const isFullMoon = EnvironmentUtils.isHighAmbientLight(moonPhase);
     const mE = EnvironmentUtils.getMoonEmoji(moonPhase);
     const mN = EnvironmentUtils.getMoonPhaseName(moonPhase);
-    // Context-aware Moon Logic for Tooltip
+    // Context-aware Moon Advice for Tooltip
     let mExplanation = `The moon rises at <b>${moonrise}</b> and sets at <b>${moonset}</b>. `;
     if (moonPhase <= 0.1 || moonPhase >= 0.9) mExplanation += `As a <b>${mN}</b>, it stays near the sun and will be effectively invisible tonight.`;
     else if (isFullMoon) mExplanation += `As a <b>Full Moon</b>, it will be bright and provide high ambient light throughout the entire night.`;
@@ -789,7 +789,7 @@ const SituationReportView = {
 
     const pollutionLine = (isOvernight && isFullMoon) ? `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="color: ${strategyColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
     
-    // Tactical Shelter Logic
+    // Shelter Advice Logic
     let sType = "Standard Tent (3-Season)";
     if (rain >= 40) sType = "Double-Wall Tent (Rain/Splash)"; // Heavy rain
     else if (windSpeed >= 30) sType = "Pyramid Tarp or Storm Tent (Stability)"; // High wind
@@ -805,7 +805,7 @@ const SituationReportView = {
     let stakeExp = windSpeed >= 30 ? "Critical wind force requires maximum surface area (HD Y-Stakes) to prevent the shelter from pulling out." : "Standard Ti-Stakes are sufficient for these low-wind conditions.";
     const stakeLine = isOvernight ? `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? logisticsColor : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
-    // Environmental Advice (SRP: Specific Site selection)
+    // Environmental Advice (Specific Site selection)
     const isCondensationRisk = humidity >= 85 && temp < 10; // No change
     const isBugsSeason = month >= 3 && month <= 8 && temp > 10; // No change
     const isTickSeason = month >= 2 && month <= 9 && temp > 4; // No change
@@ -968,13 +968,13 @@ const SituationReportView = {
           roseItems.join('') + 
         `</div>` +
         `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
-          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Adventure Strategy</small>` +
+          `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Adventure Advice</small>` +
           `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
             `💡 ${isOvernight ? `Around sunset, wind will be from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Set your shelter ⛺ with the back to the <b>${compass}</b> for the best stability. <br><br>${tarpTip}` : `Wind is from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Consider this when picking your path.`}${terrainShieldHtml}` +
           `</div>` +
         `</div>` +
         `<div style="margin-top: 25px;">` +
-            `<div style="font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">Adventure Details</div>` +
+            `<div style="font-size: 12px; color: rgba(255,255,255,0.4); text-transform: uppercase; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">Planning Details</div>` +
           `<div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; overflow: visible;">` +
             `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
           `</div>` +
@@ -983,7 +983,7 @@ const SituationReportView = {
     return stormStyles + 
            `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
-             `📍 Environmental strategy and technical alignment.` +
+             `📍 Environmental tips and gear alignment.` +
            `</div>`;
   },
 
@@ -1032,7 +1032,7 @@ const SituationReportView = {
         <small style="font-size: 9px; opacity: 0.4; letter-spacing: 1.5px; font-weight: 800;">🔍 TAP GRAPH TO INSPECT DATA</small>
       </div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
-        📍 Meteorological trend analysis for the active trip window.
+        📍 Meteorological trends for your adventure window.
       </div>
     `;
   },
@@ -1277,21 +1277,21 @@ const SituationReportView = {
       <div style="display: table; width: 100%; border-collapse: collapse;">
         <div style="display: table-row;">
           <div style="display: table-cell; width: 50%; padding: 5px; border-bottom: 1px solid #f0f0f0;">
-            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Base Pack Weight</div>
+            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Pack Weight</div>
             <div style="color: #333;"><b>${weight} kg</b> (Target: ${ulTarget}kg)</div>
           </div>
           <div style="display: table-cell; width: 50%; padding: 5px; border-bottom: 1px solid #f0f0f0;">
-            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Consumables</div>
+            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Planning Essentials</div>
             <div style="color: #333;">${nutrition?.totalWater?.toFixed(1)}L Water &bull; ${nutrition?.totalCals?.toLocaleString()} kcal</div>
           </div>
         </div>
         <div style="display: table-row;">
           <div style="display: table-cell; width: 50%; padding: 5px;">
-            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Sustainment Rates</div>
+            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Usage Rates</div>
             <div style="color: #333;">${nutrition?.hWaterRate?.toFixed(2)}L/hr (Active)</div>
           </div>
           <div style="display: table-cell; width: 50%; padding: 5px;">
-            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Metabolic Burn</div>
+            <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Energy Burn</div>
             <div style="color: #333;">${nutrition?.hCalsRate} kcal/hr (Active)</div>
           </div>
         </div>

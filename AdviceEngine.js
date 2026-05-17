@@ -63,7 +63,7 @@ const AdviceModules = {
       if (ctx.weatherObj && ctx.weatherObj.recentRain) {
         const isCycling = (ctx.activity || "").toLowerCase().includes("cycl");
         const hazard = isCycling ? "Slippery tarmac & Muddy trails" : "Muddy trails";
-        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust footwork/tactics accordingly.`, 'warning', '🛡️ GEAR & TACTICS');
+        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust your planning accordingly.`, 'warning', '🛡️ GEAR & PLANNING');
       }
     }
   },
@@ -133,7 +133,7 @@ const AdviceModules = {
       const month = date.getMonth(); // 0-11
       // Summer Harvest: June (5), July (6), August (7)
       if (month >= 5 && month <= 7) {
-        ctx.add("Peak harvest season in rural Spain. Expect heavy machinery on tracks and intense field activity during cooler early mornings and late evenings.", "rural", "🚜 HARVEST PEAK");
+        ctx.add("Peak harvest season in rural Spain. Expect machinery on tracks and increased field activity during cooler mornings and evenings.", "rural", "🚜 HARVEST SEASON");
       }
       // Autumn sowing
       if (month >= 8 && month <= 10) {
@@ -147,7 +147,7 @@ const AdviceModules = {
 
       // Chemical/Irrigation alerts
       if (month >= 2 && month <= 8) {
-        ctx.add("Chemical spraying window (March-August): If you see tractor lights in fields at night, move upwind to avoid drift. Avoid drinking from 'Acequias' (irrigation channels) due to potential runoff.", "rural", "🧪 AGRO-CHEMICAL ALERT");
+        ctx.add("Field treatment window (March-August): If you see tractor lights in fields at night, move upwind. Avoid drinking from 'Acequias' (irrigation channels) due to potential runoff.", "rural", "🧪 AGRO-ADVISORY");
       }
       if (month >= 3 && month <= 9) {
         ctx.add("Irrigation hazard: Tracks near channels can be extremely slippery. Avoid walking on concrete edges of water channels.", "rural", "💧 SLIPPERY TRACKS");
@@ -173,14 +173,14 @@ const AdviceModules = {
       const isWeekend = [6, 0].includes(day);
 
       if (isSeason && isWeekend) {
-        ctx.add("Peak hunting weekend. Stay on established paths and respect 'Coto Privado de Caza' signs (diagonal white/black rectangles). Activity is highest at sunrise and sunset. Wear bright colors.", "rural", "🏹 HUNTING PEAK");
+        ctx.add("Hunting season is active this weekend. Stay on established paths and respect 'Coto Privado de Caza' signs. Activity is highest at sunrise and sunset. Wear bright colors.", "rural", "🏹 HUNTING SEASON");
       }
 
       if (isSeason && ctx.isNight) {
-        pool.push({ text: "Night hunting (Wild Boar control) may be active. If moving after dark, use a headlamp to ensure you are identified by hunters in fixed positions.", type: "rural", title: "🐗 NIGHT HUNTING" });
+        pool.push({ text: "Wild boar control measures may be active. If moving after dark, use a headlamp to ensure you are easily identified.", type: "rural", title: "🐗 OUTDOOR SAFETY" });
       }
 
-      pool.push({ text: "If you hear multiple shots or see groups with dogs (Montería), stay on main firebreaks. If you must cross a valley, make noise or wear bright colors to be identified.", type: "rural", title: "🏹 BALLISTIC SAFETY" });
+      pool.push({ text: "If you hear activity or see groups with dogs, stay on main paths. If you must cross a valley, make noise or wear bright colors to be seen.", type: "rural", title: "🏹 ADVENTURE SAFETY" });
       pool.push({ text: "Avoid hunting blinds and high seats. They are often camouflaged and can be dangerous if you are not seen.", type: "rural", title: "⚠️ HUNTING BLINDS" });
       pool.push({ text: "Check local hunting calendars ('calendario de caza') for specific dates and zones, especially if planning off-trail routes.", type: "rural", title: "🗓️ HUNTING CALENDAR" });
       pool.push({ text: "Always wear bright, visible clothing (e.g., blaze orange or bright yellow) when in rural areas during hunting season, even if not on a weekend.", type: "rural", title: "🟠 VISIBLE CLOTHING" });
@@ -199,21 +199,21 @@ const AdviceModules = {
       if (isSpain) {
         ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA");
       }
-      ctx.add("Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks. Leave no trace.", "tip", "🥷 STEALTH TACTICS");
+      ctx.add("Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", "tip", "🥷 DISCREET CAMPING");
       ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE");
       ctx.add("Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", "tip", "💧 WATER SOURCE ETIQUETTE");
 
       const pool = [
-        { text: "Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks. Leave no trace.", type: "tip", title: "🥷 STEALTH TACTICS" },
+        { text: "Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", type: "tip", title: "🥷 DISCREET CAMPING" },
         { text: "Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", type: "tip", title: "♻️ LEAVE NO TRACE" },
         { text: "Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", type: "tip", title: "💧 WATER SOURCE ETIQUETTE" }
       ];
 
       if (ctx.isNight) {
-        ctx.add("Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", "tip", "🔦 LIGHT DISCIPLINE");
+        ctx.add("Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", "tip", "🔦 LIGHT AWARENESS");
         ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION");
-        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to avoid smoke and light signatures.", "warning", "🚫 NO FIRES");
-        pool.push({ text: "Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", type: "tip", title: "🔦 LIGHT DISCIPLINE" });
+        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES");
+        pool.push({ text: "Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", type: "tip", title: "🔦 LIGHT AWARENESS" });
         pool.push({ text: "Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", type: "tip", title: "⛺ SITE DISCRETION" });
       }
 
@@ -284,15 +284,15 @@ const AdviceModules = {
     check(ctx) {
       const pool = [];
       if (ctx.durationHours > 6) {
-        ctx.add("Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", "tip", "🗺️ ANALOG NAVIGATION");
+        ctx.add("Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", "tip", "🗺️ CLASSIC NAVIGATION");
         ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION");
-        pool.push({ text: "Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", type: "tip", title: "🗺️ ANALOG NAVIGATION" });
+        pool.push({ text: "Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", type: "tip", title: "🗺️ CLASSIC NAVIGATION" });
         pool.push({ text: "Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", type: "tip", title: "📱 DIGITAL NAVIGATION" });
       }
       if (ctx.isNight) {
-        ctx.add("Night navigation is challenging. Confirm your route and waypoints before dark. Use a headlamp with a red-light mode.", "warning", "🔦 NIGHT NAVIGATION");
+        ctx.add("Evening navigation is challenging. Confirm your route and landmarks before dark. Use a headlamp with a red-light mode.", "warning", "🔦 EVENING NAVIGATION");
       }
-      if (ctx.isNight) pool.push({ text: "Night navigation is challenging. Confirm your route and waypoints before dark. Use a headlamp with a red-light mode.", type: "warning", title: "🔦 NIGHT NAVIGATION" });
+      if (ctx.isNight) pool.push({ text: "Evening navigation is challenging. Confirm your route and landmarks before dark. Use a headlamp with a red-light mode.", type: "warning", title: "🔦 EVENING NAVIGATION" });
 
       pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
     }
@@ -304,7 +304,7 @@ const AdviceModules = {
         { text: "Cold soaking saves weight by eliminating stove/fuel, but manage flavor fatigue on long trips.", type: "tip", title: "❄️ COLD SOAKING" },
         { text: "Manage condensation: Maintain airflow through your shelter even in cold weather.", type: "tip", title: "💧 CONDENSATION" },
         { text: "Adjust your pack straps every hour to shift the weight between shoulders and hips.", type: "tip", title: "🎒 PACK ADJUSTMENT" },
-        { text: "Keep a dedicated 'dry set' of clothes for camp only to ensure thermal recovery.", type: "warning", title: "🛡️ THERMAL RECOVERY" },
+        { text: "Keep a dedicated 'dry set' of clothes for camp only to ensure you stay warm and comfortable.", type: "warning", title: "🛡️ THERMAL COMFORT" },
         { text: "Loosen your shoes during breaks to allow feet to swell and reduce blister risk.", type: "tip", title: "👟 FOOT RELIEF" },
         { text: "Sil-nylon shelters sag when wet. Re-tension your guy lines before bed during rain.", type: "tip", title: "⛺ FABRIC TENSION" }
       ];

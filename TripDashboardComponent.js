@@ -35,7 +35,7 @@ const TripDashboardComponent = {
       tipsHtml = `
       <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease;">
         <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
-        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Tactical Intel:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
+        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
       </div>`;
     }
 
@@ -58,7 +58,7 @@ const TripDashboardComponent = {
     const actEmoji = data.activityIcon || "🥾";
     const isDeployed = !!data.deployedAt;
     const userDefinedTitle = data.missionTitle;
-    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ACTIVE TRIP" : "PREPARING ADVENTURE");
+    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ONGOING TRIP" : "PREPARING ADVENTURE");
     const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
     const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
@@ -238,11 +238,11 @@ const TripDashboardComponent = {
         }
         .advice-row:hover {
           transform: translateY(-8px) scale(1.03);
-          background: rgba(255, 255, 255, 0.15) !important; /* More distinct background */
+          background: rgba(255, 255, 255, 0.15) !important;
           box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(255, 255, 255, 0.05);
-          z-index: 101; /* Ensure it stacks above parent card if needed */
+          z-index: 101;
           border-left-width: 8px !important;
-          border-color: rgba(255, 255, 255, 0.3) !important; /* Add border color change */
+          border-color: rgba(255, 255, 255, 0.3) !important;
           filter: brightness(1.25);
         }
         .advice-row:active {
@@ -250,7 +250,7 @@ const TripDashboardComponent = {
           filter: brightness(0.9);
           transition-duration: 0.1s;
         }
-        /* Specialized styling for Rocket Tips to distinguish them from Tactical Warnings */
+        /* Specialized styling for Rocket Tips to distinguish them from Safety Alerts */
         .rocket-tip-row {
           background: linear-gradient(135deg, rgba(241, 196, 15, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
           border-left-style: dashed !important;
