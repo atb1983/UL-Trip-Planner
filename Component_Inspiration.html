@@ -1,3 +1,55 @@
+<style>
+  .insp-highlight-act { color: var(--accent); font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
+  .insp-highlight-val { color: #2ecc71; font-weight: 800; background: rgba(46, 204, 113, 0.1); padding: 0 4px; border-radius: 4px; }
+  .insp-highlight-loc { color: #fff; border-bottom: 1px dashed rgba(255,255,255,0.3); }
+  .insp-highlight-time { color: #f1c40f; font-weight: 700; font-size: 0.85em; text-transform: uppercase; }
+
+  .inspiration-travel-pill {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: #eee;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  
+  .featured-inspiration-card {
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 160px;
+    border-radius: 12px;
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .insp-loader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 140px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+</style>
 <script>
 /**
  * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
@@ -10,6 +62,11 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
   const cached = localStorage.getItem('nearby_inspiration_cache');
   const userLocName = localStorage.getItem('user_location_name') || "Current Base";
   const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+
+  if (inspSlot) {
+    inspSlot.style.width = '100%';
+    inspSlot.style.display = 'block';
+  }
 
   const handlePlaces = (places) => {
     // 0. Update Dashboard Badge Count
@@ -71,11 +128,13 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
     const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
     const city = (rand.name || "Destination").split(',')[0].trim();
-    const missionIdea = `${act.label} about ${dist}km near ${city} ${time.label}`;
+    
+    // Highlighting key mission parameters for better scanability
+    const missionIdea = `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`;
     
     // 5. Proximity & Travel Metadata
     const distanceVal = Math.round(rand.distAway || 0);
-    const distanceLabel = (distanceVal > 0) ? ` • ${distanceVal}km away` : '';
+    const distanceLabel = (distanceVal > 0) ? `<span class="inspiration-travel-pill">📍 ${distanceVal}km</span>` : '';
     
     let travelInfo = [];
     if (distanceVal > 0) {
@@ -84,18 +143,27 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
       // Show cycling time only for reasonable distances (< 50km)
       if (distanceVal < 50) travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'cycle'));
     }
-    const travelLabel = travelInfo.length > 0 ? ` • ${travelInfo.join(' ')}` : '';
+    const travelLabel = travelInfo.map(t => `<span class="inspiration-travel-pill">${t}</span>`).join(' ');
 
     const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${(rand.name || "DESTINATION").split(',')[0].toUpperCase()}`;
 
+    // Fallback Image logic to prevent 404s from Unsplash external links
+    const fallbackImg = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+    const safeImg = act.img || fallbackImg;
+
     const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
     inspSlot.innerHTML = `
-      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.8)), url('${act.img}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; min-height: 125px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; position: relative; transition: all 0.3s;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val}', '${time.val}')">
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url(${JSON.stringify(safeImg)}), url(${JSON.stringify(fallbackImg)}); background-size: cover; background-position: center;" onclick="window.selectBucketLocation(${JSON.stringify(rand.name)}, null, null, ${JSON.stringify(act.val)}, ${JSON.stringify(time.val)})">
          <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
          <div onclick="window.refreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
-         <div style="font-size: 9px; color: rgba(255,255,255,0.6); margin-bottom: 6px; font-weight: 800; letter-spacing: 0.5px;">${fromToLabel}</div>
+         <div style="font-size: 9px; color: rgba(255,255,255,0.5); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.8px;">${fromToLabel}</div>
          <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
-         <div style="font-size: 10px; color: rgba(255,255,255,0.7); margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 Deploy Mission Idea${distanceLabel}${travelLabel}</div>
+         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; margin-top: 12px; cursor: help;">
+            <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 DEPLOY IDEA</span>
+            ${distanceLabel}
+            ${travelLabel}
+            <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance and average movement speeds. Click the card to auto-populate the setup wizard.</div>
+         </div>
       </div> <!-- No change here -->
     `;
   };
@@ -118,8 +186,18 @@ window.globalRefreshInspiration = function(event) {
   const btn = event.currentTarget;
   if (btn) btn.classList.add('spinning');
 
+  const featuredContainer = document.getElementById('dashboard-featured-card');
+  if (featuredContainer) featuredContainer.classList.remove('hidden');
+
   const inspSlot = document.getElementById('inspiration-slot');
-  if (inspSlot) inspSlot.style.opacity = '0.5';
+  if (inspSlot) {
+    inspSlot.innerHTML = `
+      <div class="insp-loader">
+        <div class="spinner-ring" style="width: 24px; height: 24px; border-width: 2px; border-top-color: var(--accent); margin: 0;"></div>
+        <div style="font-size: 9px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 1.5px;">Scanning Sector...</div>
+      </div>
+    `;
+  }
 
   const finalize = () => {
     // Refresh the dashboard slots to show the new data
