@@ -3,16 +3,19 @@
     <div class="summary-wrapper">
       <span id="tactical-pulse-icon-grid" class="summary-icon">🛡️</span>
       <b id="tactical-pulse-title">TRIP INTEL</b>
+      <div class="summary-snapshot">
+        <span id="tactical-pulse-snapshot-severity" class="vis-alert-pulse" style="font-size: 18px; margin-right: 4px;"></span>
+      </div>
       <small id="tactical-pulse-summary" class="summary-status"></small>
     </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
     <div class="tactical-pulse-group forecast-group">
-      <h5 class="tactical-pulse-section-header">📡 Forecast</h5>
+      <h5 class="tactical-pulse-section-header"><span id="pulse-header-icon-forecast">📡</span> Forecast</h5>
       <div id="tactical-pulse-injection"></div>
     </div>
     <div class="tactical-pulse-group hazard-group">
-      <h5 class="tactical-pulse-section-header">⚠️ Hazard Timeline</h5>
+      <h5 class="tactical-pulse-section-header"><span id="pulse-header-icon-hazard">⚠️</span> Hazard Timeline</h5>
       <div id="tactical-timeline-injection"></div>
     </div>
     <div class="tactical-pulse-group visibility-group">
@@ -94,6 +97,12 @@
     #tactical-pulse-card-id[open] .summary-icon {
       font-size: 20px;
     }
+    #tactical-pulse-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #tactical-pulse-card-id[open] .summary-snapshot { margin-left: auto; }
     #tactical-pulse-card-id .summary-status {
       font-weight: normal;
       opacity: 0.6;

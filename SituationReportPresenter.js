@@ -629,7 +629,8 @@ const SituationReportPresenter = {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
         if (!day) return;
 
-        const dayName = dLabel.label.toUpperCase();
+        // Use "TODAY" for the first day's MIN/MAX to avoid "NOW MIN/MAX" confusion
+        const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
         const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
         const maxCol = {
           label: `${dayName} MAX`, date: dLabel.date,

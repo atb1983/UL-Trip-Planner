@@ -372,7 +372,8 @@ const SituationReportView = {
       const accent = isNow ? '#2ecc71' : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
-      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">${sevIcon}</div>` : "";
+      const hasMeaningfulHazard = c.severity > 0 && c.hazard && c.hazard !== "No significant hazards detected";
+      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">${sevIcon}</div>` : "";
 
       html += `
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
@@ -1105,8 +1106,9 @@ const SituationReportView = {
       
       const isHazard = day.peak.severity > 0;
       const inlineForecastSeverityIcon = isHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
-      const sevIcon = day.peak.severity === 2 ? '🚨' : '⚠️';
-      const hazardBadge = isHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">${sevIcon}</div>` : "";
+      const hasMeaningfulHazard = isHazard && day.peak.hazard && day.peak.hazard !== "No significant hazards detected";
+      const sevIcon = hasMeaningfulHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
+      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">${sevIcon}</div>` : "";
 
       // Comprehensive Tooltip Data
       let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
@@ -1124,19 +1126,20 @@ const SituationReportView = {
         `</div>`;
 
       if (isHazard) {
-        tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
-          `<b>⚠️ TRIP ALERTS:</b><br>${day.peak.hazard}</div>`;
+        if (hasMeaningfulHazard) { // Only add to tooltip if it's a meaningful hazard
+          tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
+            `<b>⚠️ TRIP ALERTS:</b><br>${day.peak.hazard}</div>`;
+        }
       }
       tooltipHtml += `</div>`;
 
-      const pulseClass = isHazard ? 'vis-alert-pulse' : ''; 
+      const pulseClass = hasMeaningfulHazard ? 'vis-alert-pulse' : ''; 
 
       let conditionStyle = '';
       let alertLabel = '';
-      if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
-      else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
-
-      if (isHazard) {
+      if (hasMeaningfulHazard) { // Apply style only for meaningful hazards
+        if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
+        else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
         if (day.peak.severity === 2) {
           alertLabel = 'CRITICAL';
         } else if (day.peak.severity === 1) {
