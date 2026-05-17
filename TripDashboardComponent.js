@@ -134,6 +134,25 @@ const TripDashboardComponent = {
           margin-top: 20px;
           width: 100%;
         }
+        .advice-card {
+          background: rgba(0, 0, 0, 0.2);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 12px;
+          padding: 18px;
+          margin-bottom: 20px;
+          position: relative;
+          transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        .advice-card:hover {
+          transform: translateY(-4px) scale(1.01);
+          background: rgba(255, 255, 255, 0.04);
+          border-color: rgba(255, 255, 255, 0.15);
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+          z-index: 10;
+        }
         .briefing-sections-grid .advice-card {
           margin-bottom: 0 !important;
           height: 100%;

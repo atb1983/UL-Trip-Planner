@@ -16,9 +16,9 @@ const SituationReportView = {
 
     const category = typeToCategory[type] || 'logistics';
     const cardColor = this.getCategoryColor(category);
-    const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid ${cardColor}; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
+    const titleHtml = title ? `<div class="advice-card-title" style="color: ${cardColor}; font-weight: 900; font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
     // Added 'dashboard-card-animate' class for the entrance animation
-    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; margin-bottom: 24px; position: relative; overflow: visible;">${titleHtml}${text}</div>`;
+    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; position: relative; overflow: visible;">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -404,14 +404,24 @@ const SituationReportView = {
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
     const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
-    const daylightLabel = isCountdown ? "⏱️ Countdown: " : "☀️ Daylight: ";
-    const daylightHtml = daylightRemaining ? `<br>&nbsp;&nbsp;&nbsp;<small style="opacity: 0.8; color: #aaa;">${daylightLabel} <b>${daylightRemaining}</b>${!isCountdown ? ' remaining' : ''}</small>` : "";
+    const daylightLabel = isCountdown ? "⏱️ WINDOW" : "☀️ DAYLIGHT";
+    const daylightHtml = daylightRemaining ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05); opacity: 0.8; color: #aaa; font-size: 11px; font-weight: 800;">${daylightLabel}: <b style="color: #fff; margin-left: 4px;">${daylightRemaining}</b>${!isCountdown ? ' left' : ''}</div>` : "";
 
-    const content = `&nbsp;&nbsp;&nbsp;<b>${current.feel}</b> • ${emoji} ${current.condition}<br>` +
-      `&nbsp;&nbsp;&nbsp;<small style="opacity: ${hasHazard ? '1' : '0.8'};">⏳ Next Change: ${nextChangeText}</small>${daylightHtml}`;
+    const content = `
+      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 32px; filter: drop-shadow(0 0 8px rgba(255,255,255,0.2));">${emoji}</span>
+          <div style="line-height: 1.2;"><b style="font-size: 18px; color: #fff;">${current.feel}</b><br><span style="font-size: 12px; opacity: 0.6; font-weight: 700; text-transform: uppercase;">${current.condition}</span></div>
+        </div>
+        <div style="font-size: 12px; line-height: 1.4; opacity: ${hasHazard ? '1' : '0.7'}; background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.03);">
+          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 4px;">🎯 TACTICAL FEED</span>
+          ${nextChangeText}
+        </div>
+        ${daylightHtml}
+      </div>`;
 
     return `
-      <div style="margin-top:8px;">${content}</div>
+      <div style="margin-top:2px;">${content}</div>
     `;
   },
 
@@ -430,36 +440,37 @@ const SituationReportView = {
         }
       });
 
-      const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);
-      const rangeTxt = (dayData && duration !== 'quick') ? ` — ` +
-        `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position:relative; cursor:help; font-weight:normal;">` +
-          `📈 ${dayData.peak.feel}` +
-          `<div class="custom-tooltip" style="width:140px;"><b>Peak Thermal Window</b><br>Expected high: ${dayData.peak.feel}</div>` +
-        `</span>` +
-        ` / ` +
-        `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position:relative; cursor:help; font-weight:normal;">` +
-          `📉 ${dayData.cold.feel}` +
-          `<div class="custom-tooltip" style="width:140px;"><b>Cold Thermal Window</b><br>Expected low: ${dayData.cold.feel}</div>` +
-        `</span>` : "";
-      
+      const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
-      const headerTitle = (duration === 'quick' && i === 0)
-        ? `${dInfo.icon} <span style="color:${APP_CONSTANTS.COLORS.TEXT_MAIN};">TIMELINE</span> <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">• ${dInfo.weekday} ${dInfo.date}</small>`
-        : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">${dInfo.date}</small>`;
+      const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
-      const dayMargin = i > 0 ? "margin-top: 14px;" : "";
-      timelineHtml += `<div style="display:flex; align-items:center; font-weight:bold; ${headerStyle} ${dayMargin}"><span>${headerTitle}${rangeTxt}</span></div>`;
+      const dayMargin = i > 0 ? "margin-top: 20px;" : "";
+      
+      timelineHtml += `
+        <div style="${dayMargin} margin-bottom: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="font-size: 10px; font-weight: 900; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel}</span>
+            <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
+          </div>
+          ${(dayData && duration !== 'quick') ? `
+          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; font-size: 10px; border-left: 2px solid #ff7675;">
+              <span style="opacity: 0.5;">PEAK:</span> <b>${dayData.peak.feel}</b>
+            </div>
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; font-size: 10px; border-left: 2px solid #3498db;">
+              <span style="opacity: 0.5;">COLD:</span> <b>${dayData.cold.feel}</b>
+            </div>
+          </div>` : ''}
+        </div>`;
 
       const groups = [];
       hazards.forEach(h => {
-        // Strip the temperature in parentheses to identify the core hazard type
         const type = h.sev.reason.replace(/\(-?\d+º\)/g, '').trim();
         const tMatch = h.sev.reason.match(/\((-?\d+)º\)/);
         const temp = tMatch ? parseInt(tMatch[1]) : null;
 
         if (groups.length > 0) {
           const last = groups[groups.length - 1];
-          // Group if the hazard type and color match.
           if (last.type === type && last.color === h.sev.color) {
             last.end = h.time;
             if (temp !== null) {
@@ -472,30 +483,46 @@ const SituationReportView = {
         groups.push({ start: h.time, end: h.time, type, color: h.sev.color, min: temp, max: temp });
       });
 
-      groups.forEach((g, gIdx) => {
+      timelineHtml += `<div style="display: flex; flex-direction: column; gap: 4px;">`;
+      groups.forEach((g) => {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
         const tStr = g.min !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
-        // Always show temperature (tStr) for neutral/stable slots, especially important for Quick mode
-        timelineHtml += (gIdx === 0 ? "" : "<br>") + `&nbsp;&nbsp;&nbsp;<small style="color: ${g.color};"><b>${time}</b>: ${g.type || "Stable"}${tStr}</small>`;
+        
+        timelineHtml += `
+          <div style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px;">
+            <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
+            <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
+          </div>`;
       });
 
       if (hazards.length === 0) {
-        timelineHtml += `&nbsp;&nbsp;&nbsp;<small style="opacity:0.5;">🌬️ No significant weather hazards detected.</small>`;
+        timelineHtml += `<div style="font-size: 11px; opacity: 0.4; padding: 6px 10px; font-style: italic;">🌬️ No significant hazards detected.</div>`;
       }
+      timelineHtml += `</div>`;
     });
 
     return `
-      <div style="margin-top:8px;">${timelineHtml}</div>
+      <div style="margin-top:2px;">${timelineHtml}</div>
     `;
   },
 
   renderVisibilityContent(data) {
     const isNightNotice = data.title === "NIGHT ADVENTURE" || data.title === "VISIBILITY NOTICE";
-    const content = `&nbsp;&nbsp;&nbsp;<b class="vis-alert-pulse" style="color: ${data.color}">${data.icon} ${data.title} ${isNightNotice ? '⚠️' : ''}</b><br>` +
-                    `&nbsp;&nbsp;&nbsp;<span style="color: ${data.color}; opacity: 0.9; font-style: italic;">${data.detail}</span>`;
+    const content = `
+      <div class="visibility-intel-body" style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${data.color}66);">${data.icon}</span>
+          <div style="line-height: 1.2;">
+            <b class="${isNightNotice ? 'vis-alert-pulse' : ''}" style="font-size: 16px; color: ${data.color}; text-transform: uppercase;">${data.title}</b><br>
+            <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">LIGHTING SPECS</span>
+          </div>
+        </div>
+        <div style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9;">
+          ${data.detail}
+        </div>
+      </div>`;
     return `
-      <div style="margin-top:8px;">${content}</div>
- 
+      <div style="margin-top:2px;">${content}</div>
     `;
   },
 
@@ -521,14 +548,21 @@ const SituationReportView = {
       setupWarning = `<span style="color: #f1c40f; font-weight: bold;">❄️ COLD ADVISORY:</span> Prepare for chilly conditions.`; //
     }
     
-    const content = `<div style="padding: 2px 0; font-size: 14px; line-height: 1.5;">` +
-       `<div style="margin-bottom: 8px;">⚡ <b>Planning:</b> ${tacticsLine}</div>` + //
-      `<div style="margin-bottom: 12px;">🚀 <b>Setup:</b> <b>${data.gearRange}</b> setup <i style="opacity: 0.7; font-size: 0.9em;">(best for <b>${data.minTemp}º</b> feel)</i>${data.sleepTxt}</div>` + //
-      (setupWarning ? `<div style="margin-top: 10px; padding: 8px 12px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 4px;">${setupWarning}</div>` : '') + //
-      `</div>`;
+    const content = `
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ STRATEGIC PROFILE</div>
+          <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+          <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🚀 DEPLOYED SETUP</div>
+          <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> package <small style="opacity: 0.6;">(optimized for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
+        </div>
+        ${setupWarning ? `<div style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4;">${setupWarning}</div>` : ''}
+      </div>`;
 
     return `
-      <div style="margin-top:8px;">${content}</div>
+      <div style="margin-top:2px;">${content}</div>
   
     `;
   },
