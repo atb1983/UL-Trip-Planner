@@ -537,6 +537,7 @@ const SituationReportView = {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
+    const isOptimal = scoreColor === '#2ecc71';
     let timelineHtml = "";
     dateLabels.forEach((dInfo, i) => {
       const hazards = hazardsByDate[dInfo.date] || [];
@@ -549,7 +550,7 @@ const SituationReportView = {
       });
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
-      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (scoreColor === '#2ecc71' ? `color: ${scoreColor}; opacity: 0.9;` : "opacity:0.7;");
+      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (isOptimal ? `color: ${scoreColor}; opacity: 0.9;` : "opacity:0.7;");
       const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
       const dayMargin = i > 0 ? "margin-top: 20px;" : "";
@@ -644,11 +645,10 @@ const SituationReportView = {
       });
 
       if (hazards.length === 0) {
-        const isOptimal = scoreColor === '#2ecc71';
         const msgColor = isOptimal ? scoreColor : 'inherit';
         const msgOpacity = isOptimal ? '0.8' : '0.4';
-        const bg = isOptimal ? 'rgba(46, 204, 113, 0.08)' : 'rgba(255, 255, 255, 0.02)';
-        const border = isOptimal ? `1px solid rgba(46, 204, 113, 0.2)` : '1px solid rgba(255, 255, 255, 0.03)';
+        const bg = isOptimal ? 'transparent' : 'rgba(255, 255, 255, 0.02)';
+        const border = isOptimal ? 'none' : '1px solid rgba(255, 255, 255, 0.03)';
         const icon = isOptimal ? '✅' : '🌬️';
 
         timelineHtml += `<div class="pulse-row" style="font-size: 11px; color: ${msgColor}; opacity: ${msgOpacity}; padding: 10px; background: ${bg}; border: ${border}; border-radius: 8px; font-style: italic; display: flex; align-items: center; gap: 8px; transition: all 0.3s ease;">${icon} No significant hazards detected.</div>`;
