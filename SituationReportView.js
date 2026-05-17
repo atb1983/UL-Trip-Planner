@@ -189,6 +189,7 @@ const SituationReportView = {
    */
   renderWeatherBriefingGrid(cols) {
     if (!cols || cols.length === 0) return "";
+    console.log(`> [VIEW] renderWeatherBriefingGrid: Rendering ${cols.length} columns.`);
 
     let html = `<div class="weather-briefing-scroll-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;">`;
     html += `<div style="display: flex; gap: 12px; min-width: max-content;">`;
@@ -706,8 +707,7 @@ const SituationReportView = {
 
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
-    console.log(`> [FORECAST_CARD] renderForecastContent received ${days.length} days.`);
-    console.log(`> [FORECAST_CARD] Days data:`, JSON.stringify(days));
+    console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
     const rows = days.map(day => {
       const high = Math.round(parseFloat(day.peak?.temp || 0));
       const low = Math.round(parseFloat(day.cold?.temp || 0));

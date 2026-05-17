@@ -237,6 +237,10 @@ const SituationReportPresenter = {
     // Filter forecast days to only show those involved in the specific mission window
     const activeDates = dateLabels.map(l => l.date);
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel));
+
+    console.log(`> [PRESENTER] Forecast Prep: ActiveDates=[${activeDates.join(', ')}], FilteredDaysCount=${filteredDays.length}`);
+    if (filteredDays.length === 0) console.warn("> [PRESENTER] WARNING: No days matched the active date labels for the forecast table.");
+
     const forecastContentHtml = SituationReportView.renderForecastContent(filteredDays);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
@@ -394,9 +398,14 @@ const SituationReportPresenter = {
           `function globalSetMockScenario(s) { const el = document.getElementById('mock-scenario-select'); if(el) { el.value = s; if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true); } }` +
           `window.globalSetMockScenario = globalSetMockScenario;` +
           `setTimeout(() => { ` +
+            `console.log('> [CLIENT] Initializing Forecast Card Injection...');` +
             `const placeholder = document.getElementById('weather-card-placeholder'); ` +
             `const gridHtml = ${JSON.stringify(weatherBriefingHtml)}; ` +
-            `if (placeholder && gridHtml) placeholder.innerHTML = gridHtml; ` +
+            `console.log('> [CLIENT] Placeholder Found:', !!placeholder, ' | HTML Received:', !!gridHtml ? (gridHtml.length + ' chars') : 'EMPTY');` +
+            `if (placeholder && gridHtml) {` +
+              `placeholder.innerHTML = gridHtml;` +
+              `console.log('> [CLIENT] Forecast Grid successfully injected into DOM.');` +
+            `} else if (!gridHtml) { console.warn('> [CLIENT] Injection skipped: weatherBriefingHtml was empty.'); }` +
           `}, 50);` +
         `</script>`
       ),
