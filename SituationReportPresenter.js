@@ -6,7 +6,7 @@ const SituationReportPresenter = {
     const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     const d1 = weatherObj.days[startIdx]; // Define d1 here
-
+    
     // 1. Astro & Sky Timeline
     const { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours);
 
@@ -34,10 +34,10 @@ const SituationReportPresenter = {
     // NEW: Generate navigation HTML
     const navigationStepsHtml = this._renderNavigationSteps(sectionsConfig);
 
-    let d1Info = getMissionDayLabel(startIdx);
-    if (duration === 'quick') {
-      d1Info = { name: "TRIP WINDOW", icon: "🗓️", color: d1Info.color };
-    }
+    // Determine the label for the first day based on startIdx
+    const firstDayLabel = (startIdx === 0) ? "NOW" : getMissionDayLabel(startIdx).name;
+    const firstDayIcon = (startIdx === 0) ? "🗓️" : getMissionDayLabel(startIdx).icon;
+    const d1Info = { name: firstDayLabel, icon: firstDayIcon, color: getMissionDayLabel(startIdx).color };
 
     const dateLabels = this._prepareDateLabels(weatherObj, startIdx, durationHours, d1Info);
     const act = activity.toLowerCase();
@@ -485,20 +485,24 @@ const SituationReportPresenter = {
   _prepareDateLabels(weatherObj, startIdx, durationHours, d1Info) {
     const labels = [];
 
-    // Get unique dates from the mission slots
-    const uniqueDates = [...new Set(weatherObj.missionSlots.map(s => 
-      new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })
-    ))];
+    // Get unique dates from the weather object's days, starting from startIdx
+    // Limit to 3 days for "NOW", "TOMORROW", "DAY AFTER" for clarity
+    const daysToLabel = weatherObj.days.slice(startIdx, startIdx + 3);
 
-    uniqueDates.forEach((dateKey, i) => {
+    daysToLabel.forEach((dayData, i) => {
+      const dateKey = dayData.dateLabel;
       const dayData = weatherObj.days.find(d => d.dateLabel === dateKey);
       if (!dayData) return;
 
+      let labelName = `Day ${i + 1}`;
+      let labelIcon = "🗓️";
+      if (startIdx === 0) { // Only apply "NOW", "TOMORROW", "DAY AFTER" if the trip starts today
+        if (i === 0) { labelName = "NOW"; labelIcon = "🗓️"; }
+        else if (i === 1) { labelName = "TOMORROW"; labelIcon = "⏭️"; }
+        else if (i === 2) { labelName = "DAY AFTER"; labelIcon = "📅"; }
+      }
       labels.push({
-        date: dayData.dateLabel,
-        weekday: dayData.weekday,
-        label: i === 0 ? d1Info.name : `Day ${i + 1}`,
-        icon: i === 0 ? d1Info.icon : "⏭️"
+        date: dayData.dateLabel, weekday: dayData.weekday, label: labelName, icon: labelIcon
       });
     });
 

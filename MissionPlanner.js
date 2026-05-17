@@ -11,15 +11,15 @@ class MissionPlanner {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
-    const startIdx = parseInt(startDate) || 0;
-
-    // Single Source of Truth: Convert label to numeric hours immediately
-    const durationHours = typeof duration === 'number' ? duration : (APP_CONSTANTS.DURATION_MAP[duration] || 14);
-
+    const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed
+    
     const userOverrides = clientOverrides; // Use client-provided overrides
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
+    
+    // Dynamically calculate durationHours based on the logical span
+    const durationHours = WeatherInteractor.calculateDynamicDurationHours(duration, startIdx);
 
     // Pass numeric duration to the weather service
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
