@@ -21,12 +21,12 @@ const SituationReportPresenter = {
 
     // 4. Safety Scoring
     const score = WeatherProcessingService.calculateScore({
-       isHighIntensity, weatherObj, duration: durationHours, startDate, check, isNight: isNightMission, 
+       isHighIntensity, weatherObj, durationHours, startDate, check, isNight: isNightMission, 
        nightMinutes: nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
 
     // 5. Planning Advice & Section Counters
-    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, duration, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
+    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, durationHours, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = adviceList.filter(a => a.type === 'tip').length;
     const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
@@ -176,7 +176,7 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -567,7 +567,8 @@ const SituationReportPresenter = {
     
     // 1. "NOW" Column
     weatherCols.push({
-      label: "NOW", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+      label: "NOW", date: dateLabels[0]?.date || "??",
+      icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
       wind: (check.wind || 0) + " km/h", rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
@@ -582,7 +583,8 @@ const SituationReportPresenter = {
         const retSev = WeatherProcessingService.getWeatherSeverity(lastSlot, isHighIntensity);
         const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         const returnCol = {
-          label: "RETURN", time: "@" + returnTime,
+          label: "RETURN", date: dateLabels[0]?.date || "??",
+          time: "@" + returnTime,
           icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight),
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
           feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
@@ -600,7 +602,8 @@ const SituationReportPresenter = {
         const dayName = dLabel.label.toUpperCase();
         const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
         const maxCol = {
-          label: `${dayName} MAX`, time: "@" + day.peakTime,
+          label: `${dayName} MAX`, date: dLabel.date,
+          time: "@" + day.peakTime,
           icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false),
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
           feel: "Feels " + day.peak.feel,
@@ -611,7 +614,8 @@ const SituationReportPresenter = {
 
         const cSev = WeatherProcessingService.getWeatherSeverity(day.cold, isHighIntensity);
         const minCol = {
-          label: `${dayName} MIN`, time: "@" + day.coldTime,
+          label: `${dayName} MIN`, date: dLabel.date,
+          time: "@" + day.coldTime,
           icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true),
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
           feel: "Feels " + day.cold.feel,
