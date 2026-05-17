@@ -353,47 +353,55 @@ function _updateBasicUI(r) { // Global function
  * Populates the detailed weather forecast card.
  */
 function globalUpdateWeatherCard(r) {
-  const w = r.weather;
-  const cardData = r.weatherCard;
+  console.log("> [CLIENT] globalUpdateWeatherCard called.");
+  console.log("> [CLIENT] Received report object (r):", r);
 
-  if (!w || !cardData) return;
+  if (!r || !r.weather) {
+    console.warn("> [CLIENT] globalUpdateWeatherCard: Missing 'r' or 'r.weather' object. Cannot update weather card.");
+    return;
+  }
+
+  const w = r.weather; // Full weather object
+  const weatherBriefingHtml = r.weatherBriefingHtml; // Dynamic grid HTML
+  const forecastContentHtml = r.forecastContentHtml; // Dynamic forecast table HTML
 
   const weatherCardElement = document.getElementById('weather-card-id');
-  if (!weatherCardElement) return;
-
-  // 1. Data-Driven UI Population
-  // We iterate through the pre-formatted weatherCard object from the server.
-  // These keys correspond exactly to the HTML IDs in Component_WeatherCard.html.
-  for (const [id, val] of Object.entries(cardData)) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-
-    el.innerText = val;
-    
-    // Apply thematic styling (colors/fonts) to temperature and feel strings
-    if (id.endsWith('-temp')) globalApplyWeatherStyles(id, 'temp', val);
-    else if (id.endsWith('-feel')) globalApplyWeatherStyles(id, 'feel', val);
+  if (!weatherCardElement) {
+    console.error("> [CLIENT] globalUpdateWeatherCard: #weather-card-id not found in DOM.");
+    return;
   }
+
+  // 1. Dynamic Content Injection (Grid and Table)
+  const pGrid = document.getElementById('weather-briefing-grid-injection');
+  const pTable = document.getElementById('weather-forecast-table-container');
+
+  console.log("> [CLIENT] DOM targets found - Grid:", !!pGrid, 'Table:', !!pTable);
+  if (pGrid) pGrid.innerHTML = weatherBriefingHtml || "";
+  if (pTable) pTable.innerHTML = forecastContentHtml || "";
+  if (pGrid && weatherBriefingHtml) console.log(`> [CLIENT] Injected weather briefing HTML (${weatherBriefingHtml.length} chars).`);
+  if (pTable && forecastContentHtml) console.log(`> [CLIENT] Injected forecast table HTML (${forecastContentHtml.length} chars).`);
 
   // 2. Specialized Display Logic
   const startIdx = parseInt(r.startDate) || 0;
 
   // Visibility: Only show the 'Now' column if the mission starts today
   const nowCol = document.getElementById('w-now-col');
-  if (nowCol) nowCol.style.display = (startIdx === 0) ? 'block' : 'none';
+  // This element is removed in the new dynamic Component_WeatherCard.html, so this logic is no longer needed.
+  // if (nowCol) nowCol.style.display = (startIdx === 0) ? 'block' : 'none';
 
-  // Visibility: Hide Tomorrow's card if data is unavailable (e.g. short missions)
-  const d2Card = document.getElementById('card-cold');
-  if (d2Card) {
-     const hasTomorrow = !!cardData['t3-temp'] && cardData['t3-temp'] !== '--°C';
-     d2Card.classList.toggle('hidden', !hasTomorrow);
-  }
+  // Visibility: Hide Tomorrow's card if data is unavailable (e.g. short missions) - also removed.
+  // const d2Card = document.getElementById('card-cold');
+  // if (d2Card) {
+  //    const hasTomorrow = !!cardData['t3-temp'] && cardData['t3-temp'] !== '--°C';
+  //    d2Card.classList.toggle('hidden', !hasTomorrow);
+  // }
 
   // Snapshot: Synchronize minimized card header with current or peak conditions
   const snapshotIcon = document.getElementById('weather-snapshot-icon');
   const snapshotTemp = document.getElementById('weather-snapshot-temp');
-  if (snapshotIcon) snapshotIcon.innerText = cardData['w-now-icon'] || cardData['t1-icon'] || '🌡️';
-  if (snapshotTemp) snapshotTemp.innerText = cardData['w-now-temp'] || cardData['t1-temp'] || '--°C';
+  if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
+  if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
+  console.log(`> [CLIENT] Snapshot updated: Icon=${snapshotIcon?.innerText}, Temp=${snapshotTemp?.innerText}`);
 
   // Thematic Background: Match the card overlay with environmental conditions
   const weatherCondition = (w.current?.condition || "").toLowerCase();
@@ -403,6 +411,7 @@ function globalUpdateWeatherCard(r) {
   else if (weatherCondition.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
   else if (weatherCondition.includes("fog") || weatherCondition.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
   weatherCardElement.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
+  console.log(`> [CLIENT] Weather card background set to: ${imgUrl}`);
 
   // Ensure summary small text (expanded state date label) is synced
   const headerSmall = weatherCardElement.querySelector('summary small');
@@ -410,32 +419,6 @@ function globalUpdateWeatherCard(r) {
     headerSmall.innerText = `• ${w.days[0].weekday} ${w.days[0].dateLabel}`;
   }
 
-  const mockBadge = document.getElementById('mock-badge');
-  if (mockBadge) mockBadge.classList.toggle('hidden', r.weatherMode !== 'mock');
-
-  // 5. Daylight Progress Bar
-  const dlWrapper = document.getElementById('daylight-progress-wrapper');
-  if (dlWrapper && w.sunriseRaw !== undefined && w.sunsetRaw !== undefined) {
-    dlWrapper.classList.remove('hidden');
-    document.getElementById('sunrise-today').innerText = w.sunrise;
-    document.getElementById('sunset-today').innerText = w.sunset;
-
-    const now = Math.floor(Date.now() / 1000); // Current time in seconds
-    const totalDaylightSeconds = w.sunsetRaw - w.sunriseRaw;
-
-    if (totalDaylightSeconds > 0) {
-      const elapsedDaylightSeconds = Math.max(0, now - w.sunriseRaw);
-      const remainingDaylightSeconds = Math.max(0, totalDaylightSeconds - elapsedDaylightSeconds);
-
-      const h = Math.floor(remainingDaylightSeconds / 3600);
-      const m = Math.floor((remainingDaylightSeconds % 3600) / 60);
-      document.getElementById('daylight-percent-text').innerText = `${h}h ${m}m`;
-      document.getElementById('daylight-progress-fill').style.width = (elapsedDaylightSeconds / totalDaylightSeconds * 100) + '%';
-    } else {
-      document.getElementById('daylight-percent-text').innerText = "0h 0m";
-      document.getElementById('daylight-progress-fill').style.width = '100%';
-    }
-  }
 }
 
 /**

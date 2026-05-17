@@ -188,13 +188,14 @@ const SituationReportView = {
    * Supports horizontal scrolling and variable columns for multi-day trips.
    */
   renderWeatherBriefingGrid(cols) {
+    console.log(`> [VIEW] renderWeatherBriefingGrid started. Columns provided: ${cols?.length || 0}`);
     if (!cols || cols.length === 0) return "";
-    console.log(`> [VIEW] renderWeatherBriefingGrid: Rendering ${cols.length} columns.`);
 
     let html = `<div class="weather-briefing-scroll-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;">`;
     html += `<div style="display: flex; gap: 12px; min-width: max-content;">`;
 
     cols.forEach((c, i) => {
+      console.log(`> [VIEW] Rendering Weather Column [${i}]: ${c.label} | Temp: ${c.temp} | Feel: ${c.feel} | Icon: ${c.icon}`);
       const isNow = c.label === "NOW";
       const borderStyle = i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
       const opacity = isNow ? '1' : '0.85';
@@ -239,7 +240,7 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, durationHours) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -255,7 +256,7 @@ const SituationReportView = {
       });
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);
-      const rangeTxt = (dayData && durationHours > 6) ? ` — ` +
+      const rangeTxt = (dayData && duration !== 'quick') ? ` — ` +
         `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position:relative; cursor:help; font-weight:normal;">` +
           `📈 ${dayData.peak.feel}` +
           `<div class="custom-tooltip" style="width:140px;"><b>Peak Thermal Window</b><br>Expected high: ${dayData.peak.feel}</div>` +
@@ -267,7 +268,7 @@ const SituationReportView = {
         `</span>` : "";
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
-      const headerTitle = (durationHours <= 6 && i === 0)
+      const headerTitle = (duration === 'quick' && i === 0)
         ? `${dInfo.icon} <span style="color:${APP_CONSTANTS.COLORS.TEXT_MAIN};">TIMELINE</span> <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">• ${dInfo.weekday} ${dInfo.date}</small>`
         : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">${dInfo.date}</small>`;
 
@@ -707,17 +708,20 @@ const SituationReportView = {
 
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
-    console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
+    
     const rows = days.map(day => {
-      const high = Math.round(parseFloat(day.peak?.temp || 0));
-      const low = Math.round(parseFloat(day.cold?.temp || 0));
+      if (!day || !day.peak) return "";
+      const high = Math.round(parseFloat(day.peak.temp || 0));
+      const low = Math.round(parseFloat(day.cold?.temp || high));
+      const condition = day.peak.condition || "Clear";
+      
       return `
       <div class="gear-row" style="display: table-row;">
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(condition)}</div>
         <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${high}° / ${low}°C</b></div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
+        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
       </div>
     `}).join('');
     return `
