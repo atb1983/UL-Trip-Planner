@@ -33,9 +33,9 @@ const VisualizationService = {
     const numTimeLabels = Math.min(hourlyData.length, 6); // Max 6 time labels
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
     const timeLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Add labels for every timeLabelInterval or the last point
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Add labels for every timeLabelInterval or the last point
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        const isDayBoundary = h.time === "00:00";
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -46,7 +46,8 @@ const VisualizationService = {
 
     // Data point labels
     const dataLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const y = height - padding - ((h.slot.temp - minTemp) / tempRange) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.temp)}°</text>`;
@@ -84,9 +85,13 @@ const VisualizationService = {
           return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
         }).join('')}
         ${hourlyData.map((h, i) => {
-          if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+          const isDayBoundary = h.time === "00:00";
+          if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
             const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+            const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
+            const strokeWidth = isDayBoundary ? "1.5" : "0.5";
+            const dashArray = isDayBoundary ? "" : "2,2";
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-dasharray="${dashArray}" />`;
           }
           return '';
         }).join('')}
@@ -155,9 +160,9 @@ const VisualizationService = {
     const numTimeLabels = Math.min(hourlyData.length, 6);
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
     let timeLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        const isDayBoundary = h.time === "00:00";
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -168,7 +173,8 @@ const VisualizationService = {
 
     // Data point labels
     const dataLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.rain)}%</text>`;
@@ -196,9 +202,13 @@ const VisualizationService = {
           return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
         }).join('')}
         ${hourlyData.map((h, i) => {
-          if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+          const isDayBoundary = h.time === "00:00";
+          if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
             const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+            const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
+            const strokeWidth = isDayBoundary ? "1.5" : "0.5";
+            const dashArray = isDayBoundary ? "" : "2,2";
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-dasharray="${dashArray}" />`;
           }
           return '';
         }).join('')}
@@ -246,9 +256,9 @@ const VisualizationService = {
     const numTimeLabels = Math.min(hourlyData.length, 6);
     const timeLabelInterval = Math.floor(hourlyData.length / numTimeLabels);
     let timeLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-        const isDayBoundary = h.time === "00:00";
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -259,7 +269,8 @@ const VisualizationService = {
 
     // Data point labels
     const dataLabelsSvg = hourlyData.map((h, i) => {
-      if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
+      const isDayBoundary = h.time === "00:00";
+      if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
         const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
         const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.wind)}</text>`;
@@ -287,9 +298,13 @@ const VisualizationService = {
           return `<line x1="${padding}" y1="${y}" x2="${width - padding}" y2="${y}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
         }).join('')}
         ${hourlyData.map((h, i) => {
-          if (i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
+          const isDayBoundary = h.time === "00:00";
+          if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
             const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
-            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="rgba(255,255,255,0.05)" stroke-width="0.5" stroke-dasharray="2,2" />`;
+            const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
+            const strokeWidth = isDayBoundary ? "1.5" : "0.5";
+            const dashArray = isDayBoundary ? "" : "2,2";
+            return `<line x1="${x}" y1="${padding}" x2="${x}" y2="${height - padding}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-dasharray="${dashArray}" />`;
           }
           return '';
         }).join('')}
