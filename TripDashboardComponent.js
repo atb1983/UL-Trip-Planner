@@ -272,7 +272,7 @@ const TripDashboardComponent = {
         }
         /* Specialized styling for Rocket Tips to distinguish them from Safety Alerts */
         .rocket-tip-row {
-          background: linear-gradient(135deg, rgba(241, 196, 15, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+          background: linear-gradient(135deg, rgba(241, 196, 15, 0.12) 0%, rgba(0, 0, 0, 0.35) 100%) !important;
           border-left-style: dashed !important;
           border-right: 1px solid rgba(241, 196, 15, 0.1) !important;
         }
@@ -288,12 +288,12 @@ const TripDashboardComponent = {
           -webkit-font-smoothing: antialiased;
         }
         .insight-sub-group { 
-          background: rgba(255, 255, 255, 0.06); 
+          background: rgba(0, 0, 0, 0.45); 
           backdrop-filter: blur(30px);
           -webkit-backdrop-filter: blur(30px);
           border-radius: 12px; 
           padding: 4px 15px; 
-          border: 1px solid rgba(255,255,255,0.03); 
+          border: 1px solid rgba(255,255,255,0.05); 
           overflow: visible !important;
           transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, padding 0.4s ease;
           max-height: 2000px;

@@ -32,7 +32,7 @@ const SituationReportView = {
     const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">ADVISORY</span>` : '';
     const titleHtml = title ? `<div style="color: ${color}; font-size: 12px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
+      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
         ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: #eee;">${text}</div>
       </div>`;
   },
@@ -717,7 +717,7 @@ const SituationReportView = {
         </div>
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
-          <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> package <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
+          <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
         ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
       </div>`;
