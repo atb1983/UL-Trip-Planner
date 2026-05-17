@@ -203,7 +203,7 @@ const SituationReportView = {
     const sunColor = APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD;
 
     return `
-      <div class="solar-ribbon dashboard-card-animate" style="padding: 0 4px;">
+      <div class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
           <span>${isDay ? '☀️ Daylight' : '🌙 Night Ops'} Remaining: <b style="color: ${isDay ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
           <span style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
@@ -256,7 +256,7 @@ const SituationReportView = {
 
     const wrapperStyle = isAdaptive
       ? `margin: 10px 0;`
-      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 100px 50px 20px 50px; margin-top: -90px;`;
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 180px 80px 20px 80px; margin-top: -170px; position: relative; z-index: 50;`;
 
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
@@ -921,7 +921,7 @@ const SituationReportView = {
         .forecast-row:hover, .forecast-row.active { 
           background: rgba(255,255,255,0.08) !important; 
           transform: translateX(4px);
-          z-index: 50;
+          z-index: 100;
           box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
         .forecast-row.is-now:hover, .forecast-row.is-now.active { 
