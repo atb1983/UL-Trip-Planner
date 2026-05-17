@@ -477,11 +477,15 @@ function globalRefreshDashboardExtras() {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
-  // Show management/inspiration only when idle (Not in a locked active mission)
-  const isMissionActive = (window.isMissionLocked && !window.isMissionCompleted);
-  mgmtGrid.style.display = isMissionActive ? 'none' : 'grid';
-  featuredContainer.style.display = isMissionActive ? 'none' : 'block';
-  if (isMissionActive) return;
+  // Show management/inspiration only when idle.
+  // Logic: Hide the inspiration card if there is an active mission (draft or locked).
+  const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
+  const isLocked = window.isMissionLocked && !window.isMissionCompleted;
+
+  mgmtGrid.style.display = isLocked ? 'none' : 'grid';
+  featuredContainer.style.display = hasActiveTrip ? 'none' : 'block';
+  
+  if (hasActiveTrip) return;
 
   // Visual feedback: dim slot while loading fresh inspiration
   const inspSlotInit = document.getElementById('inspiration-slot');
