@@ -7,20 +7,20 @@
     </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
-    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-      <h5 class="tactical-pulse-section-header forecast-header">📡 Forecast</h5>
+    <div class="tactical-pulse-group forecast-group">
+      <h5 class="tactical-pulse-section-header">📡 Forecast</h5>
       <div id="tactical-pulse-injection"></div>
     </div>
-    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-      <h5 class="tactical-pulse-section-header hazard-timeline-header">⚠️ Hazard Timeline</h5>
+    <div class="tactical-pulse-group hazard-group">
+      <h5 class="tactical-pulse-section-header">⚠️ Hazard Timeline</h5>
       <div id="tactical-timeline-injection"></div>
     </div>
-    <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-      <h5 class="tactical-pulse-section-header visibility-header">👁️ Visibility</h5>
+    <div class="tactical-pulse-group visibility-group">
+      <h5 class="tactical-pulse-section-header">👁️ Visibility</h5>
       <div id="tactical-visibility-injection"></div>
     </div>
-    <div>
-      <h5 class="tactical-pulse-section-header gear-logic-header">🛡️ Gear Logic</h5>
+    <div class="tactical-pulse-group gear-logic-group">
+      <h5 class="tactical-pulse-section-header">🛡️ Gear Logic</h5>
       <div id="tactical-gear-logic-injection"></div>
     </div>
   </div>
@@ -101,43 +101,46 @@
     }
     #tactical-pulse-card-id[open] .summary-status { margin-left: 8px; }
 
-    .tactical-pulse-section-header {
-      margin: 0 0 8px 0;
-      font-size: 15px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      font-weight: 900; /* Aligned with app's bold headers */
-      padding: 8px 12px; /* Added padding for background */
-      border-radius: 8px; /* Rounded corners for background */
-      background: rgba(255,255,255,0.03); /* Subtle background */
-      border: 1px solid rgba(255,255,255,0.08); /* Subtle border */
-      display: flex; /* Use flex to align icon and text */
-      align-items: center;
-      gap: 8px; /* Space between icon and text */
+    .tactical-pulse-group {
+      margin-bottom: 15px;
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      transition: all 0.3s ease;
     }
 
-    /* Specific colors for each header */
-    .tactical-pulse-section-header.forecast-header {
-      color: #3498db; /* Blue */
+    .tactical-pulse-group:last-child { margin-bottom: 0; }
+
+    .tactical-pulse-section-header {
+      margin: 0 0 10px 0;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 900; /* Aligned with app's bold headers */
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0.8;
+    }
+
+    /* Group Specific Color Accents and Styles */
+    .forecast-group {
       border-left: 4px solid #3498db;
     }
+    .forecast-group .tactical-pulse-section-header { color: #3498db; }
 
-    .tactical-pulse-section-header.hazard-timeline-header {
-      color: #e74c3c; /* Red */
-      background: rgba(231, 76, 60, 0.1); /* Reddish background for hazard */
-      border-left: 4px solid #e74c3c; /* Stronger left border */
-      border-color: rgba(231, 76, 60, 0.3); /* Adjust border color */
-      padding-left: 10px; /* Adjust padding for the border */
+    .hazard-group {
+      border-left: 4px solid #e74c3c;
+      background: rgba(231, 76, 60, 0.1);
+      border-color: rgba(231, 76, 60, 0.3);
     }
+    .hazard-group .tactical-pulse-section-header { color: #e74c3c; opacity: 1; }
 
-    .tactical-pulse-section-header.visibility-header {
-      color: #a29bfe; /* Purple */
-      border-left: 4px solid #a29bfe;
-    }
+    .visibility-group { border-left: 4px solid #a29bfe; }
+    .visibility-group .tactical-pulse-section-header { color: #a29bfe; }
 
-    .tactical-pulse-section-header.gear-logic-header {
-      color: #e67e22; /* Orange */
-      border-left: 4px solid #e67e22;
-    }
+    .gear-logic-group { border-left: 4px solid #e67e22; }
+    .gear-logic-group .tactical-pulse-section-header { color: #e67e22; }
   </style>
 </details>
