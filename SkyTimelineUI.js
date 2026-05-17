@@ -567,9 +567,9 @@ const SkyTimelineUI = {
         .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .env-outlook-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .insight-sub-group { 
-          background: rgba(255, 255, 255, 0.04); 
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
+          background: rgba(255, 255, 255, 0.06); 
+          backdrop-filter: blur(30px);
+          -webkit-backdrop-filter: blur(30px);
           border-radius: 12px; 
           padding: 4px 15px; 
           margin-bottom: 18px; 
@@ -579,6 +579,9 @@ const SkyTimelineUI = {
           padding: 10px 0 10px 8px; 
           border-bottom: 1px solid rgba(255,255,255,0.05); 
           font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+          font-weight: 500;
+          letter-spacing: -0.01em;
+          -webkit-font-smoothing: antialiased;
         }
         .insight-row:last-child { border-bottom: none; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }

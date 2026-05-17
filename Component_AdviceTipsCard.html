@@ -3,6 +3,7 @@
     <div class="summary-wrapper">
       <span id="advice-tips-icon-grid" class="summary-icon">💡</span>
       <b id="advice-tips-title">TRAVEL TIPS</b>
+      <span class="summary-separator"></span>
       <small id="advice-tips-summary" class="summary-status"></small>
     </div>
   </summary>
@@ -23,10 +24,13 @@
       grid-column: span 1;
       padding: 0 10px;
       min-height: 110px; /* Ensure consistent height when closed */
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
     #advice-tips-card-id.sit-rep-details[open] {
       grid-column: 1 / -1;
-      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+      background-image: linear-gradient(rgba(10,10,10,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
       min-height: auto; /* Allow to expand when open */
     }
 
@@ -79,11 +83,28 @@
     #advice-tips-card-id[open] .summary-icon {
       font-size: 20px;
     }
-    #advice-tips-card-id .summary-status {
-      font-weight: normal;
-      opacity: 0.6;
-      font-size: 14px;
+    #advice-tips-card-id .summary-separator {
+      display: none;
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.15);
+      margin: 0 2px;
     }
-    #advice-tips-card-id[open] .summary-status { margin-left: 8px; }
+    #advice-tips-card-id[open] .summary-separator {
+      display: block;
+    }
+    #advice-tips-title {
+      letter-spacing: 1.2px;
+      font-weight: 900;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id .summary-status {
+      font-weight: 600;
+      opacity: 0.5;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id[open] .summary-status { margin-left: 2px; }
   </style>
 </details>

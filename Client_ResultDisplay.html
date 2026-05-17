@@ -481,7 +481,7 @@ function globalUpdateCelestialOutlookCard(r) {
 function globalUpdateAdviceTipsCard(r) {
   const snap = document.getElementById('advice-tips-summary');
   if (snap && r.snapshots) {
-    snap.innerText = `• ${r.snapshots.tips}`;
+    snap.innerText = r.snapshots.tips;
     snap.style.color = (r.snapshots.tips !== "STABLE") ? "#f1c40f" : "rgba(255,255,255,0.4)";
   }
 

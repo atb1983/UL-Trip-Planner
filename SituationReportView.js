@@ -27,10 +27,10 @@ const SituationReportView = {
   renderAdviceRow(text, type, title) {
     const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
     const color = this.getCategoryColor(category);
-    const titleHtml = title ? `<b style="color: ${color}; font-size: 10px; text-transform: uppercase; margin-right: 4px;">${title}:</b>` : '';
+    const titleHtml = title ? `<div style="color: ${color}; font-size: 14px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.8px;">${title}</div>` : '';
     return `
-      <div class="advice-row">
-        ${titleHtml}<span style="opacity: 0.9;">${text}</span>
+      <div class="advice-row" style="background: rgba(0,0,0,0.15); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important;">
+        ${titleHtml}<div style="opacity: 0.9; font-size: 13px; line-height: 1.4;">${text}</div>
       </div>`;
   },
 
@@ -61,12 +61,11 @@ const SituationReportView = {
     const color = this.getCategoryColor(category);
 
     return `
-      <div class="advice-group dashboard-card-animate" id="advice-group-${type}" style="margin-bottom: 25px;">
-        <div class="advice-group-header" onclick="globalToggleAdviceGroup('${type}')" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; margin-left: 5px;">
+      <div class="advice-group dashboard-card-animate" style="margin-bottom: 25px;">
+        <div class="advice-group-header" style="display: flex; align-items: center; font-size: 10px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; margin-left: 5px;">
           <span>${label}</span>
-          <span class="advice-toggle-icon">▼</span>
         </div>
-        <div class="insight-sub-group advice-content">
+        <div class="insight-sub-group">
           ${rowsHtml}
         </div>
       </div>`;
@@ -1274,18 +1273,13 @@ const SituationReportView = {
     `;
   },
 
-  renderAdviceSectionContent(adviceHtml, isNewTrip = false) {
+  renderAdviceSectionContent(adviceHtml) {
     if (!adviceHtml) return "";
     return `
       <div style="margin-top:8px;">${adviceHtml}</div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
         📍 Curated tactical recommendations and ultralight tips.
       </div>
-      <script>
-        if (window.globalInitAdviceToggles) {
-          globalInitAdviceToggles(${isNewTrip});
-        }
-      </script>
     `;
   },
 
