@@ -1416,6 +1416,8 @@ window.globalReturnToDashboard = globalReturnToDashboard;
 window.returnToDashboard = globalReturnToDashboard;
 
 function globalBackToWizard() { // Global function
+  window.isProcessing = false; // Reset processing flag to prevent "stuck" state on replan
+
   // If we are replanning (not locked), we are starting the wizard again.
   // Per request: "Resume active trip" should only show after completing the wizard.
   if (!window.isMissionLocked) {
@@ -2013,6 +2015,26 @@ function _searchImageForUnifiedDialog() {
     })
     .searchUnsplash(query);
 }
+
+/**
+ * Centralized trigger for the planning engine from the setup wizard.
+ * Ensures the global loader is visible and prevents multiple clicks.
+ */
+function globalStartPlanning() {
+  const btn = document.querySelector('#step-3 .nav-buttons button:last-child');
+  if (btn) btn.disabled = true;
+
+  const loader = document.getElementById('loader');
+  if (loader) loader.classList.remove('hidden');
+
+  if (typeof window.process === 'function') {
+    window.process(true);
+  } else {
+    console.error("> [SYSTEM] window.process function missing.");
+    if (btn) btn.disabled = false;
+  }
+}
+window.globalStartPlanning = globalStartPlanning;
 window._searchImageForUnifiedDialog = _searchImageForUnifiedDialog;
 window.globalSwitchTrendTab = globalSwitchTrendTab;
 </script>
