@@ -54,7 +54,7 @@
 /**
  * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
  */
-window.globalGenerateInspiration = function(hasLastAdventure) {
+function globalGenerateInspiration(hasLastAdventure) {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   const inspSlot = document.getElementById('inspiration-slot');
   if (!featuredContainer || !inspSlot) return;
@@ -155,7 +155,7 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
     inspSlot.innerHTML = `
       <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url(${JSON.stringify(safeImg)}), url(${JSON.stringify(fallbackImg)}); background-size: cover; background-position: center;" onclick="window.selectBucketLocation(${JSON.stringify(rand.name)}, null, null, ${JSON.stringify(act.val)}, ${JSON.stringify(time.val)})">
          <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
-         <div onclick="window.refreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
+         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
          <div style="font-size: 9px; color: rgba(255,255,255,0.5); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.8px;">${fromToLabel}</div>
          <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
          <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; margin-top: 12px; cursor: help;">
@@ -173,13 +173,11 @@ window.globalGenerateInspiration = function(hasLastAdventure) {
   } else {
     google.script.run.withSuccessHandler(handlePlaces).getFavoritePlaces();
   }
-};
-
+}
 window.globalGenerateInspiration = globalGenerateInspiration;
 window.generateInspiration = globalGenerateInspiration;
 
-window.globalRefreshInspiration = function(event) {
-  window.globalRefreshInspiration = globalRefreshInspiration; // Expose globally
+function globalRefreshInspiration(event) {
   if (event) event.stopPropagation();
 
   // Add visual feedback to the button itself
@@ -194,14 +192,14 @@ window.globalRefreshInspiration = function(event) {
     inspSlot.innerHTML = `
       <div class="insp-loader">
         <div class="spinner-ring" style="width: 24px; height: 24px; border-width: 2px; border-top-color: var(--accent); margin: 0;"></div>
-        <div style="font-size: 9px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 1.5px;">Scanning Sector...</div>
+        <div style="font-size: 9px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 1.5px;">Searching nearby...</div>
       </div>
     `;
   }
 
   const finalize = () => {
     // Refresh the dashboard slots to show the new data
-    if (typeof refreshDashboardExtras === 'function') refreshDashboardExtras();
+    if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
   };
 
   // Try to pull latest location if geolocation is supported
@@ -234,7 +232,8 @@ window.globalRefreshInspiration = function(event) {
   } else {
     finalize();
   }
-};
+}
+window.globalRefreshInspiration = globalRefreshInspiration;
 
 function globalEstimateTravelTime(dist, mode = 'car') {
   if (!dist || dist <= 0) return '';

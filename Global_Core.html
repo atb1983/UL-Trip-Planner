@@ -30,6 +30,143 @@ function globalCalculateDistance(lat1, lon1, lat2, lon2) {
 }
 window.globalCalculateDistance = globalCalculateDistance;
 
+/**
+ * Detects if a string is a coordinate pair or a location name.
+ * Returns { type: 'coord'|'text', value: string, lat?: number, lon?: number }
+ */
+function globalParseLocationInput(val) {
+  if (!val) return { type: 'text', value: '' };
+  const trimmed = val.trim();
+  // Flexible regex for "lat, lon" or "lat lon" or "lat,lon"
+  const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
+  
+  if (coordMatch) {
+    const lat = parseFloat(coordMatch[1]);
+    const lon = parseFloat(coordMatch[2]);
+    // Validate ranges for GPS coordinates
+    if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+      return {
+        type: 'coord',
+        value: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+        lat, lon
+      };
+    }
+  }
+  return { type: 'text', value: trimmed };
+}
+window.globalParseLocationInput = globalParseLocationInput;
+
+/**
+ * Reusable logic to sync an input field with location/coordinate detection indicators.
+ * Now includes integrated GPS resolution and one-tap validation.
+ */
+function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, onResolve) {
+  if (!inputEl) return;
+
+  const resetValidation = () => {
+    inputEl.dataset.validated = 'false';
+    if (validateBtnEl) {
+      validateBtnEl.innerHTML = 'VALIDATE';
+      validateBtnEl.style.background = '';
+      validateBtnEl.style.color = '';
+    }
+  };
+
+  const update = () => {
+    const val = inputEl.value;
+    const parsed = window.globalParseLocationInput(val);
+    if (iconEl) {
+      if (!val) {
+        iconEl.innerText = '🔍'; iconEl.style.opacity = '0.5'; iconEl.style.color = '';
+      } else if (parsed.type === 'coord') {
+        iconEl.innerText = '🧭'; iconEl.style.opacity = '1'; iconEl.style.color = '#f1c40f'; // Gold
+      } else {
+        iconEl.innerText = '🏙️'; iconEl.style.opacity = '1'; iconEl.style.color = '#3498db'; // Accent Blue
+      }
+    }
+  };
+
+  inputEl.addEventListener('input', () => {
+    update();
+    resetValidation();
+  });
+
+  inputEl.addEventListener('blur', () => {
+    const parsed = window.globalParseLocationInput(inputEl.value);
+    if (parsed.type === 'coord') {
+      inputEl.value = parsed.value;
+      update();
+    }
+  });
+
+  if (validateBtnEl) {
+    validateBtnEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      const val = inputEl.value.trim();
+      if (!val || val === "RESOLVING...") return;
+      
+      // Resolve server bridge (GAS google.script.run) dynamically to support iframe calls
+      const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
+      if (!server) return console.warn("Location validation offline: API not found.");
+
+      validateBtnEl.disabled = true;
+      validateBtnEl.innerText = '...';
+
+      server
+        .withSuccessHandler(res => {
+          validateBtnEl.disabled = false;
+          if (res && res.success) {
+            inputEl.value = res.name;
+            inputEl.dataset.validated = 'true';
+            validateBtnEl.innerHTML = '✅ Verified';
+            validateBtnEl.style.background = '#27ae60';
+            validateBtnEl.style.color = '#fff';
+            update();
+            if (onResolve) onResolve(res);
+            if (window.globalShowToast) window.globalShowToast("Location Verified!");
+          } else {
+            validateBtnEl.innerText = 'VALIDATE';
+            if (window.globalShowToast) window.globalShowToast(res.error || "Lookup Failed", "error");
+          }
+        })
+        .withFailureHandler(err => {
+          validateBtnEl.disabled = false;
+          validateBtnEl.innerText = 'VALIDATE';
+        })
+        .validateLocation(val);
+    });
+  }
+
+  if (gpsBtnEl) {
+    gpsBtnEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      gpsBtnEl.classList.add('pulsing-gps');
+      const originalVal = inputEl.value;
+      inputEl.value = "RESOLVING...";
+      
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude, lon = pos.coords.longitude;
+          inputEl.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          gpsBtnEl.classList.remove('pulsing-gps');
+          update();
+          resetValidation();
+          // Trigger automatic validation for GPS coords
+          if (validateBtnEl) validateBtnEl.click();
+        },
+        () => {
+          inputEl.value = originalVal;
+          gpsBtnEl.classList.remove('pulsing-gps');
+          update();
+          if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+        },
+        { timeout: 5000 }
+      );
+    });
+  }
+}
+window.globalInitLocationDetection = globalInitLocationDetection;
+
 // Helper to convert hex to RGB for rgba() colors
 function hexToRgb(hex) {
   const bigint = parseInt(hex.slice(1), 16);
