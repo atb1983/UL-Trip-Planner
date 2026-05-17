@@ -293,11 +293,10 @@ const SituationReportView = {
 
       const accent = isNow ? '#2ecc71' : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
-      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
+      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 100px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default;">
-          ${hazardBadge}
           <div style="font-size: 10px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 9px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
@@ -308,6 +307,7 @@ const SituationReportView = {
             <div style="${rStyle}">🌧️ ${c.rain}</div>
             <div style="${hStyle}">💧 ${c.hum}</div>
           </div>
+          ${hazardBadge}
         </div>`;
     });
 
@@ -896,6 +896,7 @@ const SituationReportView = {
       const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
       
       const isHazard = day.peak.severity > 0;
+      const hazardBadge = isHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">⚠️</div>` : "";
 
       // Comprehensive Tooltip Data
       let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
@@ -935,7 +936,8 @@ const SituationReportView = {
         ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
-        <div style="flex: 0 0 45px; text-align: center; font-size: 24px;">
+        <div style="flex: 0 0 45px; text-align: center; font-size: 24px; position: relative;">
+          ${hazardBadge}
           <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition)}</span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
