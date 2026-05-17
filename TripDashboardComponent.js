@@ -209,12 +209,12 @@ const TripDashboardComponent = {
           filter: brightness(1.25);
           border-left-width: 8px !important;
         }
-        .advice-card:active,
-        #tactical-pulse-card-id:active,
-        #pitch-assistant-card-id:active,
-        #weather-card-id:active,
-        #trends-card-id:active,
-        #sky-timeline-card-id:active {
+        .advice-card:not([open]):active,
+        #tactical-pulse-card-id:not([open]):active,
+        #pitch-assistant-card-id:not([open]):active,
+        #weather-card-id:not([open]):active,
+        #trends-card-id:not([open]):active,
+        #sky-timeline-card-id:not([open]):active {
           transform: translateY(-4px) scale(0.98);
           filter: brightness(0.9);
           transition-duration: 0.1s;

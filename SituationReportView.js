@@ -30,10 +30,10 @@ const SituationReportView = {
     // Synchronize importance: Everything that is tactical intel (not a general Rocket Tip) is important
     const isImportant = type !== 'tip';
     const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">IMPORTANT</span>` : '';
-    const titleHtml = title ? `<div style="color: ${color}; font-size: 14px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.8px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
+    const titleHtml = title ? `<div style="color: ${color}; font-size: 12px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row dashboard-card-animate" style="background: rgba(0,0,0,0.08); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer;">
-        ${titleHtml}<div style="opacity: 0.9; font-size: 13px; line-height: 1.4;">${text}</div>
+      <div class="advice-row pulse-row dashboard-card-animate" style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
+        ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: #eee;">${text}</div>
       </div>`;
   },
 
