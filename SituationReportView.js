@@ -816,9 +816,10 @@ const SituationReportView = {
     if (!days || days.length === 0) return "";
     
     console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
-    const rows = days.map(day => {
+    const rows = days.map((day, idx) => {
       if (!day || !day.peak) return "";
       
+      const isNow = idx === 0;
       const highVal = Math.round(parseFloat(day.peak.temp || 0));
       const lowVal = Math.round(parseFloat(day.cold?.temp || highVal)); // Fallback to high if cold is missing
       const windVal = parseInt(day.peak.wind || 0);
@@ -833,39 +834,74 @@ const SituationReportView = {
       const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
       
       const isHazard = day.peak.severity > 0;
-      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ HAZARD ALERT</b><br>${day.peak.hazard}</div>` : "";
-      const hazardClass = isHazard ? 'has-tooltip' : '';
-      const pulseClass = isHazard ? 'vis-alert-pulse' : ''; // For the pulsing effect
+
+      // Comprehensive Tooltip Data
+      let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
+        `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
+          `<span>${day.weekday} ${day.dateLabel}</span>` +
+          `<span>${condition}</span>` +
+        `</div>` +
+        `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
+          `<div>🌡️ High: <b>${highVal}°C</b></div>` +
+          `<div>🧊 Low: <b>${lowVal}°C</b></div>` +
+          `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
+          `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
+          `<div>💧 Humid: <b>${humVal}%</b></div>` +
+          `<div>✨ Feel: <b>${day.peak.feel}</b></div>` +
+        `</div>`;
+
+      if (isHazard) {
+        tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
+          `<b>⚠️ TRIP ALERTS:</b><br>${day.peak.hazard}</div>`;
+      }
+      tooltipHtml += `</div>`;
+
+      const pulseClass = isHazard ? 'vis-alert-pulse' : ''; 
 
       let conditionStyle = '';
       if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
       else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
 
-      // Styling adjustments for readability and impact
-      const cellPadding = "14px 8px"; // Slightly more padding
-      const borderStyle = "border-bottom: 1px solid rgba(255,255,255,0.15);"; // Stronger separator
+      const rowStyle = isNow 
+        ? 'border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.08); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);' 
+        : 'border-bottom: 1px solid rgba(255,255,255,0.08);';
 
       return `
-      <div class="gear-row" style="display: table-row; font-size: 15px;">
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 50px;"><b>${day.weekday}</b></div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 70px; color: #bbb;">${day.dateLabel}</div>
-        <div class="gear-cell ${hazardClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 40px; text-align: center; font-size: 22px; position: relative;">
-          ${tooltipHtml}
+      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" 
+           style="display: flex; align-items: center; padding: 12px 10px; font-size: 15px; position: relative; transition: all 0.2s ease; cursor: help; ${rowStyle}">
+        ${tooltipHtml}
+        ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
+        <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
+        <div style="flex: 0 0 65px; color: #bbb; font-size: 13px;">${day.dateLabel}</div>
+        <div style="flex: 0 0 45px; text-align: center; font-size: 24px;">
           <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition)}</span>
         </div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 120px;">
-          <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.2;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
+        <div style="flex: 0 0 110px; margin-left: 10px;">
+          <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
         </div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} opacity: 0.9; line-height: 1.4;">
-          <div style="font-weight: 700; ${conditionStyle}">${condition}</div>
-          <div style="font-size: 12px; opacity: 0.6; margin-top: 4px; font-family: monospace;">
-            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 3px; opacity: 0.2;">|</span> <span style="${rainStyle}">🌧️ ${rainVal}%</span> <span style="margin: 0 3px; opacity: 0.2;">|</span> <span style="${humStyle}">💧 ${humVal}%</span>
+        <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
+          <div style="font-weight: 700; font-size: 14px; ${conditionStyle}">${condition}</div>
+          <div style="font-size: 11px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
+            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
+            <span style="${rainStyle}">🌧️ ${rainVal}%</span>
           </div>
         </div>
-      </div>
-    `}).join('');
+      </div>`
+    }).join('');
+
     return `
-      <div class="gear-grid" style="display: table; width: 100%; border-collapse: collapse;">${rows}</div>
+      <div class="forecast-list" style="display: flex; flex-direction: column; gap: 2px;">
+        ${rows}
+      </div>
+      <style>
+        .forecast-row:hover { 
+          background: rgba(255,255,255,0.05) !important; 
+          transform: translateX(4px); 
+        }
+        .forecast-row.is-now:hover { 
+          background: rgba(46, 204, 113, 0.12) !important; 
+        }
+      </style>
     `;
   },
 
