@@ -8,7 +8,7 @@ const SituationReportPresenter = {
     const d1 = weatherObj.days[startIdx]; // Define d1 here
 
     // 1. Astro & Sky Timeline
-    const { primaryEvent, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours);
+    const { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours);
 
     // 2. Weather Scanning & Condition Analysis
     const check = this._getWeatherCheckSlot(weatherObj, startIdx);
@@ -268,7 +268,12 @@ const SituationReportPresenter = {
           temp: check.temp,
           feel: check.feel,
           condition: check.condition || "Clear",
-          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
+          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+          event: activeToday ? { 
+            name: activeToday.name, 
+            type: activeToday.type,
+            isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30)
+          } : null
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
@@ -316,7 +321,11 @@ const SituationReportPresenter = {
         TripDashboardComponent.renderBriefing({ 
           score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
           modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
-          currentWeather: { temp: check.temp, condition: check.condition || "Clear", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight) },
+          currentWeather: { 
+            temp: check.temp, condition: check.condition || "Clear", 
+            icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight), 
+            event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null 
+          },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
           intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
@@ -355,6 +364,8 @@ const SituationReportPresenter = {
       date: (ev.date instanceof Date) ? ev.date : new Date(ev.date)
     }));
 
+    const missionDayStr = new Date(day.dt * 1000).toDateString();
+    const activeToday = events.find(ev => ev.date.toDateString() === missionDayStr);
     const primaryEvent = events.length > 0 ? events[0] : null;
     const primaryAstroEventSummary = primaryEvent ? primaryEvent.name : 'No special events.';
 
@@ -370,7 +381,7 @@ const SituationReportPresenter = {
       weatherObj.location
     );
 
-    return { primaryEvent, primaryAstroEventSummary, skyTimelineHtml };
+    return { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml };
   },
 
   _getWeatherCheckSlot(weatherObj, startIdx) {

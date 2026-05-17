@@ -27,9 +27,11 @@ const SituationReportView = {
   renderAdviceRow(text, type, title) {
     const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
     const color = this.getCategoryColor(category);
-    const titleHtml = title ? `<div style="color: ${color}; font-size: 14px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.8px;">${title}</div>` : '';
+    const isWarning = type === 'warning';
+    const importantBadge = isWarning ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">IMPORTANT</span>` : '';
+    const titleHtml = title ? `<div style="color: ${color}; font-size: 14px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.8px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row" style="background: rgba(0,0,0,0.15); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important;">
+      <div class="advice-row" style="background: rgba(0,0,0,0.15); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important; transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
         ${titleHtml}<div style="opacity: 0.9; font-size: 13px; line-height: 1.4;">${text}</div>
       </div>`;
   },
