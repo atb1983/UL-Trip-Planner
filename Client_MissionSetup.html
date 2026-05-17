@@ -76,6 +76,19 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
+      // Initialize Shared Location Detection for Step 2
+      if (typeof globalInitLocationDetection === 'function') {
+        const locIn = document.getElementById('loc-in');
+        const locIcon = document.getElementById('loc-input-type-icon');
+        const locValidate = document.getElementById('loc-validate-btn');
+        const locGps = document.getElementById('gps-btn');
+        
+        globalInitLocationDetection(locIn, locIcon, locValidate, locGps, (res) => {
+          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
+          localStorage.setItem('user_location_name', res.name);
+        });
+      }
+
       const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
       if (window.isMissionLocked && deployedAtFromLocalStorage) {
         if (state.result) state.result.deployedAt = deployedAtFromLocalStorage;
