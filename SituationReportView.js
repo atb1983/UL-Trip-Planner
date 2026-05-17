@@ -32,7 +32,7 @@ const SituationReportView = {
     const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">IMPORTANT</span>` : '';
     const titleHtml = title ? `<div style="color: ${color}; font-size: 12px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row pulse-row dashboard-card-animate" style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
+      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
         ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: #eee;">${text}</div>
       </div>`;
   },
@@ -303,6 +303,19 @@ const SituationReportView = {
   },
 
   /**
+   * Returns a warning icon if a weather metric exceeds safety thresholds.
+   */
+  _getWeatherMetricIcon(val, type) {
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    if (type === 'temp' || type === 'feel') {
+      if (val <= T.THERMAL_CRITICAL_LOW || val >= T.THERMAL_CRITICAL_HIGH || val < T.THERMAL_ADVISORY_LOW || val >= 28) return '⚠️';
+    }
+    if (type === 'wind' && val >= T.WIND_ADVISORY) return '⚠️';
+    if (type === 'rain' && val >= T.RAIN_ADVISORY) return '⚠️';
+    return '';
+  },
+
+  /**
    * Renders a dynamic weather grid for the briefing card.
    * Adaptive Layout: Switches from a fixed grid (2-3 items) to horizontal scroll (4+ items).
    */
@@ -338,6 +351,11 @@ const SituationReportView = {
       const rStyle = this._getWeatherMetricStyle(rVal, 'rain');
       const hStyle = this._getWeatherMetricStyle(hVal, 'hum');
 
+      const tIcon = this._getWeatherMetricIcon(tVal, 'temp');
+      const fIcon = this._getWeatherMetricIcon(fVal, 'feel');
+      const wIcon = this._getWeatherMetricIcon(wVal, 'wind');
+      const rIcon = this._getWeatherMetricIcon(rVal, 'rain');
+
       // Day Boundary Logic: Add a distinct separator when the date changes between columns
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
@@ -360,11 +378,11 @@ const SituationReportView = {
           <div style="font-size: 11px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 10px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
-          <div style="font-size: 11px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
+          <div style="font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}${tIcon ? `<span style="font-size:10px; margin-left:2px;">${tIcon}</span>` : ''}</div>
+          <div style="font-size: 11px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}${fIcon ? `<span style="font-size:8px; margin-left:2px;">${fIcon}</span>` : ''}</div>
           <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
-            <div style="${wStyle}">💨 ${c.wind}</div>
-            <div style="${rStyle}">🌧️ ${c.rain}</div>
+            <div style="${wStyle}">💨 ${c.wind}${wIcon ? ' '+wIcon : ''}</div>
+            <div style="${rStyle}">🌧️ ${c.rain}${rIcon ? ' '+rIcon : ''}</div>
             <div style="${hStyle}">💧 ${c.hum}</div>
           </div>
           ${hazardBadge}
@@ -454,11 +472,23 @@ const SituationReportView = {
     </script>`;
   },
 
-  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
+  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = []) {
     const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
     const statusColor = hasHazard ? '#f1c40f' : '#2ecc71';
     const statusLabel = hasHazard ? 'CAUTION' : 'STABLE';
+
+    const feelVal = parseInt(current.feel.toString().replace('°C', ''));
+    const feelIcon = this._getWeatherMetricIcon(feelVal, 'feel');
+
+    const hazardTooltipContent = warningTitles.length > 0 ?
+      `<div class="custom-tooltip" style="width: 180px; bottom: 130%; left: 50%; transform: translateX(-50%);">` +
+      `<b>Active Alerts:</b><br>` +
+      warningTitles.map(title => `• ${title}`).join('<br>') +
+      `</div>` : '';
+
+    const hazardIcons = warningCount > 0 ? // Display a single tactical intel icon if any warnings exist
+      `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-left: 8px; vertical-align: middle; filter: drop-shadow(0 0 5px rgba(241, 196, 15, 0.4)); cursor: help;">💡${hazardTooltipContent}</span>` : '';
 
     const daylightLabel = isCountdown ? "ARRIVAL WINDOW" : "DAYLIGHT WINDOW";
     const daylightIcon = isCountdown ? "⏱️" : "☀️";
@@ -477,8 +507,8 @@ const SituationReportView = {
           <div style="display: flex; align-items: center; gap: 12px;">
             <div style="font-size: 42px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); line-height: 1;">${emoji}</div>
             <div>
-              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}</div>
-              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
+              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}${feelIcon ? `<span style="font-size:12px; margin-left:4px; vertical-align:middle;">${feelIcon}</span>` : ''}</div>
+              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition} ${hazardIcons}</div>
             </div>
           </div>
           <div style="text-align: right;">
@@ -554,6 +584,7 @@ const SituationReportView = {
           const last = groups[groups.length - 1];
           if (last.type === type && last.color === h.sev.color && last.temp === temp) {
             last.end = h.time;
+            last.maxSev = Math.max(last.maxSev || 0, h.sev.severity);
             if (temp !== null) {
               last.min = Math.min(last.min, temp);
               last.max = Math.max(last.max, temp);
@@ -561,13 +592,14 @@ const SituationReportView = {
             return;
           }
         }
-        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, temp: temp, min: temp, max: temp });
+        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, temp: temp, min: temp, max: temp, maxSev: h.sev.severity });
       });
 
       timelineHtml += `<div style="display: flex; flex-direction: column; gap: 4px;">`;
       groups.forEach((g) => {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
         const tStr = g.temp !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
+        const sevIcon = g.maxSev === 2 ? '🚨' : '⚠️';
 
         const getHazardIcon = (type) => {
           const t = (type || "").toLowerCase();
@@ -582,6 +614,7 @@ const SituationReportView = {
 
         timelineHtml += `
           <div class="pulse-row" style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+            <span style="font-size: 12px;">${sevIcon}</span>
             <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
             <span style="font-size: 14px;">${getHazardIcon(g.type)}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
@@ -1047,6 +1080,7 @@ const SituationReportView = {
       const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
       
       const isHazard = day.peak.severity > 0;
+      const inlineForecastSeverityIcon = isHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
       const hazardBadge = isHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">⚠️</div>` : "";
 
       // Comprehensive Tooltip Data
@@ -1073,8 +1107,18 @@ const SituationReportView = {
       const pulseClass = isHazard ? 'vis-alert-pulse' : ''; 
 
       let conditionStyle = '';
+      let alertLabel = '';
       if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
       else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
+
+      if (isHazard) {
+        if (day.peak.severity === 2) {
+          alertLabel = 'CRITICAL';
+        } else if (day.peak.severity === 1) {
+          alertLabel = 'ADVISORY';
+        }
+      }
+      const alertBadgeHtml = isHazard ? `<span style="background: ${day.peak.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
       const rowStyle = isNow 
         ? 'border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.08); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);' 
@@ -1100,10 +1144,10 @@ const SituationReportView = {
           <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
         </div>
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
-          <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${condition}</div>
+          <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${inlineForecastSeverityIcon} ${condition}${alertBadgeHtml}</div>
           <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
-            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
-            <span style="${rainStyle}">🌧️ ${rainVal}%</span>
+            <span style="${windStyle}">💨 ${windVal}km/h${this._getWeatherMetricIcon(windVal, 'wind') ? ' ⚠️' : ''}</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
+            <span style="${rainStyle}">🌧️ ${rainVal}%${this._getWeatherMetricIcon(rainVal, 'rain') ? ' ⚠️' : ''}</span>
           </div>
         </div>
       </div>`
