@@ -273,7 +273,8 @@ const SituationReportPresenter = {
             name: activeToday.name, 
             type: activeToday.type,
             isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30)
-          } : null
+          } : null,
+          warningCount
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
@@ -324,7 +325,8 @@ const SituationReportPresenter = {
           currentWeather: { 
             temp: check.temp, condition: check.condition || "Clear", 
             icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight), 
-            event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null 
+            event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
+            warningCount
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
           intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,

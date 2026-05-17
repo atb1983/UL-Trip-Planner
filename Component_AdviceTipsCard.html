@@ -20,7 +20,7 @@
       background-size: cover;
       background-position: center;
       border-left: 4px solid #f1c40f;
-      transition: all 0.3s ease;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
       grid-column: span 1;
       padding: 0 10px;
       min-height: 110px; /* Ensure consistent height when closed */
@@ -56,14 +56,21 @@
 
     #advice-tips-card-id .summary-icon {
       font-size: 32px;
-      transition: transform 0.3s ease, filter 0.3s ease;
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease;
     }
 
     /* Reactive Hover State */
-    #advice-tips-card-id:hover {
-      transform: translateY(-4px) scale(1.02);
-      filter: brightness(1.2);
-      box-shadow: 0 12px 40px rgba(241, 196, 15, 0.3);
+    #advice-tips-card-id:not([open]):hover {
+      transform: translateY(-8px) scale(1.03);
+      filter: brightness(1.25);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(241, 196, 15, 0.1);
+      z-index: 100;
+      border-left-width: 8px !important;
+    }
+    #advice-tips-card-id:active {
+      transform: translateY(-4px) scale(0.98);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
     }
     #advice-tips-card-id:hover .summary-icon {
       transform: scale(1.2) rotate(5deg);

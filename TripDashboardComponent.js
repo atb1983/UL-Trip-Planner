@@ -29,8 +29,19 @@ const TripDashboardComponent = {
       </div>`;
     }
 
+    let tipsHtml = '';
+    if (cur && cur.warningCount > 0) {
+      const themeColor = '#f1c40f'; // Strategy yellow
+      tipsHtml = `
+      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease;">
+        <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
+        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Tactical Intel:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
+      </div>`;
+    }
+
     const weatherHtml = cur ? `
       <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
+        ${tipsHtml}
         ${eventHtml}
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1;">
@@ -180,15 +191,33 @@ const TripDashboardComponent = {
           padding: 18px;
           margin-bottom: 20px;
           position: relative;
-          transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+          transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
         }
-        .advice-card:hover {
-          transform: translateY(-4px) scale(1.01);
-          background: rgba(255, 255, 255, 0.04);
-          border-color: rgba(255, 255, 255, 0.15);
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
-          z-index: 10;
+        /* Enhanced Reactive Pop-up State for all Dashboard Cards */
+        .advice-card:not([open]):hover,
+        #tactical-pulse-card-id:not([open]):hover,
+        #pitch-assistant-card-id:not([open]):hover,
+        #weather-card-id:not([open]):hover,
+        #trends-card-id:not([open]):hover,
+        #sky-timeline-card-id:not([open]):hover {
+          transform: translateY(-8px) scale(1.03);
+          background: rgba(255, 255, 255, 0.06);
+          border-color: rgba(255, 255, 255, 0.2);
+          box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
+          z-index: 100;
+          filter: brightness(1.25);
+          border-left-width: 8px !important;
+        }
+        .advice-card:active,
+        #tactical-pulse-card-id:active,
+        #pitch-assistant-card-id:active,
+        #weather-card-id:active,
+        #trends-card-id:active,
+        #sky-timeline-card-id:active {
+          transform: translateY(-4px) scale(0.98);
+          filter: brightness(0.9);
+          transition-duration: 0.1s;
         }
         .briefing-sections-grid .advice-card {
           margin-bottom: 0 !important;
@@ -204,16 +233,21 @@ const TripDashboardComponent = {
           letter-spacing: -0.01em;
           -webkit-font-smoothing: antialiased;
           position: relative;
-          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           cursor: default;
         }
         .advice-row:hover {
-          transform: translateY(-5px) scale(1.02);
-          background: rgba(255, 255, 255, 0.1) !important;
-          box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+          transform: translateY(-8px) scale(1.03);
+          background: rgba(255, 255, 255, 0.12) !important;
+          box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(255, 255, 255, 0.05);
           z-index: 100;
-          border-left-width: 7px !important;
-          filter: brightness(1.2);
+          border-left-width: 8px !important;
+          filter: brightness(1.25);
+        }
+        .advice-row:active {
+          transform: translateY(-4px) scale(0.98);
+          filter: brightness(0.9);
+          transition-duration: 0.1s;
         }
         .advice-row:last-child { border-bottom: none; }
         .advice-group-header {
@@ -229,7 +263,7 @@ const TripDashboardComponent = {
           border-radius: 12px; 
           padding: 4px 15px; 
           border: 1px solid rgba(255,255,255,0.03); 
-          overflow: hidden;
+          overflow: visible;
           transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, padding 0.4s ease;
           max-height: 2000px;
           box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
