@@ -120,7 +120,7 @@ const ErrorHandler = {
     const match = stack.match(/at\s+(?:[^\s]+\s+)?\(?([^:\s]+):(\d+)/);
     // Ensure fileName is always a string, even if undefined
     // This prevents issues with `fileName.includes` later if match is null
-    let fileName = e.fileName || (match ? match[1] : "macros");
+    let fileName = (e.fileName || (match && match[1]) || "macros").toString();
     const lineNumber = e.lineNumber || (match ? match[2] : "Unknown");
     if (fileName && !fileName.includes('.')) fileName += ".gs";
     return { 
