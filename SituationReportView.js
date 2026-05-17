@@ -282,29 +282,6 @@ const SituationReportView = {
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
 
-      // Comprehensive Tooltip for Briefing Slots
-      let tooltipHtml = `<div class="custom-tooltip" style="width: 210px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
-        `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
-          `<span>${c.label} • ${c.date}</span>` +
-          `<span>${c.time || ''}</span>` +
-        `</div>` +
-        `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
-          `<div>🌡️ Temp: <b>${c.temp}</b></div>` +
-          `<div>✨ Feel: <b>${c.feel}</b></div>` +
-          `<div>💨 Wind: <b>${c.wind}</b></div>` +
-          `<div>🌧️ Rain: <b>${c.rain}</b></div>` +
-          `<div>💧 Humid: <b>${c.hum}</b></div>` +
-          `<div>📍 Vector: <b>${EnvironmentUtils.getCardinalDirection(c.windDeg || 0)}</b></div>` +
-        `</div>`;
-
-      if (c.severity > 0) {
-        tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
-          `<b>⚠️ TRIP ALERTS:</b><br>${c.hazard}</div>`;
-      }
-      tooltipHtml += `</div>`;
-
-      const alignClass = (i === 0) ? "tooltip-left" : (i === cols.length - 1 ? "tooltip-right" : "");
-
       const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
       const opacity = isNow ? '1' : '0.85';
       
@@ -319,8 +296,7 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${alignClass} ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseenter="this.classList.add('active'); this.closest('.weather-briefing-scroll-container').classList.add('active');" onmouseleave="this.classList.remove('active'); this.closest('.weather-briefing-scroll-container').classList.remove('active');" style="flex: 0 0 100px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: help;">
-          ${tooltipHtml}
+        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 100px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default;">
           ${hazardBadge}
           <div style="font-size: 10px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 9px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
@@ -337,7 +313,7 @@ const SituationReportView = {
 
     html += `</div></div>`;
     html += `<style>
-      .weather-briefing-col:hover, .weather-briefing-col.active { 
+      .weather-briefing-col:hover { 
         transform: scale(1.05);
         z-index: 100 !important; 
         background: rgba(255,255,255,0.1) !important;
@@ -348,9 +324,6 @@ const SituationReportView = {
         background: rgba(46, 204, 113, 0.12) !important; 
         border-color: rgba(46, 204, 113, 0.6) !important; 
         box-shadow: 0 0 20px rgba(46, 204, 113, 0.3);
-      }
-      .weather-briefing-scroll-container.active {
-        z-index: 1000 !important; /* Elevate the entire scrolling container when a tooltip inside is active */
       }
       .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
       .weather-briefing-scroll-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
