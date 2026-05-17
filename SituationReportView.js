@@ -32,7 +32,7 @@ const SituationReportView = {
     const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">IMPORTANT</span>` : '';
     const titleHtml = title ? `<div style="color: ${color}; font-size: 14px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.8px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row" style="background: rgba(0,0,0,0.08); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important;">
+      <div class="advice-row dashboard-card-animate" style="background: rgba(0,0,0,0.08); border-radius: 8px; padding: 12px; margin-bottom: 12px; border-left: 3px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer;">
         ${titleHtml}<div style="opacity: 0.9; font-size: 13px; line-height: 1.4;">${text}</div>
       </div>`;
   },
@@ -463,7 +463,7 @@ const SituationReportView = {
     const daylightLabel = isCountdown ? "ARRIVAL WINDOW" : "DAYLIGHT WINDOW";
     const daylightIcon = isCountdown ? "⏱️" : "☀️";
     const daylightHtml = daylightRemaining ? `
-      <div style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid #3498db; display: flex; justify-content: space-between; align-items: center;">
+      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid #3498db; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
         <div style="display: flex; flex-direction: column;">
           <span style="font-size: 9px; font-weight: 900; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
           <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
@@ -485,7 +485,7 @@ const SituationReportView = {
             <div style="font-size: 8px; font-weight: 900; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">${statusLabel}</div>
           </div>
         </div>
-        <div style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden;">
+        <div class="pulse-row" style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="position: absolute; top: 0; left: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.5;"></div>
           <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px;"><span class="status-alert-blink">📡</span> LIVE DATA STREAM</span>
           <div style="font-style: italic; color: #eee;">${nextChangeText}</div>
@@ -552,7 +552,7 @@ const SituationReportView = {
 
         if (groups.length > 0) {
           const last = groups[groups.length - 1];
-          if (last.type === type && last.color === h.sev.color) {
+          if (last.type === type && last.color === h.sev.color && last.temp === temp) {
             last.end = h.time;
             if (temp !== null) {
               last.min = Math.min(last.min, temp);
@@ -561,14 +561,14 @@ const SituationReportView = {
             return;
           }
         }
-        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, min: temp, max: temp });
+        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, temp: temp, min: temp, max: temp });
       });
 
       timelineHtml += `<div style="display: flex; flex-direction: column; gap: 4px;">`;
       groups.forEach((g) => {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
-        const tStr = g.min !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
-        
+        const tStr = g.temp !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
+
         const getHazardIcon = (type) => {
           const t = (type || "").toLowerCase();
           if (t.includes('rain')) return '🌧️';
@@ -581,7 +581,7 @@ const SituationReportView = {
         };
 
         timelineHtml += `
-          <div style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px;">
+          <div class="pulse-row" style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
             <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
             <span style="font-size: 14px;">${getHazardIcon(g.type)}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
@@ -610,7 +610,7 @@ const SituationReportView = {
             <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
-        <div style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9;">
+        <div class="pulse-row" style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           ${data.detail}
         </div>
       </div>`;
@@ -643,15 +643,15 @@ const SituationReportView = {
     
     const content = `
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ STRATEGIC PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
-        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🚀 DEPLOYED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> package <small style="opacity: 0.6;">(optimized for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
-        ${setupWarning ? `<div style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4;">${setupWarning}</div>` : ''}
+        ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
       </div>`;
 
     return `
