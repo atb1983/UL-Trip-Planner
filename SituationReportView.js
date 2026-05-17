@@ -256,7 +256,7 @@ const SituationReportView = {
 
     const wrapperStyle = isAdaptive
       ? `margin: 10px 0;`
-      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 70px 10px 10px 10px; margin-top: -60px;`;
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 100px 50px 20px 50px; margin-top: -90px;`;
 
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
@@ -337,9 +337,9 @@ const SituationReportView = {
 
     html += `</div></div>`;
     html += `<style>
-      .weather-briefing-col:hover { 
-        transform: scale(1.05); 
-        z-index: 10; 
+      .weather-briefing-col:hover, .weather-briefing-col.active { 
+        transform: scale(1.05);
+        z-index: 100 !important; 
         background: rgba(255,255,255,0.1) !important;
         border-color: rgba(255,255,255,0.2) !important;
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
@@ -918,11 +918,13 @@ const SituationReportView = {
         ${rows}
       </div>
       <style>
-        .forecast-row:hover { 
-          background: rgba(255,255,255,0.05) !important; 
-          transform: translateX(4px); 
+        .forecast-row:hover, .forecast-row.active { 
+          background: rgba(255,255,255,0.08) !important; 
+          transform: translateX(4px);
+          z-index: 50;
+          box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
-        .forecast-row.is-now:hover { 
+        .forecast-row.is-now:hover, .forecast-row.is-now.active { 
           background: rgba(46, 204, 113, 0.12) !important; 
         }
       </style>
