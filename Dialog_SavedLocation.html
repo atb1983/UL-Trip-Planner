@@ -618,6 +618,36 @@
             } catch(e) {}
           }
 
+          // Fallback: If still empty, attempt to inherit context from the active mission or UI state in parent
+          if (modalRefInput && !modalRefInput.value) {
+            const parentR = window.parent?.lastApiResult;
+            const parentLocIn = window.parent?.document?.getElementById('loc-in');
+            
+            if (parentR) {
+              const locName = parentR.weather?.location || parentR.cityInput;
+              const locCoords = parentR.weather?.coord || (parentR.lat ? { lat: parentR.lat, lon: parentR.lon } : null);
+              if (locName) {
+                modalRefInput.value = locName;
+                if (locCoords && typeof locCoords.lat === 'number') {
+                   this.state.coords = { lat: locCoords.lat, lon: locCoords.lon };
+                   modalRefInput.dataset.validated = 'true';
+                   modalRefInput.dataset.lat = locCoords.lat;
+                   modalRefInput.dataset.lon = locCoords.lon;
+                   modalRefInput.dataset.resolvedName = locName;
+                }
+              }
+            } else if (parentLocIn && parentLocIn.value) {
+               modalRefInput.value = parentLocIn.value;
+               if (parentLocIn.dataset.validated === 'true') {
+                 modalRefInput.dataset.validated = 'true';
+                 modalRefInput.dataset.lat = parentLocIn.dataset.lat;
+                 modalRefInput.dataset.lon = parentLocIn.dataset.lon;
+                 modalRefInput.dataset.resolvedName = parentLocIn.dataset.resolvedName;
+                 this.state.coords = { lat: parseFloat(parentLocIn.dataset.lat), lon: parseFloat(parentLocIn.dataset.lon) };
+               }
+            }
+          }
+
           // 2. Initialize Reusable Location Detection Components
           const initLoc = window.globalInitLocationDetection || window.parent?.globalInitLocationDetection;
           const modalRefIcon = document.getElementById('modal-input-type-icon');
@@ -631,6 +661,11 @@
             localStorage.setItem('user_location_name', res.name);
             this.globalRender();
           });
+
+          // UI Sync: Ensure clear button visibility matches pre-filled state
+          if (modalRefInput && modalRefInput.value) {
+            this.globalHandleCenterChange(modalRefInput.value);
+          }
 
           const locationInput = document.getElementById('locationInput');
           const locationInputIcon = document.getElementById('locationInputIcon');
