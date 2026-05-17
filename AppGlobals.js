@@ -666,6 +666,7 @@ function getStorageUsage() {
 /**
  * Emergency Reset: Clears Script Cache and User Properties.
  * Use this if you see "TypeError" or "Server Error" after code updates.
+ * This function performs a "HARD" reset, wiping all user-specific data.
  */
 function clearAllCaches() {
   try {
@@ -683,9 +684,9 @@ function clearAllCaches() {
       console.warn("> [SYSTEM] Failed to clear User Cache:", cacheError.message);
     }
 
-    // Clear USER properties (safe loop)
-    const userProps = PropertiesService.getUserProperties();
-    userProps.getKeys().forEach(key => userProps.deleteProperty(key));
+    // Clear all USER properties (gear overrides, settings, saved locations/FAVORITE_PLACES)
+    PropertiesService.getUserProperties().deleteAllProperties();
+    console.log("> [SYSTEM] All User Properties and Saved Locations wiped.");
 
     // Clear SCRIPT properties selectively (preserve API keys)
     const scriptProps = PropertiesService.getScriptProperties();
@@ -697,11 +698,39 @@ function clearAllCaches() {
       }
     });
 
-    console.log("> [SYSTEM] Reset complete.");
-    return { success: true };
+    console.log("> [SYSTEM] Full Factory Reset completed successfully.");
+    return { success: true, message: "All mission data, locations, and preferences have been purged." };
 
   } catch (e) {
     console.error("> [SYSTEM] Reset failed: " + e.message);
+    throw e;
+  }
+}
+
+/**
+ * Soft Cache Clear: Clears only the CacheService (script and user caches).
+ * This is intended for scenarios like new version detection to ensure fresh data
+ * without affecting user properties or preferences.
+ */
+function clearSoftCaches() {
+  try {
+    // Clear caches
+    try {
+      CacheService.getScriptCache().removeAll();
+      console.log("> [SYSTEM] Script Cache (soft) cleared.");
+    } catch (cacheError) {
+      console.warn("> [SYSTEM] Failed to clear Script Cache (soft):", cacheError.message);
+    }
+    try {
+      CacheService.getUserCache().removeAll();
+      console.log("> [SYSTEM] User Cache (soft) cleared.");
+    } catch (cacheError) {
+      console.warn("> [SYSTEM] Failed to clear User Cache (soft):", cacheError.message);
+    }
+    console.log("> [SYSTEM] Soft cache clear complete.");
+    return { success: true };
+  } catch (e) {
+    console.error("> [SYSTEM] Soft cache clear failed: " + e.message);
     throw e;
   }
 }
