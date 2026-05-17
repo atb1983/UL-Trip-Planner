@@ -250,6 +250,16 @@ const TripDashboardComponent = {
           filter: brightness(0.9);
           transition-duration: 0.1s;
         }
+        /* Specialized styling for Rocket Tips to distinguish them from Tactical Warnings */
+        .rocket-tip-row {
+          background: linear-gradient(135deg, rgba(241, 196, 15, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+          border-left-style: dashed !important;
+          border-right: 1px solid rgba(241, 196, 15, 0.1) !important;
+        }
+        .rocket-tip-row:hover {
+          background: linear-gradient(135deg, rgba(241, 196, 15, 0.2) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
+          border-left-style: solid !important; /* Transition to solid on hover for emphasis */
+        }
         .advice-row:last-child { border-bottom: none; }
         .advice-group-header {
           font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;

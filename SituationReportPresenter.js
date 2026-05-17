@@ -167,7 +167,8 @@ const SituationReportPresenter = {
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight, daylightInfo, startIdx > 0);
+    const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity);
@@ -405,7 +406,7 @@ const SituationReportPresenter = {
       const time = new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
       const dMatch = weatherObj.days.find(d => Math.abs(d.dt - slot.dt) < 43200);
-      const dateKey = dMatch ? dMatch.dateLabel : dateLabel;
+      const dateKey = dMatch ? dMatch.dateLabel : dateLabel; // Uses APP_CONSTANTS
 
       if (sev.severity > 0) {
         if (!hazardsByDate[dateKey]) hazardsByDate[dateKey] = [];
