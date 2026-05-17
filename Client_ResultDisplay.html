@@ -454,8 +454,8 @@ function globalUpdateTacticalPulseCard(r) {
   const snapshotSev = document.getElementById('tactical-pulse-snapshot-severity');
   if (snapshotSev && r.snapshots) {
     const intel = r.snapshots.intel || "";
-    const isCritical = intel.includes("🚨");
-    const hasAlert = intel.includes("⚠️") || r.briefing?.currentWeather?.warningCount > 0;
+    const isCritical = intel === "CRITICAL";
+    const hasAlert = intel === "ALERT";
 
     if (isCritical || hasAlert) {
       const icon = isCritical ? '🚨' : '⚠️';
@@ -487,11 +487,11 @@ function globalUpdateTacticalPulseCard(r) {
 
   const summaryEl = document.getElementById('tactical-pulse-summary');
   if (summaryEl && r.snapshots) {
-    const intel = r.snapshots.intel;
-    summaryEl.innerText = (intel === "STABLE") ? `• STABLE` : intel;
+    const intel = r.snapshots.intel || "STABLE";
+    summaryEl.innerText = `• ${intel}`;
 
-    if (intel.includes("CRITICAL")) summaryEl.style.color = "#ff7675";
-    else if (intel.includes("⚠️")) summaryEl.style.color = "#f1c40f";
+    if (intel === "CRITICAL") summaryEl.style.color = "#ff7675";
+    else if (intel === "ALERT") summaryEl.style.color = "#f1c40f";
     else summaryEl.style.color = "rgba(255,255,255,0.4)";
   }
 
