@@ -357,6 +357,7 @@ const WeatherInteractor = {
       startOfDay.setHours(0, 0, 0, 0);
       const todayStart = Math.floor(startOfDay.getTime() / 1000);
       const mockMoonPhase = 0.5; // Full moon for generic manual
+      const moonTimes = EnvironmentUtils.getMoonTimes(mockMoonPhase);
 
       // Generate 72 hours (3 days) to support "Day After" selection in manual mode
       const hourly72 = [];
@@ -380,6 +381,8 @@ const WeatherInteractor = {
         const dayHours = hourly72.slice(offset * 24, (offset + 1) * 24);
         const sunriseRaw = dDt + (6 * 3600);
         const sunsetRaw = dDt + (20 * 3600);
+        const dayMoonPhase = EnvironmentUtils.calculateMoonPhase(dDt);
+        const dayMoonTimes = EnvironmentUtils.getMoonTimes(dayMoonPhase);
         return {
           dateLabel: new Date(dDt * 1000).toLocaleDateString(),
           weekday: new Date(dDt * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
@@ -389,7 +392,7 @@ const WeatherInteractor = {
           sunrise: new Date(sunriseRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           sunset: new Date(sunsetRaw * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           sunriseRaw: sunriseRaw, sunsetRaw: sunsetRaw,
-          moonrise: "N/A", moonset: "N/A", moonPhase: mockMoonPhase
+          moonrise: dayMoonTimes.moonrise, moonset: dayMoonTimes.moonset, moonPhase: dayMoonPhase
         };
       };
 
@@ -399,8 +402,8 @@ const WeatherInteractor = {
         dt: now,
         recentRain: false,
         moonPhase: mockMoonPhase,
-        moonrise: "N/A",
-        moonset: "N/A",
+        moonrise: moonTimes.moonrise,
+        moonset: moonTimes.moonset,
         sunset: new Date((todayStart + 20 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         sunrise: new Date((todayStart + 6 * 3600) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         sunriseRaw: todayStart + 6 * 3600,
@@ -506,12 +509,14 @@ const WeatherInteractor = {
 
     const astro = this._calculateAstroData(current, forecast, tzOffset);
     const days = this._processForecastDays(current, forecast, provider, tzOffset, astro);
+    const moonPhase = EnvironmentUtils.calculateMoonPhase(current.dt);
+    const moonTimes = EnvironmentUtils.getMoonTimes(moonPhase);
 
     return {
       location: current.name, cityId: current.id, dt: current.dt,
-      moonPhase: EnvironmentUtils.calculateMoonPhase(current.dt),
-      moonrise: "N/A",
-      moonset: "N/A",
+      moonPhase,
+      moonrise: moonTimes.moonrise,
+      moonset: moonTimes.moonset,
       sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,
       lastUpdated: this._getFormattedTime(current.dt, tzOffset), lastUpdatedRaw: current.dt * 1000,
       days, current: provider.formatSlot(current, true)
@@ -556,6 +561,8 @@ const WeatherInteractor = {
       const rawDaySunrise = astro.sunriseRaw + (idx * 86400);
       const rawDaySunset = astro.sunsetRaw + (idx * 86400);
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
+      const dayMoonPhase = EnvironmentUtils.calculateMoonPhase(idx === 0 ? current.dt : (startSlot?.dt || 0));
+      const dayMoonTimes = EnvironmentUtils.getMoonTimes(dayMoonPhase);
       const hourlySource = list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt);
       
       return {
@@ -576,7 +583,9 @@ const WeatherInteractor = {
         sunset: this._getFormattedTime(rawDaySunset, tzOffset),
         sunriseRaw: rawDaySunrise,
         sunsetRaw: rawDaySunset,
-        moonrise: "N/A", moonset: "N/A", moonPhase: null
+        moonrise: dayMoonTimes.moonrise, 
+        moonset: dayMoonTimes.moonset, 
+        moonPhase: dayMoonPhase
       };
     }).filter(d => d !== null);
   },

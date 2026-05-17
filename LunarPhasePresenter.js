@@ -19,16 +19,7 @@ const LunarPhasePresenter = {
         const dt = nowTs + (i * 86400);
         const date = new Date(dt * 1000);
         const phase = EnvironmentUtils.calculateMoonPhase(dt);
-        
-        // Rise/Set Approximation: (6am + phase offset) 
-        const riseHour = (6 + (phase * 24)) % 24;
-        const setHour = (riseHour + 12) % 24;
-        
-        const formatTime = (h) => {
-          const hh = Math.floor(h);
-          const mm = Math.round((h - hh) * 60);
-          return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
-        };
+        const moonTimes = EnvironmentUtils.getMoonTimes(phase);
 
         forecast.push({
           date: date.toISOString(),
@@ -37,8 +28,8 @@ const LunarPhasePresenter = {
           phase: phase,
           phaseName: EnvironmentUtils.getMoonPhaseName(phase),
           emoji: EnvironmentUtils.getMoonEmoji(phase),
-          moonrise: formatTime(riseHour),
-          moonset: formatTime(setHour),
+          moonrise: moonTimes.moonrise,
+          moonset: moonTimes.moonset,
           isBright: EnvironmentUtils.isHighAmbientLight(phase)
         });
       }

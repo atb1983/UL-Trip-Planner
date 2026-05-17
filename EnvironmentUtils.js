@@ -64,5 +64,19 @@ const EnvironmentUtils = {
    */
   isHighAmbientLight(p) {
     return p > 0.4 && p <= 0.6;
+  },
+
+  /**
+   * Approximates moonrise and moonset times based on phase.
+   */
+  getMoonTimes(phase) {
+    const riseHour = (6 + (phase * 24)) % 24;
+    const setHour = (riseHour + 12) % 24;
+    const format = (h) => {
+      const hh = Math.floor(h);
+      const mm = Math.round((h - hh) * 60);
+      return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+    };
+    return { moonrise: format(riseHour), moonset: format(setHour) };
   }
 };
