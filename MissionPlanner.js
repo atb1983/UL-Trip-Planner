@@ -12,13 +12,18 @@ class MissionPlanner {
     
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0;
-    
+
+    // Convert categorical duration to numeric hours for dynamic scaling
+    const durationMap = { 'quick': 4, 'day': 14, 'overnight': 36 };
+    const durationHours = typeof duration === 'number' ? duration : (durationMap[duration] || 14);
+
     const userOverrides = clientOverrides; // Use client-provided overrides
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
 
-    const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario);
+    // Pass numeric duration to the weather service
+    const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
 
     const astroService = ServiceRegistry.getAstroEventsService();
     weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode) || [];
@@ -28,7 +33,7 @@ class MissionPlanner {
     const actLower = activity.toLowerCase();
 
     const result = {
-      ...params, tempUsed: targetTemp, gearRange, weather, 
+      ...params, durationHours, tempUsed: targetTemp, gearRange, weather, 
       clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-", socks: "-" }, 
       dog: { active: "-", sleep: "-", extra: "-" }, 
       sleep: { pad: "-", tent: "-", bag: "-", base: "-", acc: "-" }, 
@@ -46,7 +51,8 @@ class MissionPlanner {
     const hasClothingOverride = !!clothRes.isOverride;
 
     let hasSleepOverride = false;
-    if (duration === 'overnight') {
+    // Sleep logic is now threshold-based instead of string-based
+    if (durationHours >= 18) {
       const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp, overrideKey);
       Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;
@@ -63,14 +69,15 @@ class MissionPlanner {
     const hasHeadlamp = gearStr.includes("headlamp") || APP_CONSTANTS.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); // Uses APP_CONSTANTS
     
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
-    const nutrition = NutritionService.calculate({ searchAct: actLower, duration, nutritionTemp, userWeight, dogWeight, dogComing });
+    const nutrition = NutritionService.calculate({ searchAct: actLower, duration: durationHours, nutritionTemp, userWeight, dogWeight, dogComing });
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, duration, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
       weatherObj: weather,
-      duration: duration,
+      duration: duration, // Keep original label for UI compatibility
+      durationHours: durationHours,
       targetTemp: targetTemp,
       weatherMode: weatherMode,
       activity: activity,

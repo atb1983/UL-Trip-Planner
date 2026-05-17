@@ -253,6 +253,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
   formatSlot(match, isRealTime = false) {
     // Defensive Default Object to prevent "undefined" errors
     const defaultSlot = {
+      dt: Math.floor(Date.now() / 1000),
       main: { temp: 0, feels_like: 0, humidity: 0 },
       wind: { speed: 0, gust: 0 },
       weather: [{ main: "Stable" }],
@@ -266,6 +267,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const speed = Math.round((data.wind?.speed ?? 0));
     const gust = Math.round((data.wind?.gust ?? 0));
     const slot = {
+      dt: data.dt,
       temp: tempVal,
       feel: feel + "°C",
       wind: speed,
@@ -447,30 +449,44 @@ const WeatherInteractor = {
     return locKey;
   },
 
-  _extractMissionSlots(data, duration, startIdx) {
-    const mDay1 = data.days[startIdx];
-    if (!mDay1) return [data.current];
+  _extractMissionSlots(data, durationHours, startIdx) {
+    const startTime = (startIdx === 0) ? data.dt : (data.days[startIdx]?.dt || data.dt);
+    const endTime = startTime + (durationHours * 3600);
 
     const slots = [];
-    const startSlot = (startIdx === 0) ? data.current : mDay1.start;
-    slots.push(startSlot);
+    
+    // Add current slot if starting now
+    if (startIdx === 0) slots.push(data.current);
 
-    if (duration === 'quick') {
-      if (mDay1.hourly) {
-        mDay1.hourly.filter(h => h.delta <= 4).forEach(h => slots.push(h.slot));
-      }
-    } else {
-      slots.push(mDay1.peak);
-      if (mDay1.hourly) mDay1.hourly.forEach(h => slots.push(h.slot));
+    data.days.forEach(day => {
+      const dayEnd = day.dt + 86400;
+      if (day.dt > endTime || dayEnd < startTime) return;
 
-      if (duration === 'overnight' && data.days && data.days[startIdx + 1]) {
-        slots.push(mDay1.cold); // Add night low for overnight trips
-        const mDay2 = data.days[startIdx + 1];
-        slots.push(mDay2.start, mDay2.peak, mDay2.cold);
-        if (mDay2.hourly) mDay2.hourly.forEach(h => slots.push(h.slot));
+      // Add Hourly data within range
+      if (day.hourly) {
+        day.hourly.forEach(h => {
+          if (h.dt >= startTime && h.dt <= endTime) slots.push(h.slot);
+        });
       }
-    }
-    return slots.filter(s => !!s);
+
+      // Add critical thermal slots if the day is substantially within window
+      const midday = day.dt + 43200;
+      if (midday >= startTime && midday <= endTime) {
+        slots.push(day.peak, day.cold);
+      }
+    });
+
+    // Deduplicate slots based on dt and temp to keep payload light
+    const unique = [];
+    const seen = new Set();
+    slots.filter(s => !!s).forEach(s => {
+      const key = `${s.dt}_${s.temp}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(s);
+      }
+    });
+    return unique.sort((a, b) => (a.dt || 0) - (b.dt || 0));
   },
 
   /**

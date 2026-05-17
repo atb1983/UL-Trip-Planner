@@ -3,25 +3,25 @@
  */
 const SituationReportPresenter = {
   prepare(context) {
-    const { weatherObj, duration, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip } = context;
+    const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     const d1 = weatherObj.days[startIdx]; // Define d1 here
 
     // 1. Astro & Sky Timeline
-    const { primaryEvent, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, duration);
+    const { primaryEvent, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours);
 
     // 2. Weather Scanning & Condition Analysis
-    const check = this._getWeatherCheckSlot(weatherObj, duration, startIdx);
+    const check = this._getWeatherCheckSlot(weatherObj, startIdx);
     const isHighIntensity = activity.toLowerCase().match(/run|cycling/);
-    const { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, duration, startIdx, isHighIntensity);
+    const { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, startIdx, isHighIntensity);
 
     // 3. Evening Context, Lighting & Visibility
     const isLowVisibility = (check.condition || "").toLowerCase().match(/fog|mist|haze/);
-    const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails } = this._getNightContext(weatherObj, check, startIdx, duration, cityInput);
+    const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails } = this._getNightContext(weatherObj, check, startIdx, durationHours, cityInput);
 
     // 4. Safety Scoring
     const score = WeatherProcessingService.calculateScore({
-       isHighIntensity, weatherObj, duration, startDate, check, isNight: isNightMission, 
+       isHighIntensity, weatherObj, duration: durationHours, startDate, check, isNight: isNightMission, 
        nightMinutes: nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
 
@@ -39,7 +39,7 @@ const SituationReportPresenter = {
       d1Info = { name: "TRIP WINDOW", icon: "🗓️", color: d1Info.color };
     }
 
-    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, duration, d1Info);
+    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, durationHours, d1Info);
     const act = activity.toLowerCase();
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
@@ -174,7 +174,7 @@ const SituationReportPresenter = {
     const forecastContentHtml = SituationReportView.renderForecastContent(weatherObj.days || []);
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
-    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, duration);
+    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, durationHours);
     const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
 
     const trendsSummaries = {
@@ -422,12 +422,12 @@ const SituationReportPresenter = {
     return { primaryEvent, primaryAstroEventSummary, skyTimelineHtml };
   },
 
-  _getWeatherCheckSlot(weatherObj, duration, startIdx) {
+  _getWeatherCheckSlot(weatherObj, startIdx) {
     const day = weatherObj.days[startIdx];
     return (startIdx === 0) ? weatherObj.current : day.start;
   },
 
-  _scanHazards(weatherObj, check, duration, startIdx, isHighIntensity) {
+  _scanHazards(weatherObj, check, startIdx, isHighIntensity) {
     const filteredSlots = weatherObj.missionSlots || [];
     const hazardsByDate = {};
     let maxWeatherSeverity = 0;
@@ -517,15 +517,26 @@ const SituationReportPresenter = {
            `</div>`;
   },
 
-  _prepareDateLabels(weatherObj, startIdx, duration, d1Info) {
+  _prepareDateLabels(weatherObj, startIdx, durationHours, d1Info) {
     const labels = [];
-    const d1 = weatherObj.days[startIdx];
-    labels.push({ date: d1.dateLabel, weekday: d1.weekday, label: d1Info.name, icon: d1Info.icon });
-    
-    if (duration === 'overnight' && weatherObj.days[startIdx + 1]) {
-      const d2 = weatherObj.days[startIdx + 1];
-      labels.push({ date: d2.dateLabel, weekday: d2.weekday, label: "Day 2", icon: "⏭️" });
-    }
+
+    // Get unique dates from the mission slots
+    const uniqueDates = [...new Set(weatherObj.missionSlots.map(s => 
+      new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })
+    ))];
+
+    uniqueDates.forEach((dateKey, i) => {
+      const dayData = weatherObj.days.find(d => d.dateLabel === dateKey);
+      if (!dayData) return;
+
+      labels.push({
+        date: dayData.dateLabel,
+        weekday: dayData.weekday,
+        label: i === 0 ? d1Info.name : `Day ${i + 1}`,
+        icon: i === 0 ? d1Info.icon : "⏭️"
+      });
+    });
+
     return labels;
   },
 
@@ -558,8 +569,21 @@ const SituationReportPresenter = {
     return "Stable atmospheric conditions.";
   },
 
-  _getHourlyDataForGraphs(weatherObj, startIdx) {
-    return weatherObj.days[startIdx]?.hourly || [];
+  _getHourlyDataForGraphs(weatherObj, startIdx, durationHours) {
+    const startTime = (startIdx === 0) ? weatherObj.dt : (weatherObj.days[startIdx]?.dt || weatherObj.dt);
+    const endTime = startTime + (durationHours * 3600);
+    
+    let combined = [];
+    weatherObj.days.forEach(day => {
+      if (day.hourly) {
+        day.hourly.forEach(h => {
+          if (h.dt >= startTime && h.dt <= endTime) {
+            combined.push(h);
+          }
+        });
+      }
+    });
+    return combined.length > 0 ? combined : (weatherObj.days[startIdx]?.hourly || []);
   },
 
   _generateGraphs(hourlyData) {
