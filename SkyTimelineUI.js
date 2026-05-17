@@ -144,9 +144,10 @@ const SkyTimelineUI = {
     const isImminent = activeToday || (nextEvent && (nextEvent.date - date) / 86400000 <= 3);
     let isExcellent = false;
 
-    let insights = [];
+    let skyInsights = [];
+    let envInsights = [];
     let lunarInsights = [];
-    insights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` +
+    skyInsights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` +
                   `👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions).` +
                   `<div class="custom-tooltip" style="width:200px;"><b>Navigation Visibility:</b> Measures atmospheric clarity and ambient light. Unlike stargazing, <b>moonlight increases this score</b> as it aids trail navigation.</div>` +
                   `</span>`);
@@ -160,11 +161,11 @@ const SkyTimelineUI = {
       if (avgNightClouds <= 15) skySummary = "Clear sky";
       else if (avgNightClouds <= 50) skySummary = "Partially clouded";
       
-      insights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` + 
+      skyInsights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` + 
                     `🌌 <b>Night Sky:</b> ${skySummary} during dark hours.` +
                     `<div class="custom-tooltip" style="width:180px;"><b>Averaged Cloud Cover:</b> The predicted overhead obscuration specifically during the sun-down hours of your mission.</div>` +
                     `</span>`);
-      if (maxNightClouds >= 100) insights.push(`☁️ <b>Total Obscuration:</b> 100% cloud cover forecast during night hours.`);
+      if (maxNightClouds >= 100) skyInsights.push(`☁️ <b>Total Obscuration:</b> 100% cloud cover forecast during night hours.`);
 
       const moonName = EnvironmentUtils.getMoonPhaseName(moonPhase);
       const isNewMoon = moonPhase < 0.05 || moonPhase > 0.95;
@@ -200,7 +201,7 @@ const SkyTimelineUI = {
       else if (starScore >= 60) starQuality = "Good";
       else if (starScore >= 35) starQuality = "Fair";
 
-      insights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` +
+      skyInsights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` +
                     `✨ <b>Stargazing Quality:</b> ${starScore}/100 (${starQuality}).` +
                     `<div class="custom-tooltip" style="width:200px;"><b>Celestial Quality:</b> Measures the depth of darkness. High scores require clear skies and <b>minimal moonlight</b> to prevent star wash-out.</div>` +
                     `</span>`);
@@ -222,7 +223,7 @@ const SkyTimelineUI = {
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
         // Focus on a single primary event per day for clarity in the summary
-        insights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        skyInsights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -240,12 +241,12 @@ const SkyTimelineUI = {
           
           const rowLabel = activeToday.type === 'neo' ? 'Object Size' : 'Shower Intensity';
           const detail = activeToday.type === 'neo' ? `max dia ~${effectiveVal}m` : `~${effectiveVal} meteors/hr`;
-          insights.push(`☄️ <b>${rowLabel}:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (${detail}).`);
+          skyInsights.push(`☄️ <b>${rowLabel}:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (${detail}).`);
 
           if (activeToday.type === 'neo' && activeToday.dist) {
             const km = Math.round(activeToday.dist);
             const ld = (activeToday.dist / 384400).toFixed(1);
-            insights.push(`🛰️ <b>Proximity:</b> ~${km.toLocaleString()} km (${ld} Lunar Distances).`);
+            skyInsights.push(`🛰️ <b>Proximity:</b> ~${km.toLocaleString()} km (${ld} Lunar Distances).`);
           }
         }
       } else if (nextEvent && !activeToday) {
@@ -259,33 +260,34 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        insights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        skyInsights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
       if (isNewMoon && avgNightClouds <= 15) {
-        insights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
+        skyInsights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
       }
     }
     
-    if (fogWindow) insights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist predicted during your mission.");
-    else if (fogLater) insights.push("🌫️ <b>Visibility Alert:</b> Potential fog or mist later in the 24h window.");
+    if (fogWindow) envInsights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist predicted during your mission.");
+    else if (fogLater) envInsights.push("🌫️ <b>Visibility Alert:</b> Potential fog or mist later in the 24h window.");
 
-    if (maxPop >= 40) insights.push(`🌧️ <b>Precipitation Risk:</b> Windows of ${maxPop}% probability detected.`);
-    if (maxWind >= 25) insights.push(`🚩 <b>Wind Force:</b> Sustained peaks up to ${maxWind}km/h expected.`);
+    if (maxPop >= 40) envInsights.push(`🌧️ <b>Precipitation Risk:</b> Windows of ${maxPop}% probability detected.`);
+    if (maxWind >= 25) envInsights.push(`🚩 <b>Wind Force:</b> Sustained peaks up to ${maxWind}km/h expected.`);
     
     if (maxUvi >= 6) {
       const uvLabel = maxUvi >= 8 ? "⚠️ Extreme" : "🕶️ High";
-      insights.push(`${uvLabel} <b>UV Exposure:</b> UVI peaking at ${maxUvi}. Technical layers critical.`);
+      envInsights.push(`${uvLabel} <b>UV Exposure:</b> UVI peaking at ${maxUvi}. Technical layers critical.`);
     }
-    if (extremeHeat) insights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
+    if (extremeHeat) envInsights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
 
     // Add Solar Declination as the final technical insight
-    insights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`);
+    envInsights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`);
 
     const formatRow = text => `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">${text}</div>`;
     
-    const astroHtml = insights.map(formatRow).join("");
+    const skyHtml = skyInsights.map(formatRow).join("");
+    const envHtml = envInsights.map(formatRow).join("");
     const lunarHtml = lunarInsights.map(formatRow).join("");
     const escapedLoc = (location || "").replace(/'/g, "\\'");
     const lunarSection = lunarInsights.length > 0 ? 
@@ -307,7 +309,11 @@ const SkyTimelineUI = {
           <div class="sky-info-content">
             <div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; margin-top: 15px;">
               <div class="astro-insights-header ${isImminent ? 'pulse-alert' : ''} ${isExcellent ? 'quality-excellent' : ''}" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()" title="View Detailed Celestial Outlook">🔭 Astro Insights</div>
-              ${astroHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">Atmospheric conditions are stable.</div>'}
+              ${skyHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">No special celestial activities detected.</div>'}
+
+              <div class="env-outlook-header">📡 Atmospheric Outlook</div>
+              ${envHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">Stable atmospheric conditions.</div>'}
+
               ${lunarSection}
             </div>
           </div>
@@ -504,6 +510,8 @@ const SkyTimelineUI = {
         @keyframes astro-icon-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px var(--accent)); } 50% { transform: scale(1.3); filter: drop-shadow(0 0 8px var(--accent)); } }
         .event-star { position: absolute; top: 10px; right: 5px; font-size: 12px; z-index: 10; animation: star-flicker 2s infinite ease-in-out; filter: drop-shadow(0 0 3px #fff); }
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
+        .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
+        .env-outlook-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
