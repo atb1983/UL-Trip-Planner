@@ -160,10 +160,10 @@ const SituationReportPresenter = {
     }).join("");
 
     const snapshots = {
-      intel: maxWeatherSeverity === 2 ? "⚠️ IMPORTANT" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE"),
+      intel: maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `⚠️ ${warningCount} ALERT${warningCount !== 1 ? 'S' : ''}` : "STABLE"),
       pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-      tips: tipCount > 0 ? `${tipCount} IMPORTANT TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE"
+      tips: warningCount > 0 ? `${warningCount} IMPORTANT TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
