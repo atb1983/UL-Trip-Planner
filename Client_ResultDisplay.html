@@ -490,7 +490,8 @@ function globalUpdateTacticalPulseCard(r) {
     const intel = r.snapshots.intel || "STABLE";
     summaryEl.innerText = `• ${intel}`;
 
-    if (intel === "CRITICAL") summaryEl.style.color = "#ff7675";
+    if (r.briefing?.score && intel.includes('SCORE')) summaryEl.style.color = r.briefing.score.color;
+    else if (intel === "CRITICAL") summaryEl.style.color = "#ff7675";
     else if (intel === "ALERT") summaryEl.style.color = "#f1c40f";
     else summaryEl.style.color = "rgba(255,255,255,0.4)";
   }
@@ -511,8 +512,9 @@ function globalUpdateTacticalPulseCard(r) {
 function globalUpdatePitchAssistantCard(r) {
   const snap = document.getElementById('pitch-assistant-summary');
   if (snap && r.snapshots) {
-    snap.innerText = `• ${r.snapshots.pitch}`;
-    snap.style.color = r.snapshots.pitch.includes("MUDDY") ? "#e67e22" : "rgba(255,255,255,0.4)";
+    const campingStatus = r.snapshots.camping || "STABLE";
+    snap.innerText = `• ${campingStatus}`;
+    snap.style.color = campingStatus.includes("MUDDY") ? "#e67e22" : "rgba(255,255,255,0.4)";
   }
 
   const contentIn = document.getElementById('pitch-assistant-content-injection');
