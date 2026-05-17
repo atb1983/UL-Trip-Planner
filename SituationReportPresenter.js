@@ -39,7 +39,7 @@ const SituationReportPresenter = {
     const firstDayIcon = (startIdx === 0) ? "🗓️" : getMissionDayLabel(startIdx).icon;
     const d1Info = { name: firstDayLabel, icon: firstDayIcon, color: getMissionDayLabel(startIdx).color };
 
-    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, durationHours, d1Info);
+    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, duration, d1Info);
     const act = activity.toLowerCase();
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
@@ -482,17 +482,20 @@ const SituationReportPresenter = {
            `</div>`;
   },
 
-  _prepareDateLabels(weatherObj, startIdx, durationHours, d1Info) {
+  _prepareDateLabels(weatherObj, startIdx, duration, d1Info) {
     const labels = [];
 
-    // Get unique dates from the weather object's days, starting from startIdx
-    // Limit to 3 days for "NOW", "TOMORROW", "DAY AFTER" for clarity
-    const daysToLabel = weatherObj.days.slice(startIdx, startIdx + 3);
+    // Determine the logical day limit based on mission duration.
+    // Quick and Day trips focus on a single calendar day; Overnight covers two.
+    let dayLimit = 1;
+    if (duration === 'overnight') dayLimit = 2;
+    else if (duration === 'manual' || !['quick', 'day'].includes(duration)) dayLimit = 3;
+
+    const daysToLabel = weatherObj.days.slice(startIdx, startIdx + dayLimit);
 
     daysToLabel.forEach((dayData, i) => {
-      const dateKey = dayData.dateLabel;
-      const dayData = weatherObj.days.find(d => d.dateLabel === dateKey);
       if (!dayData) return;
+      const dateKey = dayData.dateLabel;
 
       let labelName = `Day ${i + 1}`;
       let labelIcon = "🗓️";
@@ -624,7 +627,7 @@ const SituationReportPresenter = {
       console.log(`> [PRESENTER] Standard/Long mission detected (> 6h). Processing ${dateLabels.length} date labels.`);
       dateLabels.forEach((dLabel, i) => {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
-        if (!day || (durationHours < 24 && i > 0)) return;
+        if (!day) return;
 
         const dayName = dLabel.label.toUpperCase();
         const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
