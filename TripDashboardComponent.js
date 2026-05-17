@@ -204,13 +204,16 @@ const TripDashboardComponent = {
           letter-spacing: -0.01em;
           -webkit-font-smoothing: antialiased;
           position: relative;
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          cursor: default;
         }
         .advice-row:hover {
-          transform: translateY(-3px) scale(1.015);
-          background: rgba(255, 255, 255, 0.05) !important;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-          z-index: 50;
-          border-left-width: 6px !important;
+          transform: translateY(-5px) scale(1.02);
+          background: rgba(255, 255, 255, 0.1) !important;
+          box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+          z-index: 100;
+          border-left-width: 7px !important;
+          filter: brightness(1.2);
         }
         .advice-row:last-child { border-bottom: none; }
         .advice-group-header {

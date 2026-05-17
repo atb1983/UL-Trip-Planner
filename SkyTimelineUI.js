@@ -582,6 +582,13 @@ const SkyTimelineUI = {
           font-weight: 500;
           letter-spacing: -0.01em;
           -webkit-font-smoothing: antialiased;
+          transition: all 0.2s ease;
+          cursor: default;
+        }
+        .insight-row:hover {
+          background: rgba(255, 255, 255, 0.05);
+          transform: translateX(5px);
+          color: #fff;
         }
         .insight-row:last-child { border-bottom: none; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }

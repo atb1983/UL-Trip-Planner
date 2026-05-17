@@ -317,9 +317,9 @@ const AdviceModules = {
       if (ctx.durationHours < 18) return; // Only for multi-day/overnight missions
       const pool = [
         { text: "Carry a small strip of Tenacious Tape for instant field repairs on shells, quilts, or sleeping pads.", type: "tip", title: "🩹 INSTANT PATCH" },
-        { text: "A needle and a few feet of high-strength thread can save a mission if a strap or seam fails.", type: "warning", title: "🧵 SEWING KIT" },
+        { text: "A needle and a few feet of high-strength thread can save a mission if a strap or seam fails.", type: "tip", title: "🧵 SEWING KIT" },
         { text: "Include a spare buckle or cord lock in your repair kit to mitigate critical hardware failure.", type: "tip", title: "⚙️ SPARE PARTS" },
-        { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "warning", title: "💧 FILTER CARE" },
+        { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "tip", title: "💧 FILTER CARE" },
         { text: "Clean your stove burner with a small wire or needle if the flame becomes inconsistent.", type: "tip", title: "🔥 STOVE CARE" },
         { text: "Carry a small tube of Seam Grip for permanent repairs once you have a dry window.", type: "tip", title: "🛡️ PERMANENT FIX" }
       ];
