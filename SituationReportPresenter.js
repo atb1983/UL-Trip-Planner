@@ -571,7 +571,7 @@ const SituationReportPresenter = {
       icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
-      wind: (check.wind || 0) + " km/h", rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
+      wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
     });
     console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
 
@@ -588,7 +588,7 @@ const SituationReportPresenter = {
           icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight),
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
           feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
-          wind: (lastSlot.wind || 0) + " km/h", rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
+          wind: (lastSlot.wind || 0) + " km/h", windDeg: lastSlot.windDeg || 0, rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
           severity: retSev.severity, hazard: retSev.reason
         };
         weatherCols.push(returnCol);
@@ -607,7 +607,7 @@ const SituationReportPresenter = {
           icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false),
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
           feel: "Feels " + day.peak.feel,
-          wind: day.peak.wind + " km/h", rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
+          wind: day.peak.wind + " km/h", windDeg: day.peak.windDeg || 0, rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
           severity: pSev.severity, hazard: pSev.reason
         };
         weatherCols.push(maxCol);
@@ -619,7 +619,7 @@ const SituationReportPresenter = {
           icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true),
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
           feel: "Feels " + day.cold.feel,
-          wind: day.cold.wind + " km/h", rain: day.cold.rain + "%", hum: day.cold.humidity + "%",
+          wind: day.cold.wind + " km/h", windDeg: day.cold.windDeg || 0, rain: day.cold.rain + "%", hum: day.cold.humidity + "%",
           severity: cSev.severity, hazard: cSev.reason
         };
         weatherCols.push(minCol);

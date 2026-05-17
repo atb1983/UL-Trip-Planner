@@ -18,7 +18,7 @@ const SituationReportView = {
     const cardColor = this.getCategoryColor(category);
     const titleHtml = title ? `<div class="advice-card-title" style="border-left: 4px solid ${cardColor}; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
     // Added 'dashboard-card-animate' class for the entrance animation
-    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; margin-bottom: 24px; position: relative; overflow: hidden;">${titleHtml}${text}</div>`;
+    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; margin-bottom: 24px; position: relative; overflow: visible;">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -256,7 +256,7 @@ const SituationReportView = {
 
     const wrapperStyle = isAdaptive
       ? `margin: 10px 0;`
-      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;`;
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 70px 10px 10px 10px; margin-top: -60px;`;
 
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
@@ -282,8 +282,27 @@ const SituationReportView = {
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
 
-      const isHazard = c.severity > 0;
-      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ ${c.label} ALERT</b><br>${c.hazard}</div>` : "";
+      // Comprehensive Tooltip for Briefing Slots
+      let tooltipHtml = `<div class="custom-tooltip" style="width: 210px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
+        `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
+          `<span>${c.label} • ${c.date}</span>` +
+          `<span>${c.time || ''}</span>` +
+        `</div>` +
+        `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
+          `<div>🌡️ Temp: <b>${c.temp}</b></div>` +
+          `<div>✨ Feel: <b>${c.feel}</b></div>` +
+          `<div>💨 Wind: <b>${c.wind}</b></div>` +
+          `<div>🌧️ Rain: <b>${c.rain}</b></div>` +
+          `<div>💧 Humid: <b>${c.hum}</b></div>` +
+          `<div>📍 Vector: <b>${EnvironmentUtils.getCardinalDirection(c.windDeg || 0)}</b></div>` +
+        `</div>`;
+
+      if (c.severity > 0) {
+        tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
+          `<b>⚠️ TRIP ALERTS:</b><br>${c.hazard}</div>`;
+      }
+      tooltipHtml += `</div>`;
+
       const alignClass = (i === 0) ? "tooltip-left" : (i === cols.length - 1 ? "tooltip-right" : "");
 
       const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
@@ -291,16 +310,16 @@ const SituationReportView = {
       
       // Color Grading based on column context
       let colBg = 'transparent';
-      if (isNow) colBg = 'rgba(52, 152, 219, 0.08)';
+      if (isNow) colBg = 'rgba(46, 204, 113, 0.08)';
       else if (c.label.includes("MAX")) colBg = 'rgba(241, 196, 15, 0.04)';
       else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = 'rgba(162, 155, 254, 0.04)';
 
-      const accent = c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color);
-      
+      const accent = isNow ? '#2ecc71' : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
+      const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isHazard ? 'has-tooltip' : ''} ${alignClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease;">
+        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${alignClass} ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: help;">
           ${tooltipHtml}
           ${hazardBadge}
           <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
@@ -324,6 +343,11 @@ const SituationReportView = {
         background: rgba(255,255,255,0.1) !important;
         border-color: rgba(255,255,255,0.2) !important;
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      }
+      .weather-briefing-col.is-now:hover { 
+        background: rgba(46, 204, 113, 0.12) !important; 
+        border-color: rgba(46, 204, 113, 0.6) !important; 
+        box-shadow: 0 0 20px rgba(46, 204, 113, 0.3);
       }
       .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
       .weather-briefing-scroll-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
@@ -531,9 +555,9 @@ const SituationReportView = {
     else if (moonPhase < 0.5) mExplanation += `In this <b>Waxing</b> phase, it will be visible primarily in the evening sky before setting.`;
     else mExplanation += ` In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
-    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(moonPhase * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
+    const moonLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(moonPhase * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
 
-    const pollutionLine = (isOvernight && isFullMoon) ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${strategyColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
+    const pollutionLine = (isOvernight && isFullMoon) ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${strategyColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
 
     // Tactical Shelter Logic
     let sType = "Standard Tent (3-Season)";
@@ -544,12 +568,12 @@ const SituationReportView = {
     else if (temp >= 20 && windSpeed < 10) sType = "Bivy or Flat Tarp (Minimalist)";
 
     const isDynamic = sType !== "Standard Tent (3-Season)"; // Highlight if not standard
-    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? logisticsColor : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">Shelter recommendation based on predicted precipitation and wind force.</div></div>` : "";
+    const shelterLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">⛺</span> <b>Shelter:</b><br><span style="margin-left: 18px; color: ${isDynamic ? logisticsColor : 'inherit'}; font-weight: bold;">${sType}</span></small><div class="custom-tooltip" style="width:200px;">Shelter recommendation based on predicted precipitation and wind force.</div></div>` : "";
 
     // Ground Stakes Logic (based on wind speed)
     let stakes = windSpeed >= 30 ? "Heavy Duty / Groundhogs" : (windSpeed >= 15 ? "Y-Stakes / Aluminum" : "Ultralight Ti-Stakes");
     let stakeExp = windSpeed >= 30 ? "Critical wind force requires maximum surface area (HD Y-Stakes) to prevent the shelter from pulling out." : "Standard Ti-Stakes are sufficient for these low-wind conditions.";
-    const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? logisticsColor : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
+    const stakeLine = isOvernight ? `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px;">📍</span> <b>Stakes:</b><br><span style="margin-left: 18px; color: ${windSpeed >= 15 ? logisticsColor : 'inherit'};">${stakes}</span></small><div class="custom-tooltip" style="width:200px;">${stakeExp}</div></div>` : "";
 
     // Environmental Advice (SRP: Specific Site selection)
     const isCondensationRisk = humidity >= 85 && temp < 10;
@@ -561,16 +585,16 @@ const SituationReportView = {
 
     let envAdvice = "";
     if (isCondensationRisk) {
-      envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${navColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${navColor});">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create sinks. Avoid riverbeds.</div></div>`;
+      envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${navColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${navColor});">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create sinks. Avoid riverbeds.</div></div>`;
     }
-    if (isColdExposure && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});"></span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Invert bottles to prevent freezing at the cap.</div></div>`;
-    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Secure with extra rocks.</span></small><div class="custom-tooltip" style="width:200px;">Use rocks to help your stakes in the wind.</div></div>`;
-    if (rain >= 50 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">🌧️</span> <b>Heavy Rain:</b><br><span style="margin-left: 18px;">Dig a trench.</span></small><div class="custom-tooltip" style="width:200px;">Divert water from pooling.</div></div>`;
-    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Use mesh protection.</div></div>`;
-    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Check gear and body.</div></div>`;
-    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${medicalColor});">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Seek deep shade for recovery.</div></div>`;
-    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Divert water runoff.</div></div>`;
-    if (recentRain && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${strategyColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Reduced stake power.</div></div>`;
+    if (isColdExposure && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});"></span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Invert bottles to prevent freezing at the cap.</div></div>`;
+    if (windSpeed >= 30 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">💨</span> <b>High Wind:</b><br><span style="margin-left: 18px;">Secure with extra rocks.</span></small><div class="custom-tooltip" style="width:200px;">Use rocks to help your stakes in the wind.</div></div>`;
+    if (rain >= 50 && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">🌧️</span> <b>Heavy Rain:</b><br><span style="margin-left: 18px;">Dig a trench.</span></small><div class="custom-tooltip" style="width:200px;">Divert water from pooling.</div></div>`;
+    if (isBugsSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${strategyColor});">🦟</span> <b>Bugs:</b><br><span style="margin-left: 18px;">Mosquito season active.</span></small><div class="custom-tooltip" style="width:200px;">Use mesh protection.</div></div>`;
+    if (isTickSeason) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #f39c12);">🕷️</span> <b>Ticks:</b><br><span style="margin-left: 18px;">Tick activity detected.</span></small><div class="custom-tooltip" style="width:200px;">Check gear and body.</div></div>`;
+    if (isHeatStress) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${medicalColor});">🥵</span> <b>Heat Stress:</b><br><span style="margin-left: 18px;">Pitch in deep shade.</span></small><div class="custom-tooltip" style="width:200px;">Seek deep shade for recovery.</div></div>`;
+    if (humidity >= 90) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="opacity:0.8;"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px #ffffff);">🧶</span> <b>Tarp Tip:</b><br><span style="margin-left: 18px;">Add drip lines.</span></small><div class="custom-tooltip" style="width:200px;">Divert water runoff.</div></div>`;
+    if (recentRain && isOvernight) envAdvice += `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help;"><small style="color: ${strategyColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Reduced stake power.</div></div>`;
 
     const stormStyles = include('StylesEnvTactics');
 
@@ -656,7 +680,7 @@ const SituationReportView = {
       if (column === 0) alignClass = "tooltip-left";
       if (column === 4) alignClass = "tooltip-right";
 
-      return `<div class="${interactive ? 'has-tooltip' : ''} ${alignClass}" ${interactive ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} ` +
+      return `<div class="${interactive ? 'has-tooltip' : ''} ${alignClass}" ${interactive ? 'onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove(\'active\')"' : ''} ` +
              `style="display:flex; align-items:center; justify-content:center; position:relative; cursor:${interactive ? 'help' : 'default'}; ${style}">` +
                `${content}` +
                (interactive ? `<div class="custom-tooltip" style="min-width: 130px; font-size: 10px; line-height: 1.3; padding: 8px;">${tooltip}</div>` : "") +
@@ -704,7 +728,7 @@ const SituationReportView = {
     else mExplanationText += ` In this <b>Waning</b> phase, it rises very late or in the early morning hours.`;
 
     const content = `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 0 0 12px 0;"></div>` +
-        `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
+        `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="text-align: center; margin-top: 10px; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; position: relative; cursor: help;">` +
           `${isOvernight ? 'Sunset Alignment' : 'Primary Wind'}: ${compass}` +
           `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">` +
             `<b>Primary Wind Vector:</b> This indicates the predicted wind direction${isOvernight ? ' around sunset' : ''}. Your strategy should account for this to manage wind resistance and cooling.` +
@@ -867,7 +891,7 @@ const SituationReportView = {
         : 'border-bottom: 1px solid rgba(255,255,255,0.08);';
 
       return `
-      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" 
+      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 15px; position: relative; transition: all 0.2s ease; cursor: help; ${rowStyle}">
         ${tooltipHtml}
         ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
@@ -1020,7 +1044,7 @@ const SituationReportView = {
    */
   renderRecentLocationChip(loc) {
     return ` 
-      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})"
+      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})" onmouseleave="this.classList.remove('active')"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
