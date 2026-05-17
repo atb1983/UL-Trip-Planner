@@ -160,10 +160,10 @@ const SituationReportPresenter = {
     }).join("");
 
     const snapshots = {
-      intel: maxWeatherSeverity === 2 ? "CRITICAL" : (maxWeatherSeverity === 1 ? "ALERT" : "STABLE"),
-      pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
+      insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "ADVISORY" : "STABLE"),
+      camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-      tips: warningCount > 0 ? `${warningCount} IMPORTANT TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
+      tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
@@ -223,14 +223,14 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'pulse', 'trends', 'pitch', 'sky', 'advice'];
+    const defaultOrder = ['weather', 'pulse', 'trends', 'camping', 'sky', 'advice'];
     const savedOrder = (briefingOrder && briefingOrder.length > 0) ? briefingOrder : defaultOrder;
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🧭' },
+      'pulse': { html: `<div id="activity-pulse-card-placeholder"></div>`, icon: '🧭' },
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
-      'pitch': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
+      'camping': { html: `<div id="camping-guide-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
       'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
@@ -285,7 +285,7 @@ const SituationReportPresenter = {
         sectionIcons: gridIcons,
         activity, duration, intensityIndicator, sleepMode,
         startDay: getMissionDayLabel(startIdx),
-        crew: { userWeight, dogComing, dogWeight },
+        group: { userWeight, dogComing, dogWeight },
         sectionsConfig,
         navigationStepsHtml, // Add this
         deployedAt,
@@ -330,7 +330,7 @@ const SituationReportPresenter = {
             warningCount
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
-          intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
+          intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
           navigationStepsHtml, // Also pass it here for the briefingHtml
           solarRibbonHtml: solarRibbonHtml,
@@ -346,7 +346,7 @@ const SituationReportPresenter = {
       weatherBriefingHtml: weatherBriefingHtml,
       solarRibbonHtml: solarRibbonHtml,
       gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
-      journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "TRIP LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
+      journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "ADVENTURE LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
       primaryAstroEventSummary: primaryAstroEventSummary,
       actionButtonLabel: "START ADVENTURE",
       journalConfig: this._getJournalConfig(durationHours)
@@ -448,7 +448,7 @@ const SituationReportPresenter = {
     const nightDurationText = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m} minutes`;
 
     const visibilityDetail = isNightMission 
-      ? `Night activity detected (${nightDurationText}). Headlamp usage mandatory.` 
+      ? `Evening activity expected (${nightDurationText}). Headlamp recommended.` 
       : "High daylight clarity for the mission duration.";
 
     // NEW: Detailed location info for display
@@ -469,7 +469,7 @@ const SituationReportPresenter = {
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
     return [
-      { id: 'intel', title: 'Tactical Intel', count: warningCount },
+      { id: 'intel', title: 'Safety Insights', count: warningCount },
       { id: 'tips', title: 'Rocket Tips', count: tipCount },
       { id: 'logic', title: 'Smart Logic', active: logicOverridden }
     ];
@@ -523,7 +523,7 @@ const SituationReportPresenter = {
       clothing = "Heavy insulation"; //
       clothingReason = "cold temperatures"; //
     }
-    return { clothing, clothingReason, advice: terrainMsg || "No tactical adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden }; //
+    return { clothing, clothingReason, advice: terrainMsg || "No specific adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden }; //
   },
 
   _getMissionArrivalText(weatherObj, startIdx) {
@@ -720,7 +720,7 @@ const SituationReportPresenter = {
   _compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, astro, totalList, nutrition, advice) {
     const date = dateLabels[0]?.date || "Unknown";
     const notes = [
-      `TRIP LOG: ${activity.toUpperCase()}`,
+      `ADVENTURE LOG: ${activity.toUpperCase()}`,
       `LOCATION: ${location}`,
       `WINDOW: ${date} (${duration.toUpperCase()})`,
       `SAFETY SCORE: ${score.value}/100`,
@@ -731,7 +731,7 @@ const SituationReportPresenter = {
       `---------------------------------`,
       `GEAR: ${totalList.length} items verified.`,
       `LOADOUT: ${nutrition.totalWater.toFixed(1)}L Water, ${nutrition.totalCals.toLocaleString()} kcal`,
-      `ADVICE: ${advice || 'No tactical adjustments.'}`
+      `ADVICE: ${advice || 'Standard planning.'}`
     ];
     return notes.join('\n');
   }

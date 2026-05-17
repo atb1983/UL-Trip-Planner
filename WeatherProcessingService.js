@@ -84,9 +84,9 @@ const WeatherProcessingService = {
       const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
       if (penalty > 0) {
         score -= penalty;
-        explanation += `• -${penalty}: Night Ops${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
+        explanation += `• -${penalty}: After Dark Activity${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
       } else {
-        explanation += `• 💡 Night Ops negligible (${Math.round(nightMinutes)}m)\n`;
+        explanation += `• 💡 Evening Activity negligible (${Math.round(nightMinutes)}m)\n`;
       }
     }
     
