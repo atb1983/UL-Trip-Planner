@@ -401,6 +401,15 @@ function globalUpdateWeatherCard(r) {
   // Snapshot: Synchronize minimized card header with current or peak conditions
   const snapshotIcon = document.getElementById('weather-snapshot-icon');
   const snapshotTemp = document.getElementById('weather-snapshot-temp');
+  const snapshotSev = document.getElementById('weather-snapshot-severity');
+
+  if (snapshotSev) {
+    const intel = r.snapshots?.intel || "";
+    if (intel.includes("CRITICAL")) snapshotSev.innerText = '🚨';
+    else if (intel.includes("⚠️") || r.briefing?.currentWeather?.warningCount > 0) snapshotSev.innerText = '⚠️';
+    else snapshotSev.innerText = '';
+  }
+
   if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
   console.log(`> [CLIENT] Snapshot updated: Icon=${snapshotIcon?.innerText}, Temp=${snapshotTemp?.innerText}`);
