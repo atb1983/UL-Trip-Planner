@@ -812,17 +812,36 @@ const SituationReportView = {
     
     const rows = days.map(day => {
       if (!day || !day.peak) return "";
-      const high = Math.round(parseFloat(day.peak.temp || 0));
-      const low = Math.round(parseFloat(day.cold?.temp || high));
+      
+      const highVal = Math.round(parseFloat(day.peak.temp || 0));
+      const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
+      const windVal = parseInt(day.peak.wind || 0);
+      const rainVal = parseInt(day.peak.rain || 0);
       const condition = day.peak.condition || "Clear";
       
+      const highStyle = this._getWeatherMetricStyle(highVal, 'temp');
+      const lowStyle = this._getWeatherMetricStyle(lowVal, 'temp');
+      const windStyle = this._getWeatherMetricStyle(windVal, 'wind');
+      const rainStyle = this._getWeatherMetricStyle(rainVal, 'rain');
+
+      // Styling adjustments for readability and impact
+      const cellPadding = "12px 6px";
+      const borderStyle = "border-bottom: 1px solid rgba(255,255,255,0.1);";
+
       return `
-      <div class="gear-row" style="display: table-row;">
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 40px;"><b>${day.weekday}</b></div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 60px; color: #777;">${day.dateLabel}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(condition)}</div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 100px;"><b>${high}° / ${low}°C</b></div>
-        <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); opacity: 0.8;">${condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
+      <div class="gear-row" style="display: table-row; font-size: 14px;">
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 45px;"><b>${day.weekday}</b></div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 65px; color: #777;">${day.dateLabel}</div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 35px; text-anchor: center; font-size: 20px;">${SituationReportView.getWeatherEmoji(condition)}</div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 115px;">
+          <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.2;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
+        </div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} opacity: 0.9; line-height: 1.3;">
+          <div style="font-weight: 700;">${condition}</div>
+          <div style="font-size: 11px; opacity: 0.6; margin-top: 3px; font-family: monospace;">
+            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 4px; opacity: 0.2;">|</span> <span style="${rainStyle}">🌧️ ${rainVal}%</span>
+          </div>
+        </div>
       </div>
     `}).join('');
     return `
