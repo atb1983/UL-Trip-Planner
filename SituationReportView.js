@@ -940,7 +940,8 @@ const SituationReportView = {
       <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
            onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);" 
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
-           onmouseleave="this.classList.remove('active')"
+           onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
+           onmouseleave="this.classList.remove('active'); this.closest('.forecast-list').classList.remove('active');"
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
