@@ -302,7 +302,7 @@ const SkyTimelineUI = {
 
     let nodesHtml = "";
     hours24.forEach(hourData => {
-      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday);
+      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents);
     });
     
     // Return only the content to be injected into the component's details-content div
@@ -334,15 +334,40 @@ const SkyTimelineUI = {
         </div>` + this._getDragScript();
   },
 
-  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday) {
+  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, allEvents) {
     const dt = h.dt;
     const isNow = Math.abs(dt - now) < 1800;
     const slot = h.slot;
     const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
 
     const hDate = new Date(h.dt * 1000);
+    
+    // Specific Event Identification
+    const hourStart = h.dt;
+    const hourEnd = h.dt + 3600;
+    
+    // Find events occurring precisely in this hour window
+    const hourlyEvents = (allEvents || []).filter(ev => {
+      const eDate = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
+      const et = Math.floor(eDate.getTime() / 1000);
+      // Only count as "precise" if it's not exactly midnight (implies day-only record)
+      const isPrecise = eDate.getHours() !== 0 || eDate.getMinutes() !== 0;
+      return isPrecise && et >= hourStart && et < hourEnd;
+    });
+
     const isEventDay = activeToday && hDate.getDate() === activeToday.date.getDate() && hDate.getMonth() === activeToday.date.getMonth();
-    const showEventStar = isEventDay && isNight;
+    
+    let displayedIcon = "";
+    let eventTitle = "Celestial Activity";
+    
+    if (hourlyEvents.length > 0) {
+      displayedIcon = this._getEventIcon(hourlyEvents[0].type);
+      eventTitle = hourlyEvents[0].name;
+    } else if (isEventDay && isNight) {
+      displayedIcon = this._getEventIcon(activeToday.type);
+      eventTitle = activeToday.name;
+    }
+    const showEventStar = displayedIcon !== "";
 
     const cond = (slot.condition || "").toLowerCase();
     const isStormy = cond.includes("thunderstorm") || cond.includes("storm");
@@ -426,7 +451,7 @@ const SkyTimelineUI = {
 
     return `
       <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
-        ${showEventStar ? `<div class="event-star" title="Celestial Event: ${activeToday.name}">${activeToday.type === 'neo' ? '☄️' : (activeToday.type === 'eclipse' ? '🌗' : '🌟')}</div>` : ''}
+        ${showEventStar ? `<div class="event-star" title="${eventTitle}">${displayedIcon}</div>` : ''}
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="shooting-star"></div>' : ''}
@@ -442,6 +467,17 @@ const SkyTimelineUI = {
 
   _formatTime(dt) {
     return new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  },
+
+  _getEventIcon(type) {
+    switch(type) {
+      case 'meteor': return '🌠';
+      case 'neo': return '☄️';
+      case 'eclipse': return '🌗';
+      case 'planet': return '🪐';
+      case 'moon': return '🌙';
+      default: return '🌟';
+    }
   },
 
   /**
