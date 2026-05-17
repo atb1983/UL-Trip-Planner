@@ -1400,11 +1400,16 @@ function toggleFavoriteMarker(name, isFav) {
  * Consolidated RPC: Validates, enriches, and saves a favorite place in one trip.
  * Significantly improves "Add" speed by reducing round-trips.
  */
-function addFavoritePlaceEnriched(query) {
+function addFavoritePlaceEnriched(query, lat = null, lon = null) {
   try {
     console.log(`> [PLACES] Fast-track save initiated for: ${query}`);
-    const validation = validateLocation(query);
-    if (!validation.success) return validation;
+    
+    let validation = { success: true, name: query, lat: lat, lon: lon };
+    
+    if (lat === null || lon === null) {
+      validation = validateLocation(query);
+      if (!validation.success) return validation;
+    }
 
     const meta = globalEnrichLocationMetadata(validation.name);
     const place = {
@@ -1487,6 +1492,31 @@ function validateLocation(query) {
     const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
     if (!apiKey) throw new Error("System configuration error: API Key missing.");
 
+    const trimmed = query.trim();
+    // Detect Coordinate Pair
+    const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
+    
+    if (coordMatch) {
+      const lat = parseFloat(coordMatch[1]);
+      const lon = parseFloat(coordMatch[2]);
+      
+      // Try to resolve a friendly name for these coordinates
+      try {
+        const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${apiKey}`;
+        const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+        const data = JSON.parse(res.getContentText());
+        
+        if (res.getResponseCode() === 200 && data && data.length > 0) {
+          const loc = data[0];
+          const officialName = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
+          return { success: true, name: officialName, lat, lon };
+        }
+      } catch (e) { console.warn("Reverse geocode during validation failed:", e.message); }
+      
+      return { success: true, name: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, lat, lon };
+    }
+
+    // Standard Name Lookup
     const url = `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${apiKey}`;
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     const data = JSON.parse(res.getContentText());
