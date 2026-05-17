@@ -23,9 +23,9 @@ const TripDashboardComponent = {
       const themeColor = colorMap[cur.event.type] || '#ffffff';
       
       eventHtml = `
-      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; margin-top: 6px; overflow: visible;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; margin-top: 6px; overflow: visible;">
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
-        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Sky Event:</b><br>${cur.event.name}</div>
+        <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${cur.event.name}</div>
       </div>`;
     }
 
@@ -33,9 +33,9 @@ const TripDashboardComponent = {
     if (cur && cur.warningCount > 0) {
       const themeColor = '#f1c40f'; // Strategy yellow
       tipsHtml = `
-      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
         <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
-        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
+        <div class="custom-tooltip" style="width: 160px;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
       </div>`;
     }
 
@@ -50,7 +50,7 @@ const TripDashboardComponent = {
         </div>
       </div>` : '';
 
-    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
+    const missionScoreBadge = `<span class="mission-score-badge tooltip-bottom ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Trip Score: ${data.score.value}/100</b>
       <div class="score-tooltip">
         <div style="color: ${data.score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${data.score.generalAdvice || 'SAFETY OUTLOOK'}</div>
@@ -100,7 +100,7 @@ const TripDashboardComponent = {
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
-          <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
+          <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0; overflow: visible;">
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap;">
               🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
@@ -184,6 +184,7 @@ const TripDashboardComponent = {
           gap: 16px;
           margin-top: 20px;
           width: 100%;
+          overflow: visible !important;
         }
         .advice-card {
           background: rgba(0, 0, 0, 0.2);
@@ -209,7 +210,7 @@ const TripDashboardComponent = {
           background: rgba(255, 255, 255, 0.06);
           border-color: rgba(255, 255, 255, 0.2);
           box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
-          z-index: 100;
+          z-index: 1000 !important;
           filter: brightness(1.25);
           border-left-width: 8px !important;
         }
@@ -333,12 +334,17 @@ const TripDashboardComponent = {
         [data-active-tab="briefing"] .briefing-tab-only { display: inline-flex; }
 
               /* Tooltip Safety - Prevents cutoffs on edges */
-        .has-tooltip, .mission-score-badge {
+        .has-tooltip, .mission-score-badge, .advice-row {
           position: relative;
           overflow: visible !important;
         }
-        .has-tooltip:hover, .has-tooltip.active {
-          z-index: 1000 !important;
+        /* Elevate the container when hovering triggers */
+        .has-tooltip:hover, 
+        .has-tooltip.active, 
+        .mission-score-badge:hover, 
+        .mission-score-badge.active,
+        .advice-row:hover {
+          z-index: 2000 !important;
         }
         .custom-tooltip, .score-tooltip {
           position: absolute;
@@ -351,7 +357,7 @@ const TripDashboardComponent = {
           border-radius: 8px;
           border: 1px solid rgba(255, 255, 255, 0.15);
           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-          z-index: 1000;
+          z-index: 5000;
           visibility: hidden;
           opacity: 0;
           transition: opacity 0.2s, transform 0.2s;
@@ -361,16 +367,30 @@ const TripDashboardComponent = {
           min-width: 140px;
           max-width: 250px;
         }
-        .has-tooltip:hover .custom-tooltip, .has-tooltip.active .custom-tooltip, .mission-score-badge:hover .score-tooltip, .mission-score-badge.active .score-tooltip {
+        .has-tooltip:hover .custom-tooltip, .has-tooltip.active .custom-tooltip, 
+        .mission-score-badge:hover .score-tooltip, .mission-score-badge.active .score-tooltip {
           visibility: visible;
           opacity: 1;
-          transform: translateX(-50%) translateY(-10px);
+          transform: translate(-50%, -10px);
+        }
+        /* Tooltip flip for top elements or vertical containment */
+        .tooltip-bottom .custom-tooltip, 
+        .tooltip-bottom .score-tooltip {
+          bottom: auto;
+          top: 120%;
+        }
+        .tooltip-bottom:hover .custom-tooltip, .tooltip-bottom.active .custom-tooltip,
+        .tooltip-bottom:hover .score-tooltip, .tooltip-bottom.active .score-tooltip {
+          transform: translate(-50%, 10px);
         }
         /* Edge specific adjustments */
         .tooltip-left .custom-tooltip { left: 0; transform: none; }
-        .tooltip-left.active .custom-tooltip { transform: translateY(-10px); }
+        .tooltip-left.active .custom-tooltip, .tooltip-left:hover .custom-tooltip { transform: translateY(-10px); }
         .tooltip-right .custom-tooltip, .mission-score-badge .score-tooltip { left: auto; right: 0; transform: none; }
-        .tooltip-right.active .custom-tooltip, .mission-score-badge.active .score-tooltip { transform: translateY(-10px); }
+        .tooltip-right.active .custom-tooltip, .tooltip-right:hover .custom-tooltip,
+        .mission-score-badge.active .score-tooltip, .mission-score-badge:hover .score-tooltip { transform: translateY(-10px); }
+        /* Combined adjustment for top-right edge */
+        .tooltip-bottom.tooltip-right:hover .custom-tooltip, .tooltip-bottom.tooltip-right.active .custom-tooltip { transform: translateY(10px); }
         
         /* Use a loop or dynamic generation for staggered delays if using a CSS preprocessor, 
            otherwise standard nth-child is best for raw CSS. */
