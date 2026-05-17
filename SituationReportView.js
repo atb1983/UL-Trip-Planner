@@ -261,6 +261,7 @@ const SituationReportView = {
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
 
+    let lastDate = null;
     cols.forEach((c, i) => {
       const isNow = c.label === "NOW";
 
@@ -277,11 +278,15 @@ const SituationReportView = {
       const rStyle = this._getWeatherMetricStyle(rVal, 'rain');
       const hStyle = this._getWeatherMetricStyle(hVal, 'hum');
 
+      // Day Boundary Logic: Add a distinct separator when the date changes between columns
+      const isNewDay = lastDate && c.date !== lastDate;
+      lastDate = c.date;
+
       const isHazard = c.severity > 0;
-      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ HAZARD ALERT</b><br>${c.hazard}</div>` : "";
+      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ ${c.label} ALERT</b><br>${c.hazard}</div>` : "";
       const alignClass = (i === 0) ? "tooltip-left" : (i === cols.length - 1 ? "tooltip-right" : "");
 
-      const borderStyle = (!isAdaptive && i < cols.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
+      const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
       const opacity = isNow ? '1' : '0.85';
       
       // Color Grading based on column context
@@ -295,7 +300,7 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isHazard ? 'has-tooltip' : ''} ${alignClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease;">
+        <div class="weather-briefing-col dashboard-card-animate ${isHazard ? 'has-tooltip' : ''} ${alignClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease;">
           ${tooltipHtml}
           ${hazardBadge}
           <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
@@ -810,36 +815,51 @@ const SituationReportView = {
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
     
+    console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
     const rows = days.map(day => {
       if (!day || !day.peak) return "";
       
       const highVal = Math.round(parseFloat(day.peak.temp || 0));
-      const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
+      const lowVal = Math.round(parseFloat(day.cold?.temp || highVal)); // Fallback to high if cold is missing
       const windVal = parseInt(day.peak.wind || 0);
       const rainVal = parseInt(day.peak.rain || 0);
+      const humVal = parseInt(day.peak.humidity || 0);
       const condition = day.peak.condition || "Clear";
       
       const highStyle = this._getWeatherMetricStyle(highVal, 'temp');
       const lowStyle = this._getWeatherMetricStyle(lowVal, 'temp');
       const windStyle = this._getWeatherMetricStyle(windVal, 'wind');
       const rainStyle = this._getWeatherMetricStyle(rainVal, 'rain');
+      const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
+      
+      const isHazard = day.peak.severity > 0;
+      const tooltipHtml = isHazard ? `<div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>⚠️ HAZARD ALERT</b><br>${day.peak.hazard}</div>` : "";
+      const hazardClass = isHazard ? 'has-tooltip' : '';
+      const pulseClass = isHazard ? 'vis-alert-pulse' : ''; // For the pulsing effect
+
+      let conditionStyle = '';
+      if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
+      else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
 
       // Styling adjustments for readability and impact
-      const cellPadding = "12px 6px";
-      const borderStyle = "border-bottom: 1px solid rgba(255,255,255,0.1);";
+      const cellPadding = "14px 8px"; // Slightly more padding
+      const borderStyle = "border-bottom: 1px solid rgba(255,255,255,0.15);"; // Stronger separator
 
       return `
-      <div class="gear-row" style="display: table-row; font-size: 14px;">
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 45px;"><b>${day.weekday}</b></div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 65px; color: #777;">${day.dateLabel}</div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 35px; text-anchor: center; font-size: 20px;">${SituationReportView.getWeatherEmoji(condition)}</div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 115px;">
+      <div class="gear-row" style="display: table-row; font-size: 15px;">
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 50px;"><b>${day.weekday}</b></div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 70px; color: #bbb;">${day.dateLabel}</div>
+        <div class="gear-cell ${hazardClass}" ${isHazard ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 40px; text-align: center; font-size: 22px; position: relative;">
+          ${tooltipHtml}
+          <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition)}</span>
+        </div>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} width: 120px;">
           <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.2;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
         </div>
-        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} opacity: 0.9; line-height: 1.3;">
-          <div style="font-weight: 700;">${condition}</div>
-          <div style="font-size: 11px; opacity: 0.6; margin-top: 3px; font-family: monospace;">
-            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 4px; opacity: 0.2;">|</span> <span style="${rainStyle}">🌧️ ${rainVal}%</span>
+        <div class="gear-cell" style="display: table-cell; padding: ${cellPadding}; ${borderStyle} opacity: 0.9; line-height: 1.4;">
+          <div style="font-weight: 700; ${conditionStyle}">${condition}</div>
+          <div style="font-size: 12px; opacity: 0.6; margin-top: 4px; font-family: monospace;">
+            <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 3px; opacity: 0.2;">|</span> <span style="${rainStyle}">🌧️ ${rainVal}%</span> <span style="margin: 0 3px; opacity: 0.2;">|</span> <span style="${humStyle}">💧 ${humVal}%</span>
           </div>
         </div>
       </div>
