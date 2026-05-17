@@ -184,30 +184,80 @@ const SituationReportView = {
   },
 
   /**
+   * Renders the astronomical solar ribbon for the weather card.
+   */
+  renderSolarRibbon(w) {
+    if (!w || w.sunriseRaw === undefined) return "";
+    const now = Math.floor(Date.now() / 1000);
+    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
+    const total = w.sunsetRaw - w.sunriseRaw;
+    const elapsed = Math.max(0, now - w.sunriseRaw);
+    const pct = Math.min(100, Math.round((elapsed / total) * 100));
+    
+    let remainingText = "0h 0m";
+    if (isDay) {
+       const diff = w.sunsetRaw - now;
+       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    }
+
+    const sunColor = APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD;
+
+    return `
+      <div class="solar-ribbon dashboard-card-animate" style="padding: 0 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
+          <span>${isDay ? '☀️ Daylight' : '🌙 Night Ops'} Remaining: <b style="color: ${isDay ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
+          <span style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
+            🌄 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
+          </span>
+        </div>
+        <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
+          <div style="width: ${isDay ? pct : 100}%; height: 100%; background: ${isDay ? sunColor : '#333'}; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 10px ${isDay ? sunColor + '44' : 'transparent'};"></div>
+        </div>
+      </div>
+    `;
+  },
+
+  /**
    * Renders a dynamic weather grid for the briefing card.
-   * Supports horizontal scrolling and variable columns for multi-day trips.
+   * Adaptive Layout: Switches from a fixed grid (2-3 items) to horizontal scroll (4+ items).
    */
   renderWeatherBriefingGrid(cols) {
-    console.log(`> [VIEW] renderWeatherBriefingGrid started. Columns provided: ${cols?.length || 0}`);
     if (!cols || cols.length === 0) return "";
 
-    let html = `<div class="weather-briefing-scroll-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;">`;
-    html += `<div style="display: flex; gap: 12px; min-width: max-content;">`;
+    const isAdaptive = cols.length <= 3;
+    const containerStyle = isAdaptive 
+      ? `display: grid; grid-template-columns: repeat(${cols.length}, 1fr); gap: 12px; margin: 10px 0;`
+      : `display: flex; gap: 12px; min-width: max-content;`;
+
+    const wrapperStyle = isAdaptive
+      ? `margin: 10px 0;`
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;`;
+
+    let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
+    html += `<div style="${containerStyle}">`;
 
     cols.forEach((c, i) => {
-      console.log(`> [VIEW] Rendering Weather Column [${i}]: ${c.label} | Temp: ${c.temp} | Feel: ${c.feel} | Icon: ${c.icon}`);
       const isNow = c.label === "NOW";
-      const borderStyle = i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
+      const borderStyle = (!isAdaptive && i < cols.length - 1) ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
       const opacity = isNow ? '1' : '0.85';
-      const bgColor = isNow ? 'rgba(52, 152, 219, 0.05)' : 'transparent';
-      const accent = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
+      
+      // Color Grading based on column context
+      let colBg = 'transparent';
+      if (isNow) colBg = 'rgba(52, 152, 219, 0.08)';
+      else if (c.label.includes("MAX")) colBg = 'rgba(241, 196, 15, 0.04)';
+      else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = 'rgba(162, 155, 254, 0.04)';
+
+      const accent = c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color);
+      
+      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col" style="flex: 0 0 95px; text-align: center; padding: 10px 8px; ${borderStyle} background: ${bgColor}; border-radius: 8px; opacity: ${opacity};">
+        <div class="weather-briefing-col dashboard-card-animate" style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} background: ${colBg}; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease;">
+          ${hazardBadge}
           <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 8px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
-          <div style="font-size: 26px; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: 15px; font-weight: 800; color: #fff;">${c.temp}</div>
+          <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
+          <div style="font-size: ${isAdaptive ? '19px' : '15px'}; font-weight: 800; color: #fff;">${c.temp}</div>
           <div style="font-size: 9px; opacity: 0.6; font-style: italic; margin-bottom: 8px;">${c.feel}</div>
           <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 9px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
             <div>💨 ${c.wind}</div>
@@ -219,6 +269,13 @@ const SituationReportView = {
 
     html += `</div></div>`;
     html += `<style>
+      .weather-briefing-col:hover { 
+        transform: scale(1.05); 
+        z-index: 10; 
+        background: rgba(255,255,255,0.1) !important;
+        border-color: rgba(255,255,255,0.2) !important;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+      }
       .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
       .weather-briefing-scroll-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
     </style>`;
