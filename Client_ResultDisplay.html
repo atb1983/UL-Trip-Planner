@@ -451,7 +451,7 @@ function globalUpdateWeatherCard(r) {
  */
 function globalUpdateTacticalPulseCard(r) {
   // 1. Update Minimized Card Header (Dashboard Grid Mode)
-  const snapshotSev = document.getElementById('tactical-pulse-snapshot-severity');
+  const snapshotSev = document.getElementById('tactical-pulse-summary');
   if (snapshotSev && r.snapshots) {
     const intel = r.snapshots.intel || "";
     const isCritical = intel === "CRITICAL";

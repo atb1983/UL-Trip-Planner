@@ -99,8 +99,16 @@ const WeatherProcessingService = {
     if (maxSeverity === 2 || score <= 50) color = "#e74c3c";
     else if (maxSeverity === 1 || score <= 80) color = "#f1c40f";
 
+    // Generate textual recommendation based on safety score and severity
+    let recommendation = "STABLE: Optimal Conditions.";
+    if (maxSeverity === 2 || score <= 50) recommendation = "CRITICAL: Avoid if possible.";
+    else if (score < 70) recommendation = "ALERT: Challenging Conditions.";
+    else if (maxSeverity === 1 || score < 90) recommendation = "CAUTION: Good Conditions.";
+
+    explanation = `<b>${recommendation}</b>\n\n` + explanation;
+
     return { 
-      missionScore: score, scoreExplanation: explanation, scoreColor: color,
+      missionScore: score, scoreExplanation: explanation, scoreColor: color, generalAdvice: recommendation,
       value: score, explanation: explanation, color: color,
       pulseClass: (maxSeverity === 2 || score < 40) ? "vis-alert-pulse" : "",
       alertIcon: (maxSeverity === 2 || score < 40) ? "⚠️ " : ""

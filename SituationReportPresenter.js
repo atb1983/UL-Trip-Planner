@@ -322,7 +322,7 @@ const SituationReportPresenter = {
           `🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>` +
         `</div>` +
         TripDashboardComponent.renderBriefing({ 
-          score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
+          score: score, 
           modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
           currentWeather: { 
             temp: check.temp, condition: check.condition || "Clear", 
@@ -621,13 +621,6 @@ const SituationReportPresenter = {
     if (severity === 2) return "severe";
     if (severity === 1) return "caution";
     return "stable";
-  },
-
-  _getGeneralTripAdvice(score) {
-    if (score >= 90) return "STABLE: Optimal Conditions.";
-    if (score >= 70) return "CAUTION: Good Conditions.";
-    if (score >= 50) return "ALERT: Challenging Conditions.";
-    return "CRITICAL: Avoid if possible.";
   },
 
   /**
