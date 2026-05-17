@@ -372,10 +372,12 @@ function globalUpdateWeatherCard(r) {
   }
 
   // 1. Dynamic Content Injection (Grid and Table)
+  const pSolar = document.getElementById('weather-solar-ribbon-injection');
   const pGrid = document.getElementById('weather-briefing-grid-injection');
   const pTable = document.getElementById('weather-forecast-table-container');
 
-  console.log("> [CLIENT] DOM targets found - Grid:", !!pGrid, 'Table:', !!pTable);
+  console.log(`> [CLIENT] DOM targets found - Solar:`, !!pSolar, 'Grid:', !!pGrid, 'Table:', !!pTable);
+  if (pSolar) pSolar.innerHTML = r.solarRibbonHtml || "";
   if (pGrid) pGrid.innerHTML = weatherBriefingHtml || "";
   if (pTable) pTable.innerHTML = forecastContentHtml || "";
   if (pGrid && weatherBriefingHtml) console.log(`> [CLIENT] Injected weather briefing HTML (${weatherBriefingHtml.length} chars).`);
