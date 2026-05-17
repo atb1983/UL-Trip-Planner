@@ -105,8 +105,6 @@ const WeatherProcessingService = {
     else if (score < 70) recommendation = "ALERT: Challenging Conditions.";
     else if (maxSeverity === 1 || score < 90) recommendation = "CAUTION: Good Conditions.";
 
-    explanation = `<b>${recommendation}</b>\n\n` + explanation;
-
     return { 
       missionScore: score, scoreExplanation: explanation, scoreColor: color, generalAdvice: recommendation,
       value: score, explanation: explanation, color: color,

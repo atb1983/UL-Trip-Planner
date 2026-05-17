@@ -40,7 +40,7 @@ const TripDashboardComponent = {
     }
 
     const weatherHtml = cur ? `
-      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right; overflow: visible;">             
+      <div style="display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible;">             
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
@@ -107,9 +107,9 @@ const TripDashboardComponent = {
               ${refreshBtn}
             </div>
           </div>
-          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; overflow: visible;">
-            ${missionScoreBadge}
+          <div style="display: flex; align-items: center; gap: 24px; overflow: visible;">
             ${weatherHtml}
+            ${missionScoreBadge}
           </div>
         </div>
         <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">

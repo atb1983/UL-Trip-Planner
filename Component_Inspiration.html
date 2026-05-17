@@ -52,7 +52,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    min-height: 160px;
+    min-height: 220px;
     border-radius: 12px;
     padding: 20px;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -62,6 +62,10 @@
     cursor: pointer;
     text-align: left;
     animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .featured-inspiration-card:hover {
+    background-position: center 60% !important;
   }
 
   @keyframes inspEntrance {
@@ -195,7 +199,7 @@ function globalGenerateInspiration(hasLastAdventure) {
     
     const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
     inspSlot.innerHTML = `
-      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 100%), url('${safeImg}'), url('${fallbackImg}'); background-size: cover; background-position: center;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val.replace(/'/g, "\\'")}', '${time.val}')">
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.95) 100%), url('${safeImg}'), url('${fallbackImg}'); background-size: cover; background-position: center;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val.replace(/'/g, "\\'")}', '${time.val}')">
          <div style="position: absolute; top: 10px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 14px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px; width: fit-content;">✨ INSPIRATION</div>
          
          <div class="insp-content-left" style="flex: 1; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; margin-top: 15px;">

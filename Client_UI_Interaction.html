@@ -602,7 +602,7 @@ function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
     btnEl.style.pointerEvents = 'none';
-    btnEl.innerHTML = '<span class="mgmt-icon">⌛</span><span class="mgmt-label">Loading Locations...</span>';
+    btnEl.innerHTML = '<span class="mgmt-icon">⌛</span>';
   }
 
   google.script.run
@@ -1488,13 +1488,58 @@ function globalOpenGearSheet() { // Global function
 window.globalOpenGearSheet = globalOpenGearSheet;
 window.openGearSheet = globalOpenGearSheet;
 
-function globalClearCache() { // Global function
-  if (!confirm("Clear all local data and results?")) return;
-  document.getElementById('result-view').classList.add('hidden');
-  document.getElementById('loader').classList.remove('hidden');
-  localStorage.clear(); // Clear all client-side data
-  location.reload(true); // Force hard reload to bypass browser cache
+function globalClearCache() {
+  showConfirmDialog(
+    "PERFORM FACTORY RESET?",
+    "This will permanently delete all saved locations, gear overrides, and cached mission data. The application will return to its original state. Proceed?",
+    "YES, WIPE EVERYTHING",
+    "CANCEL",
+    "globalExecuteFullReset",
+    "🗑️",
+    "#e74c3c"
+  );
 }
+
+function globalExecuteFullReset() {
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  document.getElementById('loader').classList.remove('hidden');
+
+  // 1a. Force UI back to Step 1 and hide results immediately 
+  // This prevents Step 3 or the Dashboard from showing during the reload transition
+  document.querySelectorAll('.setup-step').forEach(s => s.classList.add('hidden'));
+  const step1 = document.getElementById('step-1');
+  if (step1) step1.classList.remove('hidden');
+
+  // 1. Wipe client-side persistent storage
+  console.log("> [SYSTEM] Purging all client-side properties and preferences...");
+  localStorage.clear();
+  sessionStorage.clear();
+
+  // 1b. Force-clear all DOM input states to prevent browser form recovery on reload
+  const allInputs = document.querySelectorAll('input, select, textarea');
+  allInputs.forEach(input => {
+    if (input.type === 'checkbox' || input.type === 'radio') input.checked = false;
+    else input.value = '';
+    // Clear technical metadata stored in datasets (lat, lon, validation status)
+    Object.keys(input.dataset).forEach(key => delete input.dataset[key]);
+  });
+
+  // 1c. Reset critical in-memory state variables and navigation defaults
+  lastApiResult = null;
+  window.isMissionLocked = false;
+  window.isMissionCompleted = false;
+  missionReadyToastFired = false;
+  window.currentJournalPhaseIdx = 0;
+  localStorage.setItem('show_dashboard_on_load', 'false'); // Force wizard start
+
+  // 2. Trigger server-side wipe (CacheService & UserProperties)
+  google.script.run
+    .withSuccessHandler(() => { location.reload(true); })
+    .withFailureHandler(() => { location.reload(true); }) // Force reload even if RPC fails
+    .clearAllCaches();
+}
+window.globalExecuteFullReset = globalExecuteFullReset;
 
 window.globalClearCache = globalClearCache;
 window.clearCache = globalClearCache;
