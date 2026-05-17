@@ -177,6 +177,9 @@ const TripDashboardComponent = {
         .has-tooltip, .mission-score-badge {
           position: relative;
         }
+        .has-tooltip:hover, .has-tooltip.active {
+          z-index: 1000 !important;
+        }
         .custom-tooltip, .score-tooltip {
           position: absolute;
           bottom: 115%;
@@ -198,7 +201,7 @@ const TripDashboardComponent = {
           min-width: 140px;
           max-width: 250px;
         }
-        .has-tooltip.active .custom-tooltip, .mission-score-badge.active .score-tooltip {
+        .has-tooltip:hover .custom-tooltip, .has-tooltip.active .custom-tooltip, .mission-score-badge:hover .score-tooltip, .mission-score-badge.active .score-tooltip {
           visibility: visible;
           opacity: 1;
           transform: translateX(-50%) translateY(-10px);
