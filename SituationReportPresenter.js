@@ -313,6 +313,7 @@ const SituationReportPresenter = {
           intensityIndicator, sleepMode, crew: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
           navigationStepsHtml, // Also pass it here for the briefingHtml
+          solarRibbonHtml: solarRibbonHtml,
           missionTitle: answers?.journal?.title || null,
           backgroundImage: environmentalTrendsBg
         }) +
