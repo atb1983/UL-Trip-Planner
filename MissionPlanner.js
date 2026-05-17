@@ -13,9 +13,8 @@ class MissionPlanner {
     const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0;
 
-    // Convert categorical duration to numeric hours for dynamic scaling
-    const durationMap = { 'quick': 4, 'day': 14, 'overnight': 36 };
-    const durationHours = typeof duration === 'number' ? duration : (durationMap[duration] || 14);
+    // Single Source of Truth: Convert label to numeric hours immediately
+    const durationHours = typeof duration === 'number' ? duration : (APP_CONSTANTS.DURATION_MAP[duration] || 14);
 
     const userOverrides = clientOverrides; // Use client-provided overrides
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
@@ -164,10 +163,10 @@ class MissionPlanner {
     return WeatherProcessingService.determineWeatherBasedExtras(weather, res, APP_CONSTANTS.BASE_GEAR);
   }
 
-  _compileFinalGearList(result, nutrition, weather, duration, GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames) {
+  _compileFinalGearList(result, nutrition, weather, durationHours, GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames) {
     let filteredBase = [...APP_CONSTANTS.BASE_GEAR]; // Uses APP_CONSTANTS
 
-    if (duration !== 'overnight') {
+    if (durationHours < 18) {
       // Remove items that are strictly for overnight/multi-day hygiene and shelter
       filteredBase = filteredBase.filter(item => !APP_CONSTANTS.OVERNIGHT_ONLY_GEAR.some(p => item.name.includes(p)));
 
@@ -175,7 +174,7 @@ class MissionPlanner {
       filteredBase.push({ name: "Daypack 🎒", weight: 0.35 });
     }
 
-    if (duration === 'quick') {
+    if (durationHours <= 6) {
       // Powerbanks are unnecessary for short 3-hour windows
       filteredBase = filteredBase.filter(item => !item.name.includes("Powerbank"));
 

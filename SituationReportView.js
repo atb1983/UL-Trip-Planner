@@ -183,6 +183,47 @@ const SituationReportView = {
     `;
   },
 
+  /**
+   * Renders a dynamic weather grid for the briefing card.
+   * Supports horizontal scrolling and variable columns for multi-day trips.
+   */
+  renderWeatherBriefingGrid(cols) {
+    if (!cols || cols.length === 0) return "";
+
+    let html = `<div class="weather-briefing-scroll-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 0 10px 10px 10px;">`;
+    html += `<div style="display: flex; gap: 12px; min-width: max-content;">`;
+
+    cols.forEach((c, i) => {
+      const isNow = c.label === "NOW";
+      const borderStyle = i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.06);' : '';
+      const opacity = isNow ? '1' : '0.85';
+      const bgColor = isNow ? 'rgba(52, 152, 219, 0.05)' : 'transparent';
+      const accent = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
+
+      html += `
+        <div class="weather-briefing-col" style="flex: 0 0 95px; text-align: center; padding: 10px 8px; ${borderStyle} background: ${bgColor}; border-radius: 8px; opacity: ${opacity};">
+          <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
+          ${c.time ? `<div style="font-size: 8px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
+          <div style="font-size: 26px; margin: 4px 0;">${c.icon}</div>
+          <div style="font-size: 15px; font-weight: 800; color: #fff;">${c.temp}</div>
+          <div style="font-size: 9px; opacity: 0.6; font-style: italic; margin-bottom: 8px;">${c.feel}</div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 9px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
+            <div>💨 ${c.wind}</div>
+            <div>🌧️ ${c.rain}</div>
+            <div>💧 ${c.hum}</div>
+          </div>
+        </div>`;
+    });
+
+    html += `</div></div>`;
+    html += `<style>
+      .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
+      .weather-briefing-scroll-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+    </style>`;
+    
+    return html;
+  },
+
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
     const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
@@ -197,7 +238,7 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, durationHours) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -213,7 +254,7 @@ const SituationReportView = {
       });
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);
-      const rangeTxt = (dayData && duration !== 'quick') ? ` — ` +
+      const rangeTxt = (dayData && durationHours > 6) ? ` — ` +
         `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position:relative; cursor:help; font-weight:normal;">` +
           `📈 ${dayData.peak.feel}` +
           `<div class="custom-tooltip" style="width:140px;"><b>Peak Thermal Window</b><br>Expected high: ${dayData.peak.feel}</div>` +
@@ -225,7 +266,7 @@ const SituationReportView = {
         `</span>` : "";
       
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
-      const headerTitle = (duration === 'quick' && i === 0)
+      const headerTitle = (durationHours <= 6 && i === 0)
         ? `${dInfo.icon} <span style="color:${APP_CONSTANTS.COLORS.TEXT_MAIN};">TIMELINE</span> <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">• ${dInfo.weekday} ${dInfo.date}</small>`
         : `${dInfo.icon} ${dInfo.label} • ${dInfo.weekday} <small style="font-weight:600; color: ${APP_CONSTANTS.COLORS.TEXT_LIGHT_GRAY};">${dInfo.date}</small>`;
 
@@ -665,6 +706,8 @@ const SituationReportView = {
 
   renderForecastContent(days) {
     if (!days || days.length === 0) return "";
+    console.log(`> [FORECAST_CARD] renderForecastContent received ${days.length} days.`);
+    console.log(`> [FORECAST_CARD] Days data:`, JSON.stringify(days));
     const rows = days.map(day => {
       const high = Math.round(parseFloat(day.peak?.temp || 0));
       const low = Math.round(parseFloat(day.cold?.temp || 0));
