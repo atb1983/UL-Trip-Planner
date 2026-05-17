@@ -149,7 +149,15 @@ const SituationReportPresenter = {
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
     const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice);
-    const adviceHtml = adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("");
+
+    // Group advice by logical categories for improved readability
+    const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
+    const adviceHtml = typeOrder.map(type => {
+      const items = adviceList.filter(a => a.type === type);
+      if (items.length === 0) return "";
+      const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title)).join("");
+      return SituationReportView.renderAdviceGroup(type, rows);
+    }).join("");
 
     const snapshots = {
       intel: maxWeatherSeverity === 2 ? "⚠️ IMPORTANT" : (warningCount > 0 ? `⚠️${warningCount}` : "STABLE"),
@@ -173,7 +181,7 @@ const SituationReportPresenter = {
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
 
-    const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
+    const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
     const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity);

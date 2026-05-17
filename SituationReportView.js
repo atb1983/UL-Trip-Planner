@@ -22,6 +22,57 @@ const SituationReportView = {
   },
 
   /**
+   * Renders a single advice entry as a light row.
+   */
+  renderAdviceRow(text, type, title) {
+    const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
+    const color = this.getCategoryColor(category);
+    const titleHtml = title ? `<b style="color: ${color}; font-size: 10px; text-transform: uppercase; margin-right: 4px;">${title}:</b>` : '';
+    return `
+      <div class="advice-row">
+        ${titleHtml}<span style="opacity: 0.9;">${text}</span>
+      </div>`;
+  },
+
+  /**
+   * Wraps multiple advice rows into a themed category group.
+   */
+  renderAdviceGroup(type, rowsHtml) {
+    const typeToLabel = {
+      'warning': '🚨 Safety & Alerts',
+      'weather': '🌦️ Meteorological',
+      'dog': '🐾 Canine Tactics',
+      'rural': '🚜 Regional & Rural',
+      'tip': '🚀 Rocket Tips',
+      'nutrition': '🍎 Nutrition',
+      'clothing': '🧥 Gear Logistics'
+    };
+    const typeToCategory = {
+      'warning': 'medical',
+      'weather': 'thermal',
+      'dog': 'other',
+      'rural': 'environment',
+      'tip': 'strategy',
+      'nutrition': 'nutrition',
+      'clothing': 'logistics'
+    };
+    const label = typeToLabel[type] || '💡 General Advice';
+    const category = typeToCategory[type] || 'logistics';
+    const color = this.getCategoryColor(category);
+
+    return `
+      <div class="advice-group dashboard-card-animate" id="advice-group-${type}" style="margin-bottom: 25px;">
+        <div class="advice-group-header" onclick="globalToggleAdviceGroup('${type}')" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; margin-left: 5px;">
+          <span>${label}</span>
+          <span class="advice-toggle-icon">▼</span>
+        </div>
+        <div class="insight-sub-group advice-content">
+          ${rowsHtml}
+        </div>
+      </div>`;
+  },
+
+  /**
    * Renders a "Pack All" toggle icon for section headers.
    */
   renderPackAllIcon(sectionId) {
@@ -1223,13 +1274,18 @@ const SituationReportView = {
     `;
   },
 
-  renderAdviceSectionContent(adviceHtml) {
+  renderAdviceSectionContent(adviceHtml, isNewTrip = false) {
     if (!adviceHtml) return "";
     return `
       <div style="margin-top:8px;">${adviceHtml}</div>
       <div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">
         📍 Curated tactical recommendations and ultralight tips.
       </div>
+      <script>
+        if (window.globalInitAdviceToggles) {
+          globalInitAdviceToggles(${isNewTrip});
+        }
+      </script>
     `;
   },
 

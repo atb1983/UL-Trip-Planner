@@ -368,6 +368,33 @@
       .addAstroEventToCalendar(name, iso);
   }
   window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
+
+  function globalToggleAdviceGroup(type) {
+    const group = document.getElementById('advice-group-' + type);
+    if (!group) return;
+    const isCollapsed = group.classList.toggle('collapsed');
+    
+    // Persist state
+    let states = JSON.parse(localStorage.getItem('ul_advice_toggles') || '{}');
+    states[type] = isCollapsed;
+    localStorage.setItem('ul_advice_toggles', JSON.stringify(states));
+  }
+  window.globalToggleAdviceGroup = globalToggleAdviceGroup;
+
+  function globalInitAdviceToggles(isNewTrip) {
+    if (isNewTrip) {
+      localStorage.removeItem('ul_advice_toggles');
+      return;
+    }
+    const states = JSON.parse(localStorage.getItem('ul_advice_toggles') || '{}');
+    Object.keys(states).forEach(type => {
+      if (states[type]) {
+        const group = document.getElementById('advice-group-' + type);
+        if (group) group.classList.add('collapsed');
+      }
+    });
+  }
+  window.globalInitAdviceToggles = globalInitAdviceToggles;
 </script>
 
 <style>

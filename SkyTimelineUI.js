@@ -566,8 +566,20 @@ const SkyTimelineUI = {
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
         .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .env-outlook-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
-        .insight-sub-group { background: rgba(255, 255, 255, 0.03); border-radius: 10px; padding: 4px 12px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.03); }
-        .insight-row { padding: 10px 0 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .insight-sub-group { 
+          background: rgba(255, 255, 255, 0.04); 
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border-radius: 12px; 
+          padding: 4px 15px; 
+          margin-bottom: 18px; 
+          border: 1px solid rgba(255,255,255,0.03); 
+        }
+        .insight-row { 
+          padding: 10px 0 10px 8px; 
+          border-bottom: 1px solid rgba(255,255,255,0.05); 
+          font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
         .insight-row:last-child { border-bottom: none; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
