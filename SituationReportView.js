@@ -371,7 +371,8 @@ const SituationReportView = {
 
       const accent = isNow ? '#2ecc71' : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
-      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
+      const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
+      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">${sevIcon}</div>` : "";
 
       html += `
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
@@ -1081,7 +1082,8 @@ const SituationReportView = {
       
       const isHazard = day.peak.severity > 0;
       const inlineForecastSeverityIcon = isHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
-      const hazardBadge = isHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">⚠️</div>` : "";
+      const sevIcon = day.peak.severity === 2 ? '🚨' : '⚠️';
+      const hazardBadge = isHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">${sevIcon}</div>` : "";
 
       // Comprehensive Tooltip Data
       let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +

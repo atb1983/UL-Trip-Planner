@@ -160,7 +160,7 @@ const SituationReportPresenter = {
     }).join("");
 
     const snapshots = {
-      intel: maxWeatherSeverity === 2 ? "⚠️ CRITICAL" : (warningCount > 0 ? `⚠️ ${warningCount} ALERT${warningCount !== 1 ? 'S' : ''}` : "STABLE"),
+      intel: maxWeatherSeverity === 2 ? "🚨 CRITICAL" : (warningCount > 0 ? "⚠️ ALERT" : "STABLE"),
       pitch: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
       tips: warningCount > 0 ? `${warningCount} IMPORTANT TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
