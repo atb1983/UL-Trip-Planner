@@ -74,6 +74,13 @@ const ServiceRegistry = {
       this._instances.astroEvents = AstroEventsService; // AstroEventsService is a static object
     }
     return this._instances.astroEvents;
+  },
+
+  getCalendarService() {
+    if (!this._instances.calendar) {
+      this._instances.calendar = CalendarService;
+    }
+    return this._instances.calendar;
   }
 };
 
@@ -383,10 +390,36 @@ function getLunarForecastData(location = null, mode = null) {
 }
 
 /**
- * RPC to add an astronomical event to the user's default Google Calendar.
+ * RPC to add an astronomical event to the user's selected Google Calendar.
  */
 function addAstroEventToCalendar(name, dateString, description = "") {
-  return WeatherCoordinator.addAstroEventToCalendar(name, dateString, description);
+  try {
+    return ServiceRegistry.getCalendarService().addEvent(name, dateString, description);
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to fetch the list of user's Google Calendars.
+ */
+function getUserCalendars() {
+  try {
+    return ServiceRegistry.getCalendarService().getUserCalendars();
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to set the user's preferred Google Calendar ID.
+ */
+function setSelectedCalendarId(id) {
+  try {
+    return ServiceRegistry.getCalendarService().setSelectedCalendarId(id);
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
 }
 
 /**

@@ -933,10 +933,13 @@ const SituationReportView = {
       const dateStr = eDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
       const iso = eDate.toISOString();
       const skyUrl = coords ? `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
+      const escapedName = primaryEvent.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalAddAstroEventToCalendar(this, '${escapedName}', '${iso}')" title="Add to Google Calendar">📅</span>`;
+
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">
-            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 13px;">${dateStr}</div>
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 13px;">${dateStr}${calBtn}</div>
             <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
               <b>Primary Event: ${primaryEvent.name}</b> 
               ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}

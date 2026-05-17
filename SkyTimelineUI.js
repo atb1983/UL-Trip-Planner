@@ -212,6 +212,12 @@ const SkyTimelineUI = {
         return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🌌</a>`;
       };
 
+      const getCalendarBtn = (name, dateObj) => {
+        const iso = dateObj.toISOString();
+        const escaped = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return `<span class="sky-calendar-link" onclick="globalAddAstroEventToCalendar(this, '${escaped}', '${iso}')" title="Add to Google Calendar">📅</span>`;
+      };
+
       if (activeToday) {
         let icon = '✨', color = 'inherit';
         if (activeToday.type === 'meteor') { icon = '🌠'; color = 'var(--sun)'; }
@@ -224,7 +230,7 @@ const SkyTimelineUI = {
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
         // Focus on a single primary event per day for clarity in the summary
-        skyInsights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        skyInsights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -261,7 +267,7 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        skyInsights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        skyInsights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
@@ -510,6 +516,8 @@ const SkyTimelineUI = {
         .astro-insights-header:hover { opacity: 0.8; transform: translateX(3px); }
         .sky-map-link { text-decoration: none; font-size: 14px; margin-left: 6px; opacity: 0.6; transition: all 0.2s; display: inline-block; vertical-align: middle; }
         .sky-map-link:hover { opacity: 1; transform: scale(1.2); }
+        .sky-calendar-link { cursor: pointer; font-size: 12px; margin-left: 4px; opacity: 0.6; transition: all 0.2s; display: inline-block; vertical-align: middle; }
+        .sky-calendar-link:hover { opacity: 1; transform: scale(1.2); }
         .lunar-insights-header { font-size: 11px; font-weight: 900; color: #a29bfe; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .lunar-insights-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .astro-insights-header.quality-excellent { color: #f1c40f !important; text-shadow: 0 0 10px rgba(241, 196, 15, 0.4); }
