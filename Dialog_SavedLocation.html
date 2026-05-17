@@ -597,23 +597,35 @@
           }
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          // Recover sort preference
-          const savedSort = localStorage.getItem('bucket_sort_pref');
-          if (savedSort) {
-            this.state.sortBy = savedSort;
-            const sortSelect = document.querySelector('.sort-select');
-            if (sortSelect) sortSelect.value = savedSort;
+          // 1. Recover Reference Context from Cache
+          const cachedCoords = localStorage.getItem('user_location_coords');
+          const cachedName = localStorage.getItem('user_location_name');
+          const modalRefInput = document.getElementById('modalRefInput');
+
+          if (cachedCoords && cachedCoords !== "null") {
+            try { 
+              this.state.coords = JSON.parse(cachedCoords); 
+              if (modalRefInput && !modalRefInput.value) {
+                if (cachedName && cachedName !== "null") {
+                  // Attach validation metadata BEFORE initializing component
+                  modalRefInput.value = cachedName;
+                  modalRefInput.dataset.validated = 'true';
+                  modalRefInput.dataset.lat = this.state.coords.lat;
+                  modalRefInput.dataset.lon = this.state.coords.lon;
+                  modalRefInput.dataset.resolvedName = cachedName;
+                }
+              }
+            } catch(e) {}
           }
 
-          // Initialize Reusable Location Detection Components
+          // 2. Initialize Reusable Location Detection Components
           const initLoc = window.globalInitLocationDetection || window.parent?.globalInitLocationDetection;
-          const modalRefInput = document.getElementById('modalRefInput');
           const modalRefIcon = document.getElementById('modal-input-type-icon');
           const modalRefValidate = document.getElementById('modalRefValidate');
           const modalRefGps = document.getElementById('modal-gps-trigger');
           
           if (initLoc) initLoc(modalRefInput, modalRefIcon, modalRefValidate, modalRefGps, (res) => {
-            // Specific Base behavior: Update shared reference and re-render Saved list
+            // Specific Base behavior: Update shared reference and re-render list
             this.state.coords = { lat: res.lat, lon: res.lon };
             localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
             localStorage.setItem('user_location_name', res.name);
@@ -623,37 +635,7 @@
           const locationInput = document.getElementById('locationInput');
           const locationInputIcon = document.getElementById('locationInputIcon');
           const locationValidate = document.getElementById('locationValidate');
-          
           if (initLoc) initLoc(locationInput, locationInputIcon, locationValidate);
-
-          // This ensures this.state.coords is always up-to-date for distance calculations
-          const cachedCoords = localStorage.getItem('user_location_coords');
-          const cachedName = localStorage.getItem('user_location_name');
-
-          if (cachedCoords && cachedCoords !== "null") {
-            console.log("> [BUCKET-V2] init: Found cached user location in localStorage.");
-            console.log("> [BUCKET-V2] Startup: Using cached reference coordinates:", cachedCoords);
-            try { 
-              this.state.coords = JSON.parse(cachedCoords); 
-              
-              const modalInput = document.getElementById('modalRefInput');
-              if (modalInput && !modalInput.value) {
-                if (cachedName && cachedName !== "null") {
-                  modalInput.value = cachedName;
-                  modalInput.dataset.validated = 'true';
-                  modalInput.dataset.lat = this.state.coords.lat;
-                  modalInput.dataset.lon = this.state.coords.lon;
-                  modalInput.dataset.resolvedName = cachedName;
-                } else {
-                  // Proactively resolve coordinates to name for the search center
-                  this.server.withSuccessHandler(res => {
-                    const name = (res && typeof res === 'object') ? res.name : res;
-                    if (name) modalInput.value = name;
-                  }).reverseGeocode(this.state.coords.lat, this.state.coords.lon);
-                }
-              }
-            } catch(e) {}
-          }
 
           // Fast Load Stage: Fetch saved favorites immediately
           this.server.withSuccessHandler(places => {
