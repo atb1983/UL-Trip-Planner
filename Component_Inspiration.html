@@ -61,6 +61,12 @@
     background-color: #111; /* Baseline fallback for 404/broken images */
     cursor: pointer;
     text-align: left;
+    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes inspEntrance {
+    from { opacity: 0; filter: blur(20px) brightness(0.8); transform: scale(0.99); }
+    to { opacity: 1; filter: blur(0) brightness(1); transform: scale(1); }
   }
 
   .insp-loader {
@@ -148,10 +154,10 @@ function globalGenerateInspiration(hasLastAdventure) {
 
     // 4. Adventure Idea Generator
     const activities = [
-      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: window.ADVENTURE_IMAGES[8] },
-      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️", img: window.ADVENTURE_IMAGES[2] },
-      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴", img: window.ADVENTURE_IMAGES[11] },
-      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃", img: window.ADVENTURE_IMAGES[4] }
+      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶" },
+      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️" },
+      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴" },
+      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃" }
     ];
     const timeOpts = [
       { label: "today", val: "0" },
@@ -189,9 +195,9 @@ function globalGenerateInspiration(hasLastAdventure) {
     
     const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
     inspSlot.innerHTML = `
-      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 100%), url(${JSON.stringify(safeImg)}), url(${JSON.stringify(fallbackImg)}); background-size: cover; background-position: center;" onclick="window.selectBucketLocation(${JSON.stringify(rand.name)}, null, null, ${JSON.stringify(act.val)}, ${JSON.stringify(time.val)})">
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 100%), url('${safeImg}'), url('${fallbackImg}'); background-size: cover; background-position: center;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val.replace(/'/g, "\\'")}', '${time.val}')">
          <div class="insp-content-left" style="flex: 1; display: flex; flex-direction: column; gap: 5px; align-items: flex-start;">
-            <div style="font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px; width: fit-content;">✨ INSPIRATION</div>
+            <div style="font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 14px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px; width: fit-content;">✨ INSPIRATION</div>
             <div style="font-size: 9px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 0.8px; line-height: 1.3;">${fromToLabel}</div>
             <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2; margin: 4px 0;">${act.icon} ${adventureIdea}</div>
             <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; cursor: help;">
@@ -228,13 +234,15 @@ function globalRefreshInspiration(event) {
   if (featuredContainer) featuredContainer.classList.remove('hidden');
 
   const inspSlot = document.getElementById('inspiration-slot');
-  if (inspSlot) {
-    inspSlot.innerHTML = `
-      <div class="insp-loader">
-        <div class="spinner-ring" style="width: 24px; height: 24px; border-width: 2px; border-top-color: var(--accent); margin: 0;"></div>
-        <div style="font-size: 9px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 1.5px;">Searching nearby...</div>
-      </div>
-    `;
+  if (inspSlot && !inspSlot.querySelector('.featured-inspiration-card')) {
+    inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-width:2px;border-top-color:var(--accent);margin:0;"></div><div style="font-size:9px;font-weight:800;color:#666;text-transform:uppercase;letter-spacing:1.5px;">Searching nearby...</div></div>`;
+  } else if (inspSlot) {
+    const old = inspSlot.querySelector('.featured-inspiration-card');
+    if (old) {
+      old.style.opacity = '0.3';
+      old.style.filter = 'blur(10px) grayscale(1)';
+      old.style.pointerEvents = 'none';
+    }
   }
 
   const finalize = () => {
