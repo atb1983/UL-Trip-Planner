@@ -477,12 +477,13 @@ function globalUpdateTacticalPulseCard(r) {
   // 2. Update Internal Section Headers (Expanded View)
   const hazardIcon = document.getElementById('pulse-header-icon-hazard');
   if (hazardIcon) {
-    const isCritical = r.briefing?.severityColor === 'severe';
+    const isOptimal = r.briefing?.score?.color === '#2ecc71';
+    const isCritical = r.briefing?.severityColor === 'severe' && !isOptimal;
     const hasHazards = (r.briefing?.currentWeather?.warningCount > 0);
     
-    hazardIcon.innerText = isCritical ? '🚨' : '⚠️';
-    hazardIcon.className = hasHazards ? 'vis-alert-pulse' : '';
-    hazardIcon.style.opacity = hasHazards ? '1' : '0.5';
+    hazardIcon.innerText = isOptimal ? '✅' : (isCritical ? '🚨' : '⚠️');
+    hazardIcon.className = (hasHazards || isOptimal) ? 'vis-alert-pulse' : '';
+    hazardIcon.style.opacity = (hasHazards || isOptimal) ? '1' : '0.5';
   }
 
   const summaryEl = document.getElementById('tactical-pulse-summary');
@@ -499,7 +500,13 @@ function globalUpdateTacticalPulseCard(r) {
   const pulseIn = document.getElementById('tactical-pulse-injection');
   if (pulseIn) pulseIn.innerHTML = r.pulseContentHtml || "";
   const timelineIn = document.getElementById('tactical-timeline-injection');
-  if (timelineIn) timelineIn.innerHTML = r.timelineContentHtml || "";
+  if (timelineIn) {
+    timelineIn.innerHTML = r.timelineContentHtml || "";
+    const hazardWrapper = timelineIn.closest('.hazard-group');
+    if (hazardWrapper) {
+      hazardWrapper.classList.toggle('is-optimal', r.briefing?.score?.color === '#2ecc71');
+    }
+  }
   const visibilityIn = document.getElementById('tactical-visibility-injection');
   if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml || "";
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
