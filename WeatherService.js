@@ -25,15 +25,21 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
       ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
       : `q=${encodeURIComponent(locationParams)}`;
 
-    const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
-    const current = JSON.parse(currentRes.getContentText());
-    if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message || "Unauthorized"}`);
+    try {
+      const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+      const current = JSON.parse(currentRes.getContentText());
+      if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message || "Unauthorized"}`);
 
-    const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
-    const forecast = JSON.parse(forecastRes.getContentText());
-    if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message || "Unauthorized"}`);
-    
-    return { current, forecast };
+      const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+      const forecast = JSON.parse(forecastRes.getContentText());
+      if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message || "Unauthorized"}`);
+      
+      return { current, forecast };
+    } catch (e) {
+      console.error(`> [WEATHER] OpenWeatherMap API call failed: ${e.message}`);
+      // Re-throw a more user-friendly error
+      throw new Error(`Failed to fetch weather data. Please check your internet connection or try again later. (API Error: ${e.message})`);
+    }
   }
 
   formatSlot(match, isRealTime = false) {
