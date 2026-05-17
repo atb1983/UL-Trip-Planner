@@ -560,8 +560,8 @@ const SituationReportView = {
         const pBorderColor = (maxSev > 0 && pMetricStyle) ? pMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
         const cBorderColor = (maxSev > 0 && cMetricStyle) ? cMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
 
-        const pIconStyle = pMetricStyle ? "" : "filter: grayscale(1); opacity: 0.3;";
-        const cIconStyle = cMetricStyle ? "" : "filter: grayscale(1); opacity: 0.3;";
+        const pIconStyle = (maxSev > 0 && pMetricStyle) ? "" : "filter: grayscale(1); opacity: 0.3;";
+        const cIconStyle = (maxSev > 0 && cMetricStyle) ? "" : "filter: grayscale(1); opacity: 0.3;";
 
         summaryBoxesHtml = `
           <div style="display: flex; gap: 8px; margin-bottom: 10px;">
@@ -569,14 +569,14 @@ const SituationReportView = {
               <span style="font-size: 16px; ${pIconStyle}">🔥</span>
               <div style="display: flex; flex-direction: column;">
                 <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Peak</span>
-                <b style="${pMetricStyle}">${dayData.peak.feel}</b>
+                <b style="${maxSev > 0 ? pMetricStyle : ''}">${dayData.peak.feel}</b>
               </div>
             </div>
             <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${cBorderColor}; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 16px; ${cIconStyle}">🧊</span>
               <div style="display: flex; flex-direction: column;">
                 <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Cold</span>
-                <b style="${cMetricStyle}">${dayData.cold.feel}</b>
+                <b style="${maxSev > 0 ? cMetricStyle : ''}">${dayData.cold.feel}</b>
               </div>
             </div>
           </div>`;
