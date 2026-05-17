@@ -4,7 +4,8 @@
  */
 const SkyTimelineUI = {
   render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "") {
-    if (!hourly || hourly.length === 0) return "";
+    const handlers = this._getGlobalHandlersScript();
+    if (!hourly || hourly.length === 0) return handlers;
 
     const now = Math.floor(Date.now() / 1000);
     const date = new Date(hourly[0].dt * 1000);
@@ -230,7 +231,7 @@ const SkyTimelineUI = {
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
         // Focus on a single primary event per day for clarity in the summary
-        skyInsights.push(`${icon} <b>Primary Sky Event:</b> <span${colorStyle}>${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        skyInsights.push(`<span${colorStyle}>${icon} <b>Primary Sky Event:</b> ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -267,7 +268,7 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        skyInsights.push(`📅 <b>Nearest Event:</b> <span${colorStyle}>${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        skyInsights.push(`<span${colorStyle}>📅 <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
@@ -331,7 +332,7 @@ const SkyTimelineUI = {
               ` : ""}
             </div>
           </div>
-        </div>` + this._getDragScript();
+        </div>` + handlers + this._getDragScript();
   },
 
   _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, allEvents) {
@@ -636,6 +637,48 @@ const SkyTimelineUI = {
     `;
   },
 
+  _getGlobalHandlersScript() {
+    return `
+    <script>
+      (function() {
+        /**
+         * Shared handler for adding celestial events to calendar.
+         * Ensures functionality even when rendered in isolated sub-dialogs (iframes).
+         */
+        if (!window.globalAddAstroEventToCalendar) {
+          window.globalAddAstroEventToCalendar = function(el, name, iso) {
+            const original = el.innerHTML;
+            el.style.pointerEvents = 'none';
+            el.innerHTML = '⏳';
+            
+            const feedback = (msg, type) => {
+              if (window.globalShowToast) window.globalShowToast(msg, type);
+              else alert(msg);
+            };
+
+            google.script.run
+              .withSuccessHandler((res) => {
+                el.innerHTML = '✅';
+                const calSuffix = (res && res.calendarName) ? ' (' + res.calendarName + ')' : '';
+                feedback('Success: ' + name + ' added to calendar' + calSuffix + '.', 'success');
+                setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+              })
+              .withFailureHandler((err) => {
+                el.innerHTML = '❌';
+                feedback('Error: ' + err.message, 'error');
+                setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+              })
+              .addAstroEventToCalendar(name, iso);
+          };
+        }
+        
+        if (!window.globalToggleCustomTooltip) {
+          window.globalToggleCustomTooltip = (e, el) => el.classList.toggle('active');
+        }
+      })();
+    </script>`;
+  },
+
   _getDragScript() {
     return `
     <script>
@@ -695,8 +738,13 @@ const SkyTimelineUI = {
             });
           });
         };
+
+        // Execution and DOM Monitoring
         initDrag();
-        new MutationObserver(initDrag).observe(document.body, { childList: true, subtree: true });
+        if (!window._skyTimelineObserverAttached) {
+          window._skyTimelineObserverAttached = true;
+          new MutationObserver(initDrag).observe(document.body, { childList: true, subtree: true });
+        }
       })();
     </script>`;
   }

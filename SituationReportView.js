@@ -936,17 +936,29 @@ const SituationReportView = {
       const escapedName = primaryEvent.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
       const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalAddAstroEventToCalendar(this, '${escapedName}', '${iso}')" title="Add to Google Calendar">📅</span>`;
 
+      // Determine event colors to match SkyTimeline style
+      const colorMap = {
+        'meteor': { color: '#f1c40f', glow: 'rgba(241, 196, 15, 0.4)' },
+        'eclipse': { color: '#ff7675', glow: 'rgba(255, 118, 117, 0.4)' },
+        'neo': { color: '#a29bfe', glow: 'rgba(162, 155, 254, 0.4)' },
+        'planet': { color: '#3498db', glow: 'rgba(52, 152, 219, 0.4)' },
+        'moon': { color: '#a29bfe', glow: 'rgba(162, 155, 254, 0.4)' }
+      };
+      const typeCfg = colorMap[primaryEvent.type] || { color: 'inherit', glow: 'transparent' };
+      const colorStyle = typeCfg.color !== 'inherit' ? ` style="color: ${typeCfg.color}; font-weight: 800; text-shadow: 0 0 8px ${typeCfg.glow};"` : "";
+
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">
             <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 13px;">${dateStr}${calBtn}</div>
             <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
-              <b>Primary Event: ${primaryEvent.name}</b> 
+              <span${colorStyle}><b>Primary Event:</b> ${primaryEvent.name}</span> 
               ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}
             </div>
           </div>
         </div>`;
     }
+    const interactionScript = (typeof SkyTimelineUI !== 'undefined' && SkyTimelineUI._getGlobalHandlersScript) ? SkyTimelineUI._getGlobalHandlersScript() : "";
     return `
       ${eventHtml}
       <div style="background: #000; border-radius: 8px; padding: 10px; overflow: hidden; position: relative;">
@@ -956,6 +968,7 @@ const SituationReportView = {
         </div>
         ${skyTimelineHtml}
       </div>
+      ${interactionScript}
     `;
   },
 
