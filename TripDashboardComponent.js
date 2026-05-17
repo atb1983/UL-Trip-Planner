@@ -63,7 +63,7 @@ const TripDashboardComponent = {
     const userDefinedTitle = data.missionTitle;
     const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ONGOING TRIP" : "PREPARING ADVENTURE");
     const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
-    const mockBadge = (data.modeLabel === "🧪 Mock Forecast") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
+    const mockBadge = (data.modeLabel === "Simulation") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     // Data Staleness Logic (Threshold: 1 Hour)
     const dataAgeMs = data.lastUpdatedRaw ? (Date.now() - data.lastUpdatedRaw) : 0;
@@ -223,6 +223,21 @@ const TripDashboardComponent = {
           transform: translateY(-4px) scale(0.98);
           filter: brightness(0.9);
           transition-duration: 0.1s;
+        }
+        .briefing-simulation {
+          border-left: 4px solid #f1c40f !important;
+          background: linear-gradient(135deg, rgba(241, 196, 15, 0.05), rgba(0,0,0,0.2)) !important;
+        }
+        .briefing-simulation::after {
+          content: '🧪 SIMULATION MODE';
+          position: absolute;
+          top: 12px;
+          right: 20px;
+          font-size: 7px;
+          font-weight: 900;
+          color: rgba(241, 196, 15, 0.4);
+          letter-spacing: 2px;
+          pointer-events: none;
         }
         .briefing-sections-grid .advice-card {
           margin-bottom: 0 !important;

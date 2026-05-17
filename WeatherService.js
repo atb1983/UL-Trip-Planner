@@ -663,8 +663,14 @@ const WeatherInteractor = {
 
   reverseGeocode(lat, lon) {
     // Prevent server calls during manual/mock testing
-    const state = PropertiesService.getUserProperties().getProperty('LAST_MISSION_STATE');
-    if (state && (state.includes('"mock"') || state.includes('"manual"'))) return "Mock City, MC";
+    const props = PropertiesService.getUserProperties();
+    const saved = props.getProperty('LAST_MISSION_PARAMS');
+    if (saved) {
+      try {
+        const params = JSON.parse(saved);
+        if (params.weatherMode === 'mock' || params.weatherMode === 'manual') return "Mock City, MC";
+      } catch (e) {}
+    }
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   }
 };

@@ -6,9 +6,10 @@ const SituationReportPresenter = {
     const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     const d1 = weatherObj.days[startIdx]; // Define d1 here
+    const isMock = weatherMode === 'mock';
     
     // 1. Astro & Sky Timeline
-    const { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours);
+    const { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
 
     // 2. Weather Scanning & Condition Analysis
     const check = this._getWeatherCheckSlot(weatherObj, startIdx);
@@ -131,7 +132,7 @@ const SituationReportPresenter = {
     });
 
     // 6. UI Details & Status
-    const modeLabel = weatherMode === 'mock' ? "Trip Simulation" : "Live Outlook";
+    const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook";
     const location = (weatherMode === 'mock') ? "🧪 Mock City" : (cityInput || (weatherObj && weatherObj.location) || "Manual Location");
     const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
     
@@ -175,7 +176,7 @@ const SituationReportPresenter = {
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color);
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
@@ -252,7 +253,7 @@ const SituationReportPresenter = {
 
     const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
 
-    const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity);
+    const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, weatherMode === 'mock');
 
     const actLower = activity.toLowerCase();
     const actEmoji = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
@@ -361,7 +362,7 @@ const SituationReportPresenter = {
 
   /* Internal Helpers */
 
-  _prepareAstroData(weatherObj, startIdx, duration) {
+  _prepareAstroData(weatherObj, startIdx, duration, isMock = false) {
     const day = weatherObj.days[startIdx];
     const events = (weatherObj.astroEvents || []).map(ev => ({
       ...ev,
@@ -382,7 +383,8 @@ const SituationReportPresenter = {
       events,
       WeatherProcessingService.getWeatherEmoji,
       duration,
-      weatherObj.location
+      weatherObj.location,
+      isMock
     );
 
     return { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml };
@@ -533,8 +535,17 @@ const SituationReportPresenter = {
 
   _calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, sunsetRaw, missionStartTime) {
     const now = Math.floor(Date.now() / 1000);
-    if (isCurrentlyNight || now > sunsetRaw) return "0h 0m";
-    const diff = sunsetRaw - now;
+    const d0 = weatherObj.days[0];
+
+    if (isCurrentlyNight) {
+      let nextSunrise = d0.sunriseRaw;
+      if (now > d0.sunsetRaw) nextSunrise += 86400; 
+      const diff = Math.max(0, nextSunrise - now);
+      return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    }
+
+    if (now > sunsetRaw) return "0h 0m";
+    const diff = Math.max(0, sunsetRaw - now);
     return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
   },
 
@@ -617,7 +628,8 @@ const SituationReportPresenter = {
     return APP_URLS.ASSETS.WEATHER_CLEAR;
   },
 
-  _getSeverityClass(color, severity) {
+  _getSeverityClass(color, severity, isMock = false) {
+    if (isMock) return "simulation";
     if (severity === 2) return "severe";
     if (severity === 1) return "caution";
     return "stable";

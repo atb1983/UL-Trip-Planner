@@ -329,7 +329,7 @@ const SituationReportView = {
 
     const wrapperStyle = isAdaptive
       ? `margin: 10px 0;`
-      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 180px 20px 20px 20px; margin-top: -170px; position: relative; z-index: 50;`;
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px 5px -10px; padding: 10px 20px; position: relative; z-index: 5;`;
 
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
@@ -376,7 +376,7 @@ const SituationReportView = {
       const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">${sevIcon}</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
           <div style="font-size: 11px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 10px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
@@ -393,6 +393,9 @@ const SituationReportView = {
 
     html += `</div></div>`;
     html += `<style>
+      .weather-briefing-col {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      }
       .weather-briefing-col:hover { 
         transform: scale(1.05);
         z-index: 100 !important; 
@@ -490,12 +493,13 @@ const SituationReportView = {
     const hazardIcons = warningCount > 0 ? // Display a single tactical intel icon if any warnings exist
       `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-left: 8px; vertical-align: middle; filter: drop-shadow(0 0 5px rgba(241, 196, 15, 0.4)); cursor: help;">💡${hazardTooltipContent}</span>` : '';
 
-    const daylightLabel = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
-    const daylightIcon = isCountdown ? "⏱️" : "☀️";
+    const daylightLabel = isCountdown ? "STARTING WINDOW" : (isNight ? "NIGHT WINDOW" : "DAYLIGHT WINDOW");
+    const daylightIcon = isCountdown ? "⏱️" : (isNight ? "🌙" : "☀️");
+    const accentColor = isNight ? "#a29bfe" : "#3498db";
     const daylightHtml = daylightRemaining ? `
-      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid #3498db; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${accentColor}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
         <div style="display: flex; flex-direction: column;">
-          <span style="font-size: 9px; font-weight: 900; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
+          <span style="font-size: 9px; font-weight: 900; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
           <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
         </div>
         <span style="font-size: 20px; opacity: 0.6;">${daylightIcon}</span>
@@ -529,7 +533,7 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, scoreColor = null) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -545,7 +549,7 @@ const SituationReportView = {
       });
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
-      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : "opacity:0.7;";
+      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (scoreColor === '#2ecc71' ? `color: ${scoreColor}; opacity: 0.9;` : "opacity:0.7;");
       const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
       const dayMargin = i > 0 ? "margin-top: 20px;" : "";
@@ -568,14 +572,14 @@ const SituationReportView = {
             <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${pBorderColor}; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 16px; ${pIconStyle}">🔥</span>
               <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Peak</span>
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MAX</span>
                 <b style="${maxSev > 0 ? pMetricStyle : ''}">${dayData.peak.feel}</b>
               </div>
             </div>
             <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${cBorderColor}; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 16px; ${cIconStyle}">🧊</span>
               <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Cold</span>
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MIN</span>
                 <b style="${maxSev > 0 ? cMetricStyle : ''}">${dayData.cold.feel}</b>
               </div>
             </div>
@@ -640,7 +644,14 @@ const SituationReportView = {
       });
 
       if (hazards.length === 0) {
-        timelineHtml += `<div style="font-size: 11px; opacity: 0.4; padding: 6px 10px; font-style: italic;">🌬️ No significant hazards detected.</div>`;
+        const isOptimal = scoreColor === '#2ecc71';
+        const msgColor = isOptimal ? scoreColor : 'inherit';
+        const msgOpacity = isOptimal ? '0.8' : '0.4';
+        const bg = isOptimal ? 'rgba(46, 204, 113, 0.08)' : 'rgba(255, 255, 255, 0.02)';
+        const border = isOptimal ? `1px solid rgba(46, 204, 113, 0.2)` : '1px solid rgba(255, 255, 255, 0.03)';
+        const icon = isOptimal ? '✅' : '🌬️';
+
+        timelineHtml += `<div class="pulse-row" style="font-size: 11px; color: ${msgColor}; opacity: ${msgOpacity}; padding: 10px; background: ${bg}; border: ${border}; border-radius: 8px; font-style: italic; display: flex; align-items: center; gap: 8px; transition: all 0.3s ease;">${icon} No significant hazards detected.</div>`;
       }
       timelineHtml += `</div>`;
     });

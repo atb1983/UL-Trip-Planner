@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "") {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "", isMock = false) {
     const handlers = this._getGlobalHandlersScript();
     if (!hourly || hourly.length === 0) return handlers;
 
@@ -309,7 +309,7 @@ const SkyTimelineUI = {
     // Return only the content to be injected into the component's details-content div
     return skyStyles + `
         <div class="sky-info-content-wrapper">
-          <div class="sky-track" style="margin-top: 15px;">
+          <div class="sky-track ${isMock ? 'simulation-watermark' : ''}" style="margin-top: 15px;">
             ${nodesHtml}
           </div>
           <div class="sky-info-content">
@@ -525,7 +525,7 @@ const SkyTimelineUI = {
   _getStyles(trackGradient) {
     return `
       <style>
-        .sky-track { 
+        .sky-track { position: relative;
           display: flex; overflow-x: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);
           padding: 10px 6px;
           scroll-snap-type: x mandatory; scroll-behavior: smooth;
@@ -533,6 +533,20 @@ const SkyTimelineUI = {
           scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; padding-bottom: 4px; cursor: grab; user-select: none;
           overscroll-behavior-x: contain; touch-action: pan-x pan-y;
           background: ${trackGradient}; background-attachment: local;
+        }
+        .sky-track.simulation-watermark::after {
+          content: 'SIMULATION';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%) rotate(-5deg);
+          font-size: 32px;
+          font-weight: 900;
+          color: rgba(241, 196, 15, 0.1);
+          pointer-events: none;
+          z-index: 0;
+          letter-spacing: 8px;
+          white-space: nowrap;
         }
         .sky-track:active { cursor: grabbing; }
         .sky-node .stars-layer, .sky-node .icon, .sky-node .shooting-star {
