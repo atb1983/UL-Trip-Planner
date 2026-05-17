@@ -87,7 +87,7 @@ window.addEventListener('load', function() {
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
-        if (showDashboard) refreshDashboardExtras();
+        if (showDashboard) globalRefreshDashboardExtras();
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
@@ -132,7 +132,7 @@ window.addEventListener('load', function() {
               const setupView = document.getElementById('setup-view');
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
-              refreshDashboardExtras();
+              globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
             } else {
@@ -158,7 +158,7 @@ window.addEventListener('load', function() {
               updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
-              refreshDashboardExtras();
+              globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
           }
@@ -170,7 +170,7 @@ window.addEventListener('load', function() {
           if (showDashboard) globalChangeStep(0);
           else if (p && p.cityInput) globalChangeStep(3);
           else globalChangeStep(1); 
-          refreshDashboardExtras();
+          globalRefreshDashboardExtras();
           globalDisplayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
           globalUpdateActiveMissionBadgeVisibility();
@@ -385,7 +385,7 @@ function updateActiveMissionSummaryCard(r) {
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
-    refreshDashboardExtras();
+    globalRefreshDashboardExtras();
     return;
   }
 
@@ -452,13 +452,13 @@ function updateActiveMissionSummaryCard(r) {
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);
-  refreshDashboardExtras();
+  globalRefreshDashboardExtras();
 }
 
 /**
  * Refreshes the new Management Grid and Featured Content on the Dashboard.
  */
-function refreshDashboardExtras() {
+function globalRefreshDashboardExtras() {
   const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
   const statsLabel = document.getElementById('mgmt-stats-label');
   const featuredContainer = document.getElementById('dashboard-featured-card');
@@ -526,6 +526,7 @@ function refreshDashboardExtras() {
     window.generateInspiration(hasLastAdventure);
   }
 }
+window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 
 let dashboardCountdownInterval = null;
 /**

@@ -353,13 +353,14 @@
 
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
-        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">⚓ Adventure Anchor</label>
+        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">📍 TRIP CENTER</label>
         <div style="display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.6); padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
-          <span style="opacity: 0.5; font-size: 16px; margin-left: 4px;">🔍</span>
+          <span id="modal-input-type-icon" style="opacity: 0.5; font-size: 16px; margin-left: 4px; transition: all 0.3s ease;">🔍</span>
           <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
           <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
           <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
-          <span id="modal-gps-trigger" onclick="window.globalBucketActions.globalModalGpsSync()" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Anchor with Current GPS">𖦏</span>
+          <button id="modalRefValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
+          <span id="modal-gps-trigger" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Anchor with Current GPS">𖦏</span>
         </div>
     </div>
 
@@ -373,10 +374,11 @@
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved">
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
-        <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0;">
-          <label class="input-label" for="locationInput">📍 Location Name</label>
-          <div class="input-group" style="flex:1;">
+        <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0; gap: 10px;">
+          <label class="input-label" for="locationInput"><span id="locationInputIcon">📍</span> Location</label>
+          <div class="input-group" style="flex:1; background: rgba(0, 0, 0, 0.6); border: 1px solid #333; border-radius: 10px; padding: 4px;">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" aria-label="New location name" onkeydown="if(event.key==='Enter') window.globalBucketActions.globalAdd()">
+          <button id="locationValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; margin-right: 4px;">VALIDATE</button>
           <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()" title="Add this location to favorites">➕ ADD</button>
           </div>
         </div>
@@ -528,10 +530,21 @@
           if (trigger) trigger.classList.add('pulsing-gps');
           if (input) input.value = "RESOLVING GPS...";
           
+          const iconEl = document.getElementById('modal-input-type-icon');
+          if (iconEl) iconEl.innerText = '📡';
+
           try {
             const loc = await this.globalGetPos();
             if (loc && loc.lat) {
               this.state.coords = loc; // Update shared reference point
+
+              // Update Icon to GPS
+              if (iconEl) {
+                iconEl.innerText = '𖦏';
+                iconEl.style.opacity = '1';
+                iconEl.style.color = 'var(--accent)';
+              }
+
               // Sync reference point for dashboard travel estimates
               localStorage.setItem('user_location_coords', JSON.stringify(loc));
               this.globalRender();    // Recalculate distances for "Saved" tab
@@ -554,6 +567,14 @@
             }
           } catch(e) { this.globalShowToast("GPS Link Failure."); }
           finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
+        },
+
+        /**
+         * Detection logic for the Adventure Anchor input.
+         */
+        globalHandleCenterChange(val) {
+          const clearBtn = document.getElementById('modal-clear-ref');
+          if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
         },
 
         CACHE_KEY_DISCOVERY: 'cached_discovery_items',
@@ -584,6 +605,27 @@
             const sortSelect = document.querySelector('.sort-select');
             if (sortSelect) sortSelect.value = savedSort;
           }
+
+          // Initialize Reusable Location Detection Components
+          const initLoc = window.globalInitLocationDetection || window.parent?.globalInitLocationDetection;
+          const modalRefInput = document.getElementById('modalRefInput');
+          const modalRefIcon = document.getElementById('modal-input-type-icon');
+          const modalRefValidate = document.getElementById('modalRefValidate');
+          const modalRefGps = document.getElementById('modal-gps-trigger');
+          
+          if (initLoc) initLoc(modalRefInput, modalRefIcon, modalRefValidate, modalRefGps, (res) => {
+            // Specific Anchor behavior: Update shared reference and re-render Saved list
+            this.state.coords = { lat: res.lat, lon: res.lon };
+            localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
+            localStorage.setItem('user_location_name', res.name);
+            this.globalRender();
+          });
+
+          const locationInput = document.getElementById('locationInput');
+          const locationInputIcon = document.getElementById('locationInputIcon');
+          const locationValidate = document.getElementById('locationValidate');
+          
+          if (initLoc) initLoc(locationInput, locationInputIcon, locationValidate);
 
           // This ensures this.state.coords is always up-to-date for distance calculations
           const cachedCoords = localStorage.getItem('user_location_coords');
