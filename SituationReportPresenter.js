@@ -161,66 +161,8 @@ const SituationReportPresenter = {
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
     const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight, daylightInfo, startIdx > 0);
 
-    // Prepare Dynamic Weather Columns
-    const weatherCols = [];
-    // 1. "NOW" Column
-    weatherCols.push({
-      label: "NOW", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
-      temp: Math.round(parseFloat(check.temp || 0)) + "°C",
-      feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
-      wind: (check.wind || 0) + " km/h", rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
-    });
-
-    // 2. Mission Window Context (Peak and Cold windows)
-    // For short "Quick" trips (<= 6h), we show the specific Return conditions instead of daily extremes
-    if (durationHours <= 6) {
-      const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
-      if (lastSlot && lastSlot.dt !== check.dt) {
-        const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        weatherCols.push({
-          label: "RETURN",
-          time: "@" + returnTime,
-          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight),
-          temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
-          feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
-          wind: (lastSlot.wind || 0) + " km/h", rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%"
-        });
-      }
-    } else {
-      // Multi-day or Full Day trips: Show relevant Daily Extremes
-      dateLabels.forEach((dLabel, i) => {
-        const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
-        if (!day) return;
-        
-        // Threshold logic: If mission < 24h, only show Day 1 extremes. Otherwise show full range.
-        if (durationHours < 24 && i > 0) return;
-
-        const dayName = dLabel.label.toUpperCase();
-
-        weatherCols.push({
-          label: `${dayName} MAX`,
-          time: "@" + day.peakTime,
-          icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false),
-          temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
-          feel: "Feels " + day.peak.feel,
-          wind: day.peak.wind + " km/h", rain: day.peak.rain + "%", hum: day.peak.humidity + "%"
-        });
-
-        weatherCols.push({
-          label: `${dayName} MIN`,
-          time: "@" + day.coldTime,
-          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true),
-          temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
-          feel: "Feels " + day.cold.feel,
-          wind: day.cold.wind + " km/h", rain: day.cold.rain + "%", hum: day.cold.humidity + "%"
-        });
-      });
-    }
-
-    console.log(`> [PRESENTER] Weather Briefing Prep: Duration=${durationHours}h, ColumnsFound=${weatherCols.length}`);
-    console.log(`> [PRESENTER] Grid Columns Data:`, JSON.stringify(weatherCols));
-
-    const weatherBriefingHtml = SituationReportView.renderWeatherBriefingGrid(weatherCols);
+    // Prepare Dynamic Weather Briefing (Horizontal Grid)
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail });
@@ -233,33 +175,12 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-
-    // Filter forecast days to only show those involved in the specific mission window
-    const activeDates = dateLabels.map(l => l.date);
-    const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel));
-
-    console.log(`> [PRESENTER] Forecast Prep: ActiveDates=[${activeDates.join(', ')}], FilteredDaysCount=${filteredDays.length}`);
-    if (filteredDays.length === 0) console.warn("> [PRESENTER] WARNING: No days matched the active date labels for the forecast table.");
-
-    const forecastContentHtml = SituationReportView.renderForecastContent(filteredDays);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
-    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, durationHours);
-    const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
-
-    const trendsSummaries = {
-      temp: hourlyDataForGraphs.length ? {
-        max: Math.max(...hourlyDataForGraphs.map(h => h.temp)),
-        min: Math.min(...hourlyDataForGraphs.map(h => h.temp))
-      } : null,
-      rain: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => (h.pop || 0) * 100)) : 0,
-      wind: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => h.windSpeed || 0)) : 0
-    };
-
-    const isStormAlert = maxRain >= 80; // Define isStormAlert here
-
-    const envTrendsContentHtml = SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml, trendsSummaries, isStormAlert); // Pass isStormAlert
+    // 6. Environmental Trends Widget
+    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain);
 
     // Prepare Grouped Loadout for PDF and persistent Gear view
     const categories = [
@@ -340,7 +261,7 @@ const SituationReportPresenter = {
           condition: check.condition || "Clear",
           icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight)
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
-        weatherBriefingHtml: weatherBriefingHtml, // Pass the dynamic grid HTML directly
+        weatherBriefingHtml: weatherBriefingHtml,
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: duration === 'overnight',
         sections,
@@ -393,27 +314,13 @@ const SituationReportPresenter = {
           missionTitle: answers?.journal?.title || null,
           backgroundImage: environmentalTrendsBg
         }) +
-        `<script>` +
-          `if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');` +
-          `function globalSetMockScenario(s) { const el = document.getElementById('mock-scenario-select'); if(el) { el.value = s; if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true); } }` +
-          `window.globalSetMockScenario = globalSetMockScenario;` +
-          `setTimeout(() => { ` +
-            `console.log('> [CLIENT] Initializing Forecast Card Injection...');` +
-            `const placeholder = document.getElementById('weather-card-placeholder'); ` +
-            `const gridHtml = ${JSON.stringify(weatherBriefingHtml)}; ` +
-            `console.log('> [CLIENT] Placeholder Found:', !!placeholder, ' | HTML Received:', !!gridHtml ? (gridHtml.length + ' chars') : 'EMPTY');` +
-            `if (placeholder && gridHtml) {` +
-              `placeholder.innerHTML = gridHtml;` +
-              `console.log('> [CLIENT] Forecast Grid successfully injected into DOM.');` +
-            `} else if (!gridHtml) { console.warn('> [CLIENT] Injection skipped: weatherBriefingHtml was empty.'); }` +
-          `}, 50);` +
-        `</script>`
+        `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`
       ),
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
       adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`,
-      weatherBriefingHtml: weatherBriefingHtml, // Make the dynamic grid available at the top level
+      weatherBriefingHtml: weatherBriefingHtml,
       gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
       journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "TRIP LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
       primaryAstroEventSummary: primaryAstroEventSummary,
@@ -464,16 +371,13 @@ const SituationReportPresenter = {
     const hazardsByDate = {};
     let maxWeatherSeverity = 0;
     let maxWeatherColor = "";
-    let maxRain = 0;
-    let maxWind = 0;
+    let maxRain = 0, maxWind = 0;
 
     filteredSlots.forEach(slot => {
       const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
-      const dateLabel = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
       const time = new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-
-      const dMatch = weatherObj.days.find(d => Math.abs(d.dt - slot.dt) < 43200);
-      const dateKey = dMatch ? dMatch.dateLabel : dateLabel;
+      const dMatch = weatherObj.days.find(d => slot.dt >= d.dt && slot.dt < (d.dt + 86400));
+      const dateKey = dMatch ? dMatch.dateLabel : "??/??";
 
       if (sev.severity > 0) {
         if (!hazardsByDate[dateKey]) hazardsByDate[dateKey] = [];
@@ -552,10 +456,23 @@ const SituationReportPresenter = {
   _prepareDateLabels(weatherObj, startIdx, durationHours, d1Info) {
     const labels = [];
 
-    // Get unique dates from the mission slots
-    const uniqueDates = [...new Set(weatherObj.missionSlots.map(s => 
-      new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })
-    ))];
+    // Single Source of Truth: Group mission slots by their parent day object 
+    // to ensure date strings match the weather service exactly.
+    const seenDates = new Set();
+    const uniqueDates = [];
+
+    (weatherObj.missionSlots || []).forEach(slot => {
+      // Find which forecast day this slot belongs to (within a 24h window of the day start)
+      const dayMatch = weatherObj.days.find(d => slot.dt >= d.dt && slot.dt < (d.dt + 86400));
+      const dateKey = dayMatch ? dayMatch.dateLabel : "??/??";
+      
+      if (!seenDates.has(dateKey)) {
+        seenDates.add(dateKey);
+        uniqueDates.push(dateKey);
+      }
+    });
+
+    console.log(`> [PRESENTER] Identified ${uniqueDates.length} unique dates in mission window: [${uniqueDates.join(', ')}]`);
 
     uniqueDates.forEach((dateKey, i) => {
       const dayData = weatherObj.days.find(d => d.dateLabel === dateKey);
@@ -646,6 +563,83 @@ const SituationReportPresenter = {
     if (score >= 90) return "Excellent margin.";
     if (score >= 70) return "Good conditions.";
     return "Caution advised.";
+  },
+
+  /**
+   * Dynamically constructs the horizontal weather briefing columns.
+   */
+  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels) {
+    const weatherCols = [];
+    
+    // 1. "NOW" Column
+    weatherCols.push({
+      label: "NOW", icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+      temp: Math.round(parseFloat(check.temp || 0)) + "°C",
+      feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
+      wind: (check.wind || 0) + " km/h", rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
+    });
+
+    // 2. Mission Context (Return conditions vs Daily Extremes)
+    if (durationHours <= 6) {
+      const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
+      if (lastSlot && lastSlot.dt !== check.dt) {
+        const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        weatherCols.push({
+          label: "RETURN", time: "@" + returnTime,
+          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight),
+          temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
+          feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
+          wind: (lastSlot.wind || 0) + " km/h", rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%"
+        });
+      }
+    } else {
+      dateLabels.forEach((dLabel, i) => {
+        const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
+        if (!day || (durationHours < 24 && i > 0)) return;
+
+        const dayName = dLabel.label.toUpperCase();
+        weatherCols.push({
+          label: `${dayName} MAX`, time: "@" + day.peakTime,
+          icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false),
+          temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
+          feel: "Feels " + day.peak.feel,
+          wind: day.peak.wind + " km/h", rain: day.peak.rain + "%", hum: day.peak.humidity + "%"
+        });
+
+        weatherCols.push({
+          label: `${dayName} MIN`, time: "@" + day.coldTime,
+          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true),
+          temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
+          feel: "Feels " + day.cold.feel,
+          wind: day.cold.wind + " km/h", rain: day.cold.rain + "%", hum: day.cold.humidity + "%"
+        });
+      });
+    }
+    console.log(`> [PRESENTER] Weather Briefing Grid: Generated ${weatherCols.length} dynamic columns.`);
+    return SituationReportView.renderWeatherBriefingGrid(weatherCols);
+  },
+
+  _prepareForecastTable(weatherObj, dateLabels) {
+    const activeDateStrings = dateLabels.map(l => l.date);
+    const filteredDays = (weatherObj.days || []).filter(d => activeDateStrings.includes(d.dateLabel));
+    
+    console.log(`> [PRESENTER] Forecast Table: Filtered ${filteredDays.length} days for the mission window.`);
+    return SituationReportView.renderForecastContent(filteredDays);
+  },
+
+  _prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain) {
+    const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, durationHours);
+    const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
+    
+    const trendsSummaries = {
+      temp: hourlyDataForGraphs.length ? {
+        max: Math.max(...hourlyDataForGraphs.map(h => h.slot.temp)),
+        min: Math.min(...hourlyDataForGraphs.map(h => h.slot.temp))
+      } : null,
+      rain: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => h.slot.rain)) : 0,
+      wind: hourlyDataForGraphs.length ? Math.max(...hourlyDataForGraphs.map(h => h.slot.wind)) : 0
+    };
+    return SituationReportView.renderEnvironmentalTrendsContent(temperatureGraphHtml, rainGraphHtml, windGraphHtml, trendsSummaries, maxRain >= 80);
   },
 
   _getJournalConfig(durationHours) {
