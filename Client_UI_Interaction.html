@@ -637,6 +637,26 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
   // Store coordinates in localStorage for `process` to pick up during planning
   if (lat !== null && lon !== null) {
     localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+
+    // Mark component as verified for the technical input
+    input.dataset.validated = 'true';
+    input.dataset.lat = lat;
+    input.dataset.lon = lon;
+    input.dataset.resolvedName = name;
+
+    const validateBtn = document.getElementById('loc-validate-btn');
+    if (validateBtn) {
+      validateBtn.innerHTML = '✅ Verified';
+      validateBtn.style.background = '#27ae60';
+      validateBtn.style.color = '#fff';
+    }
+
+    const locIcon = document.getElementById('loc-input-type-icon');
+    if (locIcon) {
+       locIcon.innerText = '🏙️';
+       locIcon.style.opacity = '1';
+       locIcon.style.color = '#3498db';
+    }
   }
   
   window.globalSaveToLocationHistory(name);
@@ -1184,9 +1204,16 @@ function globalChangeStep(stepNumber) { // Global function
       return;
     }
 
-    const loc = document.getElementById('loc-in').value.trim();
+    const locIn = document.getElementById('loc-in');
+    const loc = locIn.value.trim();
     if (!loc) {
       alert("Please provide a location.");
+      return;
+    }
+
+    // If already validated via the shared component button, skip re-validation
+    if (locIn.dataset.validated === 'true' && locIn.dataset.resolvedName === loc) {
+      globalApplyStepTransition(stepNumber);
       return;
     }
 
