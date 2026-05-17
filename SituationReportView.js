@@ -521,11 +521,6 @@ const SituationReportView = {
             </span>
           </div>
         </div>
-        <div class="pulse-row" style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-          <div style="position: absolute; top: 0; left: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.5;"></div>
-          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px;"><span class="status-alert-blink">📡</span> CURRENT DATA STREAM</span>
-          <div style="font-style: italic; color: #eee;">${nextChangeText}</div>
-        </div>
         ${daylightHtml}
       </div>`;
 
