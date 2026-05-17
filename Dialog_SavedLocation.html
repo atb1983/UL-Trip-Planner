@@ -25,6 +25,7 @@
         margin: 0;
         padding: 15px;
         line-height: 1.4;
+        overflow-x: hidden;
       }
       .place-header {
   display: flex;
@@ -359,8 +360,8 @@
           <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
           <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
           <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
-          <button id="modalRefValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
           <span id="modal-gps-trigger" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Base with Current GPS">𖦏</span>
+          <button id="modalRefValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
         </div>
     </div>
 

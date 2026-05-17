@@ -627,7 +627,36 @@ function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
  * Core method to handle location selection from Bucket List, Geosearch, or History.
  * Updates the UI, persists coordinates, and manages setup wizard transitions.
  */
+window._pendingLocationSelection = null;
+
+/**
+ * Core method to handle location selection from Bucket List, Geosearch, or History.
+ * Updates the UI, persists coordinates, and manages setup wizard transitions.
+ */
 function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = null, startDateVal = null) {
+  // If there's an active mission (either locked or currently planned), confirm before resetting.
+  if (lastApiResult && !window.isMissionCompleted) {
+    window._pendingLocationSelection = { name, lat, lon, suggestedActivity, startDateVal };
+    showConfirmDialog(
+      "START NEW MISSION?",
+      "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
+      "YES, START NEW",
+      "NO, CANCEL",
+      "globalConfirmSelectLocation",
+      "⚠️",
+      "#e74c3c"
+    );
+    return;
+  }
+  globalExecuteLocationSelection(name, lat, lon, suggestedActivity, startDateVal);
+}
+window.globalSelectLocation = globalSelectLocation;
+window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
+
+/**
+ * Executes the actual location selection and UI update.
+ */
+function globalExecuteLocationSelection(name, lat = null, lon = null, suggestedActivity = null, startDateVal = null) {
   const input = document.getElementById('loc-in');
   if (!input) return;
 
@@ -680,8 +709,47 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
     window.globalCloseWebAppModal();
   }
 }
-window.globalSelectLocation = globalSelectLocation;
-window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
+window.globalExecuteLocationSelection = globalExecuteLocationSelection;
+
+/**
+ * Callback for the "Start New Mission" confirmation dialog when selecting a location.
+ */
+function globalConfirmSelectLocation() {
+  const p = window._pendingLocationSelection;
+  if (!p) return;
+
+  // Reset active trip state (parity with _confirmStartFreshTrip)
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+  
+  missionReadyToastFired = false;
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('gear_checklist_state');
+  localStorage.removeItem('show_dashboard_on_load');
+  localStorage.removeItem('nearby_inspiration_cache');
+  localStorage.removeItem('user_location_name');
+  localStorage.removeItem('user_location_coords');
+  localStorage.removeItem('active_mission_photo_url');
+  localStorage.removeItem('last_mission_params');
+  localStorage.removeItem('lastApiResult');
+  lastApiResult = null;
+  
+  // Clear persistent journal section states
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+  });
+
+  // Silent background cleanup
+  if (typeof google !== 'undefined' && google.script) {
+    google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  }
+
+  globalExecuteLocationSelection(p.name, p.lat, p.lon, p.suggestedActivity, p.startDateVal);
+  window._pendingLocationSelection = null;
+}
+window.globalConfirmSelectLocation = globalConfirmSelectLocation;
 
 /**
  * Renders the Recently Used Locations list in Step 2.
