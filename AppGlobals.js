@@ -1221,7 +1221,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
         name: name,
         lat: parseFloat(latVal),
         lon: parseFloat(lonVal),
-        img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80", 
+        img: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80", 
         details: `Discovered via OpenStreetMap. Type: ${mainCategory}.`,
         wiki: tags.wikipedia ? `https://en.wikipedia.org/wiki/${tags.wikipedia.replace('en:', '')}` : `https://www.openstreetmap.org/${e.type}/${e.id}`,
         isLocal: true,
@@ -1282,7 +1282,7 @@ function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
       const photoRef = p.photos && p.photos.length > 0 ? p.photos[0].photo_reference : null;
       const imgUrl = photoRef 
         ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=600&photoreference=${photoRef}&key=${apiKey}`
-        : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
+        : "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
 
       return {
         name: p.name,
@@ -1342,7 +1342,7 @@ function fetchWikipediaNearby(lat, lon, radius) {
         name: r.title,
         lat: parseFloat(r.lat),
         lon: parseFloat(r.lon),
-        img: page.thumbnail ? page.thumbnail.source : "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
+        img: page.thumbnail ? page.thumbnail.source : "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
         details: page.extract || `Regional landmark identified approx ${Math.round(r.dist)}m from search area.`,
         wiki: `https://en.wikipedia.org/?curid=${r.pageid}`,
         isLocal: true,
@@ -1618,7 +1618,7 @@ function globalEnrichLocationMetadata(query) {
     if (!out.img) out.img = getWikipediaPageImage(cleanName);
     
     // 5. Final Visual Fallback: Premium Nature Image if nothing else found
-    if (!out.img) out.img = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80";
+    if (!out.img) out.img = "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
     
     if (!out.details) out.details = "Regional destination identified for exploration.";
     

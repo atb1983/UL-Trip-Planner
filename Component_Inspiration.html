@@ -18,20 +18,47 @@
     gap: 4px;
   }
   
+  .insp-cta-btn {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+
+  .featured-inspiration-card:hover .insp-cta-btn {
+    background: var(--accent);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: scale(1.05);
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+  }
+  
   .featured-inspiration-card {
     width: 100%;
     box-sizing: border-box;
     overflow: hidden;
     position: relative;
     display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
     min-height: 160px;
     border-radius: 12px;
     padding: 20px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color: #111; /* Baseline fallback for 404/broken images */
     cursor: pointer;
     text-align: left;
   }
@@ -58,16 +85,24 @@ function globalGenerateInspiration(hasLastAdventure) {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   const inspSlot = document.getElementById('inspiration-slot');
   if (!featuredContainer || !inspSlot) return;
-
+  
   const cached = localStorage.getItem('nearby_inspiration_cache');
-  const userLocName = localStorage.getItem('user_location_name') || "Current Base";
+  
+  // Robust string check to prevent [object Object] output
+  let userLocName = localStorage.getItem('user_location_name') || "Current Base";
+  if (userLocName === "[object Object]") userLocName = "Current Base";
+  
   const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
-
+  
   if (inspSlot) {
     inspSlot.style.width = '100%';
     inspSlot.style.display = 'block';
+    // Ensure content alignment is centered horizontally
+    inspSlot.style.display = 'flex';
+    inspSlot.style.flexDirection = 'column';
+    inspSlot.style.gap = '10px';
   }
-
+  
   const handlePlaces = (places) => {
     // 0. Update Dashboard Badge Count
     const savedBadge = document.getElementById('saved-locations-count-badge');
@@ -113,10 +148,10 @@ function globalGenerateInspiration(hasLastAdventure) {
 
     // 4. Adventure Idea Generator
     const activities = [
-      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: "https://images.unsplash.com/photo-1516733968668-dbdce39c46ef?auto=format&fit=crop&w=800&q=80" },
-      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️", img: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80" },
-      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴", img: "https://images.unsplash.com/photo-1471506480208-8a93a68634e7?auto=format&fit=crop&w=800&q=80" },
-      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃", img: "https://images.unsplash.com/photo-1530143311094-34d807799e8f?auto=format&fit=crop&w=800&q=80" }
+      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: window.ADVENTURE_IMAGES[8] },
+      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️", img: window.ADVENTURE_IMAGES[2] },
+      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴", img: window.ADVENTURE_IMAGES[11] },
+      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃", img: window.ADVENTURE_IMAGES[4] }
     ];
     const timeOpts = [
       { label: "today", val: "0" },
@@ -149,21 +184,26 @@ function globalGenerateInspiration(hasLastAdventure) {
 
     // Fallback Image logic to prevent 404s from Unsplash external links
     const fallbackImg = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
-    const safeImg = act.img || fallbackImg;
-
+    // Priority: Specific Landmark Image -> Activity Mood Image -> System Fallback
+    const safeImg = rand.img || act.img || fallbackImg;
+    
     const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
     inspSlot.innerHTML = `
-      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url(${JSON.stringify(safeImg)}), url(${JSON.stringify(fallbackImg)}); background-size: cover; background-position: center;" onclick="window.selectBucketLocation(${JSON.stringify(rand.name)}, null, null, ${JSON.stringify(act.val)}, ${JSON.stringify(time.val)})">
-         <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
-         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
-         <div style="font-size: 9px; color: rgba(255,255,255,0.5); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.8px;">${fromToLabel}</div>
-         <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${adventureIdea}</div>
-         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; margin-top: 12px; cursor: help;">
-            <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 START ADVENTURE</span>
-            ${distanceLabel}
-            ${travelLabel}
-            <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance and average movement speeds. Click the card to auto-populate the setup wizard.</div>
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 100%), url(${JSON.stringify(safeImg)}), url(${JSON.stringify(fallbackImg)}); background-size: cover; background-position: center;" onclick="window.selectBucketLocation(${JSON.stringify(rand.name)}, null, null, ${JSON.stringify(act.val)}, ${JSON.stringify(time.val)})">
+         <div class="insp-content-left" style="flex: 1; display: flex; flex-direction: column; gap: 5px; align-items: flex-start;">
+            <div style="font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px; width: fit-content;">✨ INSPIRATION</div>
+            <div style="font-size: 9px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 0.8px; line-height: 1.3;">${fromToLabel}</div>
+            <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2; margin: 4px 0;">${act.icon} ${adventureIdea}</div>
+            <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; cursor: help;">
+               ${distanceLabel}
+               ${travelLabel}
+               <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance. Click the card to auto-populate the setup wizard.</div>
+            </div>
          </div>
+         
+         <div class="insp-cta-btn">🚀 START ADVENTURE</div>
+
+         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
       </div> <!-- No change here -->
     `;
   };
