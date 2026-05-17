@@ -474,11 +474,9 @@ const SituationReportView = {
     </script>`;
   },
 
-  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = []) {
+  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}) {
     const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
-    const statusColor = hasHazard ? '#f1c40f' : '#2ecc71';
-    const statusLabel = hasHazard ? 'CAUTION' : 'STABLE';
 
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
     const feelIcon = this._getWeatherMetricIcon(feelVal, 'feel');
@@ -513,8 +511,14 @@ const SituationReportView = {
               <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition} ${hazardIcons}</div>
             </div>
           </div>
-          <div style="text-align: right;">
-            <div style="font-size: 8px; font-weight: 900; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">OUTLOOK: ${statusLabel}</div>
+          <div style="text-align: right; position: relative;">
+            <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${score.color}; color: ${score.color}; font-size: 9px; padding: 3px 8px; cursor: help; background: rgba(0,0,0,0.3);">
+              ${score.alertIcon || ''}🛡️ <b>Score: ${score.value}/100</b>
+              <div class="score-tooltip" style="right: 0; left: auto; transform: none; top: 120%;">
+                <div style="color: ${score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${score.generalAdvice || 'SAFETY OUTLOOK'}</div>
+                ${score.explanation || ''}
+              </div>
+            </span>
           </div>
         </div>
         <div class="pulse-row" style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
@@ -1161,7 +1165,7 @@ const SituationReportView = {
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
-        ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
+        ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; font-size: 24px; position: relative;">

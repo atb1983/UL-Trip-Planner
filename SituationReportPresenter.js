@@ -161,6 +161,7 @@ const SituationReportPresenter = {
 
     const snapshots = {
       insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "ADVISORY" : "STABLE"),
+      intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
       tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
@@ -168,10 +169,10 @@ const SituationReportPresenter = {
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity), isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles);
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice), isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity);
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration);
@@ -185,7 +186,7 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startDate);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -228,9 +229,9 @@ const SituationReportPresenter = {
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'pulse': { html: `<div id="activity-pulse-card-placeholder"></div>`, icon: '🧭' },
+      'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
-      'camping': { html: `<div id="camping-guide-card-placeholder"></div>`, icon: '🏕️' },
+      'camping': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
       'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
@@ -258,7 +259,7 @@ const SituationReportPresenter = {
 
     const report = {
       briefing: { 
-        score: { ...score, generalAdvice: this._getGeneralTripAdvice(score.value) }, 
+        score: score, 
         modeLabel, 
         location, 
         updateInfo, 
@@ -537,8 +538,48 @@ const SituationReportPresenter = {
     return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
   },
 
-  _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity) {
-    return "Stable atmospheric conditions.";
+  _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots = [], generalAdvice = "") {
+    const slots = filteredSlots.length > 0 ? filteredSlots : (weatherObj.missionSlots || []);
+
+    const baseStatus = generalAdvice ? `<span style="font-weight: 800; text-transform: uppercase;">${generalAdvice}</span> ` : "";
+    if (slots.length < 2) return baseStatus + "Stable atmospheric conditions.";
+
+    const now = slots[0];
+    const next = slots[1];
+
+    if (!now || !next) return "Stable atmospheric conditions.";
+
+    const rDiff = (next.rain || 0) - (now.rain || 0);
+    const wDiff = (next.wind || 0) - (now.wind || 0);
+    const tDiff = parseInt(next.temp) - parseInt(now.temp);
+
+    const changes = [];
+    if (next.rain >= 40 && (now.rain || 0) < 20) {
+      changes.push(`<span style="color:#3498db; font-weight:bold;">Incoming rain window</span> detected.`);
+    } else if (rDiff > 20) {
+      changes.push(`Probability of precipitation rising.`);
+    }
+
+    if (wDiff >= 15) {
+      changes.push(`Wind velocity increasing to <span style="color:#f1c40f; font-weight:bold;">${next.wind}km/h</span>.`);
+    }
+
+    if (tDiff <= -4) {
+      changes.push(`Significant cooling trend imminent (<span style="color:#3498db; font-weight:bold;">${next.temp}°C</span>).`);
+    } else if (tDiff >= 4) {
+      changes.push(`Temperature front rising towards <span style="color:#e67e22; font-weight:bold;">${next.temp}°C</span>.`);
+    }
+
+    if (changes.length > 0) return baseStatus + changes.join(" ");
+
+    // Check for extreme peaks in the first day window
+    const day = weatherObj.days[startIdx];
+    if (day) {
+      if (parseInt(day.peak.temp) >= 30) return baseStatus + `High thermal window detected (Peak: ${day.peak.feel}).`;
+      if (parseInt(day.cold.temp) <= 0) return baseStatus + `Freezing window detected (Low: ${day.cold.feel}).`;
+    }
+
+    return baseStatus + "Stable atmospheric conditions.";
   },
 
   _getHourlyDataForGraphs(weatherObj, startIdx, durationHours) {
@@ -583,21 +624,24 @@ const SituationReportPresenter = {
   },
 
   _getGeneralTripAdvice(score) {
-    if (score >= 90) return "Excellent margin.";
-    if (score >= 70) return "Good conditions.";
-    return "Caution advised.";
+    if (score >= 90) return "STABLE: Optimal Conditions.";
+    if (score >= 70) return "CAUTION: Good Conditions.";
+    if (score >= 50) return "ALERT: Challenging Conditions.";
+    return "CRITICAL: Avoid if possible.";
   },
 
   /**
    * Dynamically constructs the horizontal weather briefing columns.
    */
-  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity) {
-    console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}`);
+  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx) {
+    console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
     
-    // 1. "NOW" Column
+    // 1. Entry Column (NOW if starting today, START if starting in the future)
+    const entryLabel = startIdx === 0 ? "NOW" : "START";
+
     weatherCols.push({
-      label: "NOW", date: dateLabels[0]?.date || "??",
+      label: entryLabel, date: dateLabels[0]?.date || "??",
       icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
@@ -660,9 +704,8 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startDate) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx) {
     const activeDates = dateLabels.map(l => l.date);
-    const startIdx = parseInt(startDate) || 0;
 
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
       // Worst-case calculation for the entire day across all monitored slots
@@ -690,6 +733,7 @@ const SituationReportPresenter = {
 
       return {
         ...day,
+        badgeLabel: (dIdx === 0 && startIdx === 0) ? "TODAY" : null,
         daySummarySeverity: { severity: maxSev, hazard: daySev.reason, color: daySev.color },
         peak: { ...day.peak, severity: pSev.severity, hazard: pSev.reason, color: pSev.color }
       };
