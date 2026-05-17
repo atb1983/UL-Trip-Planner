@@ -195,23 +195,30 @@ const SituationReportView = {
     const pct = Math.min(100, Math.round((elapsed / total) * 100));
     
     let remainingText = "0h 0m";
-    if (isDay) {
-       const diff = w.sunsetRaw - now;
-       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    if (now < w.sunriseRaw) {
+      const diff = w.sunsetRaw - w.sunriseRaw;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    } else if (isDay) {
+      const diff = w.sunsetRaw - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    } else if (now > w.sunsetRaw) {
+      const nextSunrise = w.sunriseRaw + 86400;
+      const diff = nextSunrise - now;
+      remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     }
 
     const sunColor = APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD;
 
     return `
-      <div class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
+      <div id="briefing-solar-ribbon" class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
-          <span>${isDay ? '☀️ Daylight' : '🌙 Night Ops'} Remaining: <b style="color: ${isDay ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
-          <span style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
-            🌄 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
+          <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Night Ops')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
+          <span class="solar-times" style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
+             ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
           </span>
         </div>
         <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
-          <div style="width: ${isDay ? pct : 100}%; height: 100%; background: ${isDay ? sunColor : '#333'}; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 10px ${isDay ? sunColor + '44' : 'transparent'};"></div>
+          <div class="solar-bar-inner" style="width: ${isDay ? pct : (now < w.sunriseRaw ? 0 : 100)}%; height: 100%; background: ${isDay || now < w.sunriseRaw ? sunColor : '#333'}; transition: all 1s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 10px ${isDay ? sunColor + '44' : 'transparent'};"></div>
         </div>
       </div>
     `;
@@ -930,8 +937,12 @@ const SituationReportView = {
         : 'border-bottom: 1px solid rgba(255,255,255,0.08);';
 
       return ` 
-      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')"
-           style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: help; ${rowStyle}">
+      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
+           onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);" 
+           onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
+           onmouseleave="this.classList.remove('active')"
+           data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}"
+           style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
         ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
@@ -953,7 +964,54 @@ const SituationReportView = {
       </div>`
     }).join('');
 
-    return `
+    const updateScript = `
+    <script>
+      window.globalUpdateBriefingAstronomy = function(el) {
+        const sr = el.dataset.sr;
+        const ss = el.dataset.ss;
+        const srr = parseInt(el.dataset.srr);
+        const ssr = parseInt(el.dataset.ssr);
+        const ribbon = document.getElementById('briefing-solar-ribbon');
+        if (!ribbon) return;
+
+        const now = Math.floor(Date.now() / 1000);
+        const sunColor = '#f1c40f';
+        const nightColor = '#a29bfe';
+        
+        let isDay = now >= srr && now < ssr;
+        let label = isDay ? '☀️ Daylight' : '🌙 Night Ops';
+        let accentColor = isDay ? sunColor : nightColor;
+        let pct = 100;
+        let remainingText = "0h 0m";
+
+        if (now < srr) {
+          label = '☀️ Total Daylight';
+          accentColor = sunColor;
+          pct = 0;
+          const diff = ssr - srr;
+          remainingText = Math.floor(diff / 3600) + 'h ' + Math.floor((diff % 3600) / 60) + 'm';
+        } else if (isDay) {
+          const total = ssr - srr;
+          const elapsed = now - srr;
+          pct = Math.round((elapsed / total) * 100);
+          const diff = ssr - now;
+          remainingText = Math.floor(diff / 3600) + 'h ' + Math.floor((diff % 3600) / 60) + 'm';
+        }
+
+        const labelEl = ribbon.querySelector('.solar-label');
+        const timesEl = ribbon.querySelector('.solar-times');
+        const barEl = ribbon.querySelector('.solar-bar-inner');
+        
+        if (labelEl) labelEl.innerHTML = label + ' Remaining: <b style="color: ' + accentColor + '; margin-left: 4px;">' + remainingText + '</b>';
+        if (timesEl) timesEl.innerHTML = '🌄 ' + sr + ' &nbsp;&nbsp; 🌇 ' + ss;
+        if (barEl) {
+          barEl.style.width = pct + '%';
+          barEl.style.background = (isDay || now < srr) ? sunColor : '#333';
+        }
+      };
+    </script>`;
+
+    return updateScript + `
       <div class="forecast-list" style="display: flex; flex-direction: column; gap: 2px;">
         ${rows}
       </div>
