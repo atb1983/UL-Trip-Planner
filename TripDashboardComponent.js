@@ -11,8 +11,27 @@ const TripDashboardComponent = {
     const animStyles = this._getAnimationStyles();
     const cur = data.currentWeather;
 
+    let eventHtml = '';
+    if (cur && cur.event) {
+      const colorMap = {
+        'meteor': '#f1c40f',
+        'neo': '#a29bfe',
+        'eclipse': '#ff7675',
+        'planet': '#3498db',
+        'moon': '#a29bfe'
+      };
+      const themeColor = colorMap[cur.event.type] || '#ffffff';
+      
+      eventHtml = `
+      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor};">
+        <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
+        <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Sky Event:</b><br>${cur.event.name}</div>
+      </div>`;
+    }
+
     const weatherHtml = cur ? `
       <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
+        ${eventHtml}
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
@@ -101,6 +120,17 @@ const TripDashboardComponent = {
     return `<div class="briefing-sections-grid">${gridItems}</div>`;
   },
 
+  _getEventIcon(type) {
+    switch(type) {
+      case 'meteor': return '🌠';
+      case 'neo': return '☄️';
+      case 'eclipse': return '🌗';
+      case 'planet': return '🪐';
+      case 'moon': return '🌙';
+      default: return '🌟';
+    }
+  },
+
   _getAnimationStyles() {
     return `
       <style>
@@ -122,6 +152,13 @@ const TripDashboardComponent = {
           0% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 0px currentColor); }
           50% { opacity: 0.7; transform: scale(1.05); filter: drop-shadow(0 0 8px currentColor); }
           100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 0px currentColor); }
+        }
+        @keyframes eventPulseGlow {
+          0%, 100% { filter: drop-shadow(0 0 5px var(--event-theme-color, var(--accent))); transform: scale(1); }
+          50% { filter: drop-shadow(0 0 15px var(--event-theme-color, var(--accent))); transform: scale(1.1); }
+        }
+        .event-pulse-glow {
+          animation: eventPulseGlow 2.5s infinite ease-in-out;
         }
         .status-alert-blink {
           animation: statusAlertPulse 1.2s ease-in-out infinite;
@@ -166,6 +203,14 @@ const TripDashboardComponent = {
           font-weight: 500;
           letter-spacing: -0.01em;
           -webkit-font-smoothing: antialiased;
+          position: relative;
+        }
+        .advice-row:hover {
+          transform: translateY(-3px) scale(1.015);
+          background: rgba(255, 255, 255, 0.05) !important;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+          z-index: 50;
+          border-left-width: 6px !important;
         }
         .advice-row:last-child { border-bottom: none; }
         .advice-group-header {

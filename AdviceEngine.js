@@ -163,9 +163,12 @@ const AdviceModules = {
       const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
       const month = date.getMonth(); // 0-11
       const day = date.getDay(); // 0-6 (0 is Sunday)
+      const pool = [];
 
       // General Season: October (9) to February (1)
       const isSeason = (month >= 9 || month <= 1);
+      if (!isSeason) return;
+
       // High activity on weekends per Spanish data: Sat(6), Sun(0)
       const isWeekend = [6, 0].includes(day);
 
@@ -174,16 +177,16 @@ const AdviceModules = {
       }
 
       if (isSeason && ctx.isNight) {
-        ctx.add("Night hunting (Wild Boar control) may be active. If moving after dark, use a headlamp to ensure you are identified by hunters in fixed positions.", "rural", "🐗 NIGHT HUNTING");
+        pool.push({ text: "Night hunting (Wild Boar control) may be active. If moving after dark, use a headlamp to ensure you are identified by hunters in fixed positions.", type: "rural", title: "🐗 NIGHT HUNTING" });
       }
 
-      if (isSeason) {
-        ctx.add("If you hear multiple shots or see groups with dogs (Montería), stay on main firebreaks. If you must cross a valley, make noise or wear bright colors to be identified.", "rural", "🏹 BALLISTIC SAFETY");
-        ctx.add("Avoid hunting blinds and high seats. They are often camouflaged and can be dangerous if you are not seen.", "rural", "⚠️ HUNTING BLINDS");
-        ctx.add("Check local hunting calendars ('calendario de caza') for specific dates and zones, especially if planning off-trail routes.", "rural", "🗓️ HUNTING CALENDAR");
-        ctx.add("Always wear bright, visible clothing (e.g., blaze orange or bright yellow) when in rural areas during hunting season, even if not on a weekend.", "rural", "🟠 VISIBLE CLOTHING");
+      pool.push({ text: "If you hear multiple shots or see groups with dogs (Montería), stay on main firebreaks. If you must cross a valley, make noise or wear bright colors to be identified.", type: "rural", title: "🏹 BALLISTIC SAFETY" });
+      pool.push({ text: "Avoid hunting blinds and high seats. They are often camouflaged and can be dangerous if you are not seen.", type: "rural", title: "⚠️ HUNTING BLINDS" });
+      pool.push({ text: "Check local hunting calendars ('calendario de caza') for specific dates and zones, especially if planning off-trail routes.", type: "rural", title: "🗓️ HUNTING CALENDAR" });
+      pool.push({ text: "Always wear bright, visible clothing (e.g., blaze orange or bright yellow) when in rural areas during hunting season, even if not on a weekend.", type: "rural", title: "🟠 VISIBLE CLOTHING" });
 
-      }
+      // Pick 2 random safety tips from the pool
+      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
     }
   },
   StealthCampingAdvice: {
@@ -200,11 +203,21 @@ const AdviceModules = {
       ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE");
       ctx.add("Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", "tip", "💧 WATER SOURCE ETIQUETTE");
 
+      const pool = [
+        { text: "Stealth camping: Arrive at dusk, depart at dawn ('Llegar tarde, salir pronto'). Ensure no silhouette is visible against the skyline from nearby tracks. Leave no trace.", type: "tip", title: "🥷 STEALTH TACTICS" },
+        { text: "Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", type: "tip", title: "♻️ LEAVE NO TRACE" },
+        { text: "Avoid camping directly next to water sources (rivers, lakes, springs) to prevent contamination and allow wildlife access.", type: "tip", title: "💧 WATER SOURCE ETIQUETTE" }
+      ];
+
       if (ctx.isNight) {
         ctx.add("Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", "tip", "🔦 LIGHT DISCIPLINE");
         ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION");
         ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to avoid smoke and light signatures.", "warning", "🚫 NO FIRES");
+        pool.push({ text: "Light discipline: Use red-light mode on your headlamp to preserve night vision and avoid being spotted from a distance.", type: "tip", title: "🔦 LIGHT DISCIPLINE" });
+        pool.push({ text: "Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", type: "tip", title: "⛺ SITE DISCRETION" });
       }
+
+      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
     }
   },
   WildlifeAdvice: {
@@ -258,17 +271,60 @@ const AdviceModules = {
         ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD");
         ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT");
       }
+      if (!isFloodMonth || !hasRain) return;
+      
+      const pool = [
+        { text: "Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", type: "warning", title: "🌊 RAMBLA HAZARD" },
+        { text: "Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", type: "warning", title: "🚨 FLOOD ALERT" }
+      ];
+      pool.sort(() => 0.5 - Math.random()).forEach(p => ctx.add(p.text, p.type, p.title));
     }
   },
   NavigationAdvice: {
     check(ctx) {
+      const pool = [];
       if (ctx.durationHours > 6) {
         ctx.add("Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", "tip", "🗺️ ANALOG NAVIGATION");
         ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION");
+        pool.push({ text: "Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", type: "tip", title: "🗺️ ANALOG NAVIGATION" });
+        pool.push({ text: "Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", type: "tip", title: "📱 DIGITAL NAVIGATION" });
       }
       if (ctx.isNight) {
         ctx.add("Night navigation is challenging. Confirm your route and waypoints before dark. Use a headlamp with a red-light mode.", "warning", "🔦 NIGHT NAVIGATION");
       }
+      if (ctx.isNight) pool.push({ text: "Night navigation is challenging. Confirm your route and waypoints before dark. Use a headlamp with a red-light mode.", type: "warning", title: "🔦 NIGHT NAVIGATION" });
+
+      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
+    }
+  },
+  TacticalGearAdvice: {
+    check(ctx) {
+      if (ctx.durationHours < 18) return; // Only for overnight trips
+      const pool = [
+        { text: "Cold soaking saves weight by eliminating stove/fuel, but manage flavor fatigue on long trips.", type: "tip", title: "❄️ COLD SOAKING" },
+        { text: "Manage condensation: Maintain airflow through your shelter even in cold weather.", type: "tip", title: "💧 CONDENSATION" },
+        { text: "Adjust your pack straps every hour to shift the weight between shoulders and hips.", type: "tip", title: "🎒 PACK ADJUSTMENT" },
+        { text: "Keep a dedicated 'dry set' of clothes for camp only to ensure thermal recovery.", type: "warning", title: "🛡️ THERMAL RECOVERY" },
+        { text: "Loosen your shoes during breaks to allow feet to swell and reduce blister risk.", type: "tip", title: "👟 FOOT RELIEF" },
+        { text: "Sil-nylon shelters sag when wet. Re-tension your guy lines before bed during rain.", type: "tip", title: "⛺ FABRIC TENSION" }
+      ];
+      // Select 2 random tactical insights
+      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
+    }
+  },
+  FieldRepairAdvice: {
+    check(ctx) {
+      if (ctx.durationHours < 18) return; // Only for multi-day/overnight missions
+      const pool = [
+        { text: "Carry a small strip of Tenacious Tape for instant field repairs on shells, quilts, or sleeping pads.", type: "tip", title: "🩹 INSTANT PATCH" },
+        { text: "A needle and a few feet of high-strength thread can save a mission if a strap or seam fails.", type: "warning", title: "🧵 SEWING KIT" },
+        { text: "Include a spare buckle or cord lock in your repair kit to mitigate critical hardware failure.", type: "tip", title: "⚙️ SPARE PARTS" },
+        { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "warning", title: "💧 FILTER CARE" },
+        { text: "Clean your stove burner with a small wire or needle if the flame becomes inconsistent.", type: "tip", title: "🔥 STOVE CARE" },
+        { text: "Carry a small tube of Seam Grip for permanent repairs once you have a dry window.", type: "tip", title: "🛡️ PERMANENT FIX" }
+      ];
+      // Select 2 random maintenance insights
+      pool.sort(() => 0.5 - Math.random()).slice(0, 2).forEach(p => ctx.add(p.text, p.type, p.title));
     }
   },
   NutritionAdvice: {
