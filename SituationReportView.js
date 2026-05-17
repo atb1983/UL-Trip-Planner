@@ -474,11 +474,19 @@ const SituationReportView = {
           </div>
           ${(dayData && duration !== 'quick') ? `
           <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; font-size: 10px; border-left: 2px solid #ff7675;">
-              <span style="opacity: 0.5;">PEAK:</span> <b>${dayData.peak.feel}</b>
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid #ff7675; display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 16px;">🔥</span>
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Peak</span>
+                <b>${dayData.peak.feel}</b>
+              </div>
             </div>
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px; font-size: 10px; border-left: 2px solid #3498db;">
-              <span style="opacity: 0.5;">COLD:</span> <b>${dayData.cold.feel}</b>
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid #3498db; display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 16px;">🧊</span>
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Cold</span>
+                <b>${dayData.cold.feel}</b>
+              </div>
             </div>
           </div>` : ''}
         </div>`;
@@ -508,9 +516,21 @@ const SituationReportView = {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
         const tStr = g.min !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
         
+        const getHazardIcon = (type) => {
+          const t = (type || "").toLowerCase();
+          if (t.includes('rain')) return '🌧️';
+          if (t.includes('wind') || t.includes('breezy')) return '💨';
+          if (t.includes('heat') || t.includes('warm') || t.includes('hot')) return '🌡️';
+          if (t.includes('freezing') || t.includes('chill') || t.includes('cold')) return '❄️';
+          if (t.includes('storm') || t.includes('thunder')) return '⛈️';
+          if (t.includes('fog') || t.includes('mist')) return '🌫️';
+          return '⚠️';
+        };
+
         timelineHtml += `
           <div style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px;">
             <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
+            <span style="font-size: 14px;">${getHazardIcon(g.type)}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
           </div>`;
       });
@@ -534,7 +554,7 @@ const SituationReportView = {
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${data.color}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
             <b class="${isNightNotice ? 'vis-alert-pulse' : ''}" style="font-size: 16px; color: ${data.color}; text-transform: uppercase;">${data.title}</b><br>
-            <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">LIGHTING SPECS</span>
+            <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
         <div style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9;">
