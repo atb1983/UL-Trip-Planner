@@ -303,13 +303,13 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 100px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default;">
-          <div style="font-size: 10px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
-          ${c.time ? `<div style="font-size: 9px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
+        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+          <div style="font-size: 11px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
+          ${c.time ? `<div style="font-size: 10px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: ${isAdaptive ? '21px' : '17px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
-          <div style="font-size: 10px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
-          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 10px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
+          <div style="font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
+          <div style="font-size: 11px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
             <div style="${wStyle}">💨 ${c.wind}</div>
             <div style="${rStyle}">🌧️ ${c.rain}</div>
             <div style="${hStyle}">💧 ${c.hum}</div>
