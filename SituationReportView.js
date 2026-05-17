@@ -550,29 +550,46 @@ const SituationReportView = {
 
       const dayMargin = i > 0 ? "margin-top: 20px;" : "";
       
+      // Dynamically calculate summary box colors based on safety thresholds
+      let summaryBoxesHtml = "";
+      if (dayData && duration !== 'quick') {
+        const pFeelVal = parseInt(dayData.peak.feel.match(/-?\d+/)?.[0] || 0);
+        const cFeelVal = parseInt(dayData.cold.feel.match(/-?\d+/)?.[0] || 0);
+        const pMetricStyle = this._getWeatherMetricStyle(pFeelVal, 'feel');
+        const cMetricStyle = this._getWeatherMetricStyle(cFeelVal, 'feel');
+        const pBorderColor = (maxSev > 0 && pMetricStyle) ? pMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
+        const cBorderColor = (maxSev > 0 && cMetricStyle) ? cMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
+
+        const pIconStyle = pMetricStyle ? "" : "filter: grayscale(1); opacity: 0.3;";
+        const cIconStyle = cMetricStyle ? "" : "filter: grayscale(1); opacity: 0.3;";
+
+        summaryBoxesHtml = `
+          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${pBorderColor}; display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 16px; ${pIconStyle}">🔥</span>
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Peak</span>
+                <b style="${pMetricStyle}">${dayData.peak.feel}</b>
+              </div>
+            </div>
+            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${cBorderColor}; display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 16px; ${cIconStyle}">🧊</span>
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Cold</span>
+                <b style="${cMetricStyle}">${dayData.cold.feel}</b>
+              </div>
+            </div>
+          </div>`;
+      }
+
       timelineHtml += `
         <div style="${dayMargin} margin-bottom: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-size: 10px; font-weight: 900; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel}</span>
             <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
           </div>
-          ${(dayData && duration !== 'quick') ? `
-          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid #ff7675; display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 16px;">🔥</span>
-              <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Peak</span>
-                <b>${dayData.peak.feel}</b>
-              </div>
-            </div>
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid #3498db; display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 16px;">🧊</span>
-              <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">Cold</span>
-                <b>${dayData.cold.feel}</b>
-              </div>
-            </div>
-          </div>` : ''}
+                   ${summaryBoxesHtml}
+
         </div>`;
 
       const groups = [];
@@ -635,12 +652,18 @@ const SituationReportView = {
 
   renderVisibilityContent(data) {
     const isNightNotice = data.title === "NIGHT ADVENTURE" || data.title === "VISIBILITY NOTICE";
+    const isVisibilityHazard = data.title === "VISIBILITY NOTICE"; // Only this is a hazard
+    const isNightAdventure = data.title === "NIGHT ADVENTURE"; // This is a condition, not a hazard
+    
+    const titleColor = isVisibilityHazard ? '#f1c40f' : (isNightAdventure ? '#a29bfe' : '#a29bfe'); // Yellow for hazard, purple for night, blue for normal visibility
+    const pulseClass = isVisibilityHazard ? 'vis-alert-pulse' : ''; // Only pulse for actual hazards
+
     const content = `
       <div class="visibility-intel-body" style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${data.color}66);">${data.icon}</span>
+          <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
-            <b class="${isNightNotice ? 'vis-alert-pulse' : ''}" style="font-size: 16px; color: ${data.color}; text-transform: uppercase;">${data.title}</b><br>
+            <b class="${pulseClass}" style="font-size: 16px; color: ${titleColor}; text-transform: uppercase;">${data.title}</b><br>
             <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
