@@ -111,7 +111,7 @@ function globalGenerateInspiration(hasLastAdventure) {
 
     if (!rand) return; // Exit if no valid location found
 
-    // 4. Mission Idea Generator
+    // 4. Adventure Idea Generator
     const activities = [
       { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶", img: "https://images.unsplash.com/photo-1516733968668-dbdce39c46ef?auto=format&fit=crop&w=800&q=80" },
       { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️", img: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80" },
@@ -129,8 +129,8 @@ function globalGenerateInspiration(hasLastAdventure) {
     const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
     const city = (rand.name || "Destination").split(',')[0].trim();
     
-    // Highlighting key mission parameters for better scanability
-    const missionIdea = `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`;
+    // Highlighting key trip parameters for better scanability
+    const adventureIdea = `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`;
     
     // 5. Proximity & Travel Metadata
     const distanceVal = Math.round(rand.distAway || 0);
@@ -157,9 +157,9 @@ function globalGenerateInspiration(hasLastAdventure) {
          <div style="position: absolute; top: 12px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 8px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px;">✨ INSPIRATION</div>
          <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
          <div style="font-size: 9px; color: rgba(255,255,255,0.5); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.8px;">${fromToLabel}</div>
-         <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${missionIdea}</div>
+         <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2;">${act.icon} ${adventureIdea}</div>
          <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; margin-top: 12px; cursor: help;">
-            <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 DEPLOY IDEA</span>
+            <span style="font-size: 10px; color: rgba(255,255,255,0.8); font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🚀 START ADVENTURE</span>
             ${distanceLabel}
             ${travelLabel}
             <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance and average movement speeds. Click the card to auto-populate the setup wizard.</div>

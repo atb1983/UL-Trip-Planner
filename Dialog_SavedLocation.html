@@ -353,14 +353,14 @@
 
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
-        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">📍 TRIP CENTER</label>
+        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
         <div style="display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.6); padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
           <span id="modal-input-type-icon" style="opacity: 0.5; font-size: 16px; margin-left: 4px; transition: all 0.3s ease;">🔍</span>
           <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
           <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
           <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
           <button id="modalRefValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
-          <span id="modal-gps-trigger" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Anchor with Current GPS">𖦏</span>
+          <span id="modal-gps-trigger" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Base with Current GPS">𖦏</span>
         </div>
     </div>
 
@@ -375,10 +375,9 @@
     <div id="view-saved">
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
         <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0; gap: 10px;">
-          <label class="input-label" for="locationInput"><span id="locationInputIcon">📍</span> Location</label>
+          <label class="input-label" for="locationInput"><span id="locationInputIcon">📍</span> Your new location</label>
           <div class="input-group" style="flex:1; background: rgba(0, 0, 0, 0.6); border: 1px solid #333; border-radius: 10px; padding: 4px;">
           <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" aria-label="New location name" onkeydown="if(event.key==='Enter') window.globalBucketActions.globalAdd()">
-          <button id="locationValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; margin-right: 4px;">VALIDATE</button>
           <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()" title="Add this location to favorites">➕ ADD</button>
           </div>
         </div>
@@ -428,7 +427,7 @@
             </select>
             </div>
           </div>
-          <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);" title="Initiate nearby scan">📡 Search Area</button>
+          <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()" style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);" title="Search for spots nearby">📡 Search Area</button>
        </div>
 
        <!-- Result Search Filter (Hidden until scan results present) -->
@@ -614,7 +613,7 @@
           const modalRefGps = document.getElementById('modal-gps-trigger');
           
           if (initLoc) initLoc(modalRefInput, modalRefIcon, modalRefValidate, modalRefGps, (res) => {
-            // Specific Anchor behavior: Update shared reference and re-render Saved list
+            // Specific Base behavior: Update shared reference and re-render Saved list
             this.state.coords = { lat: res.lat, lon: res.lon };
             localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
             localStorage.setItem('user_location_name', res.name);
@@ -641,6 +640,10 @@
               if (modalInput && !modalInput.value) {
                 if (cachedName && cachedName !== "null") {
                   modalInput.value = cachedName;
+                  modalInput.dataset.validated = 'true';
+                  modalInput.dataset.lat = this.state.coords.lat;
+                  modalInput.dataset.lon = this.state.coords.lon;
+                  modalInput.dataset.resolvedName = cachedName;
                 } else {
                   // Proactively resolve coordinates to name for the search center
                   this.server.withSuccessHandler(res => {
@@ -768,7 +771,7 @@
           document.getElementById('modalFilterContainer').classList.add('hidden');
 
           if (list) {
-            this.renderSkeletons('discovery-picker-list', 4, "Scanning Sector...");
+            this.renderSkeletons('discovery-picker-list', 4, "Searching nearby...");
           }
 
           let targetCoords = null;
@@ -1104,7 +1107,7 @@ const distHtml = (dVal !== null)
             
             const dVal = p.dist !== undefined ? p.dist : p.distance;
             const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📍 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 unknown</div>';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})" title="Initiate mission planning for this spot">Start Adventure 🏔️</button>`;
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
             const favIcon = p.isFavorite ? '⭐' : '☆';
             const favActive = p.isFavorite ? 'active' : '';
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki">🌐</div>` : '';
@@ -1161,6 +1164,9 @@ const distHtml = (dVal !== null)
           const btn = document.getElementById('btnAdd');
           const val = input.value.trim();
           if (!val || btn.disabled) return;
+
+          const lat = input.dataset.lat ? parseFloat(input.dataset.lat) : null;
+          const lon = input.dataset.lon ? parseFloat(input.dataset.lon) : null;
 
           btn.disabled = true;
           btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;

@@ -63,8 +63,19 @@ window.globalParseLocationInput = globalParseLocationInput;
 function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, onResolve) {
   if (!inputEl) return;
 
+  const setVerifiedUI = () => {
+    if (validateBtnEl) {
+      validateBtnEl.innerHTML = '✅ Verified';
+      validateBtnEl.style.background = '#27ae60';
+      validateBtnEl.style.color = '#fff';
+    }
+  };
+
   const resetValidation = () => {
     inputEl.dataset.validated = 'false';
+    inputEl.dataset.lat = '';
+    inputEl.dataset.lon = '';
+    inputEl.dataset.resolvedName = '';
     if (validateBtnEl) {
       validateBtnEl.innerHTML = 'VALIDATE';
       validateBtnEl.style.background = '';
@@ -89,6 +100,22 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
   inputEl.addEventListener('input', () => {
     update();
     resetValidation();
+  });
+
+  inputEl.addEventListener('paste', (e) => {
+    const pasteData = (e.clipboardData || window.clipboardData).getData('text');
+    const parsed = window.globalParseLocationInput(pasteData);
+    if (parsed.type === 'coord') {
+      // Auto-format and auto-verify if valid coordinates are pasted
+      e.preventDefault();
+      inputEl.value = parsed.value;
+      update();
+      resetValidation();
+      if (validateBtnEl) {
+        // Small delay to ensure the UI updates before the RPC call blocks the button
+        setTimeout(() => validateBtnEl.click(), 50);
+      }
+    }
   });
 
   inputEl.addEventListener('blur', () => {
@@ -118,9 +145,10 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
           if (res && res.success) {
             inputEl.value = res.name;
             inputEl.dataset.validated = 'true';
-            validateBtnEl.innerHTML = '✅ Verified';
-            validateBtnEl.style.background = '#27ae60';
-            validateBtnEl.style.color = '#fff';
+            inputEl.dataset.lat = res.lat;
+            inputEl.dataset.lon = res.lon;
+            inputEl.dataset.resolvedName = res.name;
+            setVerifiedUI();
             update();
             if (onResolve) onResolve(res);
             if (window.globalShowToast) window.globalShowToast("Location Verified!");
@@ -148,6 +176,9 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
         (pos) => {
           const lat = pos.coords.latitude, lon = pos.coords.longitude;
           inputEl.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          inputEl.dataset.lat = lat;
+          inputEl.dataset.lon = lon;
+          
           gpsBtnEl.classList.remove('pulsing-gps');
           update();
           resetValidation();
@@ -164,6 +195,12 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       );
     });
   }
+
+  // Initial State Check: Mark as validated if metadata is already present
+  if (inputEl.value && inputEl.dataset.validated === 'true') {
+    setVerifiedUI();
+  }
+  update();
 }
 window.globalInitLocationDetection = globalInitLocationDetection;
 
