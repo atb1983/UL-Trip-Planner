@@ -629,9 +629,15 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity) {
     const activeDates = dateLabels.map(l => l.date);
-    const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel));
+    const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map(day => {
+      const peakSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
+      return {
+        ...day,
+        peak: { ...day.peak, severity: peakSev.severity, hazard: peakSev.reason, color: peakSev.color }
+      };
+    });
     console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);
     return SituationReportView.renderForecastContent(filteredDays);
   },
