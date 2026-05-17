@@ -207,7 +207,8 @@ const SkyTimelineUI = {
                     `</span>`);
 
       const getSkyMapBtn = (name, dateObj) => {
-        const skyUrl = `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&date=${dateObj.toISOString()}`;
+        const iso = dateObj.toISOString();
+        const skyUrl = `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}`;
         return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🌌</a>`;
       };
 
@@ -284,14 +285,12 @@ const SkyTimelineUI = {
     // Add Solar Declination as the final technical insight
     envInsights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`);
 
-    const formatRow = text => `<div style="margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);">${text}</div>`;
+    const formatRow = text => `<div class="insight-row">${text}</div>`;
     
     const skyHtml = skyInsights.map(formatRow).join("");
     const envHtml = envInsights.map(formatRow).join("");
     const lunarHtml = lunarInsights.map(formatRow).join("");
     const escapedLoc = (location || "").replace(/'/g, "\\'");
-    const lunarSection = lunarInsights.length > 0 ? 
-      `<div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog('${escapedLoc}')" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>` + lunarHtml : "";
     
     const skyStyles = this._getStyles(trackGradient);
 
@@ -309,12 +308,21 @@ const SkyTimelineUI = {
           <div class="sky-info-content">
             <div class="env-details-container" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; margin-top: 15px;">
               <div class="astro-insights-header ${isImminent ? 'pulse-alert' : ''} ${isExcellent ? 'quality-excellent' : ''}" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🔭 CELESTIAL OUTLOOK'); }).showAstroEventsDialog()" title="View Detailed Celestial Outlook">🔭 Astro Insights</div>
-              ${skyHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">No special celestial activities detected.</div>'}
+              <div class="insight-sub-group">
+                ${skyHtml || '<div class="insight-row" style="opacity: 0.6;">No special celestial activities detected.</div>'}
+              </div>
 
               <div class="env-outlook-header">📡 Atmospheric Outlook</div>
-              ${envHtml || '<div style="opacity: 0.6; padding-bottom: 10px;">Stable atmospheric conditions.</div>'}
+              <div class="insight-sub-group">
+                ${envHtml || '<div class="insight-row" style="opacity: 0.6;">Stable atmospheric conditions.</div>'}
+              </div>
 
-              ${lunarSection}
+              ${lunarInsights.length > 0 ? `
+                <div class="lunar-insights-header" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog('${escapedLoc}')" title="View 60-Day Lunar Forecast">🌙 Lunar Insights</div>
+                <div class="insight-sub-group">
+                  ${lunarHtml}
+                </div>
+              ` : ""}
             </div>
           </div>
         </div>` + this._getDragScript();
@@ -502,7 +510,7 @@ const SkyTimelineUI = {
         .astro-insights-header:hover { opacity: 0.8; transform: translateX(3px); }
         .sky-map-link { text-decoration: none; font-size: 14px; margin-left: 6px; opacity: 0.6; transition: all 0.2s; display: inline-block; vertical-align: middle; }
         .sky-map-link:hover { opacity: 1; transform: scale(1.2); }
-        .lunar-insights-header { font-size: 11px; font-weight: 900; color: #a29bfe; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
+        .lunar-insights-header { font-size: 11px; font-weight: 900; color: #a29bfe; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .lunar-insights-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
         .astro-insights-header.quality-excellent { color: #f1c40f !important; text-shadow: 0 0 10px rgba(241, 196, 15, 0.4); }
         .astro-insights-header.pulse-alert { animation: astro-text-pulse 2s infinite ease-in-out; }
@@ -510,8 +518,11 @@ const SkyTimelineUI = {
         @keyframes astro-icon-pulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px var(--accent)); } 50% { transform: scale(1.3); filter: drop-shadow(0 0 8px var(--accent)); } }
         .event-star { position: absolute; top: 10px; right: 5px; font-size: 12px; z-index: 10; animation: star-flicker 2s infinite ease-in-out; filter: drop-shadow(0 0 3px #fff); }
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
-        .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 15px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
+        .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .env-outlook-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
+        .insight-sub-group { background: rgba(255, 255, 255, 0.03); border-radius: 10px; padding: 4px 12px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.03); }
+        .insight-row { padding: 10px 0 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .insight-row:last-child { border-bottom: none; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
         @keyframes current-pulse { 0%, 100% { border-color: #3498db; } 50% { border-color: #5dade2; } }
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }

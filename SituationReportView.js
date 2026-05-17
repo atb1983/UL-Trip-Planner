@@ -931,7 +931,8 @@ const SituationReportView = {
     if (primaryEvent) {
       const eDate = (primaryEvent.date instanceof Date) ? primaryEvent.date : new Date(primaryEvent.date);
       const dateStr = eDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-      const skyUrl = coords ? `https://stellarium-web.org/skymap?lat=${coords.lat}&lng=${coords.lon}&date=${eDate.toISOString()}` : null;
+      const iso = eDate.toISOString();
+      const skyUrl = coords ? `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">

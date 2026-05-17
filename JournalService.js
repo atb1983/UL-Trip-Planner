@@ -441,7 +441,9 @@ const JournalService = {
             ${astroEvents.length > 0 ? `
               <div class="gear-grid"> 
                 ${astroEvents.slice(0, 1).map(ev => {
-                  const skyUrl = missionResult.weather?.coord ? `https://stellarium-web.org/skymap?lat=${missionResult.weather.coord.lat}&lng=${missionResult.weather.coord.lon}&date=${new Date(ev.date).toISOString()}` : null;
+                  const dObj = new Date(ev.date);
+                  const iso = dObj.toISOString();
+                  const skyUrl = missionResult.weather?.coord ? `https://theskylive.com/planetarium?lat=${missionResult.weather.coord.lat}&lon=${missionResult.weather.coord.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
                   return ` 
                   <div class="gear-row">
                     <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>

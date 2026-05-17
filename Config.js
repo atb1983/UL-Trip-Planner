@@ -29,7 +29,7 @@ const APP_URLS = {
   EXTERNAL: {
     GOOGLE_MAPS: "https://www.google.com/maps/search/?api=1&query=",
     OPEN_WEATHER_CITY: "https://openweathermap.org/city/",
-    STELLARIUM: "https://stellarium-web.org/skymap",
+    SKY_MAP: "https://theskylive.com/planetarium",
     WIKIPEDIA_QUERY: "https://en.wikipedia.org/w/api.php",
     WIKIPEDIA_PAGE: "https://en.wikipedia.org/?curid=",
     WIKIVOYAGE: "https://en.wikivoyage.org/wiki/Special:Search?search=",
