@@ -582,13 +582,21 @@ const SkyTimelineUI = {
           font-weight: 500;
           letter-spacing: -0.01em;
           -webkit-font-smoothing: antialiased;
-          transition: all 0.2s ease;
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           cursor: default;
+          position: relative;
         }
         .insight-row:hover {
-          background: rgba(255, 255, 255, 0.05);
-          transform: translateX(5px);
+          background: rgba(255, 255, 255, 0.08);
+          transform: translateY(-3px) scale(1.01);
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
           color: #fff;
+          z-index: 10;
+        }
+        .insight-row:active {
+          transform: translateY(-1px) scale(0.99);
+          filter: brightness(0.9);
+          transition-duration: 0.1s;
         }
         .insight-row:last-child { border-bottom: none; }
         .sky-node.is-now { border: 2px solid #3498db !important; background: rgba(52, 152, 219, 0.15) !important; z-index: 5; animation: current-pulse 4s infinite; }
