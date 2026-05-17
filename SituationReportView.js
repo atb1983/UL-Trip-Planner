@@ -404,18 +404,38 @@ const SituationReportView = {
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
     const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
     const hasHazard = nextChangeText.includes('style="color:');
-    const daylightLabel = isCountdown ? "⏱️ WINDOW" : "☀️ DAYLIGHT";
-    const daylightHtml = daylightRemaining ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05); opacity: 0.8; color: #aaa; font-size: 11px; font-weight: 800;">${daylightLabel}: <b style="color: #fff; margin-left: 4px;">${daylightRemaining}</b>${!isCountdown ? ' left' : ''}</div>` : "";
+    const statusColor = hasHazard ? '#f1c40f' : '#2ecc71';
+    const statusLabel = hasHazard ? 'CAUTION' : 'STABLE';
+
+    const daylightLabel = isCountdown ? "ARRIVAL WINDOW" : "DAYLIGHT WINDOW";
+    const daylightIcon = isCountdown ? "⏱️" : "☀️";
+    const daylightHtml = daylightRemaining ? `
+      <div style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid #3498db; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 9px; font-weight: 900; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
+          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
+        </div>
+        <span style="font-size: 20px; opacity: 0.6;">${daylightIcon}</span>
+      </div>` : "";
 
     const content = `
-      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 8px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <span style="font-size: 32px; filter: drop-shadow(0 0 8px rgba(255,255,255,0.2));">${emoji}</span>
-          <div style="line-height: 1.2;"><b style="font-size: 18px; color: #fff;">${current.feel}</b><br><span style="font-size: 12px; opacity: 0.6; font-weight: 700; text-transform: uppercase;">${current.condition}</span></div>
+      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 42px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); line-height: 1;">${emoji}</div>
+            <div>
+              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}</div>
+              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 8px; font-weight: 900; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 2px 6px; border-radius: 4px; letter-spacing: 1px;">${statusLabel}</div>
+          </div>
         </div>
-        <div style="font-size: 12px; line-height: 1.4; opacity: ${hasHazard ? '1' : '0.7'}; background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.03);">
-          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 4px;">🎯 TACTICAL FEED</span>
-          ${nextChangeText}
+        <div style="font-size: 12px; line-height: 1.5; opacity: ${hasHazard ? '1' : '0.8'}; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); position: relative; overflow: hidden;">
+          <div style="position: absolute; top: 0; left: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0.5;"></div>
+          <span style="color: var(--accent); font-weight: 900; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 6px;"><span class="status-alert-blink">📡</span> LIVE DATA STREAM</span>
+          <div style="font-style: italic; color: #eee;">${nextChangeText}</div>
         </div>
         ${daylightHtml}
       </div>`;
