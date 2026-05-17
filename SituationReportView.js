@@ -354,9 +354,71 @@ const SituationReportView = {
       }
       .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
       .weather-briefing-scroll-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+      .weather-briefing-scroll-container.dragging { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; touch-action: none; }
+      .weather-briefing-scroll-container.dragging .weather-briefing-col {
+        box-shadow: 0 0 15px rgba(255, 255, 255, 0.15);
+        border-color: rgba(255, 255, 255, 0.3) !important;
+      }
     </style>`;
     
+    html += this._getWeatherBriefingDragScript(); // Inject the drag-to-scroll script
     return html;
+  },
+
+  /**
+   * Injects a script to enable drag-to-scroll functionality for the weather briefing container.
+   */
+  _getWeatherBriefingDragScript() {
+    return `
+    <script>
+      (function() {
+        const initWeatherBriefingDrag = () => {
+          const tracks = document.querySelectorAll('.weather-briefing-scroll-container');
+          tracks.forEach(track => {
+            // Prevent re-initializing if already active
+            if (!track || track.dataset.dragActive === "true") return;
+            track.dataset.dragActive = "true";
+
+            let isDown = false, startX, scrollLeft, rafId;
+
+            track.addEventListener('pointerdown', (e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return; // Only left mouse button
+              if (e.pointerType !== 'mouse') return; // Only for mouse, let touch handle native scrolling
+              isDown = true;
+              track.classList.add('dragging');
+              track.setPointerCapture(e.pointerId); // Capture pointer to ensure events are received even if pointer leaves element
+              startX = e.clientX;
+              scrollLeft = track.scrollLeft;
+            });
+
+            const stop = (e) => {
+              if (!isDown) return;
+              isDown = false;
+              track.classList.remove('dragging');
+              if (e.pointerId) track.releasePointerCapture(e.pointerId);
+              if (rafId) cancelAnimationFrame(rafId);
+            };
+            track.addEventListener('pointerup', stop);
+            track.addEventListener('pointercancel', stop);
+            track.addEventListener('pointerleave', stop); // Stop dragging if mouse leaves the element
+
+            track.addEventListener('pointermove', (e) => {
+              if (!isDown || e.pointerType !== 'mouse') return;
+              e.preventDefault(); // Prevent text selection etc.
+              const x = e.clientX;
+              const walk = (x - startX) * 1.6; // Adjust sensitivity
+              if (rafId) cancelAnimationFrame(rafId);
+              rafId = requestAnimationFrame(() => {
+                track.scrollLeft = scrollLeft - walk;
+              });
+            });
+          });
+        };
+        initWeatherBriefingDrag();
+        // Use a MutationObserver to re-initialize if the DOM changes, ensuring new elements get drag listeners
+        new MutationObserver(initWeatherBriefingDrag).observe(document.body, { childList: true, subtree: true });
+      })();
+    </script>`;
   },
 
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false) {
