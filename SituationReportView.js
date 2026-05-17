@@ -250,13 +250,13 @@ const SituationReportView = {
     if (!cols || cols.length === 0) return "";
 
     const isAdaptive = cols.length <= 3;
-    const containerStyle = isAdaptive 
-      ? `display: grid; grid-template-columns: repeat(${cols.length}, 1fr); gap: 12px; margin: 10px 0;`
-      : `display: flex; gap: 12px; min-width: max-content;`;
+    const containerStyle = isAdaptive
+      ? `display: flex; justify-content: center; gap: 12px; margin: 10px 0;`
+      : `display: flex; justify-content: center; gap: 12px; min-width: max-content;`;
 
     const wrapperStyle = isAdaptive
       ? `margin: 10px 0;`
-      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 180px 80px 20px 80px; margin-top: -170px; position: relative; z-index: 50;`;
+      : `overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px -10px -5px -10px; padding: 180px 20px 20px 20px; margin-top: -170px; position: relative; z-index: 50;`;
 
     let html = `<div class="weather-briefing-scroll-container" style="${wrapperStyle}">`;
     html += `<div style="${containerStyle}">`;
@@ -319,15 +319,15 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">⚠️</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${alignClass} ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseenter="this.classList.add('active'); this.closest('.weather-briefing-scroll-container').classList.add('active');" onmouseleave="this.classList.remove('active'); this.closest('.weather-briefing-scroll-container').classList.remove('active');" style="flex: ${isAdaptive ? '1' : '0 0 95px'}; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: help;">
+        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${alignClass} ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseenter="this.classList.add('active'); this.closest('.weather-briefing-scroll-container').classList.add('active');" onmouseleave="this.classList.remove('active'); this.closest('.weather-briefing-scroll-container').classList.remove('active');" style="flex: 0 0 100px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: ${isNewDay ? '0 12px 12px 0' : '12px'}; opacity: ${opacity}; transition: all 0.3s ease; cursor: help;">
           ${tooltipHtml}
           ${hazardBadge}
-          <div style="font-size: 9px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
-          ${c.time ? `<div style="font-size: 8px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
+          <div style="font-size: 10px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
+          ${c.time ? `<div style="font-size: 9px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
           <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: ${isAdaptive ? '19px' : '15px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
-          <div style="font-size: 9px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
-          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 9px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
+          <div style="font-size: ${isAdaptive ? '21px' : '17px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}</div>
+          <div style="font-size: 10px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}</div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 10px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
             <div style="${wStyle}">💨 ${c.wind}</div>
             <div style="${rStyle}">🌧️ ${c.rain}</div>
             <div style="${hStyle}">💧 ${c.hum}</div>
@@ -895,11 +895,11 @@ const SituationReportView = {
 
       return ` 
       <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')"
-           style="display: flex; align-items: center; padding: 12px 10px; font-size: 15px; position: relative; transition: all 0.2s ease; cursor: help; ${rowStyle}">
+           style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: help; ${rowStyle}">
         ${tooltipHtml}
         ${isNow ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">TODAY</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
-        <div style="flex: 0 0 65px; color: #bbb; font-size: 13px;">${day.dateLabel}</div>
+        <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; font-size: 24px;">
           <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition)}</span>
         </div>
@@ -907,8 +907,8 @@ const SituationReportView = {
           <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
         </div>
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
-          <div style="font-weight: 700; font-size: 14px; ${conditionStyle}">${condition}</div>
-          <div style="font-size: 11px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
+          <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${condition}</div>
+          <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
             <span style="${windStyle}">💨 ${windVal}km/h</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
             <span style="${rainStyle}">🌧️ ${rainVal}%</span>
           </div>
