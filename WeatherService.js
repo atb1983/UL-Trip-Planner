@@ -453,6 +453,8 @@ const WeatherInteractor = {
     const startTime = (startIdx === 0) ? data.dt : (data.days[startIdx]?.dt || data.dt);
     const endTime = startTime + (durationHours * 3600);
 
+    console.log(`> [WEATHER] Window Calculation: Duration=${durationHours}h | Start=${new Date(startTime * 1000).toLocaleString()} | End=${new Date(endTime * 1000).toLocaleString()}`);
+
     const slots = [];
     
     // Add current slot if starting now
@@ -465,28 +467,34 @@ const WeatherInteractor = {
       // Add Hourly data within range
       if (day.hourly) {
         day.hourly.forEach(h => {
-          if (h.dt >= startTime && h.dt <= endTime) slots.push(h.slot);
+          if (h.dt >= startTime && h.dt <= endTime) {
+            // CRITICAL: Attach dt to the slot object for sorting and night detection
+            slots.push({ ...h.slot, dt: h.dt });
+          }
         });
       }
 
-      // Add critical thermal slots if the day is substantially within window
-      const midday = day.dt + 43200;
-      if (midday >= startTime && midday <= endTime) {
-        slots.push(day.peak, day.cold);
+      // Add critical thermal slots ONLY if they fall specifically within the temporal window
+      if (day.peak && day.peak.dt >= startTime && day.peak.dt <= endTime) {
+        slots.push(day.peak);
+      }
+      if (day.cold && day.cold.dt >= startTime && day.cold.dt <= endTime) {
+        slots.push(day.cold);
       }
     });
 
-    // Deduplicate slots based on dt and temp to keep payload light
+    console.log(`> [WEATHER] Raw slots collected for filtering: ${slots.length}`);
+
+    // Robust Deduplicate and Sort
     const unique = [];
     const seen = new Set();
-    slots.filter(s => !!s).forEach(s => {
-      const key = `${s.dt}_${s.temp}`;
-      if (!seen.has(key)) {
-        seen.add(key);
+    slots.filter(s => !!s && s.dt).forEach(s => {
+      if (!seen.has(s.dt)) {
+        seen.add(s.dt);
         unique.push(s);
       }
     });
-    return unique.sort((a, b) => (a.dt || 0) - (b.dt || 0));
+    return unique.sort((a, b) => a.dt - b.dt);
   },
 
   /**

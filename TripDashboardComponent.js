@@ -11,9 +11,6 @@ const TripDashboardComponent = {
     const animStyles = this._getAnimationStyles();
     const cur = data.currentWeather;
 
-    console.log("TripDashboardComponent: weatherCard data:", data.weatherCard);
-    console.log("TripDashboardComponent: currentWeather (cur) data:", cur);
-    
     const weatherHtml = cur ? `
       <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
         <span style="font-size: 32px;">${cur.icon}</span>

@@ -55,7 +55,7 @@ const AdviceModules = {
         const text = isHot ? "Critical safety margin. Prioritize shade and constant hydration." : "Critical safety margin. Prioritize staying dry.";
         ctx.add(text, "warning", title);
       }
-      if (ctx.duration === 'quick' && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
+      if (ctx.durationHours <= 6 && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION");
     }
   },
   TerrainAdvice: {
@@ -69,7 +69,7 @@ const AdviceModules = {
   },
   SleepAdvice: {
     check(ctx) {
-      if (ctx.duration === 'overnight' && ctx.sleepMode === SLEEP_MODE_ULTRALIGHT) {
+      if (ctx.durationHours >= 18 && ctx.sleepMode === SLEEP_MODE_ULTRALIGHT) {
         ctx.add("Ultralight sleep systems trade comfort and margin for weight. Monitor nighttime lows closely.", "warning", "🛌 SLEEP RISK");
       }
     }
@@ -101,14 +101,14 @@ const AdviceModules = {
   },
   CampingAdvice: {
     check(ctx) {
-      if (ctx.duration !== 'overnight') return;
+      if (ctx.durationHours < 18) return;
       if (ctx.maxRain >= 40) {
         ctx.add("Heavy rain predicted. Avoid camping in depressions or near river banks to prevent flooding/drainage issues.", "warning", "⛺ SITE SELECTION");
       }
       if (ctx.targetTemp < 5) {
         ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION");
       }
-      if (ctx.recentRain && ctx.duration === 'overnight') { // Only show for overnight camping
+      if (ctx.recentRain && ctx.durationHours >= 18) { 
         ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION");
       }
     }
@@ -188,7 +188,7 @@ const AdviceModules = {
   },
   StealthCampingAdvice: {
     check(ctx) {
-      if (ctx.duration !== 'overnight') return;
+      if (ctx.durationHours < 18) return;
 
       const country = ctx.weatherObj?.rawOpenWeatherMapData?.current?.sys?.country || "";
       const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
@@ -262,7 +262,7 @@ const AdviceModules = {
   },
   NavigationAdvice: {
     check(ctx) {
-      if (ctx.duration === 'overnight' || ctx.duration === 'day') {
+      if (ctx.durationHours > 6) {
         ctx.add("Always carry a physical map and compass, and know how to use them. Batteries die, screens break.", "tip", "🗺️ ANALOG NAVIGATION");
         ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION");
       }
@@ -276,7 +276,7 @@ const AdviceModules = {
       if (ctx.targetTemp >= 30) {
         ctx.add("Heat increases electrolyte loss. Sip consistently rather than gulping, and ensure salt intake matches water volume.", "nutrition", "💧 HYDRATION TACTICS");
       }
-      if (ctx.targetTemp < 5 && ctx.duration === 'overnight') {
+      if (ctx.targetTemp < 5 && ctx.durationHours >= 18) {
         ctx.add("Your body burns extra fuel to maintain core temp while sleeping. Eat a high-fat snack right before bed.", "nutrition", "🍎 COLD METABOLISM");
       }
     }

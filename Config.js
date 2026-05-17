@@ -59,6 +59,7 @@ const APP_CONSTANTS = {
     DOG_WEIGHT: 10,
     TEMP_BUCKET: "gt18"
   },
+  DURATION_MAP: { 'quick': 4, 'day': 14, 'overnight': 36 },
   INTENSITY_MAP: { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 },
   SYSTEM_QUOTA_BYTES: 512000,
   AVG_ITEM_WEIGHT: 0.380, // kg
