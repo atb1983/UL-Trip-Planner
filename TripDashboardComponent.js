@@ -23,7 +23,7 @@ const TripDashboardComponent = {
       const themeColor = colorMap[cur.event.type] || '#ffffff';
       
       eventHtml = `
-      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor};">
+      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; margin-top: 6px; overflow: visible;">
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
         <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Sky Event:</b><br>${cur.event.name}</div>
       </div>`;
@@ -33,19 +33,19 @@ const TripDashboardComponent = {
     if (cur && cur.warningCount > 0) {
       const themeColor = '#f1c40f'; // Strategy yellow
       tipsHtml = `
-      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease;">
+      <div class="has-tooltip" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
         <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
         <div class="custom-tooltip" style="width: 160px; right: 0; left: auto; transform: none;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
       </div>`;
     }
 
     const weatherHtml = cur ? `
-      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right;">
-        ${tipsHtml}
-        ${eventHtml}
+      <div style="display: flex; align-items: center; gap: 10px; color: #fff; margin-left: auto; text-align: right; overflow: visible;">             
         <span style="font-size: 32px;">${cur.icon}</span>
-        <div style="display: flex; flex-direction: column; line-height: 1.1;">
+        <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
+          ${tipsHtml}   
+          ${eventHtml}
           ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
         </div>
       </div>` : '';
@@ -96,10 +96,10 @@ const TripDashboardComponent = {
       </div>`;
 
     const briefingTitle = `
-      <div class="briefing-header" style="position: relative;">
+      <div class="briefing-header" style="position: relative; overflow: visible;">
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 5; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0;">
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap;">
@@ -107,12 +107,12 @@ const TripDashboardComponent = {
               ${refreshBtn}
             </div>
           </div>
-          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; overflow: visible;">
             ${missionScoreBadge}
             ${weatherHtml}
           </div>
         </div>
-        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5;">
+        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
           ${data.solarRibbonHtml || ''}
           ${planSummary}
         </div>
@@ -194,6 +194,7 @@ const TripDashboardComponent = {
           padding: 18px;
           margin-bottom: 20px;
           position: relative;
+          overflow: visible !important;
           transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
         }
@@ -277,7 +278,7 @@ const TripDashboardComponent = {
           border-radius: 12px; 
           padding: 4px 15px; 
           border: 1px solid rgba(255,255,255,0.03); 
-          overflow: visible;
+          overflow: visible !important;
           transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, padding 0.4s ease;
           max-height: 2000px;
           box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
@@ -334,6 +335,7 @@ const TripDashboardComponent = {
               /* Tooltip Safety - Prevents cutoffs on edges */
         .has-tooltip, .mission-score-badge {
           position: relative;
+          overflow: visible !important;
         }
         .has-tooltip:hover, .has-tooltip.active {
           z-index: 1000 !important;
