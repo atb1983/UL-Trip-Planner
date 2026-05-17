@@ -114,20 +114,23 @@
 
     .tactical-pulse-section-header {
       margin: 0 0 10px 0;
-      font-size: 10px;
+      font-size: 9px;
       text-transform: uppercase;
       letter-spacing: 1.2px;
       font-weight: 900; /* Aligned with app's bold headers */
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       display: flex;
       align-items: center;
-      gap: 6px;
-      opacity: 0.8;
+      gap: 8px;
+      opacity: 0.9;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 10px;
+      border-radius: 6px;
+      width: fit-content;
     }
 
     /* Group Specific Color Accents and Styles */
-    .forecast-group {
-      border-left: 4px solid #3498db;
-    }
+    .forecast-group { border-left: 4px solid #3498db; }
     .forecast-group .tactical-pulse-section-header { color: #3498db; }
 
     .hazard-group {
@@ -135,7 +138,11 @@
       background: rgba(231, 76, 60, 0.1);
       border-color: rgba(231, 76, 60, 0.3);
     }
-    .hazard-group .tactical-pulse-section-header { color: #e74c3c; opacity: 1; }
+    .hazard-group .tactical-pulse-section-header { 
+      color: #e74c3c; 
+      opacity: 1; 
+      background: rgba(231, 76, 60, 0.15);
+    }
 
     .visibility-group { border-left: 4px solid #a29bfe; }
     .visibility-group .tactical-pulse-section-header { color: #a29bfe; }
