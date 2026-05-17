@@ -492,7 +492,7 @@ const SituationReportView = {
     const hazardIcons = warningCount > 0 ? // Display a single tactical intel icon if any warnings exist
       `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-left: 8px; vertical-align: middle; filter: drop-shadow(0 0 5px rgba(241, 196, 15, 0.4)); cursor: help;">💡${hazardTooltipContent}</span>` : '';
 
-    const daylightLabel = isCountdown ? "ARRIVAL WINDOW" : "DAYLIGHT WINDOW";
+    const daylightLabel = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
     const daylightIcon = isCountdown ? "⏱️" : "☀️";
     const daylightHtml = daylightRemaining ? `
       <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid #3498db; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
@@ -1104,11 +1104,11 @@ const SituationReportView = {
       const rainStyle = this._getWeatherMetricStyle(rainVal, 'rain');
       const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
       
-      const isHazard = day.peak.severity > 0;
-      const inlineForecastSeverityIcon = isHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
-      const hasMeaningfulHazard = isHazard && day.peak.hazard && day.peak.hazard !== "No significant hazards detected";
-      const sevIcon = hasMeaningfulHazard ? (day.peak.severity === 2 ? '🚨' : '⚠️') : '';
-      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.peak.hazard}">${sevIcon}</div>` : "";
+      const isHazard = (day.daySummarySeverity?.severity || 0) > 0;
+      const inlineForecastSeverityIcon = isHazard ? (day.daySummarySeverity.severity === 2 ? '🚨' : '⚠️') : '';
+      const hasMeaningfulHazard = isHazard && day.daySummarySeverity.hazard && day.daySummarySeverity.hazard !== "No significant hazards detected";
+      const sevIcon = hasMeaningfulHazard ? (day.daySummarySeverity.severity === 2 ? '🚨' : '⚠️') : '';
+      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.daySummarySeverity.hazard}">${sevIcon}</div>` : "";
 
       // Comprehensive Tooltip Data
       let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
@@ -1128,7 +1128,7 @@ const SituationReportView = {
       if (isHazard) {
         if (hasMeaningfulHazard) { // Only add to tooltip if it's a meaningful hazard
           tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
-            `<b>⚠️ TRIP ALERTS:</b><br>${day.peak.hazard}</div>`;
+            `<b>⚠️ TRIP ALERTS:</b><br>${day.daySummarySeverity.hazard}</div>`;
         }
       }
       tooltipHtml += `</div>`;
@@ -1138,15 +1138,15 @@ const SituationReportView = {
       let conditionStyle = '';
       let alertLabel = '';
       if (hasMeaningfulHazard) { // Apply style only for meaningful hazards
-        if (day.peak.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
-        else if (day.peak.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
-        if (day.peak.severity === 2) {
+        if (day.daySummarySeverity.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
+        else if (day.daySummarySeverity.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
+        if (day.daySummarySeverity.severity === 2) {
           alertLabel = 'CRITICAL';
-        } else if (day.peak.severity === 1) {
+        } else if (day.daySummarySeverity.severity === 1) {
           alertLabel = 'ADVISORY';
         }
       }
-      const alertBadgeHtml = isHazard ? `<span style="background: ${day.peak.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
+      const alertBadgeHtml = isHazard ? `<span style="background: ${day.daySummarySeverity.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
       const rowStyle = isNow 
         ? 'border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.08); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);' 

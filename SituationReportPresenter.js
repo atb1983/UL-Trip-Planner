@@ -185,7 +185,7 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startDate);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -527,7 +527,7 @@ const SituationReportPresenter = {
   },
 
   _getMissionArrivalText(weatherObj, startIdx) {
-    return startIdx === 0 ? "Arriving Today" : `Arriving in ${startIdx}d`;
+    return startIdx === 0 ? "Starting Today" : `Starting in ${startIdx}d`;
   },
 
   _calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, sunsetRaw, missionStartTime) {
@@ -660,13 +660,38 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startDate) {
     const activeDates = dateLabels.map(l => l.date);
-    const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map(day => {
-      const peakSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
+    const startIdx = parseInt(startDate) || 0;
+
+    const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
+      // Worst-case calculation for the entire day across all monitored slots
+      const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
+      const cSev = WeatherProcessingService.getWeatherSeverity(day.cold, isHighIntensity);
+      
+      let maxSev = Math.max(pSev.severity, cSev.severity);
+      let daySev = maxSev === pSev.severity ? pSev : cSev;
+
+      // 1. Include start slot if this is the first day in results (Matches grid's NOW/START column)
+      if (dIdx === 0) {
+        const checkSlot = (startIdx === 0) ? weatherObj.current : day.start;
+        const sSev = WeatherProcessingService.getWeatherSeverity(checkSlot, isHighIntensity);
+        if (sSev.severity > maxSev) { maxSev = sSev.severity; daySev = sSev; }
+      }
+
+      // 2. Scan all mission slots for this specific date (Matches grid's RETURN or hourly alerts)
+      (weatherObj.missionSlots || []).forEach(slot => {
+         const slotDate = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+         if (slotDate === day.dateLabel) {
+           const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
+           if (sev.severity > maxSev) { maxSev = sev.severity; daySev = sev; }
+         }
+      });
+
       return {
         ...day,
-        peak: { ...day.peak, severity: peakSev.severity, hazard: peakSev.reason, color: peakSev.color }
+        daySummarySeverity: { severity: maxSev, hazard: daySev.reason, color: daySev.color },
+        peak: { ...day.peak, severity: pSev.severity, hazard: pSev.reason, color: pSev.color }
       };
     });
     console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);
