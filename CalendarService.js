@@ -42,6 +42,24 @@ const CalendarService = {
    * Adds an all-day event to the currently selected Google Calendar.
    */
   addEvent(name, dateString, description = "") {
+    // Check for Simulation Mode to prevent real calendar clutter
+    const props = PropertiesService.getUserProperties();
+    const saved = props.getProperty('LAST_MISSION_PARAMS');
+    if (saved) {
+      try {
+        const params = JSON.parse(saved);
+        if (params.weatherMode === 'mock') {
+          console.log(`> [CALENDAR] Simulation Mode: Mocking event creation for "${name}"`);
+          return { 
+            success: true, 
+            eventId: "SIM_" + Math.random().toString(36).substring(7), 
+            calendarName: "🧪 Simulation Calendar",
+            isMock: true
+          };
+        }
+      } catch (e) {}
+    }
+
     const eventDate = new Date(dateString);
     if (isNaN(eventDate.getTime())) {
       throw new Error("Invalid date string provided for calendar event.");
