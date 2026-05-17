@@ -157,6 +157,41 @@ const TripDashboardComponent = {
           margin-bottom: 0 !important;
           height: 100%;
         }
+        .advice-row {
+          padding: 12px 0;
+          border-bottom: 1px solid rgba(255,255,255,0.05);
+          font-size: 13px;
+          line-height: 1.4;
+          font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .advice-row:last-child { border-bottom: none; }
+        .advice-group-header {
+          font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .insight-sub-group { 
+          background: rgba(255, 255, 255, 0.04); 
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border-radius: 12px; 
+          padding: 4px 15px; 
+          border: 1px solid rgba(255,255,255,0.03); 
+          overflow: hidden;
+          transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, padding 0.4s ease;
+          max-height: 2000px;
+        }
+        .advice-group.collapsed .advice-content { 
+          max-height: 0; 
+          opacity: 0; 
+          padding-top: 0; 
+          padding-bottom: 0; 
+          border-color: transparent;
+        }
+        .advice-toggle-icon { 
+          font-size: 10px; 
+          transition: transform 0.3s ease; 
+          opacity: 0.5;
+        }
+        .advice-group.collapsed .advice-toggle-icon { transform: rotate(-90deg); }
         @media (max-width: 1024px) {
           .briefing-sections-grid { grid-template-columns: repeat(2, 1fr); }
         }
