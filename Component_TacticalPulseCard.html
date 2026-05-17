@@ -149,5 +149,20 @@
 
     .gear-logic-group { border-left: 4px solid #e67e22; }
     .gear-logic-group .tactical-pulse-section-header { color: #e67e22; }
+
+    /* Row-level Pop-up Animation for Trip Intel */
+    .pulse-row:hover {
+      transform: translateY(-5px) scale(1.02);
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 101;
+      filter: brightness(1.15);
+    }
+    .pulse-row:active {
+      transform: translateY(-2px) scale(1.0);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
+    }
   </style>
 </details>

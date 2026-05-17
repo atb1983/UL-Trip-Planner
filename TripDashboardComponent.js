@@ -238,14 +238,15 @@ const TripDashboardComponent = {
         }
         .advice-row:hover {
           transform: translateY(-8px) scale(1.03);
-          background: rgba(255, 255, 255, 0.12) !important;
+          background: rgba(255, 255, 255, 0.15) !important; /* More distinct background */
           box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(255, 255, 255, 0.05);
-          z-index: 100;
+          z-index: 101; /* Ensure it stacks above parent card if needed */
           border-left-width: 8px !important;
+          border-color: rgba(255, 255, 255, 0.3) !important; /* Add border color change */
           filter: brightness(1.25);
         }
         .advice-row:active {
-          transform: translateY(-4px) scale(0.98);
+          transform: translateY(-2px) scale(1.01); /* Slightly less aggressive active state */
           filter: brightness(0.9);
           transition-duration: 0.1s;
         }
