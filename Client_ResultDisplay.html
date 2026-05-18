@@ -252,6 +252,15 @@ function _updateBasicUI(r) { // Global function
 
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
+    // Move detailed Meteo component into the grid placeholder
+  const placeholder = document.getElementById('weather-card-placeholder');
+  const weatherCard = document.getElementById('weather-card-id');
+  if (placeholder && weatherCard) {
+    placeholder.replaceWith(weatherCard);
+    const gridIcon = document.getElementById('weather-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
+  }
+
   // Move Tactical Pulse component into the grid placeholder
   const tacticalPulsePlaceholder = document.getElementById('tactical-pulse-card-placeholder');
   const tacticalPulseCard = document.getElementById('tactical-pulse-card-id');
@@ -261,14 +270,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '🛡️';
   }
 
-  // Move detailed Meteo component into the grid placeholder
-  const placeholder = document.getElementById('weather-card-placeholder');
-  const weatherCard = document.getElementById('weather-card-id');
-  if (placeholder && weatherCard) {
-    placeholder.replaceWith(weatherCard);
-    const gridIcon = document.getElementById('weather-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
-  }
 
   // Move Trends component into the grid placeholder
   const envTrendsPlaceholder = document.getElementById('environmental-trends-card-placeholder');
@@ -294,7 +295,7 @@ function _updateBasicUI(r) { // Global function
   if (skyTimelinePlaceholder && skyTimelineCard) {
     skyTimelinePlaceholder.replaceWith(skyTimelineCard);
     const gridIcon = document.getElementById('sky-timeline-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[6] || '🌌';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '🌌';
   }
 
   // Move Advice & Tips component into the grid placeholder
@@ -303,50 +304,8 @@ function _updateBasicUI(r) { // Global function
   if (adviceTipsPlaceholder && adviceTipsCard) {
     adviceTipsPlaceholder.replaceWith(adviceTipsCard);
     const gridIcon = document.getElementById('advice-tips-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[7] || '💡';
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[5] || '💡';
   }
-
-  // Inject Environmental Tactics (Windrose/Pitch Assistant)
-  const envTacticsEl = document.getElementById('out-env-tactics');
-  if (envTacticsEl) {
-    envTacticsEl.innerHTML = r.envTacticsHtml || "";
-    envTacticsEl.classList.toggle('hidden', !r.envTacticsHtml);
-  }
-
-  // Inject Standalone Nutrition
-  const nutritionStandaloneEl = document.getElementById('out-nutrition-standalone');
-  if (nutritionStandaloneEl) {
-    nutritionStandaloneEl.innerHTML = r.nutritionHtml || "";
-    nutritionStandaloneEl.classList.toggle('hidden', !r.nutritionHtml);
-  }
-
-  // Inject Standalone Tech Summary
-  const techSummaryStandaloneEl = document.getElementById('out-tech-summary-standalone');
-  if (techSummaryStandaloneEl) {
-    techSummaryStandaloneEl.innerHTML = r.techSummaryHtml || "";
-    techSummaryStandaloneEl.classList.toggle('hidden', !r.techSummaryHtml);
-  }
-
-  // Update clothing weather context indicator
-  const clothIcon = document.getElementById('clothing-weather-icon');
-  if (clothIcon && r.gearLogistics) {
-    clothIcon.innerText = r.gearLogistics.weatherIcon || "";
-    
-    // Convert multi-line tooltip text to HTML with line breaks
-    const tooltipText = (r.gearLogistics.weatherTooltip || "").split('\n').join('<br>');
-    const tooltipHtml = `<div class="custom-tooltip" style="width: 200px; white-space: normal;">${tooltipText}</div>`;
-    
-    // Clear existing tooltip and add new one
-    clothIcon.innerHTML = r.gearLogistics.weatherIcon || "";
-    clothIcon.innerHTML += tooltipHtml;
-  }
-
-  const gearSummaryEl = document.getElementById('out-gear-summary');
-  if (gearSummaryEl) {
-    gearSummaryEl.innerHTML = r.gearSummaryHtml || "";
-    gearSummaryEl.className = r.gearSummaryHtml ? '' : 'hidden';
-  }
-  document.getElementById('dog-card-section').className = r.dogComing ? 'card' : 'card hidden';
 }
 
 /**

@@ -1538,16 +1538,6 @@ function globalSaveCurrentTripLog(event) {
   // This ensures all necessary data for history and PDF is available.
   const fullMissionDataForLog = JSON.parse(JSON.stringify(lastApiResult)); 
 
-  // CRITICAL: Remove massive HTML properties to stay under size limits and ensure 
-  // storage quota isn't hit by redundant UI strings.
-  const htmlKeys = [
-    'briefingHtml', 'sectionsHtml', 'gearSummaryHtml', 'pulseContentHtml', 
-    'timelineContentHtml', 'visibilityContentHtml', 'gearLogicContentHtml', 
-    'pitchAssistantContentHtml', 'skyTimelineContentHtml', 'adviceContentHtml', 'envTrendsContentHtml',
-    'techSummaryHtml', 'adviceHtml'
-  ];
-  htmlKeys.forEach(k => delete fullMissionDataForLog[k]);
-
   const logEntry = {
     missionParams: fullMissionDataForLog, // Store the full (already pruned) mission result
     timestamp: Date.now(),
