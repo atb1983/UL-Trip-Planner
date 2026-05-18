@@ -487,7 +487,7 @@ const SituationReportPresenter = {
   },
 
   _renderNavigationSteps(sectionsConfig) {
-    return `<div style="margin-top: 20px; display: flex; flex-direction: column; gap: 15px;">` +
+    return `<div class="trip-wizard-nav">` +
              `<button class="btn-primary next-step-btn" style="width: 100%; margin: 0; padding: 15px; font-weight: 900; letter-spacing: 1px;" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>` +
              `<div class="trip-wizard-nav" style="margin-top: 0;">` +
                `<div class="nav-step" onclick="globalSwitchMainTab('briefing')"><div class="nav-step-number">4</div><div class="nav-step-title">Briefing</div></div>` +

@@ -79,7 +79,7 @@
       <?!= include('Component_SkyTimelineCard'); ?>
       <?!= include('Component_AdviceTipsCard'); ?>
     </div>
-    <button id="briefing-next-to-gear-btn" class="btn-primary next-step-btn hidden" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>
+    <button class="btn-primary next-step-btn" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>
   </div>
 
   <!-- Tab 2: Gear & Packing --> 
@@ -400,21 +400,7 @@
   }
   window.globalInitAdviceToggles = globalInitAdviceToggles;
 
-  // Function to manage the persistent "Go to Gear" floating button
-  function updateGoToGearFloatingButton(activeTabId) {
-    const floatingBtn = document.getElementById('btn-go-to-gear-floating');
-
-    if (!floatingBtn) return;
-
-    // Hide floating button on 'briefing' and 'gear' tabs
-    if (activeTabId === 'view-briefing-tab' || activeTabId === 'view-gear-tab') {
-      floatingBtn.classList.add('hidden');
-    } else {
-      floatingBtn.classList.remove('hidden');
-    }
-  }
-  window.updateGoToGearFloatingButton = updateGoToGearFloatingButton;
-
+  
   // Override globalSwitchMainTab to include button management
   const originalSwitchMainTab = window.globalSwitchMainTab;
   window.globalSwitchMainTab = function(tabId) {
@@ -497,21 +483,6 @@
     background: linear-gradient(135deg, #2ecc71, #27ae60);
     border: 1px solid rgba(255,255,255,0.3);
     box-shadow: 0 0 20px rgba(46, 204, 113, 0.4);
-  }
-
-  /* Floating Action Button Styling */
-  .floating-action-btn {
-    position: fixed;
-    bottom: 20px;
-    left: 20px; /* Position on the left to avoid other elements */
-    z-index: 999; /* Ensure it's above other content */
-    padding: 12px 25px;
-    font-size: 14px;
-    font-weight: 800;
-    border-radius: 10px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
-    transition: all 0.3s ease;
-    background: linear-gradient(135deg, var(--accent), #2980b9);
   }
 </style>
 <style>
