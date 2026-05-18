@@ -16,12 +16,7 @@ const TripSummaryCardComponent = {
     const pulseBadges = data.pulseBadges;
     let badgesHtml = '';
     if (pulseBadges) {
-      if (pulseBadges.alerts > 0) {
-        badgesHtml += `<div class="summary-badge-pill badge-alert">🚨 ${pulseBadges.alerts}</div>`;
-      }
-      if (pulseBadges.events > 0) {
-        badgesHtml += `<div class="summary-badge-pill badge-event">✨ ${pulseBadges.events}</div>`;
-      }
+      badgesHtml = (pulseBadges.alertHtml || "") + (pulseBadges.eventHtml || "");
     }
     const badgesContainer = badgesHtml ? `<div style="display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end;">${badgesHtml}</div>` : '';
 
@@ -672,6 +667,7 @@ const TripSummaryCardComponent = {
           gap: 4px;
         }
         .badge-alert { color: #ff7675; border-color: rgba(255, 118, 117, 0.3); }
+        .badge-warning { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
         .badge-event { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
       </style>`;
   },

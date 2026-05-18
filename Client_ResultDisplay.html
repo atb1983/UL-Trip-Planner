@@ -402,14 +402,7 @@ function globalUpdateTacticalPulseCard(r) {
   const badgeContainer = document.getElementById('tactical-pulse-badges');
   if (badgeContainer && r.briefing?.pulseBadges) {
     const b = r.briefing.pulseBadges;
-    let badgesHtml = '';
-    if (b.alerts > 0) {
-      badgesHtml += `<div class="summary-badge-pill badge-alert">🚨 ${b.alerts}</div>`;
-    }
-    if (b.events > 0) {
-      badgesHtml += `<div class="summary-badge-pill badge-event">✨ ${b.events}</div>`;
-    }
-    badgeContainer.innerHTML = badgesHtml;
+    badgeContainer.innerHTML = (b.alertHtml || "") + (b.eventHtml || "");
   }
 
   // 3. Update Internal Section Headers (Expanded View)
