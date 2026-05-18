@@ -175,7 +175,7 @@ const SituationReportPresenter = {
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color, context.generalAlerts);
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
     const visibilityContentHtml = (isLowVisibility || isNightMission) 

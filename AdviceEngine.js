@@ -44,7 +44,7 @@ const WarningService = {
       forecastAlerts: alerts.filter(a => a.isForecast),
       generalAlerts: alerts.filter(a => !a.isForecast),
       forecastSummary: this.summarizeAlerts(alerts.filter(a => a.isForecast), "WEATHER HAZARDS"),
-      generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "MISSION ALERTS"),
+      generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "GENERIC HAZARDS"),
       maxSeverity: Math.max(...alerts.map(a => a.severity), 0),
       maxForecastSeverity: Math.max(...alerts.filter(a => a.isForecast).map(a => a.severity), 0),
       maxGeneralSeverity: Math.max(...alerts.filter(a => !a.isForecast).map(a => a.severity), 0)
