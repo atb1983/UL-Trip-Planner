@@ -619,8 +619,6 @@ const SituationReportView = {
 
       const astroInfoHtml = dayData ? `<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; padding: 0 4px;">` +
                           `<div style="display: flex; flex-direction: column; gap: 2px; font-size: 9px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">` +
-                          `<span>🌅 SUNRISE: ${dayData.sunrise}</span>` +
-                          `<span>🌇 SUNSET: ${dayData.sunset}</span>` +
                           `</div>` +
                           `<div style="text-align: right; line-height: 1.1;">` +
                             `<div style="font-size: 13px; font-weight: 800; color: #fff;"><span style="${highStyle}">${highTemp}°</span> <span style="opacity: 0.2; font-weight: 400;">/</span> <span style="${lowStyle}">${lowTemp}°C</span></div>` +
