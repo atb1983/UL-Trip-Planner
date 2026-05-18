@@ -1305,9 +1305,12 @@ const SituationReportView = {
         /* Special effect for critical advice rows */
         .critical-advice-row {
           border-left: 4px solid ${THEME.SEMANTIC.CRITICAL} !important;
-          background: rgba(255, 118, 117, 0.15) !important;
-          box-shadow: 0 0 15px rgba(255, 118, 117, 0.3) !important;
-          animation: critical-pulse 2s infinite ease-in-out;
+          background: rgba(170, 79, 79, 0.25) !important;
+          box-shadow: 0 0 15px rgba(255, 118, 117, 0.3) !important;          
+        }
+        .critical-advice-row div:last-child { /* Targets the text content div */
+          font-weight: bold !important;
+          font-size: 14px !important;
         }
         @keyframes critical-pulse {
           0%, 100% { transform: scale(1); opacity: 1; }
