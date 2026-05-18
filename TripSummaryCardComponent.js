@@ -123,6 +123,11 @@ const TripSummaryCardComponent = {
     const userDefinedTitle = data.missionTitle;
     const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ONGOING TRIP" : "PREPARING ADVENTURE");
     const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
+
+    let briefingCardClasses = `briefing briefing-${data.severityColor}`;
+    if (data.maxGeneralAlertSeverity === 2 || data.maxForecastAlertSeverity === 2) {
+      briefingCardClasses += ' briefing-critical-alert';
+    }
     const mockBadge = (data.modeLabel === "Simulation") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     // Data Staleness Logic (Threshold: 1 Hour)
@@ -184,7 +189,7 @@ const TripSummaryCardComponent = {
         ${data.navigationStepsHtml}
       </div>`;
 
-    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, `briefing briefing-${data.severityColor}`, '');
+    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '');
   },
 
   /**
