@@ -364,7 +364,7 @@ const SituationReportView = {
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
 
-      const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
+      const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px; margin-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
       const opacity = isNow ? '1' : '0.85';
       
       // Color Grading based on column context
