@@ -164,7 +164,7 @@ const SituationReportPresenter = {
       intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-      tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} PRO TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
+      tips: warningCount > 0 ? `${warningCount} IMPORTANT TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} PRO TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
