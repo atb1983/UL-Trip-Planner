@@ -309,6 +309,7 @@ const SituationReportPresenter = {
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       pitchAssistantContentHtml: pitchAssistantContentHtml,
+      forecastContentHtml: forecastContentHtml,
       packingStatus: {
         isComplete: isMissionPacked,
         percent: packingProgressPercent,
