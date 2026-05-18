@@ -94,6 +94,11 @@ const WarningService = {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     const relevant = (forecastAlerts || []).filter(a => {
       const title = a.title.toLowerCase();
+
+      // Filter out alerts belonging to other dates if date-tagged (for multi-day counting)
+      const dateMatch = title.match(/\((\d{2}\/\d{2})\)/);
+      if (dateMatch && dateMatch[1] !== day.dateLabel) return false;
+
       if (title.includes('wind') && day.peak.wind >= T.WIND_ADVISORY) return true;
       if (title.includes('rain') && day.peak.rain >= T.RAIN_ADVISORY) return true;
       if (title.includes('cold') || title.includes('freeze') || title.includes('chill')) {
@@ -152,27 +157,67 @@ const getHazardAdvice = (p) => WarningService.getMissionIntel(p).alerts;
 const AdviceModules = {
   ThermalAdvice: {
     check(ctx) {
-      const t = ctx.temp || 0, f = ctx.feel || 0, maxT = ctx.maxTemp || 0;
       const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-
       const hThreshold = ctx.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
-      if (maxT >= T.THERMAL_CRITICAL_HIGH) ctx.add(`Extreme heat (${maxT}°C) detected. High risk of exhaustion and dehydration.`, "warning", "🌡️ EXTREME HEAT", THEME.SEMANTIC.CRITICAL, 2, true);
-      else if (maxT >= hThreshold) ctx.add(`High temperatures (${maxT}°C) reaching advisory levels. Prioritize consistent hydration.`, "weather", "☀️ HEAT ADVISORY", THEME.SEMANTIC.CAUTION, 1, true);
 
-      if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
-      if (maxT >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
+      // Identify relevant days for the mission window
+      const startIdx = parseInt(ctx.startDate) || 0;
+      const days = (ctx.weatherObj?.days || []).slice(startIdx);
+      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
 
-      // Adjusted cold thresholds: Alerts below 10ºC are Warnings. Critical alerts are reserved for 0ºC and below.
-      if (f <= 0) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm. Risk of rapid cooling.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
-      else if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns more fuel to stay warm. Ensure your static insulation is ready.`, 'weather', '❄️ COLD WARNING', THEME.SEMANTIC.WARNING, 1, true);
+      days.forEach(day => {
+        if (day.dt > endTimeTs) return;
+
+        const f = parseInt(day.cold.feel);
+        const t = parseInt(day.peak.temp);
+        const dateLabel = day.dateLabel;
+        const timeSuffix = ` (${dateLabel})`;
+
+        // Critical Cold (<= 0)
+        if (f <= 0) {
+          ctx.add(`RealFeel is ${f}°C on ${dateLabel}. Risk of rapid energy loss and cooling.`, 'warning', `🧊 COLD ALERT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } 
+        // Advisory Cold (< 10)
+        else if (f < T.THERMAL_ADVISORY_LOW) {
+          ctx.add(`RealFeel is ${f}°C on ${dateLabel}. Prepare static insulation for stops.`, 'weather', `❄️ COLD WARNING${timeSuffix}`, THEME.SEMANTIC.WARNING, 1, true);
+        }
+
+        // Critical Heat
+        if (t >= T.THERMAL_CRITICAL_HIGH) {
+          ctx.add(`Extreme heat (${t}°C) on ${dateLabel}. High risk of exhaustion.`, "warning", `🌡️ EXTREME HEAT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } 
+        // Advisory Heat
+        else if (t >= hThreshold) {
+          ctx.add(`High temperatures (${t}°C) on ${dateLabel} reaching advisory levels.`, "weather", `☀️ HEAT ADVISORY${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
+        }
+      });
+
+      // Mission-wide / Specific spot checks
+      if (ctx.temp <= 10 && ctx.temp >= 6) ctx.add(`It's ${ctx.temp}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
+      if (ctx.maxTemp >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
     }
   },
   WindAdvice: {
     check(ctx) {
-      const w = ctx.maxWind || 0;
-      if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
-      else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '🚩 WIND ALERT', THEME.SEMANTIC.WARNING, 1, true);
-      else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '🚩 BREEZY', THEME.SEMANTIC.CAUTION, 1, true);
+      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+      const startIdx = parseInt(ctx.startDate) || 0;
+      const days = (ctx.weatherObj?.days || []).slice(startIdx);
+      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
+
+      days.forEach(day => {
+        if (day.dt > endTimeTs) return;
+        const w = parseInt(day.peak.wind);
+        const dateLabel = day.dateLabel;
+        const timeSuffix = ` (${dateLabel})`;
+
+        if (w >= T.WIND_CRITICAL) {
+          ctx.add(`Gale force winds (${w}km/h) on ${dateLabel}. Expect stability issues.`, 'warning', `🚩 WIND ALERT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } else if (w >= T.WIND_ADVISORY) {
+          ctx.add(`Moderate winds (${w}km/h) on ${dateLabel}. Wind-blocking layers recommended.`, 'weather', `🚩 WIND ALERT${timeSuffix}`, THEME.SEMANTIC.WARNING, 1, true);
+        } else if (w >= 15) {
+          ctx.add(`Breezy conditions (${w}km/h) on ${dateLabel}.`, 'weather', `🚩 BREEZY${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
+        }
+      });
     }
   },
   DogAdvice: {
@@ -223,9 +268,23 @@ const AdviceModules = {
   },
   UVAdvice: {
     check(ctx) {
-      const uvi = ctx.uvi || 0;
-      if (uvi >= 8) ctx.add("High UV levels detected. Protective clothing (hoodies/hats) and SPF 50+ are critical to prevent exhaustion.", "weather", "☀️ UV PROTECTION", THEME.SEMANTIC.CRITICAL, 2, true);
-      else if (uvi >= 5) ctx.add("Moderate UV exposure. Eye protection and sunscreen recommended.", "weather", "🕶️ SUN SAFETY", THEME.SEMANTIC.CAUTION, 1, true);
+      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+      const startIdx = parseInt(ctx.startDate) || 0;
+      const days = (ctx.weatherObj?.days || []).slice(startIdx);
+      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
+
+      days.forEach(day => {
+        if (day.dt > endTimeTs) return;
+        const uvi = day.peak.uvi || 0;
+        const dateLabel = day.dateLabel;
+        const timeSuffix = ` (${dateLabel})`;
+
+        if (uvi >= 8) {
+          ctx.add(`Extreme UV levels on ${dateLabel}. Technical layers and SPF 50+ critical.`, "weather", `☀️ UV PROTECTION${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } else if (uvi >= 5) {
+          ctx.add(`Moderate UV exposure on ${dateLabel}. Eye protection recommended.`, "weather", `🕶️ SUN SAFETY${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
+        }
+      });
     }
   },
   TacticalAdvice: {
