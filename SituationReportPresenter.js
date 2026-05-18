@@ -570,6 +570,7 @@ const SituationReportPresenter = {
     const rDiff = (next.rain || 0) - (now.rain || 0);
     const wDiff = (next.wind || 0) - (now.wind || 0);
     const tDiff = parseInt(next.temp) - parseInt(now.temp);
+    const nextTime = new Date(next.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const changes = [];
     if (next.rain >= 40 && (now.rain || 0) < 20) {
@@ -588,13 +589,13 @@ const SituationReportPresenter = {
       changes.push(`Temperature front rising towards <span style="color:#e67e22; font-weight:bold;">${next.temp}°C</span>.`);
     }
 
-    if (changes.length > 0) return baseStatus + changes.join(" ");
+    if (changes.length > 0) return baseStatus + changes.join(" ") + ` (@ ${nextTime})`;
 
     // Check for extreme peaks in the first day window
     const day = weatherObj.days[startIdx];
     if (day) {
-      if (parseInt(day.peak.temp) >= 30) return baseStatus + `High thermal window detected (Peak: ${day.peak.feel}).`;
-      if (parseInt(day.cold.temp) <= 0) return baseStatus + `Freezing window detected (Low: ${day.cold.feel}).`;
+      if (parseInt(day.peak.temp) >= 30) return baseStatus + `High thermal window detected (Peak: ${day.peak.feel} @ ${day.peakTime}).`;
+      if (parseInt(day.cold.temp) <= 0) return baseStatus + `Freezing window detected (Low: ${day.cold.feel} @ ${day.coldTime}).`;
     }
 
     return baseStatus + "Stable atmospheric conditions.";
