@@ -50,7 +50,6 @@ const SituationReportPresenter = {
     const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
-    const isFreezing = targetTemp <= T.THERMAL_CRITICAL_LOW;
 
     const gearLogistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
 
@@ -58,8 +57,8 @@ const SituationReportPresenter = {
     // This logic is now primarily for the icon/tooltip, the detailed advice is in gearLogistics.
     let clothingWeatherIcon = "";
     let clothingWeatherTooltip = "";
-    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; } //
-    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; } //
+    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; }
+    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; }
     // The original logic here was simplified, but the detailed reasoning is now in gearLogistics.clothingReason.
     // This block primarily sets the icon and a general tooltip.
     // The detailed explanation for "Rain shells" or "Heavy insulation" is now handled by the new `clothingReason` field.
@@ -182,7 +181,7 @@ const SituationReportPresenter = {
     const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
 
     // Wrap grid sections in the standard Card renderer to ensure they display correctly in the dashboard grid
-    const pitchAssistantCardHtml = SituationReportView.renderCard(envTacticsContentHtml, 'environment', '🏕️ CAMPING GUIDE');
+    const pitchAssistantCardHtml = SituationReportView.renderCard(envTacticsContentHtml, 'rural', '🏕️ CAMPING GUIDE', null, 'pitch-assistant-card-id');
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
@@ -243,16 +242,17 @@ const SituationReportPresenter = {
     const sections = [];
     const gridIcons = [];
 
-    savedOrder.forEach(key => {
+    // Re-build order to include essentials/extras automatically
+    const finalOrder = [...savedOrder];
+    if (!finalOrder.includes('essentials')) finalOrder.splice(4, 0, 'essentials');
+    if (!finalOrder.includes('extras')) finalOrder.splice(5, 0, 'extras');
+
+    finalOrder.forEach(key => {
       const data = sectionContentMap[key];
       if (!data) return;
       sections.push(data.html);
-      gridIcons.push(data.icon);
+      gridIcons.push(key === 'essentials' || key === 'extras' ? (data.icon + SituationReportView.renderPackAllIcon(`briefing-${key}-list`)) : data.icon);
     });
-
-    // Inject static essentials/extras icons at their standard positions (usually 4 and 5 in the 8-grid)
-    gridIcons.splice(4, 0, '<span class="pack-icon">🎒</span>' + SituationReportView.renderPackAllIcon('briefing-essentials-list'));
-    gridIcons.splice(5, 0, '<span class="pack-icon">✚</span>' + SituationReportView.renderPackAllIcon('briefing-extras-list'));
 
     const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
 
@@ -520,16 +520,16 @@ const SituationReportPresenter = {
 
   _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden) {
     const sleepTxt = isULloadout ? " (Ultralight)" : " (Comfort)";
-    let clothing = "Standard layers"; //
-    let clothingReason = "standard conditions"; //
-    if (maxRain >= 40) { //
-      clothing = "Rain shells"; //
-      clothingReason = "heavy rain"; //
-    } else if (targetTemp < 5) { //
-      clothing = "Heavy insulation"; //
-      clothingReason = "cold temperatures"; //
+    let clothing = "Standard layers";
+    let clothingReason = "standard conditions";
+    if (maxRain >= 40) {
+      clothing = "Rain shells";
+      clothingReason = "heavy rain";
+    } else if (targetTemp < 5) {
+      clothing = "Heavy insulation";
+      clothingReason = "cold temperatures";
     }
-    return { clothing, clothingReason, advice: terrainMsg || "No specific adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden }; //
+    return { clothing, clothingReason, advice: terrainMsg || "No specific adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden };
   },
 
   _getTripArrivalText(weatherObj, startIdx) {

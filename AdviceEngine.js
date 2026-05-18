@@ -42,7 +42,7 @@ const AdviceModules = {
       if (!ctx.dogComing) return;
       const t = ctx.temp || 0;
       if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE);
-      if (t >= 32) { //
+      if (t >= 32) {
         ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 CANINE HEAT RISK", THEME.SEMANTIC.CRITICAL);
       }
     }
@@ -149,7 +149,7 @@ const AdviceModules = {
       if (month >= 2 && month <= 8) {
         ctx.add("Field treatment window (March-August): If you see tractor lights in fields at night, move upwind. Avoid drinking from 'Acequias' (irrigation channels) due to potential runoff.", "rural", "🧪 AGRO-ADVISORY", THEME.SEMANTIC.WARNING);
       }
-      if (month >= 3 && month <= 9) { //
+      if (month >= 3 && month <= 9) {
         ctx.add("Irrigation hazard: Tracks near channels can be extremely slippery. Avoid walking on concrete edges of water channels.", "rural", "💧 SLIPPERY TRACKS", THEME.SEMANTIC.WARNING);
       }
     }
