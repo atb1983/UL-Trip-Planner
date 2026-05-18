@@ -99,7 +99,6 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   return `
     <div class="active-mission-bg" style="position: relative; padding: 30px 20px; border-radius: 12px 12px 0 0; overflow: hidden; background-size: cover; background-position: center; background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${photoUrl}');">
-      ${generalHazardHtml}
       <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
       <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
         <div style="display: flex; flex-direction: column;">
@@ -118,6 +117,8 @@ function globalGenerateMissionCardHtml(r, options = {}) {
           <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; font-weight: 700; cursor: help;"><small style="display:block; font-size:8px; font-weight: 700; opacity:0.6; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">SAFETY SCORE</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px; color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b><div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div></div>
         </div>
         ${r.weather ? weatherSummaryHtml : ''}
+        ${generalHazardHtml}
+
       </div>
       <input type="hidden" class="card-photo-url-hidden" value="${photoUrl}">
       <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
