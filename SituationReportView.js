@@ -504,7 +504,7 @@ const SituationReportView = {
             <div style="font-size: 42px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); line-height: 1;">${emoji}</div>
             <div>
               <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}${feelIcon ? `<span style="font-size:12px; margin-left:4px; vertical-align:middle;">${feelIcon}</span>` : ''}</div>
-              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition} ${hazardIcons}</div>
+              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
             </div>
           </div> 
           <div style="text-align: right; position: relative;">
