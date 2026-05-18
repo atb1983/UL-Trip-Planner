@@ -230,8 +230,13 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        
+        // Add time if it's not exactly midnight (implies precise data)
+        const isPrecise = activeToday.date.getHours() !== 0 || activeToday.date.getMinutes() !== 0;
+        const timeStr = isPrecise ? ' @ ' + activeToday.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+        
         // Focus on a single primary event per day for clarity in the summary
-        skyInsights.push(`<span${colorStyle}><b>Primary Sky Event:</b> ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        skyInsights.push(`<span${colorStyle}><b>Primary Sky Event:</b> ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr}${timeStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -268,7 +273,11 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = nextEvent.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        skyInsights.push(`<span${colorStyle}>📅 <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+
+        const isPrecise = nextEvent.date.getHours() !== 0 || nextEvent.date.getMinutes() !== 0;
+        const timeStr = isPrecise ? ' @ ' + nextEvent.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+
+        skyInsights.push(`<span${colorStyle}>📅 <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr}${timeStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips

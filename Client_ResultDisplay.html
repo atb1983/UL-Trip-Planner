@@ -454,6 +454,15 @@ function globalUpdateTacticalPulseCard(r) {
       hazardWrapper.classList.toggle('is-optimal', r.briefing?.score?.color === '#2ecc71');
     }
   }
+
+    // NEW: Inject Celestial Insight
+  const astroIn = document.getElementById('tactical-astro-injection');
+  if (astroIn && r.astroInsightHtml) {
+    astroIn.innerHTML = r.astroInsightHtml;
+  } else if (astroIn) {
+    astroIn.innerHTML = ''; // Clear if no event
+  }
+  
   const visibilityIn = document.getElementById('tactical-visibility-full-injection');
   if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml; // r.visibilityContentHtml will be empty string if no content
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
