@@ -157,15 +157,7 @@ const AstroEventsService = {
       }
     };
 
-    // Specific Test Event: High-intensity NEO for simulation testing
-    events.push({
-      name: "☄️ NEO: 2024-TEST-ALPHA",
-      date: new Date(startDate.getTime()), // 4 hours after start
-      type: "neo",
-      zhr: 250, // High intensity (triggers pulse animations)
-      dist: 850000,
-      link: "https://neo.jpl.nasa.gov"
-    });
+
 
     // NEW: Event for "right now" (at the start of the mission window)
     events.push({
