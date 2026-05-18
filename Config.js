@@ -251,14 +251,5 @@ const APP_CONSTANTS = {
       BG_GLASS: THEME.SEMANTIC.BG_GLASS,
       HIGHLIGHT_GOLD: THEME.SEMANTIC.HIGHLIGHT
     };
-  },
-  SECTIONS_CONFIG: [
-    { id: 'weather', title: 'Live Forecast' },
-    { id: 'trends', title: 'Environmental Trends' },
-    { id: 'tactical-pulse', title: 'Tactical Pulse' },
-    { id: 'pitch-assistant', title: 'Camping Guide' },
-    { id: 'sky-timeline', title: 'Sky Timeline' },
-    { id: 'trip-logic', title: 'Smart Logic' },
-    { id: 'advice-tips', title: 'Advice & Tips' }
-  ]
+  }
 };
