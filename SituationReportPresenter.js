@@ -184,12 +184,12 @@ const SituationReportPresenter = {
     const eventCount = activeEvents.length;
 
     // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
+    const alertTitles = [...(context.forecastSummary?.titles || [])];
+    const forecastCount = alertTitles.length;
     const isCritical = context.forecastSummary?.isCritical;
-    const forecastCount = context.forecastAlerts?.length || 0;
 
     const alertIcon = isCritical ? '🚨' : '⚠️';
     const alertClass = isCritical ? 'badge-alert' : 'badge-warning';
-    const alertTitles = [...(context.forecastSummary?.titles || [])];
 
     // Group alerts by type (e.g. COLD ALERT) and aggregate dates to keep tooltip clean when multiple days are stacked
     const groupedAlerts = {};
