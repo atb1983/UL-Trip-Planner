@@ -192,7 +192,7 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, context.forecastAlerts);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, context.forecastAlerts, context.generalAlerts);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
@@ -715,45 +715,15 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts, generalAlerts) {
     const activeDates = dateLabels.map(l => l.date);
 
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
-      // Worst-case calculation for the entire day across all monitored slots
-      let maxSev = 0;
-      let daySev = { severity: 0, reason: "", color: "", isForecast: false };
-
-      // 1. Include start slot if this is the first day in results (Matches grid's NOW/START column)
-      if (dIdx === 0) {
-        const checkSlot = (startIdx === 0) ? weatherObj.current : day.start;
-        // Filter for forecast-specific alerts for the current slot
-        const forecastAlertsForSlot = (forecastAlerts || []).filter(a => a.isForecast && a.dt === checkSlot.dt);
-        if (forecastAlertsForSlot.length > 0) {
-          const maxForecastSevForSlot = Math.max(...forecastAlertsForSlot.map(a => a.severity));
-          if (maxForecastSevForSlot > maxSev) {
-            maxSev = maxForecastSevForSlot;
-            daySev = { severity: maxForecastSevForSlot, reason: forecastAlertsForSlot.map(a => a.title).join(', '), color: forecastAlertsForSlot[0].color, isForecast: true };
-          }
-        }
-      }
-
-      // 2. Scan all mission slots for this specific date (Matches grid's RETURN or hourly alerts)
-      (weatherObj.missionSlots || []).forEach(slot => {
-         const slotDate = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-         if (slotDate === day.dateLabel) {
-           const forecastAlertsForSlot = (forecastAlerts || []).filter(a => a.isForecast && a.dt === slot.dt);
-           if (forecastAlertsForSlot.length > 0) {
-             const maxForecastSevForSlot = Math.max(...forecastAlertsForSlot.map(a => a.severity));
-             if (maxForecastSevForSlot > maxSev) { maxSev = maxForecastSevForSlot; daySev = { severity: maxForecastSevForSlot, reason: forecastAlertsForSlot.map(a => a.title).join(', '), color: forecastAlertsForSlot[0].color, isForecast: true }; }
-           }
-         }
-      });
-
       return {
         ...day,
         badgeLabel: (dIdx === 0 && startIdx === 0) ? "TODAY" : null,
-        daySummarySeverity: { severity: maxSev, hazard: daySev.reason, color: daySev.color },
-        peak: { ...day.peak } // Removed problematic pSev references
+        forecastSummary: WarningService.summarizeDayHazards(day, forecastAlerts, isHighIntensity),
+        peak: { ...day.peak }
       };
     });
     console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);
