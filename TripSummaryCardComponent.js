@@ -8,33 +8,13 @@ const TripSummaryCardComponent = {
   renderBriefing(data) {
     const commonStyles = this._getBriefingStyles();
     const animStyles = this._getAnimationStyles();
-    const cur = data.currentWeather; // Current weather conditions
-    let eventHtmlContent = '', eventBadge = '', eventThemeColor = '#ffffff'; // Renamed eventHtml to eventHtmlContent
-    if (cur && cur.event) {
-      eventThemeColor = {
-        'meteor': THEME.PALETTE.GOLD,
-        'neo': THEME.PALETTE.PURPLE_SOFT,
-        'eclipse': THEME.PALETTE.PINK,
-        'planet': THEME.PALETTE.BLUE_MAIN,
-        'moon': THEME.PALETTE.PURPLE_SOFT
-      }[cur.event.type] || THEME.PALETTE.WHITE;
-      
-      eventHtmlContent = `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="position: relative; pointer-events: auto; cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; overflow: visible; z-index: 10;">
-        <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
-        <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${cur.event.name}</div>
-      </div>`;
+    const cur = data.currentWeather;
+    const event = cur?.event; // Ensure event object includes date for countdown
+    const eventHtmlContent = this._renderAstroOverlay(event); // This is the floating icon
+    const eventBadge = this._renderAstroBadge(event);
 
-      eventBadge = `
-      <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" 
-           style="display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid ${eventThemeColor}44; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
-        <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="filter: drop-shadow(0 0 3px ${eventThemeColor}); font-size: 1.1em;">${this._getEventIcon(cur.event.type)}</span>
-        <span style="font-size: 9px; font-weight: 900; color: ${eventThemeColor}; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.5px;">${cur.event.name.toUpperCase()}</span>
-        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-          <b style="color: ${eventThemeColor};">Celestial Event</b><br>${cur.event.name}
-        </div>
-      </span>`;
-    }
+    const eventThemeColor = event ? this._getAstroThemeColor(event.type) : null;
+    const weatherGlowStyle = (event && eventThemeColor) ? `filter: drop-shadow(0 0 15px ${eventThemeColor}44);` : '';
 
     let tipsHtml = '';
     if (cur && cur.warningCount > 0) {
@@ -56,11 +36,12 @@ const TripSummaryCardComponent = {
       </div>` : '';
 
     const weatherHtml = cur ? `
-      <div style="position: relative; display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible;">
+      <div style="position: relative; display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible; ${weatherGlowStyle}">
         ${weatherOverlaysHtml}
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
+          ${eventBadge ? `<div style="margin-top: 4px;">${eventBadge}</div>` : ''}
           ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
         </div>
       </div>` : '';
@@ -98,6 +79,9 @@ const TripSummaryCardComponent = {
               title="Refresh Forecast & Analysis">🔄</button>` : '';
 
     const loadoutEmoji = data.sleepMode === SLEEP_MODE_ULTRALIGHT ? '🪶' : '🧳';
+
+    const astroInsightSectionHtml = this.renderAstroInsightSection(event); // Use the public helper
+
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -123,7 +107,7 @@ const TripSummaryCardComponent = {
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0; overflow: visible;">
-            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${eventBadge}${mockBadge}</span>
+            <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap; position: relative;">
               🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
               ${tipsHtml}
@@ -138,6 +122,7 @@ const TripSummaryCardComponent = {
         </div>
         <div class="briefing-specs-container" style="background: ${THEME.SEMANTIC.BG_GLASS}; backdrop-filter: blur(8px); border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
           ${data.solarRibbonHtml || ''}
+          ${astroInsightSectionHtml}
           ${planSummary}          
         </div>
         ${data.navigationStepsHtml}        
@@ -182,6 +167,96 @@ const TripSummaryCardComponent = {
           <b>${labelPrefix} ${typeLabel} Alert:</b> ${summary.hazardList}
         </div>
       </span>`;
+  },
+
+  /**
+   * Renders the floating celestial event overlay used in weather summaries.
+   */
+  _renderAstroOverlay(event) {
+    if (!event) return '';
+    const themeColor = this._getAstroThemeColor(event.type);
+    const icon = this._getEventIcon(event.type);
+    const pulseClass = event.isHighIntensity ? 'event-pulse-glow' : '';
+
+    return `
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="position: relative; pointer-events: auto; cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; overflow: visible; z-index: 10;">
+        <span class="${pulseClass}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${icon}</span>
+        <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${event.name}</div>
+      </div>`;
+  },
+
+  /**
+   * Renders the inline text-based celestial event badge.
+   */
+  _renderAstroBadge(event) {
+    if (!event) return '';
+    const themeColor = this._getAstroThemeColor(event.type);
+    const icon = this._getEventIcon(event.type);
+    const pulseClass = event.isHighIntensity ? 'event-pulse-glow' : '';
+
+    return `
+      <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" 
+           style="display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid ${themeColor}44; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
+        <span class="${pulseClass}" style="filter: drop-shadow(0 0 3px ${themeColor}); font-size: 1.1em;">${icon}</span>
+        <span style="font-size: 9px; font-weight: 900; color: ${themeColor}; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.5px;">${event.name.toUpperCase()}</span>
+        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
+          <b style="color: ${themeColor};">Celestial Event</b><br>${event.name}
+        </div>
+      </span>`;
+  },
+
+  /**
+   * Renders the Celestial Insight section HTML.
+   * Made public for reuse in other components like Tactical Pulse.
+   */
+  renderAstroInsightSection(event) {
+    if (!event) return '';
+    const eventThemeColor = this._getAstroThemeColor(event.type);
+    const eventIcon = this._getEventIcon(event.type);
+    const countdownHtml = this._getCountdownHtml(event.date);
+
+    return `
+      <div class="dashboard-card-animate" style="margin-top: 15px; padding: 12px; background: ${eventThemeColor}1A; border-radius: 12px; border-left: 4px solid ${eventThemeColor}; display: flex; align-items: center; gap: 12px; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02); overflow: visible;">
+        <span class="event-pulse-glow" style="font-size: 28px; filter: drop-shadow(0 0 8px ${eventThemeColor}); --event-theme-color: ${eventThemeColor};">${eventIcon}</span>
+        <div style="display: flex; flex-direction: column; line-height: 1.3;">
+          <div style="font-size: 10px; font-weight: 900; color: ${eventThemeColor}; text-transform: uppercase; letter-spacing: 1.2px;">Celestial Insight</div>
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${event.name} predicted during mission window.</div>
+          ${countdownHtml}
+        </div>
+      </div>`;
+  },
+
+  _getAstroThemeColor(type) {
+    return {
+      'meteor': THEME.PALETTE.GOLD,
+      'neo': THEME.PALETTE.PURPLE_SOFT,
+      'eclipse': THEME.PALETTE.PINK,
+      'planet': THEME.PALETTE.BLUE_MAIN,
+      'moon': THEME.PALETTE.PURPLE_SOFT
+    }[type] || THEME.PALETTE.WHITE;
+  },
+
+  /**
+   * Generates a countdown HTML string if the event is within 4 hours.
+   * @param {Date|string} eventDate - The Date object or ISO string of the event.
+   * @returns {string} HTML string for the countdown or empty string.
+   */
+  _getCountdownHtml(eventDate) {
+    const now = Date.now();
+    const d = (eventDate instanceof Date) ? eventDate : new Date(eventDate);
+    const eventTime = d.getTime();
+    const diff = eventTime - now; // Difference in milliseconds
+
+    if (diff <= 0 || isNaN(eventTime)) return ''; // Event has already started or passed
+
+    const fourHours = 4 * 3600 * 1000; // 4 hours in milliseconds
+    if (diff < fourHours) {
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+      return `<div style="font-size: 10px; color: ${THEME.PALETTE.GOLD}; margin-top: 4px; font-weight: 700; letter-spacing: 0.5px;">Starts in: ${hours > 0 ? `${hours}h ` : ''}${minutes}m ${seconds}s</div>`;
+    }
+    return '';
   },
 
   _getEventIcon(type) {

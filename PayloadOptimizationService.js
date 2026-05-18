@@ -47,7 +47,12 @@ const PayloadOptimizationService = {
     }
 
     // Clean up briefing data structures already rendered to HTML
-    if (res.briefing) delete res.briefing.sections;
+    if (res.briefing) {
+      if (res.briefing.currentWeather?.event?.date instanceof Date) {
+        res.briefing.currentWeather.event.date = res.briefing.currentWeather.event.date.toISOString();
+      }
+      delete res.briefing.sections;
+    }
     delete res.missionSlots;
   }
 };

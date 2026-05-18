@@ -287,6 +287,7 @@ const SituationReportPresenter = {
           event: activeToday ? { 
             name: activeToday.name, 
             type: activeToday.type,
+            date: activeToday.date,
             isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) // No change here
           } : null,
           warningCount: warningCount
@@ -331,6 +332,7 @@ const SituationReportPresenter = {
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
+      astroInsightHtml: activeToday ? TripSummaryCardComponent.renderAstroInsightSection(activeToday) : "",
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
@@ -345,7 +347,7 @@ const SituationReportPresenter = {
           currentWeather: { 
             temp: check.temp, condition: check.condition || "Clear",
             icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
-            event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
+            event: activeToday ? { name: activeToday.name, type: activeToday.type, date: activeToday.date, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
             warningCount: warningCount
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
@@ -388,8 +390,14 @@ const SituationReportPresenter = {
       date: (ev.date instanceof Date) ? ev.date : new Date(ev.date)
     }));
 
-    const missionDayStr = new Date(day.dt * 1000).toDateString();
-    const activeToday = events.find(ev => ev.date.toDateString() === missionDayStr);
+    const startTime = (startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000);
+    const endTime = startTime + (duration * 3600000);
+
+    // Find any event occurring within the mission's precise temporal window
+    const activeToday = events.find(ev => {
+      const et = ev.date.getTime();
+      return et >= startTime && et <= endTime;
+    });
     const primaryEvent = events.length > 0 ? events[0] : null;
     const primaryAstroEventSummary = primaryEvent ? primaryEvent.name : 'No special events.';
 
