@@ -527,12 +527,53 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, scoreColor = null, generalAlerts = [], nextChangeText = "") {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, generalAlerts = [], nextChangeText = "", daylightRemaining = "") {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
-    const isOptimal = scoreColor === '#2ecc71';
-    let timelineHtml = "";
+    const current = weatherObj.current;
+    const now = Math.floor(Date.now() / 1000);
+    const isNight = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
+    const emoji = this.getWeatherEmoji(current.condition, isNight, current.temp);
+
+    const isOptimal = score.color === '#2ecc71';
+
+    // 1. Unified Status Header (Current weather, Score, and Window info)
+    const scoreBadge = `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px solid ${score.color}33;">
+        <div style="display: flex; flex-direction: column;">
+          <div style="font-size: 9px; font-weight: 900; color: ${score.color}; text-transform: uppercase; letter-spacing: 1px;">Safety Rating</div>
+          <div style="font-size: 13px; color: #fff; font-weight: 800; margin-top: 2px;">${score.label}</div>
+        </div>
+        <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="position: relative; top: 0; right: 0; border-color: ${score.color}; color: ${score.color}; font-size: 14px; padding: 4px 12px; background: rgba(0,0,0,0.3); cursor: help; display: flex; align-items: center; gap: 6px;">
+          ${score.alertIcon || ''}🛡️ <b>${score.value}/100</b>
+          <div class="score-tooltip" style="right: 0; left: auto; transform: none; top: 120%;">
+            <div style="color: ${score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${score.generalAdvice || 'SAFETY OUTLOOK'}</div>
+            ${score.explanation || ''}
+          </div>
+        </span>
+      </div>`;
+
+    const currentContext = `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="font-size: 36px; line-height: 1;">${emoji}</div>
+          <div style="line-height: 1.2;">
+            <div style="font-size: 20px; font-weight: 900; color: #fff;">${Math.round(current.temp)}°C</div>
+            <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : 'REMAINING'}</div>
+          <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${daylightRemaining.replace('Starting in ', '')}</div>
+        </div>
+      </div>`;
+
+    let timelineHtml = `
+      <div style="margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px dashed rgba(255,255,255,0.1);">
+        ${currentContext}
+        ${scoreBadge}
+      </div>`;
 
     if (nextChangeText) {
         timelineHtml += `
@@ -553,50 +594,14 @@ const SituationReportView = {
       });
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
-      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (isOptimal ? `color: ${scoreColor}; opacity: 0.9;` : "opacity:0.7;");
+      const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (isOptimal ? `color: ${score.color}; opacity: 0.9;` : "opacity:0.7;");
       const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
-      const dayMargin = i > 0 ? "margin-top: 20px;" : "";
-      
-      let astroInfoHtml = "";
-      if (dayData) {
-        astroInfoHtml = `<div style="display: flex; justify-content: space-between; font-size: 9px; opacity: 0.5; margin-bottom: 8px; padding: 0 4px; font-weight: 800; letter-spacing: 0.5px;">` +
+      const dayMargin = i > 0 ? "margin-top: 25px; padding-top: 20px; border-top: 1px dashed rgba(255,255,255,0.15);" : "";
+      const astroInfoHtml = dayData ? `<div style="display: flex; justify-content: space-between; font-size: 9px; opacity: 0.5; margin-bottom: 12px; padding: 0 4px; font-weight: 800; letter-spacing: 0.5px;">` +
                           `<span>🌅 SUNRISE: ${dayData.sunrise}</span>` +
                           `<span>🌇 SUNSET: ${dayData.sunset}</span>` +
-                        `</div>`;
-      }
-
-      // Dynamically calculate summary box colors based on safety thresholds
-      let summaryBoxesHtml = "";
-      if (dayData && duration !== 'quick') {
-        const pFeelVal = parseInt(dayData.peak.feel.match(/-?\d+/)?.[0] || 0);
-        const cFeelVal = parseInt(dayData.cold.feel.match(/-?\d+/)?.[0] || 0);
-        const pMetricStyle = this._getWeatherMetricStyle(pFeelVal, 'feel');
-        const cMetricStyle = this._getWeatherMetricStyle(cFeelVal, 'feel');
-        const pBorderColor = (maxSev > 0 && pMetricStyle) ? pMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
-        const cBorderColor = (maxSev > 0 && cMetricStyle) ? cMetricStyle.match(/color:\s*([^;]+);/)?.[1] : "rgba(255,255,255,0.1)";
-
-        const pIconStyle = (maxSev > 0 && pMetricStyle) ? "" : "filter: grayscale(1); opacity: 0.3;";
-        const cIconStyle = (maxSev > 0 && cMetricStyle) ? "" : "filter: grayscale(1); opacity: 0.3;";
-
-        summaryBoxesHtml = `
-          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${pBorderColor}; display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 16px; ${pIconStyle}">🔥</span>
-              <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MAX @ ${dayData.peakTime}</span>
-                <b style="${maxSev > 0 ? pMetricStyle : ''}">${dayData.peak.feel}</b>
-              </div>
-            </div>
-            <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${cBorderColor}; display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 16px; ${cIconStyle}">🧊</span>
-              <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MIN @ ${dayData.coldTime}</span>
-                <b style="${maxSev > 0 ? cMetricStyle : ''}">${dayData.cold.feel}</b>
-              </div>
-            </div>
-          </div>`;
-      }
+                        `</div>` : "";
 
       timelineHtml += `
         <div style="${dayMargin} margin-bottom: 8px;">
@@ -604,20 +609,7 @@ const SituationReportView = {
             <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel.toUpperCase()}</span>
             <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
           </div>
-                   ${astroInfoHtml}
-                   ${dayData ? `
-                     <div class="pulse-row" style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 11px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-                       <span style="font-size: 18px;">${this.getWeatherEmoji(dayData.peak.condition, false, dayData.peak.temp)}</span>
-                       <div style="display: flex; flex-direction: column; flex: 1;">
-                         <span style="font-size: 12px; font-weight: 800; color: #fff; text-transform: uppercase;">${dayData.peak.condition}</span>
-                         <span style="font-size: 9px; opacity: 0.5; font-weight: 700; letter-spacing: 0.5px;">EXPECTED OUTLOOK</span>
-                       </div>
-                       <div style="text-align: right; font-family: monospace; font-size: 12px; opacity: 0.8;">
-                         ${Math.round(dayData.peak.temp)}° / ${Math.round(dayData.cold.temp)}°C
-                       </div>
-                     </div>` : ''}
-                   ${summaryBoxesHtml}
-
+          ${astroInfoHtml}
         </div>`;
 
       const groups = [];
@@ -668,7 +660,7 @@ const SituationReportView = {
       });
 
       if (hazards.length === 0) {
-        const msgColor = isOptimal ? scoreColor : 'inherit';
+        const msgColor = isOptimal ? score.color : 'inherit';
         const msgOpacity = isOptimal ? '0.8' : '0.4';
         const bg = isOptimal ? 'transparent' : 'rgba(255, 255, 255, 0.02)';
         const border = isOptimal ? 'none' : '1px solid rgba(255, 255, 255, 0.03)';

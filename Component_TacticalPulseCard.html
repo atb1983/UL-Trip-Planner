@@ -8,12 +8,8 @@
     </div>
   </summary>
   <div class="details-content" style="padding-top: 5px;">
-    <div class="tactical-pulse-group forecast-group">
-      <h5 class="tactical-pulse-section-header"><span id="pulse-header-icon-forecast">📡</span> Forecast</h5>
-      <div id="tactical-pulse-injection"></div>
-    </div>
-    <div class="tactical-pulse-group hazard-group">
-      <h5 class="tactical-pulse-section-header"><span id="pulse-header-icon-hazard">⚠️</span> Hazard Timeline</h5>
+    <div class="tactical-pulse-group timeline-group">
+      <h5 class="tactical-pulse-section-header"><span>📍</span> Timeline</h5>
       <div id="tactical-timeline-injection"></div>
     </div>
     <div class="tactical-pulse-group visibility-group">
@@ -123,41 +119,43 @@
       margin: 0 0 10px 0;
       font-size: 9px;
       text-transform: uppercase;
-      letter-spacing: 1.2px;
+      letter-spacing: 1.5px;
       font-weight: 900; /* Aligned with app's bold headers */
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       display: flex;
       align-items: center;
       gap: 8px;
-      opacity: 0.9;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 6px 10px;
-      border-radius: 6px;
-      width: fit-content;
+      opacity: 0.8;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+      width: 100%;
+      border-radius: 0;
+      background: transparent;
     }
 
     /* Group Specific Color Accents and Styles */
     .forecast-group { border-left: 4px solid #3498db; }
     .forecast-group .tactical-pulse-section-header { color: #3498db; }
 
-    .hazard-group {
-      border-left: 4px solid #e74c3c;
-      background: rgba(231, 76, 60, 0.1);
-      border-color: rgba(231, 76, 60, 0.3);
+    .timeline-group {
+      border-left: 4px solid #3498db;
+      background: rgba(52, 152, 219, 0.03);
+      border-color: rgba(52, 152, 219, 0.15);
     }
-    .hazard-group .tactical-pulse-section-header { 
-      color: #e74c3c; 
-      opacity: 1; 
-      background: rgba(231, 76, 60, 0.15);
+    .timeline-group .tactical-pulse-section-header { 
+      color: #3498db; 
+      opacity: 1;
+      border-bottom-color: rgba(52, 152, 219, 0.2);
     }
-    .hazard-group.is-optimal {
+
+    .hazard-group.is-optimal, .timeline-group.is-optimal {
       border-left-color: #2ecc71 !important;
       background: rgba(46, 204, 113, 0.06) !important;
       border-color: rgba(46, 204, 113, 0.2) !important;
     }
-    .hazard-group.is-optimal .tactical-pulse-section-header {
+    .hazard-group.is-optimal .tactical-pulse-section-header, .timeline-group.is-optimal .tactical-pulse-section-header {
       color: #2ecc71 !important;
-      background: rgba(46, 204, 113, 0.1) !important;
+      border-bottom-color: rgba(46, 204, 113, 0.2);
     }
 
     .visibility-group { border-left: 4px solid #a29bfe; }
