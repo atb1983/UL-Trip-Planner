@@ -564,7 +564,7 @@ const SituationReportView = {
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : 'REMAINING'}</div>
+          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : (isNight ? 'NIGHT REMAINING' : 'DAY REMAINING')}</div>
           <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${daylightRemaining.replace('Starting in ', '')}</div>
         </div>
       </div>`;
