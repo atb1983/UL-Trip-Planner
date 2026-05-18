@@ -10,36 +10,19 @@ const TripSummaryCardComponent = {
     const animStyles = this._getAnimationStyles();
     const cur = data.currentWeather;
     const event = cur?.event; // Ensure event object includes date for countdown
-    const eventHtmlContent = this._renderAstroOverlay(event); // This is the floating icon
-    const eventBadge = this._renderAstroBadge(event);
 
     const pulseBadges = data.pulseBadges;
     let badgesHtml = '';
     if (pulseBadges) {
       badgesHtml = (pulseBadges.alertHtml || "") + (pulseBadges.eventHtml || "");
     }
-    const badgesContainer = badgesHtml ? `<div style="display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end;">${badgesHtml}</div>` : '';
 
     const eventThemeColor = event ? this._getAstroThemeColor(event.type) : null;
     const weatherGlowStyle = (event && eventThemeColor) ? `filter: drop-shadow(0 0 15px ${eventThemeColor}44);` : '';
 
-    let tipsHtml = '';
-    if (cur && cur.warningCount > 0) {
-      const themeColor = THEME.SEMANTIC.CAUTION;
-      tipsHtml = ` 
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
-        <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
-        <div class="custom-tooltip" style="width: 160px;"><b>Trip Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
-      </div>`;
-    }
-
-    const generalWarningIcon = this._renderWarningBadge(data.generalSummary, 'general'); // Keep this variable
-    const forecastWarningIcon = this._renderWarningBadge(data.forecastSummary, 'forecast');
-
-    const weatherOverlaysHtml = (eventHtmlContent || forecastWarningIcon) ? `
-      <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; z-index: 20; overflow: visible;">
-        ${eventHtmlContent}
-        ${forecastWarningIcon}
+    const weatherOverlaysHtml = badgesHtml ? `
+      <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
+        ${badgesHtml}
       </div>` : '';
 
     const weatherHtml = cur ? `
@@ -47,12 +30,13 @@ const TripSummaryCardComponent = {
         ${weatherOverlaysHtml}
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
-          <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
-          ${badgesContainer}
-          ${eventBadge ? `<div style="margin-top: 4px;">${eventBadge}</div>` : ''}
+          <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>                    
           ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
         </div>
       </div>` : '';
+
+
+      
     const missionScoreBadge = `<span class="mission-score-badge tooltip-bottom ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Trip Score: ${data.score.value}/100</b>
       <div class="score-tooltip">
@@ -74,8 +58,8 @@ const TripSummaryCardComponent = {
     const mockBadge = (data.modeLabel === "Simulation") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     // Data Staleness Logic (Threshold: 1 Hour)
-    const dataAgeMs = data.lastUpdatedRaw ? (Date.now() - data.lastUpdatedRaw) : 0;
-    const isDataOld = data.lastUpdatedRaw && dataAgeMs > 3600000; 
+    const dataAgeMs = data.lastUpdatedRaw ? (Date.now() - data.lastUpdatedRaw) : 0; // Still needed for staleness check
+    const isDataOld = data.lastUpdatedRaw && dataAgeMs > 3600000; // Still needed for staleness check
 
     const updateInfoHtml = data.updateInfo ? (isDataOld 
       ? ` &bull; <span class="has-tooltip briefing-stale-warning" onclick="globalToggleCustomTooltip(event, this)">⚠️ ${data.updateInfo}<div class="custom-tooltip" style="width: 180px;"><b>Data Stale</b><br>Forecast was fetched over 1 hour ago. Conditions may have changed significantly.</div></span>`
@@ -118,7 +102,7 @@ const TripSummaryCardComponent = {
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
             <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap; position: relative;">
               🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
-              ${tipsHtml}
+              <!-- Removed tipsHtml as pulseBadges now handle alerts -->
 
               ${refreshBtn}
             </div>
@@ -136,8 +120,8 @@ const TripSummaryCardComponent = {
         ${data.navigationStepsHtml}        
       </div>`;
 
-    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '', null, null, generalWarningIcon);
-  },
+    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '', null, null);
+  }, // Removed generalWarningIcon parameter as it's not used by renderCard
 
   /**
    * Renders the main interactive grid of dashboard sections.
@@ -149,68 +133,6 @@ const TripSummaryCardComponent = {
       return `<div style="--node-idx: ${i}">${item}</div>`;
     }).join('');
     return `<div class="briefing-sections-grid">${gridItems}</div>`;
-  },
-
-  /**
-   * Shared badge renderer for centralized advice engine integration.
-   * Reduces duplication while maintaining distinct layout context for general vs forecast alerts.
-   */
-  _renderWarningBadge(summary, type) {
-    if (!summary || !summary.hasHazard) return '';
-    
-    const isForecast = type === 'forecast';
-    const positionStyle = isForecast 
-      ? 'position: relative; pointer-events: auto;'
-      : 'position: absolute; bottom: -10px; right: -10px; z-index: 10;';
-    const tooltipClass = isForecast ? 'tooltip-bottom' : '';
-    const labelPrefix = summary.isCritical ? 'Critical' : 'Warning';
-    const typeLabel = isForecast ? 'Forecast' : 'General';
-
-    return `
-      <span class="has-tooltip ${tooltipClass}" onclick="globalToggleCustomTooltip(event, this)"
-            style="${positionStyle} display: inline-flex; align-items: center; gap: 6px; background: ${summary.color}26; border: 1px solid ${summary.color}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
-        <span class="${summary.animationClass}" style="filter: drop-shadow(0 0 3px ${summary.color}); font-size: 1.1em;">${summary.icon}</span>
-        <span style="font-size: 9px; font-weight: 900; color: ${summary.color}; letter-spacing: 0.5px;">${summary.isCritical ? 'CRITICAL' : 'WARNING'}</span>
-        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-          <b>${labelPrefix} ${typeLabel} Alert:</b> ${summary.hazardList}
-        </div>
-      </span>`;
-  },
-
-  /**
-   * Renders the floating celestial event overlay used in weather summaries.
-   */
-  _renderAstroOverlay(event) {
-    if (!event) return '';
-    const themeColor = this._getAstroThemeColor(event.type);
-    const icon = this._getEventIcon(event.type);
-    const pulseClass = event.isHighIntensity ? 'event-pulse-glow' : '';
-
-    return `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="position: relative; pointer-events: auto; cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${themeColor}; overflow: visible; z-index: 10;">
-        <span class="${pulseClass}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${icon}</span>
-        <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${event.name}</div>
-      </div>`;
-  },
-
-  /**
-   * Renders the inline text-based celestial event badge.
-   */
-  _renderAstroBadge(event) {
-    if (!event) return '';
-    const themeColor = this._getAstroThemeColor(event.type);
-    const icon = this._getEventIcon(event.type);
-    const pulseClass = event.isHighIntensity ? 'event-pulse-glow' : '';
-
-    return `
-      <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" 
-           style="display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid ${themeColor}44; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
-        <span class="${pulseClass}" style="filter: drop-shadow(0 0 3px ${themeColor}); font-size: 1.1em;">${icon}</span>
-        <span style="font-size: 9px; font-weight: 900; color: ${themeColor}; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.5px;">${event.name.toUpperCase()}</span>
-        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-          <b style="color: ${themeColor};">Celestial Event</b><br>${event.name}
-        </div>
-      </span>`;
   },
 
   /**
@@ -283,7 +205,7 @@ const TripSummaryCardComponent = {
     return '';
   },
 
-  _getEventIcon(type) {
+  _getEventIcon(type) { // Still needed by renderAstroInsightSection
     switch(type) {
       case 'meteor': return '🌠';
       case 'neo': return '☄️';
