@@ -177,7 +177,7 @@ const TripSummaryCardComponent = {
       <span class="has-tooltip ${tooltipClass}" onclick="globalToggleCustomTooltip(event, this)"
             style="${positionStyle} display: inline-flex; align-items: center; gap: 6px; background: ${summary.color}26; border: 1px solid ${summary.color}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
         <span class="${summary.animationClass}" style="filter: drop-shadow(0 0 3px ${summary.color}); font-size: 1.1em;">${summary.icon}</span>
-        <span style="font-size: 9px; font-weight: 900; color: ${summary.color}; letter-spacing: 0.5px;">${summary.isCritical ? 'CRITICAL' : 'ADVISORY'}</span>
+        <span style="font-size: 9px; font-weight: 900; color: ${summary.color}; letter-spacing: 0.5px;">${summary.isCritical ? 'CRITICAL' : 'WARNING'}</span>
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
           <b>${labelPrefix} ${typeLabel} Alert:</b> ${summary.hazardList}
         </div>
