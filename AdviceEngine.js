@@ -162,8 +162,8 @@ const AdviceModules = {
       if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
       if (maxT >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
 
-      // Adjusted cold thresholds: 4ºC is now a Warning. Critical alerts are reserved for 2ºC and below.
-      if (f <= 2) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm. Risk of rapid cooling.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
+      // Adjusted cold thresholds: Alerts below 10ºC are Warnings. Critical alerts are reserved for 0ºC and below.
+      if (f <= 0) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm. Risk of rapid cooling.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
       else if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns more fuel to stay warm. Ensure your static insulation is ready.`, 'weather', '❄️ COLD WARNING', THEME.SEMANTIC.WARNING, 1, true);
     }
   },
