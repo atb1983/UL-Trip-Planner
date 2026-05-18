@@ -176,7 +176,12 @@ const SituationReportPresenter = {
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color);
-    const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail });
+    
+    // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
+    const visibilityContentHtml = (isLowVisibility || isNightMission) 
+      ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail })
+      : "";
+
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
 
