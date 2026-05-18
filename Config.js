@@ -240,28 +240,17 @@ const APP_CONSTANTS = {
     { name: "🧼 Microfiber Towel", weight: 0.04 }, 
     { name: "🪥 Toothbrush & Paste", weight: 0.03 } 
   ],
-  GEAR_CATEGORIES: {
-    'strategy':    { color: '#f1c40f', alpha: 0.05, label: '💡 Planning' },
-    'logistics':   { color: '#e67e22', alpha: 0.05, label: '⚙️ Details' },
-    'environment': { color: '#1abc9c', alpha: 0.1, label: '🌍 Environment' },
-    'thermal':     { color: '#5dade2', alpha: 0.05, label: '🌡️ Comfort' },
-    'navigation':  { color: '#a29bfe', alpha: 0.05, label: '🧭 Navigation' },
-    'safety':      { color: '#e74c3c', alpha: 0.05, label: '🩹 Care' },
-    'medical':     { color: '#ff7675', alpha: 0.05, label: '⚕️ Medical' },
-    'intel':       { color: '#34495e', alpha: 0.05, label: '🧠 Insights' },
-    'nutrition':   { color: '#2ecc71', alpha: 0.05, label: '🍎 Nutrition' },
-    'base':        { color: '#3498db', alpha: 0.05, label: '⚙️ Base Gear' },
-    'other':       { color: '#9b59b6', alpha: 0.05, label: '📦 Other' }
-  },
-  COLORS: {
-    TEXT_MAIN: '#fff',
-    TEXT_DIM: 'rgba(255,255,255,0.4)',
-    TEXT_MUTE: '#777',
-    TEXT_SOFT: '#bdc3c7',
-    TEXT_LIGHT_GRAY: '#cbd5e0',
-    BORDER_LIGHT: 'rgba(255,255,255,0.05)',
-    BG_GLASS: 'rgba(0,0,0,0.25)',
-    HIGHLIGHT_GOLD: '#f1c40f'
+  get GEAR_CATEGORIES() { return THEME.GEAR_CATEGORIES; },
+  get COLORS() {
+    return {
+      TEXT_MAIN: THEME.SEMANTIC.TEXT_MAIN,
+      TEXT_DIM: THEME.SEMANTIC.TEXT_DIM,
+      TEXT_MUTE: THEME.SEMANTIC.TEXT_MUTE,
+      TEXT_SOFT: THEME.SEMANTIC.TEXT_SOFT,
+      BORDER_LIGHT: THEME.SEMANTIC.BORDER_LIGHT,
+      BG_GLASS: THEME.SEMANTIC.BG_GLASS,
+      HIGHLIGHT_GOLD: THEME.SEMANTIC.HIGHLIGHT
+    };
   },
   SECTIONS_CONFIG: [
     { id: 'weather', title: 'Live Forecast' },

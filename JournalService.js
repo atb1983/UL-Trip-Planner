@@ -28,7 +28,7 @@ const JournalService = {
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
         return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
-                .replace(/SUMMARY_ICON/g, '📍')
+                .replace(/SUMMARY_ICON/g, '📍') // No change here
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
 
@@ -38,13 +38,13 @@ const JournalService = {
       
       // Define trip-aligned category order and colors
       const categories = [
-        { id: 'clothing', label: '🧥 CLOTHING', color: '#e67e22' },
-        { id: 'dog', label: '🐾 CANINE GEAR', color: '#9b59b6' },
-        { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: '#8b5cf6' },
-        { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: '#2ecc71' },
-        { id: 'safety', label: '🩹 CARE & SAFETY', color: '#e74c3c' },
-        { id: 'base', label: '⚙️ BASE GEAR', color: '#3498db' },
-        { id: 'other', label: '📦 OTHER', color: '#95a5a6' }
+        { id: 'clothing', label: '🧥 CLOTHING', color: THEME.PALETTE.ORANGE },
+        { id: 'dog', label: '🐾 CANINE GEAR', color: THEME.PALETTE.PURPLE_MAIN },
+        { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: THEME.PALETTE.VIOLET },
+        { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: THEME.PALETTE.GREEN },
+        { id: 'safety', label: '🩹 CARE & SAFETY', color: THEME.PALETTE.RED },
+        { id: 'base', label: '⚙️ BASE GEAR', color: THEME.PALETTE.BLUE_MAIN },
+        { id: 'other', label: '📦 OTHER', color: THEME.PALETTE.GRAY_SOFT }
       ];
 
       const grouped = {};
@@ -247,7 +247,7 @@ const JournalService = {
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
         return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
-                .replace(/SUMMARY_ICON/g, '📍')
+                .replace(/SUMMARY_ICON/g, '📍') // No change here
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
       

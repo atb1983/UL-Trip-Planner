@@ -28,10 +28,10 @@ const SkyTimelineUI = {
     const declDeg = (declination * 180 / Math.PI).toFixed(1);
     const twilightMins = Math.round(goldenWindow / 60);
 
-    const nightC = "#0b1021"; // Deep night
-    const sunriseC = "#ffd700"; // Golden sunrise
-    const dayC = "#4faafb"; // Mid-day sky
-    const sunsetC = "#ff4500"; // Golden sunset
+    const nightC = THEME.ATMOSPHERE.NIGHT;
+    const sunriseC = THEME.ATMOSPHERE.SUNRISE;
+    const dayC = THEME.ATMOSPHERE.DAY;
+    const sunsetC = THEME.ATMOSPHERE.SUNSET;
 
     const startDt = hourly[0].dt;
 

@@ -523,7 +523,7 @@ function setMissionLockState(isLocked) {
   return true;
 }
 
-function clearMissionState() { SessionService.clear(); }
+function clearTripState() { SessionService.clear(); }
 
 function clearLastResult() { 
   const props = PropertiesService.getUserProperties();
@@ -535,14 +535,14 @@ function clearLastResult() {
  * Clears session state and re-opens the main gear dialog.
  */
 function resetAppAndReloadDialog() {
-  clearMissionState();
+  clearTripState();
   showGearDialog();
 }
 
-function getMissionDayLabel(idx) {
+function getTripDayLabel(idx) {
   const icons = ["🗓️", "⏭️", "📅", "📆"];
   const names = ["Today", "Tomorrow", "Day After", "Following"];
-  return { icon: icons[idx] || "🗓️", name: names[idx] || "FUTURE", color: "#aaa" };
+  return { icon: icons[idx] || "🗓️", name: names[idx] || "FUTURE", color: THEME.PALETTE.GRAY_DIM };
 }
 
 function verifyOpenWeatherKey() {

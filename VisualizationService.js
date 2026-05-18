@@ -74,9 +74,9 @@ const VisualizationService = {
       <svg width="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
         <defs>
           <linearGradient id="tempGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#ff7675" />
-            <stop offset="50%" stop-color="#f1c40f" />
-            <stop offset="100%" stop-color="#3498db" />
+            <stop offset="0%" stop-color="${THEME.VISUALIZATION.TEMP.HOT}" />
+            <stop offset="50%" stop-color="${THEME.VISUALIZATION.TEMP.MILD}" />
+            <stop offset="100%" stop-color="${THEME.VISUALIZATION.TEMP.COLD}" />
           </linearGradient>
         </defs>
         <!-- Grid lines -->
@@ -191,9 +191,9 @@ const VisualizationService = {
       <svg width="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
         <defs>
           <linearGradient id="rainGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#3498db" />
-            <stop offset="50%" stop-color="#2ecc71" />
-            <stop offset="100%" stop-color="#f1c40f" />
+            <stop offset="0%" stop-color="${THEME.VISUALIZATION.RAIN.LOW}" />
+            <stop offset="50%" stop-color="${THEME.VISUALIZATION.RAIN.MOD}" />
+            <stop offset="100%" stop-color="${THEME.VISUALIZATION.RAIN.HIGH}" />
           </linearGradient>
         </defs>
         <!-- Grid lines -->
@@ -287,9 +287,9 @@ const VisualizationService = {
       <svg width="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
         <defs>
           <linearGradient id="windGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#e74c3c" />
-            <stop offset="50%" stop-color="#f1c40f" />
-            <stop offset="100%" stop-color="#3498db" />
+            <stop offset="0%" stop-color="${THEME.VISUALIZATION.WIND.HIGH}" />
+            <stop offset="50%" stop-color="${THEME.VISUALIZATION.WIND.MOD}" />
+            <stop offset="100%" stop-color="${THEME.VISUALIZATION.WIND.LOW}" />
           </linearGradient>
         </defs>
         <!-- Grid lines -->

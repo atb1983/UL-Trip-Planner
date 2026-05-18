@@ -13,17 +13,16 @@ const TripDashboardComponent = {
 
     let eventHtml = '', eventBadge = '', eventThemeColor = '#ffffff';
     if (cur && cur.event) {
-      const colorMap = {
-        'meteor': '#f1c40f',
-        'neo': '#a29bfe',
-        'eclipse': '#ff7675',
-        'planet': '#3498db',
-        'moon': '#a29bfe'
-      };
-      eventThemeColor = colorMap[cur.event.type] || '#ffffff';
+      eventThemeColor = {
+        'meteor': THEME.PALETTE.GOLD,
+        'neo': THEME.PALETTE.PURPLE_SOFT,
+        'eclipse': THEME.PALETTE.PINK,
+        'planet': THEME.PALETTE.BLUE_MAIN,
+        'moon': THEME.PALETTE.PURPLE_SOFT
+      }[cur.event.type] || THEME.PALETTE.WHITE;
       
       eventHtml = `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; margin-top: 6px; overflow: visible;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; margin-top: 6px; overflow: visible;">
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
         <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${cur.event.name}</div>
       </div>`;
@@ -41,9 +40,9 @@ const TripDashboardComponent = {
 
     let tipsHtml = '';
     if (cur && cur.warningCount > 0) {
-      const themeColor = '#f1c40f'; // Strategy yellow
+      const themeColor = THEME.SEMANTIC.CAUTION;
       tipsHtml = `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: rgba(0, 0, 0, 0.25); border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
         <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
         <div class="custom-tooltip" style="width: 160px;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
       </div>`;
@@ -122,7 +121,7 @@ const TripDashboardComponent = {
             ${missionScoreBadge}
           </div>
         </div>
-        <div class="briefing-specs-container" style="background: rgba(0,0,0,0.25); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
+        <div class="briefing-specs-container" style="background: ${THEME.SEMANTIC.BG_GLASS}; backdrop-filter: blur(8px); border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
           ${data.solarRibbonHtml || ''}
           ${planSummary}
         </div>
@@ -197,10 +196,10 @@ const TripDashboardComponent = {
           overflow: visible !important;
         }
         .advice-card {
-          background: rgba(0, 0, 0, 0.2);
+          background: ${THEME.SEMANTIC.BG_GLASS};
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT};
           border-radius: 12px;
           padding: 18px;
           margin-bottom: 20px;
@@ -255,7 +254,7 @@ const TripDashboardComponent = {
         }
         .advice-row {
           padding: 12px 0;
-          border-bottom: 1px solid rgba(255,255,255,0.05);
+          border-bottom: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT};
           font-size: 13px;
           line-height: 1.4;
           font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
