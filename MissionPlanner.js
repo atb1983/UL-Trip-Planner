@@ -99,6 +99,15 @@ class MissionPlanner {
       briefingOrder: clientBriefingOrder
     };
 
+    // Centralized Warning Analysis & Scoring
+    console.log("> [PLANNER] Analyzing mission hazards and calculating safety score...");
+    const intel = WarningService.getMissionIntel(missionContext);
+    missionContext.advice = intel.alerts;
+    missionContext.forecastAlerts = intel.forecastAlerts;
+    missionContext.generalAlerts = intel.generalAlerts;
+    missionContext.score = intel.score;
+    missionContext.severityColor = intel.maxSeverity === 2 ? 'severe' : (intel.maxSeverity === 1 ? 'moderate' : 'stable');
+
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
     const reportData = SituationReportPresenter.prepare(missionContext);
 

@@ -1,61 +1,110 @@
 /**
- * AdviceEngine: Modular hazard and UL tips.
+ * WarningService: Centralized source of truth for all mission alerts, 
+ * severity levels, and safety score calculation.
  */
-function getHazardAdvice(p) {
-  let advice = [];
-  const add = (text, type, title, color) => advice.push({ text, type, title, color });
-  const ctx = { ...(p.check || {}), ...p, add };
+const WarningService = {
+  SEVERITY: {
+    INFO: 0,
+    ADVISORY: 1,
+    CRITICAL: 2
+  },
 
-  Object.values(AdviceModules).forEach(module => {
-    try { module.check(ctx); } catch (e) { console.error(`Advice Error: ${e.message}`); }
-  });
+  getMissionIntel(p) {
+    let alerts = [];
+    
+    /**
+     * Unified alert adder
+     * @param {number} severity - 0: Info, 1: Advisory, 2: Critical
+     * @param {boolean} isForecast - Whether the alert is derived from weather data
+     */
+    const add = (text, type, title, color, severity = 1, isForecast = false) => {
+      alerts.push({ text, type, title, color, severity, isForecast });
+    };
 
-  // Filter duplicates (some modules might trigger same tips)
-  advice = advice.filter((v, i, a) => a.findIndex(t => (t.text === v.text && t.title === v.title)) === i);
+    const ctx = { ...(p.check || {}), ...p, add };
 
+    Object.values(AdviceModules).forEach(module => {
+      try { module.check(ctx); } catch (e) { console.error(`Warning Module Error: ${e.message}`); }
+    });
 
-  // Add the random UL tip directly to the advice array
-  advice.push(getRandomULTip());
-  return advice;
-}
+    // Filter duplicates
+    alerts = alerts.filter((v, i, a) => a.findIndex(t => (t.text === v.text && t.title === v.title)) === i);
+
+    // Add the random UL tip
+    const tip = getRandomULTip();
+    alerts.push({ ...tip, severity: this.SEVERITY.INFO, isForecast: false });
+
+    // Calculate centralized Safety Score
+    const score = this.calculateSafetyScore(alerts, p);
+
+    return {
+      alerts,
+      score,
+      // Direct subsets for UI components
+      forecastAlerts: alerts.filter(a => a.isForecast),
+      generalAlerts: alerts.filter(a => !a.isForecast),
+      maxSeverity: Math.max(...alerts.map(a => a.severity), 0)
+    };
+  },
+
+  calculateSafetyScore(alerts, p) {
+    let scoreValue = 100;
+    
+    alerts.forEach(a => {
+      if (a.severity === this.SEVERITY.CRITICAL) scoreValue -= 15;
+      else if (a.severity === this.SEVERITY.ADVISORY) scoreValue -= 5;
+    });
+
+    scoreValue = Math.max(0, Math.min(100, scoreValue));
+
+    let color = THEME.PALETTE.GREEN;
+    let label = "OPTIMAL";
+    if (scoreValue < 60) { color = THEME.SEMANTIC.CRITICAL; label = "CRITICAL"; }
+    else if (scoreValue < 85) { color = THEME.SEMANTIC.WARNING; label = "CAUTION"; }
+
+    return {
+      value: scoreValue,
+      color: color,
+      label: label,
+      generalAdvice: `SAFETY OUTLOOK: ${label}`
+    };
+  }
+};
+
+// Legacy alias for internal compatibility
+const getHazardAdvice = (p) => WarningService.getMissionIntel(p).alerts;
 
 const AdviceModules = {
   ThermalAdvice: {
     check(ctx) {
       const t = ctx.temp || 0, f = ctx.feel || 0;
-      if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT);
+      if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
       const hThreshold = ctx.isHighIntensity ? 25 : 30;
-      if (t >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL);
-      if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL);
+      if (t >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
+      if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
     }
   },
   WindAdvice: {
     check(ctx) {
       const w = ctx.maxWind || 0;
-      if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND HAZARD', THEME.SEMANTIC.CRITICAL);
-      else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '🚩 WIND ALERT', THEME.SEMANTIC.WARNING);
-      else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '🚩 BREEZY', THEME.SEMANTIC.CAUTION);
+      if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND HAZARD', THEME.SEMANTIC.CRITICAL, 2, true);
+      else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '🚩 WIND ALERT', THEME.SEMANTIC.WARNING, 1, true);
+      else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '🚩 BREEZY', THEME.SEMANTIC.CAUTION, 1, true);
     }
   },
   DogAdvice: {
     check(ctx) {
       if (!ctx.dogComing) return;
       const t = ctx.temp || 0;
-      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE);
+      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
       if (t >= 32) {
-        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 CANINE HEAT RISK", THEME.SEMANTIC.CRITICAL);
+        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 CANINE HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
       }
     }
   },
   SafetyAdvice: {
     check(ctx) {
-      if (ctx.missionScore < 40) {
-        const isHot = ctx.targetTemp >= 30;
-        const title = isHot ? "🥵 HEAT EXHAUSTION" : "🌡️ HYPOTHERMIA RISK";
-        const text = isHot ? "Critical safety margin. Prioritize shade and constant hydration." : "Critical safety margin. Prioritize staying dry.";
-        ctx.add(text, "warning", title, THEME.SEMANTIC.CRITICAL);
-      }
-      if (ctx.durationHours <= 6 && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION", THEME.SEMANTIC.WARNING);
+      if (ctx.durationHours <= 6 && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION", THEME.SEMANTIC.WARNING, 1, false);
     }
   },
   TerrainAdvice: {
@@ -63,39 +112,39 @@ const AdviceModules = {
       if (ctx.weatherObj && ctx.weatherObj.recentRain) {
         const isCycling = (ctx.activity || "").toLowerCase().includes("cycl");
         const hazard = isCycling ? "Slippery tarmac & Muddy trails" : "Muddy trails";
-        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust your planning accordingly.`, 'warning', '🛡️ GEAR & PLANNING', THEME.SEMANTIC.WARNING);
+        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust your planning accordingly.`, 'warning', '🛡️ GEAR & PLANNING', THEME.SEMANTIC.WARNING, 1, true);
       }
     }
   },
   SleepAdvice: {
     check(ctx) {
       if (ctx.durationHours >= 18 && ctx.sleepMode === SLEEP_MODE_ULTRALIGHT) {
-        ctx.add("Ultralight sleep systems trade comfort and margin for weight. Monitor nighttime lows closely.", "warning", "🛌 SLEEP RISK", THEME.SEMANTIC.WARNING);
+        ctx.add("Ultralight sleep systems trade comfort and margin for weight. Monitor nighttime lows closely.", "warning", "🛌 SLEEP RISK", THEME.SEMANTIC.WARNING, 1, false);
       }
     }
   },
   FootwearAdvice: {
     check(ctx) {
       if (ctx.targetTemp < 10) {
-        ctx.add("Thicker thermal socks can increase foot volume and friction. Monitor hotspots and consider using liners or anti-chafe balm to prevent blisters.", "clothing", "🧦 FOOT CARE", THEME.PALETTE.ORANGE);
+        ctx.add("Thicker thermal socks can increase foot volume and friction. Monitor hotspots and consider using liners or anti-chafe balm to prevent blisters.", "clothing", "🧦 FOOT CARE", THEME.PALETTE.ORANGE, 1, false);
       }
     }
   },
   UVAdvice: {
     check(ctx) {
       const uvi = ctx.uvi || 0;
-      if (uvi >= 8) ctx.add("High UV levels detected. Protective clothing (hoodies/hats) and SPF 50+ are critical to prevent exhaustion.", "weather", "☀️ UV PROTECTION", THEME.SEMANTIC.CRITICAL);
-      else if (uvi >= 5) ctx.add("Moderate UV exposure. Eye protection and sunscreen recommended.", "weather", "🕶️ SUN SAFETY", THEME.SEMANTIC.CAUTION);
+      if (uvi >= 8) ctx.add("High UV levels detected. Protective clothing (hoodies/hats) and SPF 50+ are critical to prevent exhaustion.", "weather", "☀️ UV PROTECTION", THEME.SEMANTIC.CRITICAL, 2, true);
+      else if (uvi >= 5) ctx.add("Moderate UV exposure. Eye protection and sunscreen recommended.", "weather", "🕶️ SUN SAFETY", THEME.SEMANTIC.CAUTION, 1, true);
     }
   },
   TacticalAdvice: {
     check(ctx) {
       const isAero = (ctx.activity || "").toLowerCase().match(/run|cycl/);
       if (isAero && ctx.maxRain >= 20) {
-        ctx.add("Aerobic effort in rain increases chafe risk. Apply anti-chafe balm to high-friction areas before starting.", "warning", "🏃 CHAFE ALERT", THEME.SEMANTIC.WARNING);
+        ctx.add("Aerobic effort in rain increases chafe risk. Apply anti-chafe balm to high-friction areas before starting.", "warning", "🏃 CHAFE ALERT", THEME.SEMANTIC.WARNING, 1, true);
       }
       if ((ctx.activity || "").toLowerCase().includes("cycl") && ctx.maxWind >= 30) {
-        ctx.add("High winds create instability on bikes. Maintain a firm grip and reduce speed on exposed descents.", "warning", "🚴 CYCLING STABILITY", THEME.SEMANTIC.WARNING);
+        ctx.add("High winds create instability on bikes. Maintain a firm grip and reduce speed on exposed descents.", "warning", "🚴 CYCLING STABILITY", THEME.SEMANTIC.WARNING, 1, true);
       }
     }
   },
@@ -103,13 +152,13 @@ const AdviceModules = {
     check(ctx) {
       if (ctx.durationHours < 18) return;
       if (ctx.maxRain >= 40) {
-        ctx.add("Heavy rain predicted. Avoid camping in depressions or near river banks to prevent flooding/drainage issues.", "warning", "⛺ SITE SELECTION", THEME.SEMANTIC.WARNING);
+        ctx.add("Heavy rain predicted. Avoid camping in depressions or near river banks to prevent flooding/drainage issues.", "warning", "⛺ SITE SELECTION", THEME.SEMANTIC.WARNING, 1, true);
       }
       if (ctx.targetTemp < 5) {
-        ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION", THEME.SEMANTIC.INFO);
+        ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION", THEME.SEMANTIC.INFO, 0, true);
       }
       if (ctx.recentRain && ctx.durationHours >= 18) { 
-        ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION", THEME.SEMANTIC.WARNING);
+        ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION", THEME.SEMANTIC.WARNING, 1, true);
       }
     }
   },
@@ -119,7 +168,7 @@ const AdviceModules = {
       const month = date.getMonth();
       // Ticks are active March (2) to October (9) when temps are above 4°C
       if (month >= 2 && month <= 9 && (ctx.temp || 0) > 4) {
-        ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT", THEME.SEMANTIC.WARNING);
+        ctx.add("Tick season is active in your area. Perform regular body checks and treat clothing with Permethrin if passing through brush or tall grass.", "warning", "🕷️ TICK ALERT", THEME.SEMANTIC.WARNING, 1, false);
       }
     }
   },
@@ -197,7 +246,7 @@ const AdviceModules = {
       const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
 
       if (isSpain) {
-        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA", THEME.SEMANTIC.CRITICAL);
+        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA", THEME.SEMANTIC.CRITICAL, 2, false);
       }
       ctx.add("Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", "tip", "🥷 DISCREET CAMPING", THEME.SEMANTIC.INFO);
       ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE", THEME.SEMANTIC.INFO);
@@ -212,7 +261,7 @@ const AdviceModules = {
       if (ctx.isNight) {
         ctx.add("Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", "tip", "🔦 LIGHT AWARENESS", THEME.SEMANTIC.INFO);
         ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION", THEME.SEMANTIC.INFO);
-        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES", THEME.SEMANTIC.CRITICAL);
+        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES", THEME.SEMANTIC.CRITICAL, 2, false);
         pool.push({ text: "Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", type: "tip", title: "🔦 LIGHT AWARENESS", color: THEME.SEMANTIC.INFO });
         pool.push({ text: "Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", type: "tip", title: "⛺ SITE DISCRETION", color: THEME.SEMANTIC.INFO });
       }
@@ -268,8 +317,8 @@ const AdviceModules = {
       const hasRain = (ctx.maxRain || 0) > 20 || (ctx.weatherObj && ctx.weatherObj.recentRain);
 
       if (isFloodMonth && hasRain) {
-        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD", THEME.SEMANTIC.CRITICAL);
-        ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL);
+        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD", THEME.SEMANTIC.CRITICAL, 2, true);
+        ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
       }
       if (!isFloodMonth || !hasRain) return;
       
