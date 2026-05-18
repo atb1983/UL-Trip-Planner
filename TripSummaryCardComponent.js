@@ -162,6 +162,9 @@ const TripSummaryCardComponent = {
 
     const briefingTitle = `
       <div class="briefing-header" style="position: relative; overflow: visible;">
+        <div class="shuffle-bg-btn has-tooltip" onclick="globalShuffleBriefingBg(event)" title="New Background">
+          🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>
+        </div>
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
@@ -245,6 +248,35 @@ const TripSummaryCardComponent = {
         .status-alert-blink {
           animation: statusAlertPulse 1.2s ease-in-out infinite;
           display: inline-block;
+        }
+        .shuffle-bg-btn {
+          position: absolute;
+          top: -12px;
+          left: -12px;
+          background: ${THEME.SEMANTIC.BG_GLASS};
+          border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT};
+          border-radius: 10px;
+          width: 36px;
+          height: 36px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          z-index: 50;
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          font-size: 18px;
+        }
+        .shuffle-bg-btn:hover {
+          transform: scale(1.15) rotate(15deg);
+          background: rgba(255, 255, 255, 0.15);
+          border-color: ${THEME.SEMANTIC.HIGHLIGHT};
+          box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+        .shuffle-bg-btn:active {
+          transform: scale(0.9) rotate(-10deg);
+          transition-duration: 0.1s;
         }
         .briefing-sections-grid {
           display: grid;
