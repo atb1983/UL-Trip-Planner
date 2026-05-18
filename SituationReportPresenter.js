@@ -28,8 +28,14 @@ const SituationReportPresenter = {
 
     // 5. Gear Advice & Section Counters
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, durationHours, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
-    const warningCount = adviceList.filter(a => a.type !== 'tip').length;
-    const tipCount = adviceList.filter(a => a.type === 'tip').length;
+    
+    const nonTipAdvice = adviceList.filter(a => a.type !== 'tip');
+    let tips = adviceList.filter(a => a.type === 'tip');
+    tips.sort(() => Math.random() - 0.5); // Randomize
+    tips = tips.slice(0, 5); // Limit to max 5 tips
+
+    const warningCount = nonTipAdvice.length;
+    const tipCount = tips.length; // Use the count of limited tips
     const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
 
     // NEW: Generate navigation HTML
@@ -153,10 +159,15 @@ const SituationReportPresenter = {
     // Group advice by logical categories for improved readability
     const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
     const adviceHtml = typeOrder.map(type => {
-      const items = adviceList.filter(a => a.type === type);
-      if (items.length === 0) return "";
-      const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color)).join("");
-      return SituationReportView.renderAdviceGroup(type, rows);
+      let itemsToRender = [];
+      if (type === 'tip') {
+        itemsToRender = tips; // Use the randomized and limited tips
+      } else {
+        itemsToRender = nonTipAdvice.filter(a => a.type === type);
+      }
+      if (itemsToRender.length === 0) return "";
+      const rows = itemsToRender.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color)).join("");
+      return SituationReportView.renderAdviceGroup(type, rows); // No change here
     }).join("");
 
     const snapshots = {
@@ -278,7 +289,7 @@ const SituationReportPresenter = {
             type: activeToday.type,
             isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) // No change here
           } : null,
-          warningCount: adviceList.filter(a => a.isForecast).length // Only count forecast warnings
+          warningCount: warningCount
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
@@ -335,7 +346,7 @@ const SituationReportPresenter = {
             temp: check.temp, condition: check.condition || "Clear",
             icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
             event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
-            warningCount: adviceList.filter(a => a.isForecast).length // Only count forecast warnings
+            warningCount: warningCount
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
           intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,

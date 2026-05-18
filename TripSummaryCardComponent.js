@@ -167,10 +167,10 @@ const TripSummaryCardComponent = {
     
     const isForecast = type === 'forecast';
     const positionStyle = isForecast 
-      ? 'position: relative; pointer-events: auto;' 
+      ? 'position: relative; pointer-events: auto;'
       : 'position: absolute; bottom: -10px; right: -10px; z-index: 10;';
     const tooltipClass = isForecast ? 'tooltip-bottom' : '';
-    const labelPrefix = summary.isCritical ? 'Critical' : 'Advisory';
+    const labelPrefix = summary.isCritical ? 'Critical' : 'Warning';
     const typeLabel = isForecast ? 'Forecast' : 'General';
 
     return `
