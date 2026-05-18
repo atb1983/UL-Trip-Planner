@@ -2,7 +2,7 @@
  * SituationReportView: Pure HTML generation logic.
  */
 const SituationReportView = {
-  renderCard(text, type = 'info', title = '', color = null) {
+  renderCard(text, type = 'info', title = '', color = null, id = null) {
     // Map internal advice types to defined gear categories for thematic coloring
     const typeToCategory = {
       'warning': 'medical',    // Reddish
@@ -17,8 +17,9 @@ const SituationReportView = {
     const category = typeToCategory[type] || 'logistics';
     const cardColor = color || this.getCategoryColor(category); // Use explicit color if provided, else category color
     const titleHtml = title ? `<div class="advice-card-title" style="color: ${cardColor}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
+    const idAttr = id ? `id="${id}"` : '';
     // Added 'dashboard-card-animate' class for the entrance animation, using THEME.SEMANTIC.BG_GLASS
-    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; position: relative; overflow: visible; background: ${THEME.SEMANTIC.BG_GLASS};">${titleHtml}${text}</div>`;
+    return `<div ${idAttr} class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; position: relative; overflow: visible; background: ${THEME.SEMANTIC.BG_GLASS};">${titleHtml}${text}</div>`;
   },
 
   /**
@@ -824,7 +825,7 @@ const SituationReportView = {
     const isStorm = windSpeed >= 40; // No change
 
     let envAdvice = "";
-    if (isCondensationRisk) { // No change
+    if (isCondensationRisk) {
       envAdvice += `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="color: ${navColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${navColor});">🏔️</span> <b>Thermal Sink:</b><br><span style="margin-left: 18px;">Avoid valley bottoms.</span></small><div class="custom-tooltip" style="width:200px;">High humidity and cold air create sinks. Avoid riverbeds.</div></div>`;
     }
     if (isColdExposure && isOvernight) envAdvice += `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="color: ${medicalColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});"></span> <b>Extreme Cold:</b><br><span style="margin-left: 18px;">Invert water bottles.</span></small><div class="custom-tooltip" style="width:200px;">Invert bottles to prevent freezing at the cap.</div></div>`;

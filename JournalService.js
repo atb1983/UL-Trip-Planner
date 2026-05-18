@@ -28,7 +28,7 @@ const JournalService = {
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
         return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
-                .replace(/SUMMARY_ICON/g, '📍') // No change here
+                .replace(/SUMMARY_ICON/g, '📍')
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
 
@@ -247,7 +247,7 @@ const JournalService = {
       const dress = (h, color = '#3498db', bg = '#fcfcfc') => {
         if (!h) return '';
         return h.replace(/<details/g, `<details open style="border-left: 5px solid ${color}; background-color: ${bg};"`)
-                .replace(/SUMMARY_ICON/g, '📍') // No change here
+                .replace(/SUMMARY_ICON/g, '📍')
                 .replace(/<summary/g, `<summary style="color: ${color}; border-bottom-color: ${color}22;"`);
       };
       
