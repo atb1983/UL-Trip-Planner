@@ -365,22 +365,11 @@ function globalUpdateWeatherCard(r) {
   const snapshotTemp = document.getElementById('weather-snapshot-temp');
   const snapshotSev = document.getElementById('weather-snapshot-severity');
 
-  if (snapshotSev) {
-    const weatherWarnings = (r.advice || []).filter(a => a.isForecast && a.severity > 0);
-
-   if (weatherWarnings.length > 0) {
-      const isCritical = r.briefing?.severityColor === 'severe';
-      const icon = isCritical ? '🚨' : '⚠️';
-      const tooltipHtml = `<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>Forecast Alerts:</b><br>${weatherWarnings.map(a => `• ${a.title}`).join('<br>')}</div>`;
-      
-      snapshotSev.innerHTML = icon + tooltipHtml;
-      snapshotSev.classList.add('has-tooltip');
-      snapshotSev.style.cursor = 'help';
-    } else {
-      snapshotSev.innerHTML = '';
-      snapshotSev.classList.remove('has-tooltip');
-      snapshotSev.style.cursor = 'default';
-    }
+  if (snapshotSev && r.briefing?.forecastSummary) {
+    const fSum = r.briefing.forecastSummary;
+    snapshotSev.innerHTML = fSum.snapshotHtml;
+    snapshotSev.className = `vis-alert-pulse ${fSum.animationClass} ${fSum.hasHazard ? 'has-tooltip' : ''}`;
+    snapshotSev.style.cursor = fSum.hasHazard ? 'help' : 'default';
   }
 
   if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
@@ -445,8 +434,9 @@ function globalUpdateTacticalPulseCard(r) {
 
   const summaryEl = document.getElementById('tactical-pulse-summary');
   if (summaryEl && r.snapshots) {
+    const gSum = r.briefing?.generalSummary;
     const intel = r.snapshots.intel || "STABLE";
-    summaryEl.innerText = `• ${intel}`;
+    summaryEl.innerHTML = (gSum?.hasHazard ? gSum.snapshotHtml + ' • ' : '• ') + intel;
 
     if (r.briefing?.score && intel.includes('SCORE')) summaryEl.style.color = r.briefing.score.color;
     else if (intel === "CRITICAL") summaryEl.style.color = "#ff7675";

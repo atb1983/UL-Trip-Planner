@@ -45,7 +45,9 @@ const WarningService = {
       generalAlerts: alerts.filter(a => !a.isForecast),
       forecastSummary: this.summarizeAlerts(alerts.filter(a => a.isForecast), "WEATHER HAZARDS"),
       generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "MISSION ALERTS"),
-      maxSeverity: Math.max(...alerts.map(a => a.severity), 0)
+      maxSeverity: Math.max(...alerts.map(a => a.severity), 0),
+      maxForecastSeverity: Math.max(...alerts.filter(a => a.isForecast).map(a => a.severity), 0),
+      maxGeneralSeverity: Math.max(...alerts.filter(a => !a.isForecast).map(a => a.severity), 0)
     };
   },
 
@@ -79,7 +81,10 @@ const WarningService = {
                        `<b>${icon} ${label}:</b><br>${uniqueTitles.join(', ')}</div>`;
     }
 
-    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: uniqueTitles.join(', '), badgeHtml, tooltipSection, color, icon, isCritical, isAdvisory, alertClass, animationClass };
+    const snapshotHtml = maxSev > 0 ? 
+      `${icon}<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>${label}:</b><br>${uniqueTitles.map(t => `• ${t}`).join('<br>')}</div>` : "";
+
+    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: uniqueTitles.join(', '), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
   },
 
   /**
