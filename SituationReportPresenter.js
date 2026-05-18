@@ -163,10 +163,10 @@ const SituationReportPresenter = {
       if (type === 'tip') {
         itemsToRender = tips; // Use the randomized and limited tips
       } else {
-        itemsToRender = nonTipAdvice.filter(a => a.type === type);
+        itemsToRender = nonTipAdvice.filter(a => a.type === type).sort((a, b) => b.severity - a.severity); // Sort by severity descending
       }
       if (itemsToRender.length === 0) return "";
-      const rows = itemsToRender.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color)).join("");
+      const rows = itemsToRender.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color, a.severity)).join("");
       return SituationReportView.renderAdviceGroup(type, rows); // No change here
     }).join("");
 

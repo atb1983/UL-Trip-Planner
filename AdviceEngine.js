@@ -56,7 +56,7 @@ const WarningService = {
    * Serving as the single source of truth for hazard presentation across the app.
    */
   summarizeAlerts(alertList, label) {
-    const meaningful = (alertList || []).filter(a => a.severity > 0);
+    const meaningful = (alertList || []).filter(a => a.severity > 0).sort((a, b) => b.severity - a.severity); // Sort by severity descending
     const maxSev = meaningful.length > 0 ? Math.max(...meaningful.map(a => a.severity)) : 0;
     const uniqueTitles = [...new Set(meaningful.map(a => a.title))];
 
@@ -77,14 +77,14 @@ const WarningService = {
     let tooltipSection = "";
     if (uniqueTitles.length > 0) {
       // Add alertClass and animationClass to the tooltip section for consistent styling
-      tooltipSection = `<div class="trip-alert-section ${alertClass} ${animationClass}" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: ${THEME.PALETTE.GOLD}; font-size: 11px;">` +
+      tooltipSection = `<div class="trip-alert-section ${alertClass} ${animationClass}" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: ${color}; font-size: 11px;">` +
                        `<b>${icon} ${label}:</b><br>${uniqueTitles.join(', ')}</div>`;
     }
 
     const snapshotHtml = maxSev > 0 ? 
       `${icon}<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>${label}:</b><br>${uniqueTitles.map(t => `• ${t}`).join('<br>')}</div>` : "";
 
-    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: meaningful.map(a => `• ${a.title}: ${a.text}`).join('\n'), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
+    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: meaningful.map(a => `• <span style="color:${a.color};">${a.title}:</span> ${a.text}`).join('\n'), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
   },
 
   /**
