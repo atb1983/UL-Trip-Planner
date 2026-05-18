@@ -1108,11 +1108,9 @@ const SituationReportView = {
       const rainStyle = this._getWeatherMetricStyle(rainVal, 'rain');
       const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
       
-      const isHazard = (day.daySummarySeverity?.severity || 0) > 0;
-      const inlineForecastSeverityIcon = isHazard ? (day.daySummarySeverity.severity === 2 ? '🚨' : '⚠️') : '';
-      const hasMeaningfulHazard = isHazard && day.daySummarySeverity.hazard && day.daySummarySeverity.hazard !== "No significant hazards detected";
-      const sevIcon = hasMeaningfulHazard ? (day.daySummarySeverity.severity === 2 ? '🚨' : '⚠️') : '';
-      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${day.daySummarySeverity.hazard}">${sevIcon}</div>` : "";
+      const fSum = day.forecastSummary;
+      const hazardBadge = fSum.badgeHtml;
+      const tooltipAlerts = fSum.tooltipSection
 
       // Comprehensive Tooltip Data
       let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
@@ -1129,28 +1127,17 @@ const SituationReportView = {
           `<div>✨ Feel: <b>${day.peak.feel}</b></div>` + // No change here
         `</div>`;
 
-      if (isHazard) {
-        if (hasMeaningfulHazard) { // Only add to tooltip if it's a meaningful hazard
-          tooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: #f1c40f; font-size: 11px;">` +
-            `<b>⚠️ TRIP ALERTS:</b><br>${day.daySummarySeverity.hazard}</div>`;
-        }
-      }
-      tooltipHtml += `</div>`;
+      tooltipHtml += tooltipAlerts + `</div>`;
 
-      const pulseClass = hasMeaningfulHazard ? 'vis-alert-pulse' : '';
+      const pulseClass = fSum.animationClass; // Use the specific animation class from fSum
 
       let conditionStyle = '';
       let alertLabel = '';
-      if (hasMeaningfulHazard) { // Apply style only for meaningful hazards
-        if (day.daySummarySeverity.severity === 2) conditionStyle = 'color: #ff7675; font-weight: 800;'; // Critical
-        else if (day.daySummarySeverity.severity === 1) conditionStyle = 'color: #f1c40f; font-weight: 800;'; // Advisory
-        if (day.daySummarySeverity.severity === 2) {
-          alertLabel = 'CRITICAL';
-        } else if (day.daySummarySeverity.severity === 1) {
-          alertLabel = 'ADVISORY';
-        }
+      if (fSum.hasHazard) {
+        conditionStyle = `color: ${fSum.color}; font-weight: 800;`;
+        alertLabel = fSum.isCritical ? 'CRITICAL' : (fSum.isAdvisory ? 'ADVISORY' : '');
       }
-      const alertBadgeHtml = isHazard ? `<span style="background: ${day.daySummarySeverity.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
+      const alertBadgeHtml = fSum.hasHazard ? `<span class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
       const rowStyle = isNow 
         ? `border: 1px solid ${THEME.PALETTE.GREEN}66; background: ${THEME.PALETTE.GREEN}14; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);` 
@@ -1162,7 +1149,7 @@ const SituationReportView = {
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
            onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
            onmouseleave="this.classList.remove('active'); this.closest('.forecast-list').classList.remove('active');"
-           data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}"
+           data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}" class="${fSum.alertClass} ${fSum.animationClass}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
@@ -1176,7 +1163,7 @@ const SituationReportView = {
           <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
         </div>
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
-          <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${inlineForecastSeverityIcon} ${condition}${alertBadgeHtml}</div>
+          <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${fSum.hasHazard ? fSum.icon + ' ' : ''}${condition}${alertBadgeHtml}</div>
           <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
             <span style="${windStyle}">💨 ${windVal}km/h${this._getWeatherMetricIcon(windVal, 'wind') ? ' ⚠️' : ''}</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
             <span style="${rainStyle}">🌧️ ${rainVal}%${this._getWeatherMetricIcon(rainVal, 'rain') ? ' ⚠️' : ''}</span>
@@ -1249,6 +1236,31 @@ const SituationReportView = {
         .forecast-list.active {
           z-index: 1000 !important; /* Elevate the entire forecast list when a tooltip inside is active */
         }
+        /* New styles for critical/advisory alerts */
+        .alert-critical {
+          border-color: ${THEME.SEMANTIC.CRITICAL} !important;
+          background: ${THEME.SEMANTIC.CRITICAL}1A !important;
+        }
+        .alert-advisory {
+          border-color: ${THEME.SEMANTIC.CAUTION} !important;
+          background: ${THEME.SEMANTIC.CAUTION}1A !important;
+        }
+        .alert-pulse-animation {
+          animation: alert-pulse-animation 2s infinite ease-in-out;
+        }
+        .alert-blink-animation {
+          animation: alert-blink-animation 1s infinite step-end;
+        }
+        @keyframes alert-pulse-animation {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.02); opacity: 0.8; }
+        }
+        @keyframes alert-blink-animation {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+        .alert-label-badge.alert-critical { background: ${THEME.SEMANTIC.CRITICAL} !important; }
+        .alert-label-badge.alert-advisory { background: ${THEME.SEMANTIC.CAUTION} !important; }
       </style>
     `;
   },

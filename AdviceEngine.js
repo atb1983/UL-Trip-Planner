@@ -43,8 +43,64 @@ const WarningService = {
       // Direct subsets for UI components
       forecastAlerts: alerts.filter(a => a.isForecast),
       generalAlerts: alerts.filter(a => !a.isForecast),
+      forecastSummary: this.summarizeAlerts(alerts.filter(a => a.isForecast), "WEATHER HAZARDS"),
+      generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "MISSION ALERTS"),
       maxSeverity: Math.max(...alerts.map(a => a.severity), 0)
     };
+  },
+
+  /**
+   * Formats a list of alerts into a standardized UI data object.
+   * Serving as the single source of truth for hazard presentation across the app.
+   */
+  summarizeAlerts(alertList, label) {
+    const meaningful = (alertList || []).filter(a => a.severity > 0);
+    const maxSev = meaningful.length > 0 ? Math.max(...meaningful.map(a => a.severity)) : 0;
+    const uniqueTitles = [...new Set(meaningful.map(a => a.title))];
+
+    const isCritical = maxSev === this.SEVERITY.CRITICAL;
+    const isAdvisory = maxSev === this.SEVERITY.ADVISORY;
+
+    const icon = isCritical ? '🚨' : '⚠️';
+    const color = isCritical ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.CAUTION;
+
+    const alertClass = isCritical ? 'alert-critical' : (isAdvisory ? 'alert-advisory' : '');
+    const animationClass = isCritical ? 'alert-blink-animation' : (isAdvisory ? 'alert-pulse-animation' : '');
+
+    let badgeHtml = "";
+    if (maxSev > 0) {
+      badgeHtml = `<div class="vis-alert-pulse ${animationClass}" style="position: absolute; top: -6px; right: -6px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8)); z-index: 10;" title="${uniqueTitles.join(', ')}">${icon}</div>`;
+    }
+
+    let tooltipSection = "";
+    if (uniqueTitles.length > 0) {
+      // Add alertClass and animationClass to the tooltip section for consistent styling
+      tooltipSection = `<div class="trip-alert-section ${alertClass} ${animationClass}" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: ${THEME.PALETTE.GOLD}; font-size: 11px;">` +
+                       `<b>${icon} ${label}:</b><br>${uniqueTitles.join(', ')}</div>`;
+    }
+
+    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: uniqueTitles.join(', '), badgeHtml, tooltipSection, color, icon, isCritical, isAdvisory, alertClass, animationClass };
+  },
+
+  /**
+   * Specific threshold logic to attribute forecast hazards to specific day windows.
+   */
+  summarizeDayHazards(day, forecastAlerts, isHighIntensity) {
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const relevant = (forecastAlerts || []).filter(a => {
+      const title = a.title.toLowerCase();
+      if (title.includes('wind') && day.peak.wind >= T.WIND_ADVISORY) return true;
+      if (title.includes('rain') && day.peak.rain >= T.RAIN_ADVISORY) return true;
+      if (title.includes('cold') || title.includes('freeze') || title.includes('chill')) {
+        if (parseInt(day.cold.feel) < T.THERMAL_ADVISORY_LOW) return true;
+      }
+      if (title.includes('heat') || title.includes('stroke') || title.includes('warm')) {
+        const h = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
+        if (parseInt(day.peak.temp) >= h) return true;
+      }
+      return false;
+    });
+    return this.summarizeAlerts(relevant, "WEATHER HAZARDS");
   },
 
   calculateSafetyScore(alerts, p) {

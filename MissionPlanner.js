@@ -70,6 +70,13 @@ class MissionPlanner {
     const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
     const nutrition = NutritionService.calculate({ searchAct: actLower, duration: durationHours, nutritionTemp, userWeight, dogWeight, dogComing });
 
+    // Pre-calculate mission-wide weather extremes for the advice engine context
+    const filteredSlots = weather?.missionSlots || [];
+    const maxRain = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.rain || 0)), 0);
+    const maxWind = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.wind || 0)), 0);
+    const maxUvi = filteredSlots.reduce((max, s) => Math.max(max, parseFloat(s.uvi || 0)), 0);
+    const minFeel = filteredSlots.length > 0 ? Math.min(...filteredSlots.map(s => parseInt(s.feel))) : targetTemp;
+
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
     // Consolidate all parameters into a single context object for cleaner function signature
@@ -78,6 +85,12 @@ class MissionPlanner {
       duration: duration, // Keep original label for UI compatibility
       durationHours: durationHours,
       targetTemp: targetTemp,
+      temp: targetTemp, // Alias for ThermalAdvice module
+      feel: minFeel,    // Alias for ThermalAdvice module
+      maxWind,
+      maxRain,
+      maxUvi,
+      minFeel,
       weatherMode: weatherMode,
       activity: activity,
       dogComing: dogComing,
