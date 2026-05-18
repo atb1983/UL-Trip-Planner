@@ -180,6 +180,9 @@ const SituationReportPresenter = {
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
+
+    // Wrap grid sections in the standard Card renderer to ensure they display correctly in the dashboard grid
+    const pitchAssistantCardHtml = SituationReportView.renderCard(envTacticsContentHtml, 'environment', '🏕️ CAMPING GUIDE');
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
@@ -301,7 +304,7 @@ const SituationReportPresenter = {
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
-      envTacticsContentHtml: envTacticsContentHtml,
+      pitchAssistantCardHtml: pitchAssistantCardHtml,
       packingStatus: {
         isComplete: isMissionPacked,
         percent: packingProgressPercent,
