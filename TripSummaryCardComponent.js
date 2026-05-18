@@ -46,54 +46,8 @@ const TripSummaryCardComponent = {
       </div>`;
     }
 
-    // NEW: General (non-forecast) Warning Icon
-    let generalWarningIcon = '';
-    if (data.maxGeneralAlertSeverity === 2) {
-      generalWarningIcon = `
-        <span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: absolute; bottom: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
-          <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CRITICAL}); font-size: 1.1em;">🚨</span>
-          <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CRITICAL}; letter-spacing: 0.5px;">CRITICAL</span>
-          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-            <b>Critical General Alert:</b> Non-weather related warnings detected.
-          </div>
-        </span>`;
-    } else if (data.maxGeneralAlertSeverity === 1) {
-      generalWarningIcon = ` 
-        <span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: absolute; bottom: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
-          <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CAUTION}); font-size: 1.1em;">⚠️</span>
-          <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CAUTION}; letter-spacing: 0.5px;">ADVISORY</span>
-          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-            <b>General Advisory:</b> Non-weather related advice or warnings.
-          </div>
-        </span>`;
-    }
-
-    // NEW: Forecast-related Warning Icon
-    let forecastWarningIcon = '';
-    if (data.maxForecastAlertSeverity === 2) {
-      forecastWarningIcon = ` 
-        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
-          <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CRITICAL}); font-size: 1.1em;">🚨</span>
-          <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CRITICAL}; letter-spacing: 0.5px;">CRITICAL</span>
-          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-            <b>Critical Forecast Alert:</b> Severe weather conditions predicted.
-          </div>
-        </span>`;
-    } else if (data.maxForecastAlertSeverity === 1) {
-      forecastWarningIcon = ` 
-        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
-          <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CAUTION}); font-size: 1.1em;">⚠️</span>
-          <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CAUTION}; letter-spacing: 0.5px;">ADVISORY</span>
-          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-            <b>Forecast Advisory:</b> Weather conditions requiring caution.
-          </div>
-        </span>`;
-    }
+    const generalWarningIcon = this._renderWarningBadge(data.generalSummary, 'general'); // Keep this variable
+    const forecastWarningIcon = this._renderWarningBadge(data.forecastSummary, 'forecast');
 
     const weatherOverlaysHtml = (eventHtmlContent || forecastWarningIcon) ? `
       <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; z-index: 20; overflow: visible;">
@@ -184,13 +138,12 @@ const TripSummaryCardComponent = {
         </div>
         <div class="briefing-specs-container" style="background: ${THEME.SEMANTIC.BG_GLASS}; backdrop-filter: blur(8px); border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
           ${data.solarRibbonHtml || ''}
-          ${planSummary}
+          ${planSummary}          
         </div>
-        ${data.navigationStepsHtml}
-        ${generalWarningIcon}
+        ${data.navigationStepsHtml}        
       </div>`;
 
-    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '');
+    return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '', null, null, generalWarningIcon);
   },
 
   /**
@@ -203,6 +156,32 @@ const TripSummaryCardComponent = {
       return `<div style="--node-idx: ${i}">${item}</div>`;
     }).join('');
     return `<div class="briefing-sections-grid">${gridItems}</div>`;
+  },
+
+  /**
+   * Shared badge renderer for centralized advice engine integration.
+   * Reduces duplication while maintaining distinct layout context for general vs forecast alerts.
+   */
+  _renderWarningBadge(summary, type) {
+    if (!summary || !summary.hasHazard) return '';
+    
+    const isForecast = type === 'forecast';
+    const positionStyle = isForecast 
+      ? 'position: relative; pointer-events: auto;' 
+      : 'position: absolute; bottom: -10px; right: -10px; z-index: 10;';
+    const tooltipClass = isForecast ? 'tooltip-bottom' : '';
+    const labelPrefix = summary.isCritical ? 'Critical' : 'Advisory';
+    const typeLabel = isForecast ? 'Forecast' : 'General';
+
+    return `
+      <span class="has-tooltip ${tooltipClass}" onclick="globalToggleCustomTooltip(event, this)"
+            style="${positionStyle} display: inline-flex; align-items: center; gap: 6px; background: ${summary.color}26; border: 1px solid ${summary.color}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
+        <span class="${summary.animationClass}" style="filter: drop-shadow(0 0 3px ${summary.color}); font-size: 1.1em;">${summary.icon}</span>
+        <span style="font-size: 9px; font-weight: 900; color: ${summary.color}; letter-spacing: 0.5px;">${summary.isCritical ? 'CRITICAL' : 'ADVISORY'}</span>
+        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
+          <b>${labelPrefix} ${typeLabel} Alert:</b> ${summary.hazardList}
+        </div>
+      </span>`;
   },
 
   _getEventIcon(type) {
