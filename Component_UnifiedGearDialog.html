@@ -200,7 +200,7 @@ window._renderUnifiedDialog = function() {
           </div>
           
           <div style="flex: 1; position: relative; min-width: 0;">
-             <div style="font-size: 8px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 4px; text-transform: uppercase;">Identity Reference</div>
+             <div style="font-size: 8px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 4px; text-transform: uppercase;">Gear Details</div>
              <div style="display:flex; align-items:center; margin-bottom: 8px;">
                <input type="text" id="unified-name" class="card-input-name" style="font-size: 22px; padding: 0; background: transparent !important; border: none !important; border-bottom: 1px solid rgba(255,255,255,0.05) !important; border-radius: 0;" value="${d.name}" placeholder="Item Label..." 
                       oninput="window._handleUnifiedNameInput(this.value); window._unifiedState.data.name = this.value;"
@@ -234,7 +234,7 @@ window._renderUnifiedDialog = function() {
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 8px;">
-             <div style="font-size: 8px; font-weight: 900; color: #444; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px;">Technical System</div>
+             <div style="font-size: 8px; font-weight: 900; color: #444; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px;">Gear Category</div>
              <!-- Category -->
              <div style="position: relative;">
                <div class="metadata-badge" style="color: ${accentColor}; border-color: ${accentColor}44; justify-content: space-between; padding: 10px 12px; font-size: 11px;" onclick="window._toggleUnifiedGrid(event, 'cat-quick-grid')">
@@ -249,7 +249,7 @@ window._renderUnifiedDialog = function() {
 
        <!-- Integrated Specs & Readout -->
        <div style="margin-bottom: 25px;">
-          <div style="font-size: 8px; font-weight: 900; color: #444; letter-spacing: 1.5px; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;">Specifications & Mass Analysis</div>
+          <div style="font-size: 8px; font-weight: 900; color: #444; letter-spacing: 1.5px; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;">Details & Weight Analysis</div>
           <div style="display: flex; gap: 15px; align-items: stretch;">
              <div style="flex: 1.2;">
                 <textarea id="unified-desc" class="card-input-desc" rows="4" style="height: 100%; font-size: 13px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05);" placeholder="Add technical specs, fabric (e.g. DCF), or mission notes..." 
@@ -257,7 +257,7 @@ window._renderUnifiedDialog = function() {
              </div>
              <div style="flex: 0.8; display: flex; flex-direction: column; gap: 10px;">
                 <div class="weight-trigger" onclick="window._toggleUnifiedGrid(event, 'weight-panel')" style="height: 70px; flex-direction: column; justify-content: center; background: #000; border-radius: 12px; border: 1px solid #333; box-shadow: inset 0 0 15px rgba(0,0,0,0.5);">
-                   <small style="font-size: 8px; opacity: 0.5; margin-bottom: 2px;">TECHNICAL MASS</small>
+                   <small style="font-size: 8px; opacity: 0.5; margin-bottom: 2px;">ITEM WEIGHT</small>
                    <div style="display: flex; align-items: baseline;">
                       <span id="weight-val-display" style="font-size: 32px; font-family: 'Consolas', monospace;">${d.unit === 'g' ? Math.round(d.weight * 1000) : d.weight.toFixed(2)}</span>
                       <small style="font-size: 12px; margin-left: 4px; color: var(--accent);">${d.unit.toUpperCase()}</small>
@@ -265,7 +265,7 @@ window._renderUnifiedDialog = function() {
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
                    <div class="metadata-badge has-tooltip" onclick="window._searchImageForUnifiedDialog()" style="height: 38px; justify-content: center; background: rgba(162, 155, 254, 0.1); color: #a29bfe; border-color: rgba(162, 155, 254, 0.2);">
-                      🔍 RECON
+                      🔍 LOOKUP
                       <div class="custom-tooltip" style="width: 120px;">Search Visuals</div>
                    </div>
                    <div class="metadata-badge has-tooltip ${d.sync ? 'sync-active' : ''}" style="height: 38px; justify-content: center;" onclick="window._unifiedState.data.sync = !window._unifiedState.data.sync; window._renderUnifiedDialog();">
@@ -287,7 +287,7 @@ window._renderUnifiedDialog = function() {
              </div>
           </div>
           <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-             <span style="font-size:9px; font-weight:900; color:var(--accent); letter-spacing: 1px;">MASS SCALE</span>
+             <span style="font-size:9px; font-weight:900; color:var(--accent); letter-spacing: 1px;">WEIGHT SCALE</span>
              <span style="font-size:9px; color:#666;">MAX ${d.weight > 2.5 ? (d.weight > 5 ? '10kg' : '5kg') : '2.5kg'}</span>
           </div>
           <input type="range" min="0" max="${d.weight > 2.5 ? (d.weight > 5 ? 10 : 5) : 2.5}" step="0.01" value="${d.weight}" 

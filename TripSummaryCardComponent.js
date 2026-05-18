@@ -31,7 +31,7 @@ const TripSummaryCardComponent = {
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="filter: drop-shadow(0 0 3px ${eventThemeColor}); font-size: 1.1em;">${this._getEventIcon(cur.event.type)}</span>
         <span style="font-size: 9px; font-weight: 900; color: ${eventThemeColor}; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.5px;">${cur.event.name.toUpperCase()}</span>
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
-          <b style="color: ${eventThemeColor};">Sky Event</b><br>${cur.event.name}
+          <b style="color: ${eventThemeColor};">Celestial Event</b><br>${cur.event.name}
         </div>
       </span>`;
     }
@@ -42,7 +42,7 @@ const TripSummaryCardComponent = {
       tipsHtml = ` 
       <div class="has-tooltip tooltip-bottom tooltip-right" style="cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${themeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; margin-top: 6px; overflow: visible;">
         <span class="status-alert-blink" style="font-size: 20px; filter: drop-shadow(0 0 5px ${themeColor});">💡</span>
-        <div class="custom-tooltip" style="width: 160px;"><b>Planning Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
+        <div class="custom-tooltip" style="width: 160px;"><b>Trip Tips:</b><br>${cur.warningCount} important recommendation${cur.warningCount > 1 ? 's' : ''} available.</div>
       </div>`;
     }
 
@@ -121,7 +121,7 @@ const TripSummaryCardComponent = {
     const actEmoji = data.activityIcon || "🥾";
     const isDeployed = !!data.deployedAt;
     const userDefinedTitle = data.missionTitle;
-    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ONGOING TRIP" : "PREPARING ADVENTURE");
+    const titleText = (userDefinedTitle && userDefinedTitle.trim()) ? userDefinedTitle : (isDeployed ? "ACTIVE TRIP" : "PREPARING TRIP");
     const statusLabel = isDeployed ? `Started: ${data.deployedAt}` : `Forecast: ${data.modeLabel}`;
 
     let briefingCardClasses = `briefing briefing-${data.severityColor}`;

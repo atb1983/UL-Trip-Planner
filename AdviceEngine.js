@@ -43,8 +43,8 @@ const WarningService = {
       // Direct subsets for UI components
       forecastAlerts: alerts.filter(a => a.isForecast),
       generalAlerts: alerts.filter(a => !a.isForecast),
-      forecastSummary: this.summarizeAlerts(alerts.filter(a => a.isForecast), "WEATHER HAZARDS"),
-      generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "GENERIC HAZARDS"),
+      forecastSummary: this.summarizeAlerts(alerts.filter(a => a.isForecast), "WEATHER CONDITIONS"),
+      generalSummary: this.summarizeAlerts(alerts.filter(a => !a.isForecast), "GENERAL ALERTS"),
       maxSeverity: Math.max(...alerts.map(a => a.severity), 0),
       maxForecastSeverity: Math.max(...alerts.filter(a => a.isForecast).map(a => a.severity), 0),
       maxGeneralSeverity: Math.max(...alerts.filter(a => !a.isForecast).map(a => a.severity), 0)
@@ -105,7 +105,7 @@ const WarningService = {
       }
       return false;
     });
-    return this.summarizeAlerts(relevant, "WEATHER HAZARDS");
+    return this.summarizeAlerts(relevant, "WEATHER CONDITIONS");
   },
 
   calculateSafetyScore(alerts, p) {
@@ -153,7 +153,7 @@ const AdviceModules = {
   WindAdvice: {
     check(ctx) {
       const w = ctx.maxWind || 0;
-      if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND HAZARD', THEME.SEMANTIC.CRITICAL, 2, true);
+      if (w >= 40) ctx.add(`Gale force winds (${w}km/h) detected. Expect significant resistance and stability issues.`, 'warning', '🚩 WIND ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
       else if (w >= 25) ctx.add(`Moderate winds (${w}km/h). Consider wind-blocking layers and secure gear.`, 'weather', '🚩 WIND ALERT', THEME.SEMANTIC.WARNING, 1, true);
       else if (w >= 15) ctx.add(`Breezy conditions (${w}km/h). A windbreaker is recommended for exposed sections.`, 'weather', '🚩 BREEZY', THEME.SEMANTIC.CAUTION, 1, true);
     }
@@ -164,7 +164,7 @@ const AdviceModules = {
       const t = ctx.temp || 0;
       if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
       if (t >= 32) {
-        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 CANINE HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
+        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 DOG HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
       }
     }
   },
@@ -178,7 +178,7 @@ const AdviceModules = {
       if (ctx.weatherObj && ctx.weatherObj.recentRain) {
         const isCycling = (ctx.activity || "").toLowerCase().includes("cycl");
         const hazard = isCycling ? "Slippery tarmac & Muddy trails" : "Muddy trails";
-        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust your planning accordingly.`, 'warning', '🛡️ GEAR & PLANNING', THEME.SEMANTIC.WARNING, 1, true);
+        ctx.add(`${hazard} detected from recent rain. Expect slower pace and adjust your planning accordingly.`, 'warning', '🛡️ GEAR & PREP', THEME.SEMANTIC.WARNING, 1, true);
       }
     }
   },
@@ -207,7 +207,7 @@ const AdviceModules = {
     check(ctx) {
       const isAero = (ctx.activity || "").toLowerCase().match(/run|cycl/);
       if (isAero && ctx.maxRain >= 20) {
-        ctx.add("Aerobic effort in rain increases chafe risk. Apply anti-chafe balm to high-friction areas before starting.", "warning", "🏃 CHAFE ALERT", THEME.SEMANTIC.WARNING, 1, true);
+        ctx.add("Rain increases chafe risk during active segments. Apply anti-chafe balm before starting.", "warning", "🏃 CHAFE ALERT", THEME.SEMANTIC.WARNING, 1, true);
       }
       if ((ctx.activity || "").toLowerCase().includes("cycl") && ctx.maxWind >= 30) {
         ctx.add("High winds create instability on bikes. Maintain a firm grip and reduce speed on exposed descents.", "warning", "🚴 CYCLING STABILITY", THEME.SEMANTIC.WARNING, 1, true);
@@ -383,13 +383,13 @@ const AdviceModules = {
       const hasRain = (ctx.maxRain || 0) > 20 || (ctx.weatherObj && ctx.weatherObj.recentRain);
 
       if (isFloodMonth && hasRain) {
-        ctx.add("Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", "warning", "🌊 RAMBLA HAZARD", THEME.SEMANTIC.CRITICAL, 2, true);
+        ctx.add("Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", "warning", "🌊 WATER LEVEL ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
         ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
       }
       if (!isFloodMonth || !hasRain) return;
       
       const pool = [
-        { text: "Flash flood risk: Avoid camping in 'Ramblas' (dry riverbeds), 'Barrancos' (ravines), or seasonal streams. Storms upstream can cause sudden water surges.", type: "warning", title: "🌊 RAMBLA HAZARD", color: THEME.SEMANTIC.CRITICAL },
+        { text: "Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", type: "warning", title: "🌊 WATER LEVEL ALERT", color: THEME.SEMANTIC.CRITICAL },
         { text: "Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an an escape route planned if camping near water.", type: "warning", title: "🚨 FLOOD ALERT", color: THEME.SEMANTIC.CRITICAL }
       ];
       pool.sort(() => 0.5 - Math.random()).forEach(p => ctx.add(p.text, p.type, p.title));
@@ -467,7 +467,8 @@ function getRandomULTip() {
     "The 'Big Three' (Pack, Shelter, Sleep) are your best weight-saving targets.",
     "Shake your quilt before bed to maximize loft and warmth.",
     "Keep your rain shell in an outside pocket for instant deployment.",
-    "Tape hotspots immediately—don't wait for a blister to form."
+    "Tape hotspots immediately—don't wait for a blister to form.",
+    "Always tell someone your route and expected return time."
   ];
-  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 ROCKET TIP', color: THEME.SEMANTIC.HIGHLIGHT };
+  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 PRO TIP', color: THEME.SEMANTIC.HIGHLIGHT };
 }
