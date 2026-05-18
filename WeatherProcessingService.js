@@ -228,13 +228,29 @@ const WeatherProcessingService = {
     return { severity, reason: reasons.join(" + "), color };
   },
 
-  getWeatherEmoji(c, isNight = false) {
-    if (!c) return isNight ? '🌙' : '🌡️';
+  getWeatherEmoji(c, isNight = false, temp = null) {
+    if (!c) return isNight ? '🌙' : '🌡️'; // Default if no condition
     const cond = c.toLowerCase();
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+
+    // Prioritize specific weather conditions
+    if (cond.includes('snow')) return '❄️';
     if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
-    if (cond.includes('cloud')) return '☁️';
-    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+    if (cond.includes('thunderstorm')) return '⛈️';
     if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+    if (cond.includes('cloud')) return '☁️';
+
+    // Then consider temperature for clear/sun conditions or if no specific condition matched
+    if (temp !== null) {
+      if (temp <= T.THERMAL_CRITICAL_LOW) return '🥶'; // Very cold
+      if (temp < T.THERMAL_ADVISORY_LOW) return '🧊'; // Cold (between critical low and advisory low)
+      if (temp >= T.THERMAL_CRITICAL_HIGH) return '🥵'; // Very hot
+      if (temp >= T.THERMAL_ADVISORY_HIGH_NORMAL) return '🔥'; // Hot (between advisory high and critical high)
+    }
+
+    // Fallback for clear/sun or generic conditions in mild temperatures
+    if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
+    
     return isNight ? '🌙' : '🌡️';
   }
 };
