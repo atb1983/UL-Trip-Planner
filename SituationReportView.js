@@ -739,8 +739,10 @@ const SituationReportView = {
         </div>
       </div>`;
     return `
-      <div style="margin-top:2px;">${content}</div>
-    `;
+      <div class="tactical-pulse-group visibility-group" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 12px;">
+        <h5 class="tactical-pulse-section-header" style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; color: ${THEME.PALETTE.PURPLE_SOFT}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px;">👁️ Visibility</h5>
+        <div id="tactical-visibility-injection">${content}</div>
+      </div>`;
   },
 
 
@@ -1214,11 +1216,11 @@ const SituationReportView = {
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}" class="${fSum.alertClass} ${fSum.animationClass}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
+        ${hazardBadge} <!-- Moved here to be relative to the entire row -->
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; font-size: 24px; position: relative;">
-          ${hazardBadge}
           <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition, false, highVal)}</span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">

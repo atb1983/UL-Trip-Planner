@@ -454,8 +454,8 @@ function globalUpdateTacticalPulseCard(r) {
       hazardWrapper.classList.toggle('is-optimal', r.briefing?.score?.color === '#2ecc71');
     }
   }
-  const visibilityIn = document.getElementById('tactical-visibility-injection');
-  if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml || "";
+  const visibilityIn = document.getElementById('tactical-visibility-full-injection');
+  if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml; // r.visibilityContentHtml will be empty string if no content
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
   if (gearLogicIn) gearLogicIn.innerHTML = r.gearLogicContentHtml || "";
 }
