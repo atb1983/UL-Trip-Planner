@@ -249,6 +249,14 @@ const TripSummaryCardComponent = {
           animation: statusAlertPulse 1.2s ease-in-out infinite;
           display: inline-block;
         }
+        @keyframes subtle-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes quick-spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
         .shuffle-bg-btn {
           position: absolute;
           top: -12px;
@@ -267,16 +275,17 @@ const TripSummaryCardComponent = {
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           font-size: 18px;
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Keep existing transition for non-animated properties */
         }
         .shuffle-bg-btn:hover {
-          transform: scale(1.15) rotate(15deg);
+          animation: subtle-spin 2s linear infinite; /* Subtle continuous spin on hover */
           background: rgba(255, 255, 255, 0.15);
           border-color: ${THEME.SEMANTIC.HIGHLIGHT};
           box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
         }
         .shuffle-bg-btn:active {
-          transform: scale(0.9) rotate(-10deg);
-          transition-duration: 0.1s;
+          animation: quick-spin 0.3s ease-out; /* Quick single spin on click */
+          transition-duration: 0.1s; /* For other properties like background/border */
         }
         .briefing-sections-grid {
           display: grid;
