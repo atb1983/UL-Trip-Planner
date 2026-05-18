@@ -771,7 +771,7 @@ const SituationReportView = {
     `;
   },
 
-  renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
+  renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
     const compass = EnvironmentUtils.getCardinalDirection(windDeg);
     const lee = EnvironmentUtils.getLeeSideContext(windDeg);
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

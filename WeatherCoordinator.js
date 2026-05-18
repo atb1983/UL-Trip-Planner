@@ -10,9 +10,8 @@ const WeatherCoordinator = {
       return response.getResponseCode() === 200 ? "Valid Key" : "Invalid Key";
     } catch (e) { return ErrorHandler.format(e); }
   },
-
-  renderEnvTactics(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
-    return SituationReportView.renderEnvTacticsContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
+  renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) {
+    return SituationReportView.renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain);
   },
 
   /**

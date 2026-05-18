@@ -178,10 +178,8 @@ const SituationReportPresenter = {
     const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color);
     const visibilityContentHtml = SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail });
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
-    const envTacticsContentHtml = SituationReportView.renderEnvTacticsContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
+    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
 
-    // Wrap grid sections in the standard Card renderer to ensure they display correctly in the dashboard grid
-    const pitchAssistantCardHtml = SituationReportView.renderCard(envTacticsContentHtml, 'rural', '🏕️ CAMPING GUIDE', null, 'pitch-assistant-card-id');
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
@@ -227,14 +225,14 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'pulse', 'trends', 'camping', 'sky', 'advice'];
+    const defaultOrder = ['weather', 'pulse', 'trends', 'pitch-assistant', 'sky', 'advice'];
     const savedOrder = (briefingOrder && briefingOrder.length > 0) ? briefingOrder : defaultOrder;
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
       'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
-      'camping': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
+      'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
       'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
@@ -304,7 +302,7 @@ const SituationReportPresenter = {
       timelineContentHtml: timelineContentHtml,
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
-      pitchAssistantCardHtml: pitchAssistantCardHtml,
+      pitchAssistantContentHtml: pitchAssistantContentHtml,
       packingStatus: {
         isComplete: isMissionPacked,
         percent: packingProgressPercent,
