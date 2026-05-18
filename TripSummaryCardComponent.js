@@ -80,7 +80,7 @@ const TripSummaryCardComponent = {
 
     const loadoutEmoji = data.sleepMode === SLEEP_MODE_ULTRALIGHT ? '🪶' : '🧳';
 
-    const astroInsightSectionHtml = this.renderAstroInsightSection(event); // Use the public helper
+    const astroInsightSectionHtml = this.renderAstroInsightSection(event, data.coords); // Use the public helper
 
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
@@ -209,10 +209,26 @@ const TripSummaryCardComponent = {
    * Renders the Celestial Insight section HTML.
    * Made public for reuse in other components like Tactical Pulse.
    */
-  renderAstroInsightSection(event) {
+  renderAstroInsightSection(event, coords = null) {
     if (!event) return '';
     const eventThemeColor = this._getAstroThemeColor(event.type);
     const eventIcon = this._getEventIcon(event.type);
+
+    const d = (event.date instanceof Date) ? event.date : new Date(event.date);
+    const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const isPrecise = d.getHours() !== 0 || d.getMinutes() !== 0;
+    const timeStr = isPrecise ? ' @ ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    
+    const iso = d.toISOString();
+    const escaped = event.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    const calendarBtn = `<span class="sky-calendar-link" onclick="globalAddAstroEventToCalendar(this, '${escaped}', '${iso}')" title="Add to Google Calendar" style="cursor: pointer; margin-left: 4px; opacity: 0.8;">📅</span>`;
+
+    let skyMapBtn = '';
+    if (coords) {
+      const skyUrl = `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}`;
+      skyMapBtn = `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${event.name}" style="text-decoration: none; margin-left: 6px; opacity: 0.8;">🌌</a>`;
+    }
+
     const countdownHtml = this._getCountdownHtml(event.date);
 
     return `
@@ -220,7 +236,7 @@ const TripSummaryCardComponent = {
         <span class="event-pulse-glow" style="font-size: 28px; filter: drop-shadow(0 0 8px ${eventThemeColor}); --event-theme-color: ${eventThemeColor};">${eventIcon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.3;">
           <div style="font-size: 10px; font-weight: 900; color: ${eventThemeColor}; text-transform: uppercase; letter-spacing: 1.2px;">Celestial Insight</div>
-          <div style="font-size: 14px; font-weight: 800; color: #fff;">${event.name} predicted during mission window.</div>
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${event.name} <small style="opacity: 0.7; font-weight: 400;">(${dateStr}${timeStr} ${calendarBtn})</small> ${skyMapBtn}</div>
           ${countdownHtml}
         </div>
       </div>`;
