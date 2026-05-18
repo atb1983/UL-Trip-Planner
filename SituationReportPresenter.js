@@ -332,7 +332,7 @@ const SituationReportPresenter = {
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
-      astroInsightHtml: activeToday ? TripSummaryCardComponent.renderAstroInsightSection(activeToday) : "",
+      astroInsightHtml: activeToday ? TripSummaryCardComponent.renderAstroInsightSection(activeToday, coords) : "",
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
@@ -358,7 +358,8 @@ const SituationReportPresenter = {
           missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
           maxGeneralAlertSeverity: maxGeneralAlertSeverity,
           maxForecastAlertSeverity: maxForecastAlertSeverity,
-          backgroundImage: environmentalTrendsBg
+          backgroundImage: environmentalTrendsBg,
+          coords: coords
         }) +
         `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`
       ),
