@@ -34,13 +34,16 @@ window.globalApplyWeatherStyles = globalApplyWeatherStyles;
 /**
  * Returns a weather emoji based on condition and time of day.
  */
-function globalGetWeatherEmoji(condition, isNight = false) {
-  if (!condition) return isNight ? '🌙' : '🌡️';
+function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
+  if (!condition) return isNight ? '🌙' : (temp !== null && temp <= 10 ? '❄️' : '🌡️');
   const cond = condition.toLowerCase();
   if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
   if (cond.includes('cloud')) return '☁️';
   if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
   if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
+
+  if (temp !== null && temp <= 10) return '❄️';
+
   return isNight ? '🌙' : '🌡️';
 }
 window.globalGetWeatherEmoji = globalGetWeatherEmoji;

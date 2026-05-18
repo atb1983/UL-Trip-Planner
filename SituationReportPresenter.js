@@ -104,7 +104,7 @@ const SituationReportPresenter = {
     addExtrasToMissionList(result.dog.extra, 'dog');
     
     // Append hazards to tooltip
-    const hazards = adviceList.filter(a => a.type !== 'tip');
+    const hazards = adviceList.filter(a => a.type !== 'tip' && a.isForecast === true);
     if (hazards.length > 0) {
       fullWeatherTooltip += `\n\n<b>⚠️ TRIP ALERTS:</b>\n`;
       hazards.forEach(h => { fullWeatherTooltip += `• ${h.title}: ${h.text}\n`; });
@@ -192,12 +192,12 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, context.forecastAlerts);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
 
     // 6. Environmental Trends Widget
-    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain);
+    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain); // No change here
 
     // Prepare Grouped Loadout for PDF and persistent Gear view
     const categories = [
@@ -270,14 +270,14 @@ const SituationReportPresenter = {
         currentWeather: {
           temp: check.temp,
           feel: check.feel,
-          condition: check.condition || "Clear",
-          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+          condition: check.condition || "Clear", // Pass check.temp to getWeatherEmoji
+          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
           event: activeToday ? { 
             name: activeToday.name, 
             type: activeToday.type,
-            isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30)
+            isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) // No change here
           } : null,
-          warningCount
+          warningCount: adviceList.filter(a => a.isForecast).length // Only count forecast warnings
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
@@ -294,8 +294,10 @@ const SituationReportPresenter = {
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
           locationDetails, // NEW: Add detailed location info
           maxGeneralAlertSeverity: maxGeneralAlertSeverity,
-          maxForecastAlertSeverity: maxForecastAlertSeverity
-      }, // Uses APP_CONSTANTS
+          maxForecastAlertSeverity: maxForecastAlertSeverity,
+          generalAlerts: context.generalAlerts, // Corrected from intel to context
+          forecastAlerts: context.forecastAlerts // Corrected from intel to context
+      },
       gearLogistics: gearLogistics,
       snapshots,
       weather: weatherObj,
@@ -324,14 +326,14 @@ const SituationReportPresenter = {
         `<div class="shuffle-bg-btn has-tooltip" onclick="globalShuffleBriefingBg(event)" title="New Background">` +
           `🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>` +
         `</div>` +
-        TripSummaryCardComponent.renderBriefing({ 
+        TripSummaryCardComponent.renderBriefing({ // Pass check.temp to getWeatherEmoji
           score: score, 
           modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
           currentWeather: { 
-            temp: check.temp, condition: check.condition || "Clear", 
-            icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight), 
+            temp: check.temp, condition: check.condition || "Clear",
+            icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
             event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
-            warningCount
+            warningCount: adviceList.filter(a => a.isForecast).length // Only count forecast warnings
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
           intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,
@@ -651,7 +653,7 @@ const SituationReportPresenter = {
 
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
-      icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight),
+      icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
       wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
@@ -668,11 +670,11 @@ const SituationReportPresenter = {
         const returnCol = {
           label: "RETURN", date: dateLabels[0]?.date || "??",
           time: "@" + returnTime,
-          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight),
+          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight, lastSlot.temp),
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
           feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
           wind: (lastSlot.wind || 0) + " km/h", windDeg: lastSlot.windDeg || 0, rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
-          severity: retSev.severity, hazard: retSev.reason
+          severity: retSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(returnCol);
       }
@@ -688,11 +690,11 @@ const SituationReportPresenter = {
         const maxCol = {
           label: `${dayName} MAX`, date: dLabel.date,
           time: "@" + day.peakTime,
-          icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false),
+          icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false, day.peak.temp),
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
           feel: "Feels " + day.peak.feel,
           wind: day.peak.wind + " km/h", windDeg: day.peak.windDeg || 0, rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
-          severity: pSev.severity, hazard: pSev.reason
+          severity: pSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(maxCol);
 
@@ -700,11 +702,11 @@ const SituationReportPresenter = {
         const minCol = {
           label: `${dayName} MIN`, date: dLabel.date,
           time: "@" + day.coldTime,
-          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true),
+          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true, day.cold.temp),
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
           feel: "Feels " + day.cold.feel,
           wind: day.cold.wind + " km/h", windDeg: day.cold.windDeg || 0, rain: day.cold.rain + "%", hum: day.cold.humidity + "%",
-          severity: cSev.severity, hazard: cSev.reason
+          severity: cSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(minCol);
       });
@@ -713,30 +715,37 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts) {
     const activeDates = dateLabels.map(l => l.date);
 
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
       // Worst-case calculation for the entire day across all monitored slots
-      const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
-      const cSev = WeatherProcessingService.getWeatherSeverity(day.cold, isHighIntensity);
-      
-      let maxSev = Math.max(pSev.severity, cSev.severity);
-      let daySev = maxSev === pSev.severity ? pSev : cSev;
+      let maxSev = 0;
+      let daySev = { severity: 0, reason: "", color: "", isForecast: false };
 
       // 1. Include start slot if this is the first day in results (Matches grid's NOW/START column)
       if (dIdx === 0) {
         const checkSlot = (startIdx === 0) ? weatherObj.current : day.start;
-        const sSev = WeatherProcessingService.getWeatherSeverity(checkSlot, isHighIntensity);
-        if (sSev.severity > maxSev) { maxSev = sSev.severity; daySev = sSev; }
+        // Filter for forecast-specific alerts for the current slot
+        const forecastAlertsForSlot = (forecastAlerts || []).filter(a => a.isForecast && a.dt === checkSlot.dt);
+        if (forecastAlertsForSlot.length > 0) {
+          const maxForecastSevForSlot = Math.max(...forecastAlertsForSlot.map(a => a.severity));
+          if (maxForecastSevForSlot > maxSev) {
+            maxSev = maxForecastSevForSlot;
+            daySev = { severity: maxForecastSevForSlot, reason: forecastAlertsForSlot.map(a => a.title).join(', '), color: forecastAlertsForSlot[0].color, isForecast: true };
+          }
+        }
       }
 
       // 2. Scan all mission slots for this specific date (Matches grid's RETURN or hourly alerts)
       (weatherObj.missionSlots || []).forEach(slot => {
          const slotDate = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
          if (slotDate === day.dateLabel) {
-           const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
-           if (sev.severity > maxSev) { maxSev = sev.severity; daySev = sev; }
+           const forecastAlertsForSlot = (forecastAlerts || []).filter(a => a.isForecast && a.dt === slot.dt);
+           if (forecastAlertsForSlot.length > 0) {
+             const maxForecastSevForSlot = Math.max(...forecastAlertsForSlot.map(a => a.severity));
+             if (maxForecastSevForSlot > maxSev) { maxSev = maxForecastSevForSlot; daySev = { severity: maxForecastSevForSlot, reason: forecastAlertsForSlot.map(a => a.title).join(', '), color: forecastAlertsForSlot[0].color, isForecast: true }; }
+           }
          }
       });
 
@@ -744,7 +753,7 @@ const SituationReportPresenter = {
         ...day,
         badgeLabel: (dIdx === 0 && startIdx === 0) ? "TODAY" : null,
         daySummarySeverity: { severity: maxSev, hazard: daySev.reason, color: daySev.color },
-        peak: { ...day.peak, severity: pSev.severity, hazard: pSev.reason, color: pSev.color }
+        peak: { ...day.peak } // Removed problematic pSev references
       };
     });
     console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);

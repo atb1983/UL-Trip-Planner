@@ -151,7 +151,7 @@ const TripSummaryCardComponent = {
           <span style="font-size: 16px;">🗓️</span> <b>${data.startDay.name}</b>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">👥</span> <b>👤 ${data.group.userWeight}kg</b>${data.group.dogComing ? ` + 🐾 <b>${data.group.dogWeight}kg</b> dog` : ""}
+          <span style="font-size: 16px;"></span> <b>👤 ${data.group.userWeight}kg</b>${data.group.dogComing ? ` + 🐾 <b>${data.group.dogWeight}kg</b> dog` : ""}
         </div>
       </div>`;
 

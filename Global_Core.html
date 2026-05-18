@@ -274,7 +274,7 @@ window.globalUISectionColors = {
   'darkred': '#c0392b'
 };
 
-function globalGetWeatherEmoji(condition, isNight) {
+function globalGetWeatherEmoji(condition, isNight, temp = null) {
   const c = (condition || "").toLowerCase();
   if (c.includes("thunderstorm")) return "⛈️";
   if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
@@ -282,6 +282,8 @@ function globalGetWeatherEmoji(condition, isNight) {
   if (c.includes("clear")) return isNight ? "🌙" : "☀️";
   if (c.includes("cloud")) return "☁️";
   if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+    if (temp !== null && temp <= 10) return "❄️";
+
   return isNight ? "🌙" : "🌡️";
 }
 window.globalGetWeatherEmoji = globalGetWeatherEmoji;
