@@ -183,7 +183,26 @@ const SituationReportPresenter = {
     // Prepare badges data for the tactical summary
     const eventCount = activeEvents.length;
 
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
+    // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
+    const isCritical = context.forecastSummary?.isCritical;
+    const forecastCount = context.forecastAlerts?.length || 0;
+
+    const alertIcon = isCritical ? '🚨' : '⚠️';
+    const alertClass = isCritical ? 'badge-alert' : 'badge-warning';
+    const alertTitles = [...(context.forecastSummary?.titles || [])];
+    const alertTooltip = alertTitles.length > 0 ? 
+      `<div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Mission Alerts (${forecastCount}):</b><br>• ${alertTitles.join('<br>• ')}</div>` : '';
+
+    const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip tooltip-bottom' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
+
+    const eventName = activeEvents.length > 0 ? activeEvents[0].name : 'Celestial Event';
+    const eventBadgeHtml = eventCount > 0 ? `
+      <div class="summary-badge-pill badge-event has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
+        ✨ ${eventCount}
+        <div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events:</b><br>${eventName}</div>
+      </div>` : "";
+
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, forecastCount, alertTitles, score);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
@@ -314,7 +333,7 @@ const SituationReportPresenter = {
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
           forecastSummary: context.forecastSummary,
           generalSummary: context.generalSummary,
-          pulseBadges: { alerts: warningCount, events: eventCount }
+          pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml }
       },
       gearLogistics: gearLogistics,
       snapshots,
@@ -363,7 +382,7 @@ const SituationReportPresenter = {
           maxForecastAlertSeverity: maxForecastAlertSeverity,
           backgroundImage: environmentalTrendsBg,
           coords: coords,
-          pulseBadges: { alerts: warningCount, events: eventCount }
+          pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml }
         }) +
         `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`
       ),
