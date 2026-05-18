@@ -293,10 +293,12 @@ const SituationReportPresenter = {
         deployedAt,
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
           locationDetails, // NEW: Add detailed location info
-          maxGeneralAlertSeverity: maxGeneralAlertSeverity,
-          maxForecastAlertSeverity: maxForecastAlertSeverity,
+          maxGeneralAlertSeverity: context.maxGeneralAlertSeverity,
+          maxForecastAlertSeverity: context.maxForecastAlertSeverity,
           generalAlerts: context.generalAlerts, // Corrected from intel to context
-          forecastAlerts: context.forecastAlerts // Corrected from intel to context
+          forecastAlerts: context.forecastAlerts, // Corrected from intel to context
+          forecastSummary: context.forecastSummary,
+          generalSummary: context.generalSummary
       },
       gearLogistics: gearLogistics,
       snapshots,

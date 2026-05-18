@@ -118,6 +118,10 @@ class MissionPlanner {
     missionContext.advice = intel.alerts;
     missionContext.forecastAlerts = intel.forecastAlerts;
     missionContext.generalAlerts = intel.generalAlerts;
+    missionContext.forecastSummary = intel.forecastSummary;
+    missionContext.generalSummary = intel.generalSummary;
+    missionContext.maxForecastAlertSeverity = intel.maxForecastSeverity;
+    missionContext.maxGeneralAlertSeverity = intel.maxGeneralSeverity;
     missionContext.score = intel.score;
     missionContext.severityColor = intel.maxSeverity === 2 ? 'severe' : (intel.maxSeverity === 1 ? 'moderate' : 'stable');
 
