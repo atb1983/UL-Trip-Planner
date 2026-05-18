@@ -398,29 +398,21 @@ function globalUpdateWeatherCard(r) {
  * Populates the Tactical Pulse card.
  */
 function globalUpdateTacticalPulseCard(r) {
-  // 1. Update Minimized Card Header (Dashboard Grid Mode)
-  const snapshotSev = document.getElementById('tactical-pulse-summary');
-  if (snapshotSev && r.snapshots) {
-    const intel = r.snapshots.intel || "";
-    const isCritical = intel === "CRITICAL";
-    const hasAlert = intel === "ALERT";
-
-    if (isCritical || hasAlert) {
-      const icon = isCritical ? '🚨' : '⚠️';
-      const warnings = (r.advice || []).filter(a => a.type !== 'tip');
-      const tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>Mission Alerts:</b><br>${warnings.map(a => `• ${a.title}`).join('<br>')}</div>`;
-      
-      snapshotSev.innerHTML = icon + tooltipHtml;
-      snapshotSev.style.cursor = 'help';
-    } else {
-      snapshotSev.innerHTML = '';
-      snapshotSev.classList.remove('has-tooltip');
-      snapshotSev.removeAttribute('onclick');
-      snapshotSev.style.cursor = 'default';
+  // 1. Update Header Badges (TL;DR)
+  const badgeContainer = document.getElementById('tactical-pulse-badges');
+  if (badgeContainer && r.briefing?.pulseBadges) {
+    const b = r.briefing.pulseBadges;
+    let badgesHtml = '';
+    if (b.alerts > 0) {
+      badgesHtml += `<div class="summary-badge-pill badge-alert">🚨 ${b.alerts}</div>`;
     }
+    if (b.events > 0) {
+      badgesHtml += `<div class="summary-badge-pill badge-event">✨ ${b.events}</div>`;
+    }
+    badgeContainer.innerHTML = badgesHtml;
   }
 
-  // 2. Update Internal Section Headers (Expanded View)
+  // 3. Update Internal Section Headers (Expanded View)
   const hazardIcon = document.getElementById('pulse-header-icon-hazard');
   if (hazardIcon) {
     const isOptimal = r.briefing?.score?.color === '#2ecc71';
@@ -467,6 +459,25 @@ function globalUpdateTacticalPulseCard(r) {
   if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml; // r.visibilityContentHtml will be empty string if no content
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
   if (gearLogicIn) gearLogicIn.innerHTML = r.gearLogicContentHtml || "";
+
+  // 4. Conditional Visibility (Check content AFTER injection)
+  const toggleGroup = (injectionId, groupSelector) => {
+    const injection = document.getElementById(injectionId);
+    const group = document.querySelector(groupSelector);
+    if (injection && group) {
+      const hasContent = injection.innerHTML.trim().length > 0;
+      group.classList.toggle('hidden', !hasContent);
+    }
+  };
+
+  toggleGroup('tactical-astro-injection', '.celestial-events-group');
+  toggleGroup('tactical-visibility-full-injection', '#tactical-visibility-full-injection');
+
+  // Apply glow to celestial if events exist
+  const astroGroup = document.querySelector('.celestial-events-group');
+  if (astroGroup && r.briefing?.pulseBadges?.events > 0) {
+     astroGroup.classList.add('is-event-active');
+  }
 }
 
 /**

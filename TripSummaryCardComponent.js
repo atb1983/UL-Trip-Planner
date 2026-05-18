@@ -13,6 +13,18 @@ const TripSummaryCardComponent = {
     const eventHtmlContent = this._renderAstroOverlay(event); // This is the floating icon
     const eventBadge = this._renderAstroBadge(event);
 
+    const pulseBadges = data.pulseBadges;
+    let badgesHtml = '';
+    if (pulseBadges) {
+      if (pulseBadges.alerts > 0) {
+        badgesHtml += `<div class="summary-badge-pill badge-alert">🚨 ${pulseBadges.alerts}</div>`;
+      }
+      if (pulseBadges.events > 0) {
+        badgesHtml += `<div class="summary-badge-pill badge-event">✨ ${pulseBadges.events}</div>`;
+      }
+    }
+    const badgesContainer = badgesHtml ? `<div style="display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end;">${badgesHtml}</div>` : '';
+
     const eventThemeColor = event ? this._getAstroThemeColor(event.type) : null;
     const weatherGlowStyle = (event && eventThemeColor) ? `filter: drop-shadow(0 0 15px ${eventThemeColor}44);` : '';
 
@@ -41,6 +53,7 @@ const TripSummaryCardComponent = {
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
+          ${badgesContainer}
           ${eventBadge ? `<div style="margin-top: 4px;">${eventBadge}</div>` : ''}
           ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
         </div>
@@ -645,6 +658,21 @@ const TripSummaryCardComponent = {
           text-transform: uppercase;
           line-height: 1.2;
         }
+
+        /* Summary Badges Styling */
+        .summary-badge-pill {
+          background: rgba(0,0,0,0.4);
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 6px;
+          padding: 2px 6px;
+          font-size: 10px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .badge-alert { color: #ff7675; border-color: rgba(255, 118, 117, 0.3); }
+        .badge-event { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
       </style>`;
   },
 
