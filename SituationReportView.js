@@ -527,12 +527,21 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, scoreColor = null, generalAlerts = []) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, scoreColor = null, generalAlerts = [], nextChangeText = "") {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
     const isOptimal = scoreColor === '#2ecc71';
     let timelineHtml = "";
+
+    if (nextChangeText) {
+        timelineHtml += `
+            <div class="pulse-row" style="margin-bottom: 20px; padding: 12px; background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.1); border-radius: 12px; font-size: 13px; line-height: 1.5; color: #eee; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+                <div style="font-size: 9px; font-weight: 900; color: #3498db; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">📡 ATMOSPHERIC TREND</div>
+                ${nextChangeText}
+            </div>`;
+    }
+
     dateLabels.forEach((dInfo, i) => {
       const hazards = hazardsByDate[dInfo.date] || [];
       let maxSev = 0, headerColor = "";
@@ -596,6 +605,17 @@ const SituationReportView = {
             <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
           </div>
                    ${astroInfoHtml}
+                   ${dayData ? `
+                     <div class="pulse-row" style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 11px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+                       <span style="font-size: 18px;">${this.getWeatherEmoji(dayData.peak.condition, false, dayData.peak.temp)}</span>
+                       <div style="display: flex; flex-direction: column; flex: 1;">
+                         <span style="font-size: 12px; font-weight: 800; color: #fff; text-transform: uppercase;">${dayData.peak.condition}</span>
+                         <span style="font-size: 9px; opacity: 0.5; font-weight: 700; letter-spacing: 0.5px;">EXPECTED OUTLOOK</span>
+                       </div>
+                       <div style="text-align: right; font-family: monospace; font-size: 12px; opacity: 0.8;">
+                         ${Math.round(dayData.peak.temp)}° / ${Math.round(dayData.cold.temp)}°C
+                       </div>
+                     </div>` : ''}
                    ${summaryBoxesHtml}
 
         </div>`;

@@ -168,14 +168,15 @@ const SituationReportPresenter = {
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
+    const nextChangeText = this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice);
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice), isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color, context.generalAlerts);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score.color, context.generalAlerts, nextChangeText);
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
     const visibilityContentHtml = (isLowVisibility || isNightMission) 
