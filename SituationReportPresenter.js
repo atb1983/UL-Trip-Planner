@@ -9,7 +9,7 @@ const SituationReportPresenter = {
     const isMock = weatherMode === 'mock';
     
     // 1. Astro & Sky Timeline
-    const { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
+    const { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
 
     // 2. Weather Scanning & Condition Analysis
     const check = this._getWeatherCheckSlot(weatherObj, startIdx);
@@ -179,6 +179,10 @@ const SituationReportPresenter = {
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
     const nextChangeText = this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice);
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
+    
+    // Prepare badges data for the tactical summary
+    const eventCount = activeEvents.length;
+
     const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
@@ -282,11 +286,11 @@ const SituationReportPresenter = {
           feel: check.feel,
           condition: check.condition || "Clear", // Pass check.temp to getWeatherEmoji
           icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
-          event: activeToday ? { 
-            name: activeToday.name, 
-            type: activeToday.type,
-            date: activeToday.date,
-            isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) // No change here
+          event: activeEvents.length > 0 ? { 
+            name: activeEvents[0].name, 
+            type: activeEvents[0].type,
+            date: activeEvents[0].date,
+            isHighIntensity: (activeEvents[0].type === 'meteor' && (activeEvents[0].zhr || 0) >= 60) || (activeEvents[0].type === 'neo' && (activeEvents[0].zhr || 0) >= 30) // No change here
           } : null,
           warningCount: warningCount
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
@@ -309,7 +313,8 @@ const SituationReportPresenter = {
           generalAlerts: context.generalAlerts, // Corrected from intel to context
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
           forecastSummary: context.forecastSummary,
-          generalSummary: context.generalSummary
+          generalSummary: context.generalSummary,
+          pulseBadges: { alerts: warningCount, events: eventCount }
       },
       gearLogistics: gearLogistics,
       snapshots,
@@ -330,7 +335,7 @@ const SituationReportPresenter = {
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
-      astroInsightHtml: activeToday ? TripSummaryCardComponent.renderAstroInsightSection(activeToday, coords) : "",
+      astroInsightHtml: activeEvents.length > 0 ? activeEvents.map(ev => TripSummaryCardComponent.renderAstroInsightSection(ev, coords)).join('') : "",
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
@@ -345,7 +350,7 @@ const SituationReportPresenter = {
           currentWeather: { 
             temp: check.temp, condition: check.condition || "Clear",
             icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
-            event: activeToday ? { name: activeToday.name, type: activeToday.type, date: activeToday.date, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
+            event: activeEvents.length > 0 ? { name: activeEvents[0].name, type: activeEvents[0].type, date: activeEvents[0].date, isHighIntensity: (activeEvents[0].type === 'meteor' && (activeEvents[0].zhr || 0) >= 60) || (activeEvents[0].type === 'neo' && (activeEvents[0].zhr || 0) >= 30) } : null,
             warningCount: warningCount
           },
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
@@ -357,7 +362,8 @@ const SituationReportPresenter = {
           maxGeneralAlertSeverity: maxGeneralAlertSeverity,
           maxForecastAlertSeverity: maxForecastAlertSeverity,
           backgroundImage: environmentalTrendsBg,
-          coords: coords
+          coords: coords,
+          pulseBadges: { alerts: warningCount, events: eventCount }
         }) +
         `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`
       ),
@@ -392,8 +398,8 @@ const SituationReportPresenter = {
     const startTime = (startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000);
     const endTime = startTime + (duration * 3600000);
 
-    // Find any event occurring within the mission's precise temporal window
-    const activeToday = events.find(ev => {
+    // Find all events occurring within the mission's precise temporal window
+    const activeEvents = events.filter(ev => {
       const et = ev.date.getTime();
       return et >= startTime && et <= endTime;
     });
@@ -413,7 +419,7 @@ const SituationReportPresenter = {
       isMock
     );
 
-    return { primaryEvent, activeToday, primaryAstroEventSummary, skyTimelineHtml };
+    return { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml };
   },
 
   _getWeatherCheckSlot(weatherObj, startIdx) {

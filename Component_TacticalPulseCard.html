@@ -2,11 +2,13 @@
   <summary>
     <div class="summary-wrapper">
       <span id="tactical-pulse-icon-grid" class="summary-icon">🛡️</span>
-      <b id="tactical-pulse-title">TRIP INSIGHTS</b><span class="summary-separator"></span>
-      <small id="tactical-pulse-summary" class="summary-status"></small>
+      <b id="tactical-pulse-title">TRIP INSIGHTS</b>
+      <div id="tactical-pulse-badges" class="summary-badges-container"></div>
+      <span class="summary-separator"></span>
+      <small id="tactical-pulse-summary" class="summary-status">STABLE</small>
     </div>
   </summary>
-  <div class="details-content" style="padding-top: 5px;">
+  <div class="details-content" style="padding-top: 10px;">
     <div class="tactical-pulse-group timeline-group">
       <h5 class="tactical-pulse-section-header"><span>📍</span> Timeline</h5>
       <div id="tactical-timeline-injection"></div>
@@ -20,7 +22,7 @@
     <div id="tactical-visibility-full-injection"></div>
     </div>
     <div class="tactical-pulse-group gear-logic-group">
-      <h5 class="tactical-pulse-section-header">🛡️ Gear Guide</h5>
+      <h5 class="tactical-pulse-section-header">🎒 Gear Guide</h5>
       <div id="tactical-gear-logic-injection"></div>
     </div>
   </div>
@@ -103,9 +105,62 @@
     #tactical-pulse-card-id .summary-status {
       font-weight: normal;
       opacity: 0.6;
-      font-size: 14px;
+      font-size: 12px;
+      letter-spacing: 0.5px;
     }
     #tactical-pulse-card-id[open] .summary-status { margin-left: 8px; }
+
+    /* Summary Badges Styling */
+    .summary-badges-container {
+      display: flex;
+      gap: 6px;
+      margin-left: 10px;
+      transition: opacity 0.3s ease;
+    }
+    #tactical-pulse-card-id[open] .summary-badges-container { opacity: 0; pointer-events: none; }
+    
+    .summary-badge-pill {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-alert { color: #ff7675; border-color: rgba(255, 118, 117, 0.3); }
+    .badge-event { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
+
+    /* Mission Health Bar */
+    .mission-health-wrapper {
+      margin: 0 0 15px 0;
+      padding: 0 5px;
+    }
+    .health-bar-container {
+      height: 4px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .health-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.5s;
+      box-shadow: 0 0 10px currentColor;
+    }
+    .health-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      opacity: 0.6;
+    }
 
     .tactical-pulse-group {
       margin-bottom: 15px;
@@ -161,6 +216,31 @@
       border-bottom-color: rgba(46, 204, 113, 0.2);
     }
 
+    .celestial-events-group {
+      border-left: 4px solid #f1c40f;
+      position: relative;
+    }
+    .celestial-events-group.is-event-active {
+      background: radial-gradient(circle at top right, rgba(241, 196, 15, 0.08), rgba(255,255,255,0.02));
+      box-shadow: inset 0 0 20px rgba(241, 196, 15, 0.05);
+    }
+    .celestial-events-group .tactical-pulse-section-header { color: #f1c40f; border-bottom-color: rgba(241, 196, 15, 0.2); }
+
+    /* Visibility Mist/Fog Effect */
+    .visibility-group.has-mist {
+      position: relative;
+      overflow: hidden;
+    }
+    .visibility-group.has-mist::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(45deg, rgba(255,255,255,0.05), transparent);
+      backdrop-filter: blur(1px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
     .visibility-group {
       border-left: 4px solid #a29bfe;
       background: rgba(162, 155, 254, 0.03);
@@ -176,14 +256,18 @@
       border-left: 4px solid #e67e22;
       background: rgba(230, 126, 34, 0.03); /* Consistent with other groups */
       border-color: rgba(230, 126, 34, 0.15);
-      gap: 8px;
-    
     }
     .gear-logic-group .tactical-pulse-section-header { 
       color: #e67e22; 
       opacity: 1;
-      gap: 8px;
       border-bottom-color: rgba(230, 126, 34, 0.2);
+    }
+
+    .time-jump-btn {
+      cursor: pointer;
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-style: dotted;
     }
 
     /* Row-level Pop-up Animation for Trip Intel */

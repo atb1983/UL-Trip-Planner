@@ -512,7 +512,18 @@ const SituationReportView = {
       </div>` : "";
 
     const content = `
-      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 14px;">
+        <!-- Mission Health Bar -->
+        <div class="mission-health-wrapper">
+           <div class="health-label">
+              <span>Mission Health</span>
+              <span>${score.value}%</span>
+           </div>
+           <div class="health-bar-container">
+              <div class="health-bar-fill" style="width: ${score.value}%; background-color: ${score.color}; color: ${score.color};"></div>
+           </div>
+        </div>
+
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: 12px;">
             <div style="font-size: 42px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); line-height: 1;">${emoji}</div>
@@ -673,9 +684,9 @@ const SituationReportView = {
         };
 
         timelineHtml += `
-          <div class="pulse-row" style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+          <div class="pulse-row" style="font-size: 12px; padding: 6px 10px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
             <span style="font-size: 12px;">${sevIcon}</span>
-            <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
+            <b class="time-jump-btn" onclick="globalJumpToForecastTime('${dInfo.date}')" style="font-family: monospace; opacity: 0.7; min-width: 80px;" title="View in Detailed Forecast">${time}</b>
             <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.LG};">${getHazardIcon(g.type)}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
           </div>`;
@@ -722,7 +733,7 @@ const SituationReportView = {
 
   renderVisibilityContent(data) {
     const isNightNotice = data.title === "NIGHT ADVENTURE" || data.title === "VISIBILITY NOTICE";
-    const isVisibilityHazard = data.title === "VISIBILITY NOTICE"; // Only this is a hazard
+    const isVisibilityHazard = data.title === "VISIBILITY NOTICE" || data.detail.toLowerCase().includes('fog') || data.detail.toLowerCase().includes('mist'); 
     const isNightAdventure = data.title === "NIGHT ADVENTURE"; // This is a condition, not a hazard
     
     const titleColor = isVisibilityHazard ? '#f1c40f' : (isNightAdventure ? '#a29bfe' : '#a29bfe'); // Yellow for hazard, purple for night, blue for normal visibility
@@ -742,7 +753,7 @@ const SituationReportView = {
         </div>
       </div>`;
     return `
-      <div class="tactical-pulse-group visibility-group" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
+      <div class="tactical-pulse-group visibility-group ${isVisibilityHazard ? 'has-mist' : ''}" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
         <h5 class="tactical-pulse-section-header" style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; color: ${THEME.PALETTE.PURPLE_SOFT}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px;">👁️ Visibility</h5>
         <div id="tactical-visibility-injection">${content}</div>
       </div>`;
@@ -779,6 +790,10 @@ const SituationReportView = {
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
           <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
+          
+          <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+             <button onclick="globalSwitchMainTab('gear')" style="width: auto; margin: 0; padding: 6px 14px; font-size: 10px; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; border-radius: 6px; font-weight: 900; letter-spacing: 1px;">🎒 GO TO GEAR</button>
+          </div>
         </div>
         ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 12px 15px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
       </div>`;
@@ -1208,6 +1223,7 @@ const SituationReportView = {
 
       return ` 
       <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
+           data-date="${day.dateLabel}" 
            onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);" 
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
            onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
@@ -1338,6 +1354,17 @@ const SituationReportView = {
         }
         .alert-label-badge.alert-critical { background: ${THEME.SEMANTIC.CRITICAL} !important; }
         .alert-label-badge.alert-advisory { background: ${THEME.SEMANTIC.CAUTION} !important; }
+        @keyframes jump-highlight-pulse {
+          0% { background: rgba(52, 152, 219, 0); }
+          50% { background: rgba(52, 152, 219, 0.3); border-color: #3498db; }
+          100% { background: rgba(52, 152, 219, 0); }
+        }
+        .active-jump-highlight {
+          animation: jump-highlight-pulse 2s infinite ease-in-out;
+          border-top: 1px solid #3498db !important;
+          border-bottom: 1px solid #3498db !important;
+          z-index: 101;
+        }
       </style>
     `;
   },

@@ -216,6 +216,43 @@ function globalSwitchMainTab(tabId) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 window.switchMainTab = globalSwitchMainTab;
+
+/**
+ * Jump to forecast table from Tactical Pulse timeline.
+ */
+function globalJumpToForecastTime(dateLabel) {
+  globalSwitchMainTab('briefing');
+  const weatherCard = document.getElementById('weather-card-id');
+  if (weatherCard) {
+    if (!weatherCard.open) weatherCard.open = true;
+    
+    // Small delay to ensure the card is open and elements are queryable
+    setTimeout(() => {
+      // Smooth scroll to the forecast table specifically
+      const table = document.getElementById('weather-forecast-table-container');
+      if (table) {
+        table.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        
+        // If a dateLabel is provided, highlight that row
+        if (dateLabel) {
+          const row = table.querySelector(`.forecast-row[data-date="${dateLabel}"]`);
+          if (row) {
+            // Apply highlight effect
+            row.classList.add('active-jump-highlight');
+            
+            // Remove highlight after a few seconds
+            setTimeout(() => {
+              row.classList.remove('active-jump-highlight');
+            }, 4000);
+          }
+        }
+      }
+    }, 100);
+
+    globalShowToast("Navigated to Forecast Table", "info", 1500);
+  }
+}
+window.globalJumpToForecastTime = globalJumpToForecastTime;
  
 /**
  * Global flag to prevent confetti from firing multiple times on tab switch.
