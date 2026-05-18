@@ -470,5 +470,5 @@ function getRandomULTip() {
     "Tape hotspots immediately—don't wait for a blister to form.",
     "Always tell someone your route and expected return time."
   ];
-  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 PRO TIP', color: THEME.SEMANTIC.HIGHLIGHT };
+  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 RANDOM TIP', color: THEME.SEMANTIC.HIGHLIGHT };
 }

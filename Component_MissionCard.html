@@ -69,7 +69,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const gSum = r.briefing?.generalSummary;
 
   const generalHazardHtml = gSum?.hasHazard ? `
-    <div class="has-tooltip ${gSum.animationClass}" onclick="toggleCustomTooltip(event, this)" style="position: absolute; top: 12px; right: 12px; font-size: 28px; z-index: 10; cursor: help; filter: drop-shadow(0 0 8px rgba(0,0,0,0.8));">
+    <div class="has-tooltip ${gSum.animationClass}" onclick="toggleCustomTooltip(event, this)" style="position: absolute; bottom: 12px; right: 12px; font-size: 28px; z-index: 10; cursor: help; filter: drop-shadow(0 0 8px rgba(0,0,0,0.8));">
       ${gSum.icon}<div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 120%;"><b>MISSION ALERTS:</b>\n${gSum.titles.map(t => `• ${t}`).join('\n')}</div>
     </div>` : '';
 
@@ -82,7 +82,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">${weatherHazardBadge}${weatherIcon}</span>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
-        ${isOvernight && r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
+        ${r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
       </div>
       <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${fSum?.hasHazard ? `\n\n<b>⚠️ FORECAST ALERTS:</b>\n${fSum.titles.map(t => '• ' + t).join('\n')}` : ''}</div>
     </div>` : '';
@@ -117,11 +117,11 @@ function globalGenerateMissionCardHtml(r, options = {}) {
           <div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="text-align:center; font-weight: 700; cursor: help;"><small style="display:block; font-size:8px; font-weight: 700; opacity:0.6; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">SAFETY SCORE</small><b id="${isDashboard ? 'active-mission-score' : ''}" style="font-size: 14px; color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b><div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div></div>
         </div>
         ${r.weather ? weatherSummaryHtml : ''}
-        ${generalHazardHtml}
 
       </div>
       <input type="hidden" class="card-photo-url-hidden" value="${photoUrl}">
       <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; position: relative; z-index: 2;">${tagsHtml}</div>
+      ${generalHazardHtml}
     </div>
   `;
 }
