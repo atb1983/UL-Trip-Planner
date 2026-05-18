@@ -402,8 +402,7 @@ const SituationReportView = {
             <div style="${wStyle}">💨 ${c.wind}${wIcon ? ' '+wIcon : ''}</div>
             <div style="${rStyle}">🌧️ ${c.rain}${rIcon ? ' '+rIcon : ''}</div>
             <div style="${hStyle}">💧 ${c.hum}</div>
-          </div>
-          ${hazardBadge}
+          </div>          
         </div>`;
     });
 

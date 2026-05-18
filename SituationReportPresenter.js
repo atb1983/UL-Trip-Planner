@@ -21,10 +21,8 @@ const SituationReportPresenter = {
     const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails } = this._getNightContext(weatherObj, check, startIdx, durationHours, cityInput);
 
     // 4. Safety Scoring
-    const score = WeatherProcessingService.calculateScore({
-       isHighIntensity, weatherObj, durationHours, startDate, check, isNight: isNightMission, 
-       nightMinutes: nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
-    });
+    // Unified System: Use the centralized score calculated by WarningService in MissionPlanner.
+    const score = context.score;
 
     // 5. Gear Advice & Section Counters
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, durationHours, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
