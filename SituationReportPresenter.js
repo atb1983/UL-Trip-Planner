@@ -240,16 +240,13 @@ const SituationReportPresenter = {
     const sections = [];
     const gridIcons = [];
 
-    // Re-build order to include essentials/extras automatically
     const finalOrder = [...savedOrder];
-    if (!finalOrder.includes('essentials')) finalOrder.splice(4, 0, 'essentials');
-    if (!finalOrder.includes('extras')) finalOrder.splice(5, 0, 'extras');
 
     finalOrder.forEach(key => {
       const data = sectionContentMap[key];
       if (!data) return;
       sections.push(data.html);
-      gridIcons.push(key === 'essentials' || key === 'extras' ? (data.icon + SituationReportView.renderPackAllIcon(`briefing-${key}-list`)) : data.icon);
+      gridIcons.push(data.icon);
     });
 
     const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
