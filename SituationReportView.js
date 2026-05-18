@@ -90,7 +90,7 @@ const SituationReportView = {
   /**
    * Returns a weather emoji based on condition strings.
    */
-  getWeatherEmoji(condition, isNight = false) {
+  getWeatherEmoji(condition, isNight = false, temp = null) {
     const c = (condition || "").toLowerCase();
     if (c.includes("thunderstorm")) return "⛈️";
     if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
@@ -98,6 +98,9 @@ const SituationReportView = {
     if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
     if (c.includes("cloud")) return "☁️";
     if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+    
+    if (temp !== null && temp <= 10) return "❄️"; // Show cold icon for chilly/freezing conditions
+
     return isNight ? "🌙" : "🌡️";
   },
 
@@ -373,8 +376,7 @@ const SituationReportView = {
       const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
-      const hasMeaningfulHazard = c.severity > 0 && c.hazard && c.hazard !== "No significant hazards detected";
-      const hazardBadge = hasMeaningfulHazard ? `<div class="vis-alert-pulse" style="position: absolute; bottom: 6px; right: 8px; font-size: 14px; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));" title="${c.hazard}">${sevIcon}</div>` : "";
+      const hazardBadge = ""; // Removed as per user request to only show forecast hazards in the forecast table
 
       html += `
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
@@ -479,7 +481,7 @@ const SituationReportView = {
   },
 
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}) {
-    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight);
+    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight, current.temp);
     const hasHazard = nextChangeText.includes('style="color:');
 
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
@@ -1120,11 +1122,11 @@ const SituationReportView = {
         `</div>` +
         `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
           `<div>🌡️ High: <b>${highVal}°C</b></div>` +
-          `<div>🧊 Low: <b>${lowVal}°C</b></div>` +
+          `<div>🧊 Low: <b>${lowVal}°C</b></div>` + // No change here
           `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
           `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
           `<div>💧 Humid: <b>${humVal}%</b></div>` +
-          `<div>✨ Feel: <b>${day.peak.feel}</b></div>` +
+          `<div>✨ Feel: <b>${day.peak.feel}</b></div>` + // No change here
         `</div>`;
 
       if (isHazard) {
@@ -1135,7 +1137,7 @@ const SituationReportView = {
       }
       tooltipHtml += `</div>`;
 
-      const pulseClass = hasMeaningfulHazard ? 'vis-alert-pulse' : ''; 
+      const pulseClass = hasMeaningfulHazard ? 'vis-alert-pulse' : '';
 
       let conditionStyle = '';
       let alertLabel = '';
@@ -1168,7 +1170,7 @@ const SituationReportView = {
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; font-size: 24px; position: relative;">
           ${hazardBadge}
-          <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition)}</span>
+          <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition, false, highVal)}</span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
           <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
