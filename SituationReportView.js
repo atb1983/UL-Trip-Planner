@@ -312,10 +312,17 @@ const SituationReportView = {
   _getWeatherMetricIcon(val, type) {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     if (type === 'temp' || type === 'feel') {
-      if (val <= T.THERMAL_CRITICAL_LOW || val >= T.THERMAL_CRITICAL_HIGH || val < T.THERMAL_ADVISORY_LOW || val >= 28) return '⚠️';
+      if (val <= T.THERMAL_CRITICAL_LOW || val >= T.THERMAL_CRITICAL_HIGH) return '🚨';
+      if (val < T.THERMAL_ADVISORY_LOW || val >= 28) return '⚠️';
     }
-    if (type === 'wind' && val >= T.WIND_ADVISORY) return '⚠️';
-    if (type === 'rain' && val >= T.RAIN_ADVISORY) return '⚠️';
+    if (type === 'wind') {
+      if (val >= T.WIND_CRITICAL) return '🚨';
+      if (val >= T.WIND_ADVISORY) return '⚠️';
+    }
+    if (type === 'rain') {
+      if (val >= T.RAIN_CRITICAL) return '🚨';
+      if (val >= T.RAIN_ADVISORY) return '⚠️';
+    }
     return '';
   },
 
@@ -376,7 +383,7 @@ const SituationReportView = {
       const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
-      const hazardBadge = ""; // Removed as per user request to only show forecast hazards in the forecast table
+      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
 
       html += `
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">

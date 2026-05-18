@@ -198,20 +198,23 @@ const WeatherProcessingService = {
 
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
-    const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain);
+    const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain), hum = parseInt(slot.humidity || 0);
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     let severity = 0, reasons = [], color = "";
     const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
     const windLabel = `(${compass} @ ${w}km/h)`;
 
-    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+    const isHeatStroke = (t >= (isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL)) && hum >= 70;
+
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW || isHeatStroke) {
       severity = 2;
-      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? THEME.PALETTE.BLUE_DEEP : THEME.PALETTE.PINK;
+      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? THEME.PALETTE.BLUE_DEEP : (t >= T.THERMAL_CRITICAL_HIGH ? THEME.PALETTE.RED : THEME.PALETTE.PINK);
 
       if (r >= T.RAIN_CRITICAL) reasons.push(` High Rain Risk (${r}%)`);
       if (w >= T.WIND_CRITICAL) reasons.push(` Wind ${windLabel}`);
       else if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
       if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(` Heat (${f}º)`);
+      if (isHeatStroke) reasons.push(` Heat Stroke Risk`);
       if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(` Freezing (${f}º)`);
     } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
       severity = 1;

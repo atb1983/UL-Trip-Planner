@@ -138,10 +138,15 @@ const getHazardAdvice = (p) => WarningService.getMissionIntel(p).alerts;
 const AdviceModules = {
   ThermalAdvice: {
     check(ctx) {
-      const t = ctx.temp || 0, f = ctx.feel || 0;
+      const t = ctx.temp || 0, f = ctx.feel || 0, maxT = ctx.maxTemp || 0;
+      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+
+      const hThreshold = ctx.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
+      if (maxT >= T.THERMAL_CRITICAL_HIGH) ctx.add(`Extreme heat (${maxT}°C) detected. High risk of exhaustion and dehydration.`, "warning", "🌡️ EXTREME HEAT", THEME.SEMANTIC.CRITICAL, 2, true);
+      else if (maxT >= hThreshold) ctx.add(`High temperatures (${maxT}°C) reaching advisory levels. Prioritize consistent hydration.`, "weather", "☀️ HEAT ADVISORY", THEME.SEMANTIC.CAUTION, 1, true);
+
       if (t <= 10 && t >= 6) ctx.add(`It's ${t}°C. Core will cool fast during stops.`, 'weather', '🧣 CHILLY MORNING', THEME.PALETTE.BLUE_LIGHT, 1, true);
-      const hThreshold = ctx.isHighIntensity ? 25 : 30;
-      if (t >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
+      if (maxT >= hThreshold && (ctx.humidity || 0) >= 70) ctx.add("High intensity effort + humidity prevents sweat evaporation. Heat stroke risk.", "warning", "🌡️ HEAT STROKE", THEME.SEMANTIC.CRITICAL, 2, true);
       if (f < 10) ctx.add(`RealFeel is ${f}°C. Body burns ~20% more fuel to stay warm.`, 'warning', '🧊 COLD ALERT', THEME.SEMANTIC.CRITICAL, 2, true);
     }
   },

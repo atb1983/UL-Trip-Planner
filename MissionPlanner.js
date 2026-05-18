@@ -73,6 +73,7 @@ class MissionPlanner {
     // Pre-calculate mission-wide weather extremes for the advice engine context
     const filteredSlots = weather?.missionSlots || [];
     const maxRain = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.rain || 0)), 0);
+    const maxTemp = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.temp || 0)), 0);
     const maxWind = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.wind || 0)), 0);
     const maxUvi = filteredSlots.reduce((max, s) => Math.max(max, parseFloat(s.uvi || 0)), 0);
     const minFeel = filteredSlots.length > 0 ? Math.min(...filteredSlots.map(s => parseInt(s.feel))) : targetTemp;
@@ -86,6 +87,7 @@ class MissionPlanner {
       durationHours: durationHours,
       targetTemp: targetTemp,
       temp: targetTemp, // Alias for ThermalAdvice module
+      maxTemp: maxTemp,
       feel: minFeel,    // Alias for ThermalAdvice module
       maxWind,
       maxRain,
