@@ -26,7 +26,7 @@ const SituationReportPresenter = {
        nightMinutes: nightMinutes, hasHeadlamp, isLowVisibility, filteredSlots, sleepMode 
     });
 
-    // 5. Planning Advice & Section Counters
+    // 5. Gear Advice & Section Counters
     const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, durationHours, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = adviceList.filter(a => a.type === 'tip').length;
@@ -106,7 +106,7 @@ const SituationReportPresenter = {
     // Append hazards to tooltip
     const hazards = adviceList.filter(a => a.type !== 'tip' && a.isForecast === true);
     if (hazards.length > 0) {
-      fullWeatherTooltip += `\n\n<b>⚠️ TRIP ALERTS:</b>\n`;
+      fullWeatherTooltip += `\n\n<b>⚠️ PLANNING ALERTS:</b>\n`;
       hazards.forEach(h => { fullWeatherTooltip += `• ${h.title}: ${h.text}\n`; });
     }
 
@@ -148,7 +148,7 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
-    const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice);
+    const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
     // Group advice by logical categories for improved readability
     const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
@@ -160,11 +160,11 @@ const SituationReportPresenter = {
     }).join("");
 
     const snapshots = {
-      insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "ADVISORY" : "STABLE"),
+      insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "NOTICE" : "STABLE"),
       intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
-      tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
+      tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} PRO TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
     const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
@@ -180,7 +180,7 @@ const SituationReportPresenter = {
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
     const visibilityContentHtml = (isLowVisibility || isNightMission) 
-      ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT ADVENTURE" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail })
+      ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT TRIP" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail })
       : "";
 
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
@@ -231,15 +231,15 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'pulse', 'trends', 'pitch-assistant', 'sky', 'advice'];
+    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'pulse': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
+      'insights': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
-      'advice': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
+      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
 
     const sections = [];
@@ -441,7 +441,7 @@ const SituationReportPresenter = {
     const todayAtLoc = weatherObj.days[0];
     const now = Math.floor(Date.now() / 1000);
     
-    // Correctly determine if it is night RIGHT NOW at the location for the Pulse indicator
+    // Correctly determine if it is night RIGHT NOW at the location for the Indicator
     const isCurrentlyNight = now < todayAtLoc.sunriseRaw || now > todayAtLoc.sunsetRaw;
     
     // nightMinutes should be calculated per-slot against the specific astronomical data of the slot's day.
@@ -460,7 +460,7 @@ const SituationReportPresenter = {
 
     const visibilityDetail = isNightMission 
       ? `Evening activity expected (${nightDurationText}). Headlamp recommended.` 
-      : "High daylight clarity for the mission duration.";
+      : "High daylight clarity for the trip duration.";
 
     // NEW: Detailed location info for display
     const locationDetails = {
@@ -480,9 +480,9 @@ const SituationReportPresenter = {
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
     return [
-      { id: 'intel', title: 'Safety Insights', count: warningCount },
-      { id: 'tips', title: 'Rocket Tips', count: tipCount },
-      { id: 'logic', title: 'Smart Logic', active: logicOverridden }
+      { id: 'intel', title: 'Safety Alerts', count: warningCount },
+      { id: 'tips', title: 'Pro Tips', count: tipCount },
+      { id: 'logic', title: 'Gear Planning', active: logicOverridden }
     ];
   },
 
@@ -755,7 +755,7 @@ const SituationReportPresenter = {
   _compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, astro, totalList, nutrition, advice) {
     const date = dateLabels[0]?.date || "Unknown";
     const notes = [
-      `ADVENTURE LOG: ${activity.toUpperCase()}`,
+      `TRIP LOG: ${activity.toUpperCase()}`,
       `LOCATION: ${location}`,
       `WINDOW: ${date} (${duration.toUpperCase()})`,
       `SAFETY SCORE: ${score.value}/100`,

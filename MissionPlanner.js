@@ -115,7 +115,7 @@ class MissionPlanner {
     };
 
     // Centralized Warning Analysis & Scoring
-    console.log("> [PLANNER] Analyzing mission hazards and calculating safety score...");
+    console.log("> [PLANNER] Analyzing trip hazards and calculating safety score...");
     const intel = WarningService.getMissionIntel(missionContext);
     missionContext.advice = intel.alerts;
     missionContext.forecastAlerts = intel.forecastAlerts;

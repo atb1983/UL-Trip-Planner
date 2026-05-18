@@ -43,13 +43,13 @@ const SituationReportView = {
    */
   renderAdviceGroup(type, rowsHtml) {
     const typeToLabel = {
-      'warning': '🚨 Planning & Alerts',
-      'weather': '🌦️ Meteorological',
-      'dog': '🐾 Canine Advice',
-      'rural': '🚜 Regional & Rural',
-      'tip': '🚀 Rocket Tips',
+      'warning': '🚨 Safety Alerts',
+      'weather': '🌦️ Weather Info',
+      'dog': '🐾 Dog Tips',
+      'rural': '🚜 Regional Info',
+      'tip': '🚀 Pro Tips',
       'nutrition': '🍎 Nutrition',
-      'clothing': '🧥 Gear Planning'
+      'clothing': '🧥 Gear Prep'
     };
     const typeToCategory = {
       'warning': 'medical',
@@ -602,7 +602,7 @@ const SituationReportView = {
 
       const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (isOptimal ? `color: ${score.color}; opacity: 0.9;` : "opacity:0.7;");
-      const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
+      const dayLabel = (duration === 'quick' && i === 0) ? "TRIP WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
       const dayMargin = i > 0 ? "margin-top: 25px; padding-top: 20px; border-top: 1px dashed rgba(255,255,255,0.15);" : "";
 
@@ -696,7 +696,7 @@ const SituationReportView = {
         timelineHtml += `
             <div style="margin-top: 20px; margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; color: ${THEME.PALETTE.PURPLE_MAIN};">💡 GENERIC HAZARDS</span>
+                    <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; color: ${THEME.PALETTE.PURPLE_MAIN};">💡 GENERAL ALERTS</span>
                     <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">SEVERE STATUS</span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 4px;">`;
@@ -730,11 +730,11 @@ const SituationReportView = {
         <div style="display: flex; align-items: center; gap: 12px;">
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
-            <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title}</b><br>
+            <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title.replace('ADVENTURE', 'TRIP')}</b><br>
             <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
-        <div class="pulse-row" style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+        <div class="pulse-row" style="font-size: 12px; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); color: #fff; opacity: 0.9; transition: all 0.3s ease; cursor: default;">
           ${data.detail}
         </div>
       </div>`;
@@ -751,9 +751,9 @@ const SituationReportView = {
     let tacticsLine = ""; //
 
     if (isStandardClothing) { //
-      tacticsLine = `Standard layers recommended for ${data.clothingReason}.`; //
+      tacticsLine = `Standard gear recommended for ${data.clothingReason}.`; //
     } else { //
-      tacticsLine = `${data.clothing} recommended due to ${data.clothingReason}.`; //
+      tacticsLine = `${data.clothing} layers recommended due to ${data.clothingReason}.`; //
     }
 
     if (data.advice && data.advice !== "No tactical adjustments.") { //
@@ -769,11 +769,11 @@ const SituationReportView = {
     
     const content = `
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
           <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
-        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
           <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
@@ -795,10 +795,10 @@ const SituationReportView = {
 
     const tacticsLine = !hasWarnings
       ? `Trip profile: Standard layers.`
-      : `Focusing on ${data.clothing} due to ${data.advice}`;
+      : `Focusing on ${data.clothing} due to ${data.advice.replace('tactical', 'gear')}`;
 
-    const warningIndicator = hasWarnings ? `<span style="color:${strategyColor}; margin-left: 6px; font-size: 14px;" title="Tactical Alerts Active">⚠️</span>` : '';
-    const overrideIndicator = data.logicOverridden ? `<span style="color:${baseColor}; margin-left: 6px; font-size: 14px;" title="Custom Logic Applied">⚙️</span>` : '';
+    const warningIndicator = hasWarnings ? `<span style="color:${strategyColor}; margin-left: 6px; font-size: 14px;" title="Planning Alerts Active">⚠️</span>` : '';
+    const overrideIndicator = data.logicOverridden ? `<span style="color:${baseColor}; margin-left: 6px; font-size: 14px;" title="Custom Settings Applied">⚙️</span>` : '';
     const openAttr = hasWarnings ? 'open' : '';
 
     const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;"> ${data.gearRange} SETUP</span>`;
@@ -808,14 +808,10 @@ const SituationReportView = {
       <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}BF, ${THEME.PALETTE.BLACK_DEEP}E6), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: ${logisticsColor}; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> PLANNING LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
+            <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> PLANNING GUIDE ${minimizedLabel}${warningIndicator}${overrideIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
-          <div style="background: ${THEME.SEMANTIC.BORDER_LIGHT.replace('0.05', '0.03')}; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: ${nutritionColor}; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
-            Selected <b>${data.gearRange}</b> adventure package${data.sleepTxt}.
-          </div>
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
             <div style="color: ${baseColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">⚡ Planning</div>
             ${tacticsLine}
@@ -1060,10 +1056,10 @@ const SituationReportView = {
     // Optimized to use the standardized packable item renderer for consistent UI/UX including category-colored vertical lines
     const items = essentialsList.slice(0, 8).map(i => {
       const isPacked = false; // Initial state for briefing view, sync happens via client-side logic.
-      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended, "", null, "", "", "", "briefing-essentials-list");
+      return this.renderPackableItem(i.name, isPacked, i.weight, "", i.categoryType || "base", !!i.isConsumable, !!i.isWorn, !!i.isRecommended, "", null, "", "", "", "trip-essentials-list");
     }).join('');
     return `
-      <div id="briefing-essentials-list" style="margin-top:8px;">${items}</div>
+      <div id="trip-essentials-list" style="margin-top:8px;">${items}</div>
       <div style="margin-top:12px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
         📍 Primary equipment and essentials for this trip.
       </div>
