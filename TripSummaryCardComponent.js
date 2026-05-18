@@ -20,7 +20,7 @@ const TripSummaryCardComponent = {
       }[cur.event.type] || THEME.PALETTE.WHITE;
       
       eventHtmlContent = `
-      <div class="has-tooltip tooltip-bottom tooltip-right" style="position: absolute; top: -10px; right: -10px; cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; overflow: visible; z-index: 10;">
+      <div class="has-tooltip tooltip-bottom tooltip-right" style="position: relative; pointer-events: auto; cursor: help; display: flex; align-items: center; background: ${THEME.SEMANTIC.BG_GLASS}; border: 1px solid ${eventThemeColor}66; padding: 4px 12px; border-radius: 20px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: all 0.3s ease; --event-theme-color: ${eventThemeColor}; overflow: visible; z-index: 10;">
         <span class="${cur.event.isHighIntensity ? 'event-pulse-glow' : ''}" style="font-size: 24px; filter: drop-shadow(0 0 5px var(--event-theme-color));">${this._getEventIcon(cur.event.type)}</span>
         <div class="custom-tooltip" style="width: 160px;"><b>Sky Event:</b><br>${cur.event.name}</div>
       </div>`;
@@ -75,7 +75,7 @@ const TripSummaryCardComponent = {
     if (data.maxForecastAlertSeverity === 2) {
       forecastWarningIcon = ` 
         <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
+              style="position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
           <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CRITICAL}); font-size: 1.1em;">🚨</span>
           <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CRITICAL}; letter-spacing: 0.5px;">CRITICAL</span>
           <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
@@ -85,7 +85,8 @@ const TripSummaryCardComponent = {
     } else if (data.maxForecastAlertSeverity === 1) {
       forecastWarningIcon = ` 
         <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; margin-left: 8px; cursor: help; vertical-align: middle; height: 24px;">
+        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
+              style="position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px;">
           <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CAUTION}); font-size: 1.1em;">⚠️</span>
           <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CAUTION}; letter-spacing: 0.5px;">ADVISORY</span>
           <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
@@ -94,21 +95,21 @@ const TripSummaryCardComponent = {
         </span>`;
     }
 
-    let weatherHtml = cur ? `
-      <div style="position: relative; display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible;">             
+    const weatherOverlaysHtml = (eventHtmlContent || forecastWarningIcon) ? `
+      <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; z-index: 20; overflow: visible;">
+        ${eventHtmlContent}
+        ${forecastWarningIcon}
+      </div>` : '';
+
+    const weatherHtml = cur ? `
+      <div style="position: relative; display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible;">
+        ${weatherOverlaysHtml}
         <span style="font-size: 32px;">${cur.icon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>
-          ${forecastWarningIcon}
           ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
         </div>
       </div>` : '';
-    
-    // Overlay eventHtmlContent on weatherHtml
-    if (eventHtmlContent) {
-      weatherHtml = weatherHtml.replace('</div>', `${eventHtmlContent}</div>`); // Insert eventHtmlContent before the closing div
-    }
-
     const missionScoreBadge = `<span class="mission-score-badge tooltip-bottom ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Trip Score: ${data.score.value}/100</b>
       <div class="score-tooltip">
