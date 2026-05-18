@@ -226,7 +226,6 @@ const SituationReportPresenter = {
 
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'pulse', 'trends', 'pitch-assistant', 'sky', 'advice'];
-    const savedOrder = (briefingOrder && briefingOrder.length > 0) ? briefingOrder : defaultOrder;
 
     const sectionContentMap = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
@@ -240,9 +239,7 @@ const SituationReportPresenter = {
     const sections = [];
     const gridIcons = [];
 
-    const finalOrder = [...savedOrder];
-
-    finalOrder.forEach(key => {
+    defaultOrder.forEach(key => {
       const data = sectionContentMap[key];
       if (!data) return;
       sections.push(data.html);
