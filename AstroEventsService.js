@@ -160,7 +160,7 @@ const AstroEventsService = {
     // Specific Test Event: High-intensity NEO for simulation testing
     events.push({
       name: "☄️ NEO: 2024-TEST-ALPHA",
-      date: new Date(startDate.getTime() + (4 * 3600000)), // 4 hours after start
+      date: new Date(startDate.getTime()), // 4 hours after start
       type: "neo",
       zhr: 250, // High intensity (triggers pulse animations)
       dist: 850000,
