@@ -59,8 +59,8 @@ const WeatherProcessingService = {
     }
 
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-    // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now <= 2ºC Feel.
-    if (minFeel <= 2 || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
+    // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now <= 0ºC Feel.
+    if (minFeel <= 0 || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
       const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
       score -= 25; explanation += `• -25: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
     } else {
@@ -193,17 +193,17 @@ const WeatherProcessingService = {
 
     const isHeatStroke = (t >= (isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL)) && hum >= 70;
 
-    // Aligned with AdviceEngine: Critical Cold is now 2ºC RealFeel and below.
-    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || f <= 2 || isHeatStroke) {
+    // Aligned with AdviceEngine: Critical Cold is now 0ºC RealFeel and below.
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || f <= 0 || isHeatStroke) {
       severity = 2;
-      color = (f <= 2) ? THEME.PALETTE.BLUE_DEEP : (t >= T.THERMAL_CRITICAL_HIGH ? THEME.PALETTE.RED : THEME.PALETTE.PINK);
+      color = (f <= 0) ? THEME.PALETTE.BLUE_DEEP : (t >= T.THERMAL_CRITICAL_HIGH ? THEME.PALETTE.RED : THEME.PALETTE.PINK);
 
       if (r >= T.RAIN_CRITICAL) reasons.push(` High Rain Risk (${r}%)`);
       if (w >= T.WIND_CRITICAL) reasons.push(` Wind ${windLabel}`);
       else if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
       if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(` Heat (${f}º)`);
       if (isHeatStroke) reasons.push(` Heat Stroke Risk`);
-      if (f <= 2) reasons.push(` Freezing (${f}º)`);
+      if (f <= 0) reasons.push(` Freezing (${f}º)`);
     } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
       severity = 1;
       if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = THEME.PALETTE.BLUE_MAIN;
