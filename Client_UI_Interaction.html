@@ -2021,17 +2021,10 @@ function _searchImageForUnifiedDialog() {
  * Ensures the global loader is visible and prevents multiple clicks.
  */
 function globalStartPlanning() {
-  const btn = document.querySelector('#step-3 .nav-buttons button:last-child');
-  if (btn) btn.disabled = true;
-
-  const loader = document.getElementById('loader');
-  if (loader) loader.classList.remove('hidden');
-
   if (typeof window.process === 'function') {
     window.process(true);
   } else {
     console.error("> [SYSTEM] window.process function missing.");
-    if (btn) btn.disabled = false;
   }
 }
 window.globalStartPlanning = globalStartPlanning;
