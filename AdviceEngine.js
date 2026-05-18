@@ -64,7 +64,7 @@ const WarningService = {
     const isAdvisory = maxSev === this.SEVERITY.ADVISORY;
 
     const icon = isCritical ? '🚨' : '⚠️';
-    const color = isCritical ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.CAUTION;
+    const color = isCritical ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.WARNING;
 
     const alertClass = isCritical ? 'alert-critical' : (isAdvisory ? 'alert-advisory' : '');
     const animationClass = isCritical ? 'alert-blink-animation' : (isAdvisory ? 'alert-pulse-animation' : '');
@@ -84,7 +84,7 @@ const WarningService = {
     const snapshotHtml = maxSev > 0 ? 
       `${icon}<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>${label}:</b><br>${uniqueTitles.map(t => `• ${t}`).join('<br>')}</div>` : "";
 
-    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: uniqueTitles.join(', '), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
+    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: meaningful.map(a => `• ${a.title}: ${a.text}`).join('\n'), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
   },
 
   /**
