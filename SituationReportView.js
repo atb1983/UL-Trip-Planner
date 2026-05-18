@@ -660,20 +660,19 @@ const SituationReportView = {
     });
 
     // Add a new section for general (non-forecast) alerts
-    const meaningfulGeneral = (generalAlerts || []).filter(a => a.severity > 0);
+    const meaningfulGeneral = (generalAlerts || []).filter(a => a.severity === 2);
     if (meaningfulGeneral.length > 0) {
         timelineHtml += `
             <div style="margin-top: 20px; margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; color: ${THEME.PALETTE.PURPLE_MAIN};">💡 GENERIC HAZARDS</span>
-                    <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">NON-FORECAST</span>
+                    <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">SEVERE STATUS</span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 4px;">`;
         meaningfulGeneral.forEach(alert => {
-            const sevIcon = alert.severity === 2 ? '🚨' : '⚠️';
             timelineHtml += `
                     <div class="pulse-row" style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-                        <span style="font-size: 12px;">${sevIcon}</span>
+                        <span style="font-size: 12px;">🚨</span>
                         <span style="color: ${alert.color}; font-weight: 700;">${alert.title}</span>
                     </div>`;
         });
