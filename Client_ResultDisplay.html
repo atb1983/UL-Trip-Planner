@@ -363,7 +363,8 @@ function globalUpdateWeatherCard(r) {
   const snapshotSev = document.getElementById('weather-snapshot-severity');
 
   if (snapshotSev) {
-  
+    const weatherWarnings = (r.advice || []).filter(a => a.isForecast && a.severity > 0);
+
    if (weatherWarnings.length > 0) {
       const isCritical = r.briefing?.severityColor === 'severe';
       const icon = isCritical ? '🚨' : '⚠️';
@@ -380,7 +381,7 @@ function globalUpdateWeatherCard(r) {
       snapshotSev.style.cursor = 'default';
     }
   }
-  
+
   if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
   console.log(`> [CLIENT] Snapshot updated: Icon=${snapshotIcon?.innerText}, Temp=${snapshotTemp?.innerText}`);
