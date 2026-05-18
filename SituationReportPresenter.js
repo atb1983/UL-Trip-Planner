@@ -190,8 +190,27 @@ const SituationReportPresenter = {
     const alertIcon = isCritical ? '🚨' : '⚠️';
     const alertClass = isCritical ? 'badge-alert' : 'badge-warning';
     const alertTitles = [...(context.forecastSummary?.titles || [])];
-    const alertTooltip = alertTitles.length > 0 ? 
-      `<div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Mission Alerts (${forecastCount}):</b><br>• ${alertTitles.join('<br>• ')}</div>` : '';
+
+    // Group alerts by type (e.g. COLD ALERT) and aggregate dates to keep tooltip clean when multiple days are stacked
+    const groupedAlerts = {};
+    alertTitles.forEach(t => {
+      const dateMatch = t.match(/^(.*?)\s*\((\d{2}\/\d{2})\)$/);
+      if (dateMatch) {
+        const baseTitle = dateMatch[1].trim();
+        const date = dateMatch[2];
+        if (!groupedAlerts[baseTitle]) groupedAlerts[baseTitle] = [];
+        groupedAlerts[baseTitle].push(date);
+      } else {
+        if (!groupedAlerts[t]) groupedAlerts[t] = [];
+      }
+    });
+
+    const tooltipRows = Object.entries(groupedAlerts).map(([title, dates]) => 
+      `• ${title}${dates.length > 0 ? ': ' + dates.join(', ') : ''}`
+    );
+
+    const alertTooltip = tooltipRows.length > 0 ? 
+      `<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Mission Alerts (${forecastCount}):</b><br>${tooltipRows.join('<br>')}</div>` : '';
 
     const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip tooltip-bottom' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
 
