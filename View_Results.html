@@ -403,22 +403,14 @@
   // Function to manage the persistent "Go to Gear" floating button
   function updateGoToGearFloatingButton(activeTabId) {
     const floatingBtn = document.getElementById('btn-go-to-gear-floating');
-    const briefingNextBtn = document.getElementById('briefing-next-to-gear-btn');
 
-    if (!floatingBtn || !briefingNextBtn) return;
+    if (!floatingBtn) return;
 
     // Hide floating button on 'briefing' and 'gear' tabs
     if (activeTabId === 'view-briefing-tab' || activeTabId === 'view-gear-tab') {
       floatingBtn.classList.add('hidden');
     } else {
       floatingBtn.classList.remove('hidden');
-    }
-
-    // Hide briefing's next button on all tabs except briefing
-    if (activeTabId === 'view-briefing-tab') {
-      briefingNextBtn.classList.remove('hidden');
-    } else {
-      briefingNextBtn.classList.add('hidden');
     }
   }
   window.updateGoToGearFloatingButton = updateGoToGearFloatingButton;
