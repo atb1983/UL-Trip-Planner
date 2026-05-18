@@ -2,8 +2,8 @@
  * SituationReportPresenter: Coordinates data between the Planner and the View.
  */
 const SituationReportPresenter = {
-  prepare(context) {
-    const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip } = context;
+  prepare(context) { // Line 5
+    const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip, maxGeneralAlertSeverity, maxForecastAlertSeverity } = context;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
     const d1 = weatherObj.days[startIdx]; // Define d1 here
     const isMock = weatherMode === 'mock';
@@ -246,7 +246,7 @@ const SituationReportPresenter = {
       gridIcons.push(data.icon);
     });
 
-    const sectionsHtml = TripDashboardComponent.renderGrid(sections, gridIcons);
+    const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
     const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, weatherMode === 'mock');
 
@@ -287,7 +287,9 @@ const SituationReportPresenter = {
         navigationStepsHtml, // Add this
         deployedAt,
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
-        locationDetails // NEW: Add detailed location info
+          locationDetails, // NEW: Add detailed location info
+          maxGeneralAlertSeverity: maxGeneralAlertSeverity,
+          maxForecastAlertSeverity: maxForecastAlertSeverity
       }, // Uses APP_CONSTANTS
       gearLogistics: gearLogistics,
       snapshots,
@@ -317,7 +319,7 @@ const SituationReportPresenter = {
         `<div class="shuffle-bg-btn has-tooltip" onclick="globalShuffleBriefingBg(event)" title="New Background">` +
           `🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>` +
         `</div>` +
-        TripDashboardComponent.renderBriefing({ 
+        TripSummaryCardComponent.renderBriefing({ 
           score: score, 
           modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
           currentWeather: { 
@@ -331,7 +333,9 @@ const SituationReportPresenter = {
           deployedAt,
           navigationStepsHtml, // Also pass it here for the briefingHtml
           solarRibbonHtml: solarRibbonHtml,
-          missionTitle: answers?.journal?.title || null,
+          missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
+          maxGeneralAlertSeverity: maxGeneralAlertSeverity,
+          maxForecastAlertSeverity: maxForecastAlertSeverity,
           backgroundImage: environmentalTrendsBg
         }) +
         `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`

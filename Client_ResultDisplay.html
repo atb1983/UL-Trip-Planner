@@ -372,12 +372,10 @@ function globalUpdateWeatherCard(r) {
       
       snapshotSev.innerHTML = icon + tooltipHtml;
       snapshotSev.classList.add('has-tooltip');
-      snapshotSev.setAttribute('onclick', 'window.globalToggleCustomTooltip(event, this)');
       snapshotSev.style.cursor = 'help';
     } else {
       snapshotSev.innerHTML = '';
       snapshotSev.classList.remove('has-tooltip');
-      snapshotSev.removeAttribute('onclick');
       snapshotSev.style.cursor = 'default';
     }
   }
@@ -421,8 +419,6 @@ function globalUpdateTacticalPulseCard(r) {
       const tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>Mission Alerts:</b><br>${warnings.map(a => `• ${a.title}`).join('<br>')}</div>`;
       
       snapshotSev.innerHTML = icon + tooltipHtml;
-      snapshotSev.classList.add('has-tooltip');
-      snapshotSev.setAttribute('onclick', 'window.globalToggleCustomTooltip(event, this)');
       snapshotSev.style.cursor = 'help';
     } else {
       snapshotSev.innerHTML = '';
