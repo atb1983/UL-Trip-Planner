@@ -50,8 +50,8 @@ const TripSummaryCardComponent = {
     let generalWarningIcon = '';
     if (data.maxGeneralAlertSeverity === 2) {
       generalWarningIcon = `
-        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: absolute; top: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
+        <span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+              style="position: absolute; bottom: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 118, 117, 0.15); border: 1px solid ${THEME.SEMANTIC.CRITICAL}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
           <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CRITICAL}); font-size: 1.1em;">🚨</span>
           <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CRITICAL}; letter-spacing: 0.5px;">CRITICAL</span>
           <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
@@ -60,8 +60,8 @@ const TripSummaryCardComponent = {
         </span>`;
     } else if (data.maxGeneralAlertSeverity === 1) {
       generalWarningIcon = ` 
-        <span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"
-              style="position: absolute; top: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
+        <span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+              style="position: absolute; bottom: -10px; right: -10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(241, 196, 15, 0.15); border: 1px solid ${THEME.SEMANTIC.CAUTION}66; padding: 2px 10px; border-radius: 12px; cursor: help; vertical-align: middle; height: 24px; z-index: 10;">
           <span class="event-pulse-glow" style="filter: drop-shadow(0 0 3px ${THEME.SEMANTIC.CAUTION}); font-size: 1.1em;">⚠️</span>
           <span style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CAUTION}; letter-spacing: 0.5px;">ADVISORY</span>
           <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;">
@@ -177,16 +177,14 @@ const TripSummaryCardComponent = {
           <div style="display: flex; align-items: center; gap: 24px; overflow: visible;">
             ${weatherHtml}
             ${missionScoreBadge}
-            ${generalWarningIcon}
-
           </div>
-
         </div>
         <div class="briefing-specs-container" style="background: ${THEME.SEMANTIC.BG_GLASS}; backdrop-filter: blur(8px); border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 12px; padding: 14px; margin-top: 15px; position: relative; z-index: 5; overflow: visible;">
           ${data.solarRibbonHtml || ''}
           ${planSummary}
         </div>
         ${data.navigationStepsHtml}
+        ${generalWarningIcon}
       </div>`;
 
     return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '');

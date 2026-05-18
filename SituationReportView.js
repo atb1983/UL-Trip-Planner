@@ -598,9 +598,21 @@ const SituationReportView = {
       const dayLabel = (duration === 'quick' && i === 0) ? "MISSION WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
       const dayMargin = i > 0 ? "margin-top: 25px; padding-top: 20px; border-top: 1px dashed rgba(255,255,255,0.15);" : "";
-      const astroInfoHtml = dayData ? `<div style="display: flex; justify-content: space-between; font-size: 9px; opacity: 0.5; margin-bottom: 12px; padding: 0 4px; font-weight: 800; letter-spacing: 0.5px;">` +
+
+      const highTemp = dayData ? Math.round(dayData.peak.temp) : null;
+      const lowTemp = dayData ? Math.round(dayData.cold.temp) : null;
+      const highStyle = highTemp !== null ? this._getWeatherMetricStyle(highTemp, 'temp') : '';
+      const lowStyle = lowTemp !== null ? this._getWeatherMetricStyle(lowTemp, 'temp') : '';
+
+      const astroInfoHtml = dayData ? `<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; padding: 0 4px;">` +
+                          `<div style="display: flex; flex-direction: column; gap: 2px; font-size: 9px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">` +
                           `<span>🌅 SUNRISE: ${dayData.sunrise}</span>` +
                           `<span>🌇 SUNSET: ${dayData.sunset}</span>` +
+                          `</div>` +
+                          `<div style="text-align: right; line-height: 1.1;">` +
+                            `<div style="font-size: 13px; font-weight: 800; color: #fff;"><span style="${highStyle}">${highTemp}°</span> <span style="opacity: 0.2; font-weight: 400;">/</span> <span style="${lowStyle}">${lowTemp}°C</span></div>` +
+                            `<div style="font-size: 8px; opacity: 0.4; font-weight: 900; letter-spacing: 1px;">THERMAL RANGE</div>` +
+                          `</div>` +
                         `</div>` : "";
 
       timelineHtml += `
