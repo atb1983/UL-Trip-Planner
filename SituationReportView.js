@@ -549,6 +549,14 @@ const SituationReportView = {
 
       const dayMargin = i > 0 ? "margin-top: 20px;" : "";
       
+      let astroInfoHtml = "";
+      if (dayData) {
+        astroInfoHtml = `<div style="display: flex; justify-content: space-between; font-size: 9px; opacity: 0.5; margin-bottom: 8px; padding: 0 4px; font-weight: 800; letter-spacing: 0.5px;">` +
+                          `<span>🌅 SUNRISE: ${dayData.sunrise}</span>` +
+                          `<span>🌇 SUNSET: ${dayData.sunset}</span>` +
+                        `</div>`;
+      }
+
       // Dynamically calculate summary box colors based on safety thresholds
       let summaryBoxesHtml = "";
       if (dayData && duration !== 'quick') {
@@ -567,14 +575,14 @@ const SituationReportView = {
             <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${pBorderColor}; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 16px; ${pIconStyle}">🔥</span>
               <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MAX</span>
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MAX @ ${dayData.peakTime}</span>
                 <b style="${maxSev > 0 ? pMetricStyle : ''}">${dayData.peak.feel}</b>
               </div>
             </div>
             <div style="flex: 1; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; font-size: 11px; border-left: 3px solid ${cBorderColor}; display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 16px; ${cIconStyle}">🧊</span>
               <div style="display: flex; flex-direction: column;">
-                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MIN</span>
+                <span style="font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase;">MIN @ ${dayData.coldTime}</span>
                 <b style="${maxSev > 0 ? cMetricStyle : ''}">${dayData.cold.feel}</b>
               </div>
             </div>
@@ -587,6 +595,7 @@ const SituationReportView = {
             <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel.toUpperCase()}</span>
             <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
           </div>
+                   ${astroInfoHtml}
                    ${summaryBoxesHtml}
 
         </div>`;
