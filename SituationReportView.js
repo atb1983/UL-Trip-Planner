@@ -25,16 +25,22 @@ const SituationReportView = {
   /**
    * Renders a single advice entry as a light row.
    */
-  renderAdviceRow(text, type, title, explicitColor = null) {
+  renderAdviceRow(text, type, title, explicitColor = null, severity = 0) {
     const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
     const color = explicitColor || this.getCategoryColor(category); // Use explicit color if provided, else category color
     // Synchronize importance: Everything that is trip insight (not a general Rocket Tip) is important
     const isImportant = type !== 'tip';
-    const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">ADVISORY</span>` : '';
-    const titleHtml = title ? `<div style="color: ${color}; font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
+    let importantBadgeText = '';
+    if (isImportant) {
+      importantBadgeText = severity === 2 ? 'CRITICAL' : 'WARNING';
+    }
+    const importantBadge = isImportant ? `<span title="${importantBadgeText} ALERT" style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${importantBadgeText}</span>` : '';    
+    const criticalClass = severity === 2 ? 'critical-advice-row' : '';
+    const textColor = severity === 2 ? THEME.SEMANTIC.CRITICAL : '#eee';
+    const titleHtml = title ? `<div style="color: ${textColor}; font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: ${THEME.SEMANTIC.BG_GLASS}; border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-top: 1px solid rgba(255,255,255,0.02);">
-        ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: #eee;">${text}</div>
+      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''} ${criticalClass}" style="background: ${THEME.SEMANTIC.BG_GLASS}; border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-top: 1px solid rgba(255,255,255,0.02);">
+        ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: ${textColor};">${text}</div>
       </div>`;
   },
 
@@ -1195,9 +1201,9 @@ const SituationReportView = {
       let alertLabel = '';
       if (fSum.hasHazard) {
         conditionStyle = `color: ${fSum.color}; font-weight: 800;`;
-        alertLabel = fSum.isCritical ? 'CRITICAL' : (fSum.isAdvisory ? 'ADVISORY' : '');
+        alertLabel = fSum.isCritical ? 'CRITICAL' : (fSum.isAdvisory ? 'WARNING' : '');
       }
-      const alertBadgeHtml = fSum.hasHazard ? `<span class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
+      const alertBadgeHtml = fSum.hasHazard ? `<span title="${alertLabel} ALERT" class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
       const rowStyle = isNow 
         ? `border: 1px solid ${THEME.PALETTE.GREEN}66; background: ${THEME.PALETTE.GREEN}14; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);` 
@@ -1295,6 +1301,17 @@ const SituationReportView = {
         }
         .forecast-list.active {
           z-index: 1000 !important; /* Elevate the entire forecast list when a tooltip inside is active */
+        }
+        /* Special effect for critical advice rows */
+        .critical-advice-row {
+          border-left: 4px solid ${THEME.SEMANTIC.CRITICAL} !important;
+          background: rgba(255, 118, 117, 0.15) !important;
+          box-shadow: 0 0 15px rgba(255, 118, 117, 0.3) !important;
+          animation: critical-pulse 2s infinite ease-in-out;
+        }
+        @keyframes critical-pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.01); opacity: 0.9; }
         }
         /* New styles for critical/advisory alerts */
         .alert-critical {
