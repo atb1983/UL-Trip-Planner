@@ -485,15 +485,6 @@ const SituationReportView = {
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
     const feelIcon = this._getWeatherMetricIcon(feelVal, 'feel');
 
-    const hazardTooltipContent = warningTitles.length > 0 ?
-      `<div class="custom-tooltip" style="width: 180px; bottom: 130%; left: 50%; transform: translateX(-50%);">` +
-      `<b>Active Alerts:</b><br>` +
-      warningTitles.map(title => `• ${title}`).join('<br>') +
-      `</div>` : '';
-
-    const hazardIcons = warningCount > 0 ? // Display a single tactical intel icon if any warnings exist
-      `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-left: 8px; vertical-align: middle; filter: drop-shadow(0 0 5px rgba(241, 196, 15, 0.4)); cursor: help;">💡${hazardTooltipContent}</span>` : '';
-
     const daylightLabel = isCountdown ? "STARTING WINDOW" : (isNight ? "NIGHT WINDOW" : "DAYLIGHT WINDOW");
     const daylightIcon = isCountdown ? "⏱️" : (isNight ? "🌙" : "☀️");
     const accentColor = isNight ? "#a29bfe" : "#3498db";
@@ -515,7 +506,7 @@ const SituationReportView = {
               <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}${feelIcon ? `<span style="font-size:12px; margin-left:4px; vertical-align:middle;">${feelIcon}</span>` : ''}</div>
               <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition} ${hazardIcons}</div>
             </div>
-          </div>
+          </div> 
           <div style="text-align: right; position: relative;">
             <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${score.color}; color: ${score.color}; font-size: 9px; padding: 3px 8px; cursor: help; background: rgba(0,0,0,0.3);">
               ${score.alertIcon || ''}🛡️ <b>Score: ${score.value}/100</b>
