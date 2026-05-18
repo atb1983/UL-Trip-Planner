@@ -731,7 +731,7 @@ const SituationReportView = {
 
     const content = `
       <div class="visibility-intel-body" style="display: flex; flex-direction: column; gap: 10px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 4px;">
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
             <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title.replace('ADVENTURE', 'TRIP')}</b><br>
@@ -743,7 +743,7 @@ const SituationReportView = {
         </div>
       </div>`;
     return `
-      <div class="tactical-pulse-group visibility-group" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 12px;">
+      <div class="tactical-pulse-group visibility-group" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
         <h5 class="tactical-pulse-section-header" style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; color: ${THEME.PALETTE.PURPLE_SOFT}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px;">👁️ Visibility</h5>
         <div id="tactical-visibility-injection">${content}</div>
       </div>`;
@@ -772,20 +772,20 @@ const SituationReportView = {
     }
     
     const content = `
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
-          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 0;">
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
+          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
-        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
-          <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
+        <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
+          <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
-        ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
+        ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 12px 15px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
       </div>`;
 
     return `
-      <div style="margin-top:2px;">${content}</div>
+      <div style="margin-top:5px;">${content}</div>
   
     `;
   },
