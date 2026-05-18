@@ -110,10 +110,20 @@ const WarningService = {
 
   calculateSafetyScore(alerts, p) {
     let scoreValue = 100;
+    let explanation = "Base: 100\n";
     
+    // Aligned penalties: Only forecast-based hazards impact the safety score.
+    // General alerts (Night, Sleep Mode, Dogs, etc.) are informative but don't subtract points.
     alerts.forEach(a => {
-      if (a.severity === this.SEVERITY.CRITICAL) scoreValue -= 15;
-      else if (a.severity === this.SEVERITY.ADVISORY) scoreValue -= 5;
+      if (!a.isForecast) return;
+
+      if (a.severity === this.SEVERITY.CRITICAL) {
+        scoreValue -= 25;
+        explanation += `• -25: ${a.title}\n`;
+      } else if (a.severity === this.SEVERITY.ADVISORY) {
+        scoreValue -= 8;
+        explanation += `• -8: ${a.title}\n`;
+      }
     });
 
     scoreValue = Math.max(0, Math.min(100, scoreValue));
@@ -124,10 +134,14 @@ const WarningService = {
     else if (scoreValue < 85) { color = THEME.SEMANTIC.WARNING; label = "CAUTION"; }
 
     return {
+      missionScore: scoreValue, // Maintain compatibility with Presenter
       value: scoreValue,
       color: color,
       label: label,
-      generalAdvice: `SAFETY OUTLOOK: ${label}`
+      generalAdvice: `SAFETY OUTLOOK: ${label}`,
+      explanation: explanation,
+      pulseClass: (scoreValue < 60) ? "vis-alert-pulse" : "",
+      alertIcon: (scoreValue < 60) ? "⚠️ " : ""
     };
   }
 };
@@ -164,7 +178,8 @@ const AdviceModules = {
   DogAdvice: {
     check(ctx) {
       if (!ctx.dogComing) return;
-      const t = ctx.temp || 0;
+      // Use maximum temperature for dog heat risk assessment
+      const t = ctx.maxTemp || ctx.temp || 0;
       if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
       if (t >= 32) {
         ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 DOG HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
@@ -174,6 +189,13 @@ const AdviceModules = {
   SafetyAdvice: {
     check(ctx) {
       if (ctx.durationHours <= 6 && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION", THEME.SEMANTIC.WARNING, 1, false);
+    }
+  },
+  VisibilityAdvice: {
+    check(ctx) {
+      if (ctx.isLowVisibility) {
+        ctx.add("Fog or mist detected. Navigation and pace will be impacted. Ensure active lighting is ready.", "warning", "🌫️ VISIBILITY", THEME.SEMANTIC.WARNING, 1, true);
+      }
     }
   },
   TerrainAdvice: {
@@ -214,6 +236,13 @@ const AdviceModules = {
       }
       if ((ctx.activity || "").toLowerCase().includes("cycl") && ctx.maxWind >= 30) {
         ctx.add("High winds create instability on bikes. Maintain a firm grip and reduce speed on exposed descents.", "warning", "🚴 CYCLING STABILITY", THEME.SEMANTIC.WARNING, 1, true);
+      }
+    }
+  },
+  IntensityAdvice: {
+    check(ctx) {
+      if (ctx.isHighIntensity) {
+        ctx.add("High intensity mission detected. Energy and hydration requirements are significantly higher.", "tip", "⚡ EFFORT ALERT", THEME.PALETTE.ORANGE, 1, false);
       }
     }
   },

@@ -31,11 +31,6 @@ const WeatherProcessingService = {
     let explanation = "Base: 100\n";
     const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
-    if (isHighIntensity) { 
-      score -= APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY; 
-      explanation += `• -${APP_CONSTANTS.SCORE_THRESHOLDS.INTENSITY_PENALTY}: High intensity\n`; 
-    }
-
     let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
     let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
 
@@ -64,9 +59,10 @@ const WeatherProcessingService = {
     }
 
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-    if (minFeel <= T.THERMAL_FEEL_LOW || minTemp <= T.THERMAL_CRITICAL_LOW || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
+    // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now <= 2ºC Feel.
+    if (minFeel <= 2 || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
       const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
-      score -= 30; explanation += `• -30: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
+      score -= 25; explanation += `• -25: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;
     } else {
       const isWarm = isHighIntensity ? maxFeel >= T.THERMAL_ADVISORY_HIGH_INTENSITY : maxFeel >= T.THERMAL_ADVISORY_HIGH_NORMAL;
       const isChilly = minFeel < T.THERMAL_ADVISORY_LOW || minTemp < T.THERMAL_ADVISORY_LOW;
@@ -80,24 +76,10 @@ const WeatherProcessingService = {
 
     if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; }
     
-    if (isNight) {
-      const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
-      const h = Math.floor(nightMinutes / 60);
-      const m = Math.round(nightMinutes % 60);
-      const durationLabel = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m}m`;
-      const timeContext = nightMinutes ? ` (${durationLabel})` : "";
-
-      if (penalty > 0) {
-        score -= penalty;
-        explanation += `• -${penalty}: After Dark Activity${timeContext}\n`;
-      } else {
-        explanation += `• 💡 Evening Activity negligible${timeContext}\n`;
-      }
-    }
+    // Note: Intensity, Night, and Sleep penalties removed to align with forecast-only scoring policy.
     
     if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
     if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
-    if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; }
 
     score = Math.max(0, Math.min(100, score));
     let color = THEME.SEMANTIC.STABLE;
@@ -211,16 +193,17 @@ const WeatherProcessingService = {
 
     const isHeatStroke = (t >= (isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL)) && hum >= 70;
 
-    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW || isHeatStroke) {
+    // Aligned with AdviceEngine: Critical Cold is now 2ºC RealFeel and below.
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || f <= 2 || isHeatStroke) {
       severity = 2;
-      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? THEME.PALETTE.BLUE_DEEP : (t >= T.THERMAL_CRITICAL_HIGH ? THEME.PALETTE.RED : THEME.PALETTE.PINK);
+      color = (f <= 2) ? THEME.PALETTE.BLUE_DEEP : (t >= T.THERMAL_CRITICAL_HIGH ? THEME.PALETTE.RED : THEME.PALETTE.PINK);
 
       if (r >= T.RAIN_CRITICAL) reasons.push(` High Rain Risk (${r}%)`);
       if (w >= T.WIND_CRITICAL) reasons.push(` Wind ${windLabel}`);
       else if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
       if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push(` Heat (${f}º)`);
       if (isHeatStroke) reasons.push(` Heat Stroke Risk`);
-      if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(` Freezing (${f}º)`);
+      if (f <= 2) reasons.push(` Freezing (${f}º)`);
     } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
       severity = 1;
       if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = THEME.PALETTE.BLUE_MAIN;
