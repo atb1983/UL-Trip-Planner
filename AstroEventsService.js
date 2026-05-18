@@ -167,6 +167,26 @@ const AstroEventsService = {
       link: "https://neo.jpl.nasa.gov"
     });
 
+    // NEW: Event for "right now" (at the start of the mission window)
+    events.push({
+      name: "🌌 Conjunction: Jupiter & Saturn",
+      date: new Date(startDate.getTime()), // Right now, relative to startDate
+      type: "planet",
+      zhr: 0, // Not applicable for conjunction
+      dist: null,
+      link: "https://www.nasa.gov/solar-system/planets/jupiter/"
+    });
+
+    // NEW: Event for "tomorrow" (24 hours from the start of the mission window)
+    events.push({
+      name: "🌠 Meteor Shower: Alpha Centaurids",
+      date: new Date(startDate.getTime() + 24 * 60 * 60 * 1000), // Tomorrow, relative to startDate
+      type: "meteor",
+      zhr: 75, // High intensity
+      dist: null,
+      link: "https://www.amsmeteors.org/"
+    });
+
     // Meteor Showers (Peak Dates)
     addEvent("Quadrantids Meteor Shower", 0, 4, "meteor", 0, 120);
     addEvent("Lyrids Meteor Shower", 3, 22, "meteor", 0, 18);
