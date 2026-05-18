@@ -82,11 +82,16 @@ const WeatherProcessingService = {
     
     if (isNight) {
       const penalty = (nightMinutes !== undefined && nightMinutes < 15) ? 0 : ((nightMinutes < 45) ? 5 : 10);
+      const h = Math.floor(nightMinutes / 60);
+      const m = Math.round(nightMinutes % 60);
+      const durationLabel = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ""}` : `${m}m`;
+      const timeContext = nightMinutes ? ` (${durationLabel})` : "";
+
       if (penalty > 0) {
         score -= penalty;
-        explanation += `• -${penalty}: After Dark Activity${nightMinutes ? ' (' + Math.round(nightMinutes) + 'm)' : ''}\n`;
+        explanation += `• -${penalty}: After Dark Activity${timeContext}\n`;
       } else {
-        explanation += `• 💡 Evening Activity negligible (${Math.round(nightMinutes)}m)\n`;
+        explanation += `• 💡 Evening Activity negligible${timeContext}\n`;
       }
     }
     
