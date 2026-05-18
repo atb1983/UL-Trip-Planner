@@ -36,9 +36,9 @@ const SituationReportPresenter = {
     const navigationStepsHtml = this._renderNavigationSteps(sectionsConfig);
 
     // Determine the label for the first day based on startIdx
-    const firstDayLabel = (startIdx === 0) ? "NOW" : getMissionDayLabel(startIdx).name;
-    const firstDayIcon = (startIdx === 0) ? "🗓️" : getMissionDayLabel(startIdx).icon;
-    const d1Info = { name: firstDayLabel, icon: firstDayIcon, color: getMissionDayLabel(startIdx).color };
+    const firstDayLabel = (startIdx === 0) ? "NOW" : getTripDayLabel(startIdx).name;
+    const firstDayIcon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
+    const d1Info = { name: firstDayLabel, icon: firstDayIcon, color: getTripDayLabel(startIdx).color };
 
     const dateLabels = this._prepareDateLabels(weatherObj, startIdx, duration, d1Info);
     const act = activity.toLowerCase();
@@ -141,7 +141,7 @@ const SituationReportPresenter = {
       ? `🔄 Forecast Refreshed • ${updatedText}` 
       : updatedText;
       
-    const missionArrivalText = this._getMissionArrivalText(weatherObj, startIdx);
+    const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
 
     // Effort Indicator (Walk: 1, Hike: 2, Run/Cycle: 3)
     const intensityMap = { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 };
@@ -156,7 +156,7 @@ const SituationReportPresenter = {
     const adviceHtml = typeOrder.map(type => {
       const items = adviceList.filter(a => a.type === type);
       if (items.length === 0) return "";
-      const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title)).join("");
+      const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color)).join("");
       return SituationReportView.renderAdviceGroup(type, rows);
     }).join("");
 
@@ -168,7 +168,7 @@ const SituationReportPresenter = {
       tips: warningCount > 0 ? `${warningCount} PLANNING TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} ROCKET TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
-    const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : missionArrivalText;
+    const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
     const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice), isCurrentlyNight, daylightInfo, startIdx > 0, warningCount, warningTitles, score);
 
@@ -196,13 +196,13 @@ const SituationReportPresenter = {
 
     // Prepare Grouped Loadout for PDF and persistent Gear view
     const categories = [
-      { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-      { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
-      { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-      { id: 'nutrition', label: '🍎 Nutrition', color: '#2ecc71' },
-      { id: 'safety', label: '🩹 Care & Safety', color: '#e74c3c' },
-      { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
-      { id: 'other', label: '📦 Other', color: '#95a5a6' }
+      { id: 'clothing', label: '🧥 Clothing', color: THEME.PALETTE.ORANGE },
+      { id: 'dog', label: '🐾 Canine Gear', color: THEME.PALETTE.PURPLE_MAIN },
+      { id: 'sleep', label: '🛌 Sleep System', color: THEME.PALETTE.VIOLET },
+      { id: 'nutrition', label: '🍎 Nutrition', color: THEME.PALETTE.GREEN },
+      { id: 'safety', label: '🩹 Care & Safety', color: THEME.PALETTE.RED },
+      { id: 'base', label: '⚙️ Base Gear', color: THEME.PALETTE.BLUE_MAIN },
+      { id: 'other', label: '📦 Other', color: THEME.PALETTE.GRAY_SOFT }
     ];
     const grouped = {};
     const packedMap = PackingService.getPackedMap();
@@ -286,7 +286,7 @@ const SituationReportPresenter = {
         sections,
         sectionIcons: gridIcons,
         activity, duration, intensityIndicator, sleepMode,
-        startDay: getMissionDayLabel(startIdx),
+        startDay: getTripDayLabel(startIdx),
         group: { userWeight, dogComing, dogWeight },
         sectionsConfig,
         navigationStepsHtml, // Add this
@@ -331,7 +331,7 @@ const SituationReportPresenter = {
             event: activeToday ? { name: activeToday.name, type: activeToday.type, isHighIntensity: (activeToday.type === 'meteor' && (activeToday.zhr || 0) >= 60) || (activeToday.type === 'neo' && (activeToday.zhr || 0) >= 30) } : null,
             warningCount
           },
-          moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getMissionDayLabel(startIdx), 
+          moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
           intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
           navigationStepsHtml, // Also pass it here for the briefingHtml
@@ -344,7 +344,7 @@ const SituationReportPresenter = {
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
-      adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title)).join("")}</div>`,
+      adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title, a.color)).join("")}</div>`,
       weatherBriefingHtml: weatherBriefingHtml,
       solarRibbonHtml: solarRibbonHtml,
       gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
@@ -529,7 +529,7 @@ const SituationReportPresenter = {
     return { clothing, clothingReason, advice: terrainMsg || "No specific adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden }; //
   },
 
-  _getMissionArrivalText(weatherObj, startIdx) {
+  _getTripArrivalText(weatherObj, startIdx) {
     return startIdx === 0 ? "Starting Today" : `Starting in ${startIdx}d`;
   },
 

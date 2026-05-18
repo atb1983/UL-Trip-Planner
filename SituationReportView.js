@@ -2,7 +2,7 @@
  * SituationReportView: Pure HTML generation logic.
  */
 const SituationReportView = {
-  renderCard(text, type = 'info', title = '') {
+  renderCard(text, type = 'info', title = '', color = null) {
     // Map internal advice types to defined gear categories for thematic coloring
     const typeToCategory = {
       'warning': 'medical',    // Reddish
@@ -15,24 +15,24 @@ const SituationReportView = {
     };
 
     const category = typeToCategory[type] || 'logistics';
-    const cardColor = this.getCategoryColor(category);
-    const titleHtml = title ? `<div class="advice-card-title" style="color: ${cardColor}; font-weight: 900; font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
-    // Added 'dashboard-card-animate' class for the entrance animation
-    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; position: relative; overflow: visible;">${titleHtml}${text}</div>`;
+    const cardColor = color || this.getCategoryColor(category); // Use explicit color if provided, else category color
+    const titleHtml = title ? `<div class="advice-card-title" style="color: ${cardColor}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">${title}</div>` : '';
+    // Added 'dashboard-card-animate' class for the entrance animation, using THEME.SEMANTIC.BG_GLASS
+    return `<div class="advice-card advice-${type} dashboard-card-animate" style="border-left: 4px solid ${cardColor}; position: relative; overflow: visible; background: ${THEME.SEMANTIC.BG_GLASS};">${titleHtml}${text}</div>`;
   },
 
   /**
    * Renders a single advice entry as a light row.
    */
-  renderAdviceRow(text, type, title) {
+  renderAdviceRow(text, type, title, explicitColor = null) {
     const category = { 'warning':'medical', 'weather':'thermal', 'dog':'other', 'rural':'environment', 'tip':'strategy', 'nutrition':'nutrition', 'clothing':'logistics' }[type] || 'logistics';
-    const color = this.getCategoryColor(category);
+    const color = explicitColor || this.getCategoryColor(category); // Use explicit color if provided, else category color
     // Synchronize importance: Everything that is trip insight (not a general Rocket Tip) is important
     const isImportant = type !== 'tip';
     const importantBadge = isImportant ? `<span style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">ADVISORY</span>` : '';
-    const titleHtml = title ? `<div style="color: ${color}; font-size: 12px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
+    const titleHtml = title ? `<div style="color: ${color}; font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
     return `
-      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid rgba(255,255,255,0.05); border-top: 1px solid rgba(255,255,255,0.02);">
+      <div class="advice-row pulse-row dashboard-card-animate ${type === 'tip' ? 'rocket-tip-row' : ''}" style="background: ${THEME.SEMANTIC.BG_GLASS}; border-radius: 12px; padding: 14px; margin-bottom: 12px; border-left: 4px solid ${color}; border-bottom: none !important; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; border-right: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; border-top: 1px solid rgba(255,255,255,0.02);">
         ${titleHtml}<div style="opacity: 0.85; font-size: 13px; line-height: 1.5; color: #eee;">${text}</div>
       </div>`;
   },
@@ -64,9 +64,9 @@ const SituationReportView = {
     const color = this.getCategoryColor(category);
 
     return `
-      <div class="advice-group dashboard-card-animate" style="margin-bottom: 25px;">
+      <div class="advice-group dashboard-card-animate" style="margin-bottom: 25px;"> // No change here
         <div class="advice-group-header" style="display: flex; align-items: center; font-size: 10px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; margin-left: 5px;">
-          <span>${label}</span>
+          <span>${label}</span> // No change here
         </div>
         <div class="insight-sub-group">
           ${rowsHtml}
@@ -122,13 +122,13 @@ const SituationReportView = {
   renderTripReadyIndicator(isComplete, bgImg = "") {
     const hiddenClass = isComplete ? '' : 'hidden';
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
-    const bgStyle = bgImg ? `background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.4));`;
+    const bgStyle = bgImg ? `background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}99, ${THEME.PALETTE.BLACK_DEEP}CC), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, ${THEME.PALETTE.GREEN}26, ${THEME.SEMANTIC.BG_GLASS.replace('0.25', '0.4')});`;
     return `
-      <div id="ready-mission-summary-card" class="card ${hiddenClass} dashboard-card-animate" 
+      <div id="ready-trip-summary-card" class="card ${hiddenClass} dashboard-card-animate" 
            style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid ${nutritionColor}; 
                   margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 12px; ${bgStyle}">
         <div style="font-size: 48px; margin-bottom: 12px; position: relative; z-index: 1;">🚀</div>
-        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">READY TO GO</h3>
+        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">ADVENTURE READY</h3>
         <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9; position: relative; z-index: 1;">All your gear is ready. Have an amazing trip!</p>
       </div>
     `;
@@ -196,7 +196,7 @@ const SituationReportView = {
       return `
         <tr class="${isModified ? 'row-modified' : ''}">
           <td style="white-space:nowrap;"><b>${r.activity}</b></td>
-          <td style="white-space:nowrap;"><span class="badge-temp">${r.temp}</span></td>
+          <td style="white-space:nowrap;"><span class="badge-temp" style="font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BOLD};">${r.temp}</span></td>
           <td style="white-space:nowrap; text-transform:capitalize;"><small>${r.loadout}</small></td>
           <td class="gear-cell">${typeIcon} ${gearNickname ? `<b>${gearNickname}</b> <small style="opacity:0.6;">(${gearDisplay})</small>` : gearDisplay}</td>
           <td style="text-align:right; white-space:nowrap;">
@@ -209,7 +209,7 @@ const SituationReportView = {
     return `
       <div class="logic-manager-container">
         <table class="logic-table">
-          <thead>
+          <thead> // No change here
             <tr>
               <th>Activity</th><th>Temp</th><th>Mode</th><th>Current Suggestion</th><th>Actions</th>
             </tr>
@@ -220,8 +220,8 @@ const SituationReportView = {
       <style>
         .logic-manager-container { margin-top: 20px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; }
         .logic-table { width: 100%; border-collapse: collapse; font-size: 12px; background: rgba(0,0,0,0.2); }
-        .logic-table th { text-align: left; padding: 10px; background: rgba(255,255,255,0.05); color: ${baseColor}; text-transform: uppercase; }
-        .logic-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .logic-table th { text-align: left; padding: 10px; background: ${THEME.SEMANTIC.BORDER_LIGHT}; color: ${baseColor}; text-transform: uppercase; }
+        .logic-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; }
         .row-modified { background: rgba(230, 126, 34, 0.05); }
         .row-modified td:first-child::before { content: '●'; color: ${logisticsColor}; margin-right: 5px; }
         .badge-temp { background: #34495e; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
@@ -263,14 +263,14 @@ const SituationReportView = {
     const sunColor = APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD;
 
     return `
-      <div id="briefing-solar-ribbon" class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: bold; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
+      <div id="briefing-solar-ribbon" class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;"> // No change here
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
           <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Evening')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
           <span class="solar-times" style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
              ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
           </span>
         </div>
-        <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
+        <div style="height: 6px; background: ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
           <div class="solar-bar-inner" style="width: ${isDay ? pct : (now < w.sunriseRaw ? 0 : 100)}%; height: 100%; background: ${isDay || now < w.sunriseRaw ? sunColor : '#333'}; transition: all 1s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 10px ${isDay ? sunColor + '44' : 'transparent'};"></div>
         </div>
       </div>
@@ -283,21 +283,21 @@ const SituationReportView = {
   _getWeatherMetricStyle(val, type) {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     if (type === 'temp' || type === 'feel') {
-      if (val <= T.THERMAL_CRITICAL_LOW) return 'color: #3498db; font-weight: 800; opacity: 1;';
-      if (val < T.THERMAL_ADVISORY_LOW) return 'color: #5dade2; opacity: 1;';
-      if (val >= T.THERMAL_CRITICAL_HIGH) return 'color: #e74c3c; font-weight: 800; opacity: 1;';
-      if (val >= 28) return 'color: #f1c40f; opacity: 1;';
+      if (val <= T.THERMAL_CRITICAL_LOW) return `color: ${THEME.PALETTE.BLUE_MAIN}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
+      if (val < T.THERMAL_ADVISORY_LOW) return `color: ${THEME.PALETTE.BLUE_LIGHT}; opacity: 1;`;
+      if (val >= T.THERMAL_CRITICAL_HIGH) return `color: ${THEME.PALETTE.RED}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
+      if (val >= 28) return `color: ${THEME.PALETTE.GOLD}; opacity: 1;`;
     }
     if (type === 'wind') {
-      if (val >= T.WIND_CRITICAL) return 'color: #ff7675; font-weight: 800; opacity: 1;';
-      if (val >= T.WIND_ADVISORY) return 'color: #f1c40f; opacity: 1;';
+      if (val >= T.WIND_CRITICAL) return `color: ${THEME.PALETTE.PINK}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
+      if (val >= T.WIND_ADVISORY) return `color: ${THEME.PALETTE.GOLD}; opacity: 1;`;
     }
     if (type === 'rain') {
-      if (val >= T.RAIN_CRITICAL) return 'color: #ff7675; font-weight: 800; opacity: 1;';
-      if (val >= T.RAIN_ADVISORY) return 'color: #3498db; opacity: 1;';
+      if (val >= T.RAIN_CRITICAL) return `color: ${THEME.PALETTE.PINK}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
+      if (val >= T.RAIN_ADVISORY) return `color: ${THEME.PALETTE.BLUE_MAIN}; opacity: 1;`;
     }
     if (type === 'hum') {
-      if (val >= 85) return 'color: #9b59b6; opacity: 1;';
+      if (val >= 85) return `color: ${THEME.PALETTE.PURPLE_MAIN}; opacity: 1;`; // No specific bold for humidity
     }
     return '';
   },
@@ -365,11 +365,11 @@ const SituationReportView = {
       
       // Color Grading based on column context
       let colBg = 'transparent';
-      if (isNow) colBg = 'rgba(46, 204, 113, 0.08)';
-      else if (c.label.includes("MAX")) colBg = 'rgba(241, 196, 15, 0.04)';
-      else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = 'rgba(162, 155, 254, 0.04)';
+      if (isNow) colBg = `${THEME.PALETTE.GREEN}14`;
+      else if (c.label.includes("MAX")) colBg = `${THEME.PALETTE.GOLD}0A`;
+      else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = `${THEME.PALETTE.PURPLE_SOFT}0A`;
 
-      const accent = isNow ? '#2ecc71' : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? '#a29bfe' : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
+      const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
       const hasMeaningfulHazard = c.severity > 0 && c.hazard && c.hazard !== "No significant hazards detected";
@@ -496,7 +496,7 @@ const SituationReportView = {
     const daylightLabel = isCountdown ? "STARTING WINDOW" : (isNight ? "NIGHT WINDOW" : "DAYLIGHT WINDOW");
     const daylightIcon = isCountdown ? "⏱️" : (isNight ? "🌙" : "☀️");
     const accentColor = isNight ? "#a29bfe" : "#3498db";
-    const daylightHtml = daylightRemaining ? `
+    const daylightHtml = daylightRemaining ? ` // No change here
       <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${accentColor}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
         <div style="display: flex; flex-direction: column;">
           <span style="font-size: 9px; font-weight: 900; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
@@ -590,7 +590,7 @@ const SituationReportView = {
       timelineHtml += `
         <div style="${dayMargin} margin-bottom: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-size: 10px; font-weight: 900; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel}</span>
+            <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; ${headerStyle}">${dInfo.icon} ${dayLabel.toUpperCase()}</span>
             <span style="font-size: 9px; opacity: 0.4; font-family: monospace;">${dInfo.date}</span>
           </div>
                    ${summaryBoxesHtml}
@@ -639,7 +639,7 @@ const SituationReportView = {
           <div class="pulse-row" style="font-size: 11px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
             <span style="font-size: 12px;">${sevIcon}</span>
             <b style="font-family: monospace; opacity: 0.6; min-width: 80px;">${time}</b>
-            <span style="font-size: 14px;">${getHazardIcon(g.type)}</span>
+            <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.LG};">${getHazardIcon(g.type)}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
           </div>`;
       });
@@ -667,14 +667,14 @@ const SituationReportView = {
     const isNightAdventure = data.title === "NIGHT ADVENTURE"; // This is a condition, not a hazard
     
     const titleColor = isVisibilityHazard ? '#f1c40f' : (isNightAdventure ? '#a29bfe' : '#a29bfe'); // Yellow for hazard, purple for night, blue for normal visibility
-    const pulseClass = isVisibilityHazard ? 'vis-alert-pulse' : ''; // Only pulse for actual hazards
+    const pulseClass = isVisibilityHazard ? 'vis-alert-pulse' : ''; // Only pulse for actual hazards // No change here
 
     const content = `
       <div class="visibility-intel-body" style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px;">
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
-            <b class="${pulseClass}" style="font-size: 16px; color: ${titleColor}; text-transform: uppercase;">${data.title}</b><br>
+            <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title}</b><br>
             <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
@@ -710,13 +710,13 @@ const SituationReportView = {
     }
     
     const content = `
-      <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; flex-direction: column; gap: 8px;"> // No change here
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
           <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-          <div style="color: #3498db; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
+          <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
         </div>
         ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 10px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}
@@ -744,18 +744,18 @@ const SituationReportView = {
     const openAttr = hasWarnings ? 'open' : '';
 
     const minimizedLabel = `<span style="opacity: 0.6; font-weight: 400; font-size: 0.85em; margin-left: 8px;"> ${data.gearRange} SETUP</span>`;
-    const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background
+    const bgImg = "https://images.unsplash.com/photo-1526772662000-3f88f10405ff?auto=format&fit=crop&w=1200&q=80"; // Topo/Mountain background // No change here
 
     return `
-      <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(rgba(10,10,10,0.75), rgba(5,5,5,0.9)), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
+      <details class="gear-logic-collapsible" ${openAttr} style="background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}BF, ${THEME.PALETTE.BLACK_DEEP}E6), url('${bgImg}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: ${logisticsColor}; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> PLANNING LOGIC ${minimizedLabel}${warningIndicator}${overrideIndicator}
           </div>          
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
-          <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="color: ${nutritionColor}; font-size: 10px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
+          <div style="background: ${THEME.SEMANTIC.BORDER_LIGHT.replace('0.05', '0.03')}; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="color: ${nutritionColor}; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; margin-bottom: 4px; text-transform: uppercase;">🚀 Loadout</div>
             Selected <b>${data.gearRange}</b> adventure package${data.sleepTxt}.
           </div>
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
@@ -947,9 +947,9 @@ const SituationReportView = {
     const shieldArc = windSpeed >= 15 
       ? `, conic-gradient(from ${(windDeg - 22.5)}deg, transparent, rgba(162, 155, 254, 0.15) 22.5deg, rgba(162, 155, 254, 0.15) 45deg, transparent 67.5deg)`
       : "";
-
+    // Use THEME.PALETTE.BLACK_DEEP for the radial gradient
     const gridBorderStyle = (isStorm ? "border: 2px solid #ff7675;" : "border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 0 10px rgba(0,0,0,0.5);") +
-                           ` background: radial-gradient(circle, transparent 60%, rgba(52, 152, 219, 0.05) 61%, transparent 65%), ${shieldArc} radial-gradient(circle, #151515 0%, #050505 100%);`;
+                           ` background: radial-gradient(circle, transparent 60%, ${THEME.PALETTE.BLUE_MAIN}0D 61%, transparent 65%), ${shieldArc} radial-gradient(circle, ${THEME.PALETTE.BLACK_DEEP.replace('#050505', '#151515')} 0%, ${THEME.PALETTE.BLACK_DEEP} 100%);`;
 
     // Context-aware Shelter Logic
     let sExpLong = "";
@@ -979,7 +979,7 @@ const SituationReportView = {
         `</div>` +
         `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Adventure Advice</small>` +
-          `<div style="font-size: 17px; line-height: 1.6; color: #fff;">` +
+          `<div style="font-size: ${TYPOGRAPHY.FONT_SIZES.LG}; line-height: 1.6; color: ${THEME.PALETTE.WHITE};">` +
             `💡 ${isOvernight ? `Around sunset, wind will be from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Set your shelter ⛺ with the back to the <b>${compass}</b> for the best stability. <br><br>${tarpTip}` : `Wind is from the <b>${compass}</b> at <b>${windSpeed}km/h</b>. Consider this when picking your path.`}${terrainShieldHtml}` +
           `</div>` +
         `</div>` +
@@ -1016,9 +1016,9 @@ const SituationReportView = {
     const tSum = summaries.temp ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.temp.max)}° / ${Math.round(summaries.temp.min)}°</small>` : "";
     const rSum = summaries.rain !== undefined ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.rain)}% PEAK</small>` : "";
     const wSum = summaries.wind !== undefined ? `<small style="display:block; opacity:0.6; font-size:8px; margin-top:2px;">${Math.round(summaries.wind)} km/h</small>` : "";
-
+    // Use THEME.SEMANTIC.BORDER_LIGHT for button backgrounds
     const stormClass = isStormAlert ? 'storm-alert' : ''; // New: Add storm-alert class
-
+    // Use THEME.SEMANTIC.BORDER_LIGHT for button backgrounds
     return `
       <div class="trends-widget ${stormClass}" style="margin-top: 8px;">
         <div class="trends-nav" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
@@ -1159,7 +1159,7 @@ const SituationReportView = {
       const alertBadgeHtml = isHazard ? `<span style="background: ${day.daySummarySeverity.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
       const rowStyle = isNow 
-        ? 'border: 1px solid rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.08); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);' 
+        ? `border: 1px solid ${THEME.PALETTE.GREEN}66; background: ${THEME.PALETTE.GREEN}14; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);` 
         : 'border-bottom: 1px solid rgba(255,255,255,0.08);';
 
       return ` 
@@ -1435,7 +1435,7 @@ const SituationReportView = {
     const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
     return `
       <style>
-        .loc-tabs { display: flex; gap: 8px; margin-bottom: 20px; background: rgba(255,255,255,0.03); padding: 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        .loc-tabs { display: flex; gap: 8px; margin-bottom: 20px; background: ${THEME.SEMANTIC.BORDER_LIGHT.replace('0.05', '0.03')}; padding: 4px; border-radius: 12px; border: 1px solid ${THEME.SEMANTIC.BORDER_LIGHT}; font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; }
         .loc-tab { flex: 1; padding: 12px; border: none; background: transparent; color: #777; font-weight: 800; cursor: pointer; border-radius: 8px; transition: 0.3s; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
         .loc-tab.active { background: ${navColor}; color: #fff; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3); }
         .loc-modern-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; display: flex; transition: 0.3s; height: 130px; margin-bottom: 12px; }

@@ -95,9 +95,9 @@ const WeatherProcessingService = {
     if (duration === 'overnight' && sleepMode === 'ultralight') { score -= 5; explanation += "• -5: Ultralight Sleep Risk\n"; }
 
     score = Math.max(0, Math.min(100, score));
-    let color = "#2ecc71";
-    if (maxSeverity === 2 || score <= 50) color = "#e74c3c";
-    else if (maxSeverity === 1 || score <= 80) color = "#f1c40f";
+    let color = THEME.SEMANTIC.STABLE;
+    if (maxSeverity === 2 || score <= 50) color = THEME.SEMANTIC.CRITICAL;
+    else if (maxSeverity === 1 || score <= 80) color = THEME.SEMANTIC.CAUTION;
 
     // Generate textual recommendation based on safety score and severity
     let recommendation = "STABLE: Optimal Conditions.";
@@ -205,7 +205,7 @@ const WeatherProcessingService = {
 
     if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
       severity = 2;
-      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? '#1c4595' : '#ff7675';
+      color = (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) ? THEME.PALETTE.BLUE_DEEP : THEME.PALETTE.PINK;
 
       if (r >= T.RAIN_CRITICAL) reasons.push(` High Rain Risk (${r}%)`);
       if (w >= T.WIND_CRITICAL) reasons.push(` Wind ${windLabel}`);
@@ -214,9 +214,9 @@ const WeatherProcessingService = {
       if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push(` Freezing (${f}º)`);
     } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
       severity = 1;
-      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = "#3498db";
-      else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = "#e67e22";
-      else color = '#f1c40f';
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) color = THEME.PALETTE.BLUE_MAIN;
+      else if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) color = THEME.PALETTE.ORANGE;
+      else color = THEME.PALETTE.GOLD;
 
       if (r >= T.RAIN_ADVISORY) reasons.push(` Rain Risk (${r}%)`);
       if (w >= T.WIND_ADVISORY) reasons.push(` Breezy ${windLabel}`);
