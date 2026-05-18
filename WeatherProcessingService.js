@@ -96,18 +96,19 @@ const WeatherProcessingService = {
 
     score = Math.max(0, Math.min(100, score));
     let color = THEME.SEMANTIC.STABLE;
-    if (maxSeverity === 2 || score <= 50) color = THEME.SEMANTIC.CRITICAL;
-    else if (maxSeverity === 1 || score <= 80) color = THEME.SEMANTIC.CAUTION;
+    let label = "OPTIMAL";
+    if (maxSeverity === 2 || score <= 50) { color = THEME.SEMANTIC.CRITICAL; label = "CRITICAL"; }
+    else if (maxSeverity === 1 || score <= 80) { color = THEME.SEMANTIC.CAUTION; label = "CAUTION"; }
 
     // Generate textual recommendation based on safety score and severity
-    let recommendation = "STABLE: Optimal Conditions.";
-    if (maxSeverity === 2 || score <= 50) recommendation = "CRITICAL: Avoid if possible.";
-    else if (score < 70) recommendation = "ALERT: Challenging Conditions.";
-    else if (maxSeverity === 1 || score < 90) recommendation = "CAUTION: Good Conditions.";
+    let recommendation = "OPTIMAL: Stable Conditions.";
+    if (label === "CRITICAL") recommendation = "CRITICAL: Avoid if possible.";
+    else if (score < 70) { recommendation = "ALERT: Challenging Conditions."; label = "ALERT"; }
+    else if (label === "CAUTION" || score < 90) { recommendation = "CAUTION: Good Conditions."; label = "CAUTION"; }
 
     return { 
       missionScore: score, scoreExplanation: explanation, scoreColor: color, generalAdvice: recommendation,
-      value: score, explanation: explanation, color: color,
+      value: score, explanation: explanation, color: color, label: label,
       pulseClass: (maxSeverity === 2 || score < 40) ? "vis-alert-pulse" : "",
       alertIcon: (maxSeverity === 2 || score < 40) ? "⚠️ " : ""
     };
