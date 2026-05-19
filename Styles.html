@@ -140,6 +140,20 @@
       opacity: 1;
       bottom: 125%;
     }
+    
+    /* Global Floating Tooltip System Support */
+    .floating-tooltip {
+      visibility: visible !important;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.1s ease;
+      pointer-events: auto !important; /* Allow interaction with buttons inside */
+      background: #1a1a1a !important; /* Solid background for visibility */
+      border: 1px solid rgba(255,255,255,0.25) !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.9) !important;
+    }
+    .floating-tooltip.visible {
+      opacity: 1 !important;
+    }
 
     /* Tooltip Alignment Fixes */
     .tooltip-left .custom-tooltip { left: 0; transform: none; }
@@ -725,16 +739,11 @@
 
      /* Location Tooltip Specifics (For more control) */
     .location-tooltip.floating-tooltip {
-      max-width: 300px;
-      background: linear-gradient(145deg, #1c1c1c, #0a0a0a);
-      border-color: rgba(255,255,255,0.2);
-      border-left: 4px solid var(--accent);
+      border-left: 4px solid var(--accent) !important;
       padding: 16px;
-      border-radius: 12px;
-      box-shadow: 0 15px 45px rgba(0,0,0,0.8);
-      font-size: 13px;
-      pointer-events: auto;
+      max-width: 320px;
     }
+    
     .location-tooltip.floating-tooltip b {
       color: var(--accent);
       display: block;
