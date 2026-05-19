@@ -77,15 +77,24 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const hasW = !!r.weather?.current;
 
+    const weatherAndAstroBadgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
+  const badgesOverlayHtml = weatherAndAstroBadgesHtml ? `
+    <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
+      ${weatherAndAstroBadgesHtml}
+    </div>` : '';
+
   const weatherSummaryHtml = hasW ? 
-    `<div class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; cursor: help; margin-bottom: auto;">
-      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">${weatherHazardBadge}${weatherIcon}</span>
+ `<div style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; margin-bottom: auto;">
+      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">
+        ${badgesOverlayHtml}
+        ${weatherIcon}
+      </span>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
         ${r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
       </div>
-      <div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left;">${r.gearLogistics?.weatherTooltip || 'Weather context unavailable.'}${fSum?.hasHazard ? `\n\n<b>⚠️ FORECAST ALERTS:</b>\n${fSum.titles.map(t => '• ' + t).join('\n')}` : ''}</div>
     </div>` : '';
+
 
   const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" title="Shuffle background">🔀</button>` : '';
   const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...</div>` : '';
