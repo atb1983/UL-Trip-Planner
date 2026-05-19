@@ -54,7 +54,7 @@ const TripSummaryCardComponent = {
     let briefingCardClasses = `briefing briefing-${data.severityColor}`;
     if (data.maxGeneralAlertSeverity === 2 || data.maxForecastAlertSeverity === 2) {
       briefingCardClasses += ' briefing-critical-alert';
-    }
+    } 
     const mockBadge = (data.modeLabel === "Simulation") ? `<span class="mock-badge" style="font-size: 10px; background: rgba(241, 196, 15, 0.1); color: #f1c40f; padding: 3px 8px; border-radius: 4px; margin-left: 8px;">MOCK DATA</span>` : '';
 
     // Data Staleness Logic (Threshold: 1 Hour)
@@ -93,7 +93,7 @@ const TripSummaryCardComponent = {
     const briefingTitle = `
       <div class="briefing-header" style="position: relative; overflow: visible;">
         <div class="shuffle-bg-btn has-tooltip" onclick="globalShuffleBriefingBg(event)" title="New Background">
-          🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>
+          🎲
         </div>
         <div class="briefing-bg-overlay" style="opacity: 0.08; font-size: 220px;">${actEmoji}</div>
         <div class="briefing-bg-overlay-secondary" style="opacity: 0.04; font-size: 160px; position: absolute; right: -20px; bottom: -40px; pointer-events: none; z-index: 1;">🧭</div>

@@ -134,7 +134,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         </span>
         <div class="custom-tooltip" style="width: 150px;">          
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
-            <button class="edit-location-btn" onclick="globalOpenWindowQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE WINDOW</button>
+            <button class="edit-location-btn" onclick="event.stopPropagation(); if(window.globalCloseAllTooltips) window.globalCloseAllTooltips(); globalOpenWindowQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE WINDOW</button>
           </div>
         </div>
       </div>
@@ -152,14 +152,16 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip tooltip-bottom">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
           <div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-            <span onclick="globalOpenLocationQuickEditor(event)" style="cursor: pointer;">
-              📍 ${location}<span class="edit-pencil">✏️</span>
-            </span>
+              📍 ${location}<span class="edit-pencil">✏️</span>            
             <div class="location-tooltip">
               ${fullLocationTooltip}
-              <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
-                <button class="edit-location-btn" onclick="globalOpenLocationQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE LOCATION</button>
-              </div>
+    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
+      <button class="edit-location-btn" 
+              onclick="event.stopPropagation(); if(window.globalCloseAllTooltips) window.globalCloseAllTooltips(); globalOpenLocationQuickEditor(event)" 
+              style="width: 100%; gap: 8px; font-weight: 800;">
+        ✏️ CHANGE LOCATION
+      </button>
+    </div>
             </div>
           </div>
           <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.map(p => `<span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ')}</div>
