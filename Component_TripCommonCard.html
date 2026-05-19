@@ -123,24 +123,24 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const missionSpecsHtml = r.briefing ? `
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-        <span onclick="globalEditMissionDate(event)" style="cursor: pointer;">
+        <span onclick="globalOpenWindowQuickEditor(event)" style="cursor: pointer;">
           <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<span class="edit-pencil">✏️</span>
         </span>
         <div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div>
       </div>
       <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-        <span onclick="globalEditMissionDate(event)" style="cursor: pointer;">
+        <span onclick="globalOpenWindowQuickEditor(event)" style="cursor: pointer;">
           <span class="mission-card-spec-icon">🕒</span> ${durationLabel}<span class="edit-pencil">✏️</span>
         </span>
         <div class="custom-tooltip" style="width: 150px;">
           Planned trip duration.
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
-            <button class="edit-location-btn" onclick="globalEditMissionDate(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE DATE</button>
+            <button class="edit-location-btn" onclick="globalOpenWindowQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE WINDOW</button>
           </div>
         </div>
       </div>
       <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-        <span onclick="globalEditMissionCrew(event)" style="cursor: pointer;">
+        <span onclick="globalOpenCrewQuickEditor(event)" style="cursor: pointer;">
           👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<span class="edit-pencil">✏️</span>
         </span>
         <div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
