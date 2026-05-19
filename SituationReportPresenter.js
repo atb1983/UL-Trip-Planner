@@ -309,6 +309,7 @@ const SituationReportPresenter = {
       gridIcons.push(data.icon);
     });
 
+    const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
     const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, weatherMode === 'mock');
 
