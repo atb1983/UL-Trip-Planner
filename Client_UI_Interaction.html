@@ -932,21 +932,161 @@ window.setDuration = globalSetDuration;
 window.globalSetDuration = globalSetDuration;
 
 
-function globalToggleScoreTooltip(event, el) { _handleTooltipToggle(event, el, 'mission-score-badge'); }
-window.toggleScoreTooltip = globalToggleScoreTooltip;
+let activeFloatingTooltip = null;
 
-function globalToggleCustomTooltip(event, el) { _handleTooltipToggle(event, el, 'has-tooltip'); }
-window.toggleCustomTooltip = globalToggleCustomTooltip;
+/**
+ * Shows a dynamically positioned tooltip, appended to document.body.
+ * This bypasses z-index and overflow issues of parent containers.
+ * @param {HTMLElement} targetElement - The element the tooltip is anchored to.
+ * @param {string} tooltipHtml - The HTML content of the tooltip.
+ * @param {string} baseTooltipClass - The base CSS class for the tooltip (e.g., 'custom-tooltip', 'score-tooltip').
+ */
+function globalShowFloatingTooltip(targetElement, tooltipHtml, baseTooltipClass) {
+  // Hide any existing floating tooltip
+  if (activeFloatingTooltip) {
+    document.body.removeChild(activeFloatingTooltip);
+    activeFloatingTooltip = null;
+  }
 
-function _handleTooltipToggle(event, el, className) {
+  const rect = targetElement.getBoundingClientRect();
+  const scrollX = window.scrollX || window.pageXOffset;
+  const scrollY = window.scrollY || window.pageYOffset;
+
+  const floatingTooltip = document.createElement('div');
+  floatingTooltip.className = `${baseTooltipClass} floating-tooltip`; // Add a new class for floating behavior
+  floatingTooltip.innerHTML = tooltipHtml;
+
+  // Append to body first to get its computed width/height
+  document.body.appendChild(floatingTooltip);
+  const tooltipRect = floatingTooltip.getBoundingClientRect();
+
+  let top, left;
+  const offset = 10; // Distance from the target element
+
+  // Vertical positioning
+  if (targetElement.classList.contains('tooltip-bottom')) {
+    top = rect.bottom + scrollY + offset;
+  } else {
+    // Default to top
+    top = rect.top + scrollY - tooltipRect.height - offset;
+  }
+
+  // Horizontal positioning
+  if (targetElement.classList.contains('tooltip-left')) {
+    left = rect.left + scrollX;
+  } else if (targetElement.classList.contains('tooltip-right')) {
+    left = rect.right + scrollX - tooltipRect.width;
+  } else {
+    // Default to center
+    left = rect.left + scrollX + (rect.width / 2) - (tooltipRect.width / 2);
+  }
+
+  // Basic viewport collision detection and adjustment
+  // Adjust left if it goes off screen to the left
+  if (left < scrollX) {
+    left = scrollX + 5; // 5px padding from left edge
+  }
+  // Adjust left if it goes off screen to the right
+  if (left + tooltipRect.width > window.innerWidth + scrollX) {
+    left = window.innerWidth + scrollX - tooltipRect.width - 5; // 5px padding from right edge
+  }
+
+  // Adjust top if it goes off screen to the top (flip to bottom)
+  if (top < scrollY && !targetElement.classList.contains('tooltip-bottom')) {
+    top = rect.bottom + scrollY + offset;
+    // Also adjust the arrow if it were visible, but we hide it for floating tooltips
+  }
+
+  floatingTooltip.style.top = `${top}px`;
+  floatingTooltip.style.left = `${left}px`;
+  floatingTooltip.style.position = 'absolute';
+  floatingTooltip.style.zIndex = '99999'; // Ensure it's on top of everything
+
+  // Add a class to trigger visibility transition
+  floatingTooltip.classList.add('visible');
+
+  activeFloatingTooltip = floatingTooltip;
+}
+
+/**
+ * Hides and removes the currently active floating tooltip.
+ */
+function globalHideFloatingTooltip() {
+  if (activeFloatingTooltip) {
+    // Trigger fade out animation before removing
+    activeFloatingTooltip.classList.remove('visible');
+    // Remove after transition
+    setTimeout(() => {
+      if (activeFloatingTooltip && activeFloatingTooltip.parentNode) {
+        document.body.removeChild(activeFloatingTooltip);
+      }
+      activeFloatingTooltip = null;
+    }, 200); // Match CSS transition duration
+  }
+}
+
+/**
+ * Toggles the visibility of a custom tooltip, now using the floating mechanism.
+ * @param {Event} event - The click event.
+ * @param {HTMLElement} el - The element with the 'has-tooltip' or 'mission-score-badge' class.
+ */
+function globalToggleCustomTooltip(event, el) {
   if (event) event.stopPropagation();
   // Ensure only ONE tooltip is open globally
   // Targeted selector ensures we don't accidentally deselect navigation buttons or packed items
   document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
     if (activeEl !== el) activeEl.classList.remove('tooltip-open');
   });
-  el.classList.toggle('tooltip-open');
+
+  // Determine if the clicked element has a tooltip and its content
+  const tooltipContentEl = el.querySelector('.custom-tooltip') || el.querySelector('.score-tooltip') || el.querySelector('.location-tooltip');
+  if (!tooltipContentEl) return;
+
+  let baseTooltipClass = 'custom-tooltip';
+  if (tooltipContentEl.classList.contains('score-tooltip')) {
+    baseTooltipClass = 'score-tooltip';
+  } else if (tooltipContentEl.classList.contains('location-tooltip')) {
+    baseTooltipClass = 'location-tooltip';
+  }
+
+  // If this element's tooltip is already open, close it
+  if (el.classList.contains('tooltip-open')) {
+    el.classList.remove('tooltip-open');
+    globalHideFloatingTooltip();
+  } else {
+    // Close any other open tooltips (both CSS-driven and floating)
+    document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
+      activeEl.classList.remove('tooltip-open');
+    });
+    globalHideFloatingTooltip(); // Ensure any previous floating tooltip is removed
+
+    // Open this tooltip
+    el.classList.add('tooltip-open');
+    globalShowFloatingTooltip(el, tooltipContentEl.innerHTML, baseTooltipClass);
+  }
 }
+window.globalToggleCustomTooltip = globalToggleCustomTooltip;
+window.toggleCustomTooltip = globalToggleCustomTooltip; // For backward compatibility
+window.globalToggleScoreTooltip = globalToggleCustomTooltip; // Unify score tooltip handling
+window.toggleScoreTooltip = globalToggleCustomTooltip; // For backward compatibility
+
+// Modify globalCloseAllTooltips to also hide the floating tooltip
+const originalGlobalCloseAllTooltips = window.globalCloseAllTooltips;
+window.globalCloseAllTooltips = function() {
+  originalGlobalCloseAllTooltips();
+  globalHideFloatingTooltip();
+}
+
+// Add a global click listener to close tooltips when clicking outside
+document.addEventListener('click', (event) => {
+  // Check if the click is outside any tooltip trigger and outside the floating tooltip itself
+  if (activeFloatingTooltip && !event.target.closest('.has-tooltip') && !event.target.closest('.mission-score-badge') && !event.target.closest('.floating-tooltip')) {
+    globalHideFloatingTooltip();
+    document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
+      activeEl.classList.remove('tooltip-open');
+    });
+  }
+});
 
 function globalClearLocation() { // Global function
   const locIn = document.getElementById('loc-in');
