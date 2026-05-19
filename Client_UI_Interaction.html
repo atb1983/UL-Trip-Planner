@@ -2206,6 +2206,67 @@ window.globalOpenLoadoutQuickEditor = globalOpenLoadoutQuickEditor;
 window.globalEditMissionLoadout = globalOpenLoadoutQuickEditor;
 
 /**
+ * Opens a quick editor popover for the mission activity.
+ */
+function globalOpenActivityQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const currentActivity = lastApiResult?.activity || "Hiking 🏔️";
+
+  modalTitle.innerText = "🏃 ACTIVITY SELECTION";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <p style="font-size: 13px; color: #888; margin-bottom: 25px; text-align: center; line-height: 1.5;">Select the primary activity for your mission.</p>
+      
+      <div id="quick-activity-opts" class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px;">
+        <div class="option-opt ${currentActivity === 'Walk 🚶' ? 'active' : ''}" 
+             onclick="globalSetMissionActivity('Walk 🚶');" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🚶</span>
+          <div style="font-weight: 800; font-size: 14px;">WALK</div>
+        </div>
+        <div class="option-opt ${currentActivity === 'Hiking 🏔️' ? 'active' : ''}" 
+             onclick="globalSetMissionActivity('Hiking 🏔️');" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🏔️</span>
+          <div style="font-weight: 800; font-size: 14px;">HIKE</div>
+        </div>
+        <div class="option-opt ${currentActivity === 'Cycling 🚴' ? 'active' : ''}" 
+             onclick="globalSetMissionActivity('Cycling 🚴');" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🚴</span>
+          <div style="font-weight: 800; font-size: 14px;">CYCLE</div>
+        </div>
+        <div class="option-opt ${currentActivity === 'Running 🏃' ? 'active' : ''}" 
+             onclick="globalSetMissionActivity('Running 🏃');" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🏃</span>
+          <div style="font-weight: 800; font-size: 14px;">RUN</div>
+        </div>
+      </div>
+      <button onclick="globalCloseWebAppModal()" style="background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalOpenActivityQuickEditor = globalOpenActivityQuickEditor;
+
+/**
+ * Sets the mission activity and navigates to step 1 to replan.
+ * @param {string} activity - The selected activity value.
+ */
+function globalSetMissionActivity(activity) {
+  window.globalSetActivity(activity); // Set the selected activity
+  window.globalShowToast(`Recalculating trip for ${activity}...`, "info");
+  window.globalCloseWebAppModal();
+  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing'); // Force refresh, show loader, stay on current tab
+}
+window.globalSetMissionActivity = globalSetMissionActivity;
+
+/**
  * Adds a temporary highlight effect to the crew weight input fields.
  */
 function highlightCrewWeightFields() {
