@@ -2120,9 +2120,8 @@ window._confirmEditMissionLocation = _confirmEditMissionLocation;
  */
 function globalEditMissionDate(event) {
   if (event) event.stopPropagation();
-  window.globalBackToWizard(); // Reset the current trip state
-  window.globalChangeStep(3); // Navigate directly to step 3 (duration selection)
-  window.globalShowToast("Date selection active.", "info");
+  // Directly open the quick editor for the time window
+  globalOpenWindowQuickEditor(event);
 }
 window.globalEditMissionDate = globalEditMissionDate;
 
@@ -2253,6 +2252,142 @@ function globalOpenActivityQuickEditor(event) {
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
 window.globalOpenActivityQuickEditor = globalOpenActivityQuickEditor;
+
+/**
+ * Opens a quick editor popover for the mission time window (Date & Duration).
+ */
+function globalOpenWindowQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const currentIdx = lastApiResult?.startDate || "0";
+  const currentDur = lastApiResult?.duration || "day";
+
+  modalTitle.innerText = "🗓️ TIME WINDOW";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <div style="margin-bottom: 25px;">
+        <label style="font-size: 10px; color: var(--accent); margin-bottom: 12px; display: block;">STARTING DATE</label>
+        <div id="quick-date-opts" class="option-grid" style="grid-template-columns: repeat(4, 1fr); gap: 8px;">
+          <div class="option-opt ${currentIdx === '0' ? 'active' : ''}" onclick="globalSetMissionWindow('0', null);" style="padding: 10px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">🗓️</span>
+            <div style="font-size: 9px;">TODAY</div>
+          </div>
+          <div class="option-opt ${currentIdx === '1' ? 'active' : ''}" onclick="globalSetMissionWindow('1', null);" style="padding: 10px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">⏭️</span>
+            <div style="font-size: 9px;">TOMORROW</div>
+          </div>
+          <div class="option-opt ${currentIdx === '2' ? 'active' : ''}" onclick="globalSetMissionWindow('2', null);" style="padding: 10px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">📅</span>
+            <div style="font-size: 9px;">+2 DAYS</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 25px;">
+        <label style="font-size: 10px; color: var(--accent); margin-bottom: 12px; display: block;">TRIP DURATION</label>
+        <div id="quick-dur-opts" class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
+          <div class="option-opt ${currentDur === 'quick' ? 'active' : ''}" onclick="globalSetMissionWindow(null, 'quick');" style="padding: 12px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">⏱️</span>
+            <div style="font-size: 9px;">QUICK</div>
+          </div>
+          <div class="option-opt ${currentDur === 'day' ? 'active' : ''}" onclick="globalSetMissionWindow(null, 'day');" style="padding: 12px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">☀️</span>
+            <div style="font-size: 9px;">FULL DAY</div>
+          </div>
+          <div class="option-opt ${currentDur === 'overnight' ? 'active' : ''}" onclick="globalSetMissionWindow(null, 'overnight');" style="padding: 12px 4px; border-radius: 10px;">
+            <span style="font-size: 20px; margin-bottom: 4px;">🌙</span>
+            <div style="font-size: 9px;">OVERNIGHT</div>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="globalCloseWebAppModal()" style="background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalOpenWindowQuickEditor = globalOpenWindowQuickEditor;
+
+/**
+ * Updates Date or Duration and recalculates in place.
+ */
+function globalSetMissionWindow(dateIdx, durVal) {
+  if (dateIdx !== null) window.globalSetStartDate(dateIdx);
+  if (durVal !== null) window.globalSetDuration(durVal);
+  
+  window.globalShowToast("Recalculating window settings...", "info");
+  window.globalCloseWebAppModal();
+  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+}
+window.globalSetMissionWindow = globalSetMissionWindow;
+
+/**
+ * Opens a quick editor popover for crew weights and dog status.
+ */
+function globalOpenCrewQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const uW = document.getElementById('user-weight-in')?.value || 75;
+  const dW = document.getElementById('dog-weight-in')?.value || 20;
+  const dC = document.getElementById('dog-coming')?.checked || false;
+
+  modalTitle.innerText = "👥 CREW STATS";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <div class="stat-row" style="margin-bottom: 15px;">
+        <span class="label-text">👤 USER WEIGHT</span>
+        <div class="input-badge">
+          <input type="number" id="quick-user-weight" value="${uW}">
+          <span class="unit-text">kg</span>
+        </div>
+      </div>
+      <div class="stat-row" style="margin-bottom: 25px;">
+        <span class="label-text">🐾 DOG COMING?</span>
+        <div style="display: flex; gap: 8px;">
+          <button id="quick-dog-no" onclick="this.classList.add('active'); document.getElementById('quick-dog-yes').classList.remove('active'); document.getElementById('quick-dog-box').classList.add('hidden');" class="tab-btn ${!dC ? 'active' : ''}" style="margin:0; font-size:10px;">NO</button>
+          <button id="quick-dog-yes" onclick="this.classList.add('active'); document.getElementById('quick-dog-no').classList.remove('active'); document.getElementById('quick-dog-box').classList.remove('hidden');" class="tab-btn ${dC ? 'active' : ''}" style="margin:0; font-size:10px;">YES</button>
+        </div>
+      </div>
+      <div id="quick-dog-box" class="stat-row ${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: rgba(155, 89, 182, 0.05); border-color: rgba(155, 89, 182, 0.2);">
+        <span class="label-text" style="color: #9b59b6;">🐾 DOG WEIGHT</span>
+        <div class="input-badge">
+          <input type="number" id="quick-dog-weight" value="${dW}">
+          <span class="unit-text">kg</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
+        <button onclick="globalSaveCrewQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">APPLY CHANGES</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalOpenCrewQuickEditor = globalOpenCrewQuickEditor;
+
+function globalSaveCrewQuickEditor() {
+  const uW = document.getElementById('quick-user-weight').value;
+  const dW = document.getElementById('quick-dog-weight').value;
+  const dC = document.getElementById('quick-dog-yes').classList.contains('active');
+
+  const uIn = document.getElementById('user-weight-in');
+  const dIn = document.getElementById('dog-weight-in');
+  if (uIn) uIn.value = uW;
+  if (dIn) dIn.value = dW;
+  window.globalSetDogComing(dC);
+
+  window.globalShowToast("Recalculating nutrition and logistics...", "info");
+  window.globalCloseWebAppModal();
+  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+}
+window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
+
 
 /**
  * Sets the mission activity and navigates to step 1 to replan.
