@@ -309,7 +309,6 @@ const SituationReportPresenter = {
       gridIcons.push(data.icon);
     });
 
-    const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
     const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, weatherMode === 'mock');
 
@@ -382,33 +381,7 @@ const SituationReportPresenter = {
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
-      environmentalTrendsBg: environmentalTrendsBg,
-      briefingHtml: (
-        `<div class="shuffle-bg-btn has-tooltip" onclick="globalShuffleBriefingBg(event)" title="New Background">` +
-          `🎲<div class="custom-tooltip" style="width: 110px; right: 0; left: auto; transform: none;">New Background</div>` +
-        `</div>` +
-        TripSummaryCardComponent.renderBriefing({ // Pass check.temp to getWeatherEmoji
-          score: score, 
-          modeLabel, location, updateInfo, severityColor: severityClass, activityIcon: actEmoji, 
-          currentWeather: { 
-            temp: check.temp, condition: check.condition || "Clear",
-            icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
-            event: activeEvents.length > 0 ? { name: activeEvents[0].name, type: activeEvents[0].type, date: activeEvents[0].date, isHighIntensity: (activeEvents[0].type === 'meteor' && (activeEvents[0].zhr || 0) >= 60) || (activeEvents[0].type === 'neo' && (activeEvents[0].zhr || 0) >= 30) } : null,
-            warningCount: warningCount
-          },
-          moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
-          intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,
-          deployedAt,
-          solarRibbonHtml: solarRibbonHtml,
-          missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
-          maxGeneralAlertSeverity: maxGeneralAlertSeverity,
-          maxForecastAlertSeverity: maxForecastAlertSeverity,
-          backgroundImage: environmentalTrendsBg,
-          coords: coords,
-          pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml }
-        }) +
-        `<script>if(typeof globalPrefillBriefingBackground === 'function') globalPrefillBriefingBackground('${activity.replace(/'/g, "\\'")}', ${level}, '${(check.condition || "").replace(/'/g, "\\'")}');</script>`
-      ),
+      environmentalTrendsBg: environmentalTrendsBg,     
       sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
