@@ -522,6 +522,10 @@ const SituationReportPresenter = {
       currentCondition: weatherObj?.current?.condition,
       currentWeatherIcon: WeatherProcessingService.getWeatherEmoji(weatherObj?.current?.condition, isCurrentlyNight)
     };
+    
+     const enrichedMeta = globalEnrichLocationMetadata(locationDetails.name);
+      Object.assign(locationDetails, enrichedMeta); // Merge enriched data
+
     // Reflect the actual time the mission starts (Now vs future arrival window)
     const startTs = (startIdx === 0) ? (weatherObj.current.dt || now) : arrivalDay.dt;
     const missionStartTime = new Date(startTs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
