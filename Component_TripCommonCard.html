@@ -130,7 +130,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         </div>
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">SAFETY SCORE</small>
-          <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
+          <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${(typeof score === 'number' && score < 60) ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.SUCCESS};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
           <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
         </div>
         </div>
