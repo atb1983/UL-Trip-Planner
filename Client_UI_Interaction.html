@@ -2101,6 +2101,12 @@ window.toggleTrendsFullScreen = globalToggleTrendsFullScreen;
  */
 function globalEditMissionLocation(event) {
   if (event) event.stopPropagation();
+  
+  const isMock = lastApiResult?.briefing?.modeLabel === "Simulation" || lastApiResult?.briefing?.modeLabel === "🧪 Mock Forecast";
+  if (isMock) {
+    globalShowToast("📍 Location is fixed in Simulation mode.", "info");
+    return;
+  }
   // Directly proceed to change location without confirmation, as it's not considered a destructive action.
   _confirmEditMissionLocation();
 }
@@ -2497,6 +2503,74 @@ function highlightCrewWeightFields() {
 }
 window.highlightCrewWeightFields = highlightCrewWeightFields;
 
+/**
+ * Opens a quick editor popover for the mission location.
+ */
+function globalOpenLocationQuickEditor(event) {
+  if (event) event.stopPropagation();
+
+  const isMock = lastApiResult?.briefing?.modeLabel === "Simulation" || lastApiResult?.briefing?.modeLabel === "🧪 Mock Forecast";
+  if (isMock) {
+    globalShowToast("📍 Location is fixed in Simulation mode.", "info");
+    return;
+  }
+
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const currentLocation = lastApiResult?.weather?.location || lastApiResult?.cityInput || "";
+  const currentLat = lastApiResult?.weather?.coord?.lat || null;
+  const currentLon = lastApiResult?.weather?.coord?.lon || null;
+
+  modalTitle.innerText = "📍 EDIT LOCATION";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <p style="font-size: 13px; color: #888; margin-bottom: 25px; text-align: center; line-height: 1.5;">Update the primary location for your adventure.</p>
+      
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+        <div style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: 48px;">
+          <span id="quick-loc-input-type-icon" style="opacity: 0.5; font-size: 16px; transition: all 0.3s ease;">🔍</span>
+          <input type="text" id="quick-loc-in" placeholder="Enter city or coordinates..." class="location-input" autocomplete="off" value="${currentLocation}" style="flex: 1; background: transparent !important; border: none !important; color: #fff; font-size: 15px; outline: none; padding: 0; height: 100%;">
+          <span id="quick-clear-loc-btn" onclick="document.getElementById('quick-loc-in').value=''; this.style.display='none';" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
+          <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
+          <span id="quick-gps-btn" style="cursor: pointer; font-size: 20px; color: var(--accent);" title="Use my current GPS location">𖦏</span>
+          <button id="quick-loc-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
+        <button onclick="globalSaveLocationQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">APPLY CHANGES</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+
+  // Initialize location detection for the quick editor's input
+  const quickLocIn = document.getElementById('quick-loc-in');
+  const quickLocIcon = document.getElementById('quick-loc-input-type-icon');
+  const quickLocValidate = document.getElementById('quick-loc-validate-btn');
+  const quickGpsBtn = document.getElementById('quick-gps-btn');
+  const quickClearBtn = document.getElementById('quick-clear-loc-btn');
+
+  // Pre-fill data attributes if current location is already validated
+  if (currentLat !== null && currentLon !== null) {
+    quickLocIn.dataset.validated = 'true';
+    quickLocIn.dataset.lat = currentLat;
+    quickLocIn.dataset.lon = currentLon;
+    quickLocIn.dataset.resolvedName = currentLocation;
+    quickLocIcon.innerText = '✅'; // Show verified icon
+    quickLocIcon.style.opacity = '1';
+    quickLocIcon.style.color = '#2ecc71';
+  }
+  if (currentLocation) quickClearBtn.style.display = 'block';
+
+  globalInitLocationDetection(quickLocIn, quickLocIcon, quickLocValidate, quickGpsBtn, (res) => {
+    // No specific action needed on resolve, as globalSaveLocationQuickEditor will handle it
+  });
+}
+window.globalOpenLocationQuickEditor = globalOpenLocationQuickEditor;
 
 
 /**
