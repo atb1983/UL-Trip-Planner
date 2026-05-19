@@ -1124,6 +1124,10 @@ const SituationReportView = {
     if (primaryEvent) {
       const eDate = (primaryEvent.date instanceof Date) ? primaryEvent.date : new Date(primaryEvent.date);
       const dateStr = eDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+
+      const hasTime = eDate.getHours() !== 0 || eDate.getMinutes() !== 0;
+      const timeStr = hasTime ? ' @ ' + eDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+
       const iso = eDate.toISOString();
       const skyUrl = coords ? `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
       const escapedName = primaryEvent.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
@@ -1143,7 +1147,7 @@ const SituationReportView = {
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">
-            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 80px; font-size: 13px;">${dateStr}${calBtn}</div>
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 120px; font-size: 13px;">${dateStr}${timeStr}${calBtn}</div>
             <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
               <span${colorStyle}><b>Primary Event:</b> ${primaryEvent.name}</span> 
               ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}

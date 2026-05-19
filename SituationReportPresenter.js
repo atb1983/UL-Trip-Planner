@@ -420,7 +420,12 @@ const SituationReportPresenter = {
       return et >= startTime && et <= endTime;
     });
     const primaryEvent = events.length > 0 ? events[0] : null;
-    const primaryAstroEventSummary = primaryEvent ? primaryEvent.name : 'No special events.';
+    let primaryAstroEventSummary = 'No special events.';
+    if (primaryEvent) {
+      const d = primaryEvent.date;
+      const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
+      primaryAstroEventSummary = primaryEvent.name + (hasTime ? ` @ ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : '');
+    }
 
     const skyTimelineHtml = SkyTimelineUI.render(
       day.hourly || [],

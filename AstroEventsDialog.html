@@ -287,6 +287,9 @@
           const dist = ev.dist || 0;
           const link = ev.link || "";
 
+          const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
+          const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
+
           const skyUrl = `https://stellarium-web.org/skymap?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString()}`;
           const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Stellarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
 
@@ -301,7 +304,7 @@
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
             </div>
             <div class="event-info">
-              <span class="event-name">${emoji} ${ev.name}</span>
+              <span class="event-name">${emoji} ${ev.name}${timeHtml}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
             <div class="event-actions" style="display: flex;">
