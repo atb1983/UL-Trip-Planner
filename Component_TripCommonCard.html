@@ -173,12 +173,12 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-stats-bar">
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">WEIGHT</small>
-          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalOpenLoadoutQuickEditor(event)" style="cursor: pointer;">⚖️ ${weight}kg<span class="edit-pencil">✏️</span></b>
+          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalOpenLoadoutQuickEditor(event)" style="cursor: pointer;">⚖️ ${weight}kg</b>
           <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
         </div>
           <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">ACTIVITY</small>
-          <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" onclick="globalEditMissionActivity(event)" style="cursor: pointer;">${r.briefing?.intensityIndicator || ''} ${activityLabel}<span class="edit-pencil">✏️</span></b>
+          <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" onclick="globalOpenActivityQuickEditor(event)" style="cursor: pointer;">${r.briefing?.intensityIndicator || ''} ${activityLabel}<span class="edit-pencil">✏️</span></b>
           <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
         </div>
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
