@@ -172,7 +172,7 @@ const SituationReportPresenter = {
       insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "NOTICE" : "STABLE"),
       intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
-      sky: primaryAstroEventSummary !== 'No special events.' ? "✨ EVENT" : "STABLE",
+      sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "",
       tips: warningCount > 0 ? `${warningCount} IMPORTANT TIP${warningCount !== 1 ? 'S' : ''}` : (tipCount > 0 ? `${tipCount} PRO TIP${tipCount !== 1 ? 'S' : ''}` : "STABLE")
     };
 
@@ -214,11 +214,11 @@ const SituationReportPresenter = {
 
     const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip tooltip-bottom' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
 
-    const eventName = activeEvents.length > 0 ? activeEvents[0].name : 'Celestial Event';
+    const eventTitles = activeEvents.length > 0 ? activeEvents.map(ev => `• ${ev.name}`).join('<br>') : 'Celestial Event';
     const eventBadgeHtml = eventCount > 0 ? `
       <div class="summary-badge-pill badge-event has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
         ✨ ${eventCount}
-        <div class="custom-tooltip" style="width: 160px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events:</b><br>${eventName}</div>
+        <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
 
     const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, forecastCount, alertTitles, score);
