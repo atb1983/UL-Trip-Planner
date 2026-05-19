@@ -2115,6 +2115,33 @@ function _confirmEditMissionLocation() {
 window._confirmEditMissionLocation = _confirmEditMissionLocation;
 
 /**
+ * Saves the location from the quick editor and recalculates the trip.
+ */
+function globalSaveLocationQuickEditor() {
+  const input = document.getElementById('quick-loc-in');
+  const loc = input.value.trim();
+  if (!loc) return alert("Please enter a location.");
+
+  // Sync modal input back to main wizard input
+  const mainIn = document.getElementById('loc-in');
+  if (mainIn) {
+    mainIn.value = loc;
+    if (input.dataset.lat) {
+      mainIn.dataset.lat = input.dataset.lat;
+      mainIn.dataset.lon = input.dataset.lon;
+      mainIn.dataset.validated = input.dataset.validated;
+    } else {
+       mainIn.dataset.validated = 'false';
+    }
+  }
+
+  window.globalShowToast(`Recalculating with new location...`, "info");
+  window.globalCloseWebAppModal();
+  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+}
+window.globalSaveLocationQuickEditor = globalSaveLocationQuickEditor;
+
+/**
  * Initiates the process to change the mission date.
  * Resets the trip and navigates to step 3 (duration/date selection).
  */
