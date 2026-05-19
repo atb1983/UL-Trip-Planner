@@ -242,6 +242,15 @@ const TripSummaryCardComponent = {
           0%, 100% { filter: drop-shadow(0 0 5px var(--event-theme-color, var(--accent))); transform: scale(1); }
           50% { filter: drop-shadow(0 0 15px var(--event-theme-color, var(--accent))); transform: scale(1.1); }
         }
+        @keyframes tactical-scan {
+          0% { transform: translateX(-100%); opacity: 0; }
+          50% { opacity: 0.3; }
+          100% { transform: translateX(100%); opacity: 0; }
+        }
+        @keyframes breathing-pulse {
+          0%, 100% { border-color: rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); }
+          50% { border-color: var(--pulse-color, var(--accent)); box-shadow: 0 0 15px var(--pulse-color, var(--accent)); }
+        }
         .event-pulse-glow {
           animation: eventPulseGlow 2.5s infinite ease-in-out;
         }

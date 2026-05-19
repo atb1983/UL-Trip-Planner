@@ -1391,8 +1391,26 @@ const SituationReportView = {
     }).join('');
   },
 
-  renderNutritionSummary(nutrition, weight, ulTarget) {
+  renderNutritionSummary(nutrition, weight, ulTarget, breakdown = null) {
     const mute = APP_CONSTANTS.COLORS.TEXT_MUTE;
+    let distributionBar = "";
+    if (breakdown && breakdown.total > 0) {
+      const basePct = (breakdown.base / breakdown.total) * 100;
+      const consPct = (breakdown.cons / breakdown.total) * 100;
+      const wornPct = (breakdown.worn / breakdown.total) * 100;
+      distributionBar = `
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.05);">
+           <div style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.05); margin-bottom: 6px;">
+              <div style="width: ${basePct}%; background: ${THEME.PALETTE.BLUE_MAIN};" title="Base Gear: ${breakdown.base.toFixed(2)}kg"></div>
+              <div style="width: ${consPct}%; background: ${THEME.PALETTE.ORANGE};" title="Consumables: ${breakdown.cons.toFixed(2)}kg"></div>
+              <div style="width: ${wornPct}%; background: ${THEME.PALETTE.GRAY_SOFT};" title="Worn Weight: ${breakdown.worn.toFixed(2)}kg"></div>
+           </div>
+           <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 800; color: #777; text-transform: uppercase;">
+              <span>Base Gear</span><span>Food/Water</span><span>Worn</span>
+           </div>
+        </div>`;
+    }
+
     return `
       <div style="display: table; width: 100%; border-collapse: collapse;">
         <div style="display: table-row;">
@@ -1415,7 +1433,8 @@ const SituationReportView = {
             <div style="color: #333;">${nutrition?.hCalsRate} kcal/hr (Active)</div>
           </div>
         </div>
-      </div>`;
+      </div>
+      ${distributionBar}`;
   },
 
   renderJournalReflections(j) {

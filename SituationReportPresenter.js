@@ -152,6 +152,13 @@ const SituationReportPresenter = {
     const level = intensityMap[baseAct] || 1;
     const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
 
+    // UI/UX Logistics: Calculate Weight Breakdown for the Segmented Distribution Bar
+    const breakdownTotal = totalList.reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownWorn = totalList.filter(i => i.isWorn).reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownCons = totalList.filter(i => !i.isWorn && (i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownBase = totalList.filter(i => !i.isWorn && !(i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
+    const weightBreakdown = { base: breakdownBase, cons: breakdownCons, worn: breakdownWorn, total: breakdownTotal };
+
     const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
     // Group advice by logical categories for improved readability
@@ -168,8 +175,12 @@ const SituationReportPresenter = {
       return SituationReportView.renderAdviceGroup(type, rows); // No change here
     }).join("");
 
+    // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
+    const alertTitles = [...(context.forecastSummary?.titles || [])];
+    const forecastCount = alertTitles.length;
+
     const snapshots = {
-      insights: maxWeatherSeverity === 2 ? "IMPORTANT" : (maxWeatherSeverity === 1 ? "NOTICE" : "STABLE"),
+      insights: maxWeatherSeverity === 2 ? `🚨 ${forecastCount}` : (maxWeatherSeverity === 1 ? `⚠️ ${forecastCount}` : "STABLE"),
       intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "STABLE",
@@ -183,9 +194,6 @@ const SituationReportPresenter = {
     // Prepare badges data for the tactical summary
     const eventCount = activeEvents.length;
 
-    // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
-    const alertTitles = [...(context.forecastSummary?.titles || [])];
-    const forecastCount = alertTitles.length;
     const isCritical = context.forecastSummary?.isCritical;
 
     const alertIcon = isCritical ? '🚨' : '⚠️';
@@ -279,7 +287,7 @@ const SituationReportPresenter = {
     const basePackWeight = totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
     const ulTarget = context.ulTarget || 5.0;
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
-    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget);
+    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget, weightBreakdown);
 
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
