@@ -167,8 +167,17 @@
     overflow: hidden;
     background-size: cover;
     background-position: center;
-    transition: background-image 0.5s ease-in-out;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: left;
+    border-left: 6px solid var(--mission-accent, rgba(255,255,255,0.1));
+  }
+
+  .active-mission-bg.is-sim {
+    box-shadow: inset 0 0 40px rgba(241, 196, 15, 0.1), 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .active-mission-bg:hover {
+    filter: brightness(1.05);
   }
 
   .mission-card-content-wrapper {
@@ -261,11 +270,12 @@
   .mission-card-stats-bar {
     display: flex;
     gap: 20px;
-    background: rgba(0,0,0,0.3);
-    backdrop-filter: blur(4px);
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     padding: 12px 15px;
     border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.08);
     width: fit-content;
   }
 
