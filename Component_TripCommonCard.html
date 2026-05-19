@@ -40,14 +40,12 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const updateInfo = r.briefing?.updateInfo || "";
 
   const statusParts = [];
-  if (isDeployed) {
-    // Add a tooltip for deployed status
-    statusParts.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">🗓️ Deployed: ${r.deployedAt}<div class="custom-tooltip" style="width: 180px;">Mission deployment timestamp.</div></span>`);
-  }
-  // Existing logic for other status parts, now wrapped with tooltips
-  else if (!isMock) statusParts.push(`🗓️ ${r.briefing?.modeLabel || 'Live'}`);
-  statusParts.push(season);
-  if (updateInfo) statusParts.push(updateInfo);
+  if (isDeployed) statusParts.push({ text: `🗓️ Deployed: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
+  else if (!isMock) statusParts.push({ text: `🗓️ ${r.briefing?.modeLabel || 'Live'}`, tip: 'Forecast source mode.' });
+  else statusParts.push({ text: `🗓️ Simulation`, tip: 'Forecast simulation mode.' });
+
+  statusParts.push({ text: season, tip: 'Current season.' });
+  if (updateInfo) statusParts.push({ text: updateInfo, tip: 'Last telemetry sync.' });
 
   const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
@@ -115,13 +113,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       ${gSum.icon}<div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 120%;"><b>MISSION ALERTS:</b>\n${gSum.titles.map(t => `• ${t}`).join('\n')}</div>
     </div>` : '';
 
-  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip" title="Shuffle background image">🔀<div class="custom-tooltip" style="width: 150px;">Shuffle background image</div></button>` : '';
-  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip tooltip-bottom">🔀<div class="custom-tooltip" style="width: 150px;">Shuffle background image</div></button>` : '';
+  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
   const missionSpecsHtml = r.briefing ? `
     <div class="mission-card-specs-container">
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div></div>
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">🕒</span> ${durationLabel}<div class="custom-tooltip" style="width: 150px;">Planned trip duration.</div></div>
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon"></span> 👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div></div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">🕒</span> ${durationLabel}<div class="custom-tooltip" style="width: 150px;">Planned trip duration.</div></div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon"></span> 👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
     </div>` : '';
 
   return `
@@ -129,9 +127,9 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
       <div class="mission-card-content-wrapper">
         <div class="mission-card-text-group">
-          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip" title="Click to edit mission title">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
-          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip" onclick="globalToggleCustomTooltip(event, this)">📍 ${location}<div class="custom-tooltip" style="width: 250px; white-space: normal; text-align: left;">${fullLocationTooltip}</div></div>` : ''}
-          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.map(part => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${part}<div class="custom-tooltip" style="width: 180px;">${part.includes('Deployed') ? 'Mission deployment timestamp.' : (part.includes('Live') || part.includes('Simulation') ? 'Forecast mode.' : 'Current season.')}</div></span>`).join(' &bull; ')}</div>
+          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip tooltip-bottom">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
+          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">📍 ${location}<div class="custom-tooltip" style="width: 250px; white-space: normal; text-align: left;">${fullLocationTooltip}</div></div>` : ''}
+          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.map(p => `<span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ')}</div>
           <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="globalToggleCustomTooltip(event, this)"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>
           ${missionSpecsHtml}${countdownHtml}
         </div>
