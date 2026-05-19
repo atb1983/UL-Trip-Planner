@@ -79,7 +79,7 @@
       <?!= include('Component_SkyTimelineCard'); ?>
       <?!= include('Component_AdviceTipsCard'); ?>
     </div>
-    <button class="btn-primary next-step-btn" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>
+    <button class="btn-primary next-step-btn" id="btn-check-gear" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>
   </div>
 
   <!-- Tab 2: Gear & Packing --> 
@@ -399,14 +399,6 @@
     });
   }
   window.globalInitAdviceToggles = globalInitAdviceToggles;
-
-  
-  // Override globalSwitchMainTab to include button management
-  const originalSwitchMainTab = window.globalSwitchMainTab;
-  window.globalSwitchMainTab = function(tabId) {
-    originalSwitchMainTab(tabId);
-    updateGoToGearFloatingButton('view-' + tabId + '-tab');
-  };
 </script>
 
 <style>

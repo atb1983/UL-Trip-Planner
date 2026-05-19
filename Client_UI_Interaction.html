@@ -87,6 +87,18 @@ function globalSwitchMainTab(tabId) {
     content.classList.toggle('hidden', content.id !== `view-${tabId}-tab`);
   });
 
+  // Explicitly manage visibility of secondary navigation buttons
+  const checkGearBtn = document.getElementById('btn-check-gear');
+  if (checkGearBtn) {
+    checkGearBtn.classList.toggle('hidden', tabId !== 'briefing' || window.isMissionLocked);
+  }
+
+  // Manage the persistent floating button visibility
+  const floatingGearBtn = document.getElementById('btn-go-to-gear-floating');
+  if (floatingGearBtn) {
+    floatingGearBtn.classList.toggle('hidden', tabId === 'briefing' || window.isMissionLocked);
+  }
+
   // Apply content locking classes to prevent interaction with verified tabs
   const briefingTab = document.getElementById('view-briefing-tab');
   const gearTab = document.getElementById('view-gear-tab');
