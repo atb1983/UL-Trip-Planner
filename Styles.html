@@ -65,7 +65,7 @@
       border-radius: 8px;
       padding: 12px;
       position: absolute;
-      z-index: 999999;
+      z-index: 99999; /* Unify z-index with other floating tooltips */
 
       top: 130%;
       left: 50%;
@@ -81,15 +81,6 @@
       white-space: pre-line;
       box-shadow: 0 8px 24px rgba(0,0,0,0.6);
       pointer-events: none;
-    }
-    .score-tooltip::before {
-      content: "";
-      position: absolute;
-      bottom: 100%; /* Arrow on top of the box */
-      right: 20px; /* Align with the right of the tooltip */
-      border-width: 6px;
-      border-style: solid;
-      border-color: transparent transparent rgba(255,255,255,0.2) transparent; /* Arrow pointing up */
     }
     .mission-score-badge:hover .score-tooltip,
     .mission-score-badge.tooltip-open .score-tooltip {
@@ -731,6 +722,26 @@
       font-size: 18px;
       pointer-events: none;
     }
+
+     /* Location Tooltip Specifics (For more control) */
+    .location-tooltip.floating-tooltip {
+      max-width: 300px;
+      background: linear-gradient(145deg, #1c1c1c, #0a0a0a);
+      border-color: rgba(255,255,255,0.2);
+      border-left: 4px solid var(--accent);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 15px 45px rgba(0,0,0,0.8);
+      font-size: 13px;
+    }
+    .location-tooltip.floating-tooltip b {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+    
     .eb-clear-search {
       right: 15px; /* Adjust position */
       font-size: 22px; /* Larger clear icon */
