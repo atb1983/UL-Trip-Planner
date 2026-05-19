@@ -56,7 +56,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
 
   const { base: baseWeight, consumable: consumableWeight, worn: wornWeight } = window.globalCalculateWeightBreakdown(r.totalList);
-  const weightTooltipContent = `<b>Total Pack Weight: ${weight}kg</b><br>Base: ${baseWeight.toFixed(2)}kg<br>Consumables: ${consumableWeight.toFixed(2)}kg<br>Worn: ${wornWeight.toFixed(2)}kg`;
+  const weightTooltipContent = `<b>Total Pack Weight: ${weight}kg</b><br>Base: ${baseWeight.toFixed(2)}kg<br>Consumables: ${consumableWeight.toFixed(2)}kg<br>Worn: ${wornWeight.toFixed(2)}kg<br><br><small style="color:var(--accent); font-weight:800;">TAP TO CHANGE LOADOUT MODE</small>`;
 
   const currentTemp = r.weather?.current?.temp ?? 'N/A';
   const currentCondition = r.weather?.current?.condition ?? 'Unknown';
@@ -173,7 +173,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-stats-bar">
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">WEIGHT</small>
-          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalEditMissionLoadout(event)" style="cursor: pointer;">⚖️ ${weight}kg<span class="edit-pencil">✏️</span></b>
+          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalOpenLoadoutQuickEditor(event)" style="cursor: pointer;">⚖️ ${weight}kg<span class="edit-pencil">✏️</span></b>
           <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
         </div>
           <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">

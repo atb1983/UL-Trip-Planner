@@ -2165,21 +2165,45 @@ function globalEditMissionCrew(event) {
 window.globalEditMissionCrew = globalEditMissionCrew;
 
 /**
- * Initiates the process to change the mission loadout mode (Comfort/Ultralight).
+ * Opens a quick editor popover for the loadout system (Comfort/Ultralight).
  */
-function globalEditMissionLoadout(event) {
+function globalOpenLoadoutQuickEditor(event) {
   if (event) event.stopPropagation();
-  if (document.getElementById('result-view').classList.contains('hidden')) {
-    window.globalBackToWizard();
-    window.globalChangeStep(1);
-  } else {
-    window.globalSwitchMainTab('gear');
-    const opts = document.getElementById('loadout-system-opts');
-    if (opts) opts.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-  window.globalShowToast("Loadout selection active.", "info");
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const currentMode = localStorage.getItem('preferred_sleep_mode') || (lastApiResult?.sleepMode) || 'comfort';
+
+  modalTitle.innerText = "⚖️ LOADOUT SYSTEM";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <p style="font-size: 13px; color: #888; margin-bottom: 25px; text-align: center; line-height: 1.5;">Optimize your gear recommendation for comfort or minimalist weight.</p>
+      
+      <div id="quick-loadout-opts" class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px;">
+        <div class="option-opt ${currentMode === 'comfort' ? 'active' : ''}" 
+             onclick="globalSetSleepMode('comfort', true); globalCloseWebAppModal();" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🧳</span>
+          <div style="font-weight: 800; font-size: 14px;">COMFORT</div>
+          <small style="display:block; margin-top:6px; opacity:0.5; font-size: 9px; font-weight: 900;">HIGH MARGIN</small>
+        </div>
+        <div class="option-opt ${currentMode === 'ultralight' ? 'active' : ''}" 
+             onclick="globalSetSleepMode('ultralight', true); globalCloseWebAppModal();" 
+             style="height: auto; padding: 25px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🪶</span>
+          <div style="font-weight: 800; font-size: 14px;">ULTRALIGHT</div>
+          <small style="display:block; margin-top:6px; opacity:0.5; font-size: 9px; font-weight: 900;">MINIMALIST</small>
+        </div>
+      </div>
+
+      <button onclick="globalCloseWebAppModal()" style="background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
-window.globalEditMissionLoadout = globalEditMissionLoadout;
+window.globalOpenLoadoutQuickEditor = globalOpenLoadoutQuickEditor;
+window.globalEditMissionLoadout = globalOpenLoadoutQuickEditor;
 
 /**
  * Adds a temporary highlight effect to the crew weight input fields.
