@@ -156,6 +156,24 @@
     .tooltip-right .custom-tooltip { left: auto; right: 0; transform: none; }
     .tooltip-right .custom-tooltip::after { left: auto; right: 20px; margin-left: 0; }
 
+    .tooltip-bottom .custom-tooltip {
+      bottom: auto;
+      top: 115%;
+      transition: opacity 0.2s ease, top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .has-tooltip.tooltip-bottom:hover .custom-tooltip,
+    .has-tooltip.tooltip-bottom.tooltip-open .custom-tooltip {
+      bottom: auto;
+      top: 125%;
+      visibility: visible;
+      opacity: 1;
+    }
+    .tooltip-bottom .custom-tooltip::after {
+      top: auto;
+      bottom: 100%;
+      border-color: transparent transparent rgba(255,255,255,0.2) transparent;
+    }
+
     /* Force hide arrows for briefing cards in Styles.html to avoid global summary interference */
     details.sit-rep-details summary::after { display: none !important; content: none !important; }
     details.sit-rep-details[open] summary::after { display: flex !important; content: '▾' !important; margin-left: auto; }
