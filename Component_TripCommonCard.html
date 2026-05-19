@@ -126,14 +126,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <span onclick="globalOpenWindowQuickEditor(event)" style="cursor: pointer;">
           <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<span class="edit-pencil">✏️</span>
         </span>
-        <div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div>
+        <div class="custom-tooltip" style="width: 150px;"></div>
       </div>
       <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
         <span onclick="globalOpenWindowQuickEditor(event)" style="cursor: pointer;">
           <span class="mission-card-spec-icon">🕒</span> ${durationLabel}<span class="edit-pencil">✏️</span>
         </span>
-        <div class="custom-tooltip" style="width: 150px;">
-          Planned trip duration.
+        <div class="custom-tooltip" style="width: 150px;">          
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
             <button class="edit-location-btn" onclick="globalOpenWindowQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE WINDOW</button>
           </div>
@@ -143,7 +142,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <span onclick="globalOpenCrewQuickEditor(event)" style="cursor: pointer;">
           👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<span class="edit-pencil">✏️</span>
         </span>
-        <div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
+        <div class="custom-tooltip" style="width: 180px;"></div></div>
     </div>` : '';
 
   return `
@@ -173,8 +172,8 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-stats-bar">
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">WEIGHT</small>
-          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalOpenLoadoutQuickEditor(event)" style="cursor: pointer;">⚖️ ${weight}kg</b>
-          <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
+          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalOpenLoadoutQuickEditor(event)" style="cursor: pointer;">⚖️ ${weight}kg<span class="edit-pencil">✏️</span></b>
+          <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;"></div>
         </div>
           <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">ACTIVITY</small>
@@ -282,10 +281,11 @@ window.globalSaveMissionTitle = globalSaveMissionTitle;
 
 function globalUpdateActiveMissionHeaderTitle(val) {
   document.querySelectorAll('#active-mission-title, #journal-header-title').forEach(el => {
-    // Preserve the mock badge if it exists
-    const badge = el.querySelector('.mock-badge');
-    el.innerText = val;
-    if (badge) el.appendChild(badge);
+    // Efficiently update text while preserving structured components (badges, pencils, and tooltips)
+    const badge = el.querySelector('.mock-badge')?.outerHTML || '';
+    const pencil = '<span class="edit-pencil">✏️</span>';
+    const tooltip = el.querySelector('.custom-tooltip')?.outerHTML || '';
+    el.innerHTML = val + badge + pencil + tooltip;
   });
 }
 window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;

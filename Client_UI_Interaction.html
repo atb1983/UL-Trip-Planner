@@ -2144,11 +2144,64 @@ window.globalEditMissionActivity = globalEditMissionActivity;
  */
 function globalEditMissionSource(event) {
   if (event) event.stopPropagation();
-  window.globalBackToWizard(); // Reset the current trip state
-  window.globalChangeStep(2); // Navigate directly to step 2 (location/source)
-  window.globalShowToast("Forecast source selection active.", "info");
+
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  const currentSource = document.getElementById('logic-in')?.value || 'live';
+  const currentScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
+
+  modalTitle.innerText = "🗓️ FORECAST SOURCE";
+  modalBody.innerHTML = `
+    <div style="padding: 20px;">
+      <p style="font-size: 13px; color: #888; margin-bottom: 25px; text-align: center; line-height: 1.5;">Select weather data source. Simulation uses pre-defined patterns for testing.</p>
+      
+      <div class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+        <div class="option-opt ${currentSource === 'live' ? 'active' : ''}" 
+             onclick="globalSetMissionSource('live');" 
+             style="height: auto; padding: 20px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">📡</span>
+          <div style="font-weight: 800; font-size: 14px;">LIVE DATA</div>
+        </div>
+        <div class="option-opt ${currentSource === 'mock' ? 'active' : ''}" 
+             onclick="this.classList.add('active'); this.previousElementSibling.classList.remove('active'); document.getElementById('quick-scenario-selection').classList.remove('hidden');"
+             style="height: auto; padding: 20px 10px; border-radius: 16px;">
+          <span style="font-size: 32px; margin-bottom: 10px;">🧪</span>
+          <div style="font-weight: 800; font-size: 14px;">SIMULATION</div>
+        </div>
+      </div>
+
+      <div id="quick-scenario-selection" class="${currentSource === 'mock' ? '' : 'hidden'}" style="margin-top: 10px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+         <label style="font-size: 10px; color: var(--accent); margin-bottom: 15px; display: block; text-transform: uppercase; font-weight: 800; letter-spacing: 1px;">Simulation Scenario</label>
+         <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 25px;">
+            <div class="option-opt ${currentScenario === 'clear' ? 'active' : ''}" onclick="globalSetMissionSource('mock', 'clear')"><span>☀️</span>CLEAR</div>
+            <div class="option-opt ${currentScenario === 'bad' ? 'active' : ''}" onclick="globalSetMissionSource('mock', 'bad')"><span>🚨</span>BAD</div>
+            <div class="option-opt ${currentScenario === 'extreme' ? 'active' : ''}" onclick="globalSetMissionSource('mock', 'extreme')"><span>⛈️</span>EXTREME</div>
+            <div class="option-opt ${currentScenario === 'heat' ? 'active' : ''}" onclick="globalSetMissionSource('mock', 'heat')"><span>🔥</span>HEAT</div>
+            <div class="option-opt ${currentScenario === 'night' ? 'active' : ''}" onclick="globalSetMissionSource('mock', 'night')"><span>🌙</span>NIGHT</div>
+         </div>
+      </div>
+
+      <button onclick="globalCloseWebAppModal()" style="background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800; width: 100%;">CANCEL</button>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
 window.globalEditMissionSource = globalEditMissionSource;
+
+function globalSetMissionSource(source, scenario = null) {
+  if (typeof globalSetForecastSource === 'function') globalSetForecastSource(source);
+  if (source === 'mock' && scenario) {
+    if (typeof globalSetMockScenario === 'function') globalSetMockScenario(scenario);
+  }
+  
+  const label = source === 'live' ? 'Live Data' : 'Simulation';
+  window.globalShowToast(`Recalculating with ${label}...`, "info");
+  window.globalCloseWebAppModal();
+  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+}
+window.globalSetMissionSource = globalSetMissionSource;
 
 /**
  * Initiates the process to change crew weights.
