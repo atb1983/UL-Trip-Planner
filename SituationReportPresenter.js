@@ -36,9 +36,7 @@ const SituationReportPresenter = {
     const tipCount = tips.length; // Use the count of limited tips
     const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
 
-    // NEW: Generate navigation HTML
-    const navigationStepsHtml = this._renderNavigationSteps(sectionsConfig);
-
+  
     // Determine the label for the first day based on startIdx
     const firstDayLabel = (startIdx === 0) ? "NOW" : getTripDayLabel(startIdx).name;
     const firstDayIcon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
@@ -350,7 +348,6 @@ const SituationReportPresenter = {
         startDay: getTripDayLabel(startIdx),
         group: { userWeight, dogComing, dogWeight },
         sectionsConfig,
-        navigationStepsHtml, // Add this
         deployedAt,
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
           locationDetails, // NEW: Add detailed location info
@@ -402,7 +399,6 @@ const SituationReportPresenter = {
           moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase), isOvernight: duration === 'overnight', startDay: getTripDayLabel(startIdx), 
           intensityIndicator, sleepMode, group: { userWeight, dogComing, dogWeight }, sectionsConfig,
           deployedAt,
-          navigationStepsHtml, // Also pass it here for the briefingHtml
           solarRibbonHtml: solarRibbonHtml,
           missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
           maxGeneralAlertSeverity: maxGeneralAlertSeverity,
@@ -554,16 +550,6 @@ const SituationReportPresenter = {
       { id: 'tips', title: 'Pro Tips', count: tipCount },
       { id: 'logic', title: 'Gear Planning', active: logicOverridden }
     ];
-  },
-
-  _renderNavigationSteps(sectionsConfig) {
-    return `<div class="trip-wizard-nav">` +
-             `<button class="btn-primary next-step-btn" style="width: 100%; margin: 0; padding: 15px; font-weight: 900; letter-spacing: 1px;" onclick="globalSwitchMainTab('gear')">🎒 CHECK YOUR GEAR →</button>` +
-             `<div class="trip-wizard-nav" style="margin-top: 0;">` +
-               `<div class="nav-step" onclick="globalSwitchMainTab('briefing')"><div class="nav-step-number">4</div><div class="nav-step-title">Briefing</div></div>` +
-               `<div class="nav-step" onclick="globalSwitchMainTab('gear')"><div class="nav-step-number">5</div><div class="nav-step-title">Gear</div></div>` +
-             `</div>` +
-           `</div>`;
   },
 
   _prepareDateLabels(weatherObj, startIdx, duration, d1Info) {
