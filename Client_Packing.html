@@ -196,10 +196,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const packableEls = document.querySelectorAll('.gear-item-packable:not(.hidden)');
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
 
-  let baseWeight = 0;
-  let consWeight = 0;
-  let wornWeight = 0;
-
+  let { base: baseWeight, consumable: consWeight, worn: wornWeight } = globalCalculateWeightBreakdown(lastApiResult.totalList.filter(item => savedState[item.name] === true));
   let totalBaseWeight = 0;
   let totalConsWeight = 0;
   let totalWornWeight = 0;
@@ -226,9 +223,6 @@ function globalUpdateProgressBar(skipCelebration = false) {
     totalCount++;
     if (isPacked) {
       packedCount++;
-      if (isWorn) wornWeight += weight;
-      else if (isCons) consWeight += weight;
-      else baseWeight += weight;
     } else {
       // Populate the list of items remaining for the Quick Review modal
       const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').trim() || name;

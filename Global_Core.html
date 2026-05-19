@@ -328,6 +328,28 @@ function globalGetSlotSeverity(slot, isHighIntensity) {
 window.globalGetSlotSeverity = globalGetSlotSeverity;
 
 /**
+ * Calculates the breakdown of base, consumable, and worn weights from a list of items.
+ * @param {Array<Object>} totalList - The list of all items with weight, isWorn, and isConsumable properties.
+ * @returns {{base: number, consumable: number, worn: number}} - The calculated weight breakdown.
+ */
+function globalCalculateWeightBreakdown(totalList) {
+  let baseWeight = 0;
+  let consumableWeight = 0;
+  let wornWeight = 0;
+
+  if (totalList) {
+    totalList.forEach(item => {
+      const w = parseFloat(item.weight || 0);
+      if (item.isWorn) wornWeight += w;
+      else if (item.isConsumable) consumableWeight += w;
+      else baseWeight += w;
+    });
+  }
+  return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
+}
+window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
+
+/**
  * Global Error Handling Overlay.
  */
 function globalShowErrorOverlay(r) {
