@@ -41,8 +41,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const statusParts = [];
   if (isDeployed) statusParts.push({ text: `🗓️ Deployed: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
-  else if (!isMock) statusParts.push({ text: `🗓️ ${r.briefing?.modeLabel || 'Live'}`, tip: 'Forecast source mode.' });
-  else statusParts.push({ text: `🗓️ Simulation`, tip: 'Forecast simulation mode.' });
+  else {
+    const modeText = isMock ? 'Simulation' : (r.briefing?.modeLabel || 'Live');
+    statusParts.push({ 
+      text: `<span onclick="globalEditMissionSource(event)" style="cursor: pointer;">🗓️ ${modeText}<span class="edit-pencil">✏️</span></span>`, 
+      tip: 'Forecast source mode.' 
+    });
+  }
 
   statusParts.push({ text: season, tip: 'Current season.' });
   if (updateInfo) statusParts.push({ text: updateInfo, tip: 'Last telemetry sync.' });
@@ -117,9 +122,28 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
   const missionSpecsHtml = r.briefing ? `
     <div class="mission-card-specs-container">
-      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div></div>
-      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">🕒</span> ${durationLabel}<div class="custom-tooltip" style="width: 150px;">Planned trip duration.</div></div>
-      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon"></span> 👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
+        <span onclick="globalEditMissionDate(event)" style="cursor: pointer;">
+          <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<span class="edit-pencil">✏️</span>
+        </span>
+        <div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div>
+      </div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
+        <span onclick="globalEditMissionDate(event)" style="cursor: pointer;">
+          <span class="mission-card-spec-icon">🕒</span> ${durationLabel}<span class="edit-pencil">✏️</span>
+        </span>
+        <div class="custom-tooltip" style="width: 150px;">
+          Planned trip duration.
+          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
+            <button class="edit-location-btn" onclick="globalEditMissionDate(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE DATE</button>
+          </div>
+        </div>
+      </div>
+      <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
+        <span onclick="globalEditMissionCrew(event)" style="cursor: pointer;">
+          👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<span class="edit-pencil">✏️</span>
+        </span>
+        <div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
     </div>` : '';
 
   return `
@@ -129,7 +153,9 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip tooltip-bottom">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
           <div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-            📍 ${location}
+            <span onclick="globalEditMissionLocation(event)" style="cursor: pointer;">
+              📍 ${location}<span class="edit-pencil">✏️</span>
+            </span>
             <div class="location-tooltip">
               ${fullLocationTooltip}
               <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
@@ -147,12 +173,12 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-stats-bar">
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">WEIGHT</small>
-          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value">⚖️ ${weight}kg</b>
+          <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" onclick="globalEditMissionLoadout(event)" style="cursor: pointer;">⚖️ ${weight}kg<span class="edit-pencil">✏️</span></b>
           <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
         </div>
           <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">ACTIVITY</small>
-          <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b>
+          <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" onclick="globalEditMissionActivity(event)" style="cursor: pointer;">${r.briefing?.intensityIndicator || ''} ${activityLabel}<span class="edit-pencil">✏️</span></b>
           <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
         </div>
           <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
@@ -300,7 +326,12 @@ window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTit
     border-color: var(--accent);
     transform: scale(1.1);
   }
-  #active-mission-title:hover, #journal-header-title:hover {
+  #active-mission-title:hover, 
+  #journal-header-title:hover,
+  .mission-card-stat-item:hover .mission-card-stat-value,
+  .mission-card-spec-item:hover span[onclick],
+  .mission-card-location:hover span[onclick],
+  .mission-card-details:hover span[onclick] {
     color: var(--accent) !important;
     text-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
     transition: color 0.2s ease, text-shadow 0.2s ease;
@@ -312,7 +343,12 @@ window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTit
     transition: opacity 0.2s ease;
     vertical-align: middle;
   }
-  #active-mission-title:hover .edit-pencil, #journal-header-title:hover .edit-pencil {
+  #active-mission-title:hover .edit-pencil, 
+  #journal-header-title:hover .edit-pencil,
+  .mission-card-stat-item:hover .edit-pencil,
+  .mission-card-spec-item:hover .edit-pencil,
+  .mission-card-location:hover .edit-pencil,
+  .mission-card-details:hover .edit-pencil {
     opacity: 0.6;
   }
   .shuffle-btn-card:hover {
