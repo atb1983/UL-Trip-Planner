@@ -158,5 +158,191 @@
      box-shadow: 0 8px 32px rgba(0,0,0,0.3); /* Consistent glassmorphism shadow */
      -webkit-backdrop-filter: blur(10px);
   }
-  /* ... (rest of CSS content truncated for brevity in this example) ... */
+
+  /* Mission Card Styles extracted from Component_TripCommonCard */
+  .active-mission-bg {
+    position: relative;
+    padding: 30px 20px;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    transition: background-image 0.5s ease-in-out;
+    text-align: left;
+  }
+
+  .mission-card-content-wrapper {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-text-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mission-card-title {
+    margin: 0;
+    font-size: 26px;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+
+  .mission-card-location {
+    font-size: 14px;
+    color: rgba(255,255,255,0.8);
+    margin-top: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+  }
+
+  .mission-card-location.has-tooltip > .location-tooltip {
+    display: none !important;
+  }
+
+  .mission-card-location:hover {
+    color: var(--accent);
+    text-shadow: 0 0 8px rgba(52, 152, 219, 0.6);
+  }
+
+  .mission-card-details {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 800;
+  }
+
+  .mission-card-activity-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(255,255,255,0.1);
+    padding: 3px 8px;
+    border-radius: 12px;
+    text-decoration: none;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.2);
+    letter-spacing: 0.5px;
+    width: fit-content;
+  }
+
+  .mission-card-specs-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    text-transform: none;
+    font-weight: 600;
+  }
+
+  .mission-card-spec-item { display: flex; align-items: center; gap: 5px; }
+  .mission-card-spec-icon { font-size: 14px; }
+
+  .mission-card-footer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 25px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-stats-bar {
+    display: flex;
+    gap: 20px;
+    background: rgba(0,0,0,0.3);
+    backdrop-filter: blur(4px);
+    padding: 12px 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.1);
+    width: fit-content;
+  }
+
+  .mission-card-stat-item { text-align: center; }
+  .mission-card-stat-label { display: block; font-size: 8px; font-weight: 900; opacity: 0.6; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+  .mission-card-stat-value { font-size: 14px; }
+
+  .mission-card-weather-summary {
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 800;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+    margin-left: auto;
+    padding-left: 15px;
+    margin-bottom: auto;
+  }
+
+  .mission-card-tags-container {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .edit-location-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #fff;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    margin: 0;
+  }
+  .edit-location-btn:hover { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+
+  #active-mission-title:hover, 
+  #journal-header-title:hover,
+  .mission-card-stat-item:hover .mission-card-stat-value,
+  .mission-card-spec-item:hover span[onclick],
+  .mission-card-location:hover span[onclick],
+  .mission-card-details:hover span[onclick] {
+    color: var(--accent) !important;
+    text-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+  }
+  .edit-pencil {
+    font-size: 14px;
+    opacity: 0;
+    margin-left: 8px;
+    transition: opacity 0.2s ease;
+    vertical-align: middle;
+  }
+  #active-mission-title:hover .edit-pencil, 
+  #journal-header-title:hover .edit-pencil,
+  .mission-card-stat-item:hover .edit-pencil,
+  .mission-card-spec-item:hover .edit-pencil,
+  .mission-card-location:hover .edit-pencil,
+  .mission-card-details:hover .edit-pencil { opacity: 0.6; }
+
+  .shuffle-btn-card:hover { transform: rotate(180deg) scale(1.2); opacity: 1 !important; }
+  .shuffle-btn-card:active { transform: rotate(360deg) scale(0.9); }
+  
+  .pulse-animation { animation: title-pulse 0.7s ease-out; }
+  @keyframes title-pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); color: var(--accent); }
+    100% { transform: scale(1); }
+  }
+
 </style>
