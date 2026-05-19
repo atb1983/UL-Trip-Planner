@@ -152,13 +152,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip tooltip-bottom">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
           <div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-            <span onclick="globalEditMissionLocation(event)" style="cursor: pointer;">
+            <span onclick="globalOpenLocationQuickEditor(event)" style="cursor: pointer;">
               📍 ${location}<span class="edit-pencil">✏️</span>
             </span>
             <div class="location-tooltip">
               ${fullLocationTooltip}
               <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
-                <button class="edit-location-btn" onclick="globalEditMissionLocation(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE LOCATION</button>
+                <button class="edit-location-btn" onclick="globalOpenLocationQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE LOCATION</button>
               </div>
             </div>
           </div>
