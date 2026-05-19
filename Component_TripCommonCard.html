@@ -73,22 +73,21 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       ${gSum.icon}<div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 120%;"><b>MISSION ALERTS:</b>\n${gSum.titles.map(t => `• ${t}`).join('\n')}</div>
     </div>` : '';
 
-  const weatherHazardBadge = fSum?.hasHazard ? `<span class="vis-alert-pulse ${fSum.animationClass}" style="font-size: 22px; position: absolute; top: -5px; left: -10px; z-index: 3; filter: drop-shadow(0 0 5px rgba(0,0,0,0.8));">${fSum.icon}</span>` : '';
-
   const hasW = !!r.weather?.current;
 
-    const weatherAndAstroBadgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
+  const weatherAndAstroBadgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
+
   const badgesOverlayHtml = weatherAndAstroBadgesHtml ? ` 
-    &lt;div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; flex-direction: row; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;"&gt;
+    <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
       ${weatherAndAstroBadgesHtml}
-    </div>` : '';
+     </div>` : '';
 
   const weatherSummaryHtml = hasW ? 
  `<div style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; margin-bottom: auto;">
-      <span style="font-size: 50px; line-height: 1; display: flex; align-items: center; position: relative;">
-        ${badgesOverlayHtml}
-        ${weatherIcon}
-      </span>
+      <div style="position: relative; display: flex; align-items: center; justify-content: center;">
+        ${badgesOverlayHtml}        
+    <span style="font-size: 36px; line-height: 1;">${weatherIcon}</span>
+      </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
         ${r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
