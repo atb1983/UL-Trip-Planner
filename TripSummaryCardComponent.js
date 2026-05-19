@@ -116,8 +116,7 @@ const TripSummaryCardComponent = {
           ${data.solarRibbonHtml || ''}
           ${astroInsightSectionHtml}
           ${planSummary}          
-        </div>
-        ${data.navigationStepsHtml}        
+        </div>              
       </div>`;
 
     return animStyles + commonStyles + SituationReportView.renderCard(briefingTitle, briefingCardClasses, '', null, null);
