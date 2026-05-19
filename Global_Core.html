@@ -300,6 +300,23 @@ function globalGetMoonEmoji(p) {
 }
 window.globalGetMoonEmoji = globalGetMoonEmoji;
 
+// Environment Utilities for consistent naming and calculations
+window.EnvironmentUtils = {
+  getMoonPhaseName: function(p) {
+    if (p < 0.05 || p > 0.95) return "New Moon";
+    if (p < 0.2) return "Waxing Crescent";
+    if (p < 0.3) return "First Quarter";
+    if (p < 0.45) return "Waxing Gibbous";
+    if (p < 0.55) return "Full Moon";
+    if (p < 0.7) return "Waning Gibbous";
+    if (p < 0.8) return "Last Quarter";
+    return "Waning Crescent";
+  },
+  // Add other environment-related utilities here as needed
+};
+
+
+
 /**
  * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
  */

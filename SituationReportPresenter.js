@@ -427,8 +427,14 @@ const SituationReportPresenter = {
       primaryAstroEventSummary = primaryEvent.name + (hasTime ? ` @ ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : '');
     }
 
+    const missionHourlyData = (weatherObj.missionSlots || []).map(slot => ({
+      slot: slot,
+      time: new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
+      dt: slot.dt
+    }));
+
     const skyTimelineHtml = SkyTimelineUI.render(
-      day.hourly || [],
+      missionHourlyData, // Pass the correctly formatted mission hourly data
       day.sunsetRaw,
       day.sunriseRaw,
       weatherObj.moonPhase,

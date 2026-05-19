@@ -16,7 +16,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
     title = "", 
     tags = [],
     isDashboard = false,
-    reRenderDashboard = false,
+    // reRenderDashboard is not used in this function, removed for clarity
     showShuffle = true,
     actionButtonsHtml = "" 
   } = options; // No change here
@@ -40,7 +40,11 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const updateInfo = r.briefing?.updateInfo || "";
 
   const statusParts = [];
-  if (isDeployed) statusParts.push(`🗓️ Deployed: ${r.deployedAt}`);
+  if (isDeployed) {
+    // Add a tooltip for deployed status
+    statusParts.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">🗓️ Deployed: ${r.deployedAt}<div class="custom-tooltip" style="width: 180px;">Mission deployment timestamp.</div></span>`);
+  }
+  // Existing logic for other status parts, now wrapped with tooltips
   else if (!isMock) statusParts.push(`🗓️ ${r.briefing?.modeLabel || 'Live'}`);
   statusParts.push(season);
   if (updateInfo) statusParts.push(updateInfo);
@@ -48,7 +52,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
 
-  const { base: baseWeight, consumable: consumableWeight, worn: wornWeight } = globalCalculateWeightBreakdown(r.totalList);
+  const { base: baseWeight, consumable: consumableWeight, worn: wornWeight } = window.globalCalculateWeightBreakdown(r.totalList);
   const weightTooltipContent = `<b>Total Pack Weight: ${weight}kg</b><br>Base: ${baseWeight.toFixed(2)}kg<br>Consumables: ${consumableWeight.toFixed(2)}kg<br>Worn: ${wornWeight.toFixed(2)}kg`;
 
   const currentTemp = r.weather?.current?.temp ?? 'N/A';
@@ -62,7 +66,10 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const weatherAndAstroBadgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
 
-  const badgesOverlayHtml = weatherAndAstroBadgesHtml ? ` 
+  // Build comprehensive weather tooltip
+  const fullWeatherTooltip = r.gearLogistics?.weatherTooltip || `Temperature: ${currentTemp}°C, Condition: ${currentCondition}`;
+
+  const badgesOverlayHtml = weatherAndAstroBadgesHtml ? `
     <div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; flex-direction: row; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
       ${weatherAndAstroBadgesHtml}
      </div>` : '';
@@ -70,11 +77,11 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const weatherSummaryHtml = (r.weather && r.weather.current) ? 
  `<div class="mission-card-weather-summary" style="position: relative; overflow: visible; ${weatherGlowStyle}">
       <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-        ${badgesOverlayHtml}<span style="font-size: 42px; line-height: 1;">${weatherIcon}</span>
+        ${badgesOverlayHtml}<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 42px; line-height: 1;">${weatherIcon}<div class="custom-tooltip" style="width: 250px; white-space: pre-line; text-align: left;">${fullWeatherTooltip}</div></span>
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
-        ${r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}</span></div>` : ''}
+        ${r.weather?.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end; width: 100%;"><span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; display: inline-flex; align-items: center;">${window.globalGetMoonEmoji(r.weather.moonPhase)}<div class="custom-tooltip" style="width: 150px;">Moon Phase: ${window.EnvironmentUtils.getMoonPhaseName(r.weather.moonPhase)}</div></span></div>` : ''}
       </div>
     </div>` : '';
 
@@ -87,13 +94,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       ${gSum.icon}<div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 120%;"><b>MISSION ALERTS:</b>\n${gSum.titles.map(t => `• ${t}`).join('\n')}</div>
     </div>` : '';
 
-  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard}, ${reRenderDashboard})" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; margin-left: 10px; opacity: 0.8; transition: opacity 0.2s ease; position: relative; z-index: 5;" title="Shuffle background">🔀</button>` : '';
-  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...</div>` : '';
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip" title="Shuffle background image">🔀<div class="custom-tooltip" style="width: 150px;">Shuffle background image</div></button>` : '';
+  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
   const missionSpecsHtml = r.briefing ? `
     <div class="mission-card-specs-container">
-      <div class="mission-card-spec-item"><span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}</div>
-      <div class="mission-card-spec-item"><span class="mission-card-spec-icon">🕒</span> ${durationLabel}</div>
-      <div class="mission-card-spec-item"><span class="mission-card-spec-icon"></span> 👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}</div>
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span> ${r.briefing.startDay?.name || 'Today'}<div class="custom-tooltip" style="width: 150px;">Trip starts on this day.</div></div>
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon">🕒</span> ${durationLabel}<div class="custom-tooltip" style="width: 150px;">Planned trip duration.</div></div>
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)"><span class="mission-card-spec-icon"></span> 👤 ${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}<div class="custom-tooltip" style="width: 180px;">User and canine companion weights.</div></div>
     </div>` : '';
 
   return `
@@ -101,26 +108,27 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
       <div class="mission-card-content-wrapper">
         <div class="mission-card-text-group">
-          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title" title="Click to edit mission title">${titleText}${mockBadge}<span class="edit-pencil">✏️</span></h3>
-          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location">📍 ${location}</div>` : ''}
-          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.join(' &bull; ')}</div>
-          <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}">🔗 ACTIVITY</a>
+          <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip" title="Click to edit mission title">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
+          ${(title && title !== location) ? `<div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip" onclick="globalToggleCustomTooltip(event, this)">📍 ${location}<div class="custom-tooltip" style="width: 180px;">Geocoded location for this trip.</div></div>` : ''}
+          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.map(part => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${part}<div class="custom-tooltip" style="width: 180px;">${part.includes('Deployed') ? 'Mission deployment timestamp.' : (part.includes('Live') || part.includes('Simulation') ? 'Forecast mode.' : 'Current season.')}</div></span>`).join(' &bull; ')}</div>
+          <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="globalToggleCustomTooltip(event, this)"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>
           ${missionSpecsHtml}${countdownHtml}
         </div>
         <div style="display: flex; align-items: center;">${actionButtonsHtml}${shuffleBtn}</div>
       </div>
       <div class="mission-card-footer-row">
         <div class="mission-card-stats-bar">
-          <div class="has-tooltip mission-card-stat-item" onclick="toggleCustomTooltip(event, this)">
+          <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">WEIGHT</small>
           <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value">⚖️ ${weight}kg</b>
           <div class="custom-tooltip" style="width: 180px; white-space: pre-line; text-align: left;">${weightTooltipContent}</div>
         </div>
-          <div class="mission-card-stat-item">
+          <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">ACTIVITY</small>
           <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b>
+          <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
         </div>
-          <div class="has-tooltip mission-card-stat-item" onclick="toggleCustomTooltip(event, this)">
+          <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">SAFETY SCORE</small>
           <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
           <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
@@ -136,7 +144,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 }
 window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
 
-function globalShuffleAdventurePhoto(isDashboard = true, reRenderDashboard = false) {
+function globalShuffleAdventurePhoto(isDashboard = true) {
   const images = window.ADVENTURE_IMAGES;
   const newPhotoUrl = images[Math.floor(Math.random() * images.length)];
   
