@@ -181,7 +181,7 @@ const SituationReportPresenter = {
       insights: maxWeatherSeverity === 2 ? `🚨 ${forecastCount}` : (maxWeatherSeverity === 1 ? `⚠️ ${forecastCount}` : "STABLE"),
       intel: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
-      sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "STABLE",
+      sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "",
       tips: warningCount > 0 ? `⚠️ ${warningCount}` : (tipCount > 0 ? `💡 ${tipCount}` : "STABLE")
     };
 
