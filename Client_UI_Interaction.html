@@ -2115,6 +2115,91 @@ function _confirmEditMissionLocation() {
 window._confirmEditMissionLocation = _confirmEditMissionLocation;
 
 /**
+ * Initiates the process to change the mission date.
+ * Resets the trip and navigates to step 3 (duration/date selection).
+ */
+function globalEditMissionDate(event) {
+  if (event) event.stopPropagation();
+  window.globalBackToWizard(); // Reset the current trip state
+  window.globalChangeStep(3); // Navigate directly to step 3 (duration selection)
+  window.globalShowToast("Date selection active.", "info");
+}
+window.globalEditMissionDate = globalEditMissionDate;
+
+/**
+ * Initiates the process to change the mission activity.
+ * Resets the trip and navigates to step 1 (activity selection).
+ */
+function globalEditMissionActivity(event) {
+  if (event) event.stopPropagation();
+  window.globalBackToWizard(); // Reset the current trip state
+  window.globalChangeStep(1); // Navigate directly to step 1 (activity/profile)
+  window.globalShowToast("Activity selection active.", "info");
+  window.highlightCrewWeightFields(); // Highlight crew weight fields
+}
+window.globalEditMissionActivity = globalEditMissionActivity;
+
+/**
+ * Initiates the process to change the forecast source.
+ * Resets the trip and navigates to step 2 (environment).
+ */
+function globalEditMissionSource(event) {
+  if (event) event.stopPropagation();
+  window.globalBackToWizard(); // Reset the current trip state
+  window.globalChangeStep(2); // Navigate directly to step 2 (location/source)
+  window.globalShowToast("Forecast source selection active.", "info");
+}
+window.globalEditMissionSource = globalEditMissionSource;
+
+/**
+ * Initiates the process to change crew weights.
+ * Resets the trip and navigates to step 1 (profile).
+ */
+function globalEditMissionCrew(event) {
+  if (event) event.stopPropagation();
+  window.globalBackToWizard(); // Reset the current trip state
+  window.globalChangeStep(1); // Navigate directly to step 1 (activity/profile)
+  window.highlightCrewWeightFields(); // Highlight weight input fields
+  window.globalShowToast("Crew stats editing active.", "info");
+}
+window.globalEditMissionCrew = globalEditMissionCrew;
+
+/**
+ * Initiates the process to change the mission loadout mode (Comfort/Ultralight).
+ */
+function globalEditMissionLoadout(event) {
+  if (event) event.stopPropagation();
+  if (document.getElementById('result-view').classList.contains('hidden')) {
+    window.globalBackToWizard();
+    window.globalChangeStep(1);
+  } else {
+    window.globalSwitchMainTab('gear');
+    const opts = document.getElementById('loadout-system-opts');
+    if (opts) opts.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  window.globalShowToast("Loadout selection active.", "info");
+}
+window.globalEditMissionLoadout = globalEditMissionLoadout;
+
+/**
+ * Adds a temporary highlight effect to the crew weight input fields.
+ */
+function highlightCrewWeightFields() {
+  const userWeightInput = document.getElementById('user-weight-in');
+  const dogWeightInput = document.getElementById('dog-weight-in');
+  [userWeightInput, dogWeightInput].forEach(input => {
+    const badge = input?.closest('.input-badge');
+    if (badge) {
+      badge.classList.add('badge-highlight');
+      setTimeout(() => badge.classList.remove('badge-highlight'), 2000);
+    }
+  });
+}
+window.highlightCrewWeightFields = highlightCrewWeightFields;
+
+
+
+/**
  * Toggles an individual graph (temperature, rain, or wind) to full-screen mode.
  * @param {Event} event - The click event.
  * @param {string} graphType - The type of graph ('temperature', 'rain', 'wind').
