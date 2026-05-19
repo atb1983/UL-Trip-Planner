@@ -129,7 +129,13 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" onclick="${`globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')`}" class="mission-card-title has-tooltip tooltip-bottom">${titleText}${mockBadge}<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div></h3>
           <div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-            📍 ${location}<div class="location-tooltip">${fullLocationTooltip}</div>
+            📍 ${location}
+            <div class="location-tooltip">
+              ${fullLocationTooltip}
+              <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
+                <button class="edit-location-btn" onclick="globalEditMissionLocation(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE LOCATION</button>
+              </div>
+            </div>
           </div>
           <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${statusParts.map(p => `<span class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ')}</div>
           <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="globalToggleCustomTooltip(event, this)"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>
@@ -263,6 +269,36 @@ window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTit
   .active-mission-bg {
     transition: background-image 0.5s ease-in-out;
     text-align: left;
+  }
+  .mission-card-location {
+    /* Existing styles */
+    cursor: pointer; /* Indicate tappable */
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+  }
+  .mission-card-location:hover {
+    color: var(--accent); /* Highlight on hover */
+    text-shadow: 0 0 8px rgba(52, 152, 219, 0.6);
+  }
+  
+  .edit-location-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #fff;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px; /* Adjust height to align with text */
+    margin: 0; /* Remove default button margin */
+  }
+  .edit-location-btn:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    transform: scale(1.1);
   }
   #active-mission-title:hover, #journal-header-title:hover {
     color: var(--accent) !important;

@@ -2096,6 +2096,25 @@ window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
 window.toggleTrendsFullScreen = globalToggleTrendsFullScreen;
 
 /**
+ * Initiates the process to change the mission location.
+ * Resets the trip and navigates to step 2 (location selection).
+ */
+function globalEditMissionLocation(event) {
+  if (event) event.stopPropagation();
+  // Directly proceed to change location without confirmation, as it's not considered a destructive action.
+  _confirmEditMissionLocation();
+}
+window.globalEditMissionLocation = globalEditMissionLocation;
+
+function _confirmEditMissionLocation() {
+  window.globalBackToWizard(); // Reset the current trip state
+  window.globalChangeStep(2); // Navigate directly to step 2 (location selection)
+  window.highlightLocationField(); // Optionally, highlight the location input field
+  window.globalShowToast("Location selection active.", "info");
+}
+window._confirmEditMissionLocation = _confirmEditMissionLocation;
+
+/**
  * Toggles an individual graph (temperature, rain, or wind) to full-screen mode.
  * @param {Event} event - The click event.
  * @param {string} graphType - The type of graph ('temperature', 'rain', 'wind').
