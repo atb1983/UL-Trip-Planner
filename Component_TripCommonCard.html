@@ -83,10 +83,10 @@ function globalGenerateMissionCardHtml(r, options = {}) {
      </div>` : '';
 
   const weatherSummaryHtml = hasW ? 
- `<div style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.6); margin-left: auto; padding-left: 15px; margin-bottom: auto;">
+ `<div style="color: #fff; display: flex; align-items: center; gap: 12px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.9); margin-left: auto; padding-left: 15px; margin-bottom: auto;">
       <div style="position: relative; display: flex; align-items: center; justify-content: center;">
         ${badgesOverlayHtml}        
-    <span style="font-size: 36px; line-height: 1;">${weatherIcon}</span>
+    <span style="font-size: 42px; line-height: 1;">${weatherIcon}</span>
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${(typeof currentTemp === 'number' ? Math.round(currentTemp) : currentTemp)}° ${currentCondition}</span>
