@@ -78,7 +78,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const weatherAndAstroBadgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
 
   const badgesOverlayHtml = weatherAndAstroBadgesHtml ? ` 
-    <div class="weather-overlays-container" style="position: absolute; top: -12px; right: -12px; display: flex; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
+    <div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; flex-direction: row; align-items: flex-end; gap: 4px; pointer-events: auto; z-index: 20; overflow: visible;">
       ${weatherAndAstroBadgesHtml}
      </div>` : '';
 
