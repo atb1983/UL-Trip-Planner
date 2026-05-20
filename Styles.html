@@ -2433,7 +2433,17 @@ body {
     padding: 12px 15px;
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,0.1);
-    width: fit-content;
+    width: fit-content;    
+  }
+
+
+  .mission-card-stats-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    backdrop-filter: blur(4px);
+    background: rgba(0,0,0,0.3);
+    z-index: -1;
   }
 
   .mission-card-stat-item {
