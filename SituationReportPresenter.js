@@ -276,7 +276,7 @@ const SituationReportPresenter = {
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
           forecastSummary: context.forecastSummary,
           generalSummary: context.generalSummary,
-          pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml }
+          pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml, alertTooltipHtml: alertTooltip }
       },
       gearLogistics: gearLogistics,
       snapshots,

@@ -364,12 +364,22 @@ function globalUpdateWeatherCard(r) {
   const snapshotIcon = document.getElementById('weather-snapshot-icon');
   const snapshotTemp = document.getElementById('weather-snapshot-temp');
   const snapshotSev = document.getElementById('weather-snapshot-severity');
+  const snapshotContainer = document.getElementById('weather-snapshot-container');
+  const snapshotTooltipIn = document.getElementById('weather-snapshot-tooltip-injection');
 
-  if (snapshotSev && r.briefing?.forecastSummary) {
+  if (r.briefing?.forecastSummary) {
     const fSum = r.briefing.forecastSummary;
-    snapshotSev.innerHTML = fSum.snapshotHtml;
-    snapshotSev.className = `vis-alert-pulse ${fSum.animationClass} ${fSum.hasHazard ? 'has-tooltip' : ''}`;
-    snapshotSev.style.cursor = fSum.hasHazard ? 'help' : 'default';
+    if (snapshotSev) {
+      snapshotSev.innerHTML = fSum.snapshotHtml;
+      snapshotSev.className = `vis-alert-pulse ${fSum.animationClass}`;
+    }
+    if (snapshotContainer) {
+      snapshotContainer.classList.toggle('has-tooltip', fSum.hasHazard);
+      snapshotContainer.style.cursor = fSum.hasHazard ? 'help' : 'default';
+    }
+    if (snapshotTooltipIn) {
+      snapshotTooltipIn.innerHTML = (fSum.hasHazard && r.briefing.pulseBadges?.alertTooltipHtml) ? r.briefing.pulseBadges.alertTooltipHtml : "";
+    }
   }
 
   if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
