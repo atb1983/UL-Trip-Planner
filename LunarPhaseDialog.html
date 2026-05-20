@@ -134,21 +134,28 @@
     <div id="phaseList" class="lunar-track"></div>
 
     <script>
-      let allData = [];
+      /**
+       * RPC Bridge: Resolves the Google Apps Script API when running inside an iframe.
+       */
+      const server = (typeof google !== 'undefined' && google.script) 
+        ? google.script.run 
+        : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : null);
 
-      const initialLoc = "<?= initialLocation ?>";
-      const weatherMode = "<?= weatherMode ?>";
+      const initialLoc = `<?!= initialLocation || "" ?>`;
+      const weatherMode = `<?!= weatherMode || "live" ?>`;
 
       window.onload = function() {
-        google.script.run
+        if (!server) {
+          showError("System link offline. Please reload the dashboard.");
+          return;
+        }
+
+        server
           .withSuccessHandler(data => {
             try {
               document.getElementById('loading').style.display = 'none';
-              if (data && data.error) {
-                showError(data.error);
-                return;
-              }
-              allData = data.forecast || [];
+              if (data && data.error) return showError(data.error);
+              
               if (data.location) document.getElementById('location-display').innerText = '📍 ' + data.location;
               renderPhases(data.forecast);
             } catch (e) {

@@ -58,6 +58,16 @@ function showLunarPhaseDialog(loc = null) {
   const html = template.evaluate().setWidth(750).setHeight(650);
 return html.getContent();}
 
+function showLunarPhaseDialog2(loc = null) {
+  const config = LunarPhasePresenter.getDialogConfig(loc);
+  const template = HtmlService.createTemplateFromFile('LunarPhaseDialog2');
+  template.initialCoords = JSON.stringify(config.coords);
+  template.events = JSON.stringify(config.events);
+  template.initialLocation = config.location;
+  template.weatherMode = config.weatherMode;
+
+  const html = template.evaluate().setWidth(750).setHeight(650);
+return html.getContent();}
 function showSettingsDialog() {
   const template = HtmlService.createTemplateFromFile('SettingsDialog');
   template.initialData = getSettingsData();
