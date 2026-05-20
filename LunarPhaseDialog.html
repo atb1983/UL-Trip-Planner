@@ -143,6 +143,7 @@
     </div>
     
     <div id="phaseList" class="lunar-track"></div>
+    <div id="toast" class="toast">COPIED!</div>
 
     <script>
       /**
@@ -174,28 +175,72 @@
             }
           })
           .withFailureHandler(err => showError(err.message))
-          .getLunarForecastData2(initialLoc, weatherMode);
+          .getLunarForecastData(initialLoc, weatherMode);
       };
 
-      of (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true }; // New Moon
+      function getMoonPhaseDetails(p) {
+        if (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true };
         if (p < 0.23) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
-        if (p <= 0.27) return { emoji: "🌓", name: "First Quarter", isMajor: true }; // First Quarter
+        if (p <= 0.27) return { emoji: "🌓", name: "First Quarter", isMajor: true };
         if (p < 0.48) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
-        if (p <= 0.52) return { emoji: "🌕", name: "Full Moon", isMajor: true }; // Full Moon
+        if (p <= 0.52) return { emoji: "🌕", name: "Full Moon", isMajor: true };
         if (p < 0.73) return { emoji: "🌖", name: "Waning Gibbous", isMajor: false };
-        if (p <= 0.77) return { emoji: "🌗", name: "Last Quarter", isMajor: true }; // Last Quarter
-        return { emoji: "🌘", name: "Waning Crescent"r de{dd  isMajor } = ge
-     u.mssName = `phase-card ${isMajor ? 'major' : ''} ${ia ,weekday: 'short' }).toUpperCase();
+        if (p <= 0.77) return { emoji: "🌗", name: "Last Quarter", isMajor: true };
+        return { emoji: "🌘", name: "Waning Crescent", isMajor: false };
+      }
+
+      function renderPhases(forecast) {
+        const container = document.getElementById('phaseList');
+        container.innerHTML = '';
+        const today = new Date().toDateString();
+
+        try {
+          forecast.forEach((item, idx) => {
+            const date = new Date(item.date);
+            const isToday = today === date.toDateString();
+            const { emoji, name, isMajor } = getMoonPhaseDetails(item.phase);
+            const animationDelay = Math.min(idx * 0.05, 1.5);
+            const cardClass = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''} ${name === 'New Moon' ? 'is-new-moon' : ''}`;
+            
+            const weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
             const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            
+            const illumination = Math.round(item.phase * 100);
+            let tip = illumination < 10 ? "Optimal for deep sky viewing." : (illumination > 90 ? "High natural night light." : "Partial sky clarity.");
+
+            const card = document.createElement('div');
+            card.className = cardClass;
+            card.style.animationDelay = `${animationDelay}s`;
+
+            // Action buttons
+            const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(name + ' (moon phase)')}`;
+            const imageUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(name + ' moon phase')}`;
+            const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lunar+Phase:+${encodeURIComponent(name)}&dates=${date.toISOString().replace(/-|:|\.\d\d\d/g, '')}/${date.toISOString().replace(/-|:|\.\d\d\d/g, '')}&details=Illumination:+${illumination}%25%0AMoonrise:+${item.moonrise}%0AMoonset:+${item.moonset}`;
+            const copyData = `${name} - ${dateStr}. Illumination: ${illumination}%. Rise: ${item.moonrise}, Set: ${item.moonset}`;
+            const escapedCopyData = copyData.replace(/'/g, "\\'");
 
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
+              <div class="phase-tooltip">
+                <b>${name}</b>
+                ${illumination}% Illumination<br>
+                ${tip}
+              </div>
               <span class="weekday">${weekday}</span>
               <div class="date-label">${dateStr}</div>
               <span class="emoji">${emoji}</span>
               <span class="phase-name">${name}</span>
-              <div class="cycle-pct">${Math.round(item.phase * 100)}% ILLUMINATION</div>
-              <div class="moon-times"><span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span></div>
+              <div class="cycle-pct has-mini-tooltip">${Math.round(item.phase * 100)}% ILLUMINATION<div class="mini-tooltip">Luminosity level</div></div>
+              <div class="moon-times has-mini-tooltip" style="cursor:help;">
+                <span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span>
+                <div class="mini-tooltip">Horizon entry/exit</div>
+              </div>
+              <div class="phase-actions">
+                <button class="action-btn has-mini-tooltip" onclick="window.open('${wikiUrl}')">🌐<div class="mini-tooltip">Wikipedia</div></button>
+                <button class="action-btn has-mini-tooltip" onclick="window.open('${imageUrl}')">📸<div class="mini-tooltip">Google Images</div></button>
+                <button class="action-btn has-mini-tooltip" onclick="handleCopy('${escapedCopyData}')">📋<div class="mini-tooltip">Copy Info</div></button>
+                <button class="action-btn has-mini-tooltip" onclick="window.open('${calUrl}')">📅<div class="mini-tooltip">Add to Calendar</div></button>
+              </div>
             `;
             container.appendChild(card);
           });
@@ -220,13 +265,33 @@
         track.addEventListener('mouseleave', () => {
           isDown = false;
           track.style.cursor = 'grab';
-        });eaddEventListener('mousemove', (e) => {
+        });
+        track.addEventListener('mousemove', (e) => {
           if (!isDown) return;
           e.preventDefault();
           const x = e.pageX - track.offsetLeft;
           const walk = (x - startX) * 2;
           track.scrollLeft = scrollLeft - walk;
         });
+      }
+
+      function handleCopy(text) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast("COPIED TO CLIPBOARD!");
+        }).catch(err => {
+          console.error("Could not copy text: ", err);
+        });
+      }
+
+      function showToast(msg) {
+        if (window.parent && typeof window.parent.globalShowToast === 'function') {
+          window.parent.globalShowToast(msg);
+        } else {
+          const t = document.getElementById('toast');
+          t.innerText = msg;
+          t.style.display = 'block';
+          setTimeout(() => { t.style.display = 'none'; }, 2000);
+        }
       }
 
       function showError(msg) {
