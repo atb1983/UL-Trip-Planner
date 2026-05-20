@@ -407,6 +407,19 @@ function addAstroEventToCalendar(name, dateString, description = "") {
 }
 
 /**
+ * Test function to verify calendar event creation from the server side.
+ */
+function addEventTest() {
+  console.log("> [TEST] Initiating Calendar Test Event...");
+  const name = "🧪 UL PLANNER TEST";
+  const date = new Date().toISOString();
+  const desc = "Manual test trigger from AppGlobals server-side.";
+  const result = addAstroEventToCalendar(name, date, desc);
+  console.log("> [TEST] Result:", JSON.stringify(result));
+  return result;
+}
+
+/**
  * RPC to fetch the list of user's Google Calendars.
  */
 function getUserCalendars() {
