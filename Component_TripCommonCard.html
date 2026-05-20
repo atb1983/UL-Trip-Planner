@@ -23,9 +23,11 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const scoreColor = r.briefing?.score?.color || 'rgba(255,255,255,0.2)';
   const titleText = (title && title.trim()) ? title.toUpperCase() : "ACTIVE MISSION";
   const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+  const isCritical = r.briefing?.severityColor === 'severe';
+  const criticalClass = isCritical ? 'mission-card-critical-glow' : '';
   const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   
-  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip tooltip-bottom">🎲<div class="custom-tooltip" style="width: 150px;">New Atmosphere</div></button>` : '';
+  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip tooltip-bottom">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
   
   const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
 
@@ -34,7 +36,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   `).join('') : '';
 
   return `
-    <div class="active-mission-bg ${isMock ? 'is-sim' : ''}" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.92)), url('${photoUrl}'); --mission-accent: ${scoreColor};">
+    <div class="active-mission-bg ${isMock ? 'is-sim' : ''} ${criticalClass}" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.92)), url('${photoUrl}'); --mission-accent: ${scoreColor};">
       <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
       <div class="mission-card-content-wrapper">
         <div class="mission-card-text-group">
@@ -54,7 +56,6 @@ function globalGenerateMissionCardHtml(r, options = {}) {
       </div>
       <input type="hidden" class="card-photo-url-hidden" value="${photoUrl}">
       <div id="${isDashboard ? 'active-mission-tags' : 'journal-header-tags'}" class="mission-card-tags-container">${tagsHtml}</div>
-      ${_renderGeneralHazards(r)}
     </div>
   `;
 }
@@ -149,6 +150,17 @@ function _renderCardStatsBar(r, isDashboard) {
   const activityLabel = r.activity || 'Adventure';
   const scoreColor = (typeof score === 'number' && score < 60) ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.SUCCESS;
 
+  // Integrated General Hazards Badge (Overlaying the Score Item)
+  const gSum = r.briefing?.generalSummary;
+  const hazardBadge = (gSum?.hasHazard) ? `
+    <div class="has-tooltip ${gSum.animationClass} ${gSum.alertClass}" onclick="event.stopPropagation(); globalToggleCustomTooltip(event, this)" 
+         style="position: absolute; top: -12.5px; right: -12.5px; font-size: 20px; z-index: 20; cursor: help; filter: drop-shadow(0 0 10px rgba(0,0,0,0.8));">
+      ${gSum.icon}
+      <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 135%;">
+        <b style="color: ${gSum.color}; text-transform: uppercase;">${gSum.icon} Mission Alerts</b>\n${gSum.hazardList}
+      </div>
+    </div>` : "";
+
   return `
     <div class="mission-card-stats-bar">
       <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
@@ -161,7 +173,8 @@ function _renderCardStatsBar(r, isDashboard) {
         <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" onclick="globalOpenActivityQuickEditor(event)" style="cursor: pointer;">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b>
         <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
       </div>
-      <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)" style="position: relative;">
+        ${hazardBadge}
         <small class="mission-card-stat-label">SAFETY SCORE</small>
         <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
         <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
@@ -190,18 +203,6 @@ function _renderCardWeather(r) {
         <span style="font-size: 24px;">${Math.round(cur.temp)}° ${cur.condition}</span>
         ${r.weather.moonPhase !== undefined ? `<div style="display: flex; justify-content: flex-end;"><span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px;">${window.globalGetMoonEmoji(r.weather.moonPhase)}<div class="custom-tooltip">Moon Phase: ${window.EnvironmentUtils.getMoonPhaseName(r.weather.moonPhase)}</div></span></div>` : ''}
       </div>
-    </div>`;
-}
-
-/**
- * Sub-Renderer: General Hazards icon
- */
-function _renderGeneralHazards(r) {
-  const gSum = r.briefing?.generalSummary;
-  if (!gSum?.hasHazard) return '';
-  return `
-    <div class="has-tooltip ${gSum.animationClass}" onclick="toggleCustomTooltip(event, this)" style="position: absolute; bottom: 12px; right: 12px; font-size: 28px; z-index: 10; cursor: help; filter: drop-shadow(0 0 8px rgba(0,0,0,0.8));">
-      ${gSum.icon}<div class="custom-tooltip" style="width: 220px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 120%;"><b>MISSION ALERTS:</b>\n${gSum.titles.map(t => `• ${t}`).join('\n')}</div>
     </div>`;
 }
 

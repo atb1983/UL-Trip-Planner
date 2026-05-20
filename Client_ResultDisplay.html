@@ -420,12 +420,12 @@ function globalUpdateTacticalPulseCard(r) {
   const summaryEl = document.getElementById('tactical-pulse-summary');
   if (summaryEl && r.snapshots) {
     const gSum = r.briefing?.generalSummary;
-    const intel = r.snapshots.intel || "STABLE";
-    summaryEl.innerHTML = (gSum?.hasHazard ? gSum.snapshotHtml + ' • ' : '• ') + intel;
+    const performance = r.snapshots.performance || "STABLE";
+    summaryEl.innerHTML = (gSum?.hasHazard ? gSum.snapshotHtml + ' • ' : '• ') + performance;
 
-    if (r.briefing?.score && intel.includes('SCORE')) summaryEl.style.color = r.briefing.score.color;
-    else if (intel === "CRITICAL") summaryEl.style.color = "#ff7675";
-    else if (intel === "ALERT") summaryEl.style.color = "#f1c40f";
+    if (r.briefing?.score && performance.includes('SCORE')) summaryEl.style.color = r.briefing.score.color;
+    else if (performance === "CRITICAL") summaryEl.style.color = "#ff7675";
+    else if (performance === "ALERT") summaryEl.style.color = "#f1c40f";
     else summaryEl.style.color = "rgba(255,255,255,0.4)";
   }
 

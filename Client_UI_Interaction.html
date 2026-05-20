@@ -1634,7 +1634,8 @@ function globalBackToWizard() { // Global function
   document.getElementById('setup-view').classList.remove('hidden');
   // If mission is locked (Dashboard mode), return to Dashboard (0), 
   // otherwise return to the setup wizard (1)
-  globalChangeStep(window.isMissionLocked ? 0 : 1);
+  const defaultStep = window.isMissionLocked ? 0 : 1;
+  globalChangeStep(targetStep !== undefined ? targetStep : defaultStep);
 
   // Restore the setup reset button visibility when returning to wizard
   const miniReset = document.getElementById('app-mini-reset-btn');
@@ -1646,6 +1647,16 @@ function globalBackToWizard() { // Global function
   window.scrollTo(0, 0);
 };
 window.backToWizard = globalBackToWizard;
+
+/**
+ * Unified source of truth for exiting result views and returning to setup steps.
+ * This ensures state resets and view transitions are handled consistently.
+ */
+function globalJumpToWizardStep(step, toastMessage) {
+  window.globalBackToWizard(step); 
+  if (toastMessage) window.globalShowToast(toastMessage, "info");
+}
+window.globalJumpToWizardStep = globalJumpToWizardStep;
 
 function showDebugJson() { // Global function
   if (!lastApiResult) return;
@@ -2113,10 +2124,8 @@ function globalEditMissionLocation(event) {
 window.globalEditMissionLocation = globalEditMissionLocation;
 
 function _confirmEditMissionLocation() {
-  window.globalBackToWizard(); // Reset the current trip state
-  window.globalChangeStep(2); // Navigate directly to step 2 (location selection)
+  window.globalJumpToWizardStep(2, "Location selection active.");
   window.highlightLocationField(); // Optionally, highlight the location input field
-  window.globalShowToast("Location selection active.", "info");
 }
 window._confirmEditMissionLocation = _confirmEditMissionLocation;
 
@@ -2164,9 +2173,7 @@ window.globalEditMissionDate = globalEditMissionDate;
  */
 function globalEditMissionActivity(event) {
   if (event) event.stopPropagation();
-  window.globalBackToWizard(); // Reset the current trip state
-  window.globalChangeStep(1); // Navigate directly to step 1 (activity/profile)
-  window.globalShowToast("Activity selection active.", "info");
+  window.globalJumpToWizardStep(1, "Activity selection active.");
   window.highlightCrewWeightFields(); // Highlight crew weight fields
 }
 window.globalEditMissionActivity = globalEditMissionActivity;
@@ -2242,10 +2249,8 @@ window.globalSetMissionSource = globalSetMissionSource;
  */
 function globalEditMissionCrew(event) {
   if (event) event.stopPropagation();
-  window.globalBackToWizard(); // Reset the current trip state
-  window.globalChangeStep(1); // Navigate directly to step 1 (activity/profile)
+  window.globalJumpToWizardStep(1, "Crew stats editing active.");
   window.highlightCrewWeightFields(); // Highlight weight input fields
-  window.globalShowToast("Crew stats editing active.", "info");
 }
 window.globalEditMissionCrew = globalEditMissionCrew;
 
