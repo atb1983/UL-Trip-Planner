@@ -2713,9 +2713,11 @@ function globalExecuteCalendarAdd(btn, name, dateStr) {
   }
 
   console.log("[CALENDAR-SHARED] Dispatching event creation:", { name, dateStr });
+  console.log("[CALENDAR-SHARED] Description payload size:", description.length);
 
   // 2. Resolve Server Bridge
   const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
+  console.log("[CALENDAR-SHARED] Bridge Status:", server ? "ONLINE" : "OFFLINE (API NOT FOUND)");
   if (!server) {
     globalShowToast("Calendar Bridge Offline", "error");
     btn.innerHTML = originalHtml;
@@ -2723,9 +2725,11 @@ function globalExecuteCalendarAdd(btn, name, dateStr) {
     return;
   }
 
+  console.log("[CALENDAR-SHARED] Invoking server-side addAstroEventToCalendar...");
   server
     .withSuccessHandler((res) => {
-      // Priority 1: Handle Authorization
+      console.log("[CALENDAR-SHARED] Success Handler Triggered. Response:", res);
+      
       if (res && res.authorizationRequired) {
         btn.innerHTML = originalHtml;
         btn.style.pointerEvents = 'auto';
