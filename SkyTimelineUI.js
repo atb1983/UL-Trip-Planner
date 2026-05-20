@@ -266,7 +266,7 @@ const SkyTimelineUI = {
           }
         }
       } else if (nextEvent && !activeToday) {
-        let color = 'inherit', icon = this._getEventIcon(nextEvent.type);
+        let color = 'inherit', icon = EnvironmentUtils.getEventIcon(nextEvent.type);
         if (nextEvent.type === 'meteor') color = 'var(--sun)';
         else if (nextEvent.type === 'eclipse') color = '#ff7675';
         else if (nextEvent.type === 'neo') color = '#a29bfe';
@@ -375,11 +375,11 @@ const SkyTimelineUI = {
     
     const hasHourlyEvent = hourlyEvents.length > 0;
     if (hasHourlyEvent) {
-      displayedIcon = this._getEventIcon(hourlyEvents[0].type);
+      displayedIcon = EnvironmentUtils.getEventIcon(hourlyEvents[0].type);
       eventTitle = hourlyEvents[0].name;
     } else if (isEventDay && (isNight || activeToday.type === 'eclipse')) {
       // Eclipses (especially solar) should show regardless of night status
-      displayedIcon = this._getEventIcon(activeToday.type);
+      displayedIcon = EnvironmentUtils.getEventIcon(activeToday.type);
       eventTitle = activeToday.name;
     }
     const showEventStar = displayedIcon !== "";
@@ -491,17 +491,6 @@ const SkyTimelineUI = {
 
   _formatTime(dt) {
     return new Date(dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  },
-
-  _getEventIcon(type) {
-    switch(type) {
-      case 'meteor': return '🌠';
-      case 'neo': return '☄️';
-      case 'eclipse': return '🌗';
-      case 'planet': return '🪐';
-      case 'moon': return '🌙';
-      default: return '🌟';
-    }
   },
 
   /**

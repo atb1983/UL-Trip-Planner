@@ -1122,7 +1122,7 @@ const SituationReportView = {
   renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords) {
     let eventHtml = "";
     if (primaryEvent) {
-      const eventIcon = this._getEventIcon(primaryEvent.type);
+      const eventIcon = EnvironmentUtils.getEventIcon(primaryEvent.type);
       const eDate = (primaryEvent.date instanceof Date) ? primaryEvent.date : new Date(primaryEvent.date);
       const dateStr = eDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 
@@ -1168,17 +1168,6 @@ const SituationReportView = {
       </div>
       ${interactionScript}
     `;
-  },
-
-  _getEventIcon(type) {
-    switch(type) {
-      case 'meteor': return '🌠';
-      case 'neo': return '☄️';
-      case 'eclipse': return '🌗';
-      case 'planet': return '🪐';
-      case 'moon': return '🌙';
-      default: return '🌟';
-    }
   },
 
   renderForecastContent(days) {

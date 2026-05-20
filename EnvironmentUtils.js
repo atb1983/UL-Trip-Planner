@@ -60,6 +60,20 @@ const EnvironmentUtils = {
   },
 
   /**
+   * Returns a central icon for celestial events.
+   */
+  getEventIcon(type) {
+    switch(type) {
+      case 'meteor': return '🌠';
+      case 'neo': return '☄️';
+      case 'eclipse': return '🌗';
+      case 'planet': return '🪐';
+      case 'moon': return '🌙';
+      default: return '🌟';
+    }
+  },
+
+  /**
    * Determines if the current phase represents high ambient night light.
    */
   isHighAmbientLight(p) {

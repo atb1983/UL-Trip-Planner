@@ -443,7 +443,7 @@
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
             </div>
             <div class="event-info" title="${ev.name}">
-              <span class="event-name">${eventNameHtml}${timeHtml}</span>
+              <span class="event-name">${eventIcon} ${eventNameHtml}${timeHtml}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
             <div class="event-actions" style="display: flex;">
@@ -457,14 +457,7 @@
         },
 
         getIcon(type) {
-          switch(type) {
-            case 'meteor': return '🌠';
-            case 'eclipse': return '🌑';
-            case 'neo': return '☄️';
-            case 'moon': return '🌙';
-            case 'planet': return '🪐';
-            default: return '✨';
-          }
+          return (window.parent && window.parent.EnvironmentUtils) ? window.parent.EnvironmentUtils.getEventIcon(type) : '✨';
         },
 
         copyEventToClipboard(e, name, dateStr, type, zhr, dist, link) {
