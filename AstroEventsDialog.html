@@ -452,7 +452,7 @@
               ${linkHtml}
               ${stellariumBtn}
               <button class="add-cal-btn has-tooltip" onclick="AstroOutlook.copyEventToClipboard(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📋<div class="custom-tooltip">Copy Details</div></button>
-              <button class="add-cal-btn has-tooltip" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅<div class="custom-tooltip">Add to Cal</div></button>
+              ${window.parent.globalRenderCalendarIconButton ? window.parent.globalRenderCalendarIconButton(escapedName, ev.date, ev.type, zhr, dist, link) : '📅'}
             </div>
           `;
           return card;
@@ -499,71 +499,6 @@
           btn.innerHTML = success ? '✅' : '❌';
           this.showToast(success ? "Event details copied!" : "Copy failed.");
           setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
-        },
-
-        addToCalendar(e, name, dateStr, type, zhr, dist, link) {
-          const btn = e.currentTarget;
-          const originalHtml = btn.innerHTML;
-
-          // UI Feedback: Loading state
-          btn.innerHTML = '⏳';
-          btn.style.pointerEvents = 'none';
-          let description = "";
-          if (type === 'neo') {
-            const ld = (dist / 384400).toFixed(1);
-            description = `Object Size: max dia ~${zhr}m\nProximity: ~${Math.round(dist).toLocaleString()} km (${ld} Lunar Distances)`;
-            if (link && link !== "undefined" && link !== "") {
-              description += `\n\nNASA JPL Details: ${link}`;
-            }
-          } else if (type === 'meteor') {
-            description = `Shower Intensity: ~${zhr} meteors/hr\n`;
-          }
-          this.performAddAction(btn, name, dateStr, description, originalHtml); // Pass originalHtml for feedback
-        },
-
-        /** Helper for Calendar RPC */
-        performAddAction(btn, name, dateStr, description, originalHtml) {
-          console.log("[ASTRO-CAL] Initializing calendar redirect:", { name, dateStr, description });
-
-          this.server
-            .withSuccessHandler((res) => {
-                // Handle authorization required case first, as it's not a 'success' in the usual sense
-              if (res && res.authorizationRequired) {
-                console.log("[ASTRO-CAL] Authorization required detected.", res);
-                btn.innerHTML = originalHtml;
-                if (window.parent && window.parent.globalShowCalendarAuthModal) {
-                  window.parent.globalShowCalendarAuthModal(res.authorizationUrl, res.message);
-                }
-                return; // Exit early after handling authorization
-              }
-
-              if (res.success) { // This block is reached if res.success is true AND authorization was not require
-                console.log("[ASTRO-CAL] Server success handler: res.success is TRUE.", res);
-                btn.innerHTML = '✅';
-                setTimeout(() => {
-                  btn.innerHTML = originalHtml;
-                btn.style.pointerEvents = 'auto';
-              }, 2000);}
-            
-              // This block is reached if res.success is true AND authorization was not required
-              if (res && res.success) {
-                console.log("[ASTRO-CAL] Event successfully added to calendar.", res);
-                const calName = res.calendarName ? ` to ${res.calendarName}` : '';
-                this.showToast(`Event added${calName}!`);
-              } else {
-                console.warn("[ASTRO-CAL] Server success handler: res.success is FALSE or missing. Calendar Bridge Unavailable.", res);
-                this.showError(`Calendar Bridge Unavailable: ${res.error || 'Unknown error'}`);
-                btn.innerHTML = originalHtml;
-                btn.style.pointerEvents = 'auto';
-              }
-            })
-            .withFailureHandler((err) => {
-              console.error("[ASTRO-CAL] Error during server-side addAstroEventToCalendar execution:", err);
-              this.showError("Calendar Bridge Unavailable: " + err.message);
-              btn.innerHTML = originalHtml;
-              btn.style.pointerEvents = 'auto'; // Re-enable button on failure
-            })
-            .addAstroEventToCalendar(name, dateStr, description);
         },
 
         showError(err) {

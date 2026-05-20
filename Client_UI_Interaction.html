@@ -2660,20 +2660,130 @@ window.toggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
  */
 function globalShowCalendarAuthModal(authUrl, message) {
   const authHtml = `
-    <div style="text-align: center; padding: 20px;">
-      <h3 style="color: var(--semantic-warning); margin-bottom: 15px;">⚠️ Authorization Required</h3>
-      <p style="margin-bottom: 20px; line-height: 1.5;">
-        ${message || "To access your Google Calendars, the script needs your permission. Please click the link below to grant access."}
-      </p>
-      <a href="${authUrl}" target="_blank" class="button primary" style="display: inline-block; margin-bottom: 20px;">
-        Grant Calendar Permissions
-      </a>
-      <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; margin-top: 10px;">Close</button>
+    <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+      <!-- Subtle background glow -->
+      <div style="position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(52, 152, 219, 0.1) 0%, transparent 60%); pointer-events: none; z-index: 0;"></div>
+      
+      <div style="position: relative; z-index: 1;">
+        <div class="auth-icon-wrapper" style="position: relative; width: 100px; height: 100px; margin: 0 auto 30px; display: flex; align-items: center; justify-content: center;">
+          <div style="font-size: 80px; position: absolute; opacity: 0.2; filter: blur(10px);">🛡️</div>
+          <div style="font-size: 70px; z-index: 2; animation: calendar-auth-pulse 2.5s infinite ease-in-out; filter: drop-shadow(0 0 15px rgba(52, 152, 219, 0.4));">🗓️</div>
+          <div style="position: absolute; bottom: 5px; right: 5px; font-size: 30px; z-index: 3; background: #111; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--accent); box-shadow: 0 4px 10px rgba(0,0,0,0.5);">🔐</div>
+        </div>
+
+        <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; font-size: 22px; text-shadow: 0 2px 10px rgba(0,0,0,0.5);">Security Gateway</h2>
+        <p style="margin-bottom: 35px; line-height: 1.7; color: #bbb; font-size: 14px; max-width: 400px; margin-left: auto; margin-right: auto;">
+          ${message || "To synchronize your adventure timeline with Google Calendar, the system requires secure authorization to manage events."}
+        </p>
+        
+        <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+          <a href="${authUrl}" target="_blank" 
+             onclick="globalCloseWebAppModal()"
+             style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; font-size: 13px; letter-spacing: 1.5px; box-shadow: 0 8px 30px rgba(52, 152, 219, 0.4); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase; border: 1px solid rgba(255,255,255,0.1);">
+            GRANT ACCESS & SYNC →
+          </a>
+          
+          <button onclick="globalCloseWebAppModal()" 
+                  style="background: transparent; color: #666; border: 1px solid rgba(255,255,255,0.1); padding: 12px 24px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; width: auto; transition: all 0.2s; margin-top: 10px;">
+            Maybe Later
+          </button>
+        </div>
+      </div>
+
+      <style>
+        /* Intensify global blur and dimming when this modal is active */
+        #webapp-modal-overlay {
+          backdrop-filter: blur(15px) brightness(0.3) !important;
+          background: rgba(0,0,0,0.75) !important;
+          transition: backdrop-filter 0.5s ease;
+        }
+        
+        @keyframes calendar-auth-pulse {
+          0%, 100% { transform: scale(1) translateY(0); filter: brightness(1) drop-shadow(0 0 15px rgba(52, 152, 219, 0.3)); }
+          50% { transform: scale(1.05) translateY(-5px); filter: brightness(1.2) drop-shadow(0 0 30px rgba(52, 152, 219, 0.6)); }
+        }
+      </style>
     </div>
   `;
-  globalShowWebAppModal(authHtml, "🗓️ Calendar Authorization");
+  globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
 }
 window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+
+/**
+ * Shared Logic: Executes the calendar event creation process.
+ * Handles metadata processing, loading states, and authorization redirects.
+ */
+function globalExecuteCalendarAdd(btn, name, dateStr) {
+  const originalHtml = btn.innerHTML;
+  const metadata = JSON.parse(btn.getAttribute('data-metadata') || '{}');
+
+  // UI Feedback: Loading state
+  btn.innerHTML = '⏳';
+  btn.style.pointerEvents = 'none';
+
+  // 1. Build Context-Aware Description
+  let description = "";
+  if (metadata.type === 'neo') {
+    const ld = (metadata.dist / 384400).toFixed(1);
+    description = `Object Size: max dia ~${metadata.zhr}m\nProximity: ~${Math.round(metadata.dist).toLocaleString()} km (${ld} Lunar Distances)`;
+    if (metadata.link && metadata.link !== "undefined") description += `\n\nNASA JPL Details: ${metadata.link}`;
+  } else if (metadata.type === 'meteor') {
+    description = `Shower Intensity: ~${metadata.zhr} meteors/hr\n`;
+  } else if (metadata.type === 'trip') {
+    description = `Activity: ${metadata.activity || 'Adventure'}\n` +
+                  `Duration: ${metadata.duration || 'N/A'}\n` +
+                  `Safety Score: ${metadata.score || '--'}/100\n` +
+                  `Pack Weight: ${metadata.weight || '0'}kg\n` +
+                  `Hazards: ${metadata.hazards || 'None'}\n\n` +
+                  `Generated by UL Trip Planner`;
+  } else if (metadata.description) {
+    // Support for generic raw descriptions
+    description = metadata.description;
+  }
+
+  console.log("[CALENDAR-SHARED] Dispatching event creation:", { name, dateStr });
+
+  // 2. Resolve Server Bridge
+  const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
+  if (!server) {
+    globalShowToast("Calendar Bridge Offline", "error");
+    btn.innerHTML = originalHtml;
+    btn.style.pointerEvents = 'auto';
+    return;
+  }
+
+  server
+    .withSuccessHandler((res) => {
+      // Priority 1: Handle Authorization
+      if (res && res.authorizationRequired) {
+        btn.innerHTML = originalHtml;
+        btn.style.pointerEvents = 'auto';
+        const authFn = window.globalShowCalendarAuthModal || window.parent?.globalShowCalendarAuthModal;
+        if (authFn) authFn(res.authorizationUrl, res.message);
+        return;
+      }
+
+      // Priority 2: Handle Success
+      if (res && res.success) {
+        btn.innerHTML = '✅';
+        const calName = res.calendarName ? ` to ${res.calendarName}` : '';
+        globalShowToast(`Event added${calName}!`, "success");
+        setTimeout(() => { btn.innerHTML = originalHtml; btn.style.pointerEvents = 'auto'; }, 2000);
+      } else {
+        globalShowToast(`Calendar Error: ${res?.error || 'Access Denied'}`, "error");
+        btn.innerHTML = originalHtml;
+        btn.style.pointerEvents = 'auto';
+      }
+    })
+    .withFailureHandler((err) => {
+      console.error("[CALENDAR-SHARED] Critical Failure:", err);
+      globalShowToast("System Link Failure", "error");
+      btn.innerHTML = originalHtml;
+      btn.style.pointerEvents = 'auto';
+    })
+    .addAstroEventToCalendar(name, dateStr, description);
+}
+window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
 
 /**
  * Handles switching between Temperature, Rain, and Wind trend tabs in the Weather Trends card.
