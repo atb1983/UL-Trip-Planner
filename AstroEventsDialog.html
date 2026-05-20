@@ -115,6 +115,15 @@
         color: var(--accent);
         letter-spacing: 0.5px;
       }
+      .month-header {
+        padding: 20px 5px 10px 5px;
+        font-size: 11px;
+        font-weight: 900;
+        color: #555;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+      }
       .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
       #loading { text-align: center; padding: 60px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
@@ -144,6 +153,7 @@
         <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
         <button class="filter-btn" onclick="updateCategoryFilter('meteor', this)"><span>🌠</span> Meteors</button>
         <button class="filter-btn" onclick="updateCategoryFilter('eclipse', this)"><span>🌑</span> Eclipses</button>
+        <button class="filter-btn" onclick="updateCategoryFilter('neo', this)"><span>☄️</span> NEOs</button>
       </div>
     </div>
 
@@ -215,7 +225,11 @@
             this.state.events = data.events || [];
             if (data.coords) this.config.coords = data.coords;
             
-            const locDisplay = document.getElementById('location-display');
+            // Refreshing detection icons if available
+            const refInput = document.getElementById('searchInput');
+            if (refInput) refInput.placeholder = `Search \${this.state.events.length} upcoming events...`;
+
+            const locDisplay = document.getElementById('location-display'); // No change here
             if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
             
             this.log(`Ready: ${this.state.events.length} events found for ${data.location}`);
@@ -272,10 +286,30 @@
             return;
           }
 
-          filtered.forEach(ev => container.appendChild(this.createCard(ev)));
+          // Group by Month logic
+          let currentMonth = "";
+          filtered.forEach((ev, idx) => {
+            const date = new Date(ev.date);
+            const monthLabel = date.toLocaleString('default', { month: 'long', year: 'numeric' }).toUpperCase();
+            
+            if (monthLabel !== currentMonth) {
+              const header = document.createElement('div');
+              header.className = 'month-header';
+              header.innerText = monthLabel;
+              container.appendChild(header);
+              currentMonth = monthLabel;
+            }
+            
+            const card = this.createCard(ev, idx);
+            container.appendChild(card);
+          });
         },
 
-        createCard(ev) {
+        createCard(ev, index = 0) {
+          // Staggered entrance animation delay
+          const delay = Math.min(index * 0.05, 1.5);
+          const animationStyle = `animation: cardEntrance 0.4s ease-out \${delay}s backwards;`;
+
           const date = new Date(ev.date);
           const card = document.createElement('div');
           card.className = 'event-card';
@@ -299,6 +333,7 @@
             : "";
 
           card.innerHTML = `
+            <style>.event-card { \${animationStyle} }</style>
             <div class="event-date">
               <span class="day">${date.getDate()}</span>
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
@@ -329,6 +364,12 @@
 
         addToCalendar(e, name, dateStr, type, zhr, dist, link) {
           const btn = e.currentTarget;
+          const originalHtml = btn.innerHTML;
+          
+          // UI Feedback: Loading state
+          btn.innerHTML = '⏳';
+          btn.style.pointerEvents = 'none';
+
           let description = "";
           if (type === 'neo') {
             const ld = (dist / 384400).toFixed(1);
@@ -339,21 +380,31 @@
           } else if (type === 'meteor') {
             description = `Shower Intensity: ~${zhr} meteors/hr`;
           }
-          this.performAddAction(btn, name, dateStr, description);
+          this.performAddAction(btn, name, dateStr, description, originalHtml);
         },
 
         /** Helper for Calendar RPC */
-        performAddAction(btn, name, dateStr, description) {
+        performAddAction(btn, name, dateStr, description, originalHtml) {
           console.log("[ASTRO-CAL] Initializing calendar redirect:", { name, dateStr, description });
           const eventStart = new Date(dateStr);
           const eventEnd = new Date(eventStart.getTime() + (24 * 60 * 60 * 1000)); // All-day event
           
-          window.parent.globalOpenGoogleCalendarEvent({
-            title: name,
-            start: eventStart,
-            end: eventEnd,
-            description: description
-          });
+          try {
+            window.parent.globalOpenGoogleCalendarEvent({
+              title: name,
+              start: eventStart,
+              end: eventEnd,
+              description: description
+            });
+            
+            // UI Feedback: Success state
+            btn.innerHTML = '✅';
+            setTimeout(() => {
+              btn.innerHTML = originalHtml;
+              btn.style.pointerEvents = 'auto';
+            }, 2000);
+            this.showToast("Opening Calendar...");
+          } catch (e) { this.showError("Calendar Bridge Unavailable"); }
         },
 
         showError(err) {
