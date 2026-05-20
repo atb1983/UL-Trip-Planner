@@ -346,6 +346,7 @@
             <div class="event-actions" style="display: flex;">
               ${linkHtml}
               ${stellariumBtn}
+              <button class="add-cal-btn" title="Copy Details" onclick="AstroOutlook.copyEventToClipboard(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📋</button>
               <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅</button>
             </div>
           `;
@@ -361,6 +362,38 @@
             case 'planet': return '🪐';
             default: return '✨';
           }
+        },
+
+        copyEventToClipboard(e, name, dateStr, type, zhr, dist, link) {
+          const btn = e.currentTarget;
+          const originalHtml = btn.innerHTML;
+
+          let details = `🔭 CELESTIAL EVENT: ${name}\n`;
+          details += `📅 DATE: ${new Date(dateStr).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}\n`;
+          details += `📂 TYPE: ${type.toUpperCase()}\n`;
+          
+          if (type === 'neo') {
+            const ld = (dist / 384400).toFixed(1);
+            details += `📏 SIZE: max dia ~${zhr}m\n🛰️ PROXIMITY: ~${Math.round(dist).toLocaleString()} km (${ld} LD)\n`;
+          } else if (type === 'meteor') {
+            details += `🌠 INTENSITY: ~${zhr} meteors/hr\n`;
+          }
+          
+          if (link && link !== "undefined" && link !== "") {
+            details += `🔗 LINK: ${link}\n`;
+          }
+          details += `\nShared via UL Trip Planner`;
+
+          const textArea = document.createElement("textarea");
+          textArea.value = details;
+          document.body.appendChild(textArea);
+          textArea.select();
+          const success = document.execCommand('copy');
+          document.body.removeChild(textArea); // No change here
+
+          btn.innerHTML = success ? '✅' : '❌';
+          this.showToast(success ? "Event details copied!" : "Copy failed.");
+          setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
         },
 
         addToCalendar(e, name, dateStr, type, zhr, dist, link) {
@@ -390,12 +423,21 @@
           const eventStart = new Date(dateStr);
           const eventEnd = new Date(eventStart.getTime() + (24 * 60 * 60 * 1000)); // All-day event
           
+          // Check if the calendar bridge function is available in the parent window
+          if (!window.parent || typeof window.parent.globalOpenGoogleCalendarEvent !== 'function') {
+            this.showError("Calendar Bridge Unavailable: Parent function 'globalOpenGoogleCalendarEvent' not found.");
+            btn.innerHTML = originalHtml; // Restore button state
+            btn.style.pointerEvents = 'auto';
+            return;
+          }
+
           try {
             window.parent.globalOpenGoogleCalendarEvent({
               title: name,
               start: eventStart,
               end: eventEnd,
-              description: description
+              description: description,
+              location: this.config.initialLoc // Pass the location for the calendar event
             });
             
             // UI Feedback: Success state
@@ -405,7 +447,12 @@
               btn.style.pointerEvents = 'auto';
             }, 2000);
             this.showToast("Opening Calendar...");
-          } catch (e) { this.showError("Calendar Bridge Unavailable"); }
+          } catch (e) {
+            console.error("[ASTRO-CAL] Error during globalOpenGoogleCalendarEvent execution:", e);
+            this.showError("Calendar Bridge Unavailable: " + e.message);
+            btn.innerHTML = originalHtml; // Restore button state on error
+            btn.style.pointerEvents = 'auto';
+          }
         },
 
         showError(err) {
