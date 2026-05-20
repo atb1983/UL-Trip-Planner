@@ -215,8 +215,11 @@ const SkyTimelineUI = {
 
       const getCalendarBtn = (name, dateObj) => {
         const iso = dateObj.toISOString();
-        const escaped = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-        return `<span class="sky-calendar-link" onclick="globalAddAstroEventToCalendar(this, '${escaped}', '${iso}')" title="Add to Google Calendar">📅</span>`;
+        const escapedName = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        // Pass event type and other relevant metadata for description generation
+        const metadata = { type: activeToday?.type || 'astro', zhr: activeToday?.zhr, dist: activeToday?.dist, link: activeToday?.link };
+        const metaStr = JSON.stringify(metadata).replace(/"/g, '&quot;');
+        return `<span class="sky-calendar-link" onclick="window.parent.globalExecuteCalendarAdd(this, '${escapedName}', '${iso}', ${metaStr})" title="Add to Google Calendar">📅</span>`;
       };
 
       if (activeToday) {
@@ -699,34 +702,10 @@ const SkyTimelineUI = {
       (function() {
         /**
          * Shared handler for adding celestial events to calendar.
-         * Ensures functionality even when rendered in isolated sub-dialogs (iframes).
+         * Now uses the generic globalExecuteCalendarAdd from the parent window.
          */
-        if (!window.globalAddAstroEventToCalendar) {
-          window.globalAddAstroEventToCalendar = function(el, name, iso) {
-            const original = el.innerHTML;
-            el.style.pointerEvents = 'none';
-            el.innerHTML = '⏳';
-            
-            const feedback = (msg, type) => {
-              if (window.globalShowToast) window.globalShowToast(msg, type);
-              else alert(msg);
-            };
-
-            google.script.run
-              .withSuccessHandler((res) => {
-                el.innerHTML = '✅';
-                const calSuffix = (res && res.calendarName) ? ' (' + res.calendarName + ')' : '';
-                feedback('Success: ' + name + ' added to calendar' + calSuffix + '.', 'success');
-                setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-              })
-              .withFailureHandler((err) => {
-                el.innerHTML = '❌';
-                feedback('Error: ' + err.message, 'error');
-                setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-              })
-              .addAstroEventToCalendar(name, iso);
-          };
-        }
+        // The globalAddAstroEventToCalendar is now handled by the parent's globalExecuteCalendarAdd.
+        // This local definition is no longer needed.
         
         if (!window.globalToggleCustomTooltip) {
           window.globalToggleCustomTooltip = (e, el) => el.classList.toggle('active');

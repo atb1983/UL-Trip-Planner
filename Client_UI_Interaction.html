@@ -539,23 +539,16 @@ window.showGearConfigModal = globalShowGearConfigModal;
  * Initiates the process to add trip details to Google Calendar by requesting user confirmation.
  */
 function globalAddTripToCalendar() {
-  window.showConfirmDialog(
-    "ADD TO GOOGLE CALENDAR?",
-    "This will open a Google Calendar window with your trip details pre-filled so you can review and save the event. Proceed?",
-    "YES, ADD EVENT",
-    "CANCEL",
-    "_executeAddTripToCalendar",
-    "🗓️", // Positive icon for calendar
-    "#2ecc71" // Green color for confirm button
-  );
+  _executeAddTripToCalendar();
 }
+
 window.globalAddTripToCalendar = globalAddTripToCalendar;
 window.addTripToCalendar = globalAddTripToCalendar;
 
 /**
  * Orchestrates the data gathering and server-side RPC call for calendar integration.
  */
-function globalExecuteAddTripToCalendar() {
+function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
   if (typeof lastApiResult === 'undefined' || !lastApiResult) {
     globalShowToast("No trip data found to sync.", "error");
     return;
@@ -634,13 +627,19 @@ function globalExecuteAddTripToCalendar() {
     Link to Plan: ${window.location.href}
   `; //
   
-  window.globalOpenGoogleCalendarEvent({
-    title: title,
-    start: eventStart,
-    end: eventEnd,
-    description: description,
-    location: location
+  const tripMetadata = {
+    type: 'trip',
+    activity: r.activity,
+    duration: r.duration,
+    score: r.briefing?.score?.value,
+    weight: r.weight,
+    hazards: r.briefing?.score?.explanation,
+    location: location,
+    description: description
   });
+
+  // Call the global calendar add function
+  window.globalExecuteCalendarAdd(btn, title, eventStart.toISOString(), tripMetadata);
 }
 window.globalExecuteAddTripToCalendar = globalExecuteAddTripToCalendar;
 window._executeAddTripToCalendar = globalExecuteAddTripToCalendar;
@@ -648,14 +647,11 @@ window._executeAddTripToCalendar = globalExecuteAddTripToCalendar;
 /**
  * Client-side wrapper for adding an astronomical event to the calendar.
  * Uses the generic calendar action runner.
+ * This function is now deprecated as globalExecuteCalendarAdd is generic.
  */
 function globalAddAstroEventToCalendar(name, dateStr, description) {
-  globalRunCalendarAction('addAstroEventToCalendar', [name, dateStr, description], (response) => {
-    const calName = response.calendarName ? ` to ${response.calendarName}` : '';
-    globalShowToast(`Event added${calName}!`);
-  }, 'Adding Event to Calendar...');
+  // This function is no longer needed as globalExecuteCalendarAdd is generic.
 }
-window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
 
 function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
