@@ -21,7 +21,7 @@ const AstroEventsPresenter = {
       const events = Array.isArray(rawEvents) ? rawEvents.map(ev => {
         const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
         return {
-          name: String(ev.name || "Unknown Event"),
+          name: CommonUtils.stripEmojis(String(ev.name || "Unknown Event")).trim(),
           date: isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(),
           type: String(ev.type || "other"),
           zhr: Number(ev.zhr || 0),
