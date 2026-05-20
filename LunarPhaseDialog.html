@@ -10,7 +10,6 @@
         --text: #cbd5e0;
         --border: rgba(255, 255, 255, 0.08);
         --glass: rgba(15, 15, 15, 0.7);
-        --success: #2ecc71;
       }
       * { box-sizing: border-box; }
       body {
@@ -41,16 +40,14 @@
         scrollbar-color: var(--accent) transparent;
         -webkit-overflow-scrolling: touch;
         cursor: grab;
-        border-radius: 20px;
-        background: rgba(255,255,255,0.01);
-        border: 1px solid rgba(255,255,255,0.03);
+        border-radius: 16px;
       }
       .lunar-track:active { cursor: grabbing; }
       .lunar-track::-webkit-scrollbar { height: 6px; }
       .lunar-track::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
 
       @keyframes cardEntrance {
-        from { opacity: 0; transform: scale(0.9) translateY(20px); filter: blur(10px); }
+        from { opacity: 0; transform: scale(0.9) translateX(30px); filter: blur(10px); }
         to { opacity: 1; transform: scale(1) translateX(0); filter: blur(0); }
       }
 
@@ -59,7 +56,10 @@
         background: var(--glass);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255,255,255,0.1);
+        /* Dynamic Sky Border: Glows based on illumination variable set in JS */
+        --illumination-opacity: 0.1;
+        border: 1px solid color-mix(in srgb, var(--border), var(--accent) var(--illumination-opacity));
+        
         border-radius: 20px;
         padding: 24px 12px;
         text-align: center;
@@ -77,11 +77,10 @@
         box-shadow: 0 15px 35px rgba(0,0,0,0.5), 0 0 15px rgba(162, 155, 254, 0.2);
       }
       
-      .phase-card.is-new-moon { background: radial-gradient(circle at center, #111 0%, #000 100%); }
       .phase-card:hover .emoji { transform: scale(1.1); }
       .phase-card.major { border-color: rgba(162, 155, 254, 0.4); }
       .phase-card.major .emoji { filter: drop-shadow(0 0 15px rgba(162, 155, 254, 0.4)); }
-      .phase-card.is-today { border-color: var(--accent); border-width: 2px; background: rgba(162, 155, 254, 0.1); box-shadow: 0 0 20px rgba(162, 155, 254, 0.2); }
+      .phase-card.is-today { border-color: var(--accent); border-width: 2px; background: rgba(162, 155, 254, 0.1); }
       .phase-card.is-today::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(162, 155, 254, 0.1), transparent 70%); pointer-events: none; }
       
       .today-marker {
@@ -107,77 +106,6 @@
       .moon-times { font-size: 11px; opacity: 0.4; margin-top: 15px; display: flex; flex-direction: column; gap: 4px; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; }
       .moon-times b { color: #eee; font-family: monospace; }
       
-      /* Card Actions */
-      .card-actions {
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-        margin-top: 15px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(255,255,255,0.05);
-      }
-      .action-btn {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        background: rgba(255,255,255,0.05);
-        border: 1px solid rgba(255,255,255,0.1);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        color: var(--text);
-        font-size: 14px;
-        transition: all 0.2s ease;
-        text-decoration: none;
-      }
-      .action-btn:hover {
-        background: rgba(162, 155, 254, 0.2);
-        border-color: var(--accent);
-        color: #fff;
-        transform: scale(1.1);
-      }
-      .action-btn:active { transform: scale(0.95); }
-
-      /* Tooltip */
-      .has-tooltip { position: relative; }
-      .custom-tooltip {
-        visibility: hidden;
-        width: 80px;
-        background: #1a1a1a;
-        color: #fff;
-        text-align: center;
-        border-radius: 4px;
-        padding: 4px;
-        position: absolute;
-        z-index: 100;
-        bottom: 125%;
-        left: 50%;
-        transform: translateX(-50%);
-        opacity: 0;
-        transition: opacity 0.2s;
-        font-size: 9px;
-        font-weight: 800;
-        border: 1px solid rgba(255,255,255,0.1);
-        pointer-events: none;
-        text-transform: uppercase;
-      }
-      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; }
-
-      .header-btn {
-        background: rgba(255,255,255,0.05);
-        border: 1px solid rgba(255,255,255,0.1);
-        color: var(--accent);
-        font-size: 10px;
-        padding: 5px 12px;
-        border-radius: 20px;
-        cursor: pointer;
-        font-weight: 900;
-        text-transform: uppercase;
-        transition: all 0.2s;
-      }
-      .header-btn:hover { background: var(--accent); color: #000; border-color: #fff; }
-
       #loading { text-align: center; padding: 80px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; }
       
       .spinner-ring {
@@ -185,6 +113,21 @@
         border: 3px solid rgba(162, 155, 254, 0.1); border-top: 3px solid var(--accent);
         border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
       }
+
+      /* Load More Utility Card */
+      .load-more-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        border: 2px dashed rgba(255,255,255,0.1);
+        background: transparent;
+        color: var(--accent);
+        font-weight: 800;
+      }
+      .load-more-card:hover { border-style: solid; background: rgba(162, 155, 254, 0.05); }
+
       @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
@@ -195,8 +138,8 @@
         <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
       </div>
       <div style="display: flex; flex-direction: column; align-items: flex-end;">
-        <button onclick="jumpToToday()" class="header-btn" style="margin-bottom: 6px;">📅 Jump to Today</button>
-        <div style="font-size: 10px; font-weight: 800; color: #555;">60-DAY PROJECTION</div>
+        <div style="font-size: 9px; opacity: 0.4; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Adventure Intelligence</div>
+        <div id="track-label" style="font-size: 11px; font-weight: 800; color: #666;">28-DAY TRACK</div>
       </div>
     </div>
 
@@ -215,6 +158,10 @@
         ? google.script.run 
         : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : null);
 
+      // State management for Load More
+      let allLunarData = [];
+      let visibleDaysCount = 28;
+
       const initialLoc = `<?!= initialLocation || "" ?>`;
       const weatherMode = `<?!= weatherMode || "live" ?>`;
 
@@ -230,71 +177,93 @@
               document.getElementById('loading').style.display = 'none';
               if (data && data.error) return showError(data.error);
               
+              allLunarData = data.forecast || [];
               if (data.location) document.getElementById('location-display').innerText = '📍 ' + data.location;
-              renderPhases(data.forecast);
+              renderPhases();
             } catch (e) {
               showError("Error in success handler: " + e.message);
             }
           })
           .withFailureHandler(err => showError(err.message))
-          .getLunarForecastData(initialLoc, weatherMode); // Corrected from getLunarForecastData2
+          .getLunarForecastData(initialLoc, weatherMode);
       };
 
+      /**
+       * Refactored for astronomical precision.
+       * Uses standard phase index: 0=New, 0.25=First Q, 0.5=Full, 0.75=Last Q
+       */
       function getMoonDetails(p) {
-        if (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true }; // New Moon
-        if (p < 0.23) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
-        if (p <= 0.27) return { emoji: "🌓", name: "First Quarter", isMajor: true }; // First Quarter
-        if (p < 0.48) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
-        if (p <= 0.52) return { emoji: "🌕", name: "Full Moon", isMajor: true }; // Full Moon
-        if (p < 0.73) return { emoji: "🌖", name: "Waning Gibbous", isMajor: false };
-        if (p <= 0.77) return { emoji: "🌗", name: "Last Quarter", isMajor: true }; // Last Quarter
+        if (p < 0.03 || p > 0.97) return { emoji: "🌑", name: "New Moon", isMajor: true };
+        if (p < 0.22) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
+        if (p < 0.28) return { emoji: "🌓", name: "First Quarter", isMajor: true };
+        if (p < 0.47) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
+        if (p < 0.53) return { emoji: "🌕", name: "Full Moon", isMajor: true };
+        if (p < 0.72) return { emoji: "🌖", name: "Waning Gibbous", isMajor: false };
+        if (p < 0.78) return { emoji: "🌗", name: "Last Quarter", isMajor: true };
         return { emoji: "🌘", name: "Waning Crescent", isMajor: false };
       }
 
-      function renderPhases(data) {
+      function loadMore() {
+        visibleDaysCount += 14;
+        const trackLabel = document.getElementById('track-label');
+        if (trackLabel) trackLabel.innerText = visibleDaysCount + '-DAY TRACK';
+        renderPhases();
+      }
+
+      function renderPhases() {
         try {
           const container = document.getElementById('phaseList');
-          const loading = document.getElementById('loading');
-
-          if (!data || !Array.isArray(data) || data.length === 0) {
-            showError("Invalid data format received from server.");
-            return;
-          }
+          if (!allLunarData || allLunarData.length === 0) return;
 
           container.innerHTML = '';
           const todayStr = new Date().toDateString();
+          const displayData = allLunarData.slice(0, visibleDaysCount);
 
-          data.forEach((item, index) => {
+          displayData.forEach((item, index) => {
             const date = new Date(item.date);
             const isToday = date.toDateString() === todayStr;
             const { emoji, name, isMajor } = getMoonDetails(item.phase);
             
+            // Calculate Illumination for background depth
+            // Illumination is highest at phase 0.5 (Full Moon)
+            const illumination = 1 - (2 * Math.abs(0.5 - item.phase));
+            const brightnessPct = Math.round(illumination * 100);
+
             const card = document.createElement('div');
-            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''} ${name === 'New Moon' ? 'is-new-moon' : ''} ${isToday ? 'today-anchor' : ''}`;
+            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
             card.style.animationDelay = (index * 0.03) + 's';
+            
+            // Dynamic Sky Background styling
+            const skyHue = 230; // Deep space blue
+            const skySaturation = 30 + (illumination * 20);
+            const skyLightness = 5 + (illumination * 15);
+            card.style.background = `linear-gradient(180deg, hsl(${skyHue}, ${skySaturation}%, 3%) 0%, hsl(${skyHue}, ${skySaturation}%, ${skyLightness}%) 100%)`;
+            card.style.setProperty('--illumination-opacity', `${10 + (illumination * 60)}%`);
             
             const weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
             const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-            const escapedName = name.replace(/'/g, "\\'");
-            const wikiUrl = `https://en.wikipedia.org/wiki/${name.replace(/\s+/g, '_')}`;
+            const illuminationText = Math.round(illumination * 100);
 
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
               <span class="weekday">${weekday}</span>
               <div class="date-label">${dateStr}</div>
-              <span class="emoji">${emoji}</span>
+              <span class="emoji" style="filter: brightness(${0.6 + (illumination * 0.4)});">${emoji}</span>
               <span class="phase-name">${name}</span>
-              <div class="cycle-pct">${Math.round(item.phase * 100)}% ILLUMINATION</div>
+              <div class="cycle-pct">${illuminationText}% ILLUMINATION</div>
               <div class="moon-times"><span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span></div>
-              <div class="card-actions">
-                <a href="${wikiUrl}" target="_blank" class="action-btn has-tooltip">🌐<div class="custom-tooltip">Wiki</div></a>
-                <button class="action-btn has-tooltip" onclick="copyPhaseToClipboard(event, '${escapedName}', '${item.date}', ${Math.round(item.phase * 100)}, '${item.moonrise}', '${item.moonset}')">📋<div class="custom-tooltip">Copy</div></button>
-                <button class="action-btn has-tooltip" onclick="addPhaseToCalendar(event, '${escapedName}', '${item.date}', '${item.moonrise}', '${item.moonset}')">📅<div class="custom-tooltip">Calendar</div></button>
-              </div>
             `;
             container.appendChild(card);
           });
+
+          // Append Load More trigger
+          if (visibleDaysCount < allLunarData.length) {
+            const moreCard = document.createElement('div');
+            moreCard.className = 'phase-card load-more-card';
+            moreCard.innerHTML = `<span style="font-size: 24px; margin-bottom: 8px;">➕</span><span style="font-size: 10px;">LOAD MORE<br>CYCLES</span>`;
+            moreCard.onclick = () => loadMore();
+            container.appendChild(moreCard);
+          }
           
           initDrag();
         } catch (e) {
@@ -329,54 +298,6 @@
           const walk = (x - startX) * 2;
           track.scrollLeft = scrollLeft - walk;
         });
-      }
-
-      function jumpToToday() {
-        const track = document.getElementById('phaseList');
-        const todayCard = document.querySelector('.today-anchor');
-        if (todayCard && track) {
-          track.scrollTo({
-            left: todayCard.offsetLeft - (track.offsetWidth / 2) + (todayCard.offsetWidth / 2),
-            behavior: 'smooth'
-          });
-        }
-      }
-
-      function copyPhaseToClipboard(e, name, dateIso, illumination, rise, set) {
-        const btn = e.currentTarget;
-        const original = btn.innerHTML;
-        const date = new Date(dateIso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        
-        const text = `🌙 LUNAR INTEL: ${name}\n📅 DATE: ${date}\n🌕 ILLUMINATION: ${illumination}%\n⬆️ MOONRISE: ${rise}\n⬇️ MOONSET: ${set}\n\nGenerated via Trip Planner`;
-        
-        const el = document.createElement('textarea');
-        el.value = text;
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-        
-        btn.innerHTML = '✅';
-        btn.style.color = 'var(--success)';
-        setTimeout(() => { btn.innerHTML = original; btn.style.color = ''; }, 2000);
-      }
-
-      function addPhaseToCalendar(e, name, dateIso, rise, set) {
-        const date = new Date(dateIso);
-        const title = `Moon Phase: ${name}`;
-        const details = `Lunar Illumination and cycle data recorded for mission planning.\nRise: ${rise}\nSet: ${set}`;
-        
-        // Use parent's calendar logic if available (standard in this app's architecture)
-        if (window.parent && window.parent.globalExecuteCalendarAdd) {
-          const metadata = { description: details, type: 'moon' };
-          window.parent.globalExecuteCalendarAdd(e.currentTarget, title, dateIso, metadata);
-        } else {
-          // Fallback simple link
-          const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-          const end = new Date(date.getTime() + 3600000);
-          const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(date)}/${fmt(end)}&details=${encodeURIComponent(details)}`;
-          window.open(url, '_blank');
-        }
       }
 
       function showError(msg) {
