@@ -197,7 +197,8 @@
         opacity: 1;
         visibility: visible;
       }
-      .scroll-to-top-btn.
+      .scroll-to-top-btn.hidden {
+        opacity: 0;
         visibility: hidden;
       }
     </style>
@@ -238,8 +239,9 @@
     </div>
     <div id="eventList" class="event-list"></div>
     <div id="toast" class="toast"></div>
-    <button id="scrollToTopBtn" class="scroll-to-top-btn fade-out" onclick="AstroOutlook.scrollToTop()">⬆️</button>
+    <button id="scrollToTopBtn" class="scroll-to-top-btn hidden" onclick="AstroOutlook.scrollToTop()">⬆️</button>
 
+    <script>
       /**
        * ASTRO OUTLOOK PLUGIN ENGINE
        * Decoupled controller for astronomical event management.
@@ -307,12 +309,17 @@
             if (data.lastUpdated) {
               const lastDate = new Date(data.lastUpdated);
               document.getElementById('sync-display').innerText = `SYNCED: ${lastDate.toLocaleDateString()} ${lastDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-               s(Aa)
+              
+              // 5 Months Check (Approx 150 days)
+              const fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
               const isStale = (Date.now() - data.lastUpdated) > fiveMonthsMs;
               document.getElementById('stale-warning-box').classList.toggle('hidden', !isStale);
             }
             
-            //e`
+            // Refreshing detection icons if available
+            const refInput = document.getElementById('searchInput');
+            if (refInput) refInput.placeholder = `Search upcoming events...`;
+
             const locDisplay = document.getElementById('location-display'); // No change here
             if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
             
@@ -576,15 +583,17 @@
           if (scrollToTopBtn) {
               if (window.scrollY > 200) { // Show button after scrolling 200px
                   scrollToTopBtn.classList.add('visible');
-                  scrollToTopBtn.classList.remove('fade-out');
+                  scrollToTopBtn.classList.remove('hidden');
               } else {
-                  scrollToTopBtn.classList.add('fade-out');
+                  scrollToTopBtn.classList.add('hidden');
                   scrollToTopBtn.classList.remove('visible');
               }
           }
         },
+
         scrollToTop() {
-            window.scr
+            window.scrollTo({
+                top: 0,
                 behavior: 'smooth'
             });
         }
