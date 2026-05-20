@@ -51,7 +51,7 @@ const SituationReportView = {
     const typeToLabel = {
       'warning': '🚨 Safety Alerts',
       'weather': '🌦️ Weather Info',
-      'dog': '🐾 Dog Tips',
+      'dog': '🐶 Dog Tips',
       'rural': '🚜 Regional Info',
       'tip': '🚀 Pro Tips',
       'nutrition': '🍎 Nutrition',
@@ -1480,7 +1480,7 @@ const SituationReportView = {
 
     let html = `<div id="briefing-extras-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">`;
     if (hasC) html += parseAndRender(clothingExtra, "👕 Human Extras", "var(--accent)");
-    if (hasD) html += parseAndRender(dogExtra, "🐾 Canine Extras", "#9b59b6");
+    if (hasD) html += parseAndRender(dogExtra, "🐶 Canine Extras", "#9b59b6");
     html += `</div>`;
 
     return `

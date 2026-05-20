@@ -56,7 +56,7 @@ const JOURNAL_SECTIONS_CONFIG = [
     getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
   },
   {
-    id: 'canine-companion-section', label: 'Dog', icon: '🐾', color: window.globalUISectionColors.purple, conditional: (r) => !!r.dogComing,
+    id: 'canine-companion-section', label: 'Dog', icon: '🐶', color: window.globalUISectionColors.purple, conditional: (r) => !!r.dogComing,
     check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
@@ -787,10 +787,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           ${dogComing ? `
             <div class="journal-section sec-purple" id="canine-companion-section" data-section-id="canine-companion-section">
               <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-                <span>🐾 Canine Companion</span>
+                <span>🐶 Canine Companion</span>
                 <span class="section-status-icon"></span>
               </span> <!-- No change here -->
-              ${window.globalRenderIconSelector('dog-behavior', '🐾 Dog Behavior', [
+              ${window.globalRenderIconSelector('dog-behavior', '🐶 Dog Behavior', [
                 {val: 'calm', icon: '🧘', label: 'Calm'}, {val: 'good', icon: '🎾', label: 'Good'}, {val: 'chaos', icon: '🌪️', label: 'Chaos'}
               ], draft.dogBehaviorRating)}
               <div class="journal-section-content">
@@ -1915,7 +1915,7 @@ function _renderLogDetailsHtml(logEntry, index) {
 
   const categoryConfigs = [
     { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-    { id: 'dog', label: '🐾 Canine Gear', color: '#9b59b6' },
+    { id: 'dog', label: '🐶 Canine Gear', color: '#9b59b6' },
     { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
     { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
     { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
@@ -2001,7 +2001,7 @@ function _renderLogDetailsHtml(logEntry, index) {
           </div>` : ''}
           ${r.dogComing ? `
           <div>
-            <h4 style="color: #9b59b6; margin-top: 0;">🐾 Canine Companion</h4>
+            <h4 style="color: #9b59b6; margin-top: 0;">🐶 Canine Companion</h4>
             <p><strong>Dog Behavior:</strong> ${fmtVal(j.dogBehaviorRating)}</p>
             <p><strong>Health & Energy:</strong> ${fmtVal(j.dogHealthRating)}</p>
           </div>` : ''}

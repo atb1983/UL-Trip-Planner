@@ -408,7 +408,7 @@ const SituationReportPresenter = {
   _getLoadoutCategories() {
     return [
       { id: 'clothing', label: '🧥 Clothing', color: THEME.PALETTE.ORANGE },
-      { id: 'dog', label: '🐾 Canine Gear', color: THEME.PALETTE.PURPLE_MAIN },
+      { id: 'dog', label: '🐶 Canine Gear', color: THEME.PALETTE.PURPLE_MAIN },
       { id: 'sleep', label: '🛌 Sleep System', color: THEME.PALETTE.VIOLET },
       { id: 'nutrition', label: '🍎 Nutrition', color: THEME.PALETTE.GREEN },
       { id: 'safety', label: '🩹 Care & Safety', color: THEME.PALETTE.RED },
