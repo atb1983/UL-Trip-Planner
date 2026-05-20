@@ -546,6 +546,16 @@ window.globalAddTripToCalendar = globalAddTripToCalendar;
 window.addTripToCalendar = globalAddTripToCalendar;
 
 /**
+ * Internal helper to format dates for Google Calendar Template URLs (YYYYMMDDTHHMMSSZ).
+ */
+function _formatDateForCalendar(date) {
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  // Convert to UTC ISO string and strip non-alphanumeric characters except 'Z'
+  return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+}
+
+/**
  * Orchestrates the data gathering and server-side RPC call for calendar integration.
  */
 function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
@@ -556,17 +566,13 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
   const r = lastApiResult;
   const startDateIndex = parseInt(r.startDate) || 0;
 
-  console.log("addTripToCalendar: lastApiResult:", r);
   const tripDay = r.weather?.days?.[startDateIndex];
-
   if (!tripDay) {
     globalShowToast("Cannot determine trip dates for calendar event.", "error");
     return;
-  } else {
-    console.log("addTripToCalendar: tripDay:", tripDay);
   }
 
-  const title = `UL Trip: ${r.activity} at ${r.weather?.location || r.cityInput}`; //
+  const title = `Trip: ${r.activity} at ${r.weather?.location || r.cityInput}`; 
   const location = r.weather?.location || r.cityInput || "Unknown Location"; //
 
   let eventStart, eventEnd;
@@ -585,13 +591,11 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
 
   if (r.duration === 'quick') { //
     // Quick trip: 3 hours from current time or start of day
-    eventStart = new Date(tripDayDt * 1000); // Start of the selected trip day
-    eventStart.setHours(9, 0, 0); // Default to 9 AM for quick trips
-    eventEnd = new Date(eventStart.getTime() + (3 * 60 * 60 * 1000)); // Add 3 hours to the 9 AM start
-    console.log("addTripToCalendar: Quick trip - eventStart:", eventStart, "eventEnd:", eventEnd);
+    eventStart = new Date(tripDayDt * 1000);
+    eventStart.setHours(9, 0, 0); 
+    eventEnd = new Date(eventStart.getTime() + (3 * 60 * 60 * 1000)); 
   } else if (r.duration === 'day') { //
     // Full day trip: from sunrise to sunset, or 8 hours if not available
-    console.log("addTripToCalendar: Day trip - sunriseRaw:", tripDay.sunriseRaw, "sunsetRaw:", tripDay.sunsetRaw);
     if (typeof tripDay.sunriseRaw === 'number' && typeof tripDay.sunsetRaw === 'number') { //
       eventStart = new Date(tripDay.sunriseRaw * 1000); //
       eventEnd = new Date(tripDay.sunsetRaw * 1000); //
@@ -599,7 +603,6 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
       eventStart.setHours(8, 0, 0); // Default 8 AM //
       eventEnd.setHours(16, 0, 0); // Default 4 PM //
     }
-    console.log("addTripToCalendar: Day trip - eventStart:", eventStart, "eventEnd:", eventEnd);
   } else if (r.duration === 'overnight') { //
     // Overnight trip: from start day to end of next day
     eventStart.setHours(8, 0, 0); // Default 8 AM on start day //
@@ -610,13 +613,6 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
     eventEnd.setHours(18, 0, 0); // Default 6 PM on next day //
     console.log("addTripToCalendar: Overnight trip - eventStart:", eventStart, "eventEnd:", eventEnd);
   }
-
-  // Final check to ensure dates are valid before calling toISOString
-  if (isNaN(eventStart.getTime()) || isNaN(eventEnd.getTime())) {
-    globalShowToast("Invalid start or end time for calendar event. Please check trip data.", "error");
-    return;
-  }
-  console.log("addTripToCalendar: Final eventStart (valid):", eventStart, "eventEnd (valid):", eventEnd);
 
   const description = `
     Activity: ${r.activity}
@@ -2681,89 +2677,97 @@ function globalShowCalendarAuthModal(authUrl, message) {
 window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
 /**
- * Shared Logic: Executes the calendar event creation process.
- * Handles metadata processing, loading states, and authorization redirects.
+ * Shared Logic: Constructs the Google Calendar Template URL and shows the Staging Modal.
+ * This replaces the previous server-side RPC logic for better user control and speed.
  */
-function globalExecuteCalendarAdd(btn, name, dateStr) {
-  const originalHtml = btn.innerHTML;
-  const metadata = JSON.parse(btn.getAttribute('data-metadata') || '{}');
+function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
+  // Parse metadata if passed as string (e.g. from some legacy templates)
+  if (typeof metadata === 'string') {
+    try { metadata = JSON.parse(metadata); } catch(e) { metadata = {}; }
+  }
+  if (btn && btn.getAttribute('data-metadata')) {
+    try { metadata = { ...metadata, ...JSON.parse(btn.getAttribute('data-metadata')) }; } catch(e) {}
+  }
 
-  // UI Feedback: Loading state
-  btn.innerHTML = '⏳';
-  btn.style.pointerEvents = 'none';
+  const dStart = new Date(dateStr);
+  const dEnd = metadata.end ? new Date(metadata.end) : new Date(dStart.getTime() + 3600000); 
 
-  // 1. Build Context-Aware Description
+  // 1. Build context-aware description
   let description = "";
   if (metadata.type === 'neo') {
     const ld = (metadata.dist / 384400).toFixed(1);
-    description = `Object Size: max dia ~${metadata.zhr}m\nProximity: ~${Math.round(metadata.dist).toLocaleString()} km (${ld} Lunar Distances)`;
+    description = `Asteroid Size: max dia ~${metadata.zhr}m\nProximity: ~${Math.round(metadata.dist).toLocaleString()} km (${ld} Lunar Distances)`;
     if (metadata.link && metadata.link !== "undefined") description += `\n\nNASA JPL Details: ${metadata.link}`;
   } else if (metadata.type === 'meteor') {
-    description = `Shower Intensity: ~${metadata.zhr} meteors/hr\n`;
+    description = `Shower Intensity: ~${metadata.zhr || 20} meteors/hr`;
   } else if (metadata.type === 'trip') {
-    description = `Activity: ${metadata.activity || 'Adventure'}\n` +
-                  `Duration: ${metadata.duration || 'N/A'}\n` +
-                  `Safety Score: ${metadata.score || '--'}/100\n` +
-                  `Pack Weight: ${metadata.weight || '0'}kg\n` +
-                  `Hazards: ${metadata.hazards || 'None'}\n\n` +
-                  `Generated by UL Trip Planner`;
-  } else if (metadata.description) {
-    // Support for generic raw descriptions
-    description = metadata.description;
+    description = metadata.description || "";
+  } else {
+    description = metadata.description || "";
   }
 
-  console.log("[CALENDAR-SHARED] Dispatching event creation:", { name, dateStr });
-  console.log("[CALENDAR-SHARED] Description payload size:", description.length);
+  const location = metadata.location || (typeof lastApiResult !== 'undefined' ? lastApiResult?.weather?.location : "") || "";
 
-  // 2. Resolve Server Bridge
-  const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
-  console.log("[CALENDAR-SHARED] Bridge Status:", server ? "ONLINE" : "OFFLINE (API NOT FOUND)");
-  if (!server) {
-    globalShowToast("Calendar Bridge Offline", "error");
-    btn.innerHTML = originalHtml;
-    btn.style.pointerEvents = 'auto';
-    return;
-  }
-
-  console.log("[CALENDAR-SHARED] Invoking server-side addAstroEventToCalendar...");
-  server
-    .withSuccessHandler((res) => {
-      console.log("[CALENDAR-SHARED] Success Handler Triggered. Response:", res);
+  // 2. Build Staging Modal HTML
+  const stagingHtml = `
+    <div style="padding: 20px; color: #eee;">
+      <div style="font-size: 40px; text-align: center; margin-bottom: 20px;">🗓️</div>
+      <h3 style="color: var(--accent); margin-top: 0; text-align: center; letter-spacing: 1px;">STAGE CALENDAR EVENT</h3>
+      <p style="font-size: 13px; color: #888; text-align: center; margin-bottom: 25px;">Review details before syncing to your schedule.</p>
       
-      if (res && res.authorizationRequired) {
-        btn.innerHTML = originalHtml;
-        btn.style.pointerEvents = 'auto';
-        const authFn = window.globalShowCalendarAuthModal || window.parent?.globalShowCalendarAuthModal;
-        if (authFn) authFn(res.authorizationUrl, res.message);
-        return;
-      }
+      <div class="log-textarea-group" style="margin-bottom: 15px;">
+        <label style="font-size: 10px; color: var(--accent); font-weight: 800;">EVENT TITLE</label>
+        <input type="text" id="cal-stage-title" class="log-textarea" value="${name}" style="height: 44px; margin-top: 5px;">
+      </div>
 
-      // Priority 2: Handle specific server-side errors returned in the success handler
-      if (res && res.error) {
-        globalShowToast(`Calendar Error: ${res.error}`, "error");
-        btn.innerHTML = originalHtml;
-        btn.style.pointerEvents = 'auto';
-        return;
-      }
-      // Priority 2: Handle Success
-      if (res && res.success) {
-        btn.innerHTML = '✅';
-        const calName = res.calendarName ? ` to ${res.calendarName}` : '';
-        globalShowToast(`Event added${calName}!`, "success");
-        setTimeout(() => { btn.innerHTML = originalHtml; btn.style.pointerEvents = 'auto'; }, 2000);
-      } else {
-        globalShowToast(`Calendar Error: ${res?.error || 'Access Denied'}`, "error");
-        btn.innerHTML = originalHtml;
-        btn.style.pointerEvents = 'auto';
-      }
-    })
-    .withFailureHandler((err) => {
-      console.error("[CALENDAR-SHARED] Critical Failure:", err);
-      globalShowToast("System Link Failure", "error");
-      btn.innerHTML = originalHtml;
-      btn.style.pointerEvents = 'auto';
-    })
-    .addAstroEventToCalendar(name, dateStr, description);
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+        <div class="log-textarea-group">
+          <label style="font-size: 10px; color: var(--accent); font-weight: 800;">LOCATION</label>
+          <input type="text" id="cal-stage-location" class="log-textarea" value="${location}" style="height: 44px; margin-top: 5px;">
+        </div>
+        <div class="log-textarea-group">
+          <label style="font-size: 10px; color: var(--accent); font-weight: 800;">START TIME</label>
+          <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 12px; color: #ccc; border: 1px solid #333;">
+            ${dStart.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+          </div>
+        </div>
+      </div>
+
+      <div class="log-textarea-group" style="margin-bottom: 25px;">
+        <label style="font-size: 10px; color: var(--accent); font-weight: 800;">DESCRIPTION / NOTES</label>
+        <textarea id="cal-stage-desc" class="log-textarea" rows="4" style="margin-top: 5px;">${description}</textarea>
+      </div>
+
+      <div style="display: flex; gap: 12px;">
+        <button onclick="globalCloseWebAppModal()" style="flex: 1; background: #333; margin: 0; font-weight: 700;">CANCEL</button>
+        <button onclick="window.globalLaunchGoogleCalendar()" 
+                style="flex: 2; background: var(--accent); color: #fff; margin: 0; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);">
+          OPEN IN CALENDAR →
+        </button>
+      </div>
+    </div>
+  `;
+
+  // Helper for launching the pre-filled URL
+  window.globalLaunchGoogleCalendar = () => {
+    const finalTitle = document.getElementById('cal-stage-title').value;
+    const finalLoc = document.getElementById('cal-stage-location').value;
+    const finalDesc = document.getElementById('cal-stage-desc').value;
+    
+    const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+    const params = [
+      `text=${encodeURIComponent(finalTitle)}`,
+      `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
+      `details=${encodeURIComponent(finalDesc)}`,
+      `location=${encodeURIComponent(finalLoc)}`,
+      `ctz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`
+    ];
+    
+    window.open(`${baseUrl}&${params.join('&')}`, '_blank');
+    globalCloseWebAppModal();
+  };
+
+  globalShowWebAppModal(stagingHtml, "📅 CALENDAR SYNC", false);
 }
 window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
 
