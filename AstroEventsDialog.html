@@ -132,6 +132,7 @@
       .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
       #loading { text-align: center; padding: 60px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+      .hidden { display: none !important; }
       .stale-warning {
         background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3);
         color: #ff7675; padding: 10px; border-radius: 8px; font-size: 10px;
@@ -196,8 +197,7 @@
         opacity: 1;
         visibility: visible;
       }
-      .scroll-to-top-btn.hidden {
-        opacity: 0;
+      .scroll-to-top-btn.
         visibility: hidden;
       }
     </style>
@@ -238,9 +238,8 @@
     </div>
     <div id="eventList" class="event-list"></div>
     <div id="toast" class="toast"></div>
-    <button id="scrollToTopBtn" class="scroll-to-top-btn hidden" onclick="AstroOutlook.scrollToTop()">⬆️</button>
+    <button id="scrollToTopBtn" class="scroll-to-top-btn fade-out" onclick="AstroOutlook.scrollToTop()">⬆️</button>
 
-    <script>
       /**
        * ASTRO OUTLOOK PLUGIN ENGINE
        * Decoupled controller for astronomical event management.
@@ -308,17 +307,12 @@
             if (data.lastUpdated) {
               const lastDate = new Date(data.lastUpdated);
               document.getElementById('sync-display').innerText = `SYNCED: ${lastDate.toLocaleDateString()} ${lastDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-              
-              // 5 Months Check (Approx 150 days)
-              const fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
+               s(Aa)
               const isStale = (Date.now() - data.lastUpdated) > fiveMonthsMs;
               document.getElementById('stale-warning-box').classList.toggle('hidden', !isStale);
             }
             
-            // Refreshing detection icons if available
-            const refInput = document.getElementById('searchInput');
-            if (refInput) refInput.placeholder = `Search upcoming events...`;
-
+            //e`
             const locDisplay = document.getElementById('location-display'); // No change here
             if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
             
@@ -582,17 +576,15 @@
           if (scrollToTopBtn) {
               if (window.scrollY > 200) { // Show button after scrolling 200px
                   scrollToTopBtn.classList.add('visible');
-                  scrollToTopBtn.classList.remove('hidden');
+                  scrollToTopBtn.classList.remove('fade-out');
               } else {
-                  scrollToTopBtn.classList.add('hidden');
+                  scrollToTopBtn.classList.add('fade-out');
                   scrollToTopBtn.classList.remove('visible');
               }
           }
         },
-
         scrollToTop() {
-            window.scrollTo({
-                top: 0,
+            window.scr
                 behavior: 'smooth'
             });
         }
