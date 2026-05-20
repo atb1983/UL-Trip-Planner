@@ -399,11 +399,10 @@
         addToCalendar(e, name, dateStr, type, zhr, dist, link) {
           const btn = e.currentTarget;
           const originalHtml = btn.innerHTML;
-          
+
           // UI Feedback: Loading state
           btn.innerHTML = '⏳';
           btn.style.pointerEvents = 'none';
-
           let description = "";
           if (type === 'neo') {
             const ld = (dist / 384400).toFixed(1);
@@ -414,45 +413,36 @@
           } else if (type === 'meteor') {
             description = `Shower Intensity: ~${zhr} meteors/hr`;
           }
-          this.performAddAction(btn, name, dateStr, description, originalHtml);
+          this.performAddAction(btn, name, dateStr, description, originalHtml); // Pass originalHtml for feedback
         },
 
         /** Helper for Calendar RPC */
         performAddAction(btn, name, dateStr, description, originalHtml) {
           console.log("[ASTRO-CAL] Initializing calendar redirect:", { name, dateStr, description });
-          const eventStart = new Date(dateStr);
-          const eventEnd = new Date(eventStart.getTime() + (24 * 60 * 60 * 1000)); // All-day event
-          
-          // Check if the calendar bridge function is available in the parent window
-          if (!window.parent || typeof window.parent.globalOpenGoogleCalendarEvent !== 'function') {
-            this.showError("Calendar Bridge Unavailable: Parent function 'globalOpenGoogleCalendarEvent' not found.");
-            btn.innerHTML = originalHtml; // Restore button state
-            btn.style.pointerEvents = 'auto';
-            return;
-          }
 
-          try {
-            window.parent.globalOpenGoogleCalendarEvent({
-              title: name,
-              start: eventStart,
-              end: eventEnd,
-              description: description,
-              location: this.config.initialLoc // Pass the location for the calendar event
-            });
-            
-            // UI Feedback: Success state
-            btn.innerHTML = '✅';
-            setTimeout(() => {
+          this.server
+            .withSuccessHandler((res) => {
+              if (res.success) {
+                btn.innerHTML = '✅';
+                setTimeout(() => {
+                  btn.innerHTML = originalHtml;
+                  btn.style.pointerEvents = 'auto';
+                }, 2000);
+                const calName = res.calendarName ? ` to ${res.calendarName}` : '';
+                this.showToast(`Event added${calName}!`);
+              } else {
+                this.showError(`Calendar Bridge Unavailable: ${res.error || 'Unknown error'}`);
+                btn.innerHTML = originalHtml;
+                btn.style.pointerEvents = 'auto';
+              }
+            })
+            .withFailureHandler((err) => {
+              console.error("[ASTRO-CAL] Error during server-side addAstroEventToCalendar execution:", err);
+              this.showError("Calendar Bridge Unavailable: " + err.message);
               btn.innerHTML = originalHtml;
               btn.style.pointerEvents = 'auto';
-            }, 2000);
-            this.showToast("Opening Calendar...");
-          } catch (e) {
-            console.error("[ASTRO-CAL] Error during globalOpenGoogleCalendarEvent execution:", e);
-            this.showError("Calendar Bridge Unavailable: " + e.message);
-            btn.innerHTML = originalHtml; // Restore button state on error
-            btn.style.pointerEvents = 'auto';
-          }
+            })
+            .addAstroEventToCalendar(name, dateStr, description);
         },
 
         showError(err) {
