@@ -81,10 +81,14 @@ const WarningService = {
                        `<b>${icon} ${label}:</b><br>${uniqueTitles.join(', ')}</div>`;
     }
 
-    const snapshotHtml = maxSev > 0 ? 
-      `${icon}<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; bottom: 130%; right: 0; left: auto; transform: none;"><b>${label}:</b><br>${uniqueTitles.map(t => `• ${t}`).join('<br>')}</div>` : "";
+    const shortHazardList = uniqueTitles.map(t => {
+      const matchingAlert = meaningful.find(a => a.title === t);
+      return `• <span style="color:${matchingAlert?.color || color};">${t}</span>`;
+    }).join('\n');
 
-    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: meaningful.map(a => `• <span style="color:${a.color};">${a.title}:</span> ${a.text}`).join('\n'), badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
+    const snapshotHtml = maxSev > 0 ? `${icon}` : "";
+
+    return { hasHazard: maxSev > 0, severity: maxSev, titles: uniqueTitles, hazardList: meaningful.map(a => `• <span style="color:${a.color};">${a.title}:</span> ${a.text}`).join('\n'), shortHazardList, badgeHtml, tooltipSection, snapshotHtml, color, icon, isCritical, isAdvisory, alertClass, animationClass };
   },
 
   /**
