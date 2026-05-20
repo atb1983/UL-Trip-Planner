@@ -4,60 +4,77 @@
     <base target="_top">
     <style>
       :root {
-        --bg: #0a0a0a;
-        --card: #141414;
-        --accent: #a29bfe;
-        --text: #f0f0f0;
-        --border: #2a2a2a;
+        --bg: #050505;
+        --card: rgba(255, 255, 255, 0.03);
+        --accent: #a29bfe; /* Lunar Purple */
+        --text: #cbd5e0;
+        --border: rgba(255, 255, 255, 0.08);
+        --glass: rgba(15, 15, 15, 0.7);
       }
+      * { box-sizing: border-box; }
       body {
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: var(--bg);
         color: var(--text);
         margin: 20px;
         line-height: 1.5;
+        overflow-x: hidden;
       }
       .header {
         display: flex;
         justify-content: space-between;
         align-items: center;
         border-bottom: 2px solid var(--accent);
-        padding-bottom: 10px;
+        padding-bottom: 12px;
         margin-bottom: 25px;
       }
-      .header h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
+      .header h2 { margin: 0; color: var(--accent); font-size: 20px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; }
       
       .lunar-track {
         display: flex;
         overflow-x: auto;
-        gap: 12px;
-        padding: 20px 0;
+        gap: 16px;
+        padding: 25px 5px;
         scroll-snap-type: x mandatory;
         scrollbar-width: thin;
         scrollbar-color: var(--accent) transparent;
         -webkit-overflow-scrolling: touch;
         cursor: grab;
-        border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 12px;
-        background: rgba(255,255,255,0.02);
+        border-radius: 16px;
       }
       .lunar-track:active { cursor: grabbing; }
       .lunar-track::-webkit-scrollbar { height: 6px; }
       .lunar-track::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
 
+      @keyframes cardEntrance {
+        from { opacity: 0; transform: scale(0.9) translateX(30px); filter: blur(10px); }
+        to { opacity: 1; transform: scale(1) translateX(0); filter: blur(0); }
+      }
+
       .phase-card {
-        flex: 0 0 130px;
-        background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.2) 100%), var(--card);
+        flex: 0 0 145px;
+        background: var(--glass);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
         border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 20px 10px;
+        border-radius: 20px;
+        padding: 24px 12px;
         text-align: center;
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         scroll-snap-align: start;
         position: relative;
         overflow: hidden;
+        animation: cardEntrance 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
       }
-      .phase-card:hover { transform: translateY(-5px) scale(1.02); border-color: var(--accent); background: rgba(255,255,255,0.05); }
+      .phase-card:hover { 
+        transform: translateY(-8px) scale(1.05); 
+        border-color: var(--accent); 
+        background: rgba(255,255,255,0.05); 
+        z-index: 10;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.5), 0 0 15px rgba(162, 155, 254, 0.2);
+      }
+      
+      .phase-card.is-new-moon { background: radial-gradient(circle at center, #111 0%, #000 100%); }
       .phase-card:hover .emoji { transform: scale(1.1); }
       .phase-card.major { border-color: rgba(162, 155, 254, 0.4); }
       .phase-card.major .emoji { filter: drop-shadow(0 0 15px rgba(162, 155, 254, 0.4)); }
@@ -69,32 +86,51 @@
         top: 0;
         left: 50%;
         transform: translateX(-50%);
-        background: var(--accent);
+        background: #2ecc71;
         color: #000;
-        font-size: 8px;
+        font-size: 9px;
         font-weight: 900;
-        padding: 4px 10px;
-        border-radius: 0 0 8px 8px;
+        padding: 3px 12px;
+        border-radius: 0 0 10px 10px;
         text-transform: uppercase;
+        letter-spacing: 1px;
       }
       
-      .date-label { font-size: 11px; opacity: 0.6; font-weight: 800; text-transform: uppercase; margin-bottom: 8px; color: var(--text); }
-      .emoji { font-size: 48px; margin: 12px 0; display: block; transition: transform 0.3s; }
+      .date-label { font-size: 10px; opacity: 0.5; font-weight: 800; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px; }
+      .weekday { color: var(--accent); font-weight: 900; font-size: 11px; margin-bottom: 4px; display: block; }
+      .emoji { font-size: 52px; margin: 15px 0; display: block; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
       .phase-name { font-size: 13px; font-weight: 800; color: #fff; display: block; letter-spacing: 0.5px; }
-      .cycle-pct { font-size: 10px; color: var(--accent); font-weight: 900; margin-top: 6px; }
-      .moon-times { font-size: 10px; opacity: 0.5; margin-top: 12px; display: flex; justify-content: center; gap: 10px; font-weight: 700; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 10px; }
+      .cycle-pct { font-size: 10px; color: var(--accent); font-weight: 900; margin-top: 8px; opacity: 0.8; }
+      .moon-times { font-size: 11px; opacity: 0.4; margin-top: 15px; display: flex; flex-direction: column; gap: 4px; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; }
+      .moon-times b { color: #eee; font-family: monospace; }
       
-      #loading { text-align: center; padding: 60px; opacity: 0.6; font-weight: 900; letter-spacing: 1px; }
+      #loading { text-align: center; padding: 80px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; }
+      
+      .spinner-ring {
+        width: 40px; height: 40px;
+        border: 3px solid rgba(162, 155, 254, 0.1); border-top: 3px solid var(--accent);
+        border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
+      }
+      @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
     <div class="header">
-      <h2>🌙 LUNAR FORECAST</h2>
-      <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; margin-top: 2px; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
-      <div style="font-size: 11px; opacity: 0.5;">28-DAY CYCLE TRACK</div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <h2>🌙 LUNAR FORECAST</h2>
+        <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end;">
+        <div style="font-size: 9px; opacity: 0.4; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Adventure Intelligence</div>
+        <div style="font-size: 11px; font-weight: 800; color: #666;">60-DAY TRACK</div>
+      </div>
     </div>
 
-    <div id="loading" style="display: block;">📡 Calculating orbital mechanics...</div>
+    <div id="loading" style="display: block;">
+      <div class="spinner-ring"></div>
+      Synchronizing Lunar Cycles...
+    </div>
+    
     <div id="phaseList" class="lunar-track"></div>
 
     <script>
@@ -107,24 +143,24 @@
         google.script.run
           .withSuccessHandler(data => {
             try {
+              document.getElementById('loading').style.display = 'none';
               if (data && data.error) {
                 showError(data.error);
                 return;
               }
-              allData = data.forecast;
-              document.getElementById('location-display').innerText = '📍 ' + data.location;
+              allData = data.forecast || [];
+              if (data.location) document.getElementById('location-display').innerText = '📍 ' + data.location;
               renderPhases(data.forecast);
             } catch (e) {
               showError("Error in success handler: " + e.message);
             }
-          }, initialLoc)
+          })
           .withFailureHandler(err => showError(err.message))
           .getLunarForecastData(initialLoc, weatherMode);
       };
 
       function getMoonDetails(p) {
         if (p < 0.05 || p > 0.95) return { emoji: "🌑", name: "New Moon", isMajor: true };
-        if (p < 0.2) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
         if (p < 0.3) return { emoji: "🌓", name: "First Quarter", isMajor: true };
         if (p < 0.45) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
         if (p < 0.55) return { emoji: "🌕", name: "Full Moon", isMajor: true };
@@ -137,40 +173,35 @@
         try {
           const container = document.getElementById('phaseList');
           const loading = document.getElementById('loading');
-          
-          if (!data || !Array.isArray(data)) {
+
+          if (!data || !Array.isArray(data) || data.length === 0) {
             showError("Invalid data format received from server.");
             return;
           }
 
-          document.getElementById('loading').style.display = 'none';
           container.innerHTML = '';
-          
-          // Limit to 28 days (one full cycle) as requested
-          const displayData = data.slice(0, 28);
           const todayStr = new Date().toDateString();
 
-          displayData.forEach(item => {
+          data.forEach((item, index) => {
             const date = new Date(item.date);
             const isToday = date.toDateString() === todayStr;
             const { emoji, name, isMajor } = getMoonDetails(item.phase);
             
             const card = document.createElement('div');
-            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
+            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''} ${name === 'New Moon' ? 'is-new-moon' : ''}`;
+            card.style.animationDelay = (index * 0.03) + 's';
             
-            const dateStr = date.toLocaleDateString('en-US', { 
-              weekday: 'short', 
-              month: 'short', 
-              day: 'numeric' 
-            });
+            const weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+            const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
+              <span class="weekday">${weekday}</span>
               <div class="date-label">${dateStr}</div>
               <span class="emoji">${emoji}</span>
               <span class="phase-name">${name}</span>
-              <div class="cycle-pct">${Math.round(item.phase * 100)}% CYCLE</div>
-              <div class="moon-times"><span>⬆️ ${item.moonrise}</span> <span>⬇️ ${item.moonset}</span></div>
+              <div class="cycle-pct">${Math.round(item.phase * 100)}% ILLUMINATION</div>
+              <div class="moon-times"><span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span></div>
             `;
             container.appendChild(card);
           });
@@ -211,11 +242,11 @@
       }
 
       function showError(msg) {
+        document.getElementById('phaseList').innerHTML = '';
         const loading = document.getElementById('loading');
-        loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${msg}</span><br>` +
-                            `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
+        loading.innerHTML = `<span style="color: #ff7675; font-size: 13px;">⚠️ TELEMETRY OFFLINE: ${msg}</span><br>` +
+                            `<button onclick="location.reload()" style="margin-top:20px; width:auto; background:#222; color: #fff; border: 1px solid #444; border-radius: 8px; padding:10px 20px; font-size:11px; font-weight: 800; cursor: pointer; letter-spacing: 1px;">RETRY ORBITAL SYNC</button>`;
         loading.style.display = 'block';
-        loading.style.opacity = '1';
       }
     </script>
   </body>
