@@ -49,7 +49,9 @@ function showAstroEventsDialog(loc = null) {
 
 function showLunarPhaseDialog(loc = null) {
   const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
-  template.initialLocation = loc;
+  const state = getLastMissionState();
+  template.initialLocation = loc || state.params.cityInput || "";
+  template.weatherMode = state.params.weatherMode || 'live';
   return template.evaluate().getContent();
 }
 function showSettingsDialog() {
