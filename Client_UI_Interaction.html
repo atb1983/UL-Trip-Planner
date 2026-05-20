@@ -417,7 +417,7 @@ function globalHandleMenuAction(action) {
     case 'astro':
       globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies for upcoming events...");
       google.script.run
-        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html); })
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
         .withFailureHandler(globalHandleGlobalError)
         .showAstroEventsDialog();
       break;
@@ -425,6 +425,7 @@ function globalHandleMenuAction(action) {
       globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
       google.script.run
         .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); })
         .withFailureHandler(globalHandleGlobalError)
         .showLunarPhaseDialog();
       break;
