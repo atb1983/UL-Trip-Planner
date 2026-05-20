@@ -636,7 +636,7 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
     hazards: r.briefing?.score?.explanation,
     location: location,
     description: description
-  });
+  };
 
   // Call the global calendar add function
   window.globalExecuteCalendarAdd(btn, title, eventStart.toISOString(), tripMetadata);
