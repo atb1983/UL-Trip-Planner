@@ -3,10 +3,11 @@
     <div class="summary-wrapper">
       <span id="weather-icon-grid" class="summary-icon">📡</span>
       <b id="weather-title">FORECAST</b>
-      <div class="summary-snapshot">
+      <div id="weather-snapshot-container" class="summary-snapshot tooltip-bottom" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">
         <span id="weather-snapshot-severity" class="vis-alert-pulse" style="font-size: 18px; margin-right: 4px;"></span>
         <span id="weather-snapshot-icon">☁️</span>
         <span id="weather-snapshot-temp">--°C</span>
+        <div id="weather-snapshot-tooltip-injection"></div>
       </div>
     </div>
   </summary>
