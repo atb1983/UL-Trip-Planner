@@ -219,7 +219,7 @@ const SkyTimelineUI = {
         // Pass event type and other relevant metadata for description generation
         const metadata = { type: activeToday?.type || 'astro', zhr: activeToday?.zhr, dist: activeToday?.dist, link: activeToday?.link };
         const metaStr = JSON.stringify(metadata).replace(/"/g, '&quot;');
-        return `<span class="sky-calendar-link" onclick="window.parent.globalExecuteCalendarAdd(this, '${escapedName}', '${iso}', ${metaStr})" title="Add to Google Calendar">📅</span>`;
+        return `<span class="sky-calendar-link" onclick="globalExecuteCalendarAdd(this, '${escapedName}', '${iso}', ${metaStr})" title="Add to Google Calendar">📅</span>`;
       };
 
       if (activeToday) {
@@ -700,12 +700,43 @@ const SkyTimelineUI = {
     return `
     <script>
       (function() {
-        /**
-         * Shared handler for adding celestial events to calendar.
-         * Now uses the generic globalExecuteCalendarAdd from the parent window.
-         */
-        // The globalAddAstroEventToCalendar is now handled by the parent's globalExecuteCalendarAdd.
-        // This local definition is no longer needed.
+        function globalExecuteCalendarAdd(el, name, date, metadata) {
+          if (el.classList.contains('loading')) return;
+          el.classList.add('loading');
+          el.style.opacity = '0.5';
+
+          let description = "";
+          if (metadata) {
+            if (metadata.type === 'neo') {
+              description = "Near Earth Object Discovery\\n";
+              if (metadata.zhr) description += "Estimated Diameter: " + metadata.zhr + "m\\n";
+              if (metadata.dist) description += "Miss Distance: " + metadata.dist.toLocaleString() + " km\\n";
+            } else if (metadata.type === 'meteor') {
+              description = "Meteor Shower Peak\\nIntensity (ZHR): ~" + (metadata.zhr || 20) + " per hour\\n";
+            }
+            if (metadata.link) description += "Details: " + metadata.link;
+          }
+
+          google.script.run
+            .withSuccessHandler(function(res) {
+              el.classList.remove('loading');
+              el.style.opacity = '1';
+              if (res && res.success) {
+                el.innerHTML = '✅';
+                el.title = "Added to " + (res.calendarName || "Calendar");
+                el.onclick = null;
+              } else if (res && res.authorizationRequired) {
+                window.open(res.authorizationUrl, '_blank');
+              }
+            })
+            .withFailureHandler(function(err) {
+              el.classList.remove('loading');
+              el.style.opacity = '1';
+              console.error("Calendar Sync Error:", err);
+            })
+            .addAstroEventToCalendar(name, date, description);
+        }
+        window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
         
         if (!window.globalToggleCustomTooltip) {
           window.globalToggleCustomTooltip = (e, el) => el.classList.toggle('active');

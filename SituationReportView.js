@@ -1131,7 +1131,7 @@ const SituationReportView = {
       const iso = eDate.toISOString();
       const skyUrl = coords ? `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
       const escapedName = primaryEvent.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-      const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalAddAstroEventToCalendar(this, '${escapedName}', '${iso}')" title="Add to Google Calendar">📅</span>`;
+      const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalExecuteCalendarAdd(this, '${escapedName}', '${iso}')" title="Add to Google Calendar">📅</span>`;
 
       // Determine event colors to match SkyTimeline style
       const colorMap = {
