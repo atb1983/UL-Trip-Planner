@@ -157,7 +157,7 @@ function _renderCardStatsBar(r, isDashboard) {
          style="position: absolute; top: -12.5px; right: -12.5px; font-size: 20px; z-index: 20; cursor: help; filter: drop-shadow(0 0 10px rgba(0,0,0,0.8));">
       ${gSum.icon}
       <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 135%;">
-        <b style="color: ${gSum.color}; text-transform: uppercase;">${gSum.icon} Mission Alerts</b>\n${gSum.hazardList}
+        <b style="color: ${gSum.color}; text-transform: uppercase;">${gSum.icon} Mission Alerts</b>\n${gSum.shortHazardList || gSum.hazardList}
       </div>
     </div>` : "";
 
