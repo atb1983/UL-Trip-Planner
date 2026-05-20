@@ -104,17 +104,6 @@
       .moon-times { font-size: 11px; opacity: 0.4; margin-top: 15px; display: flex; flex-direction: column; gap: 4px; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; }
       .moon-times b { color: #eee; font-family: monospace; }
       
-      .milky-way-indicator {
-        font-size: 10px;
-        color: #f1c40f; /* Gold color for stars */
-        font-weight: 900;
-        margin-bottom: 10px;
-        padding-bottom: 8px;
-        border-bottom: 1px dashed rgba(255,255,255,0.1);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        filter: drop-shadow(0 0 5px rgba(241, 196, 15, 0.3));
-      }
       #loading { text-align: center; padding: 80px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; }
       
       .spinner-ring {
@@ -122,32 +111,13 @@
         border: 3px solid rgba(162, 155, 254, 0.1); border-top: 3px solid var(--accent);
         border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
       }
-
-      /* Toast Notification */
-      .toast {
-        position: fixed;
-        bottom: 30px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(162, 155, 254, 0.95);
-        color: #000;
-        padding: 8px 24px;
-        border-radius: 50px;
-        font-weight: 900;
-        font-size: 11px;
-        z-index: 2000;
-        display: none;
-        animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        letter-spacing: 1px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      }
-      @keyframes toastIn { from { opacity: 0; bottom: 10px; } to { opacity: 1; bottom: 30px; } }
       @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
     <div class="header">
       <div style="display: flex; flex-direction: column; gap: 4px;">
+        <h2>🌙 LUNAR FORECAST</h2>
         <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
       </div>
       <div style="display: flex; flex-direction: column; align-items: flex-end;">
@@ -162,38 +132,26 @@
     </div>
     
     <div id="phaseList" class="lunar-track"></div>
-    <div id="toast" class="toast">COPIED!</div>
 
     <script>
-      console.log("> [LUNAR-DIALOG] Script tag execution started.");
-
       /**
        * RPC Bridge: Resolves the Google Apps Script API when running inside an iframe.
        */
       const server = (typeof google !== 'undefined' && google.script) 
         ? google.script.run 
-        : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : (typeof google !== 'undefined' ? google.script.run : null));
+        : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : null);
 
-      const initialLoc = `<?!= (typeof initialLocation !== 'undefined') ? initialLocation : "" ?>`;
-      const weatherMode = `<?!= (typeof weatherMode !== 'undefined') ? weatherMode : "live" ?>`;
-      
-      function init() {
-        console.log("> [LUNAR-DIALOG] Initialization sequence triggered.");
+      const initialLoc = `<?!= initialLocation || "" ?>`;
+      const weatherMode = `<?!= weatherMode || "live" ?>`;
+
+      window.onload = function() {
         if (!server) {
-          // Retry bridge resolution once if it failed at startup
-          console.warn("> [LUNAR-DIALOG] Bridge missing, attempting late resolution...");
-          const lateServer = (window.parent && window.parent.google && window.parent.google.script) ? window.parent.google.script.run : null;
-          if (!lateServer) {
-            console.error("> [LUNAR-DIALOG] google.script.run bridge not found. Check if the app is correctly deployed.");
-            showError("System link offline. Please reload the dashboard.");
-            return;
-          }
+          showError("System link offline. Please reload the dashboard.");
+          return;
         }
 
-        console.log(`> [LUNAR-DIALOG] Initiating fetch for Loc: "${initialLoc}", Mode: "${weatherMode}"`);
         server
           .withSuccessHandler(data => {
-            console.log("> [LUNAR-DIALOG] RPC Success. Data payload received:", data);
             try {
               document.getElementById('loading').style.display = 'none';
               if (data && data.error) return showError(data.error);
@@ -201,104 +159,67 @@
               if (data.location) document.getElementById('location-display').innerText = '📍 ' + data.location;
               renderPhases(data.forecast);
             } catch (e) {
-              console.error("> [LUNAR-DIALOG] Critical failure in success handler:", e);
               showError("Error in success handler: " + e.message);
             }
           })
-          .withFailureHandler(err => {
-            console.error("> [LUNAR-DIALOG] RPC Failure caught by handler:", err);
-            showError(err.message || err);
-          })
+          .withFailureHandler(err => showError(err.message))
           .getLunarForecastData(initialLoc, weatherMode);
-      }
+      };
 
-      // More robust load listener for sandboxed environments
-      if (document.readyState === 'complete') {
-        init();
-      } else {
-        window.addEventListener('load', init);
-      }
-
-      function getMoonPhaseDetails(p) {
-        if (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true };
+      function getMoonDetails(p) {
+        if (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true }; // New Moon
         if (p < 0.23) return { emoji: "🌒", name: "Waxing Crescent", isMajor: false };
-        if (p <= 0.27) return { emoji: "🌓", name: "First Quarter", isMajor: true };
+        if (p <= 0.27) return { emoji: "🌓", name: "First Quarter", isMajor: true }; // First Quarter
         if (p < 0.48) return { emoji: "🌔", name: "Waxing Gibbous", isMajor: false };
-        if (p <= 0.52) return { emoji: "🌕", name: "Full Moon", isMajor: true };
+        if (p <= 0.52) return { emoji: "🌕", name: "Full Moon", isMajor: true }; // Full Moon
         if (p < 0.73) return { emoji: "🌖", name: "Waning Gibbous", isMajor: false };
-        if (p <= 0.77) return { emoji: "🌗", name: "Last Quarter", isMajor: true };
+        if (p <= 0.77) return { emoji: "🌗", name: "Last Quarter", isMajor: true }; // Last Quarter
         return { emoji: "🌘", name: "Waning Crescent", isMajor: false };
       }
 
-      function renderPhases(forecast) {
-        if (!forecast || !Array.isArray(forecast)) {
-           console.warn("> [LUNAR-DIALOG] No forecast data available to render.");
-           return;
-        }
-        
-        console.log(`> [LUNAR-DIALOG] Starting render loop for ${forecast?.length || 0} phases.`);
-        const container = document.getElementById('phaseList');
-        container.innerHTML = '';
-        const today = new Date().toDateString();
-
+      function renderPhases(data) {
         try {
-          forecast.forEach((item, idx) => {
+          const container = document.getElementById('phaseList');
+          const loading = document.getElementById('loading');
+
+          if (!data || !Array.isArray(data) || data.length === 0) {
+            showError("Invalid data format received from server.");
+            return;
+          }
+
+          container.innerHTML = '';
+          const todayStr = new Date().toDateString();
+
+          data.forEach((item, index) => {
             const date = new Date(item.date);
-            const isToday = today === date.toDateString();
-            const { emoji, name, isMajor } = getMoonPhaseDetails(item.phase);
-            const animationDelay = Math.min(idx * 0.05, 1.5);
-            const cardClass = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''} ${name === 'New Moon' ? 'is-new-moon' : ''}`;
+            const isToday = date.toDateString() === todayStr;
+            const { emoji, name, isMajor } = getMoonDetails(item.phase);
+            
+            const card = document.createElement('div');
+            card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''} ${name === 'New Moon' ? 'is-new-moon' : ''}`;
+            card.style.animationDelay = (index * 0.03) + 's';
             
             const weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
             const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            
-            const illumination = Math.round(item.phase * 100);
-            let tip = illumination < 10 ? "Optimal for deep sky viewing." : (illumination > 90 ? "High natural night light." : "Partial sky clarity.");
-
-            const card = document.createElement('div');
-            card.className = cardClass;
-            card.style.animationDelay = `${animationDelay}s`;
-
-            // Action buttons
-            const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(name + ' (moon phase)')}`;
-            const imageUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(name + ' moon phase')}`;
-            const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=Lunar+Phase:+${encodeURIComponent(name)}&dates=${date.toISOString().replace(/-|:|\.\d\d\d/g, '')}/${date.toISOString().replace(/-|:|\.\d\d\d/g, '')}&details=Illumination:+${illumination}%25%0AMoonrise:+${item.moonrise}%0AMoonset:+${item.moonset}`;
-            const copyData = `${name} - ${dateStr}. Illumination: ${illumination}%. Rise: ${item.moonrise}, Set: ${item.moonset}`;
-            const escapedCopyData = copyData.replace(/'/g, "\\'");
 
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
-              <div class="phase-tooltip">
-                <b>${name}</b>
-                ${illumination}% Illumination<br>
-                ${tip}
-              </div>
               <span class="weekday">${weekday}</span>
               <div class="date-label">${dateStr}</div>
               <span class="emoji">${emoji}</span>
               <span class="phase-name">${name}</span>
-              <div class="cycle-pct has-mini-tooltip">${Math.round(item.phase * 100)}% ILLUMINATION<div class="mini-tooltip">Luminosity level</div></div>
-              <div class="moon-times has-mini-tooltip" style="cursor:help;">
-                <span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span>
-                <div class="mini-tooltip">Horizon entry/exit</div>
-              </div>
-              <div class="phase-actions">
-                <button class="action-btn has-mini-tooltip" onclick="window.open('${wikiUrl}')">🌐<div class="mini-tooltip">Wikipedia</div></button>
-                <button class="action-btn has-mini-tooltip" onclick="window.open('${imageUrl}')">📸<div class="mini-tooltip">Google Images</div></button>
-                <button class="action-btn has-mini-tooltip" onclick="handleCopy('${escapedCopyData}')">📋<div class="mini-tooltip">Copy Info</div></button>
-                <button class="action-btn has-mini-tooltip" onclick="window.open('${calUrl}')">📅<div class="mini-tooltip">Add to Calendar</div></button>
-              </div>
+              <div class="cycle-pct">${Math.round(item.phase * 100)}% ILLUMINATION</div>
+              <div class="moon-times"><span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span></div>
             `;
             container.appendChild(card);
           });
           
           initDrag();
-          console.log("> [LUNAR-DIALOG] DOM population complete.");
         } catch (e) {
-          console.error("> [LUNAR-DIALOG] Crash inside renderPhases loop:", e);
           showError("Error rendering phases: " + e.message);
         }
       }
+
       function initDrag() {
         const track = document.getElementById('phaseList');
         let isDown = false;
@@ -315,6 +236,10 @@
           isDown = false;
           track.style.cursor = 'grab';
         });
+        track.addEventListener('mouseup', () => {
+          isDown = false;
+          track.style.cursor = 'grab';
+        });
         track.addEventListener('mousemove', (e) => {
           if (!isDown) return;
           e.preventDefault();
@@ -324,27 +249,7 @@
         });
       }
 
-      function handleCopy(text) {
-        navigator.clipboard.writeText(text).then(() => {
-          showToast("COPIED TO CLIPBOARD!");
-        }).catch(err => {
-          console.error("Could not copy text: ", err);
-        });
-      }
-
-      function showToast(msg) {
-        if (window.parent && typeof window.parent.globalShowToast === 'function') {
-          window.parent.globalShowToast(msg);
-        } else {
-          const t = document.getElementById('toast');
-          t.innerText = msg;
-          t.style.display = 'block';
-          setTimeout(() => { t.style.display = 'none'; }, 2000);
-        }
-      }
-
       function showError(msg) {
-        console.error("> [LUNAR-DIALOG] Showing UI Error:", msg);
         document.getElementById('phaseList').innerHTML = '';
         const loading = document.getElementById('loading');
         loading.innerHTML = `<span style="color: #ff7675; font-size: 13px;">⚠️ TELEMETRY OFFLINE: ${msg}</span><br>` +
