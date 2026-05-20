@@ -43,7 +43,7 @@ const NutritionService = {
       // Include dog resting hydration and heat scaling // Uses APP_CONSTANTS
       totalDogWater = ((dWR * envMult * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_WATER * envMult * dogWeight * restHrs)) / 1000; // Uses APP_CONSTANTS
       totalDogCals = Math.round(((dCR * dogWeight * activeHrs) + (APP_CONSTANTS.DOG.REST_CAL * dogWeight * restHrs)) * (envMult > 1.3 ? 1.15 : 1.0));
-      checklist.push({ name: `🐾 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true, categoryType: 'nutrition' });
+      checklist.push({ name: `🐶 Water (Dog): ${totalDogWater.toFixed(1)}L`, weight: totalDogWater, consumable: true, categoryType: 'nutrition' });
       checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true, categoryType: 'nutrition' });
     }
 

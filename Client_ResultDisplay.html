@@ -717,7 +717,7 @@ function globalUpdateNutrition(r) { // Global function
   html += renderNutRow("⚡ Electrolytes", ["electrolyte"], `${m.tabsPerLiter} tabs / L`);
   
   if (r.dogComing) {
-    html += renderNutRow("🐾 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
+    html += renderNutRow("🐶 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
     html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
   }
 

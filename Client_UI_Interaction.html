@@ -2435,14 +2435,14 @@ function globalOpenCrewQuickEditor(event) {
         </div>
       </div>
       <div class="stat-row" style="margin-bottom: 25px;">
-        <span class="label-text">🐾 DOG COMING?</span>
+        <span class="label-text">🐶 DOG COMING?</span>
         <div style="display: flex; gap: 8px;">
           <button id="quick-dog-no" onclick="this.classList.add('active'); document.getElementById('quick-dog-yes').classList.remove('active'); document.getElementById('quick-dog-box').classList.add('hidden');" class="tab-btn ${!dC ? 'active' : ''}" style="margin:0; font-size:10px;">NO</button>
           <button id="quick-dog-yes" onclick="this.classList.add('active'); document.getElementById('quick-dog-no').classList.remove('active'); document.getElementById('quick-dog-box').classList.remove('hidden');" class="tab-btn ${dC ? 'active' : ''}" style="margin:0; font-size:10px;">YES</button>
         </div>
       </div>
       <div id="quick-dog-box" class="stat-row ${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: rgba(155, 89, 182, 0.05); border-color: rgba(155, 89, 182, 0.2);">
-        <span class="label-text" style="color: #9b59b6;">🐾 DOG WEIGHT</span>
+        <span class="label-text" style="color: #9b59b6;">🐶 DOG WEIGHT</span>
         <div class="input-badge">
           <input type="number" id="quick-dog-weight" value="${dW}">
           <span class="unit-text">kg</span>

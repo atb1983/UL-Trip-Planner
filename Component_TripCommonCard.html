@@ -135,7 +135,7 @@ function _renderCardSpecs(r) {
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', 'Trip duration')}
       </div>
       <div class="mission-card-spec-item has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
-        👤 ${_renderEditable(`${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐾 ${r.briefing.group?.dogWeight}kg` : ""}`, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights')}
+        👤 ${_renderEditable(`${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐶 ${r.briefing.group?.dogWeight}kg` : ""}`, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights')}
         <div class="custom-tooltip" style="width: 150px;">Crew weights.</div>
       </div>
     </div>`;
