@@ -3,116 +3,112 @@
  */
 const SituationReportPresenter = {
   prepare(context) { // Line 5
-    const { weatherObj, duration, durationHours, targetTemp, weatherMode, activity, dogComing, userWeight, dogWeight, sleepMode, gearRange, hasHeadlamp, startDate, cityInput, totalList, packedItems, nutrition, result, weatherRefreshedOnUnlock, logicOverridden, deployedAt, briefingOrder, answers, isNewTrip, maxGeneralAlertSeverity, maxForecastAlertSeverity } = context;
-    const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed from context
-    const d1 = weatherObj.days[startIdx]; // Define d1 here
-    const isMock = weatherMode === 'mock';
-    
-    // 1. Astro & Sky Timeline
-    const { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml } = this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
+    const { weatherObj, durationHours, weatherMode, activity, dogComing, startDate, cityInput, totalList, result, logicOverridden, score } = context;
+    const startIdx = parseInt(startDate) || 0;
 
-    // 2. Weather Scanning & Condition Analysis
+    // 1. Data Orchestration
+    const astro = this._prepareAstroHelper(weatherObj, startIdx, durationHours, weatherMode === 'mock');
+    const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity);
+    const ui = this._prepareUIHelper(weatherObj, startIdx, context);
+
+    // 2. Night and Visibility Analysis
+    const nightContext = this._getNightContext(weatherObj, weather.check, startIdx, durationHours, cityInput);
+    const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
+
+    // 3. Advice and Section Logic
+    const adviceList = getHazardAdvice({ 
+      check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours, 
+      isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp, 
+      hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
+    });
+    
+    const tips = this._prepareTips(adviceList);
+    const sectionsConfig = this._prepareSectionsConfig(adviceList.filter(a => a.type !== 'tip').length, tips.length, logicOverridden);
+
+    // 4. Logistics and Weight Integrity
+    const gearLogistics = this._prepareGearLogistics(weather, context, nightContext);
+    this._synchronizeExtraItems(totalList, result);
+
+    // 5. Environmental Projections
+    const daylightInfo = (startIdx === 0) 
+      ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, nightContext.missionStartTime) 
+      : ui.tripArrivalText;
+
+    const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice);
+
+    // 6. Report Assembly
+    const report = this._assembleReport({
+      context, astro, weather, ui, nightContext, adviceList, tips, 
+      sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText
+    });
+
+    // Intermediate Data Cleanup: Prune raw weather data blocks before returning to save payload size.
+    if (typeof PayloadOptimizationService !== 'undefined') {
+      PayloadOptimizationService.optimize(report, startIdx);
+    }
+    
+    return report;
+  },
+
+  /* --- High-Level Orchestrators --- */
+
+  _prepareAstroHelper(weatherObj, startIdx, durationHours, isMock) {
+    return this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
+  },
+
+  _prepareWeatherHelper(weatherObj, startIdx, activity) {
     const check = this._getWeatherCheckSlot(weatherObj, startIdx);
-    const isHighIntensity = activity.toLowerCase().match(/run|cycling/);
-    const { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind } = this._scanHazards(weatherObj, check, startIdx, isHighIntensity);
+    const isHighIntensity = !!activity.toLowerCase().match(/run|cycling/);
+    const hazards = this._scanHazards(weatherObj, check, startIdx, isHighIntensity);
+    return { check, isHighIntensity, ...hazards };
+  },
 
-    // 3. Evening Context, Lighting & Visibility
-    const isLowVisibility = (check.condition || "").toLowerCase().match(/fog|mist|haze/);
-    const { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails } = this._getNightContext(weatherObj, check, startIdx, durationHours, cityInput);
+  _prepareUIHelper(weatherObj, startIdx, context) {
+    const firstDay = this._getDayLabelInfo(startIdx);
+    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, context.duration, firstDay);
+    const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
+    const intensityIndicator = this._getIntensityIndicator(context.activity);
+    return { dateLabels, tripArrivalText, intensityIndicator, firstDay };
+  },
 
-    // 4. Safety Scoring
-    // Unified System: Use the centralized score calculated by WarningService in MissionPlanner.
-    const score = context.score;
-
-    // 5. Gear Advice & Section Counters
-    const adviceList = getHazardAdvice({ check, weatherObj, isHighIntensity, dogComing, durationHours, isNight: isNightMission, missionScore: score.missionScore, startIdx, targetTemp, hasHeadlamp, activity, sleepMode, cityInput });
-    
-    const nonTipAdvice = adviceList.filter(a => a.type !== 'tip');
-    let tips = adviceList.filter(a => a.type === 'tip');
-    tips.sort(() => Math.random() - 0.5); // Randomize
-    tips = tips.slice(0, 5); // Limit to max 5 tips
-
-    const warningCount = nonTipAdvice.length;
-    const tipCount = tips.length; // Use the count of limited tips
-    const sectionsConfig = this._prepareSectionsConfig(warningCount, tipCount, logicOverridden);
-
-  
-    // Determine the label for the first day based on startIdx
-    const firstDayLabel = (startIdx === 0) ? "NOW" : getTripDayLabel(startIdx).name;
-    const firstDayIcon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
-    const d1Info = { name: firstDayLabel, icon: firstDayIcon, color: getTripDayLabel(startIdx).color };
-
-    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, duration, d1Info);
-    const act = activity.toLowerCase();
+  _prepareGearLogistics(weather, context, night) {
+    const { maxRain, maxWind, filteredSlots, check } = weather;
+    const { targetTemp, sleepMode, gearRange, logicOverridden, activity, weatherObj } = context;
 
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
-    const terrainMsg = isMuddy ? (act.includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
+    const terrainMsg = isMuddy ? (activity.toLowerCase().includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
     const isULloadout = sleepMode === SLEEP_MODE_ULTRALIGHT;
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS; // Uses APP_CONSTANTS
-    const hThreshold = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
+
+    const logistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, weather.isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
+    
+    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const hThreshold = weather.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
 
-    const gearLogistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
+    let icon = "👕", tooltip = "Standard Clothing Conditions";
+    if (maxRain >= 40) { icon = "🌧️"; tooltip = "Heavy Rain Predicted"; }
+    else if (maxWind >= 30) { icon = "🚩"; tooltip = "High Wind Impact"; }
+    else if (isHot) { icon = "🥵"; tooltip = "High UV & Heat"; }
+    else if (targetTemp <= T.THERMAL_CRITICAL_LOW) { icon = "🧊"; tooltip = "Freezing Conditions"; }
+    else if (isChilly) { icon = "❄️"; tooltip = "Chilly Windows"; }
 
-    // Determine a primary weather condition for clothing icon
-    // This logic is now primarily for the icon/tooltip, the detailed advice is in gearLogistics.
-    let clothingWeatherIcon = "";
-    let clothingWeatherTooltip = "";
-    if (maxRain >= 40) { clothingWeatherIcon = "🌧️"; clothingWeatherTooltip = "Heavy Rain Predicted"; }
-    else if (maxWind >= 30) { clothingWeatherIcon = "🚩"; clothingWeatherTooltip = "High Wind Impact"; }
-    // The original logic here was simplified, but the detailed reasoning is now in gearLogistics.clothingReason.
-    // This block primarily sets the icon and a general tooltip.
-    // The detailed explanation for "Rain shells" or "Heavy insulation" is now handled by the new `clothingReason` field.
-    // The "Muddy trails" part is handled by `terrainMsg` and integrated into `gearLogistics.advice`.
-    else if (isHot) { clothingWeatherIcon = "🥵"; clothingWeatherTooltip = "High UV & Heat"; }
-    else if (targetTemp <= T.THERMAL_CRITICAL_LOW) { clothingWeatherIcon = "🧊"; clothingWeatherTooltip = "Freezing Conditions"; }
-    else if (isChilly) { clothingWeatherIcon = "❄️"; clothingWeatherTooltip = "Chilly Windows"; }
-    else { clothingWeatherIcon = "👕"; clothingWeatherTooltip = "Standard Clothing Conditions"; }
+    logistics.weatherIcon = icon;
+    logistics.weatherTooltip = this._buildWeatherTooltip(tooltip, check, maxRain, targetTemp);
+    return logistics;
+  },
 
-    // Build comprehensive weather tooltip
-    const weatherTemp = Math.round(check.temp || targetTemp || 0);
-    const weatherCondition = check.condition || "N/A";
-    const weatherWind = Math.round(check.wind || 0);
-    const weatherHumidity = check.humidity ? Math.round(check.humidity) : "N/A";
-    const weatherRain = maxRain ? Math.round(maxRain) : "0";
-    const weatherFeelsLike = check.feelsLike ? Math.round(check.feelsLike) : weatherTemp;
-    
-    let fullWeatherTooltip = `${clothingWeatherTooltip}\n\nTemperature: ${weatherTemp}°C (feels ${weatherFeelsLike}°C)\nWind: ${weatherWind} km/h\nHumidity: ${weatherHumidity}%\nPrecipitation: ${weatherRain}%\nCondition: ${weatherCondition}`;
-
-    // [FIX] Synchronize "Extra" recommended items with the technical gear library.
-    // This ensures they carry weights and metadata into the footers and dashboard.
-    const repo = ServiceRegistry.getGearRepository();
-    const masterGear = repo.getMasterGearValues(); 
-
-    const addExtrasToMissionList = (extraStr, category) => {
-      if (!extraStr || extraStr === "-") return;
-      extraStr.split(" + ").forEach(name => {
-        const cleanName = name.replace(/<[^>]*>?/gm, '').trim();
-        const norm = CommonUtils.normalizeGearName(cleanName);
-        if (!totalList.some(it => CommonUtils.normalizeGearName(it.name) === norm)) {
-           const found = (masterGear || []).slice(1).find(r => r[0] && CommonUtils.normalizeGearName(r[0]) === norm);
-           totalList.push({ 
-             name: cleanName, 
-             weight: found ? (parseFloat(found[1]) || 0) : 0, 
-             isRecommended: true, 
-             categoryType: category,
-             isWorn: false 
-           });
-        }
-      });
-    };
-    addExtrasToMissionList(result.clothing.extra, 'clothing');
-    addExtrasToMissionList(result.dog.extra, 'dog');
-    
-    // Append hazards to tooltip
-    const hazards = adviceList.filter(a => a.type !== 'tip' && a.isForecast === true);
-    if (hazards.length > 0) {
-      fullWeatherTooltip += `\n\n<b>⚠️ PLANNING ALERTS:</b>\n`;
-      hazards.forEach(h => { fullWeatherTooltip += `• ${h.title}: ${h.text}\n`; });
-    }
-
-    Object.assign(gearLogistics, { weatherIcon: clothingWeatherIcon, weatherTooltip: fullWeatherTooltip });
+  _assembleReport({ context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText }) {
+    const { totalList, result, nutrition, isNewTrip, deployedAt, answers, ulTarget, weatherObj, score, startDate, weatherRefreshedOnUnlock } = context;
+    const { activeEvents, primaryAstroEventSummary, primaryEvent, skyTimelineHtml } = astro;
+    const { maxWeatherSeverity, filteredSlots, maxRain, isHighIntensity, maxWeatherColor, hazardsByDate } = weather;
+    const { dateLabels, tripArrivalText, intensityIndicator, firstDay } = ui;
+    const { locationDetails, isCurrentlyNight, missionStartTime, visibilityDetail, isNightMission } = nightContext;
+    const startIdx = parseInt(startDate) || 0;
+    const missionResult = result;
+    const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
+    const warningCount = adviceList.filter(a => a.type !== 'tip').length;
+    const tipCount = tips.length;
 
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
     const essentials = totalList.filter(item => {
@@ -150,8 +146,6 @@ const SituationReportPresenter = {
       tips: warningCount > 0 ? `⚠️ ${warningCount}` : (tipCount > 0 ? `💡 ${tipCount}` : "STABLE")
     };
 
-    const daylightInfo = (startIdx === 0) ? this._calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, missionStartTime) : tripArrivalText;
-    const nextChangeText = this._getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots, score.generalAdvice);
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
     
     // Prepare badges data for the tactical summary
