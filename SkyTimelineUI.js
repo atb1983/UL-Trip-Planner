@@ -266,7 +266,7 @@ const SkyTimelineUI = {
           }
         }
       } else if (nextEvent && !activeToday) {
-        let color = 'inherit';
+        let color = 'inherit', icon = this._getEventIcon(nextEvent.type);
         if (nextEvent.type === 'meteor') color = 'var(--sun)';
         else if (nextEvent.type === 'eclipse') color = '#ff7675';
         else if (nextEvent.type === 'neo') color = '#a29bfe';
@@ -280,7 +280,7 @@ const SkyTimelineUI = {
         const isPrecise = nextEvent.date.getHours() !== 0 || nextEvent.date.getMinutes() !== 0;
         const timeStr = isPrecise ? ' @ ' + nextEvent.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
-        skyInsights.push(`<span${colorStyle}>📅 <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr}${timeStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        skyInsights.push(`<span${colorStyle}>${icon} <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr}${timeStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
       }
 
       // Specialized Niche Tips
@@ -373,10 +373,12 @@ const SkyTimelineUI = {
     let displayedIcon = "";
     let eventTitle = "Celestial Activity";
     
-    if (hourlyEvents.length > 0) {
+    const hasHourlyEvent = hourlyEvents.length > 0;
+    if (hasHourlyEvent) {
       displayedIcon = this._getEventIcon(hourlyEvents[0].type);
       eventTitle = hourlyEvents[0].name;
-    } else if (isEventDay && isNight) {
+    } else if (isEventDay && (isNight || activeToday.type === 'eclipse')) {
+      // Eclipses (especially solar) should show regardless of night status
       displayedIcon = this._getEventIcon(activeToday.type);
       eventTitle = activeToday.name;
     }
@@ -432,6 +434,15 @@ const SkyTimelineUI = {
     // 3. Determine Icon
     let icon = emojiProvider(slot.condition, isNight);
     if (isPartlyCloudy && !isNight) icon = "⛅";
+
+    // Priority: Show celestial event icon as primary if active or if it's an eclipse
+    if (hasHourlyEvent || (isEventDay && activeToday.type === 'eclipse')) {
+      icon = displayedIcon;
+    } else {
+      if (isHot && !isNight) icon = "☀️";
+      if (isCold) icon = "❄️";
+    }
+
     if (isHot && !isNight) icon = "☀️";
     if (isCold) icon = "❄️";
     
