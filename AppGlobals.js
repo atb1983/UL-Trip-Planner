@@ -394,7 +394,13 @@ function getLunarForecastData(location = null, mode = null) {
  */
 function addAstroEventToCalendar(name, dateString, description = "") {
   try {
-    return ServiceRegistry.getCalendarService().addEvent(name, dateString, description);
+    const serviceResponse = ServiceRegistry.getCalendarService().addEvent(name, dateString, description);
+    
+    // Check if the service explicitly returned an authorization required object
+    if (serviceResponse && serviceResponse.authorizationRequired) {
+      return serviceResponse; // Pass it directly to the client
+    }
+    return serviceResponse;
   } catch (e) {
     return ErrorHandler.format(e);
   }
@@ -405,8 +411,25 @@ function addAstroEventToCalendar(name, dateString, description = "") {
  */
 function getUserCalendars() {
   try {
-    return ServiceRegistry.getCalendarService().getUserCalendars();
+    console.log("> [RPC] getUserCalendars initiated.");
+    const serviceResponse = ServiceRegistry.getCalendarService().getUserCalendars();
+
+    // Check if the service explicitly returned an authorization required object
+    if (serviceResponse && serviceResponse.authorizationRequired) {
+      return serviceResponse; // Pass it directly to the client
+    }
+
+    console.log(`> [RPC] getUserCalendars success. Found ${serviceResponse ? serviceResponse.length : 0} calendars.`);
+    return serviceResponse; // This will be the array of calendars
   } catch (e) {
+    // Detect permission errors in the caught exception
+    const isAuthError = e.message.includes("permission") || e.message.includes("Authorization");
+    if (isAuthError) {
+      console.error("> [RPC] CRITICAL: Missing Google Calendar permissions.");
+      console.log("> [RPC] FIX: Open the script editor, select 'getUserCalendars', and click 'Run' to trigger the OAuth prompt.");
+      return { error: "Authorization Required", message: "The script encountered a permission error. Please re-authorize the script." };
+    }
+    console.error(`> [RPC] getUserCalendars failed: ${e.message}`);
     return ErrorHandler.format(e);
   }
 }

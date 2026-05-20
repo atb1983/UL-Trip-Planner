@@ -645,6 +645,18 @@ function globalExecuteAddTripToCalendar() {
 window.globalExecuteAddTripToCalendar = globalExecuteAddTripToCalendar;
 window._executeAddTripToCalendar = globalExecuteAddTripToCalendar;
 
+/**
+ * Client-side wrapper for adding an astronomical event to the calendar.
+ * Uses the generic calendar action runner.
+ */
+function globalAddAstroEventToCalendar(name, dateStr, description) {
+  globalRunCalendarAction('addAstroEventToCalendar', [name, dateStr, description], (response) => {
+    const calName = response.calendarName ? ` to ${response.calendarName}` : '';
+    globalShowToast(`Event added${calName}!`);
+  }, 'Adding Event to Calendar...');
+}
+window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
+
 function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
@@ -2628,6 +2640,30 @@ function globalToggleIndividualGraphFullScreen(event, graphType) {
 }
 window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
 window.toggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
+
+/**
+ * Displays a modal specifically for Google Calendar authorization.
+ * This function is called from within an iframe (e.g., AstroEventsDialog)
+ * to prompt the user for calendar permissions in the main application modal.
+ * @param {string} authUrl - The URL to redirect the user for authorization.
+ * @param {string} message - The message to display to the user.
+ */
+function globalShowCalendarAuthModal(authUrl, message) {
+  const authHtml = `
+    <div style="text-align: center; padding: 20px;">
+      <h3 style="color: var(--semantic-warning); margin-bottom: 15px;">⚠️ Authorization Required</h3>
+      <p style="margin-bottom: 20px; line-height: 1.5;">
+        ${message || "To access your Google Calendars, the script needs your permission. Please click the link below to grant access."}
+      </p>
+      <a href="${authUrl}" target="_blank" class="button primary" style="display: inline-block; margin-bottom: 20px;">
+        Grant Calendar Permissions
+      </a>
+      <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; margin-top: 10px;">Close</button>
+    </div>
+  `;
+  globalShowWebAppModal(authHtml, "🗓️ Calendar Authorization");
+}
+window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
 /**
  * Handles switching between Temperature, Rain, and Wind trend tabs in the Weather Trends card.
