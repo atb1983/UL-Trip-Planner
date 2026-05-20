@@ -165,24 +165,35 @@
     <div id="toast" class="toast">COPIED!</div>
 
     <script>
+      console.log("> [LUNAR-DIALOG] Script tag execution started.");
+
       /**
        * RPC Bridge: Resolves the Google Apps Script API when running inside an iframe.
        */
       const server = (typeof google !== 'undefined' && google.script) 
         ? google.script.run 
-        : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : null);
+        : (window.parent && window.parent.google && window.parent.google.script ? window.parent.google.script.run : (typeof google !== 'undefined' ? google.script.run : null));
 
       const initialLoc = `<?!= (typeof initialLocation !== 'undefined') ? initialLocation : "" ?>`;
       const weatherMode = `<?!= (typeof weatherMode !== 'undefined') ? weatherMode : "live" ?>`;
-
-      window.onload = function() {
+      
+      function init() {
+        console.log("> [LUNAR-DIALOG] Initialization sequence triggered.");
         if (!server) {
-          showError("System link offline. Please reload the dashboard.");
-          return;
+          // Retry bridge resolution once if it failed at startup
+          console.warn("> [LUNAR-DIALOG] Bridge missing, attempting late resolution...");
+          const lateServer = (window.parent && window.parent.google && window.parent.google.script) ? window.parent.google.script.run : null;
+          if (!lateServer) {
+            console.error("> [LUNAR-DIALOG] google.script.run bridge not found. Check if the app is correctly deployed.");
+            showError("System link offline. Please reload the dashboard.");
+            return;
+          }
         }
 
+        console.log(`> [LUNAR-DIALOG] Initiating fetch for Loc: "${initialLoc}", Mode: "${weatherMode}"`);
         server
           .withSuccessHandler(data => {
+            console.log("> [LUNAR-DIALOG] RPC Success. Data payload received:", data);
             try {
               document.getElementById('loading').style.display = 'none';
               if (data && data.error) return showError(data.error);
@@ -190,12 +201,23 @@
               if (data.location) document.getElementById('location-display').innerText = '📍 ' + data.location;
               renderPhases(data.forecast);
             } catch (e) {
+              console.error("> [LUNAR-DIALOG] Critical failure in success handler:", e);
               showError("Error in success handler: " + e.message);
             }
           })
-          .withFailureHandler(err => showError(err.message))
+          .withFailureHandler(err => {
+            console.error("> [LUNAR-DIALOG] RPC Failure caught by handler:", err);
+            showError(err.message || err);
+          })
           .getLunarForecastData(initialLoc, weatherMode);
-      };
+      }
+
+      // More robust load listener for sandboxed environments
+      if (document.readyState === 'complete') {
+        init();
+      } else {
+        window.addEventListener('load', init);
+      }
 
       function getMoonPhaseDetails(p) {
         if (p <= 0.02 || p >= 0.98) return { emoji: "🌑", name: "New Moon", isMajor: true };
@@ -209,6 +231,12 @@
       }
 
       function renderPhases(forecast) {
+        if (!forecast || !Array.isArray(forecast)) {
+           console.warn("> [LUNAR-DIALOG] No forecast data available to render.");
+           return;
+        }
+        
+        console.log(`> [LUNAR-DIALOG] Starting render loop for ${forecast?.length || 0} phases.`);
         const container = document.getElementById('phaseList');
         container.innerHTML = '';
         const today = new Date().toDateString();
@@ -265,7 +293,9 @@
           });
           
           initDrag();
+          console.log("> [LUNAR-DIALOG] DOM population complete.");
         } catch (e) {
+          console.error("> [LUNAR-DIALOG] Crash inside renderPhases loop:", e);
           showError("Error rendering phases: " + e.message);
         }
       }
@@ -314,6 +344,7 @@
       }
 
       function showError(msg) {
+        console.error("> [LUNAR-DIALOG] Showing UI Error:", msg);
         document.getElementById('phaseList').innerHTML = '';
         const loading = document.getElementById('loading');
         loading.innerHTML = `<span style="color: #ff7675; font-size: 13px;">⚠️ TELEMETRY OFFLINE: ${msg}</span><br>` +
