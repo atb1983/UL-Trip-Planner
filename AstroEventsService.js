@@ -108,10 +108,10 @@ const AstroEventsService = {
         if (ipgRes.getResponseCode() === 200) {
           const ipgData = JSON.parse(ipgRes.getContentText());
           if (ipgData.solar_eclipse) {
-            apiEvents.push({ name: `☀️ Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
+            apiEvents.push({ name: `Solar Eclipse: ${ipgData.solar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
           }
           if (ipgData.lunar_eclipse) {
-            apiEvents.push({ name: `🌑 Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
+            apiEvents.push({ name: `Lunar Eclipse: ${ipgData.lunar_eclipse_type || 'Active'}`, date: safeDate, type: "eclipse" });
           }
         }
       } catch (e) {
