@@ -534,7 +534,7 @@
                   btn.style.pointerEvents = 'auto';
                 }, 2000);
                 const calName = res.calendarName ? ` to ${res.calendarName}` : '';
-                this.showToast(`Event added${calName}!`);
+                this.showToast(`Event added${calName}!`); // Keep this toast for Astro dialog context
               } else {
                 this.showError(`Calendar Bridge Unavailable: ${res.error || 'Unknown error'}`);
                 btn.innerHTML = originalHtml;
@@ -545,7 +545,7 @@
               console.error("[ASTRO-CAL] Error during server-side addAstroEventToCalendar execution:", err);
               this.showError("Calendar Bridge Unavailable: " + err.message);
               btn.innerHTML = originalHtml;
-              btn.style.pointerEvents = 'auto';
+              btn.style.pointerEvents = 'auto'; // Re-enable button on failure
             })
             .addAstroEventToCalendar(name, dateStr, description);
         },
