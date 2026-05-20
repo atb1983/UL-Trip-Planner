@@ -335,7 +335,18 @@ const SituationReportPresenter = {
     const act = activity.toLowerCase();
     const baseAct = act.includes('run') ? 'run' : (act.includes('cycl') ? 'cycling' : (act.includes('hike') ? 'hike' : 'walk'));
     const level = intensityMap[baseAct] || 1;
-    return (act.includes('run') ? "🏃" : (act.includes('cycl') ? "🚴" : "🥾")) + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
+
+    // Map levels to technical theme colors
+    const colors = {
+      1: THEME.PALETTE.GREEN,  // Low Intensity
+      2: THEME.PALETTE.ORANGE, // Medium Intensity
+      3: THEME.PALETTE.RED     // High Intensity
+    };
+    const tintColor = colors[level] || THEME.PALETTE.GREEN;
+
+    const activityIcon = act.includes('run') ? "🏃" : (act.includes('cycl') ? "🚴" : "🥾");
+    // Return a single bolt with a drop-shadow glow to provide the requested tint
+    return activityIcon + ` <span style="margin-left: 8px; color: ${tintColor}; filter: drop-shadow(0 0 8px ${tintColor}) brightness(1.3); font-weight: 900; font-size: 1.2em; display: inline-block; vertical-align: middle; transition: all 0.3s ease;">⚡</span>`;
   },
 
   _calculateWeightBreakdown(totalList) {
