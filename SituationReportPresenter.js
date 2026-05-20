@@ -242,6 +242,7 @@ const SituationReportPresenter = {
         location: context.weatherMode === 'mock' ? "🧪 Mock City" : (context.cityInput || weatherObj.location), 
         updateInfo, 
         lastUpdatedRaw: weatherObj.lastUpdatedRaw,
+        coords: coords,
         severityColor: severityClass,
         activityIcon: actEmoji,
         currentWeather: {
@@ -256,11 +257,15 @@ const SituationReportPresenter = {
             isHighIntensity: (astro.activeEvents[0].type === 'meteor' && (astro.activeEvents[0].zhr || 0) >= 60) || (astro.activeEvents[0].type === 'neo' && (astro.activeEvents[0].zhr || 0) >= 30)
           } : null,
           warningCount: adviceList.filter(a => a.type !== 'tip').length
-        }, // currentWeather is for the top-level briefing card, not the dynamic grid
+        },
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: context.duration === 'overnight',
+        locationDetails: {
+          ...nightContext.locationDetails,
+          destTime: nightContext.destTime
+        },
         sections,
         sectionIcons: gridIcons,
         activity: context.activity, duration: context.duration, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
@@ -565,11 +570,16 @@ const SituationReportPresenter = {
      const enrichedMeta = globalEnrichLocationMetadata(locationDetails.name);
       Object.assign(locationDetails, enrichedMeta); // Merge enriched data
 
+    // Calculate Destination Current Time for meaningful metadata
+    const tzOffset = weatherObj.rawOpenWeatherMapData?.timezone_offset || weatherObj.rawOpenWeatherMapData?.timezone || 0;
+    const localNow = new Date((Date.now() + (tzOffset * 1000)));
+    const destTime = localNow.getUTCHours().toString().padStart(2,'0') + ":" + localNow.getUTCMinutes().toString().padStart(2,'0');
+
     // Reflect the actual time the mission starts (Now vs future arrival window)
     const startTs = (startIdx === 0) ? (weatherObj.current.dt || now) : arrivalDay.dt;
     const missionStartTime = new Date(startTs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails };
+    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails, destTime };
   },
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {

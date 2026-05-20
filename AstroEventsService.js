@@ -81,8 +81,8 @@ const AstroEventsService = {
           neos[dateKey].forEach(obj => {
             count++;
             if (obj.close_approach_data && obj.close_approach_data.length > 0) {
-              apiEvents.push({
-                name: `☄️ NEO: ${obj.name.replace(/\(|\)/g, '')}`,
+              apiEvents.push({ // Removed duplicate icon from name
+                name: `NEO: ${obj.name.replace(/\(|\)/g, '')}`,
                 date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
                 type: "neo",
                 zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
@@ -168,7 +168,7 @@ const AstroEventsService = {
 
     // NEW: Event for "right now" (at the start of the mission window)
     events.push({
-      name: "🌌 Conjunction: Jupiter & Saturn",
+      name: "Conjunction: Jupiter & Saturn", // Removed duplicate icon from name
       date: new Date(startDate.getTime()), // Right now, relative to startDate
       type: "planet",
       zhr: 0, // Not applicable for conjunction
@@ -178,7 +178,7 @@ const AstroEventsService = {
 
     // NEW: Event for "tomorrow" (24 hours from the start of the mission window)
     events.push({
-      name: "🌠 Meteor Shower: Alpha Centaurids",
+      name: "Meteor Shower: Alpha Centaurids", // Removed duplicate icon from name
       date: new Date(startDate.getTime() + 24 * 60 * 60 * 1000), // Tomorrow, relative to startDate
       type: "meteor",
       zhr: 75, // High intensity
@@ -187,14 +187,14 @@ const AstroEventsService = {
     });
 
     // Meteor Showers (Peak Dates)
-    addEvent("Quadrantids Meteor Shower", 0, 4, "meteor", 0, 120);
-    addEvent("Lyrids Meteor Shower", 3, 22, "meteor", 0, 18);
-    addEvent("Eta Aquariids Meteor Shower", 4, 6, "meteor", 0, 50);
-    addEvent("Perseids Meteor Shower", 7, 12, "meteor", 0, 100);
-    addEvent("Orionids Meteor Shower", 9, 21, "meteor", 0, 25);
-    addEvent("Leonids Meteor Shower", 10, 17, "meteor", 0, 15);
-    addEvent("Geminids Meteor Shower", 11, 14, "meteor", 0, 150);
-    addEvent("Ursids Meteor Shower", 11, 22, "meteor", 0, 10);
+    addEvent("Quadrantids", 0, 4, "meteor", 0, 120); // Removed duplicate icon from name
+    addEvent("Lyrids", 3, 22, "meteor", 0, 18); // Removed duplicate icon from name
+    addEvent("Eta Aquariids", 4, 6, "meteor", 0, 50); // Removed duplicate icon from name
+    addEvent("Perseids", 7, 12, "meteor", 0, 100); // Removed duplicate icon from name
+    addEvent("Orionids", 9, 21, "meteor", 0, 25); // Removed duplicate icon from name
+    addEvent("Leonids", 10, 17, "meteor", 0, 15); // Removed duplicate icon from name
+    addEvent("Geminids", 11, 14, "meteor", 0, 150); // Removed duplicate icon from name
+    addEvent("Ursids", 11, 22, "meteor", 0, 10); // Removed duplicate icon from name
 
     // Planetary & Special Events
     addEvent("Jupiter at Opposition (Peak View)", 11, 7, "planet");

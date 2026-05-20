@@ -61,18 +61,34 @@ const TripSummaryCardComponent = {
     const dataAgeMs = data.lastUpdatedRaw ? (Date.now() - data.lastUpdatedRaw) : 0; // Still needed for staleness check
     const isDataOld = data.lastUpdatedRaw && dataAgeMs > 3600000; // Still needed for staleness check
 
-    const updateInfoHtml = data.updateInfo ? (isDataOld 
-      ? ` &bull; <span class="has-tooltip briefing-stale-warning" onclick="globalToggleCustomTooltip(event, this)">⚠️ ${data.updateInfo}<div class="custom-tooltip" style="width: 180px;"><b>Data Stale</b><br>Forecast was fetched over 1 hour ago. Conditions may have changed significantly.</div></span>`
-      : ` &bull; ${data.updateInfo}`) : '';
+    const updateStatus = isDataOld ? 'STALE' : 'SYNCED';
+    const updateInfoHtml = data.updateInfo ? `
+      <span style="opacity: 0.2; margin: 0 10px;">&bull;</span>
+      <span class="meta-item ${isDataOld ? 'has-tooltip briefing-stale-warning' : ''}" 
+            ${isDataOld ? 'onclick="globalToggleCustomTooltip(event, this)"' : ''} 
+            style="display: inline-flex; align-items: center; gap: 4px;">
+        <span style="font-weight: 900; opacity: 0.5; font-size: 8px; letter-spacing: 1px;">${updateStatus}</span> ${data.updateInfo}
+        ${isDataOld ? '<div class="custom-tooltip" style="width: 180px;"><b>Data Stale</b><br>Forecast was fetched over 1 hour ago. Conditions may have changed significantly.</div>' : ''}
+      </span>` : '';
+
+    const localTimeHtml = data.locationDetails?.destTime ? `
+      <span style="opacity: 0.2; margin: 0 10px;">&bull;</span>
+      <span class="meta-item" style="display: inline-flex; align-items: center; gap: 4px;">
+        <span style="font-weight: 900; opacity: 0.5; font-size: 8px; letter-spacing: 1px;">LOCAL TIME</span> ${data.locationDetails.destTime}
+      </span>` : '';
 
     const refreshBtn = isDataOld ? `
-      <button class="briefing-refresh-btn briefing-tab-only" 
+      <button class="briefing-refresh-btn briefing-tab-only" style="display: inline-flex !important;"
               onclick="event.stopPropagation(); this.classList.add('loading'); if(typeof window.globalPlanMission === 'function') window.globalPlanMission(true);" 
               title="Refresh Forecast & Analysis">🔄</button>` : '';
 
     const loadoutEmoji = data.sleepMode === SLEEP_MODE_ULTRALIGHT ? '🪶' : '🧳';
 
     const astroInsightSectionHtml = this.renderAstroInsightSection(event, data.coords); // Use the public helper
+
+    const coordsHtml = (data.coords?.lat && data.coords?.lon) 
+      ? `<span style="opacity: 0.4; font-family: monospace; font-size: 0.9em; margin-left: 6px; letter-spacing: 0;">[${data.coords.lat.toFixed(2)}, ${data.coords.lon.toFixed(2)}]</span>`
+      : '';
 
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
@@ -100,10 +116,12 @@ const TripSummaryCardComponent = {
         <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 12px; overflow: visible;">
           <div class="briefing-header-text" style="flex: 1; border: none; margin: 0; padding: 0; overflow: visible;">
             <span class="briefing-main-title" style="display: flex; align-items: center; gap: 8px;">${titleText}${mockBadge}</span>
-            <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap; position: relative;">
-              🗓️ ${statusLabel} &bull; 📍 ${data.location}${updateInfoHtml}
-              <!-- Removed tipsHtml as pulseBadges now handle alerts -->
-
+            <div class="briefing-meta-info" style="display: flex; align-items: center; flex-wrap: wrap; position: relative; font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase;">
+              <span class="meta-item">🗓️ ${statusLabel}</span>
+              <span style="opacity: 0.2; margin: 0 10px;">&bull;</span>
+              <span class="meta-item" style="text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">📍 <b>${data.location}</b>${coordsHtml}</span>
+              ${updateInfoHtml}
+              ${localTimeHtml}
               ${refreshBtn}
             </div>
           </div>
