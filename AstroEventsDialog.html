@@ -406,7 +406,7 @@
         createCard(ev, index = 0) {
           // Staggered entrance animation delay
           const delay = Math.min(index * 0.05, 1.5);
-          const animationStyle = `animation: cardEntrance 0.4s ease-out \${delay}s backwards;`;
+          const animationStyle = `animation: cardEntrance 0.4s ease-out ${delay}s backwards;`;
 
           let eventNameHtml = `${this.getIcon(ev.type)} ${ev.name}`;
           if (this.state.searchQuery) {
@@ -531,10 +531,23 @@
                 btn.innerHTML = '✅';
                 setTimeout(() => {
                   btn.innerHTML = originalHtml;
-                  btn.style.pointerEvents = 'auto';
-                }, 2000);
+                btn.style.pointerEvents = 'auto';
+              }, 2000);
+
+              if (res && res.authorizationRequired) {
+                btn.innerHTML = originalHtml;
+                if (window.parent && window.parent.globalShowCalendarAuthModal) {
+                  window.parent.globalShowCalendarAuthModal(res.authorizationUrl, res.message);
+                }
+                return;
+              }
+
+              if (res && res.success) {
                 const calName = res.calendarName ? ` to ${res.calendarName}` : '';
-                this.showToast(`Event added${calName}!`); // Keep this toast for Astro dialog context
+                this.showToast(`Event added${calName}!`);
+              } else {
+                this.showError(`Calendar Error: ${res.error || 'Unknown error'}`);
+              }
               } else {
                 this.showError(`Calendar Bridge Unavailable: ${res.error || 'Unknown error'}`);
                 btn.innerHTML = originalHtml;

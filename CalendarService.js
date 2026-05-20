@@ -3,13 +3,41 @@
  */
 const CalendarService = {
   /**
+   * Internal helper to detect if the user has consented to the required scopes.
+   * @returns {Object|null} Auth object if required, else null.
+   */
+  _getAuthResponse() {
+    const authInfo = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
+    const authStatus = authInfo.getAuthorizationStatus();
+    
+    if (authStatus === ScriptApp.AuthorizationStatus.REQUIRED) {
+      console.warn(`> [CALENDAR-SERVICE] RE-AUTHORIZATION REQUIRED: Consent missing. URL: ${authInfo.getAuthorizationUrl()}`);
+      return { 
+        authorizationRequired: true, 
+        authorizationUrl: authInfo.getAuthorizationUrl(), 
+        message: "Google Calendar access requires authorization. Please click the link to grant permissions." 
+      };
+    }
+    return null;
+  },
+
+  /**
    * Returns a list of the user's available calendars.
    * @returns {Array<Object>} List of calendar metadata.
    */
   getUserCalendars() {
+    const authCheck = this._getAuthResponse();
+    if (authCheck) {
+      console.warn(`> [CALENDAR-SERVICE] getUserCalendars: ${authCheck.message}`);
+      return authCheck;
+    }
+
+    console.log("> [CALENDAR-SERVICE] Attempting to fetch all user calendars...");
     const calendars = CalendarApp.getAllCalendars();
     const defaultCalId = CalendarApp.getDefaultCalendar().getId();
-    
+
+    console.log(`> [CALENDAR-SERVICE] Found ${calendars.length} total calendars. Identifying default: ${defaultCalId}`);
+
     return calendars.map(cal => ({
       id: cal.getId(),
       name: cal.getName(),
@@ -42,6 +70,11 @@ const CalendarService = {
    * Adds an all-day event to the currently selected Google Calendar.
    */
   addEvent(name, dateString, description = "") {
+    const authCheck = this._getAuthResponse();
+    if (authCheck) {
+      console.warn(`> [CALENDAR-SERVICE] addEvent: ${authCheck.message}`);
+      return authCheck;
+    }
     // Check for Simulation Mode to prevent real calendar clutter
     const props = PropertiesService.getUserProperties();
     const saved = props.getProperty('LAST_MISSION_PARAMS');

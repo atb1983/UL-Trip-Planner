@@ -27,6 +27,7 @@
   <?!= include('Component_Loader'); ?>
   <?!= include('Component_Journal'); ?>
   <?!= include('Component_TripCommonCard'); ?>
+  <?!= include('Component_CalendarAuth'); ?>
 
   <div id="loadout-mini-loader" class="mini-spinner hidden" style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
   <div id="result-view" class="hidden">
@@ -213,8 +214,27 @@
         .exportMissionPdf(cleanResult);
     }
     
+    /**
+     * Global function to show the web app modal with custom content.
+     * Assumes globalCloseWebAppModal() exists.
+     * @param {string} title - The title for the modal header.
+     * @param {string} contentHtml - The HTML content to inject into the modal body.
+     * @param {boolean} [useIframe=true] - Whether to wrap the content in an iframe.
+     */
+    function globalShowWebAppModal(title, contentHtml, useIframe = true) {
+      document.getElementById('modal-title').innerText = title;      
     
-  
+         const modalBody = document.getElementById('modal-body');
+      
+      if (useIframe) {
+        function escapeHtml(unsafe) { return unsafe.replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
+        modalBody.innerHTML = `<iframe srcdoc="${escapeHtml(contentHtml)}" style="border:none; width:100%; height:650px;"></iframe>`;
+      } else {
+        modalBody.innerHTML = contentHtml;
+      }
+      document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    }
+    window.globalShowWebAppModal = globalShowWebAppModal;
 
   </script>
 </body>
