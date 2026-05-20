@@ -94,29 +94,6 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
 
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
 
-/**
- * Web App Modal Helpers
- */
-function globalShowWebAppModal(htmlContent, title) {
-  document.getElementById('modal-title').innerText = title || "Settings";
-  const modalBody = document.getElementById('modal-body');
-  
-  // Show loader first
-  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`;
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-
-  // Robust HTML escaping for srcdoc attribute value
-  function escapeHtmlAttribute(unsafe) {
-    let div = document.createElement('div');
-    div.appendChild(document.createTextNode(unsafe));
-    // Replace quotes specifically for attribute context
-    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-  }
-  const escapedHtmlContent = escapeHtmlAttribute(htmlContent);
-  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
-}
-window.globalShowWebAppModal = globalShowWebAppModal;
-
 function globalCloseWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';

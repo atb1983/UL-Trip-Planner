@@ -1860,22 +1860,32 @@ window.globalUpdateMissionStatus = globalUpdateMissionStatus;
 
 /**
  * Web App Modal Helpers
+ * Unified single source of truth for displaying application modals.
+ * @param {string} content - The HTML content to inject or iframe source.
+ * @param {string} title - The text to display in the modal header.
+ * @param {boolean} [useIframe=true] - If true, embeds content in an isolated iframe.
  */
-function globalShowWebAppModal(htmlContent, title) { // This function is called after the HTML content is fetched
-  document.getElementById('modal-title').innerText = title || "Settings";
-  const modalBody = document.getElementById('modal-body');
-  
+function globalShowWebAppModal(content, title, useIframe = true) {
+  const titleEl = document.getElementById('modal-title');
+  const bodyEl = document.getElementById('modal-body');
+  const overlayEl = document.getElementById('webapp-modal-overlay');
 
-  // Robust HTML escaping for srcdoc attribute value
-  function escapeHtmlAttribute(unsafe) {
-    let div = document.createElement('div');
-    div.appendChild(document.createTextNode(unsafe));
-    // Replace quotes specifically for attribute context
-    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  if (!titleEl || !bodyEl || !overlayEl) {
+    console.error("Modal DOM elements not found.");
+    return;
   }
-  const escapedHtmlContent = escapeHtmlAttribute(htmlContent);
-  // The iframe should be immediately visible. The loading indicator is now inside the srcdoc content.
-  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" style="border:none; width:100%; height:650px;"></iframe>`;
+
+  titleEl.innerText = title || "System Dialog";
+
+  if (useIframe) {
+    // Escape quotes for srcdoc attribute safety
+    const escaped = content.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    // Isolation via iframe prevents style leakage
+    bodyEl.innerHTML = `<iframe srcdoc="${escaped}" style="border:none; width:100%; height:650px;"></iframe>`;
+  } else {
+    bodyEl.innerHTML = content;
+  }
+  overlayEl.classList.remove('hidden');
 }
 window.globalShowWebAppModal = globalShowWebAppModal;
 
