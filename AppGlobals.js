@@ -379,14 +379,7 @@ function getAstroEventsData(location = null, mode = null, forceRefresh = false) 
  * RPC to fetch lunar phase data for the UI.
  */
 function getLunarForecastData(location = null, mode = null) {
-  return LunarPhasePresenter.getForecast(location, mode);
-}
-
-/**
- * RPC to fetch lunar phase data for the UI (Dialog 2).
- */
-function getLunarForecastData2(location = null, mode = null) {
-  return LunarPhasePresenter.getLunarForecastData2(location, mode);
+  return LunarPhasePresenter.getLunarForecastData(location, mode);
 }
 
 /**
