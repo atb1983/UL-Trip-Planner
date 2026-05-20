@@ -183,7 +183,7 @@ const TripSummaryCardComponent = {
         <span class="event-pulse-glow" style="font-size: 28px; filter: drop-shadow(0 0 8px ${eventThemeColor}); --event-theme-color: ${eventThemeColor};">${eventIcon}</span>
         <div style="display: flex; flex-direction: column; line-height: 1.3;">
           <div style="font-size: 10px; font-weight: 900; color: ${eventThemeColor}; text-transform: uppercase; letter-spacing: 1.2px;">Celestial Insight</div>
-          <div style="font-size: 14px; font-weight: 800; color: #fff;">${event.name} <small style="opacity: 0.7; font-weight: 400;">(${dateStr}${timeStr} ${calendarBtn})</small> ${skyMapBtn}</div>
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${eventIcon} ${event.name} <small style="opacity: 0.7; font-weight: 400;">(${dateStr}${timeStr} ${calendarBtn})</small> ${skyMapBtn}</div>
           ${countdownHtml}
         </div>
       </div>`;

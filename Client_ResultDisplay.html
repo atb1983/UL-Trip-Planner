@@ -492,8 +492,18 @@ function globalUpdatePitchAssistantCard(r) {
 function globalUpdateCelestialOutlookCard(r) {
   const snap = document.getElementById('sky-timeline-summary');
   if (snap && r.snapshots) {
-    snap.innerText = `• ${r.snapshots.sky}`;
-    snap.style.color = r.snapshots.sky.includes("EVENT") ? "#a29bfe" : "rgba(255,255,255,0.4)";
+    const raw = r.snapshots.sky || "";
+    let icon = "🌌";
+    let text = "Clear Skies";
+
+    if (raw.includes("✨")) {
+      icon = "✨";
+      const count = raw.replace("✨", "").trim();
+      text = count + (parseInt(count) === 1 ? " Sky Event" : " Sky Events");
+    }
+
+    snap.innerHTML = `• ${icon} ${text.toUpperCase()}`;
+    snap.style.color = raw.includes("✨") ? "#a29bfe" : "rgba(255,255,255,0.4)";
   }
 
   const contentIn = document.getElementById('sky-timeline-content-injection');
