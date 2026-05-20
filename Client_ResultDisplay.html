@@ -417,18 +417,6 @@ function globalUpdateTacticalPulseCard(r) {
     hazardIcon.style.opacity = (hasHazards || isOptimal) ? '1' : '0.5';
   }
 
-  const summaryEl = document.getElementById('tactical-pulse-summary');
-  if (summaryEl && r.snapshots) {
-    const gSum = r.briefing?.generalSummary;
-    const performance = r.snapshots.performance || "STABLE";
-    summaryEl.innerHTML = (gSum?.hasHazard ? gSum.snapshotHtml + ' • ' : '• ') + performance;
-
-    if (r.briefing?.score && performance.includes('SCORE')) summaryEl.style.color = r.briefing.score.color;
-    else if (performance === "CRITICAL") summaryEl.style.color = "#ff7675";
-    else if (performance === "ALERT") summaryEl.style.color = "#f1c40f";
-    else summaryEl.style.color = "rgba(255,255,255,0.4)";
-  }
-
   const pulseIn = document.getElementById('tactical-pulse-injection');
   if (pulseIn) pulseIn.innerHTML = r.pulseContentHtml || "";
   const timelineIn = document.getElementById('tactical-timeline-injection');
