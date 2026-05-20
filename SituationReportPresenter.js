@@ -375,6 +375,14 @@ const SituationReportPresenter = {
     const nonTip = adviceList.filter(a => a.type !== 'tip');
     return typeOrder.map(type => {
       let items = (type === 'tip') ? tips : nonTip.filter(a => a.type === type).sort((a, b) => b.severity - a.severity);
+
+      // Randomize and limit Regional Info (rural) to 3 items to prevent UI clutter while maintaining variety
+      if (type === 'rural' && items.length > 3) {
+        items = items.sort(() => 0.5 - Math.random()).slice(0, 3);
+        // Re-sort by severity to ensure any priority alerts remain at the top of the shuffled subset
+        items.sort((a, b) => b.severity - a.severity);
+      }
+
       if (items.length === 0) return "";
       const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color, a.severity)).join("");
       return SituationReportView.renderAdviceGroup(type, rows);
