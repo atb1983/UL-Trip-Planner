@@ -29,8 +29,9 @@
         margin-bottom: 25px;
       }
       .controls { margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px; }
-      .search-wrapper { position: relative; }
-      .search-wrapper input {
+      .search-wrapper { display: flex; gap: 8px; align-items: stretch; }
+      .search-input-container { position: relative; flex: 1; }
+      .search-input-container input {
         width: 100%;
         background: var(--card);
         border: 1px solid var(--border);
@@ -145,9 +146,12 @@
 
     <div class="controls">
       <div class="search-wrapper">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
-        <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
+        <div class="search-input-container">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
+          <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
+        </div>
+        <button class="filter-btn active" onclick="applyFilters()" style="flex: 0 0 auto; width: auto; padding: 0 20px;">SEARCH</button>
       </div>
       <div class="filter-bar">
         <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
@@ -324,8 +328,8 @@
           const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
           const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
 
-          const skyUrl = `https://stellarium-web.org/skymap?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString()}`;
-          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Stellarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
+          const skyUrl = `https://theskylive.com/planetarium?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString().slice(0, 10)}&time=${date.toISOString().slice(11, 16)}`;
+          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Heskylive Planetarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
 
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
