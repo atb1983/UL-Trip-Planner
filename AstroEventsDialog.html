@@ -116,6 +116,10 @@
         color: var(--accent);
         letter-spacing: 0.5px;
       }
+      .highlight {
+        background-color: rgba(52, 152, 219, 0.3); /* Accent blue with transparency */
+        color: #fff;
+      }
       .month-header {
         padding: 20px 5px 10px 5px;
         font-size: 11px;
@@ -128,21 +132,89 @@
       .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
       .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
       #loading { text-align: center; padding: 60px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+      .stale-warning {
+        background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3);
+        color: #ff7675; padding: 10px; border-radius: 8px; font-size: 10px;
+        text-align: center; font-weight: 800; text-transform: uppercase; margin-bottom: 15px;
+      }
       .spinner-ring {
         width: 40px; height: 40px;
         border: 3px solid rgba(52, 152, 219, 0.1); border-top: 3px solid var(--accent);
         border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
       }
       @keyframes spin { 100% { transform: rotate(360deg); } }
+      .custom-tooltip {
+        visibility: hidden;
+        width: 120px;
+        background-color: #1a1a1a;
+        color: #fff;
+        text-align: center;
+        border-radius: 6px;
+        padding: 8px;
+        position: absolute;
+        z-index: 1000;
+        bottom: 125%;
+        left: 50%;
+        transform: translateX(-50%);
+        opacity: 0;
+        transition: opacity 0.2s, bottom 0.2s;
+        font-size: 10px;
+        font-weight: 800;
+        border: 1px solid rgba(255,255,255,0.15);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+        pointer-events: none;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; bottom: 135%; }
+      .custom-tooltip::after {
+        content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px;
+        border-width: 5px; border-style: solid; border-color: #1a1a1a transparent transparent transparent;
+      }
+      .scroll-to-top-btn {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background-color: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 50%;
+        width: 45px;
+        height: 45px;
+        font-size: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s, visibility 0.3s;
+        z-index: 1001;
+      }
+      .scroll-to-top-btn.visible {
+        opacity: 1;
+        visibility: visible;
+      }
+      .scroll-to-top-btn.hidden {
+        opacity: 0;
+        visibility: hidden;
+      }
     </style>
   </head>
   <body>
     <div class="header">
       <div style="display: flex; flex-direction: column; gap: 4px;"> 
         <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
+        <div id="sync-display" style="font-size: 9px; color: #666; font-weight: 700;"></div>
       </div>
-      <div style="font-size: 10px; opacity: 0.4; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">180-Day Track</div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+        <div style="font-size: 10px; opacity: 0.4; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">180-Day Track</div>
+        <button onclick="AstroOutlook.refresh()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888; font-size: 8px; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: 800;">🔄 REFRESH</button>
+      </div>
     </div>
+
+    <div id="stale-warning-box" class="stale-warning hidden">⚠️ Data is older than 5 months. Recommend refreshing for accuracy.</div>
 
     <div class="controls">
       <div class="search-wrapper">
@@ -151,7 +223,6 @@
           <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
           <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
         </div>
-        <button class="filter-btn active" onclick="applyFilters()" style="flex: 0 0 auto; width: auto; padding: 0 20px;">SEARCH</button>
       </div>
       <div class="filter-bar">
         <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
@@ -167,6 +238,7 @@
     </div>
     <div id="eventList" class="event-list"></div>
     <div id="toast" class="toast"></div>
+    <button id="scrollToTopBtn" class="scroll-to-top-btn hidden" onclick="AstroOutlook.scrollToTop()">⬆️</button>
 
     <script>
       /**
@@ -204,6 +276,7 @@
           if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
 
           if (Array.isArray(this.config.initialEvents) && this.config.initialEvents.length > 0) {
+            window.addEventListener('scroll', this.handleScroll.bind(this));
             // Use pre-populated data immediately
             this.log("Using pre-populated mission data.");
             this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords || {} });
@@ -212,6 +285,7 @@
             this.server
               .withSuccessHandler(data => this.handleSuccess(data))
               .withFailureHandler(err => this.showError(err))
+              .withUserObject(this) // Pass 'this' context for RPC
               .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
           }
         },
@@ -227,7 +301,19 @@
             if (data.error) return this.showError(data.error);
             
             this.state.events = data.events || [];
+            window.addEventListener('scroll', this.handleScroll.bind(this));
             if (data.coords) this.config.coords = data.coords;
+
+            // Handle Last Update Logic
+            if (data.lastUpdated) {
+              const lastDate = new Date(data.lastUpdated);
+              document.getElementById('sync-display').innerText = `SYNCED: ${lastDate.toLocaleDateString()} ${lastDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+              
+              // 5 Months Check (Approx 150 days)
+              const fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
+              const isStale = (Date.now() - data.lastUpdated) > fiveMonthsMs;
+              document.getElementById('stale-warning-box').classList.toggle('hidden', !isStale);
+            }
             
             // Refreshing detection icons if available
             const refInput = document.getElementById('searchInput');
@@ -241,6 +327,13 @@
           } catch (e) {
             this.showError(e.message);
           }
+        },
+
+        refresh() {
+          const loading = document.getElementById('loading');
+          if (loading) loading.style.display = 'block';
+          document.getElementById('eventList').innerHTML = '';
+          this.server.withSuccessHandler(data => this.handleSuccess(data)).getAstroEventsData(this.config.initialLoc, this.config.weatherMode, true);
         },
 
         stopHeartbeat(status) {
@@ -314,6 +407,14 @@
           const delay = Math.min(index * 0.05, 1.5);
           const animationStyle = `animation: cardEntrance 0.4s ease-out \${delay}s backwards;`;
 
+          let eventNameHtml = `${this.getIcon(ev.type)} ${ev.name}`;
+          if (this.state.searchQuery) {
+              const regex = new RegExp(`(${this.state.searchQuery})`, 'gi');
+              eventNameHtml = eventNameHtml.replace(regex, '<span class="highlight">$1</span>');
+          }
+
+
+
           const date = new Date(ev.date);
           const card = document.createElement('div');
           card.className = 'event-card';
@@ -329,11 +430,11 @@
           const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
 
           const skyUrl = `https://theskylive.com/planetarium?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString().slice(0, 10)}&time=${date.toISOString().slice(11, 16)}`;
-          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn" title="View in Heskylive Planetarium" style="text-decoration:none; margin-right:8px; display:inline-flex;">🌌</a>`;
+          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔭<div class="custom-tooltip">Sky Map View</div></a>`;
 
           // Direct NASA JPL Link Button
           const linkHtml = (link && link !== "undefined" && link !== "") 
-            ? `<a href="${link}" target="_blank" class="add-cal-btn" title="View NASA Details" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗</a>` 
+            ? `<a href="${link}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗<div class="custom-tooltip">NASA JPL Data</div></a>` 
             : "";
 
           card.innerHTML = `
@@ -343,14 +444,14 @@
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
             </div>
             <div class="event-info">
-              <span class="event-name">${emoji} ${ev.name}${timeHtml}</span>
+              <span class="event-name">${eventNameHtml}${timeHtml}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
             <div class="event-actions" style="display: flex;">
               ${linkHtml}
               ${stellariumBtn}
-              <button class="add-cal-btn" title="Copy Details" onclick="AstroOutlook.copyEventToClipboard(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📋</button>
-              <button class="add-cal-btn" title="Add to Calendar" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅</button>
+              <button class="add-cal-btn has-tooltip" onclick="AstroOutlook.copyEventToClipboard(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📋<div class="custom-tooltip">Copy Details</div></button>
+              <button class="add-cal-btn has-tooltip" onclick="AstroOutlook.addToCalendar(event, '${escapedName}', '${ev.date}', '${ev.type}', ${zhr}, ${dist}, '${link}')">📅<div class="custom-tooltip">Add to Cal</div></button>
             </div>
           `;
           return card;
@@ -414,7 +515,7 @@
               description += `\n\nNASA JPL Details: ${link}`;
             }
           } else if (type === 'meteor') {
-            description = `Shower Intensity: ~${zhr} meteors/hr`;
+            description = `Shower Intensity: ~${zhr} meteors/hr\n`;
           }
           this.performAddAction(btn, name, dateStr, description, originalHtml); // Pass originalHtml for feedback
         },
@@ -474,6 +575,26 @@
             t.style.display = 'block';
             setTimeout(() => t.style.display = 'none', duration);
           }
+        }
+        ,
+        handleScroll() {
+          const scrollToTopBtn = document.getElementById('scrollToTopBtn');
+          if (scrollToTopBtn) {
+              if (window.scrollY > 200) { // Show button after scrolling 200px
+                  scrollToTopBtn.classList.add('visible');
+                  scrollToTopBtn.classList.remove('hidden');
+              } else {
+                  scrollToTopBtn.classList.add('hidden');
+                  scrollToTopBtn.classList.remove('visible');
+              }
+          }
+        },
+
+        scrollToTop() {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
         }
       };
 

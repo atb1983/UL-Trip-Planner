@@ -13,9 +13,12 @@ const AstroEventsPresenter = {
       
       const config = this.getDialogConfig(location, mode);
       const service = ServiceRegistry.getAstroEventsService();
-      const rawEvents = service.fetchEvents(config.location, new Date(), 180, config.weatherMode) || [];
+      const serviceResponse = service.fetchEvents(config.location, new Date(), 180, config.weatherMode) || { events: [] };
+      const rawEvents = serviceResponse.events || [];
+      const lastUpdated = serviceResponse.lastUpdated;
+      const isMock = serviceResponse.isMock;
 
-      const events = rawEvents.map(ev => {
+      const events = Array.isArray(rawEvents) ? rawEvents.map(ev => {
         const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
         return {
           name: String(ev.name || "Unknown Event"),
@@ -25,14 +28,16 @@ const AstroEventsPresenter = {
           dist: ev.dist ? Number(ev.dist) : null,
           link: String(ev.link || "")
         };
-      });
+      }) : [];
 
       return { 
         events, 
         location: config.location, 
         coords: config.coords,
-        weatherMode: config.weatherMode,
-        timestamp: new Date().toISOString()
+        weatherMode: config.weatherMode, // No change here
+        timestamp: new Date().toISOString(), // This will be overwritten by lastUpdated from serviceResponse
+        lastUpdated: lastUpdated,
+        isMock: isMock
       };
     } catch (e) {
       console.error("[ASTRO-PRESENTER] Preparation Failed:", e);

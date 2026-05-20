@@ -31,8 +31,8 @@ function include(filename) {
 }
 
 function showGearDialog() {
-  const html = HtmlService.createTemplateFromFile('Dialog').evaluate().setWidth(1100).setHeight(850);
-  SpreadsheetApp.getUi().showModalDialog(html, 'Trip Planner');
+  const html = HtmlService.createTemplateFromFile('Dialog').evaluate().setWidth(1100).setHeight(850); // setWidth and setHeight are ignored when returning getContent()
+  return html.getContent();
 }
 
 function showAstroEventsDialog(loc = null) {
@@ -44,7 +44,7 @@ function showAstroEventsDialog(loc = null) {
   template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
-  try { SpreadsheetApp.getUi().showModalDialog(html, '🔭 Celestial Outlook'); } catch (e) { return html.getContent(); }
+  return html.getContent();
 }
 
 function showLunarPhaseDialog(loc = null) {
@@ -56,22 +56,19 @@ function showLunarPhaseDialog(loc = null) {
   template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
-  try { SpreadsheetApp.getUi().showModalDialog(html, '🌙 Lunar Forecast'); } catch (e) { return html.getContent(); }
-}
+return html.getContent();}
 
 function showSettingsDialog() {
   const template = HtmlService.createTemplateFromFile('SettingsDialog');
   template.initialData = getSettingsData();
   const html = template.evaluate().setWidth(850).setHeight(750);
-  try { SpreadsheetApp.getUi().showModalDialog(html, 'Gear Weight Settings'); } catch (e) { return html.getContent(); }
-}
+return html.getContent();}
 
 function showLogicManagerDialog() {
   const template = HtmlService.createTemplateFromFile('SettingsDialog');
   template.initialData = { ...getSettingsData(), focusLogic: true };
   const html = template.evaluate().setWidth(900).setHeight(750);
-  try { SpreadsheetApp.getUi().showModalDialog(html, '🤖 Gear Logic Manager'); } catch (e) { return html.getContent(); }
-}
+return html.getContent();}
 
 function showSyncDialog() {
   const html = HtmlService.createTemplateFromFile('SyncDialog').evaluate().setWidth(500).setHeight(450);

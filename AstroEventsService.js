@@ -13,13 +13,27 @@ const AstroEventsService = {
    * @param {number} daysAhead - Number of days to look ahead.
    * @returns {Array<Object>} An array of astronomical events.
    */
-  fetchEvents(location, startDate, daysAhead = 30, weatherMode = 'live') {
+  fetchEvents(location, startDate, daysAhead = 30, weatherMode = 'live', forceRefresh = false) {
     console.log(`> [ASTRO] Service initiated for ${location} (${weatherMode})`);
     const cache = CacheService.getScriptCache();
+    const props = PropertiesService.getUserProperties();
+
     // Differentiate cache by mode and location to prevent "sticky" mock data
     const locId = (location || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
+    const metaKey = `ASTRO_META_${locId}`;
+    const storageKey = `ASTRO_DATA_${locId}`;
+
     let cachedEvents = cache.get(specificCacheKey);
+    let persistentData = props.getProperty(storageKey);
+    let lastSync = props.getProperty(metaKey);
+
+    // Return cached/persistent data if not forcing refresh
+    if (!forceRefresh && (cachedEvents || persistentData)) {
+      console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
+      const data = cachedEvents ? JSON.parse(cachedEvents) : JSON.parse(persistentData);
+      return { events: data, lastUpdated: lastSync ? parseInt(lastSync) : Date.now() };
+    }
 
     // Ensure startDate is a valid Date object for both logic and formatting
     const safeDate = (startDate instanceof Date && !isNaN(startDate.getTime())) ? startDate : new Date();
@@ -28,22 +42,7 @@ const AstroEventsService = {
     if (weatherMode === 'mock') {
       console.log(`> [ASTRO] MOCK MODE ACTIVE: Suppressing all external API calls for ${location}`);
       const mocks = this._getMockEvents(safeDate, daysAhead);
-      // Return immediately to avoid NASA/IPG logic blocks entirely
-      return mocks;
-    }
-
-    if (cachedEvents) {
-      try {
-        console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
-        const parsed = JSON.parse(cachedEvents);
-        if (Array.isArray(parsed)) {
-          const now = new Date();
-          const valid = parsed.filter(event => new Date(event.date) >= now);
-          if (valid.length > 0) return valid;
-        }
-      } catch (e) {
-        console.warn("Failed to parse cached astro events, refetching.", e);
-      }
+      return { events: mocks, lastUpdated: Date.now(), isMock: true };
     }
 
     // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
@@ -136,8 +135,16 @@ const AstroEventsService = {
       .slice(0, 50);
     
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    cache.put(specificCacheKey, JSON.stringify(combined), APP_CONSTANTS.ASTRO.CACHE_TTL); // Uses APP_CONSTANTS
-    return combined;
+    const nowTs = Date.now();
+    const serialized = JSON.stringify(combined);
+    
+    // Store in short-term cache and persistent user properties
+    cache.put(specificCacheKey, serialized, APP_CONSTANTS.ASTRO.CACHE_TTL);
+    if (serialized.length < 9000) { // PropertiesService limit is 9KB
+       props.setProperties({ [storageKey]: serialized, [metaKey]: nowTs.toString() });
+    }
+
+    return { events: combined, lastUpdated: nowTs };
   },
 
   /**

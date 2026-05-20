@@ -378,8 +378,8 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
 /**
  * RPC to fetch astronomical events for the UI.
  */
-function getAstroEventsData(location = null, mode = null) {
-  return AstroEventsPresenter.getForecast(location, mode);
+function getAstroEventsData(location = null, mode = null, forceRefresh = false) {
+  return AstroEventsPresenter.getForecast(location, mode, forceRefresh);
 }
 
 /**

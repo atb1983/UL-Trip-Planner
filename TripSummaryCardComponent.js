@@ -155,7 +155,7 @@ const TripSummaryCardComponent = {
     let skyMapBtn = '';
     if (coords) {
       const skyUrl = `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}`;
-      skyMapBtn = `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${event.name}" style="text-decoration: none; margin-left: 6px; opacity: 0.8;">🌌</a>`;
+      skyMapBtn = `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${event.name}" style="text-decoration: none; margin-left: 6px; opacity: 0.8;">🔭</a>`;
     }
 
     const countdownHtml = this._getCountdownHtml(event.date);

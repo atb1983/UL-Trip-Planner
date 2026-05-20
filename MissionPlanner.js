@@ -25,7 +25,8 @@ class MissionPlanner {
     const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
 
     const astroService = ServiceRegistry.getAstroEventsService();
-    weather.astroEvents = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode) || [];
+    const astroData = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };
+    weather.astroEvents = astroData.events;
 
     const { targetTemp, gearRange } = WeatherProcessingService.resolveThermalContext(weather, weatherMode, manualTemp);
 
