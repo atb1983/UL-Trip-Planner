@@ -411,18 +411,20 @@ function globalHandleMenuAction(action) {
     case 'sync': // No change here
       google.script.run
         .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔄 SYNC LIBRARY"); })
-        .withFailureHandler(globalHandleGlobalError)
+        .withFailureHandler(globalHandleGlobalError) // No change here
         .showSyncDialog();
       break;
     case 'astro':
+      globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies for upcoming events...");
       google.script.run
-        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html); })
         .withFailureHandler(globalHandleGlobalError)
         .showAstroEventsDialog();
       break;
     case 'lunar':
+      globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
       google.script.run
-        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); })
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html); })
         .withFailureHandler(globalHandleGlobalError)
         .showLunarPhaseDialog();
       break;
@@ -1873,6 +1875,15 @@ function globalCloseWebAppModal(needsRefresh = false) {
 window.globalCloseWebAppModal = globalCloseWebAppModal;
 window.closeWebAppModal = globalCloseWebAppModal;
 window.globalCloseWebAppModal = globalCloseWebAppModal;
+
+/**
+ * Shows the webapp modal with a loading spinner and message.
+ */
+function globalShowModalLoading(titleText, messageText = "Loading...") {
+  document.getElementById('modal-title').innerText = titleText;
+  document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
 
 function globalCopyGearList() {
   const items = Array.from(document.querySelectorAll('.gear-item-packable .strike-label')).map(s => "☐ " + s.innerText).join('\n');
