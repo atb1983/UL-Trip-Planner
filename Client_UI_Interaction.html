@@ -490,6 +490,8 @@ function globalOpenGearConfigurationDirect(btnEl) {
     btnEl.style.pointerEvents = 'none';
     btnEl.innerHTML = '<span class="mgmt-icon">⌛</span><span class="mgmt-label">Loading Config...</span>';
   }
+  // Show immediate feedback if triggered from menu (no btnEl)
+  if (!btnEl) globalShowModalLoading("⚙️ GEAR CONFIGURATION", "Synchronizing logic and library...");
 
   google.script.run
     .withSuccessHandler(html => { 
@@ -649,6 +651,8 @@ function globalOpenBucketListModal(btnEl, isSelectionDisabled = false) {
     btnEl.style.pointerEvents = 'none';
     btnEl.innerHTML = '<span class="mgmt-icon">⌛</span>';
   }
+  // Show immediate feedback if triggered from menu (no btnEl)
+  if (!btnEl) globalShowModalLoading("🌟 SAVED LOCATIONS", "Accessing regional archives...");
 
   google.script.run
     .withSuccessHandler(html => {
@@ -1845,13 +1849,10 @@ window.globalUpdateMissionStatus = globalUpdateMissionStatus;
 /**
  * Web App Modal Helpers
  */
-function globalShowWebAppModal(htmlContent, title) {
+function globalShowWebAppModal(htmlContent, title) { // This function is called after the HTML content is fetched
   document.getElementById('modal-title').innerText = title || "Settings";
   const modalBody = document.getElementById('modal-body');
   
-  // Show loader first
-  modalBody.innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">Loading Gear Settings...</p></div>`; // No change here
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 
   // Robust HTML escaping for srcdoc attribute value
   function escapeHtmlAttribute(unsafe) {
@@ -1861,7 +1862,8 @@ function globalShowWebAppModal(htmlContent, title) {
     return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
   }
   const escapedHtmlContent = escapeHtmlAttribute(htmlContent);
-  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" onload="this.style.display='block'" style="display:none; border:none; width:100%; height:650px;"></iframe>`;
+  // The iframe should be immediately visible. The loading indicator is now inside the srcdoc content.
+  modalBody.innerHTML = `<iframe srcdoc="${escapedHtmlContent}" style="border:none; width:100%; height:650px;"></iframe>`;
 }
 window.globalShowWebAppModal = globalShowWebAppModal;
 
