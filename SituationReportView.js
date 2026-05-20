@@ -573,8 +573,8 @@ const SituationReportView = {
 
     const current = weatherObj.current;
     const now = Math.floor(Date.now() / 1000);
-    const isNight = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
-    const emoji = this.getWeatherEmoji(current.condition, isNight, current.temp);
+    const isNightNow = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
+    const weatherIcon = this.getWeatherEmoji(current.condition, false, current.temp);
 
     const isOptimal = score.color === '#2ecc71';
 
@@ -597,14 +597,14 @@ const SituationReportView = {
     const currentContext = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="font-size: 36px; line-height: 1;">${emoji}</div>
+          ${this.renderWeatherIconWithOverlay(weatherIcon, isNightNow, '36px')}
           <div style="line-height: 1.2;">
             <div style="font-size: 20px; font-weight: 900; color: #fff;">${Math.round(current.temp)}°C</div>
             <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : (isNight ? 'NIGHT REMAINING' : 'DAY REMAINING')}</div>
+          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : (isNightNow ? 'NIGHT REMAINING' : 'DAY REMAINING')}</div>
           <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${daylightRemaining.replace('Starting in ', '')}</div>
         </div>
       </div>`;
@@ -1185,7 +1185,7 @@ const SituationReportView = {
     `;
   },
 
-  renderForecastContent(days) {
+  renderForecastContent(days, isNight = false) {
     if (!days || days.length === 0) return "";
     
     console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
@@ -1249,8 +1249,10 @@ const SituationReportView = {
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
-        <div style="flex: 0 0 45px; text-align: center; font-size: 24px; position: relative;">
-          <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition, false, highVal)}</span>
+        <div style="flex: 0 0 45px; text-align: center; position: relative;">
+          <span class="${pulseClass}" style="display: inline-flex;">
+            ${this.renderWeatherIconWithOverlay(this.getWeatherEmoji(condition, false, highVal), isNow && isNight, '24px')}
+          </span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
           <b style="font-weight: 800;">${this.renderWeatherMetric(highVal, 'temp', { suffix: '°' })}</b> <span style="opacity: 0.3;">/</span> <b style="font-weight: 800;">${this.renderWeatherMetric(lowVal, 'temp', { suffix: '°C' })}</b>

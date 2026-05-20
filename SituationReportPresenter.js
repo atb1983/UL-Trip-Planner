@@ -209,7 +209,7 @@ const SituationReportPresenter = {
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.forecastAlerts, context.generalAlerts);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.forecastAlerts, context.generalAlerts, nightContext.isCurrentlyNight);
 
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.duration, (parseInt(context.startDate) || 0), weather.isHighIntensity);
 
@@ -823,7 +823,7 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts, generalAlerts) {
+  _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts, generalAlerts, isCurrentlyNight = false) {
     const activeDates = dateLabels.map(l => l.date);
 
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
@@ -835,7 +835,7 @@ const SituationReportPresenter = {
       };
     });
     console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);
-    return SituationReportView.renderForecastContent(filteredDays);
+    return SituationReportView.renderForecastContent(filteredDays, isCurrentlyNight);
   },
 
   _prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain) {
