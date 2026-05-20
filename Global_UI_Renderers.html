@@ -292,8 +292,8 @@ function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist
   const metaStr = JSON.stringify(metadata).replace(/"/g, '&quot;');
   
   return `
-    <button class="add-cal-btn has-tooltip" data-metadata="${metaStr}"
-            onclick="globalExecuteCalendarAdd(this, '${escapedName}', '${dateStr}', ${metaStr})">
+    <button class="add-cal-btn has-tooltip" 
+            onclick="window.parent.globalExecuteCalendarAdd(this, '${escapedName}', '${dateStr}', ${metaStr})">
       📅<div class="custom-tooltip">Add to Calendar</div>
     </button>`;
 }

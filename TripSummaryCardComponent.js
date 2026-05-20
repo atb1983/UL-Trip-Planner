@@ -168,7 +168,7 @@ const TripSummaryCardComponent = {
     
     const iso = d.toISOString();
     const escaped = event.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    const calendarBtn = `<span class="sky-calendar-link" onclick="globalAddAstroEventToCalendar(this, '${escaped}', '${iso}')" title="Add to Google Calendar" style="cursor: pointer; margin-left: 4px; opacity: 0.8;">📅</span>`;
+    const calendarBtn = `<span class="sky-calendar-link" onclick="globalExecuteCalendarAdd(this, '${escaped}', '${iso}')" title="Add to Google Calendar" style="cursor: pointer; margin-left: 4px; opacity: 0.8;">📅</span>`;
 
     let skyMapBtn = '';
     if (coords) {

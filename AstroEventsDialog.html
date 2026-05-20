@@ -408,12 +408,11 @@
           const delay = Math.min(index * 0.05, 1.5);
           const animationStyle = `animation: cardEntrance 0.4s ease-out ${delay}s backwards;`;
 
-          let eventNameHtml = `${this.getIcon(ev.type)} ${ev.name}`;
+          let eventNameHtml = `${ev.name}`;
           if (this.state.searchQuery) {
               const regex = new RegExp(`(${this.state.searchQuery})`, 'gi');
               eventNameHtml = eventNameHtml.replace(regex, '<span class="highlight">$1</span>');
           }
-
 
 
           const date = new Date(ev.date);
@@ -421,7 +420,6 @@
           card.className = 'event-card';
           
           const typeClass = 'type-' + ev.type;
-          const emoji = this.getIcon(ev.type);
           const escapedName = ev.name.replace(/'/g, "\\'");
           const zhr = ev.zhr || 0;
           const dist = ev.dist || 0;
