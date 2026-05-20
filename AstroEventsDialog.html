@@ -418,7 +418,7 @@
           const date = new Date(ev.date);
           const card = document.createElement('div');
           card.className = 'event-card';
-          
+          const eventIcon = this.getIcon(ev.type);
           const typeClass = 'type-' + ev.type;
           const escapedName = ev.name.replace(/'/g, "\\'");
           const zhr = ev.zhr || 0;
@@ -438,11 +438,11 @@
 
           card.innerHTML = `
             <style>.event-card { ${animationStyle} }</style>
-            <div class="event-date">
+            <div class="event-date" title="${ev.type.toUpperCase()}">
               <span class="day">${date.getDate()}</span>
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
             </div>
-            <div class="event-info">
+            <div class="event-info" title="${ev.name}">
               <span class="event-name">${eventNameHtml}${timeHtml}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
             </div>
