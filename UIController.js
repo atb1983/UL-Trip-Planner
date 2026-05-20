@@ -56,7 +56,7 @@ function showLunarPhaseDialog(loc = null) {
   template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
-  try { SpreadsheetApp.getUi().showModalDialog(html, 'Lunar Phase Forecast'); } catch (e) { return html.getContent(); }
+  try { SpreadsheetApp.getUi().showModalDialog(html, '🌙 Lunar Forecast'); } catch (e) { return html.getContent(); }
 }
 
 function showSettingsDialog() {
