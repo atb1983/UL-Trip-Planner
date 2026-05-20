@@ -424,7 +424,7 @@ function globalHandleMenuAction(action) {
     case 'lunar':
       globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
       google.script.run
-        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html); })
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); })
         .withFailureHandler(globalHandleGlobalError)
         .showLunarPhaseDialog();
       break;

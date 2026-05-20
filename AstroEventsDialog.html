@@ -137,10 +137,11 @@
   </head>
   <body>
     <div class="header">
-      <div>
-        <div id="location-display" style="font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.9;">📍 <?= initialLocation ?></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <h2>🔭 CELESTIAL OUTLOOK</h2>
+        <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
       </div>
-      <div style="font-size: 10px; opacity: 0.5; text-align: right; text-transform: uppercase; letter-spacing: 1px;">180-Day Outlook</div>
+      <div style="font-size: 10px; opacity: 0.4; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">180-Day Track</div>
     </div>
 
     <div class="controls">
@@ -227,12 +228,12 @@
             
             // Refreshing detection icons if available
             const refInput = document.getElementById('searchInput');
-            if (refInput) refInput.placeholder = `Search \${this.state.events.length} upcoming events...`;
+            if (refInput) refInput.placeholder = `Search upcoming events...`;
 
             const locDisplay = document.getElementById('location-display'); // No change here
             if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
             
-            this.log(`Ready: ${this.state.events.length} events found for ${data.location}`);
+            this.log(`Ready: events found for ${data.location}`);
             this.render();
           } catch (e) {
             this.showError(e.message);
