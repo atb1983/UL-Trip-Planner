@@ -173,11 +173,13 @@ function _renderCardStatsBar(r, isDashboard) {
         <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" onclick="globalOpenActivityQuickEditor(event)" style="cursor: pointer;">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b>
         <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
       </div>
-      <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)" style="position: relative;">
+      <div style="position: relative;">
         ${hazardBadge}
-        <small class="mission-card-stat-label">SAFETY SCORE</small>
-        <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
-        <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
+        <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
+          <small class="mission-card-stat-label">SAFETY SCORE</small>
+          <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
+          <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
+        </div>
       </div>
     </div>`;
 }
