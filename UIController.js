@@ -44,7 +44,7 @@ function showAstroEventsDialog(loc = null) {
   template.weatherMode = config.weatherMode;
 
   const html = template.evaluate().setWidth(750).setHeight(650);
-  try { SpreadsheetApp.getUi().showModalDialog(html, 'Astronomical Events Outlook'); } catch (e) { return html.getContent(); }
+  try { SpreadsheetApp.getUi().showModalDialog(html, '🔭 Celestial Outlook'); } catch (e) { return html.getContent(); }
 }
 
 function showLunarPhaseDialog(loc = null) {
