@@ -159,7 +159,7 @@ const TripSummaryCardComponent = {
   renderAstroInsightSection(event, coords = null) {
     if (!event) return '';
     const eventThemeColor = this._getAstroThemeColor(event.type);
-    const eventIcon = this._getEventIcon(event.type);
+    const eventIcon = EnvironmentUtils.getEventIcon(event.type);
 
     const d = (event.date instanceof Date) ? event.date : new Date(event.date);
     const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });

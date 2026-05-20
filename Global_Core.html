@@ -313,6 +313,16 @@ window.EnvironmentUtils = {
     return "Waning Crescent";
   },
   // Add other environment-related utilities here as needed
+  getEventIcon: function(type) {
+    switch(type) {
+      case 'meteor': return '🌠';
+      case 'neo': return '☄️';
+      case 'eclipse': return '🌗';
+      case 'planet': return '🪐';
+      case 'moon': return '🌙';
+      default: return '🌟';
+    }
+  }
 };
 
 
