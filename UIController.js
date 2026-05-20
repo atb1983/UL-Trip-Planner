@@ -82,8 +82,7 @@ function showSyncDialog() {
 function showBucketListDialog(isSelectionDisabled = false) {
   const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
   template.isSelectionDisabled = isSelectionDisabled;
-  const html = template.evaluate().setWidth(600).setHeight(700);
-  try { SpreadsheetApp.getUi().showModalDialog(html, '🌟 Saved Locations'); } catch (e) { return html.getContent(); }
+  return template.evaluate().getContent();
 }
 
 function showBucketListManagementDialog() {
