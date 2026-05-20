@@ -110,6 +110,33 @@ const SituationReportView = {
     return isNight ? "🌙" : "🌡️";
   },
 
+  /**
+   * Shared component to render a weather icon with an optional night moon overlay.
+   */
+  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
+    const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
+    const moonOverlay = isNight ? `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>` : '';
+    
+    return `
+      <div style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
+        ${icon}
+        ${moonOverlay}
+      </div>`;
+  },
+
+  /**
+   * Shared component to render a weather metric with appropriate styling and warning icons.
+   */
+  renderWeatherMetric(val, type, options = {}) {
+    const { label = "", suffix = "", extraStyle = "", iconStyle = "" } = options;
+    const style = this._getWeatherMetricStyle(val, type);
+    const icon = this._getWeatherMetricIcon(val, type);
+    // Use font-style: normal to ensure icons aren't italicized if parent is
+    const iconHtml = icon ? `<span style="margin-left: 4px; font-style: normal; display: inline-block; ${iconStyle}">${icon}</span>` : "";
+    
+    return `<span style="${style} ${extraStyle}">${label}${val}${suffix}${iconHtml}</span>`;
+  },
+
   _getCategoryStyles(category, useDefault = false) {
     if (useDefault) return { color: 'var(--accent)', background: 'transparent' };
     
@@ -362,17 +389,6 @@ const SituationReportView = {
       const rVal = parseInt(c.rain.match(/-?\d+/)?.[0] || 0);
       const hVal = parseInt(c.hum.match(/-?\d+/)?.[0] || 0);
 
-      const tStyle = this._getWeatherMetricStyle(tVal, 'temp');
-      const fStyle = this._getWeatherMetricStyle(fVal, 'feel');
-      const wStyle = this._getWeatherMetricStyle(wVal, 'wind');
-      const rStyle = this._getWeatherMetricStyle(rVal, 'rain');
-      const hStyle = this._getWeatherMetricStyle(hVal, 'hum');
-
-      const tIcon = this._getWeatherMetricIcon(tVal, 'temp');
-      const fIcon = this._getWeatherMetricIcon(fVal, 'feel');
-      const wIcon = this._getWeatherMetricIcon(wVal, 'wind');
-      const rIcon = this._getWeatherMetricIcon(rVal, 'rain');
-
       // Day Boundary Logic: Add a distinct separator when the date changes between columns
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
@@ -395,13 +411,15 @@ const SituationReportView = {
         <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${opacity}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
           <div style="font-size: 11px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
           ${c.time ? `<div style="font-size: 10px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
-          <div style="font-size: ${isAdaptive ? '34px' : '26px'}; margin: 4px 0;">${c.icon}</div>
-          <div style="font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800; color: #fff; ${tStyle}">${c.temp}${tIcon ? `<span style="font-size:10px; margin-left:2px;">${tIcon}</span>` : ''}</div>
-          <div style="font-size: 11px; opacity: 0.6; font-style: italic; margin-bottom: 8px; ${fStyle}">${c.feel}${fIcon ? `<span style="font-size:8px; margin-left:2px;">${fIcon}</span>` : ''}</div>
+          <div style="margin: 4px 0;">
+            ${this.renderWeatherIconWithOverlay(c.icon, c.isNight, isAdaptive ? '34px' : '26px')}
+          </div>
+          <div style="margin-bottom: 2px;">${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800; color: #fff;`, iconStyle: 'font-size: 10px;' })}</div>
+          <div style="margin-bottom: 8px;">${this.renderWeatherMetric(fVal, 'feel', { label: 'Feels ', suffix: '°C', extraStyle: 'font-size: 11px; opacity: 0.6; font-style: italic;', iconStyle: 'font-size: 8px;' })}</div>
           <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
-            <div style="${wStyle}">💨 ${c.wind}${wIcon ? ' '+wIcon : ''}</div>
-            <div style="${rStyle}">🌧️ ${c.rain}${rIcon ? ' '+rIcon : ''}</div>
-            <div style="${hStyle}">💧 ${c.hum}</div>
+            <div>${this.renderWeatherMetric(wVal, 'wind', { label: '💨 ', suffix: 'km/h' })}</div>
+            <div>${this.renderWeatherMetric(rVal, 'rain', { label: '🌧️ ', suffix: '%' })}</div>
+            <div>${this.renderWeatherMetric(hVal, 'hum', { label: '💧 ', suffix: '%' })}</div>
           </div>          
         </div>`;
     });
@@ -493,11 +511,10 @@ const SituationReportView = {
   },
 
   renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}) {
-    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, isNight, current.temp);
+    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, false, current.temp);
     const hasHazard = nextChangeText.includes('style="color:');
 
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
-    const feelIcon = this._getWeatherMetricIcon(feelVal, 'feel');
 
     const daylightLabel = isCountdown ? "STARTING WINDOW" : (isNight ? "NIGHT WINDOW" : "DAYLIGHT WINDOW");
     const daylightIcon = isCountdown ? "⏱️" : (isNight ? "🌙" : "☀️");
@@ -526,9 +543,9 @@ const SituationReportView = {
 
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <div style="font-size: 42px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); line-height: 1;">${emoji}</div>
+            ${this.renderWeatherIconWithOverlay(emoji, isNight, '42px', 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));')}
             <div>
-              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${current.feel}${feelIcon ? `<span style="font-size:12px; margin-left:4px; vertical-align:middle;">${feelIcon}</span>` : ''}</div>
+              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
               <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
             </div>
           </div> 
@@ -624,14 +641,12 @@ const SituationReportView = {
 
       const highTemp = dayData ? Math.round(dayData.peak.temp) : null;
       const lowTemp = dayData ? Math.round(dayData.cold.temp) : null;
-      const highStyle = highTemp !== null ? this._getWeatherMetricStyle(highTemp, 'temp') : '';
-      const lowStyle = lowTemp !== null ? this._getWeatherMetricStyle(lowTemp, 'temp') : '';
 
       const astroInfoHtml = dayData ? `<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; padding: 0 4px;">` +
                           `<div style="display: flex; flex-direction: column; gap: 2px; font-size: 9px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">` +
                           `</div>` +
                           `<div style="text-align: right; line-height: 1.1;">` +
-                            `<div style="font-size: 13px; font-weight: 800; color: #fff;"><span style="${highStyle}">${highTemp}°</span> <span style="opacity: 0.2; font-weight: 400;">/</span> <span style="${lowStyle}">${lowTemp}°C</span></div>` +
+                            `<div style="font-size: 13px; font-weight: 800; color: #fff;">${this.renderWeatherMetric(highTemp, 'temp', { suffix: '°' })} <span style="opacity: 0.2; font-weight: 400;">/</span> ${this.renderWeatherMetric(lowTemp, 'temp', { suffix: '°C' })}</div>` +
                             `<div style="font-size: 8px; opacity: 0.4; font-weight: 900; letter-spacing: 1px;">THERMAL RANGE</div>` +
                           `</div>` +
                         `</div>` : "";
@@ -1185,12 +1200,6 @@ const SituationReportView = {
       const humVal = parseInt(day.peak.humidity || 0);
       const condition = day.peak.condition || "Clear";
       
-      const highStyle = this._getWeatherMetricStyle(highVal, 'temp');
-      const lowStyle = this._getWeatherMetricStyle(lowVal, 'temp');
-      const windStyle = this._getWeatherMetricStyle(windVal, 'wind');
-      const rainStyle = this._getWeatherMetricStyle(rainVal, 'rain');
-      const humStyle = this._getWeatherMetricStyle(humVal, 'hum');
-      
       const fSum = day.forecastSummary;
       const hazardBadge = fSum.badgeHtml;
       const tooltipAlerts = fSum.tooltipSection
@@ -1244,13 +1253,13 @@ const SituationReportView = {
           <span class="${pulseClass}">${SituationReportView.getWeatherEmoji(condition, false, highVal)}</span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
-          <b style="${highStyle}">${highVal}°</b> <span style="opacity: 0.3;">/</span> <b style="${lowStyle}">${lowVal}°C</b>
+          <b style="font-weight: 800;">${this.renderWeatherMetric(highVal, 'temp', { suffix: '°' })}</b> <span style="opacity: 0.3;">/</span> <b style="font-weight: 800;">${this.renderWeatherMetric(lowVal, 'temp', { suffix: '°C' })}</b>
         </div>
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
           <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${fSum.hasHazard ? fSum.icon + ' ' : ''}${condition}${alertBadgeHtml}</div>
           <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
-            <span style="${windStyle}">💨 ${windVal}km/h${this._getWeatherMetricIcon(windVal, 'wind') ? ' ⚠️' : ''}</span> <span style="margin: 0 2px; opacity: 0.2;">|</span> 
-            <span style="${rainStyle}">🌧️ ${rainVal}%${this._getWeatherMetricIcon(rainVal, 'rain') ? ' ⚠️' : ''}</span>
+            ${this.renderWeatherMetric(windVal, 'wind', { label: '💨 ', suffix: 'km/h' })} <span style="margin: 0 2px; opacity: 0.2;">|</span> 
+            ${this.renderWeatherMetric(rainVal, 'rain', { label: '🌧️ ', suffix: '%' })}
           </div>
         </div>
       </div>`

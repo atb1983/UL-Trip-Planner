@@ -249,7 +249,8 @@ const SituationReportPresenter = {
           temp: weather.check.temp,
           feel: weather.check.feel,
           condition: weather.check.condition || "Clear", 
-          icon: WeatherProcessingService.getWeatherEmoji(weather.check.condition, nightContext.isCurrentlyNight, weather.check.temp),
+          icon: WeatherProcessingService.getWeatherEmoji(weather.check.condition, false, weather.check.temp),
+          isNight: nightContext.isCurrentlyNight,
           event: astro.activeEvents.length > 0 ? { 
             name: astro.activeEvents[0].name, 
             type: astro.activeEvents[0].type,
@@ -753,7 +754,8 @@ const SituationReportPresenter = {
 
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
-      icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
+      icon: WeatherProcessingService.getWeatherEmoji(check.condition, false, check.temp),
+      isNight: isCurrentlyNight,
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
       wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
@@ -767,10 +769,14 @@ const SituationReportPresenter = {
       if (lastSlot && lastSlot.dt !== check.dt) {
         const retSev = WeatherProcessingService.getWeatherSeverity(lastSlot, isHighIntensity);
         const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
+        const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
+
         const returnCol = {
           label: "RETURN", date: dateLabels[0]?.date || "??",
           time: "@" + returnTime,
-          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, isCurrentlyNight, lastSlot.temp),
+          icon: WeatherProcessingService.getWeatherEmoji(lastSlot.condition, false, lastSlot.temp),
+          isNight: isReturnNight,
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
           feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
           wind: (lastSlot.wind || 0) + " km/h", windDeg: lastSlot.windDeg || 0, rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
@@ -791,6 +797,7 @@ const SituationReportPresenter = {
           label: `${dayName} MAX`, date: dLabel.date,
           time: "@" + day.peakTime,
           icon: WeatherProcessingService.getWeatherEmoji(day.peak.condition, false, day.peak.temp),
+          isNight: false,
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
           feel: "Feels " + day.peak.feel,
           wind: day.peak.wind + " km/h", windDeg: day.peak.windDeg || 0, rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
@@ -802,7 +809,8 @@ const SituationReportPresenter = {
         const minCol = {
           label: `${dayName} MIN`, date: dLabel.date,
           time: "@" + day.coldTime,
-          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, true, day.cold.temp),
+          icon: WeatherProcessingService.getWeatherEmoji(day.cold.condition, false, day.cold.temp),
+          isNight: true,
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
           feel: "Feels " + day.cold.feel,
           wind: day.cold.wind + " km/h", windDeg: day.cold.windDeg || 0, rain: day.cold.rain + "%", hum: day.cold.humidity + "%",

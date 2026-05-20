@@ -28,10 +28,19 @@ const TripSummaryCardComponent = {
     const weatherHtml = cur ? `
       <div style="position: relative; display: flex; align-items: center; gap: 12px; color: #fff; text-align: right; overflow: visible; ${weatherGlowStyle}">
         ${weatherOverlaysHtml}
-        <span style="font-size: 32px;">${cur.icon}</span>
+        ${SituationReportView.renderWeatherIconWithOverlay(cur.icon, cur.isNight, '32px')}
         <div style="display: flex; flex-direction: column; line-height: 1.1; overflow: visible; align-items: flex-end;">
           <span style="font-size: 18px; font-weight: 800;">${cur.temp}° ${cur.condition}</span>                    
-          ${data.isOvernight ? `<span style="font-size: 10px; opacity: 0.6;">${data.moonEmoji} MOON</span>` : ''}
+          ${data.isOvernight ? `
+            <span class="has-tooltip status-alert-pulse lunar-trigger" style="font-size: 10px; opacity: 0.8; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" 
+                  onclick="globalHandleAstroModal(this, 'lunar', '${(data.location || "").replace(/'/g, "\\'")}')" title="View 60-Day Lunar Forecast">
+              <span style="font-size: 14px; filter: drop-shadow(0 0 5px rgba(162, 155, 254, 0.4));">${data.moonEmoji}</span> MOON
+              <div class="custom-tooltip" style="width: 140px; bottom: 120%; text-align: left;">
+                <b style="color: #a29bfe;">Lunar Outlook</b><br>
+                Current Phase: ${data.moonPhaseName || 'Active'}<br>
+                Illumination: ${Math.round((data.moonPhase || 0) * 100)}%
+              </div>
+            </span>` : ''}
         </div>
       </div>` : '';
 
