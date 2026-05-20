@@ -105,6 +105,44 @@
       .cycle-pct { font-size: 10px; color: var(--accent); font-weight: 900; margin-top: 8px; opacity: 0.8; }
       .moon-times { font-size: 11px; opacity: 0.4; margin-top: 15px; display: flex; flex-direction: column; gap: 4px; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 12px; }
       .moon-times b { color: #eee; font-family: monospace; }
+
+      /* Stargazing Quality indicators */
+      .stargazing-indicator { margin-top: 15px; padding: 0 10px; text-align: left; }
+      .stargazing-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; display: block; }
+      .stargazing-bar { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02); }
+      .stargazing-fill { height: 100%; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 0 8px currentColor; }
+
+      /* Action Controls */
+      .card-actions {
+        display: flex; justify-content: center; gap: 8px;
+        margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border);
+      }
+      .btn-icon {
+        width: 32px; height: 32px; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+        color: #888; cursor: pointer; transition: all 0.2s; font-size: 14px;
+        text-decoration: none;
+      }
+      .btn-icon:hover { background: rgba(255,255,255,0.1); color: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+      
+      .toast { 
+        position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); 
+        background: rgba(0,0,0,0.95); color: #fff; padding: 12px 24px; 
+        border-radius: 30px; z-index: 2000; font-size: 12px; font-weight: 800; 
+        border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        pointer-events: none; display: none; white-space: nowrap; animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      @keyframes toastIn { from { opacity: 0; bottom: 10px; } to { opacity: 1; bottom: 30px; } }
+
+      .has-tooltip { position: relative; }
+      .custom-tooltip {
+        visibility: hidden; width: 120px; background: #1a1a1a; color: #fff; text-align: center;
+        border-radius: 6px; padding: 8px; position: absolute; z-index: 100; bottom: 125%; left: 50%;
+        transform: translateX(-50%); opacity: 0; transition: 0.2s; font-size: 10px; font-weight: 800;
+        border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 8px 20px rgba(0,0,0,0.5); pointer-events: none;
+      }
+      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; bottom: 135%; }
       
       #loading { text-align: center; padding: 80px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; }
       
@@ -128,13 +166,51 @@
       }
       .load-more-card:hover { border-style: solid; background: rgba(162, 155, 254, 0.05); }
 
+         /* Stargazing Quality indicators */
+      .stargazing-indicator { margin-top: 15px; padding: 0 10px; text-align: left; }
+      .stargazing-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; display: block; }
+      .stargazing-bar { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02); }
+      .stargazing-fill { height: 100%; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 0 8px currentColor; }
+
+      /* Action Controls */
+      .card-actions {
+        display: flex; justify-content: center; gap: 8px;
+        margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border);
+      }
+      .btn-icon {
+        width: 32px; height: 32px; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+        color: #888; cursor: pointer; transition: all 0.2s; font-size: 14px;
+        text-decoration: none;
+      }
+      .btn-icon:hover { background: rgba(255,255,255,0.1); color: var(--accent); border-color: var(--accent); transform: scale(1.1); }
+      
+      .toast { 
+        position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); 
+        background: rgba(0,0,0,0.95); color: #fff; padding: 12px 24px; 
+        border-radius: 30px; z-index: 2000; font-size: 12px; font-weight: 800; 
+        border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        pointer-events: none; display: none; white-space: nowrap; animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      @keyframes toastIn { from { opacity: 0; bottom: 10px; } to { opacity: 1; bottom: 30px; } }
+
+      .has-tooltip { position: relative; }
+      .custom-tooltip {
+        visibility: hidden; width: 120px; background: #1a1a1a; color: #fff; text-align: center;
+        border-radius: 6px; padding: 8px; position: absolute; z-index: 100; bottom: 125%; left: 50%;
+        transform: translateX(-50%); opacity: 0; transition: 0.2s; font-size: 10px; font-weight: 800;
+        border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 8px 20px rgba(0,0,0,0.5); pointer-events: none;
+      }
+      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; bottom: 135%; }
+      
+
       @keyframes spin { 100% { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
     <div class="header">
       <div style="display: flex; flex-direction: column; gap: 4px;">
-        <h2>🌙 LUNAR FORECAST</h2>
         <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
       </div>
       <div style="display: flex; flex-direction: column; align-items: flex-end;">
@@ -149,6 +225,7 @@
     </div>
     
     <div id="phaseList" class="lunar-track"></div>
+    <div id="toast" class="toast"></div>
 
     <script>
       /**
@@ -203,6 +280,18 @@
         return { emoji: "🌘", name: "Waning Crescent", isMajor: false };
       }
 
+      /**
+       * Evaluates stargazing conditions based on lunar luminosity.
+       */
+      function getStargazingQuality(illumination) {
+        const score = Math.round((1 - illumination) * 100);
+        let label = "Poor", color = "#e74c3c";
+        if (score >= 85) { label = "Excellent"; color = "#2ecc71"; }
+        else if (score >= 65) { label = "Good"; color = "#3498db"; }
+        else if (score >= 40) { label = "Fair"; color = "#f1c40f"; }
+        return { score, label, color };
+      }
+
       function loadMore() {
         visibleDaysCount += 14;
         const trackLabel = document.getElementById('track-label');
@@ -219,6 +308,18 @@
           const todayStr = new Date().toDateString();
           const displayData = allLunarData.slice(0, visibleDaysCount);
 
+          const wikiLinks = {
+            "New Moon": "https://en.wikipedia.org/wiki/New_moon",
+            "Waxing Crescent": "https://en.wikipedia.org/wiki/Lunar_phase#Waxing_and_waning",
+            "First Quarter": "https://en.wikipedia.org/wiki/First_quarter_moon",
+            "Waxing Gibbous": "https://en.wikipedia.org/wiki/Lunar_phase#Waxing_and_waning",
+            "Full Moon": "https://en.wikipedia.org/wiki/Full_moon",
+            "Waning Gibbous": "https://en.wikipedia.org/wiki/Lunar_phase#Waxing_and_waning",
+            "Last Quarter": "https://en.wikipedia.org/wiki/Last_quarter_moon",
+            "Waning Crescent": "https://en.wikipedia.org/wiki/Lunar_phase#Waning_crescent"
+          };
+
+
           displayData.forEach((item, index) => {
             const date = new Date(item.date);
             const isToday = date.toDateString() === todayStr;
@@ -228,6 +329,7 @@
             // Illumination is highest at phase 0.5 (Full Moon)
             const illumination = 1 - (2 * Math.abs(0.5 - item.phase));
             const brightnessPct = Math.round(illumination * 100);
+            const star = getStargazingQuality(illumination);
 
             const card = document.createElement('div');
             card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
@@ -244,6 +346,9 @@
             const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const illuminationText = Math.round(illumination * 100);
 
+            const wikiUrl = wikiLinks[name] || "https://en.wikipedia.org/wiki/Lunar_phase";
+            const escapedName = name.replace(/'/g, "\\'");
+
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
               <span class="weekday">${weekday}</span>
@@ -252,6 +357,15 @@
               <span class="phase-name">${name}</span>
               <div class="cycle-pct">${illuminationText}% ILLUMINATION</div>
               <div class="moon-times"><span>⬆️ <b>${item.moonrise}</b></span> <span>⬇️ <b>${item.moonset}</b></span></div>
+              <div class="stargazing-indicator">
+                <span class="stargazing-label" style="color: ${star.color};">✨ Stars: ${star.label}</span>
+                <div class="stargazing-bar"><div class="stargazing-fill" style="width: ${star.score}%; background: ${star.color};"></div></div>
+              </div>
+              <div class="card-actions">
+                <a href="${wikiUrl}" target="_blank" class="btn-icon has-tooltip">🌐<div class="custom-tooltip">Wiki Phase</div></a>
+                <div class="btn-icon has-tooltip" onclick="window.copyLunarDay(${index})">📋<div class="custom-tooltip">Copy Data</div></div>
+                <div class="btn-icon has-tooltip" onclick="window.addLunarToCalendar(${index})">📅<div class="custom-tooltip">Add to Cal</div></div>
+              </div>
             `;
             container.appendChild(card);
           });
@@ -269,6 +383,56 @@
         } catch (e) {
           showError("Error rendering phases: " + e.message);
         }
+      }
+
+      window.copyLunarDay = function(idx) {
+        const item = allLunarData[idx];
+        if (!item) return;
+        const date = new Date(item.date).toLocaleDateString([], { dateStyle: 'full' });
+        const { name } = getMoonDetails(item.phase);
+        const illumination = Math.round((1 - (2 * Math.abs(0.5 - item.phase))) * 100);
+        
+        let text = `🌙 LUNAR DATA: ${name}\n`;
+        text += `📅 DATE: ${date}\n`;
+        text += `🌕 ILLUMINATION: ${illumination}%\n`;
+        text += `⬆️ RISE: ${item.moonrise}\n`;
+        text += `⬇️ SET: ${item.moonset}\n`;
+        text += `\nShared via UL Trip Planner`;
+
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        showToast("Details copied to clipboard! 📋");
+      };
+
+      window.addLunarToCalendar = function(idx) {
+        const item = allLunarData[idx];
+        if (!item) return;
+        const date = new Date(item.date);
+        const { name } = getMoonDetails(item.phase);
+        const illumination = Math.round((1 - (2 * Math.abs(0.5 - item.phase))) * 100);
+        
+        const metadata = {
+          type: 'moon',
+          description: `Lunar Phase: ${name}\nIllumination: ${illumination}%\nMoonrise: ${item.moonrise}\nMoonset: ${item.moonset}`,
+          location: document.getElementById('location-display').innerText.replace('📍 ', '')
+        };
+
+        if (window.parent && window.parent.globalExecuteCalendarAdd) {
+          window.parent.globalExecuteCalendarAdd(null, `Moon Phase: ${name}`, date.toISOString(), metadata);
+        } else {
+          showToast("Calendar sync unavailable in standalone mode.");
+        }
+      };
+
+      function showToast(m) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.innerText = m; t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3000);
       }
 
       function initDrag() {
