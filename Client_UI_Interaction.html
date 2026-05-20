@@ -2738,6 +2738,13 @@ function globalExecuteCalendarAdd(btn, name, dateStr) {
         return;
       }
 
+      // Priority 2: Handle specific server-side errors returned in the success handler
+      if (res && res.error) {
+        globalShowToast(`Calendar Error: ${res.error}`, "error");
+        btn.innerHTML = originalHtml;
+        btn.style.pointerEvents = 'auto';
+        return;
+      }
       // Priority 2: Handle Success
       if (res && res.success) {
         btn.innerHTML = '✅';
