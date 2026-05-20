@@ -132,46 +132,11 @@ const SituationReportPresenter = {
       return isBaseGear || isSafetyExtra || isNut;
     });
 
-    // 6. UI Details & Status
-    const modeLabel = weatherMode === 'mock' ? "Simulation" : "Live Outlook";
-    const location = (weatherMode === 'mock') ? "🧪 Mock City" : (cityInput || (weatherObj && weatherObj.location) || "Manual Location");
-    const updatedText = (weatherObj && !weatherObj.isManual && startIdx === 0 && weatherObj.lastUpdated) ? `Updated: ${weatherObj.lastUpdated}` : "";
-    
-    // Indicate if weather was refreshed
-    const updateInfo = weatherRefreshedOnUnlock 
-      ? `🔄 Forecast Refreshed • ${updatedText}` 
-      : updatedText;
-      
-    const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
+    const weightBreakdown = this._calculateWeightBreakdown(totalList);
+    const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.duration, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
-    // Effort Indicator (Walk: 1, Hike: 2, Run/Cycle: 3)
-    const intensityMap = { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 };
-    const baseAct = act.includes('run') ? 'run' : (act.includes('cycl') ? 'cycling' : (act.includes('hike') ? 'hike' : 'walk')); // Changed cycling from 4 to 3
-    const level = intensityMap[baseAct] || 1;
-    const intensityIndicator = (isHighIntensity ? (act.includes('run') ? "🏃" : "🚴") : "🥾") + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
-
-    // UI/UX Logistics: Calculate Weight Breakdown for the Segmented Distribution Bar
-    const breakdownTotal = totalList.reduce((s, i) => s + (i.weight || 0), 0);
-    const breakdownWorn = totalList.filter(i => i.isWorn).reduce((s, i) => s + (i.weight || 0), 0);
-    const breakdownCons = totalList.filter(i => !i.isWorn && (i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
-    const breakdownBase = totalList.filter(i => !i.isWorn && !(i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
-    const weightBreakdown = { base: breakdownBase, cons: breakdownCons, worn: breakdownWorn, total: breakdownTotal };
-
-    const journalTechNotes = this._compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
-
-    // Group advice by logical categories for improved readability
-    const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
-    const adviceHtml = typeOrder.map(type => {
-      let itemsToRender = [];
-      if (type === 'tip') {
-        itemsToRender = tips; // Use the randomized and limited tips
-      } else {
-        itemsToRender = nonTipAdvice.filter(a => a.type === type).sort((a, b) => b.severity - a.severity); // Sort by severity descending
-      }
-      if (itemsToRender.length === 0) return "";
-      const rows = itemsToRender.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color, a.severity)).join("");
-      return SituationReportView.renderAdviceGroup(type, rows); // No change here
-    }).join("");
+    const adviceHtml = this._renderAdviceGroups(adviceList, tips);
+    const updateInfo = context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || "");
 
     // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
     const alertTitles = [...(context.forecastSummary?.titles || [])];
@@ -227,55 +192,38 @@ const SituationReportPresenter = {
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
 
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, isCurrentlyNight, daylightInfo, startIdx > 0, forecastCount, alertTitles, score);
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx);
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, context.generalAlerts, nextChangeText, daylightInfo);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.duration, score, context.generalAlerts, nextChangeText, daylightInfo);
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
-    const visibilityContentHtml = (isLowVisibility || isNightMission) 
-      ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (isNightMission ? "NIGHT TRIP" : "VISIBILITY"), color: isNightMission ? "#9b59b6" : "#a29bfe", detail: visibilityDetail })
+    const visibilityContentHtml = (isLowVisibility || nightContext.isNightMission) 
+      ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (nightContext.isNightMission ? "NIGHT TRIP" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail })
       : "";
 
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
-    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, check.windDeg, duration === 'overnight', check.wind, check.temp, check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, check.rain, weatherObj.recentRain);
+    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.duration === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
 
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
-    const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(primaryEvent, skyTimelineHtml, coords);
+    const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
 
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
-    const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, packedItems, totalList);
-    const forecastContentHtml = this._prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, context.forecastAlerts, context.generalAlerts);
+    const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
+    const forecastContentHtml = this._prepareForecastTable(weatherObj, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.forecastAlerts, context.generalAlerts);
 
-    const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, check, duration, startIdx, isHighIntensity);
+    const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.duration, (parseInt(context.startDate) || 0), weather.isHighIntensity);
 
     // 6. Environmental Trends Widget
-    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain); // No change here
+    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain); // No change here
 
-    // Prepare Grouped Loadout for PDF and persistent Gear view
-    const categories = [
-      { id: 'clothing', label: '🧥 Clothing', color: THEME.PALETTE.ORANGE },
-      { id: 'dog', label: '🐾 Canine Gear', color: THEME.PALETTE.PURPLE_MAIN },
-      { id: 'sleep', label: '🛌 Sleep System', color: THEME.PALETTE.VIOLET },
-      { id: 'nutrition', label: '🍎 Nutrition', color: THEME.PALETTE.GREEN },
-      { id: 'safety', label: '🩹 Care & Safety', color: THEME.PALETTE.RED },
-      { id: 'base', label: '⚙️ Base Gear', color: THEME.PALETTE.BLUE_MAIN },
-      { id: 'other', label: '📦 Other', color: THEME.PALETTE.GRAY_SOFT }
-    ];
-    const grouped = {};
     const packedMap = PackingService.getPackedMap();
-    totalList.forEach(item => {
-      const isVerified = item.isWorn || packedMap[item.name];
-      if (!isVerified) return;
-      const cat = item.categoryType || 'other';
-      if (!grouped[cat]) grouped[cat] = [];
-      grouped[cat].push(item);
-    });
+    const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(this._groupLoadout(totalList, packedMap), this._getLoadoutCategories());
 
     const totalItemsCount = totalList.length;
     const packedItemsCount = totalList.filter(item => item.isWorn || packedMap[item.name]).length;
@@ -283,74 +231,51 @@ const SituationReportPresenter = {
     const packingProgressPercent = totalItemsCount > 0 ? Math.round((packedItemsCount / totalItemsCount) * 100) : 0;
 
     const basePackWeight = totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
-    const ulTarget = context.ulTarget || 5.0;
-    const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(grouped, categories);
-    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, ulTarget, weightBreakdown);
+    const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
 
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
-
-    const sectionContentMap = {
-      'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'insights': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
-      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
-      'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
-      'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
-      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
-    };
-
-    const sections = [];
-    const gridIcons = [];
-
-    defaultOrder.forEach(key => {
-      const data = sectionContentMap[key];
-      if (!data) return;
-      sections.push(data.html);
-      gridIcons.push(data.icon);
-    });
-
+    const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
     const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
-    const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, weatherMode === 'mock');
+    const severityClass = this._getSeverityClass(weather.maxWeatherColor, weather.maxWeatherSeverity, context.weatherMode === 'mock');
+    const actEmoji = (context.activity.toLowerCase().includes('run') ? "🏃" : (context.activity.toLowerCase().includes('cycl') ? "🚴" : (context.activity.toLowerCase().includes('hike') ? "⛰️" : "🥾")));
 
-    const actLower = activity.toLowerCase();
-    const actEmoji = (actLower.includes('run') ? "🏃" : (actLower.includes('cycl') ? "🚴" : (actLower.includes('hike') ? "⛰️" : "🥾")));
-
-    const report = {
+    return {
       briefing: { 
         score: score, 
-        modeLabel, 
-        location, 
+        modeLabel: context.weatherMode === 'mock' ? "Simulation" : "Live Outlook", 
+        location: context.weatherMode === 'mock' ? "🧪 Mock City" : (context.cityInput || weatherObj.location), 
         updateInfo, 
         lastUpdatedRaw: weatherObj.lastUpdatedRaw,
         severityColor: severityClass,
         activityIcon: actEmoji,
         currentWeather: {
-          temp: check.temp,
-          feel: check.feel,
-          condition: check.condition || "Clear", // Pass check.temp to getWeatherEmoji
-          icon: WeatherProcessingService.getWeatherEmoji(check.condition, isCurrentlyNight, check.temp),
-          event: activeEvents.length > 0 ? { 
-            name: activeEvents[0].name, 
-            type: activeEvents[0].type,
-            date: activeEvents[0].date,
-            isHighIntensity: (activeEvents[0].type === 'meteor' && (activeEvents[0].zhr || 0) >= 60) || (activeEvents[0].type === 'neo' && (activeEvents[0].zhr || 0) >= 30) // No change here
+          temp: weather.check.temp,
+          feel: weather.check.feel,
+          condition: weather.check.condition || "Clear", 
+          icon: WeatherProcessingService.getWeatherEmoji(weather.check.condition, nightContext.isCurrentlyNight, weather.check.temp),
+          event: astro.activeEvents.length > 0 ? { 
+            name: astro.activeEvents[0].name, 
+            type: astro.activeEvents[0].type,
+            date: astro.activeEvents[0].date,
+            isHighIntensity: (astro.activeEvents[0].type === 'meteor' && (astro.activeEvents[0].zhr || 0) >= 60) || (astro.activeEvents[0].type === 'neo' && (astro.activeEvents[0].zhr || 0) >= 30)
           } : null,
-          warningCount: warningCount
+          warningCount: adviceList.filter(a => a.type !== 'tip').length
         }, // currentWeather is for the top-level briefing card, not the dynamic grid
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
-        isOvernight: duration === 'overnight',
+        isOvernight: context.duration === 'overnight',
         sections,
         sectionIcons: gridIcons,
-        activity, duration, intensityIndicator, sleepMode,
-        startDay: getTripDayLabel(startIdx),
-        group: { userWeight, dogComing, dogWeight },
+        activity: context.activity, duration: context.duration, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
+        startDay: ui.firstDay,
+        group: { userWeight: context.userWeight, dogComing: context.dogComing, dogWeight: context.dogWeight },
         sectionsConfig,
         deployedAt,
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
-          locationDetails, // NEW: Add detailed location info
+          locationDetails: nightContext.locationDetails, // NEW: Add detailed location info
           maxGeneralAlertSeverity: context.maxGeneralAlertSeverity,
           maxForecastAlertSeverity: context.maxForecastAlertSeverity,
           generalAlerts: context.generalAlerts, // Corrected from intel to context
@@ -378,7 +303,7 @@ const SituationReportPresenter = {
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
-      astroInsightHtml: activeEvents.length > 0 ? activeEvents.map(ev => TripSummaryCardComponent.renderAstroInsightSection(ev, coords)).join('') : "",
+      astroInsightHtml: astro.activeEvents.length > 0 ? astro.activeEvents.map(ev => TripSummaryCardComponent.renderAstroInsightSection(ev, coords)).join('') : "",
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
@@ -391,18 +316,119 @@ const SituationReportPresenter = {
       solarRibbonHtml: solarRibbonHtml,
       gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
       journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "ADVENTURE LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
-      primaryAstroEventSummary: primaryAstroEventSummary,
+      primaryAstroEventSummary: astro.primaryAstroEventSummary,
       actionButtonLabel: "START ADVENTURE",
-      journalConfig: this._getJournalConfig(durationHours)
+      journalConfig: this._getJournalConfig(context.durationHours)
     };
+  },
 
-    // Intermediate Data Cleanup: Prune raw weather data blocks before returning to save payload size.
-    PayloadOptimizationService.optimize(report, startIdx);
-    
-    return report;
+  /* Internal Service Logic (Broken down for SRP) */
+
+  _prepareTips(adviceList) {
+    const tips = adviceList.filter(a => a.type === 'tip');
+    tips.sort(() => Math.random() - 0.5);
+    return tips.slice(0, 5);
+  },
+
+  _getDayLabelInfo(startIdx) {
+    const label = (startIdx === 0) ? "NOW" : getTripDayLabel(startIdx).name;
+    const icon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
+    return { name: label, icon: icon, color: getTripDayLabel(startIdx).color };
+  },
+
+  _getIntensityIndicator(activity) {
+    const intensityMap = { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 };
+    const act = activity.toLowerCase();
+    const baseAct = act.includes('run') ? 'run' : (act.includes('cycl') ? 'cycling' : (act.includes('hike') ? 'hike' : 'walk'));
+    const level = intensityMap[baseAct] || 1;
+    return (act.includes('run') ? "🏃" : (act.includes('cycl') ? "🚴" : "🥾")) + ` <span style="letter-spacing: -2px; margin-left: 5px; opacity: 0.7;">${"⚡".repeat(level)}</span>`;
+  },
+
+  _calculateWeightBreakdown(totalList) {
+    const breakdownTotal = totalList.reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownWorn = totalList.filter(i => i.isWorn).reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownCons = totalList.filter(i => !i.isWorn && (i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
+    const breakdownBase = totalList.filter(i => !i.isWorn && !(i.isConsumable || i.consumable)).reduce((s, i) => s + (i.weight || 0), 0);
+    return { base: breakdownBase, cons: breakdownCons, worn: breakdownWorn, total: breakdownTotal };
+  },
+
+  _synchronizeExtraItems(totalList, result) {
+    const repo = ServiceRegistry.getGearRepository();
+    const masterGear = repo.getMasterGearValues(); 
+
+    const addExtras = (extraStr, category) => {
+      if (!extraStr || extraStr === "-") return;
+      extraStr.split(" + ").forEach(name => {
+        const cleanName = name.replace(/<[^>]*>?/gm, '').trim();
+        const norm = CommonUtils.normalizeGearName(cleanName);
+        if (!totalList.some(it => CommonUtils.normalizeGearName(it.name) === norm)) {
+           const found = (masterGear || []).slice(1).find(r => r[0] && CommonUtils.normalizeGearName(r[0]) === norm);
+           totalList.push({ name: cleanName, weight: found ? (parseFloat(found[1]) || 0) : 0, isRecommended: true, categoryType: category, isWorn: false });
+        }
+      });
+    };
+    addExtras(result.clothing.extra, 'clothing');
+    addExtras(result.dog.extra, 'dog');
+  },
+
+  _buildWeatherTooltip(baseText, check, maxRain, targetTemp) {
+    const temp = Math.round(check.temp || targetTemp || 0);
+    return `${baseText}\n\nTemp: ${temp}°C (feels ${Math.round(check.feelsLike || temp)}°C)\nWind: ${Math.round(check.wind || 0)}km/h\nRain: ${Math.round(maxRain || 0)}%\nCondition: ${check.condition || "N/A"}`;
+  },
+
+  _renderAdviceGroups(adviceList, tips) {
+    const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
+    const nonTip = adviceList.filter(a => a.type !== 'tip');
+    return typeOrder.map(type => {
+      let items = (type === 'tip') ? tips : nonTip.filter(a => a.type === type).sort((a, b) => b.severity - a.severity);
+      if (items.length === 0) return "";
+      const rows = items.map(a => SituationReportView.renderAdviceRow(a.text, a.type, a.title, a.color, a.severity)).join("");
+      return SituationReportView.renderAdviceGroup(type, rows);
+    }).join("");
+  },
+
+  _getLoadoutCategories() {
+    return [
+      { id: 'clothing', label: '🧥 Clothing', color: THEME.PALETTE.ORANGE },
+      { id: 'dog', label: '🐾 Canine Gear', color: THEME.PALETTE.PURPLE_MAIN },
+      { id: 'sleep', label: '🛌 Sleep System', color: THEME.PALETTE.VIOLET },
+      { id: 'nutrition', label: '🍎 Nutrition', color: THEME.PALETTE.GREEN },
+      { id: 'safety', label: '🩹 Care & Safety', color: THEME.PALETTE.RED },
+      { id: 'base', label: '⚙️ Base Gear', color: THEME.PALETTE.BLUE_MAIN },
+      { id: 'other', label: '📦 Other', color: THEME.PALETTE.GRAY_SOFT }
+    ];
   },
 
   /* Internal Helpers */
+
+  _groupLoadout(totalList, packedMap) {
+    const grouped = {};
+    totalList.forEach(item => {
+      if (!(item.isWorn || packedMap[item.name])) return;
+      const cat = item.categoryType || 'other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(item);
+    });
+    return grouped;
+  },
+
+  _prepareInteractiveGrid(order) {
+    const config = {
+      'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
+      'insights': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
+      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
+      'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
+      'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
+      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
+    };
+    const sections = [], gridIcons = [];
+    order.forEach(key => {
+      if (!config[key]) return;
+      sections.push(config[key].html);
+      gridIcons.push(config[key].icon);
+    });
+    return { sections, gridIcons };
+  },
 
   _prepareAstroData(weatherObj, startIdx, duration, isMock = false) {
     const day = weatherObj.days[startIdx];
