@@ -74,13 +74,6 @@ const ServiceRegistry = {
       this._instances.astroEvents = AstroEventsService; // AstroEventsService is a static object
     }
     return this._instances.astroEvents;
-  },
-
-  getCalendarService() {
-    if (!this._instances.calendar) {
-      this._instances.calendar = CalendarService;
-    }
-    return this._instances.calendar;
   }
 };
 

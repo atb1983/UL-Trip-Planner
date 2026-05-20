@@ -2708,66 +2708,20 @@ function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
 
   const location = metadata.location || (typeof lastApiResult !== 'undefined' ? lastApiResult?.weather?.location : "") || "";
 
-  // 2. Build Staging Modal HTML
-  const stagingHtml = `
-    <div style="padding: 20px; color: #eee;">
-      <div style="font-size: 40px; text-align: center; margin-bottom: 20px;">🗓️</div>
-      <h3 style="color: var(--accent); margin-top: 0; text-align: center; letter-spacing: 1px;">STAGE CALENDAR EVENT</h3>
-      <p style="font-size: 13px; color: #888; text-align: center; margin-bottom: 25px;">Review details before syncing to your schedule.</p>
-      
-      <div class="log-textarea-group" style="margin-bottom: 15px;">
-        <label style="font-size: 10px; color: var(--accent); font-weight: 800;">EVENT TITLE</label>
-        <input type="text" id="cal-stage-title" class="log-textarea" value="${name}" style="height: 44px; margin-top: 5px;">
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-        <div class="log-textarea-group">
-          <label style="font-size: 10px; color: var(--accent); font-weight: 800;">LOCATION</label>
-          <input type="text" id="cal-stage-location" class="log-textarea" value="${location}" style="height: 44px; margin-top: 5px;">
-        </div>
-        <div class="log-textarea-group">
-          <label style="font-size: 10px; color: var(--accent); font-weight: 800;">START TIME</label>
-          <div style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 12px; color: #ccc; border: 1px solid #333;">
-            ${dStart.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-          </div>
-        </div>
-      </div>
-
-      <div class="log-textarea-group" style="margin-bottom: 25px;">
-        <label style="font-size: 10px; color: var(--accent); font-weight: 800;">DESCRIPTION / NOTES</label>
-        <textarea id="cal-stage-desc" class="log-textarea" rows="4" style="margin-top: 5px;">${description}</textarea>
-      </div>
-
-      <div style="display: flex; gap: 12px;">
-        <button onclick="globalCloseWebAppModal()" style="flex: 1; background: #333; margin: 0; font-weight: 700;">CANCEL</button>
-        <button onclick="window.globalLaunchGoogleCalendar()" 
-                style="flex: 2; background: var(--accent); color: #fff; margin: 0; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);">
-          OPEN IN CALENDAR →
-        </button>
-      </div>
-    </div>
-  `;
-
-  // Helper for launching the pre-filled URL
-  window.globalLaunchGoogleCalendar = () => {
-    const finalTitle = document.getElementById('cal-stage-title').value;
-    const finalLoc = document.getElementById('cal-stage-location').value;
-    const finalDesc = document.getElementById('cal-stage-desc').value;
-    
-    const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
-    const params = [
-      `text=${encodeURIComponent(finalTitle)}`,
-      `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
-      `details=${encodeURIComponent(finalDesc)}`,
-      `location=${encodeURIComponent(finalLoc)}`,
-      `ctz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`
-    ];
-    
-    window.open(`${baseUrl}&${params.join('&')}`, '_blank');
-    globalCloseWebAppModal();
-  };
-
-  globalShowWebAppModal(stagingHtml, "📅 CALENDAR SYNC", false);
+  // 2. Direct Redirect to Google Calendar
+  const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+  const params = [
+    `text=${encodeURIComponent(name)}`,
+    `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
+    `details=${encodeURIComponent(description)}`,
+    `location=${encodeURIComponent(location)}`,
+    `ctz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`
+  ];
+  
+  window.open(`${baseUrl}&${params.join('&')}`, '_blank');
+  
+  // Feedback to user
+  if (window.globalShowToast) window.globalShowToast("Opening Google Calendar...");
 }
 window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
 
