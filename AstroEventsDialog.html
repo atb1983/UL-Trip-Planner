@@ -527,28 +527,31 @@
 
           this.server
             .withSuccessHandler((res) => {
-              if (res.success) {
-                btn.innerHTML = '✅';
-                setTimeout(() => {
-                  btn.innerHTML = originalHtml;
-                btn.style.pointerEvents = 'auto';
-              }, 2000);
-
+                // Handle authorization required case first, as it's not a 'success' in the usual sense
               if (res && res.authorizationRequired) {
+                console.log("[ASTRO-CAL] Authorization required detected.", res);
                 btn.innerHTML = originalHtml;
                 if (window.parent && window.parent.globalShowCalendarAuthModal) {
                   window.parent.globalShowCalendarAuthModal(res.authorizationUrl, res.message);
                 }
-                return;
+                return; // Exit early after handling authorization
               }
 
+              if (res.success) { // This block is reached if res.success is true AND authorization was not require
+                console.log("[ASTRO-CAL] Server success handler: res.success is TRUE.", res);
+                btn.innerHTML = '✅';
+                setTimeout(() => {
+                  btn.innerHTML = originalHtml;
+                btn.style.pointerEvents = 'auto';
+              }, 2000);}
+            
+              // This block is reached if res.success is true AND authorization was not required
               if (res && res.success) {
+                console.log("[ASTRO-CAL] Event successfully added to calendar.", res);
                 const calName = res.calendarName ? ` to ${res.calendarName}` : '';
                 this.showToast(`Event added${calName}!`);
               } else {
-                this.showError(`Calendar Error: ${res.error || 'Unknown error'}`);
-              }
-              } else {
+                console.warn("[ASTRO-CAL] Server success handler: res.success is FALSE or missing. Calendar Bridge Unavailable.", res);
                 this.showError(`Calendar Bridge Unavailable: ${res.error || 'Unknown error'}`);
                 btn.innerHTML = originalHtml;
                 btn.style.pointerEvents = 'auto';
