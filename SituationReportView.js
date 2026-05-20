@@ -1148,9 +1148,9 @@ const SituationReportView = {
       eventHtml = `
         <div class="gear-grid" style="display: table; width: 100%; margin-bottom: 10px;">
           <div class="gear-row" style="display: table-row;">
-            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 120px; font-size: 13px;">${dateStr}${timeStr}${calBtn}</div>
-            <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
-              <span${colorStyle}><b>Primary Event:</b> ${eventIcon} ${primaryEvent.name}</span>
+            <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 120px; font-size: 10px;">${dateStr}${timeStr}${calBtn}</div>
+            <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; font-size: 12px;">
+              <span${colorStyle}><b>Event:</b> ${eventIcon} ${primaryEvent.name}</span>
               ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🔭</a>` : ''}
             </div>
           </div>
