@@ -250,8 +250,8 @@
         config: {
           initialLoc: `<?!= initialLocation || "" ?>`,
           weatherMode: `<?!= weatherMode || "live" ?>`,
-          coords: <?!= initialCoords || "{}" ?>, 
-          initialEvents: <?!= (typeof events !== "undefined" && events) ? events : "[]" ?>
+          coords: <?!= (typeof initialCoords !== 'undefined' && initialCoords) ? JSON.stringify(initialCoords) : "{}" ?>,
+          initialEvents: <?!= (typeof events !== "undefined" && events) ? (typeof events === 'string' ? events : JSON.stringify(events)) : "[]" ?>
         },
         state: {
           events: [],
@@ -439,7 +439,7 @@
             : "";
 
           card.innerHTML = `
-            <style>.event-card { \${animationStyle} }</style>
+            <style>.event-card { ${animationStyle} }</style>
             <div class="event-date">
               <span class="day">${date.getDate()}</span>
               <span class="month">${date.toLocaleString('default', { month: 'short' })}</span>
