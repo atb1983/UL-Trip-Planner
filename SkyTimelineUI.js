@@ -210,7 +210,7 @@ const SkyTimelineUI = {
       const getSkyMapBtn = (name, dateObj) => {
         const iso = dateObj.toISOString();
         const skyUrl = `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}`;
-        return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🌌</a>`;
+        return `<a href="${skyUrl}" target="_blank" class="sky-map-link" title="Open Sky Map for ${name}">🔭</a>`;
       };
 
       const getCalendarBtn = (name, dateObj) => {

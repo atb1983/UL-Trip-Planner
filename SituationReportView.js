@@ -1150,7 +1150,7 @@ const SituationReportView = {
             <div class="gear-cell" style="display: table-cell; padding: 3px 5px; border-bottom: 1px solid rgba(255,255,255,0.05); width: 120px; font-size: 13px;">${dateStr}${timeStr}${calBtn}</div>
             <div class="gear-cell" style="display: table-cell; padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.05);">
               <span${colorStyle}><b>Primary Event:</b> ${primaryEvent.name}</span> 
-              ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🌌</a>` : ''}
+              ${skyUrl ? `<a href="${skyUrl}" target="_blank" style="text-decoration: none; font-size: 14px; margin-left: 10px;" title="View Interactive Sky Map">🔭</a>` : ''}
             </div>
           </div>
         </div>`;
