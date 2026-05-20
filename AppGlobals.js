@@ -383,6 +383,13 @@ function getLunarForecastData(location = null, mode = null) {
 }
 
 /**
+ * RPC to fetch lunar phase data for the UI (Dialog 2).
+ */
+function getLunarForecastData2(location = null, mode = null) {
+  return LunarPhasePresenter.getLunarForecastData2(location, mode);
+}
+
+/**
  * RPC to toggle the packed status of a gear item.
  */
 function toggleItemPacked(itemName, isPacked) {

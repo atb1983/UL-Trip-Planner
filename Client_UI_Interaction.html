@@ -428,6 +428,13 @@ function globalHandleMenuAction(action) {
         .withFailureHandler(globalHandleGlobalError)
         .showLunarPhaseDialog();
       break;
+    case 'lunar2': // New case for LunarPhaseDialog2
+      globalShowModalLoading("🌙 LUNAR FORECAST (V2)", "Calculating orbital mechanics...");
+      google.script.run
+        .withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST (V2)"); })
+        .withFailureHandler(globalHandleGlobalError)
+        .showLunarPhaseDialog2();
+      break;
     case 'bucketList':
       globalOpenBucketListModal();
       break;
