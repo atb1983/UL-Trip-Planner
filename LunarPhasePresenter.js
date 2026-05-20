@@ -5,52 +5,9 @@
 const LunarPhasePresenter = {
 
   /**
-   * RPC logic to generate a detailed 60-day lunar forecast.
+   * RPC logic to generate a detailed 60-day lunar forecast for LunarPhaseDialog.
    */
-  getForecast(location = null, mode = null) {
-    try {
-      console.log(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${location || 'Session'}`);
-      
-      const config = this.getDialogConfig(location, mode);
-      const forecast = [];
-      const nowTs = Math.floor(Date.now() / 1000);
-
-      for (let i = 0; i < 60; i++) {
-        const dt = nowTs + (i * 86400);
-        const date = new Date(dt * 1000);
-        const phase = EnvironmentUtils.calculateMoonPhase(dt);
-        const moonTimes = EnvironmentUtils.getMoonTimes(phase);
-
-        forecast.push({
-          date: date.toISOString(),
-          day: date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
-          weekday: date.toLocaleDateString('en-GB', { weekday: 'short' }),
-          phase: phase,
-          phaseName: EnvironmentUtils.getMoonPhaseName(phase),
-          emoji: EnvironmentUtils.getMoonEmoji(phase),
-          moonrise: moonTimes.moonrise,
-          moonset: moonTimes.moonset,
-          isBright: EnvironmentUtils.isHighAmbientLight(phase)
-        });
-      }
-
-      return { 
-        forecast, 
-        location: config.location, 
-        coords: config.coords,
-        weatherMode: config.weatherMode,
-        timestamp: new Date().toISOString()
-      };
-    } catch (e) {
-      console.error("[LUNAR-PRESENTER] Preparation Failed:", e);
-      return ErrorHandler.format(e);
-    }
-  },
-
-  /**
-   * RPC logic to generate a detailed 60-day lunar forecast for LunarPhaseDialog2.
-   */
-  getLunarForecastData2(location = null, mode = null) {
+  getLunarForecastData(location = null, mode = null) {
     try {
       console.log(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${location || 'Session'} (Dialog 2)`);
       
