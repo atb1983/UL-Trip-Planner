@@ -108,7 +108,15 @@ const InputValidator = {
  * Global helper to resolve a weather emoji using the Processing Service.
  */
 function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
-  return WeatherProcessingService.getWeatherEmoji(condition, isNight, temp);
+  const c = (condition || "").toLowerCase();
+  if (c.includes("thunderstorm")) return "⛈️";
+  if (c.includes("rain") || c.includes("drizzle")) return "🌧️";
+  if (c.includes("snow")) return "❄️";
+  if (temp !== null && temp <= 10) return "🧊"; // Prioritize cold visuals over sun
+  if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
+  if (c.includes("cloud")) return "☁️";
+  if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+  return isNight ? "🌙" : "🌡️";
 }
 
 /**

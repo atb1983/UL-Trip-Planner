@@ -196,7 +196,10 @@ function _renderCardWeather(r) {
   
   const fSum = r.briefing?.forecastSummary;
   const pulseClass = fSum?.animationClass || '';
-  const tooltip = fSum?.tooltipSection || "";
+  // Comprehensive Tooltip: Combine hazard details with the descriptive day summary to ensure a hover state always exists
+  const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); opacity: 0.8; font-size: 11px;">${r.briefing.daySummary}</div>` : "");
+  // Positional Classes: Use tooltip-bottom and tooltip-right to ensure the popup is positioned correctly for this card corner
+  const extraClasses = `${pulseClass} tooltip-bottom tooltip-right`.trim();
 
   const badgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
 
@@ -204,7 +207,7 @@ function _renderCardWeather(r) {
     <div class="mission-card-weather-summary" style="position: relative;">
       <div style="position: relative; display: flex; align-items: center; justify-content: center;">
         ${badgesHtml ? `<div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; gap: 4px; z-index: 20;">${badgesHtml}</div>` : ''}
-        ${window.globalRenderWeatherIcon(cur.condition, isNight, '42px', cur.temp, '', false, "", tooltip, pulseClass)}
+        ${window.globalRenderWeatherIcon(cur.condition, isNight, '42px', cur.temp, '', false, "", tooltip, extraClasses)}
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${Math.round(cur.temp)}° ${cur.condition}</span>
