@@ -98,7 +98,7 @@ const SituationReportView = {
    * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
    */
   renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
-    const emoji = WeatherProcessingService.getWeatherEmoji(condition, false, temp);
+    const emoji = globalGetWeatherEmoji(condition, false, temp);
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
     
     if (tooltipHtml) {
@@ -611,7 +611,10 @@ const SituationReportView = {
     const current = weatherObj.current;
     const now = Math.floor(Date.now() / 1000);
     const isNightNow = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
-    const weatherIcon = globalGetWeatherEmoji(current.condition, false, current.temp);
+    
+    // Determine if we are in countdown mode or standard ops
+    const isCountdown = daylightRemaining.includes('Starting');
+    const showWindow = !isNightNow || isCountdown;
 
     const isOptimal = score.color === '#2ecc71';
 
@@ -634,15 +637,15 @@ const SituationReportView = {
     const currentContext = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          ${this.renderWeatherIconWithOverlay(weatherIcon, isNightNow, '36px')}
+          ${this.renderWeatherIcon(current.condition, isNightNow, '36px', current.temp, '', isCountdown)}
           <div style="line-height: 1.2;">
             <div style="font-size: 20px; font-weight: 900; color: #fff;">${Math.round(current.temp)}°C</div>
             <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${daylightRemaining.includes('Starting') ? 'START' : (isNightNow ? 'NIGHT REMAINING' : 'DAY REMAINING')}</div>
-          <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${daylightRemaining.replace('Starting in ', '')}</div>
+          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${isCountdown ? 'START' : (isNightNow ? '' : 'DAY REMAINING')}</div>
+          <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${showWindow ? daylightRemaining.replace('Starting in ', '') : ''}</div>
         </div>
       </div>`;
 
