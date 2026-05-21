@@ -274,18 +274,40 @@ window.globalUISectionColors = {
   'darkred': '#c0392b'
 };
 
-function globalGetWeatherEmoji(condition, isNight, temp = null) {
+function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
   const c = (condition || "").toLowerCase();
   if (c.includes("thunderstorm")) return "⛈️";
-  if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
+  if (c.includes("rain") || c.includes("drizzle")) return "🌧️";
   if (c.includes("snow")) return "❄️";
-  if (c.includes("clear")) return isNight ? "🌙" : "☀️";
+  if (temp !== null && temp <= 10) return "🧊"; // Prioritize cold visuals
+  if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
   if (c.includes("cloud")) return "☁️";
   if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
-    if (temp !== null && temp <= 10) return "❄️";
-
   return isNight ? "🌙" : "🌡️";
 }
+window.globalGetWeatherEmoji = globalGetWeatherEmoji;
+
+/**
+ * Returns a thematic background image URL based on weather conditions.
+ */
+function globalGetWeatherBackground(condition) {
+  const cond = (condition || "").toLowerCase();
+  if (cond.includes("rain")) return APP_URLS.ASSETS.WEATHER_RAIN;
+  if (cond.includes("clear") || cond.includes("sun")) return APP_URLS.ASSETS.WEATHER_CLEAR;
+  if (cond.includes("cloud")) return APP_URLS.ASSETS.WEATHER_CLOUDS;
+  if (cond.includes("fog") || cond.includes("mist")) return APP_URLS.ASSETS.WEATHER_FOG;
+  return APP_URLS.ASSETS.WEATHER_DEFAULT;
+}
+window.globalGetWeatherBackground = globalGetWeatherBackground;
+
+/**
+ * Returns true if the provided weather timestamp is between sunset and sunrise at the location.
+ */
+function globalIsNight(w) {
+  if (!w || !w.dt) return false;
+  return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
+}
+window.globalIsNight = globalIsNight;
 window.globalGetWeatherEmoji = globalGetWeatherEmoji;
 
 function globalGetMoonEmoji(p) {

@@ -31,22 +31,7 @@ function globalApplyWeatherStyles(elementId, type, value) {
 }
 window.globalApplyWeatherStyles = globalApplyWeatherStyles;
 
-/**
- * Returns a weather emoji based on condition and time of day.
- */
-function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
-  if (!condition) return isNight ? '🌙' : (temp !== null && temp <= 10 ? '❄️' : '🌡️');
-  const cond = condition.toLowerCase();
-  if (cond.includes('rain') || cond.includes('drizzle')) return '🌧️';
-  if (cond.includes('cloud')) return '☁️';
-  if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
-  if (cond.includes('mist') || cond.includes('fog') || cond.includes('haze')) return '🌫️';
-
-  if (temp !== null && temp <= 10) return '❄️';
-
-  return isNight ? '🌙' : '🌡️';
-}
-window.globalGetWeatherEmoji = globalGetWeatherEmoji;
+// globalGetWeatherEmoji is centrally defined in Global_Core.html
 
 /**
  * UI Rendering Orchestrator (SOLID: SRP)
@@ -324,6 +309,7 @@ function globalUpdateWeatherCard(r) {
   }
 
   const w = r.weather; // Full weather object
+  const isNight = window.globalIsNight ? window.globalIsNight(w) : false;
   const weatherBriefingHtml = r.weatherBriefingHtml; // Dynamic grid HTML
   const forecastContentHtml = r.forecastContentHtml; // Dynamic forecast table HTML
 
@@ -357,15 +343,6 @@ function globalUpdateWeatherCard(r) {
 
   // Visibility: Only show the 'Now' column if the mission starts today
   const nowCol = document.getElementById('w-now-col');
-  // This element is removed in the new dynamic Component_WeatherCard.html, so this logic is no longer needed.
-  // if (nowCol) nowCol.style.display = (startIdx === 0) ? 'block' : 'none';
-
-  // Visibility: Hide Tomorrow's card if data is unavailable (e.g. short missions) - also removed.
-  // const d2Card = document.getElementById('card-cold');
-  // if (d2Card) {
-  //    const hasTomorrow = !!cardData['t3-temp'] && cardData['t3-temp'] !== '--°C';
-  //    d2Card.classList.toggle('hidden', !hasTomorrow);
-  // }
 
   // Snapshot: Synchronize minimized card header with current or peak conditions
   const snapshotIcon = document.getElementById('weather-snapshot-icon');
@@ -389,16 +366,17 @@ function globalUpdateWeatherCard(r) {
     }
   }
 
-  if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
+  if (snapshotIcon && r.briefing?.currentWeather) {
+    const isCountdown = (parseInt(r.startDate) || 0) > 0;
+    const dr = r.briefing.currentWeather.daylightRemaining || "";
+    const fSum = r.briefing?.forecastSummary;
+    const tooltip = fSum?.tooltipSection || "";
+    snapshotIcon.innerHTML = globalRenderWeatherIcon(w.current?.condition, isNight, '36px', w.current?.temp, '', isCountdown, dr, tooltip, fSum?.animationClass || "");
+  }
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
 
-  // Thematic Background: Match the card overlay with environmental conditions
-  const weatherCondition = (w.current?.condition || "").toLowerCase();
-  let imgUrl = APP_URLS.ASSETS.WEATHER_DEFAULT;
-  if (weatherCondition.includes("rain")) imgUrl = APP_URLS.ASSETS.WEATHER_RAIN;
-  else if (weatherCondition.includes("clear") || weatherCondition.includes("sun")) imgUrl = APP_URLS.ASSETS.WEATHER_CLEAR;
-  else if (weatherCondition.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
-  else if (weatherCondition.includes("fog") || weatherCondition.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
+  // Thematic Background
+  const imgUrl = globalGetWeatherBackground(w.current?.condition);
   weatherCardElement.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
 
   // Ensure summary small text (expanded state date label) is synced
