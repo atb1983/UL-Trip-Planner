@@ -4,7 +4,10 @@
 const NutritionService = {
   calculate(p) {
     const { searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing } = p;
-    const activeHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT); // Uses APP_CONSTANTS
+    const activeHrs = (duration === 'quick') ? 3 :
+                   (duration === 'day') ? 10 : // Changed from 8 to 10 hours for full day
+                   (duration === 'overnight') ? APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT : // This is 10 hours
+                   3; // Default to 3 hours if duration is unrecognized
     const restHrs = duration === 'overnight' ? APP_CONSTANTS.HUMAN.REST_HRS_OVERNIGHT : 0; // Uses APP_CONSTANTS
 
     let type = searchAct.includes("run") || searchAct.includes("cycl") ? "aerobic" : (searchAct.includes("hike") ? "standard" : "low");
