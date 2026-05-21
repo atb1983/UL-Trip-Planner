@@ -192,12 +192,11 @@ function _renderCardWeather(r) {
   const cur = r.weather.current;
   const isNight = r.weather.dt < (r.weather.sunriseRaw || 0) || r.weather.dt > (r.weather.sunsetRaw || 0);
   
-  const fSum = r.briefing?.forecastSummary;
-  const pulseClass = fSum?.animationClass || '';
+  const weatherTooltip = r.briefing?.daySummary;
+  const pulseClass = r.briefing?.pulseBadges?.animationClass || '';
 
   // Get the base weather icon (ignoring night) so the moon can be rendered as an overlay
-  const weatherIcon = window.globalGetWeatherEmoji(cur.condition, false, cur.temp);
-  const fullWeatherTooltip = r.gearLogistics?.weatherTooltip || `Temp: ${cur.temp}°C, Condition: ${cur.condition}`;
+  const weatherIcon = window.globalGetWeatherEmoji(cur.condition, isNight, cur.temp);
   const badgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
 
   return `
@@ -206,7 +205,7 @@ function _renderCardWeather(r) {
         ${badgesHtml ? `<div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; gap: 4px; z-index: 20;">${badgesHtml}</div>` : ''}
         <span class="has-tooltip ${pulseClass}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1;">
           ${window.globalRenderWeatherIconWithOverlay(weatherIcon, isNight, '42px')}
-          <div class="custom-tooltip" style="width: 250px;">${fullWeatherTooltip}</div>
+          <div class="custom-tooltip" style="width: 250px;">${weatherTooltip}</div>
         </span>
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">

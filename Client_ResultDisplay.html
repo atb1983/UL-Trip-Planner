@@ -351,8 +351,6 @@ function globalUpdateWeatherCard(r) {
       }
     });
   }
-  if (pGrid && weatherBriefingHtml) console.log(`> [CLIENT] Injected weather briefing HTML (${weatherBriefingHtml.length} chars).`);
-  if (pTable && forecastContentHtml) console.log(`> [CLIENT] Injected forecast table HTML (${forecastContentHtml.length} chars).`);
 
   // 2. Specialized Display Logic
   const startIdx = parseInt(r.startDate) || 0;
@@ -393,7 +391,6 @@ function globalUpdateWeatherCard(r) {
 
   if (snapshotIcon && r.briefing?.currentWeather) snapshotIcon.innerText = r.briefing.currentWeather.icon;
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
-  console.log(`> [CLIENT] Snapshot updated: Icon=${snapshotIcon?.innerText}, Temp=${snapshotTemp?.innerText}`);
 
   // Thematic Background: Match the card overlay with environmental conditions
   const weatherCondition = (w.current?.condition || "").toLowerCase();
@@ -403,7 +400,6 @@ function globalUpdateWeatherCard(r) {
   else if (weatherCondition.includes("cloud")) imgUrl = APP_URLS.ASSETS.WEATHER_CLOUDS;
   else if (weatherCondition.includes("fog") || weatherCondition.includes("mist")) imgUrl = APP_URLS.ASSETS.WEATHER_FOG;
   weatherCardElement.style.setProperty('--card-bg-img', `url('${imgUrl}')`);
-  console.log(`> [CLIENT] Weather card background set to: ${imgUrl}`);
 
   // Ensure summary small text (expanded state date label) is synced
   const headerSmall = weatherCardElement.querySelector('summary small');
