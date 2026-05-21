@@ -102,7 +102,18 @@ const SituationReportView = {
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
     
     if (tooltipHtml) {
-      iconHtml = `<span class="has-tooltip ${extraClasses}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">${iconHtml}<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div></span>`;
+      // Separate animation classes (pulse/blink) from utility/positioning classes (tooltip-bottom)
+      // This ensures only the icon pulses, while the tooltip remains stable and readable.
+      const classList = extraClasses.split(' ').filter(c => c.trim().length > 0);
+      const anims = classList.filter(c => c.includes('animation') || c.includes('pulse')).join(' ');
+      const utils = classList.filter(c => !c.includes('animation') && !c.includes('pulse')).join(' ');
+
+      iconHtml = `<span class="has-tooltip ${utils}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">` +
+                   `<div class="${anims}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>` +
+                   `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div>` +
+                 `</span>`;
+    } else {
+      iconHtml = `<div class="${extraClasses}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>`;
     }
     
     if (daylightRemaining) {
@@ -588,7 +599,7 @@ const SituationReportView = {
           <div style="text-align: right; position: relative;">
             <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${score.color}; color: ${score.color}; font-size: 9px; padding: 3px 8px; cursor: help; background: rgba(0,0,0,0.3);">
               ${score.alertIcon || ''}🛡️ <b>Score: ${score.value}/100</b>
-              <div class="score-tooltip" style="right: 0; left: auto; transform: none; top: 120%;">
+              <div class="score-tooltip" style="right: 0; left: auto; transform: none; bottom: 120%; top: auto;">
                 <div style="color: ${score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${score.generalAdvice || 'SAFETY OUTLOOK'}</div>
                 ${score.explanation || ''}
               </div>
@@ -626,7 +637,7 @@ const SituationReportView = {
         </div>
         <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="position: relative; top: 0; right: 0; border-color: ${score.color}; color: ${score.color}; font-size: 14px; padding: 4px 12px; background: rgba(0,0,0,0.3); cursor: help; display: flex; align-items: center; gap: 6px;">
           ${score.alertIcon || ''}🛡️ <b>${score.value}/100</b>
-          <div class="score-tooltip" style="right: 0; left: auto; transform: none; top: 120%;">
+          <div class="score-tooltip" style="right: 0; left: auto; transform: none; bottom: 120%; top: auto;">
             <div style="color: ${score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${score.generalAdvice || 'SAFETY OUTLOOK'}</div>
             ${score.explanation || ''}
           </div>
@@ -1284,7 +1295,6 @@ const SituationReportView = {
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}" class="${fSum.alertClass} ${fSum.animationClass}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${tooltipHtml}
-        ${hazardBadge} <!-- Moved here to be relative to the entire row -->
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>

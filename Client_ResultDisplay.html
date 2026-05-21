@@ -373,7 +373,7 @@ function globalUpdateWeatherCard(r) {
     const fSum = r.briefing?.forecastSummary;
     // Combine hazard details with the weather summary for a consistent, rich tooltip
     const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${r.briefing.daySummary}</div>` : "");
-    const extraClasses = `${fSum?.animationClass || ""} tooltip-bottom tooltip-right`.trim();
+    const extraClasses = `${fSum?.animationClass || ""} tooltip-right`.trim();
     snapshotIcon.innerHTML = globalRenderWeatherIcon(w.current?.condition, isNight, '36px', w.current?.temp, '', isCountdown, dr, tooltip, extraClasses);
   }
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';

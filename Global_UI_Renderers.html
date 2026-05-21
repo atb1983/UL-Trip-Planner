@@ -332,7 +332,18 @@ function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null,
   let iconHtml = globalRenderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
   
   if (tooltipHtml) {
-    iconHtml = `<span class="has-tooltip ${extraClasses}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">${iconHtml}<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div></span>`;
+    // Separate animation classes (pulse/blink) from utility/positioning classes (tooltip-bottom)
+    // This ensures only the icon pulses, while the tooltip remains stable and readable.
+    const classList = extraClasses.split(' ').filter(c => c.trim().length > 0);
+    const anims = classList.filter(c => c.includes('animation') || c.includes('pulse')).join(' ');
+    const utils = classList.filter(c => !c.includes('animation') && !c.includes('pulse')).join(' ');
+
+    iconHtml = `<span class="has-tooltip ${utils}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">` +
+                 `<div class="${anims}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>` +
+                 `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div>` +
+               `</span>`;
+  } else {
+    iconHtml = `<div class="${extraClasses}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>`;
   }
   
   if (daylightRemaining) {

@@ -76,8 +76,8 @@ const WarningService = {
 
     let tooltipSection = "";
     if (uniqueTitles.length > 0) {
-      // Add alertClass and animationClass to the tooltip section for consistent styling
-      tooltipSection = `<div class="trip-alert-section ${alertClass} ${animationClass}" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: ${color}; font-size: 11px;">` +
+      // Include alertClass for thematic coloring, but exclude animationClass to keep the tooltip readable
+      tooltipSection = `<div class="trip-alert-section ${alertClass}" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); color: ${color}; font-size: 11px;">` +
                        `<b>${icon} ${label}:</b><br>${uniqueTitles.join(', ')}</div>`;
     }
 

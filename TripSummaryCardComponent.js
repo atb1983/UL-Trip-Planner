@@ -46,7 +46,7 @@ const TripSummaryCardComponent = {
 
 
       
-    const missionScoreBadge = `<span class="mission-score-badge tooltip-bottom ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
+    const missionScoreBadge = `<span class="mission-score-badge ${data.score.pulseClass}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${data.score.color}; color: ${data.score.color};">
       ${data.score.alertIcon}🛡️ <b>Trip Score: ${data.score.value}/100</b>
       <div class="score-tooltip">
         <div style="color: ${data.score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${data.score.generalAdvice || 'SAFETY OUTLOOK'}</div>
