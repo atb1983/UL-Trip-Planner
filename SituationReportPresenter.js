@@ -694,8 +694,8 @@ const SituationReportPresenter = {
     // Check for extreme peaks in the first day window
     const day = weatherObj.days[startIdx];
     if (day) {
-      if (parseInt(day.peak.temp) >= 30) return baseStatus + `High thermal window detected (Peak: ${day.peak.feel} @ ${day.peakTime}).`;
-      if (parseInt(day.cold.temp) <= 0) return baseStatus + `Freezing window detected (Low: ${day.cold.feel} @ ${day.coldTime}).`;
+      if (parseInt(day.peak.temp) >= 30) return baseStatus + `🥵 <span style="color:${THEME.SEMANTIC.WARNING}; font-weight:bold;">High thermal window detected</span> (Peak: ${day.peak.feel} @ ${day.peakTime}). Next hour stable.`;
+      if (parseInt(day.cold.temp) <= 0) return baseStatus + `🥶 <span style="color:${THEME.SEMANTIC.INFO}; font-weight:bold;">Freezing window detected</span> (Low: ${day.cold.feel} @ ${day.coldTime}). Next hour stable.`;
     }
 
     return baseStatus + "Stable atmospheric conditions.";
