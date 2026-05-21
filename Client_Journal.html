@@ -280,11 +280,11 @@ function globalUpdateJournalWizardUI() {
   const btnSkip = document.getElementById('btn-journal-skip');
   const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
 
-  if (btnPrev) btnPrev.style.visibility = window.currentJournalPhaseIdx === 0 ? 'hidden' : 'visible';
+  if (btnPrev) btnPrev.style.display = window.currentJournalPhaseIdx === 0 ? 'none' : 'flex';
   if (btnSkip) btnSkip.style.display = isLast ? 'none' : 'flex';
-  if (btnNext) { // No change here
-    btnNext.innerHTML = isLast ? '🏁 SAVE & ARCHIVE' : 'NEXT PHASE ⮕';
-    btnNext.style.background = isLast ? '#2ecc71' : 'var(--accent)';
+  if (btnNext) {
+    btnNext.innerHTML = isLast ? '🏁 ARCHIVE TRIP' : 'NEXT PHASE ⮕';
+    btnNext.className = isLast ? 'btn-wizard primary archive-mode' : 'btn-wizard primary';
   }
 
   globalUpdateAdventureNarrativePreview();
@@ -466,17 +466,26 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   }
 
   // FALLBACK: Ensure Wizard Phase definitions exist even if missing from mission data (using globalUISectionColors)
-  window.journalWizardConfig = (missionResult.journalConfig && missionResult.journalConfig.activePhases) ? missionResult.journalConfig : {
+  const defaultPhases = [
+    { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section'] },
+    { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
+    { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section'] },
+    { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
+    { id: 'resources', title: 'Sustainment', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
+    { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
+    { id: 'review', title: 'Finish', icon: '🏁', sections: ['reflections-section'] }
+  ];
+
+  const activePhases = defaultPhases.filter(phase => {
+    return phase.sections.some(sid => {
+      const sectionCfg = JOURNAL_SECTIONS_CONFIG.find(c => c.id === sid);
+      return !sectionCfg || !sectionCfg.conditional || sectionCfg.conditional(missionResult);
+    });
+  });
+
+  window.journalWizardConfig = {
     isSimpleMission: (missionResult.duration === 'quick'),
-    activePhases: [
-      { id: 'setup', title: 'Intro', icon: '📸', sections: ['journal-entry-title-section', 'tags-section', 'visual-memories-section'] },
-      { id: 'activity', title: 'Activity', icon: '🏃', sections: ['activity-logistics-section'] },
-      { id: 'performance', title: 'Performance', icon: '⚙️', sections: ['technical-performance-section'] },
-      { id: 'vibe', title: 'Vibe', icon: '✨', sections: ['vibe-conditions-section', 'location-feedback-section'] },
-      { id: 'resources', title: 'Sustainment', icon: '⚖️', sections: ['resources-fuel-section', 'pack-weight-analysis-section'] },
-      { id: 'extras', title: 'Extras', icon: '⛺', sections: ['overnight-experience-section', 'canine-companion-section'] },
-      { id: 'review', title: 'Finish', icon: '🏁', sections: ['reflections-section'] }
-    ]
+    activePhases: activePhases
   };
 
   console.log("> [JOURNAL-UI] Config resolved. Mission data available:", !!missionResult);
@@ -931,41 +940,12 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     
     <!-- Wizard Navigation Footer -->
 <div class="journal-wizard-footer">
-  <button id="btn-journal-prev"
-          onclick="window.globalChangeJournalPhase(-1)"
-          class="btn-wizard secondary">
-    ← Back
-  </button>
+  <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary">← Back</button>
 
-  <button id="btn-journal-next"
-          onclick="window.globalHandleJournalNext()"
-          class="btn-wizard primary">
-    Next Phase →
-  </button>
+  <button id="btn-journal-next" onclick="window.globalHandleJournalNext()" class="btn-wizard primary">Next Phase ⮕</button>
 
-   <!-- Skip Button -->
-<button id="btn-journal-skip" 
-        onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
-        class="btn-wizard secondary" 
-        style="
-          height: 48px;
-          width: 48px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 16px;
-          margin: 0;
-          min-width: 48px;
-          padding: 0;
-          vertical-align: middle;
-          flex-shrink: 0;
-          line-height: 1;
-          box-sizing: border-box;
-        " 
-        title="Skip to Finish">
-  ⏩
-</button>
-          
+  <button id="btn-journal-skip" onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
+          class="btn-wizard secondary skip-btn" title="Skip to Finish">⏩</button>
 </div>
       </div>
 
