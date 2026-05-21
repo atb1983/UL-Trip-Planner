@@ -185,6 +185,33 @@ function globalPackAllMissionItems(btn) {
 window.globalPackAllMissionItems = globalPackAllMissionItems;
 
 /**
+ * Toggles the sticky state of the packing dashboard and persists the preference.
+ * @param {Event} event - The click event.
+ */
+function globalToggleDashboardSticky(event) {
+  if (event) event.stopPropagation();
+  const dashboard = document.getElementById('gear-packing-dashboard');
+  if (!dashboard) return;
+
+  const isSticky = dashboard.classList.toggle('packing-dashboard-relative');
+  localStorage.setItem('dashboard_sticky_mode', isSticky ? 'relative' : 'sticky');
+}
+window.globalToggleDashboardSticky = globalToggleDashboardSticky;
+
+/**
+ * Initializes the sticky state of the packing dashboard on load.
+ */
+function globalInitializeDashboardStickyState() {
+  const dashboard = document.getElementById('gear-packing-dashboard');
+  if (!dashboard) return;
+  const savedState = localStorage.getItem('dashboard_sticky_mode');
+  if (savedState === 'relative') {
+    dashboard.classList.add('packing-dashboard-relative');
+  }
+}
+window.globalInitializeDashboardStickyState = globalInitializeDashboardStickyState;
+
+/**
  * Calculates and updates all packing metrics and dashboard visuals.
  * Uses lastApiResult.totalList as the definitive set of items for the trip.
  */

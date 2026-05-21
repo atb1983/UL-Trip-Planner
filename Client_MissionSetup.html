@@ -192,6 +192,7 @@ window.addEventListener('load', function() {
               globalChangeStep(0);
               globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
+          globalInitializeDashboardStickyState();
               globalUpdateActiveMissionBadgeVisibility();
               _updateDashboardDynamicGreeting();
           }
@@ -205,6 +206,7 @@ window.addEventListener('load', function() {
           else globalChangeStep(1); 
           globalRefreshDashboardExtras();
           globalDisplayMissionCompletedStatus();
+          globalInitializeDashboardStickyState();
           updateActiveMissionSummaryCard(null);
           _updateDashboardDynamicGreeting();
           globalUpdateActiveMissionBadgeVisibility();
