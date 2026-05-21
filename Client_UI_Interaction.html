@@ -1513,15 +1513,9 @@ function globalApplyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
-  const stepper = document.getElementById('setup-stepper');
-  if (stepper) stepper.style.display = (stepNumber === 0) ? 'none' : 'flex';
-
-
   if (stepNumber === 2) window.globalRenderRecentLocations();
 
-  document.querySelectorAll('.dot').forEach((dot, idx) => {
-    dot.classList.toggle('active', idx === (stepNumber - 1));
-  });
+  if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
 window.globalApplyStepTransition = globalApplyStepTransition;

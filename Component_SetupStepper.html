@@ -1,0 +1,60 @@
+<script>
+/**
+ * Component_SetupStepper.html
+ * Programmatic renderer for the Setup Wizard progress indicator.
+ * Follows SRP by decoupling wizard state from the visual stepper implementation.
+ */
+
+function globalRenderSetupStepper(currentStep) {
+  const container = document.getElementById('setup-stepper');
+  if (!container) return;
+
+  container.style.display = 'flex';
+
+  const steps = [
+    { id: 0, label: 'Dashboard', icon: '🏠' },
+    { id: 1, label: 'Profile', icon: '👤' },
+    { id: 2, label: 'Environment', icon: '🌍' },
+    { id: 3, label: 'Duration', icon: '🕒' }
+  ];
+
+  let html = '<div class="mission-stepper">';
+  
+  steps.forEach((step, idx) => {
+    const isActive = step.id === currentStep;
+    const isCompleted = step.id < currentStep;
+    const statusClass = isActive ? 'active' : (isCompleted ? 'completed' : '');
+    
+    html += `
+      <div class="mission-step ${statusClass}" onclick="globalChangeStep(${step.id})">
+        <div class="step-circle">
+          ${isCompleted ? '✅' : step.id}
+        </div>
+        <span class="step-label">${step.label}</span>
+      </div>
+    `;
+    
+    if (idx < steps.length - 1) {
+      const isConnectorActive = currentStep > step.id;
+      html += `<div class="mission-step-line ${isConnectorActive ? 'active' : ''}"></div>`;
+    }
+  });
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+window.globalRenderSetupStepper = globalRenderSetupStepper;
+</script>
+
+<style>
+  /* Setup-specific overrides to match Trip Main navigation exactly */
+  #setup-stepper .mission-stepper {
+    margin-bottom: 35px;
+    width: 100%;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #setup-stepper .mission-step { flex: 1; min-width: 0; padding: 10px 5px; }
+  #setup-stepper .mission-step-line { flex: 1; margin-top: 24px; min-width: 20px; }
+</style>
