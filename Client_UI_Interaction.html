@@ -53,22 +53,22 @@ function globalSwitchMainTab(tabId) {
   const target = document.getElementById('view-' + tabId + '-tab');
   if (target) {
     target.classList.remove('hidden');
-    // Explicitly call renderTripNotesPanel when the journal tab is activated
+
     if (tabId === 'journal') {
-      console.log("> [UI-NAV] Journal tab activated. Checking prerequisites...");
-      console.log("> [UI-NAV] window.globalRenderTripNotesPanel available:", !!window.globalRenderTripNotesPanel);
-      console.log("> [UI-NAV] lastApiResult available:", !!lastApiResult);
-      
       if (window.globalRenderTripNotesPanel && lastApiResult) {
-        console.log("> [UI-NAV] Prerequisites met. Invoking globalRenderTripNotesPanel.");
         window.globalRenderTripNotesPanel(lastApiResult);
-      } else if (tabId === 'completed') {
-        if (!window.globalCompletedTabConfettiFired) {
-          window.globalCreateConfetti();
-          window.globalCompletedTabConfettiFired = true;
-        }
       } else {
         console.warn("> [UI-NAV] Journal rendering skipped: Missing renderTripNotesPanel or lastApiResult.");
+      }
+    } else if (tabId === 'completed') {
+      // Final Mission Celebration Sequence 🥳
+      target.classList.add('celebration-entrance');
+      if (!window.globalCompletedTabConfettiFired) {
+        window.globalCreateConfetti();
+        // Multiple bursts for extra celebration!
+        setTimeout(() => window.globalCreateConfetti(), 400);
+        setTimeout(() => window.globalCreateConfetti(), 800);
+        window.globalCompletedTabConfettiFired = true;
       }
     } else if (tabId === 'gear') { // Add message for gear tab
       // Ensure sleep mode is correctly highlighted when navigating to the gear tab
@@ -1631,7 +1631,7 @@ function globalReturnToDashboard() {
 window.globalReturnToDashboard = globalReturnToDashboard;
 window.returnToDashboard = globalReturnToDashboard;
 
-function globalBackToWizard() { // Global function
+function globalBackToWizard(targetStep) { // Global function
   window.isProcessing = false; // Reset processing flag to prevent "stuck" state on replan
 
   // If we are replanning (not locked), we are starting the wizard again.
