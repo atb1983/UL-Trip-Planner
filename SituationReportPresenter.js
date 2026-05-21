@@ -177,11 +177,11 @@ const SituationReportPresenter = {
     const alertTooltip = tooltipRows.length > 0 ? 
       `<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Mission Alerts (${forecastCount}):</b><br>${tooltipRows.join('<br>')}</div>` : '';
 
-    const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip tooltip-bottom' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
+    const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
 
     const eventTitles = activeEvents.length > 0 ? activeEvents.map(ev => `• ${ev.name}`).join('<br>') : 'Celestial Event';
     const eventBadgeHtml = eventCount > 0 ? `
-      <div class="summary-badge-pill badge-event has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="summary-badge-pill badge-event has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ✨ ${eventCount}
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
