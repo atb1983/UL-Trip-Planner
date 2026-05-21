@@ -215,7 +215,7 @@
       </div>
       <div style="display: flex; flex-direction: column; align-items: flex-end;">
         <div style="font-size: 9px; opacity: 0.4; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Adventure Intelligence</div>
-        <div id="track-label" style="font-size: 11px; font-weight: 800; color: #666;">28-DAY TRACK</div>
+        <div id="track-label" style="font-size: 11px; font-weight: 800; color: #666;">TRACKING ...</div>
       </div>
     </div>
 
@@ -237,7 +237,7 @@
 
       // State management for Load More
       let allLunarData = [];
-      let visibleDaysCount = 28;
+      let visibleDaysCount = (window.parent && window.parent.LUNAR_FORECAST_DEFAULT_DAYS) || 28;
 
       const initialLoc = `<?!= initialLocation || "" ?>`;
       const weatherMode = `<?!= weatherMode || "live" ?>`;
@@ -307,6 +307,9 @@
           container.innerHTML = '';
           const todayStr = new Date().toDateString();
           const displayData = allLunarData.slice(0, visibleDaysCount);
+          
+          const trackLabel = document.getElementById('track-label');
+          if (trackLabel) trackLabel.innerText = visibleDaysCount + '-DAY TRACK';
 
           const wikiLinks = {
             "New Moon": "https://en.wikipedia.org/wiki/New_moon",
