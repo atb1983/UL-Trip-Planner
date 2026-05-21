@@ -2317,7 +2317,7 @@ body {
   /* Mission Card Common Styles */
   .active-mission-bg {
     position: relative;
-    padding: 30px 20px;
+    padding: 15px, 10px;
     border-radius: 12px 12px 0 0;
     overflow: hidden;
     background-size: cover;
@@ -2413,22 +2413,15 @@ body {
   .mission-card-stats-bar {
     display: flex;
     gap: 20px;
-    background: rgba(0,0,0,0.3);
-    backdrop-filter: blur(4px);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     padding: 12px 15px;
     border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.1);
-    width: fit-content;    
-  }
-
-
-  .mission-card-stats-bar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    backdrop-filter: blur(4px);
-    background: rgba(0,0,0,0.3);
-    z-index: -1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    width: fit-content;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    position: relative;
   }
 
   .mission-card-stat-item {
