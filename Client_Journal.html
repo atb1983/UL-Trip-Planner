@@ -284,12 +284,19 @@ function globalUpdateJournalWizardUI() {
   if (btnSkip) btnSkip.classList.toggle('v-hidden', isLast);
   if (btnNext) {
     if (isLast) {
-      btnNext.innerHTML = '🏁 FINISH AND SAVE TRIP';
+      btnNext.innerHTML = '🏁 FINISH & ARCHIVE';
       btnNext.className = 'btn-wizard primary archive-mode';
-    } else {when 
-      btnNext.innerHTML = '⮕';
-      btnNext.className = 'btn-wizard primary icon-only';
+    } else {
+      btnNext.innerHTML = 'NEXT STEP &rarr;';
+      btnNext.className = 'btn-wizard primary';
     }
+  }
+
+  // Reactive Progress Line logic
+  const footer = document.querySelector('.journal-wizard-footer');
+  if (footer && config.activePhases) {
+    const progress = ((window.currentJournalPhaseIdx + 1) / config.activePhases.length) * 100;
+    footer.style.setProperty('--progress', progress + '%');
   }
 
   globalUpdateAdventureNarrativePreview();
@@ -945,12 +952,9 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     
     <!-- Wizard Navigation Footer -->
 <div class="journal-wizard-footer">
-  <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary icon-only" title="Previous Phase">⬅️</button>
-
-  <button id="btn-journal-next" onclick="window.globalHandleJournalNext()" class="btn-wizard primary">⮕</button>
-
-  <button id="btn-journal-skip" onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
-          class="btn-wizard secondary skip-btn icon-only" title="Skip to Finish">⏭️</button>
+  <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary" title="Previous Phase">&larr; PREV</button>
+  <button id="btn-journal-next" onclick="window.globalHandleJournalNext()" class="btn-wizard primary">NEXT STEP &rarr;</button>
+  <button id="btn-journal-skip" onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" class="btn-wizard secondary" title="Skip to Finish">SKIP</button>
 </div>
       </div>
 
@@ -2317,41 +2321,63 @@ function globalRenderTags(tags) {
 
 /* Enhanced Wizard Navigation */
 .journal-wizard-footer {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
   align-items: center;
-  padding: 25px 20px;
+  padding: 30px 20px 25px 20px;
   background: rgba(0, 0, 0, 0.2);
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   margin-top: 10px;
-  gap: 15px;
+  gap: 12px;
+  position: relative;
 }
 
+.journal-wizard-footer::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; height: 2px;
+  background: var(--accent);
+  width: var(--progress, 0%);
+  transition: width 0.4s ease;
+  box-shadow: 0 0 10px var(--accent);
+}
+
+#btn-journal-prev { justify-self: start; }
+#btn-journal-next { justify-self: center; width: 100%; min-width: 140px; }
+#btn-journal-skip { justify-self: end; }
+
 .btn-wizard {
-  height: 54px;
-  min-width: 54px;
-  border-radius: 27px;
+  height: 48px;
+  min-width: 80px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
+  font-weight: 800;
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   border: 1px solid rgba(255, 255, 255, 0.12);
   cursor: pointer;
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
+  font-size: 10px;
 }
 
 .btn-wizard.primary {
   background: var(--accent);
   color: #fff;
   border: none;
-  box-shadow: 0 8px 25px rgba(52, 152, 219, 0.3);
+  box-shadow: 0 6px 20px rgba(52, 152, 219, 0.25);
 }
 
 .btn-wizard.secondary {
-  background: rgba(255, 255, 255, 0.05);
-  color: #888;
+  background: rgba(255, 255, 255, 0.08);
+  color: #aaa;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.btn-wizard.secondary:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 
 .btn-wizard.icon-only { font-size: 20px; padding: 0; }
