@@ -94,6 +94,22 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
 
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
 
+/**
+ * Shared component to render a weather icon with an optional night moon overlay.
+ * Client-side parity with SituationReportView.gs
+ */
+function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
+  const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
+  const moonOverlay = isNight ? `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>` : '';
+  
+  return `
+    <div style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
+      ${icon}
+      ${moonOverlay}
+    </div>`;
+}
+window.globalRenderWeatherIconWithOverlay = globalRenderWeatherIconWithOverlay;
+
 function globalCloseWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
