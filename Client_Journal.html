@@ -280,11 +280,16 @@ function globalUpdateJournalWizardUI() {
   const btnSkip = document.getElementById('btn-journal-skip');
   const isLast = window.currentJournalPhaseIdx === config.activePhases.length - 1;
 
-  if (btnPrev) btnPrev.style.display = window.currentJournalPhaseIdx === 0 ? 'none' : 'flex';
-  if (btnSkip) btnSkip.style.display = isLast ? 'none' : 'flex';
+  if (btnPrev) btnPrev.classList.toggle('v-hidden', window.currentJournalPhaseIdx === 0);
+  if (btnSkip) btnSkip.classList.toggle('v-hidden', isLast);
   if (btnNext) {
-    btnNext.innerHTML = isLast ? '🏁 ARCHIVE TRIP' : 'NEXT PHASE ⮕';
-    btnNext.className = isLast ? 'btn-wizard primary archive-mode' : 'btn-wizard primary';
+    if (isLast) {
+      btnNext.innerHTML = '🏁 FINISH AND SAVE TRIP';
+      btnNext.className = 'btn-wizard primary archive-mode';
+    } else {when 
+      btnNext.innerHTML = '⮕';
+      btnNext.className = 'btn-wizard primary icon-only';
+    }
   }
 
   globalUpdateAdventureNarrativePreview();
@@ -940,12 +945,12 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
     
     <!-- Wizard Navigation Footer -->
 <div class="journal-wizard-footer">
-  <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary">← Back</button>
+  <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary icon-only" title="Previous Phase">⬅️</button>
 
-  <button id="btn-journal-next" onclick="window.globalHandleJournalNext()" class="btn-wizard primary">Next Phase ⮕</button>
+  <button id="btn-journal-next" onclick="window.globalHandleJournalNext()" class="btn-wizard primary">⮕</button>
 
   <button id="btn-journal-skip" onclick="window.globalGoToJournalPhase(window.journalWizardConfig.activePhases.length - 1)" 
-          class="btn-wizard secondary skip-btn" title="Skip to Finish">⏩</button>
+          class="btn-wizard secondary skip-btn icon-only" title="Skip to Finish">⏭️</button>
 </div>
       </div>
 
@@ -1593,11 +1598,15 @@ function globalSaveCurrentTripLog(event) {
   localStorage.setItem('last_active_tab', 'completed');
   // google.script.run.clearMissionState(); // Server-side data preserved per request
 
-  if (typeof createConfetti === 'function') createConfetti();
-  
-  if (typeof showToast === 'function') {
+  // Launch initial celebration sequence! 🥳
+  if (typeof window.globalCreateConfetti === 'function') {
+    window.globalCreateConfetti();
+    setTimeout(() => window.globalCreateConfetti(), 600);
+  }
+
+  if (typeof window.globalShowToast === 'function') {
     localStorage.setItem('mission_just_completed', 'true');
-    showToast("🏁 ADVENTURE SECURED LOCALLY");
+    window.globalShowToast("🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!", "success", 5000);
   }
 
   if (btn) {
@@ -2305,4 +2314,58 @@ function globalRenderTags(tags) {
   color: #3498db;
   border-color: #3498db;
 }
+
+/* Enhanced Wizard Navigation */
+.journal-wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 25px 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  margin-top: 10px;
+  gap: 15px;
+}
+
+.btn-wizard {
+  height: 54px;
+  min-width: 54px;
+  border-radius: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.btn-wizard.primary {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  box-shadow: 0 8px 25px rgba(52, 152, 219, 0.3);
+}
+
+.btn-wizard.secondary {
+  background: rgba(255, 255, 255, 0.05);
+  color: #888;
+}
+
+.btn-wizard.icon-only { font-size: 20px; padding: 0; }
+
+.btn-wizard.archive-mode {
+  flex: 1;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #27ae60, #2ecc71) !important;
+  box-shadow: 0 10px 30px rgba(46, 204, 113, 0.4);
+  font-size: 14px;
+}
+
+.btn-wizard.v-hidden { opacity: 0; pointer-events: none; transform: scale(0.8); }
+
+.btn-wizard:hover { transform: translateY(-4px) scale(1.05); filter: brightness(1.2); }
+.btn-wizard:active { transform: translateY(-1px) scale(0.98); transition-duration: 0.1s; }
 </style>
