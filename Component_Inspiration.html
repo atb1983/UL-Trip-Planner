@@ -113,10 +113,126 @@ function globalGenerateInspiration(hasLastAdventure) {
     inspSlot.style.gap = '10px';
   }
   
-  const handlePlaces = (places) => {
-    // 0. Update Dashboard Badge Count
+  // Function to update the saved locations badge
+  const updateSavedLocationsBadge = (savedPlaces) => {
     const savedBadge = document.getElementById('saved-locations-count-badge');
     if (savedBadge) {
+      const count = (savedPlaces && Array.isArray(savedPlaces)) ? savedPlaces.length : 0;
+      savedBadge.innerText = count;
+      savedBadge.style.display = count > 0 ? 'block' : 'none';
+    }
+  };
+
+  // Always fetch saved places count from the server
+  google.script.run.withSuccessHandler(updateSavedLocationsBadge).getFavoritePlaces();
+
+  const handleInspirationPlaces = (places) => {
+    // The 'places' here are for inspiration, not the saved locations count
+    // The saved locations badge is updated separately above.
+
+    if (!places || places.length === 0) {
+      if (!hasLastAdventure) featuredContainer.classList.add('hidden');
+      return;
+    }
+    featuredContainer.classList.remove('hidden');
+    inspSlot.style.opacity = '1';
+
+    // 1. Establish User Reference Point (Base of Operations from IP-local items)
+    const basePlace = places.find(p => p.isLocal);
+    const userLat = userCoords ? userCoords.lat : (basePlace ? basePlace.lat : null);
+    const userLon = userCoords ? userCoords.lon : (basePlace ? basePlace.lon : null);
+
+    // 2. Calculate Distances and Filter "Too Far" (Max 500km for inspiration)
+    const validPlaces = places.map(p => {
+      if (userLat && userLon && p.lat && p.lon) {
+        p.distAway = window.globalCalculateDistance(userLat, userLon, p.lat, p.lon);
+      }
+      return p;
+    }).filter(p => {
+      if (p.isLocal) return true;
+      if (p.distAway !== undefined && p.distAway !== null) return p.distAway < 500;
+      return true;
+    });
+
+    // 3. Selection Logic: Prefer local/near places 85% of the time
+    const selectionPool = validPlaces.length > 0 ? validPlaces : places;
+    const localPool = selectionPool.filter(p => p.isLocal || (p.distAway && p.distAway < 100));
+    
+    const rand = (localPool.length > 0 && Math.random() < 0.85) 
+      ? localPool[Math.floor(Math.random() * localPool.length)]
+      : selectionPool[Math.floor(Math.random() * selectionPool.length)];
+
+    if (!rand) return; // Exit if no valid location found
+
+    // 4. Adventure Idea Generator
+    const activities = [
+      { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶" },
+      { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️" },
+      { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴" },
+      { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃" }
+    ];
+    const timeOpts = [
+      { label: "today", val: "0" },
+      { label: "tomorrow", val: "1" },
+      { label: "this weekend", val: "2" }
+    ];
+
+    const act = activities[Math.floor(Math.random() * activities.length)];
+    const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
+    const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
+    const city = (rand.name || "Destination").split(',')[0].trim();
+    
+    // Highlighting key trip parameters for better scanability
+    const adventureIdea = `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`;
+    
+    // 5. Proximity & Travel Metadata
+    const distanceVal = Math.round(rand.distAway || 0);
+    const distanceLabel = (distanceVal > 0) ? `<span class="inspiration-travel-pill">📍 ${distanceVal}km</span>` : '';
+    
+    let travelInfo = [];
+    if (distanceVal > 0) {
+      // Always show car travel time
+      travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'car'));
+      // Show cycling time only for reasonable distances (< 50km)
+      if (distanceVal < 50) travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'cycle'));
+    }
+    const travelLabel = travelInfo.map(t => `<span class="inspiration-travel-pill">${t}</span>`).join(' ');
+
+    const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${(rand.name || "DESTINATION").split(',')[0].toUpperCase()}`;
+
+    // Fallback Image logic to prevent 404s from Unsplash external links
+    const fallbackImg = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
+    // Priority: Specific Landmark Image -> Activity Mood Image -> System Fallback
+    const safeImg = rand.img || act.img || fallbackImg;
+    
+    const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
+    inspSlot.innerHTML = `
+      <div class="featured-inspiration-card" style="background: linear-gradient(rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.95) 100%), url('${safeImg}'), url('${fallbackImg}'); background-size: cover; background-position: center;" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val.replace(/'/g, "\\'")}', '${time.val}')">
+         <div style="position: absolute; top: 10px; left: 12px; font-size: 10px; font-weight: 800; color: #fff; background: rgba(52, 152, 219, 0.6); padding: 3px 14px; border-radius: 12px; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); letter-spacing: 0.5px; width: fit-content;">✨ INSPIRATION</div>
+         
+         <div class="insp-content-left" style="flex: 1; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; margin-top: 15px;">
+            <div style="font-size: 9px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 0.8px; line-height: 1.3;">${fromToLabel}</div>
+            <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8); line-height: 1.2; margin: 4px 0;">${act.icon} ${adventureIdea}</div>
+            <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; cursor: help;">
+               ${distanceLabel}
+               ${travelLabel}
+               <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance. Click the card to auto-populate the setup wizard.</div>
+            </div>
+         </div>
+         
+         <div class="insp-cta-btn">🚀 START ADVENTURE</div>
+
+         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 10px; right: 12px; z-index: 10; width:26px; height:26px; background:rgba(0,0,0,0.5); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; border:1px solid rgba(255,255,255,0.1);" title="Refresh Suggestion">🔄</div>
+      </div>
+    `;
+  };
+  
+  if (cached) { // This cached is for nearby_inspiration_cache
+    handleInspirationPlaces(JSON.parse(cached));
+  } else {
+    google.script.run.withSuccessHandler(handleInspirationPlaces).getFavoritePlaces();
+  }
+}
       const count = (places && Array.isArray(places)) ? places.length : 0;
       savedBadge.innerText = count;
       savedBadge.style.display = count > 0 ? 'block' : 'none';
