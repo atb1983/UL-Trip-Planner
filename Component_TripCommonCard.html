@@ -190,8 +190,13 @@ function _renderCardStatsBar(r, isDashboard) {
 function _renderCardWeather(r) {
   if (!r.weather?.current) return '';
   const cur = r.weather.current;
-  const isNight = r.weather.dt < r.weather.sunriseRaw || r.weather.dt > r.weather.sunsetRaw;
-  const weatherIcon = window.globalGetWeatherEmoji(cur.condition, isNight, cur.temp);
+  const isNight = r.weather.dt < (r.weather.sunriseRaw || 0) || r.weather.dt > (r.weather.sunsetRaw || 0);
+  
+  const fSum = r.briefing?.forecastSummary;
+  const pulseClass = fSum?.animationClass || '';
+
+  // Get the base weather icon (ignoring night) so the moon can be rendered as an overlay
+  const weatherIcon = window.globalGetWeatherEmoji(cur.condition, false, cur.temp);
   const fullWeatherTooltip = r.gearLogistics?.weatherTooltip || `Temp: ${cur.temp}°C, Condition: ${cur.condition}`;
   const badgesHtml = (r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || "");
 
@@ -199,7 +204,10 @@ function _renderCardWeather(r) {
     <div class="mission-card-weather-summary" style="position: relative;">
       <div style="position: relative; display: flex; align-items: center; justify-content: center;">
         ${badgesHtml ? `<div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; gap: 4px; z-index: 20;">${badgesHtml}</div>` : ''}
-        <span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 42px; line-height: 1;">${weatherIcon}<div class="custom-tooltip" style="width: 250px;">${fullWeatherTooltip}</div></span>
+        <span class="has-tooltip ${pulseClass}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1;">
+          ${window.globalRenderWeatherIconWithOverlay(weatherIcon, isNight, '42px')}
+          <div class="custom-tooltip" style="width: 250px;">${fullWeatherTooltip}</div>
+        </span>
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px;">${Math.round(cur.temp)}° ${cur.condition}</span>

@@ -112,6 +112,13 @@ function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
 }
 
 /**
+ * Global helper to render a weather icon with an optional night moon overlay.
+ */
+function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
+  return SituationReportView.renderWeatherIconWithOverlay(icon, isNight, size, extraStyles);
+}
+
+/**
  * AppGlobals: RPC Entry points, Error Handling, and Session Management
  */
 const ErrorHandler = {
