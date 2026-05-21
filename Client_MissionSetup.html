@@ -76,19 +76,6 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
-      // Initialize Shared Location Detection for Step 2
-      if (typeof globalInitLocationDetection === 'function') {
-        const locIn = document.getElementById('loc-in');
-        const locIcon = document.getElementById('loc-input-type-icon');
-        const locValidate = document.getElementById('loc-validate-btn');
-        const locGps = document.getElementById('gps-btn');
-        
-        globalInitLocationDetection(locIn, locIcon, locValidate, locGps, (res) => {
-          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
-          localStorage.setItem('user_location_name', res.name);
-        });
-      }
-
       const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
       if (window.isMissionLocked && deployedAtFromLocalStorage) {
         if (state.result) state.result.deployedAt = deployedAtFromLocalStorage;
@@ -96,7 +83,23 @@ window.addEventListener('load', function() {
         if (deployedAtEl) deployedAtEl.innerText = deployedAtFromLocalStorage;
       }
 
+      const locIn = document.getElementById('loc-in');
+      const cachedName = localStorage.getItem('user_location_name');
+      const cachedCoords = localStorage.getItem('user_location_coords');
+
       if (!state || !state.params) { // Check for state.params as a more robust indicator
+        // Restore Adventure Base if mission parameters are fresh/missing
+        if (locIn && cachedName && cachedCoords && cachedName !== "null" && cachedCoords !== "null") {
+          try {
+            const c = JSON.parse(cachedCoords);
+            locIn.value = cachedName;
+            locIn.dataset.validated = 'true';
+            locIn.dataset.lat = c.lat;
+            locIn.dataset.lon = c.lon;
+            locIn.dataset.resolvedName = cachedName;
+          } catch(e) {}
+        }
+
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
@@ -108,7 +111,21 @@ window.addEventListener('load', function() {
 
         if (p) {
           globalSetActivity(p.activity || "Hiking 🏔️");
-          document.getElementById('loc-in').value = p.cityInput || "";
+
+          const effectiveLoc = p.cityInput || (cachedName && cachedName !== "null" ? cachedName : "") || "";
+          if (locIn) locIn.value = effectiveLoc;
+
+          // Persistent Verification: Sync status if location matches the verified Adventure Base
+          if (cachedName && effectiveLoc === cachedName && cachedCoords && cachedCoords !== "null") {
+            try {
+              const c = JSON.parse(cachedCoords);
+              locIn.dataset.validated = 'true';
+              locIn.dataset.lat = c.lat;
+              locIn.dataset.lon = c.lon;
+              locIn.dataset.resolvedName = cachedName;
+            } catch(e) {}
+          }
+
           globalToggleClearBtn();
           globalSetForecastSource(p.weatherMode || "live"); // No change here
           globalSetStartDate(p.startDate || "0");
@@ -188,6 +205,18 @@ window.addEventListener('load', function() {
           updateActiveMissionSummaryCard(null);
           globalUpdateActiveMissionBadgeVisibility();
         }
+      }
+
+      // Initialize Shared Location Detection for Step 2 with hydrated verification metadata
+      if (typeof globalInitLocationDetection === 'function') {
+        const locIcon = document.getElementById('loc-input-type-icon');
+        const locValidate = document.getElementById('loc-validate-btn');
+        const locGps = document.getElementById('gps-btn');
+        
+        globalInitLocationDetection(locIn, locIcon, locValidate, locGps, (res) => {
+          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
+          localStorage.setItem('user_location_name', res.name);
+        });
       }
     }) // No change here
     .withFailureHandler(globalHandleGlobalError)
