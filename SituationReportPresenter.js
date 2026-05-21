@@ -186,7 +186,7 @@ const SituationReportPresenter = {
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
 
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score);
+    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
@@ -251,6 +251,7 @@ const SituationReportPresenter = {
           condition: weather.check.condition || "Clear", 
           icon: globalGetWeatherEmoji(weather.check.condition, false, weather.check.temp),
           isNight: nightContext.isCurrentlyNight,
+          daylightRemaining: daylightInfo,
           event: astro.activeEvents.length > 0 ? { 
             name: astro.activeEvents[0].name, 
             type: astro.activeEvents[0].type,

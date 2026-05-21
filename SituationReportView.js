@@ -92,18 +92,63 @@ const SituationReportView = {
     const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
     return cfg.color;
   },
+  /**
+   * Specialized helper to resolve the emoji and render it with a status overlay (Moon/Timer).
+   * Optionally appends the "Time Window" status banner if daylightRemaining is provided.
+   * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
+   */
+  renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
+    const emoji = WeatherProcessingService.getWeatherEmoji(condition, false, temp);
+    let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
+    
+    if (tooltipHtml) {
+      iconHtml = `<span class="has-tooltip ${extraClasses}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">${iconHtml}<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div></span>`;
+    }
+    
+    if (daylightRemaining) {
+      return iconHtml + this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
+    }
+    return iconHtml;
+  },
 
   /**
-   * Shared component to render a weather icon with an optional night moon overlay.
+   * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
-  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
-    const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
-    const moonOverlay = isNight ? `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>` : '';
+  renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
+    if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
+    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
+    const icon = isCountdown ? "⏱️" : "☀️";
+    const color = isNight ? "#a29bfe" : "#3498db";
     
+    return `
+      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 9px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${label}</span>
+          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${remaining}</span>
+        </div>
+        <span style="font-size: 20px; opacity: 0.6;">${icon}</span>
+      </div>`;
+  },
+
+
+  /**
+   * Shared component to render a weather icon with an optional night moon or countdown overlay.
+   */
+  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
+    const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
+    const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
+    
+    let overlay = '';
+    if (isCountdown) {
+      overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">⏱️</span>`;
+    } else if (isNight) {
+      overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
+    }
+
     return `
       <div style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
         ${icon}
-        ${moonOverlay}
+        ${overlay}
       </div>`;
   },
 
@@ -493,23 +538,32 @@ const SituationReportView = {
     </script>`;
   },
 
-  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}) {
-    const emoji = WeatherProcessingService.getWeatherEmoji(current.condition, false, current.temp);
+  /**
+   * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
+   */
+  renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
+    if (!remaining || (isNight && !isCountdown)) return "";
+    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
+    const icon = isCountdown ? "⏱️" : "☀️";
+    const color = isNight ? "#a29bfe" : "#3498db";
+    
+    return `
+      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 9px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${label}</span>
+          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${remaining}</span>
+        </div>
+        <span style="font-size: 20px; opacity: 0.6;">${icon}</span>
+      </div>`;
+  },
+
+  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}) {
+    const tooltip = forecastSummary?.tooltipSection || "";
+    const pulseClass = forecastSummary?.animationClass || "";
     const hasHazard = nextChangeText.includes('style="color:');
 
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
-
-    const daylightLabel = isCountdown ? "STARTING WINDOW" : (isNight ? "NIGHT WINDOW" : "DAYLIGHT WINDOW");
-    const daylightIcon = isCountdown ? "⏱️" : (isNight ? "🌙" : "☀️");
-    const accentColor = isNight ? "#a29bfe" : "#3498db";
-    const daylightHtml = daylightRemaining ? `
-      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${accentColor}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-        <div style="display: flex; flex-direction: column;">
-          <span style="font-size: 9px; font-weight: 900; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1px;">${daylightLabel}</span>
-          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
-        </div>
-        <span style="font-size: 20px; opacity: 0.6;">${daylightIcon}</span>
-      </div>` : "";
+    const daylightHtml = this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
 
     const content = `
       <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 14px;">
@@ -526,7 +580,7 @@ const SituationReportView = {
 
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            ${this.renderWeatherIconWithOverlay(emoji, isNight, '42px', 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));')}
+            ${this.renderWeatherIcon(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, "", tooltip, pulseClass)}
             <div>
               <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
               <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
