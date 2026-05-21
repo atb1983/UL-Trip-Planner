@@ -1548,6 +1548,7 @@ function globalApplyStepTransition(stepNumber) {
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
   if (stepNumber === 2) window.globalRenderRecentLocations();
+  if (stepNumber === 1) window.globalRenderSetupStep1MissionCard();
 
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change

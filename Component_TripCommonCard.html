@@ -19,6 +19,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
     tags = [],
     isDashboard = false,
     showShuffle = true,
+    isSetupStep1 = false, // New parameter for Step 1 rendering
     actionButtonsHtml = "" 
   } = options;
 
@@ -46,7 +47,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" 
               ${isLocked ? '' : `onclick="globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')"`} 
               class="mission-card-title ${isLocked ? '' : 'has-tooltip'}"
-              style="cursor: ${isLocked ? 'default' : 'pointer'}">
+              style="cursor: ${isLocked ? 'default' : 'pointer'};">
             ${titleText}${mockBadge}
             ${isLocked ? '' : '<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div>'}
           </h3>
@@ -131,7 +132,7 @@ function _renderCardMeta(r, isMock, isLocked = false) {
 /**
  * Sub-Renderer: Mission Specs (Window, Duration, Crew)
  */
-function _renderCardSpecs(r, isLocked = false) {
+function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
   if (!r.briefing) return '';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
   return `
