@@ -347,10 +347,10 @@ window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable a
  * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
  */
 function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = false) {
-  if (!daylightRemaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
+  if (!daylightRemaining || !isCountdown) return ""; // Only show banner for future mission countdowns
   
-  const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
-  const icon = isCountdown ? "⏱️" : "☀️";
+  const label = "STARTING WINDOW";
+  const icon = "⏱️";
   const color = isNight ? "#a29bfe" : "#3498db";
   
   return `
