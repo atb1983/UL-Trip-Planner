@@ -850,9 +850,9 @@ const SituationReportView = {
 
         timelineHtml += `
           <div class="pulse-row" style="font-size: 12px; padding: 6px 10px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-            <span style="font-size: 12px;">${sevIcon}</span>
-            <b class="time-jump-btn" onclick="globalJumpToForecastTime('${dInfo.date}')" style="font-family: monospace; opacity: 0.7; min-width: 80px;" title="View in Detailed Forecast">${time}</b>
-            <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.LG};">${displayIcon}</span>
+            <span style="font-size: 12px; flex: 0 0 16px; text-align: center;">${sevIcon}</span>
+            <b class="time-jump-btn" onclick="globalJumpToForecastTime('${dInfo.date}')" style="font-family: monospace; opacity: 0.7; min-width: 130px; display: inline-block;" title="View in Detailed Forecast">${time}</b>
+            <span style="font-size: ${TYPOGRAPHY.FONT_SIZES.LG}; flex: 0 0 24px; text-align: center;">${displayIcon}</span>
             <span style="color: ${g.color}; font-weight: 700;">${g.type || "Stable"}${tStr}</span>
           </div>`;
       });
