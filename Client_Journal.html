@@ -1588,7 +1588,9 @@ function globalSaveCurrentTripLog(event) {
   // CLEANUP: Purge active session data from local storage now that it is archived.
   // This prevents the "Ghost Resume" bug where the trip reloads automatically on restart.
   localStorage.removeItem('lastApiResult');
+  lastApiResult = null; // Purge global variable to signal mission inactivity
   localStorage.removeItem('is_mission_locked');
+  window.isMissionLocked = false; // Reset global lock state
   localStorage.removeItem('mission_deployed_at');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('journal_mode');
