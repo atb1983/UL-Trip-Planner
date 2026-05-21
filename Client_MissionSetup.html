@@ -104,6 +104,7 @@ window.addEventListener('load', function() {
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
         if (showDashboard) globalRefreshDashboardExtras();
+        _updateDashboardDynamicGreeting();
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
@@ -165,6 +166,7 @@ window.addEventListener('load', function() {
               globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
+              _updateDashboardDynamicGreeting();
             } else {
               globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
@@ -191,6 +193,7 @@ window.addEventListener('load', function() {
               globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
+              _updateDashboardDynamicGreeting();
           }
           globalUpdateActiveMissionBadgeVisibility();
         } else {
@@ -203,6 +206,7 @@ window.addEventListener('load', function() {
           globalRefreshDashboardExtras();
           globalDisplayMissionCompletedStatus();
           updateActiveMissionSummaryCard(null);
+          _updateDashboardDynamicGreeting();
           globalUpdateActiveMissionBadgeVisibility();
         }
       }
@@ -222,6 +226,50 @@ window.addEventListener('load', function() {
     .withFailureHandler(globalHandleGlobalError)
     .getLastMissionState();
 });
+
+/**
+ * UX: Updates the dashboard greeting based on time of day and user history.
+ */
+function _updateDashboardDynamicGreeting() {
+  const titleEl = document.getElementById('dashboard-title');
+  const iconEl = document.getElementById('dashboard-welcome-icon');
+  if (!titleEl || !iconEl) return;
+
+  const hour = new Date().getHours();
+  let greeting = "Trip Dashboard";
+  let icon = "🏔️";
+
+  if (hour < 12) { greeting = "Good Morning, Scout"; icon = "🌄"; }
+  else if (hour < 18) { greeting = "Good Afternoon, Explorer"; icon = "☀️"; }
+  else { greeting = "Good Evening, Voyager"; icon = "🌌"; }
+
+  const logs = journalRepo.getAll();
+  if (logs.length > 5) {
+    greeting = greeting.replace(/Scout|Explorer|Voyager/, "Pathfinder");
+  }
+
+  titleEl.innerText = greeting.toUpperCase();
+  iconEl.innerText = icon;
+
+  // Hydrate Base Weather Widget if coordinates are available
+  const cachedName = localStorage.getItem('user_location_name');
+  const cachedCoords = localStorage.getItem('user_location_coords');
+  if (cachedName && cachedCoords && cachedName !== "null") {
+    const widget = document.getElementById('base-weather-widget');
+    const iconSpot = document.getElementById('base-weather-icon');
+    const tempSpot = document.getElementById('base-weather-temp');
+    const locSpot = document.getElementById('base-weather-loc');
+
+    // If we have a recent result for the same location, use it to populate the "home" widget
+    if (widget && lastApiResult?.weather?.current && cachedName === lastApiResult.weather.location) {
+      widget.classList.remove('hidden');
+      const isNight = window.globalIsNight ? window.globalIsNight(lastApiResult.weather) : false;
+      iconSpot.innerText = globalGetWeatherEmoji(lastApiResult.weather.current.condition, isNight);
+      tempSpot.innerText = Math.round(lastApiResult.weather.current.temp) + '°C';
+      locSpot.innerText = cachedName.split(',')[0];
+    }
+  }
+}
 
 /**
  * Dashboard Actions for Step 0
@@ -542,7 +590,12 @@ function globalRefreshDashboardExtras() {
     ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
     : 0;
 
-  statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips`;
+  // Calculate Momentum: trips in the last 30 days
+  const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
+  const recentTrips = logs.filter(l => l.timestamp > thirtyDaysAgo).length;
+  const streakText = recentTrips > 0 ? ` • ${recentTrips} this month 🔥` : '';
+
+  statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips${streakText}`;
   
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   if (statsTooltip) {
