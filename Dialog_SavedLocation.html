@@ -366,14 +366,20 @@
     </div>
 
 
+    <!-- Validation Prompt (Visible when tabs are hidden) -->
+    <div id="validation-prompt" style="padding: 40px 20px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
+       <div style="font-size: 32px; margin-bottom: 15px;">📍</div>
+       Please verify your <b>Adventure Base</b> above<br>to unlock your favorites and discovery tools.
+    </div>
+
     <!-- Main Tab Navigation -->
-    <div class="tab-navigation">
+    <div class="tab-navigation hidden">
       <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')" title="View your collection of favorites">⭐ My Favorites</button>
       <button id="tab-btn-discovery" class="tab-btn discovery" onclick="window.globalBucketActions.globalSwitchTab('discovery')" title="Search for interesting spots nearby">🛰️ Explore Nearby</button>
     </div>
 
     <!-- VIEW 1: SAVED LOCATIONS -->
-    <div id="view-saved">
+    <div id="view-saved" class="hidden">
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
         <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0; gap: 10px;">
           <label class="input-label" for="locationInput"><span id="locationInputIcon">📍</span> Your new location</label>
@@ -570,7 +576,12 @@
          */
         globalHandleCenterChange(val) {
           const clearBtn = document.getElementById('modal-clear-ref');
+          const input = document.getElementById('modalRefInput');
           if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
+          if (!val) {
+            if (input) input.dataset.validated = 'false';
+            this.globalHideTabs();
+          }
         },
 
         CACHE_KEY_DISCOVERY: 'cached_discovery_items',
@@ -657,6 +668,12 @@
             localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
             localStorage.setItem('user_location_name', res.name);
             this.globalRender();
+            this.globalShowTabs();
+          });
+
+          modalRefInput.addEventListener('input', () => {
+            // Hide UI if validation is broken during typing
+            if (modalRefInput.dataset.validated !== 'true') this.globalHideTabs();
           });
 
           // UI Sync: Ensure clear button visibility matches pre-filled state
@@ -674,6 +691,11 @@
             this.state.items = Array.isArray(places) ? places : [];
 
             this.globalRender(newItemName);
+
+            // Auto-reveal if we entered the dialog with a pre-validated location
+            if (modalRefInput.dataset.validated === 'true') {
+              this.globalShowTabs();
+            }
           }).withFailureHandler(err => this.showError(err.message))
             .getFavoritePlaces(
               this.state.coords ? this.state.coords.lat : null, 
