@@ -48,6 +48,7 @@ const SituationReportView = {
    * Wraps multiple advice rows into a themed category group.
    */
   renderAdviceGroup(type, rowsHtml) {
+    // No change here
     const typeToLabel = {
       'warning': '🚨 Safety Alerts',
       'weather': '🌦️ Weather Info',
@@ -98,6 +99,7 @@ const SituationReportView = {
    * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
    */
   renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
+    // No change here
     const emoji = globalGetWeatherEmoji(condition, false, temp);
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
     
@@ -126,6 +128,7 @@ const SituationReportView = {
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
+    // No change here
     if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
     const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
     const icon = isCountdown ? "⏱️" : "☀️";
@@ -145,6 +148,7 @@ const SituationReportView = {
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
    */
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
+    // No change here
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
     const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
     
@@ -166,6 +170,7 @@ const SituationReportView = {
    * Shared component to render a weather metric with appropriate styling and warning icons.
    */
   renderWeatherMetric(val, type, options = {}) {
+    // No change here
     const { label = "", suffix = "", extraStyle = "", iconStyle = "" } = options;
     const style = this._getWeatherMetricStyle(val, type);
     const icon = this._getWeatherMetricIcon(val, type);
@@ -176,6 +181,7 @@ const SituationReportView = {
   },
 
   _getCategoryStyles(category, useDefault = false) {
+    // No change here
     if (useDefault) return { color: 'var(--accent)', background: 'transparent' };
     
     const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
@@ -195,6 +201,7 @@ const SituationReportView = {
    * Renders a "Trip Ready" indicator card for the Gear tab.
    */
   renderTripReadyIndicator(isComplete, bgImg = "") {
+    // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
     const bgStyle = bgImg ? `background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}99, ${THEME.PALETTE.BLACK_DEEP}CC), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, ${THEME.PALETTE.GREEN}26, ${THEME.SEMANTIC.BG_GLASS.replace('0.25', '0.4')});`;
@@ -213,6 +220,7 @@ const SituationReportView = {
    * Wraps a gear item name with a packable icon for the UI tables.
    */
   renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "", containerId ) {
+    // No change here
     if (!name || name === "-") return name;
 
     const activeClass = isPacked ? 'active' : '';
@@ -255,6 +263,7 @@ const SituationReportView = {
    * Renders the Gear Logic Manager table for the Settings UI.
    */
   renderGearLogicManager(rules) {
+    // No change here
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
     const safetyColor = APP_CONSTANTS.GEAR_CATEGORIES['safety'].color;
@@ -315,6 +324,7 @@ const SituationReportView = {
    * Renders the astronomical solar ribbon for the weather card.
    */
   renderSolarRibbon(w) {
+    // No change here
     if (!w || w.sunriseRaw === undefined) return "";
     const now = Math.floor(Date.now() / 1000);
     const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
@@ -342,7 +352,7 @@ const SituationReportView = {
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
           <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Evening')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
           <span class="solar-times" style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
-             ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
+             🌄 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
           </span>
         </div>
         <div style="height: 6px; background: ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
@@ -356,6 +366,7 @@ const SituationReportView = {
    * Returns specific CSS styles for weather metrics based on safety thresholds.
    */
   _getWeatherMetricStyle(val, type) {
+    // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     if (type === 'temp' || type === 'feel') {
       if (val <= T.THERMAL_CRITICAL_LOW) return `color: ${THEME.PALETTE.BLUE_MAIN}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
@@ -381,6 +392,7 @@ const SituationReportView = {
    * Returns a warning icon if a weather metric exceeds safety thresholds.
    */
   _getWeatherMetricIcon(val, type) {
+    // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     if (type === 'temp' || type === 'feel') {
       if (val <= T.THERMAL_CRITICAL_LOW || val >= T.THERMAL_CRITICAL_HIGH) return '🚨';
@@ -402,6 +414,7 @@ const SituationReportView = {
    * Adaptive Layout: Switches from a fixed grid (2-3 items) to horizontal scroll (4+ items).
    */
   renderWeatherBriefingGrid(cols) {
+    // No change here
     if (!cols || cols.length === 0) return "";
 
     const isAdaptive = cols.length <= 3;
@@ -552,6 +565,7 @@ const SituationReportView = {
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
+    // No change here
     if (!remaining || !isCountdown) return "";
     const label = "STARTING WINDOW";
     const icon = "⏱️";
@@ -629,6 +643,7 @@ const SituationReportView = {
     const isOptimal = score.color === '#2ecc71';
 
     // 1. Unified Status Header (Current weather, Score, and Window info)
+    // No change here
     const scoreBadge = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px solid ${score.color}33;">
         <div style="display: flex; flex-direction: column;">
@@ -673,6 +688,7 @@ const SituationReportView = {
             </div>`;
     }
 
+    // This is the main loop that needs modification
     dateLabels.forEach((dInfo, i) => {
       const hazards = hazardsByDate[dInfo.date] || [];
       let maxSev = 0, headerColor = "";
@@ -711,42 +727,126 @@ const SituationReportView = {
         </div>`;
 
       const groups = [];
-      hazards.forEach(h => {
-        const type = h.sev.reason.replace(/\(-?\d+º\)/g, '').trim();
-        const tMatch = h.sev.reason.match(/\((-?\d+)º\)/);
+      // Combine all events for the day, including new time-based ones
+      let allEventsForDay = [];
+      hazards.forEach(hazard => {
+        allEventsForDay.push({ ...hazard, isDistinctEvent: false });
+      });
+
+      if (dayData) {
+        // Add Sunrise event
+        allEventsForDay.push({
+          time: dayData.sunrise,
+          sev: {
+            reason: "Daylight Arrives",
+            color: THEME.PALETTE.GOLD,
+            severity: 0
+          },
+          isDistinctEvent: true
+        });
+        // Add Sunset event
+        allEventsForDay.push({
+          time: dayData.sunset,
+          sev: {
+            reason: "Night Arrives",
+            color: THEME.PALETTE.PURPLE_SOFT,
+            severity: 0
+          },
+          isDistinctEvent: true
+        });
+        // Add Peak Temp event
+        allEventsForDay.push({
+          time: dayData.peakTime,
+          sev: {
+            reason: `Peak Temp (${Math.round(dayData.peak.temp)}º)`,
+            color: THEME.PALETTE.RED,
+            severity: 0
+          },
+          temp: dayData.peak.temp,
+          isDistinctEvent: true
+        });
+        // Add Min Temp event
+        allEventsForDay.push({
+          time: dayData.coldTime,
+          sev: {
+            reason: `Min Temp (${Math.round(dayData.cold.temp)}º)`,
+            color: THEME.PALETTE.BLUE_MAIN,
+            severity: 0
+          },
+          temp: dayData.cold.temp,
+          isDistinctEvent: true
+        });
+      }
+
+      // Sort all events for the day chronologically
+      allEventsForDay.sort((a, b) => {
+        const timeA = this._parseTimeAsMinutes(a.time);
+        const timeB = this._parseTimeAsMinutes(b.time);
+        return timeA - timeB;
+      });
+
+      // Now, process all sorted events into renderable groups, respecting distinct events
+      allEventsForDay.forEach(event => {
+        const type = event.sev.reason.replace(/\(-?\d+º\)/g, '').trim();
+        const tMatch = event.sev.reason.match(/\((-?\d+)º\)/);
         const temp = tMatch ? parseInt(tMatch[1]) : null;
 
-        if (groups.length > 0) {
-          const last = groups[groups.length - 1];
-          if (last.type === type && last.color === h.sev.color && last.temp === temp) {
-            last.end = h.time;
-            last.maxSev = Math.max(last.maxSev || 0, h.sev.severity);
+        if (event.isDistinctEvent) {
+          groups.push({
+            start: event.time,
+            end: event.time,
+            type: type,
+            color: event.sev.color,
+            temp: event.temp, // For peak/min temp
+            min: temp,
+            max: temp,
+            maxSev: event.sev.severity,
+            isDistinctEvent: true
+          });
+        } else {
+          const last = groups.length > 0 ? groups[groups.length - 1] : null;
+          // Only group if the last event is not distinct and matches type/color
+          if (last && !last.isDistinctEvent && last.type === type && last.color === event.sev.color) {
+            last.end = event.time;
+            last.maxSev = Math.max(last.maxSev || 0, event.sev.severity);
             if (temp !== null) {
               last.min = Math.min(last.min, temp);
               last.max = Math.max(last.max, temp);
             }
-            return;
+          } else {
+            groups.push({
+              start: event.time,
+              end: event.time,
+              type: type,
+              color: event.sev.color,
+              temp: temp,
+              min: temp,
+              max: temp,
+              maxSev: event.sev.severity,
+              isDistinctEvent: false
+            });
           }
         }
-        groups.push({ start: h.time, end: h.time, type, color: h.sev.color, temp: temp, min: temp, max: temp, maxSev: h.sev.severity });
       });
 
       timelineHtml += `<div style="display: flex; flex-direction: column; gap: 4px;">`;
       groups.forEach((g) => {
         const time = g.start === g.end ? g.start : `${g.start} to ${g.end}`;
-        const tStr = g.temp !== null ? ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)` : "";
-        const sevIcon = g.maxSev === 2 ? '🚨' : '⚠️';
+        let tStr = "";
+        if (g.isDistinctEvent && g.type.includes("Temp")) {
+          // Temperature is already part of the type string for distinct temp events
+          tStr = "";
+        } else if (g.min !== null && g.max !== null && g.min !== undefined && g.max !== undefined) {
+          tStr = ` (${g.min === g.max ? g.min : g.min + 'º...' + g.max}º)`;
+        }
 
-        const getHazardIcon = (type) => {
-          const t = (type || "").toLowerCase();
-          if (t.includes('rain')) return '🌧️';
-          if (t.includes('wind') || t.includes('breezy')) return '💨';
-          if (t.includes('heat') || t.includes('warm') || t.includes('hot')) return '🌡️';
-          if (t.includes('freezing') || t.includes('chill') || t.includes('cold')) return '❄️';
-          if (t.includes('storm') || t.includes('thunder')) return '⛈️';
-          if (t.includes('fog') || t.includes('mist')) return '🌫️';
-          return '⚠️';
-        };
+        const sevIcon = g.maxSev === 2 ? '🚨' : (g.maxSev === 1 ? '⚠️' : '');
+        let displayIcon = '';
+        if (g.type === "Daylight Arrives") displayIcon = '☀️';
+        else if (g.type === "Night Arrives") displayIcon = '🌙';
+        else if (g.type.includes("Peak Temp")) displayIcon = '🌡️';
+        else if (g.type.includes("Min Temp")) displayIcon = '🥶';
+        else displayIcon = this._getHazardIcon(g.type);
 
         timelineHtml += `
           <div class="pulse-row" style="font-size: 12px; padding: 6px 10px; background: rgba(255,255,255,0.05); border-radius: 6px; border: 1px solid rgba(255,255,255,0.03); display: flex; align-items: center; gap: 10px; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
@@ -794,6 +894,31 @@ const SituationReportView = {
     return `
       <div style="margin-top:2px;">${timelineHtml}</div>
     `;
+  },
+
+  /**
+   * Helper to convert "HH:MM" time string to minutes from midnight for sorting.
+   * @param {string} timeStr - Time string in "HH:MM" format.
+   * @returns {number} Minutes from midnight.
+   */
+  _parseTimeAsMinutes(timeStr) {
+    if (!timeStr) return 0;
+    const [hours, minutes] = timeStr.split(':').map(Number);
+    return (hours * 60) + minutes;
+  },
+
+  _getHazardIcon(type) {
+    const t = (type || "").toLowerCase();
+    if (t.includes('rain')) return '🌧️';
+    if (t.includes('wind') || t.includes('breezy')) return '💨';
+    if (t.includes('heat') || t.includes('warm') || t.includes('hot')) return '🌡️';
+    if (t.includes('freezing') || t.includes('chill') || t.includes('cold')) return '❄️';
+    if (t.includes('storm') || t.includes('thunder')) return '⛈️';
+    if (t.includes('fog') || t.includes('mist')) return '🌫️';
+    if (t.includes('daylight')) return '☀️';
+    if (t.includes('night')) return '🌙';
+    if (t.includes('temp')) return '🌡️';
+    return '⚠️';
   },
 
   renderVisibilityContent(data) {
