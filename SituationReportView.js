@@ -459,14 +459,18 @@ const SituationReportView = {
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-          <div style="font-size: 11px; font-weight: 900; color: ${accent}; margin-bottom: 2px; letter-spacing: 0.5px; text-transform: uppercase;">${c.label}</div>
-          ${c.time ? `<div style="font-size: 10px; opacity: 0.4; margin-bottom: 6px;">${c.time}</div>` : `<div style="height: 14px;"></div>`}
-          <div style="margin: 4px 0;">
+        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+          <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
+          <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
+          <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">
             ${this.renderWeatherIconWithOverlay(c.icon, c.isNight, isAdaptive ? '34px' : '26px')}
           </div>
-          <div style="margin-bottom: 2px;">${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}</div>
-          <div style="margin-bottom: 8px;">${this.renderWeatherMetric(fVal, 'feel', { label: 'Feels ', suffix: '°C', extraStyle: 'font-size: 11px; opacity: 0.6; font-style: italic;', iconStyle: 'font-size: 8px;' })}</div>
+          <div style="height: ${isAdaptive ? '32px' : '26px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">
+            ${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}
+          </div>
+          <div style="height: 18px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+            ${this.renderWeatherMetric(fVal, 'feel', { label: 'Feels ', suffix: '°C', extraStyle: 'font-size: 11px; opacity: 0.6; font-style: italic;', iconStyle: 'font-size: 8px;' })}
+          </div>
           <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
             <div>${this.renderWeatherMetric(wVal, 'wind', { label: '💨 ', suffix: 'km/h' })}</div>
             <div>${this.renderWeatherMetric(rVal, 'rain', { label: '🌧️ ', suffix: '%' })}</div>
