@@ -1549,6 +1549,11 @@ function globalApplyStepTransition(stepNumber) {
   
   if (stepNumber === 2) window.globalRenderRecentLocations();
   if (stepNumber === 1) window.globalRenderSetupStep1MissionCard();
+  
+  // Ensure dashboard metrics and favorite counters are fresh when returning to the Home screen
+  if (stepNumber === 0 && typeof window.globalRefreshDashboardExtras === 'function') {
+    window.globalRefreshDashboardExtras();
+  }
 
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change
@@ -1901,6 +1906,13 @@ window.globalShowWebAppModal = globalShowWebAppModal;
 function globalCloseWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
+  
+  // Always refresh dashboard counters if closing a modal while on the home screen (Step 0)
+  const step0 = document.getElementById('step-0');
+  if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
+    window.globalRefreshDashboardExtras();
+  }
+
   if (needsRefresh) {
     window.process(true); // Auto-refresh results in case weights were modified
   }
@@ -2581,7 +2593,7 @@ function globalOpenLocationQuickEditor(event) {
         <div style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: 48px;">
           <span id="quick-loc-input-type-icon" style="opacity: 0.5; font-size: 16px; transition: all 0.3s ease;">🔍</span>
           <input type="text" id="quick-loc-in" placeholder="Enter city or coordinates..." class="location-input" autocomplete="off" value="${currentLocation}" style="flex: 1; background: transparent !important; border: none !important; color: #fff; font-size: 15px; outline: none; padding: 0; height: 100%;">
-          <span id="quick-clear-loc-btn" onclick="document.getElementById('quick-loc-in').value=''; this.style.display='none';" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
+          <span id="quick-clear-loc-btn" onclick="document.getElementById('quick-loc-in').value=''; this.style.display='none';" class="location-input-icon-style" style="display: none;" title="Clear input">&times;</span>
           <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
           <span id="quick-gps-btn" style="cursor: pointer; font-size: 20px; color: var(--accent);" title="Use my current GPS location">𖦏</span>
           <button id="quick-loc-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
