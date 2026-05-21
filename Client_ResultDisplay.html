@@ -206,38 +206,75 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 };
 window.globalDraw = globalDraw;
 
+/**
+ * Helper function to render detailed location information for the out-head tooltip.
+ * Similar to _renderCardLocation but adapted for the header context.
+ */
+function _renderOutHeadLocationDetails(r) {
+  const locDetails = r.briefing?.locationDetails;
+  let fullLocationTooltip = locDetails ? `<b>${locDetails.name}</b><br>` : `Geocoded location for this trip.`;
+
+  if (locDetails) {
+    if (locDetails.img) fullLocationTooltip += `<img src="${locDetails.img}" style="max-width:150px; max-height:100px; margin-top:5px; margin-bottom:5px; border-radius:4px;"><br>`;
+    if (locDetails.details) fullLocationTooltip += `${locDetails.details}<br>`;
+    if (locDetails.lat && locDetails.lon) fullLocationTooltip += `Coords: ${locDetails.lat.toFixed(4)}, ${locDetails.lon.toFixed(4)}<br>`;
+    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
+  }
+
+  return `
+    ${fullLocationTooltip}
+    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: flex-end;">
+      <button class="edit-location-btn" onclick="event.stopPropagation(); if(window.globalCloseAllTooltips) window.globalCloseAllTooltips(); globalOpenLocationQuickEditor(event)" style="width: 100%; gap: 8px; font-weight: 800;">✏️ CHANGE LOCATION</button>
+    </div>
+  `;
+}
+
 function _updateBasicUI(r) { // Global function
   if (!r) return;
   
   // Safely move components back to hidden container before grid refresh
   // This prevents 'Component Not Showing' bugs when draw() is called multiple times
   const grid = document.getElementById('out-briefing-grid');
-  const hiddenContainer = document.querySelector('.hidden-component-container');
-  if (grid && hiddenContainer) {
-    const cards = grid.querySelectorAll('.sit-rep-details');
-    cards.forEach(card => hiddenContainer.appendChild(card));
-  }
+    const hiddenContainer = document.getElementById('hidden-component-container');
+    if (grid && hiddenContainer) { Array.from(grid.children).forEach(child => hiddenContainer.appendChild(child)); }
 
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
-  globalRenderChecklist(r.essentialsList, r.gearCategories);
-  document.getElementById('out-head').innerText = "📍 " + (hasW ? w.location : (r.locationLabel || "Manual Location"));
+    globalRenderChecklist(r.essentialsList, r.gearCategories); // No change here
   const updateInfoEl = document.getElementById('out-update-info');
   if (window.isMissionLocked && r.deployedAt) {
     updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
   } else {
     updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   }
-
+ 
   // Swap legacy briefing with enhanced shared component
   const briefingContainer = document.getElementById('out-briefing');
   const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { 
     isDashboard: false,
     photoUrl: r.environmentalTrendsBg,
-    title: journalDraft.title,
+      title: journalDraft.title, // No change here
     tags: journalDraft.tags
   });
-
+ 
+    // Update out-head with detailed location and tooltip
+    const outHead = document.getElementById('out-head');
+    if (outHead) {
+      const locationName = (hasW ? w.location : (r.locationLabel || "Manual Location"));
+      const locationWeather = (hasW && w.current) ? `${Math.round(w.current.temp)}°C ${w.current.condition}` : '';
+      const locationDetailsHtml = _renderOutHeadLocationDetails(r);
+ 
+      outHead.innerHTML = `
+          <span id="out-location-name" class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" style="cursor: pointer;">
+              📍 ${locationName} <span class="edit-pencil" style="font-size: 10px; opacity: 0.5;">✏️</span>
+              <div class="location-tooltip custom-tooltip" style="width: 280px; text-transform: none; letter-spacing: normal; font-weight: normal; text-align: left;">
+                  ${locationDetailsHtml}
+              </div>
+          </span>
+          <span id="out-location-weather" onclick="globalOpenExternal('maps')" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; cursor: pointer;" title="Open in Google Maps">${locationWeather}</span>
+      `;
+    }
+ 
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
     // Move detailed Meteo component into the grid placeholder
