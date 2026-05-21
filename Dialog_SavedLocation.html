@@ -500,6 +500,18 @@
             console.log("> [BUCKET] Navigating to Landmark Discovery.");
             document.getElementById('view-saved').classList.add('hidden');
             document.getElementById('view-discovery').classList.remove('hidden');
+
+            // Persistent Discovery: Restore previous scan results from cache if session state is empty
+            if (!this.state.rawDiscoveryResult) {
+              const cached = localStorage.getItem('nearby_inspiration_cache');
+              if (cached && cached !== "null") {
+                try {
+                  console.log("> [BUCKET] Landmarks: Restoring previous scan results from local cache.");
+                  this.state.rawDiscoveryResult = JSON.parse(cached);
+                  this.globalFilterDiscoveryResults();
+                } catch(e) { console.warn("Discovery cache recovery failed:", e); }
+              }
+            }
           }
           
           const btnSaved = document.getElementById('tab-btn-saved');
@@ -644,8 +656,8 @@
           if (cachedCoords && cachedCoords !== "null") {
             try { 
               this.state.coords = JSON.parse(cachedCoords); 
-              if (modalRefInput && !modalRefInput.value) {
-                if (cachedName && cachedName !== "null") {
+              if (modalRefInput) {
+                if (cachedName && cachedName !== "null" && cachedName !== "[object Object]") {
                   // Attach validation metadata BEFORE initializing component
                   modalRefInput.value = cachedName;
                   modalRefInput.dataset.validated = 'true';
