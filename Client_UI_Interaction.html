@@ -447,6 +447,24 @@ window.globalHandleMenuAction = globalHandleMenuAction;
 window.handleMenuAction = globalHandleMenuAction;
 
 /**
+ * Opens the Lunar Forecast dialog for a specific location.
+ * Handles the async server call and provides loading feedback.
+ */
+function globalOpenLunarForecast(event, el, location) {
+  if (event) event.stopPropagation();
+  
+  globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
+  
+  google.script.run
+    .withSuccessHandler(html => {
+      if (html) globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
+    })
+    .withFailureHandler(globalHandleGlobalError)
+    .showLunarPhaseDialog(location);
+}
+window.globalOpenLunarForecast = globalOpenLunarForecast;
+
+/**
  * Shows a generic confirmation dialog using the webapp-modal-overlay.
  * @param {string} title - The title of the dialog.
  * @param {string} message - The message to display.

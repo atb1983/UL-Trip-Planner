@@ -213,9 +213,9 @@ function _renderCardWeather(r) {
         <span style="font-size: 24px;">${Math.round(cur.temp)}° ${cur.condition}</span>
         ${r.weather.moonPhase !== undefined ? `
           <div style="display: flex; justify-content: flex-end;">
-            <span class="has-tooltip" onclick="google.script.run.withSuccessHandler(html => { if (html) showWebAppModal(html, '🌙 LUNAR PHASE FORECAST'); }).showLunarPhaseDialog('${(r.weather?.location || r.cityInput || "").replace(/'/g, "\\'")}')" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; cursor: pointer;">
+            <span class="has-tooltip" onclick="globalOpenLunarForecast(event, this, '${(r.weather?.location || r.cityInput || "").replace(/'/g, "\\'")}')" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; cursor: pointer;">
               ${window.globalGetMoonEmoji(r.weather.moonPhase)}
-              <div class="custom-tooltip">Moon Phase: ${window.EnvironmentUtils.getMoonPhaseName(r.weather.moonPhase)}<br><small>Click for 60-day forecast</small></div>
+              <div class="custom-tooltip">Moon Phase: ${window.EnvironmentUtils.getMoonPhaseName(r.weather.moonPhase)}<br><small>Click for ${window.LUNAR_FORECAST_DEFAULT_DAYS || 28}-day forecast</small></div>
             </span>
           </div>` : ''}
       </div>
