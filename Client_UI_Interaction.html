@@ -565,6 +565,7 @@ function globalShowPastLogs() {
   const overlay = document.getElementById('trip-logs-overlay');
   if (overlay) {
     overlay.classList.remove('hidden');
+    overlay.style.display = 'block'; // Ensure it's visible
     
     // Safety: Check if the renderer is available (it's in Client_Journal)
     if (typeof window.globalRenderTripLogs === 'function') {
