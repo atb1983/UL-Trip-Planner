@@ -401,7 +401,7 @@ function _submitUnifiedItem(keepOpen = false) { // Internal helper
   if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
 
   if (!keepOpen) closeWebAppModal();
-  window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+  window.process(false, true, localStorage.getItem('last_active_tab') || 'gear');
   showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
 }
 window._submitUnifiedItem = _submitUnifiedItem; // Expose if needed, but typically not with '_' prefix.
