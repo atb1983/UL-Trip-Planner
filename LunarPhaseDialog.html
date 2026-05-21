@@ -103,6 +103,23 @@
       
       .date-label { font-size: 10px; opacity: 0.5; font-weight: 800; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px; }
       .weekday { color: var(--accent); font-weight: 900; font-size: 11px; margin-bottom: 4px; display: block; }
+      
+      .visibility-badge {
+        position: absolute;
+        top: 20px;
+        right: 12px;
+        background: rgba(162, 155, 254, 0.1);
+        border: 1px solid rgba(162, 155, 254, 0.2);
+        border-radius: 6px;
+        padding: 2px 6px;
+        font-size: 8px;
+        font-weight: 900;
+        color: var(--accent);
+        letter-spacing: 0.5px;
+        backdrop-filter: blur(4px);
+        z-index: 5;
+      }
+
       .emoji { font-size: 52px; margin: 10px 0; display: flex; align-items: center; justify-content: center; height: 65px; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
       .phase-name { font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; height: 36px; letter-spacing: 0.5px; }
       .cycle-pct { font-size: 10px; color: var(--accent); font-weight: 900; margin-top: 4px; opacity: 0.8; height: 14px; }
@@ -337,6 +354,13 @@
             const brightnessPct = Math.round(illumination * 100);
             const star = getStargazingQuality(illumination);
 
+            // Orbital transit calculation for best viewing window (Approx rise + 6h)
+            // This identifies the 'Best Hour' when the moon reaches its highest point
+            const transitHour = (12 + (item.phase * 24)) % 24;
+            const tH = Math.floor(transitHour);
+            const tM = Math.floor((transitHour - tH) * 60);
+            const peakViewingTime = `${tH.toString().padStart(2, '0')}:${tM.toString().padStart(2, '0')}`;
+
             const card = document.createElement('div');
             card.className = `phase-card ${isMajor ? 'major' : ''} ${isToday ? 'is-today' : ''}`;
             card.style.animationDelay = (index * 0.03) + 's';
@@ -357,6 +381,10 @@
 
             card.innerHTML = `
               ${isToday ? '<div class="today-marker">Today</div>' : ''}
+              <div class="visibility-badge has-tooltip">
+                👁️ BEST: ${peakViewingTime}
+                <div class="custom-tooltip" style="width: 140px;"><b>Current Visibility</b><br>Highlights the best hour for viewing based on orbital transit.</div>
+              </div>
               <span class="weekday">${weekday}</span>
               <div class="date-label">${dateStr}</div>
               <span class="emoji" style="filter: brightness(${0.6 + (illumination * 0.4)});">${emoji}</span>
