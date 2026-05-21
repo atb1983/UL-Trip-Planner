@@ -94,23 +94,6 @@ const SituationReportView = {
   },
 
   /**
-   * Returns a weather emoji based on condition strings.
-   */
-  getWeatherEmoji(condition, isNight = false, temp = null) {
-    const c = (condition || "").toLowerCase();
-    if (c.includes("thunderstorm")) return "⛈️";
-    if (c.includes("drizzle") || c.includes("rain")) return "🌧️";
-    if (c.includes("snow")) return "❄️";
-    if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
-    if (c.includes("cloud")) return "☁️";
-    if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
-    
-    if (temp !== null && temp <= 10) return "❄️"; // Show cold icon for chilly/freezing conditions
-
-    return isNight ? "🌙" : "🌡️";
-  },
-
-  /**
    * Shared component to render a weather icon with an optional night moon overlay.
    */
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
@@ -574,7 +557,7 @@ const SituationReportView = {
     const current = weatherObj.current;
     const now = Math.floor(Date.now() / 1000);
     const isNightNow = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
-    const weatherIcon = this.getWeatherEmoji(current.condition, false, current.temp);
+    const weatherIcon = globalGetWeatherEmoji(current.condition, false, current.temp);
 
     const isOptimal = score.color === '#2ecc71';
 
@@ -1251,7 +1234,7 @@ const SituationReportView = {
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; position: relative;">
           <span class="${pulseClass}" style="display: inline-flex;">
-            ${this.renderWeatherIconWithOverlay(this.getWeatherEmoji(condition, false, highVal), isNow && isNight, '24px')}
+            ${this.renderWeatherIconWithOverlay(globalGetWeatherEmoji(condition, false, highVal), isNow && isNight, '24px')}
           </span>
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">

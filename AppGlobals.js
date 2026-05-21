@@ -105,6 +105,13 @@ const InputValidator = {
 };
 
 /**
+ * Global helper to resolve a weather emoji using the Processing Service.
+ */
+function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
+  return WeatherProcessingService.getWeatherEmoji(condition, isNight, temp);
+}
+
+/**
  * AppGlobals: RPC Entry points, Error Handling, and Session Management
  */
 const ErrorHandler = {
