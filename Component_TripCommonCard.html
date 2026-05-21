@@ -196,8 +196,8 @@ function _renderCardWeather(r) {
   
   const fSum = r.briefing?.forecastSummary;
   const pulseClass = fSum?.animationClass || '';
-  // Comprehensive Tooltip: Combine hazard details with the descriptive day summary to ensure a hover state always exists
-  const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); opacity: 0.8; font-size: 11px;">${r.briefing.daySummary}</div>` : "");
+  // Comprehensive Tooltip: Combine hazard details with the descriptive day summary to ensure a hover state always exists and is fully opaque
+  const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${r.briefing.daySummary}</div>` : "");
   // Positional Classes: Use tooltip-bottom and tooltip-right to ensure the popup is positioned correctly for this card corner
   const extraClasses = `${pulseClass} tooltip-bottom tooltip-right`.trim();
 

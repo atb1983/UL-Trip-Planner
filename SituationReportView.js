@@ -115,10 +115,9 @@ const SituationReportView = {
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
-    if (!remaining || !isCountdown) return ""; // Only show banner for future mission countdowns
-    const label = "STARTING WINDOW";
-    const icon = "⏱️";
-    const color = isNight ? "#a29bfe" : "#3498db";
+    if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
+    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
+    const icon = isCountdown ? "⏱️" : "☀️";
     
     return `
       <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
