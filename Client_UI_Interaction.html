@@ -374,10 +374,10 @@ function globalOpenBucketListModal(btnEl) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
     btnEl.style.pointerEvents = 'none';
-    const label = btnEl.querySelector('.mgmt-label');
-    if (label) label.innerText = 'Opening...';
+    // For the Step 2 button, it's a simple icon, so replace its content directly with a spinner
+    btnEl.innerHTML = '<div class="spinner-ring" style="width: 18px; height: 18px; border-width: 2px; margin: auto;"></div>';
   }
-  
+
   if (!btnEl) globalShowModalLoading("🌟 SAVED LOCATIONS", "Accessing your adventure library...");
 
   google.script.run
