@@ -110,6 +110,6 @@ const GearLogicService = {
    */
   getLogicManagerHtml() {
     const rules = this.getClothingLogicData();
-    return SituationReportView.renderGearLogicManager(rules);
+    return GearLogicManagerComponent.render(rules);
   }
 };
