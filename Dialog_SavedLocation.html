@@ -642,6 +642,9 @@
         globalInit(newItemName = null, isUpdate = false) {
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
+
+          // Show global loading overlay immediately until initial data is fetched
+          document.getElementById('loading-overlay').classList.remove('hidden');
           
           if (!isUpdate) {
             this.renderSkeletons('placesGrid');
@@ -744,7 +747,11 @@
             if (modalRefInput.dataset.validated === 'true') {
               this.globalShowTabs();
             }
-          }).withFailureHandler(err => this.showError(err.message))
+            document.getElementById('loading-overlay').classList.add('hidden'); // Hide on success
+          }).withFailureHandler(err => {
+            this.showError(err.message);
+            document.getElementById('loading-overlay').classList.add('hidden'); // Hide on failure
+          })
             .getFavoritePlaces(
               this.state.coords ? this.state.coords.lat : null, 
               this.state.coords ? this.state.coords.lon : null, 
