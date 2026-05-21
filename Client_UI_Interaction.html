@@ -2530,9 +2530,9 @@ function globalSaveCrewQuickEditor() {
   if (dIn) dIn.value = dW;
   window.globalSetDogComing(dC);
 
-  window.globalShowToast("Recalculating nutrition and logistics...", "info");
+  window.globalShowToast("Optimizing crew logistics...", "info");
   window.globalCloseWebAppModal();
-  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+  window.process(false, true, localStorage.getItem('last_active_tab') || 'briefing');
 }
 window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
 
@@ -2543,9 +2543,9 @@ window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
  */
 function globalSetMissionActivity(activity) {
   window.globalSetActivity(activity); // Set the selected activity
-  window.globalShowToast(`Recalculating trip for ${activity}...`, "info");
+  window.globalShowToast(`Optimizing logic for ${activity}...`, "info");
   window.globalCloseWebAppModal();
-  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing'); // Force refresh, show loader, stay on current tab
+  window.process(false, true, localStorage.getItem('last_active_tab') || 'briefing'); // Soft loading: use cached weather, show mini-loader
 }
 window.globalSetMissionActivity = globalSetMissionActivity;
 
