@@ -648,12 +648,12 @@ const SituationReportPresenter = {
       let nextSunrise = d0.sunriseRaw;
       if (now > d0.sunsetRaw) nextSunrise += 86400; 
       const diff = Math.max(0, nextSunrise - now);
-      return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+      return `NIGHTLIGHT REMAINING: ${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     }
 
-    if (now > sunsetRaw) return "0h 0m";
+    if (now > sunsetRaw) return "DAYLIGHT: 0h 0m";
     const diff = Math.max(0, sunsetRaw - now);
-    return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    return `DAYLIGHT REMAINING: ${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
   },
 
   _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots = [], generalAdvice = "") {
