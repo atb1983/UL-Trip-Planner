@@ -511,7 +511,7 @@ function globalRefreshDashboardExtras() {
     .withSuccessHandler(places => {
       const savedBadge = document.getElementById('saved-locations-count-badge');
       if (savedBadge) {
-        const count = (places && Array.isArray(places)) ? places.filter(p => p.isFavorite).length : 0;
+        const count = (places && Array.isArray(places)) ? places.length : 0;
         savedBadge.innerText = count;
         savedBadge.style.display = count > 0 ? 'block' : 'none';
       }

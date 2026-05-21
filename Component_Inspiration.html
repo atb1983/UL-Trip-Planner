@@ -52,9 +52,9 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    min-height: 220px;
+    min-height: 140px;
     border-radius: 12px;
-    padding: 20px;
+    padding: 15px 18px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -113,19 +113,20 @@ function globalGenerateInspiration(hasLastAdventure) {
     inspSlot.style.gap = '10px';
   }
   
-  const handlePlaces = (places) => {
-    // The 'places' here are for inspiration, not the saved locations count
-    // The saved locations badge is updated separately above.
+  const handlePlaces = (saved, discovery = []) => {
+    // Merge Saved Favorites and Discovery items for diversity
+    const places = [...discovery, ...saved];
 
     if (!places || places.length === 0) {
       if (!hasLastAdventure) featuredContainer.classList.add('hidden');
       return;
     }
-    featuredContainer.classList.remove('hidden');
+    
+    if (featuredContainer) featuredContainer.classList.remove('hidden');
     inspSlot.style.opacity = '1';
 
     // 1. Establish User Reference Point (Base of Operations from IP-local items)
-  const basePlace = places.find(p => p.isLocal);
+  const basePlace = discovery.find(p => p.isLocal);
   const userLat = userCoords ? userCoords.lat : (basePlace ? basePlace.lat : null);
   const userLon = userCoords ? userCoords.lon : (basePlace ? basePlace.lon : null);
 
@@ -143,7 +144,8 @@ function globalGenerateInspiration(hasLastAdventure) {
 
   // 3. Selection Logic: Prefer local/near places 85% of the time
   const selectionPool = validPlaces.length > 0 ? validPlaces : places;
-  const localPool = selectionPool.filter(p => p.isLocal || (p.distAway && p.distAway < 100));
+  // Prefer discovery spots or user favorites that are within proximity
+  const localPool = selectionPool.filter(p => p.isLocal || p.isFavorite || (p.distAway && p.distAway < 100));
   
   const rand = (localPool.length > 0 && Math.random() < 0.85) 
     ? localPool[Math.floor(Math.random() * localPool.length)]
@@ -214,12 +216,24 @@ function globalGenerateInspiration(hasLastAdventure) {
   `;
 };
 
-if (cached) {
-  handlePlaces(JSON.parse(cached));
-} else {
-  google.script.run.withSuccessHandler(handlePlaces).getFavoritePlaces();
-}
-}
+  // Proactive Sync: Fetch favorites and merge with discovery results
+  google.script.run.withSuccessHandler(saved => {
+    const cachedDiscovery = localStorage.getItem('nearby_inspiration_cache');
+    const discoveryItems = cachedDiscovery ? JSON.parse(cachedDiscovery) : [];
+    
+    handlePlaces(saved, discoveryItems);
+
+    // Background Recon: If discovery is empty but we have coords, trigger a scan for next time
+    if (discoveryItems.length === 0 && userCoords) {
+      google.script.run.withSuccessHandler(nearby => {
+        if (nearby && nearby.length > 0) {
+          localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
+          handlePlaces(saved, nearby);
+        }
+      }).fetchNearbyLocations(userCoords.lat, userCoords.lon);
+    }
+  }).getFavoritePlaces();
+ }
 window.globalGenerateInspiration = globalGenerateInspiration;
 window.generateInspiration = globalGenerateInspiration;
 
