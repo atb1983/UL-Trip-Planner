@@ -506,6 +506,18 @@ function globalRefreshDashboardExtras() {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
+  // Always update Saved Favourites Badge regardless of mission state
+  google.script.run
+    .withSuccessHandler(places => {
+      const savedBadge = document.getElementById('saved-locations-count-badge');
+      if (savedBadge) {
+        const count = (places && Array.isArray(places)) ? places.filter(p => p.isFavorite).length : 0;
+        savedBadge.innerText = count;
+        savedBadge.style.display = count > 0 ? 'block' : 'none';
+      }
+    })
+    .getFavoritePlaces();
+
   // Show management/inspiration only when idle.
   // Logic: Hide the inspiration card if there is an active mission (draft or locked).
   const hasActiveTrip = lastApiResult && !window.isMissionCompleted;

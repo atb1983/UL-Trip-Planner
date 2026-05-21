@@ -193,7 +193,7 @@
 <div id="step-2" class="setup-step hidden">
   <div id="step-2-loader" class="step-overlay hidden">
     <div class="spinner-ring" style="width: 40px; height: 40px; margin-bottom: 15px;"></div>
-    <b style="font-size: 16px; letter-spacing: 2px; color: var(--accent);">LOCATING...</b>
+    <b class="loader-message-text">LOCATING...</b>
   </div>
   <h3 style="margin-top:0;">2. Environment 📍</h3>
 
@@ -210,11 +210,11 @@
   <div id="location-setup-group" style="margin-top: 20px;">
     <label style="margin-bottom: 8px;">Location (City, Country)</label>
     <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
- <div style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: 50px;">
-        <span id="loc-input-type-icon" style="opacity: 0.5; font-size: 16px; transition: all 0.3s ease; line-height: 1;">🔍</span>
+      <div style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: 50px;">
+        <span id="loc-input-type-icon" class="location-input-icon-style">🔍</span>
         <input type="text" id="loc-in" placeholder="Enter city or coordinates..." class="location-input" autocomplete="off" oninput="globalToggleClearBtn()" style="flex: 1; background: transparent !important; border: none !important; color: #fff; font-size: 15px; outline: none; padding: 0; height: 100%; line-height: 42px;">
-        <span id="clear-loc-btn" onclick="globalClearLocation()" style="cursor: pointer; font-size: 18px; color: #555; display: none; line-height: 1;">&times;</span>        <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
-   <span id="gps-btn" style="cursor: pointer; font-size: 20px; color: var(--accent); line-height: 1;">𖦏</span>
+        <span id="clear-loc-btn" onclick="globalClearLocation()" class="location-input-icon-style" style="color: #555; display: none;">&times;</span>        <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
+        <span id="gps-btn" class="location-input-icon-style" style="font-size: 20px; color: var(--accent);">𖦏</span>
         <button id="loc-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; line-height: 32px;">VALIDATE</button>      </div>
       
       <!-- Saved Locations Shortcut as Button -->
