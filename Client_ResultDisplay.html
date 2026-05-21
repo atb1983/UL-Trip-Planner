@@ -261,7 +261,14 @@ function _updateBasicUI(r) { // Global function
     const outHead = document.getElementById('out-head');
     if (outHead) {
       const locationName = (hasW ? w.location : (r.locationLabel || "Manual Location"));
-      const locationWeather = (hasW && w.current) ? `${Math.round(w.current.temp)}°C ${w.current.condition}` : '';
+      const isNight = window.globalIsNight ? window.globalIsNight(w) : false;
+      const emoji = window.globalGetWeatherEmoji ? window.globalGetWeatherEmoji(w.current?.condition, isNight, w.current?.temp) : '🌡️';
+      const locationWeather = (hasW && w.current) ? `${emoji} ${Math.round(w.current.temp)}°C` : '';
+
+      const weatherTooltipHtml = (hasW && w.current) ? 
+        `<b>Weather Conditions</b><br>${w.current.condition}<br>Feels like: ${Math.round(w.current.feel)}°C<br>Humidity: ${w.current.humidity}%<br>Wind: ${w.current.wind}km/h` : 
+        'Weather telemetry not available.';
+
       const locationDetailsHtml = _renderOutHeadLocationDetails(r);
  
       outHead.innerHTML = `
@@ -271,7 +278,13 @@ function _updateBasicUI(r) { // Global function
                   ${locationDetailsHtml}
               </div>
           </span>
-          <span id="out-location-weather" onclick="globalOpenExternal('maps')" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; cursor: pointer;" title="Open in Google Maps">${locationWeather}</span>
+          <span id="out-location-weather" class="has-tooltip tooltip-bottom" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; cursor: pointer;">
+              ${locationWeather}
+              <div class="custom-tooltip" style="width: 180px; text-transform: none; letter-spacing: normal; font-weight: normal; text-align: left;">
+                  ${weatherTooltipHtml}
+                  <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); text-align: center; color: var(--accent); font-weight: 800; font-size: 10px;" onclick="event.stopPropagation(); globalOpenExternal('maps')">🗺️ OPEN IN MAPS</div>
+              </div>
+          </span>
       `;
     }
  
