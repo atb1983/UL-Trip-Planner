@@ -228,8 +228,10 @@ function _updateBasicUI(r) { // Global function
   // Safely move components back to hidden container before grid refresh
   // This prevents 'Component Not Showing' bugs when draw() is called multiple times
   const grid = document.getElementById('out-briefing-grid');
-    const hiddenContainer = document.getElementById('hidden-component-container');
-    if (grid && hiddenContainer) { Array.from(grid.children).forEach(child => hiddenContainer.appendChild(child)); }
+  const hiddenContainer = document.getElementById('hidden-component-container');
+  if (grid && hiddenContainer) {
+    Array.from(grid.children).forEach(child => hiddenContainer.appendChild(child));
+  }
 
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
     globalRenderChecklist(r.essentialsList, r.gearCategories); // No change here
