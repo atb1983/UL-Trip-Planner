@@ -115,9 +115,9 @@ const SituationReportView = {
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
-    if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
-    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
-    const icon = isCountdown ? "⏱️" : "☀️";
+    if (!remaining || !isCountdown) return ""; // Only show banner for future mission countdowns
+    const label = "STARTING WINDOW";
+    const icon = "⏱️";
     const color = isNight ? "#a29bfe" : "#3498db";
     
     return `
@@ -542,9 +542,9 @@ const SituationReportView = {
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
-    if (!remaining || (isNight && !isCountdown)) return "";
-    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
-    const icon = isCountdown ? "⏱️" : "☀️";
+    if (!remaining || !isCountdown) return "";
+    const label = "STARTING WINDOW";
+    const icon = "⏱️";
     const color = isNight ? "#a29bfe" : "#3498db";
     
     return `
@@ -644,7 +644,7 @@ const SituationReportView = {
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${isCountdown ? 'START' : (isNightNow ? '' : 'DAY REMAINING')}</div>
+          <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">${isCountdown ? 'START' : ''}</div>
           <div style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace; letter-spacing: -0.5px;">${showWindow ? daylightRemaining.replace('Starting in ', '') : ''}</div>
         </div>
       </div>`;
