@@ -965,7 +965,7 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 function getGearLogicHtml() {
   try {
     const rules = getClothingLogicData();
-    return SituationReportView.renderGearLogicManager(rules);
+    return GearLogicManagerComponent.render(rules);
   } catch (e) {
     console.error("Logic Manager HTML Gen Error:", e);
     return `<div style="padding:20px; color:#ff7675;">Failed to generate logic view.</div>`;
