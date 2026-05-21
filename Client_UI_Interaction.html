@@ -367,6 +367,40 @@ window.globalToggleGlobalMenu = globalToggleGlobalMenu;
 window.toggleGlobalMenu = globalToggleGlobalMenu;
 
 /**
+ * Opens the Bucket List / Saved Locations management modal.
+ * Provides immediate visual feedback and handles technical geocoding resolution.
+ */
+function globalOpenBucketListModal(btnEl) {
+  const originalHtml = btnEl ? btnEl.innerHTML : null;
+  if (btnEl) {
+    btnEl.style.pointerEvents = 'none';
+    const label = btnEl.querySelector('.mgmt-label');
+    if (label) label.innerText = 'Opening...';
+  }
+  
+  if (!btnEl) globalShowModalLoading("🌟 SAVED LOCATIONS", "Accessing your adventure library...");
+
+  google.script.run
+    .withSuccessHandler(html => {
+      if (btnEl) {
+        btnEl.innerHTML = originalHtml;
+        btnEl.style.pointerEvents = 'auto';
+      }
+      if (html) globalShowWebAppModal(html, "🌟 SAVED LOCATIONS");
+    })
+    .withFailureHandler(err => {
+      if (btnEl) {
+        btnEl.innerHTML = originalHtml;
+        btnEl.style.pointerEvents = 'auto';
+      }
+      globalHandleGlobalError(err);
+    })
+    .showBucketListDialog();
+}
+window.globalOpenBucketListModal = globalOpenBucketListModal;
+window.openBucketListModal = globalOpenBucketListModal;
+
+/**
  * Updates the storage quota indicator in the global menu.
  */
 function updateStorageUsageIndicator() {
