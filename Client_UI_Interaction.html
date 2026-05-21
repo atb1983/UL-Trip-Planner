@@ -1421,11 +1421,11 @@ function globalSaveEmbeddedSettings() { // Global function
   localStorage.setItem('gear_weight_overrides', JSON.stringify(overrides));
   localStorage.setItem('preferred_ul_target', ulTarget);
 
-  globalShowToast("Gear Configuration Updated Locally");
+  globalShowToast("Optimizing technical specifications...", "info");
 
   // UX: Close and refresh result with new data
   globalCloseWebAppModal();
-  window.process(true, false, 'gear'); // No change here
+  window.process(false, true, 'gear'); // Soft loading: reuse weather, show mini-loader
 }
 window.globalSaveEmbeddedSettings = globalSaveEmbeddedSettings;
 window.saveEmbeddedSettings = globalSaveEmbeddedSettings;
@@ -2463,12 +2463,14 @@ window.globalOpenWindowQuickEditor = globalOpenWindowQuickEditor;
  * Updates Date or Duration and recalculates in place.
  */
 function globalSetMissionWindow(dateIdx, durVal) {
+  const currentStart = document.getElementById('start-date-in')?.value;
+  const isDateChanging = (dateIdx !== null && dateIdx !== currentStart);
   if (dateIdx !== null) window.globalSetStartDate(dateIdx);
   if (durVal !== null) window.globalSetDuration(durVal);
   
-  window.globalShowToast("Recalculating window settings...", "info");
+  window.globalShowToast(isDateChanging ? "Recalculating for new window..." : "Optimizing mission constraints...", "info");
   window.globalCloseWebAppModal();
-  window.process(true, false, localStorage.getItem('last_active_tab') || 'briefing');
+  window.process(isDateChanging, !isDateChanging, localStorage.getItem('last_active_tab') || 'briefing');
 }
 window.globalSetMissionWindow = globalSetMissionWindow;
 
