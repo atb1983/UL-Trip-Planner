@@ -355,6 +355,26 @@ window.globalRenderWeatherIcon = globalRenderWeatherIcon;
 window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable alias for overlap effect
 
 /**
+ * Orchestrates the construction of a rich weather icon using the full plan context.
+ * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
+ */
+function globalRenderWeatherIconForPlan(r, size = '36px', extraStyles = "", extraClasses = "", showDaylight = false) {
+  if (!r || !r.weather?.current) return "";
+  const w = r.weather;
+  const isNight = window.globalIsNight ? window.globalIsNight(w) : false;
+  const isCountdown = (parseInt(r.startDate) || 0) > 0;
+  const dr = showDaylight ? (r.briefing?.currentWeather?.daylightRemaining || "") : "";
+  
+  const fSum = r.briefing?.forecastSummary;
+  // Combine hazard details with the weather summary for a consistent, rich tooltip
+  const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${r.briefing.daySummary}</div>` : "");
+  const combinedClasses = `${fSum?.animationClass || ""} ${extraClasses}`.trim();
+
+  return globalRenderWeatherIcon(w.current.condition, isNight, size, w.current.temp, extraStyles, isCountdown, dr, tooltip, combinedClasses);
+}
+window.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
+
+/**
  * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
  */
 function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = false) {
