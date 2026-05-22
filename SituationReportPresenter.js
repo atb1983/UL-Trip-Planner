@@ -281,6 +281,7 @@ const SituationReportPresenter = {
           generalAlerts: context.generalAlerts, // Corrected from intel to context
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
           forecastSummary: context.forecastSummary,
+          daySummary: context.forecastSummary.hasHazard ? (context.forecastSummary.hazardList || "").replace(/\n/g, '<br>') : 'Stable atmospheric conditions predicted for the mission window.',
           generalSummary: context.generalSummary,
           pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml, alertTooltipHtml: alertTooltip }
       },
@@ -843,10 +844,12 @@ const SituationReportPresenter = {
     const activeDates = dateLabels.map(l => l.date);
 
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
+      const dayHazards = WarningService.summarizeDayHazards(day, forecastAlerts, isHighIntensity);
       return {
         ...day,
         badgeLabel: (dIdx === 0 && startIdx === 0) ? "TODAY" : null,
-        forecastSummary: WarningService.summarizeDayHazards(day, forecastAlerts, isHighIntensity),
+        forecastSummary: dayHazards,
+        daySummary: dayHazards.hasHazard ? (dayHazards.hazardList || "").replace(/\n/g, '<br>') : 'Stable atmospheric conditions predicted for this window.',
         peak: { ...day.peak }
       };
     });
