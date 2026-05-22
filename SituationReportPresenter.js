@@ -305,7 +305,7 @@ const SituationReportPresenter = {
       celestialOutlookHtml: celestialOutlookContentHtml,
       adviceContentHtml: adviceContentHtml,
       essentialsContentHtml: essentialsContentHtml,
-      astroInsightHtml: astro.activeEvents.length > 0 ? astro.activeEvents.map(ev => TripSummaryCardComponent.renderAstroInsightSection(ev, coords)).join('') : "",
+      astroInsightHtml: astro.activeEvents.length > 0 ? astro.activeEvents.map(ev => SituationReportView.renderAstroInsightSection(ev, coords)).join('') : "",
       envTrendsContentHtml: envTrendsContentHtml,
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
