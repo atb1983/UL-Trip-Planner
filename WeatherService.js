@@ -549,6 +549,7 @@ const WeatherInteractor = {
     return {
       location: current.name, cityId: current.id, dt: current.dt,
       moonPhase,
+      isNight: (current.dt < astro.sunriseRaw || current.dt > astro.sunsetRaw),
       moonrise: moonTimes.moonrise,
       moonset: moonTimes.moonset,
       sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,
