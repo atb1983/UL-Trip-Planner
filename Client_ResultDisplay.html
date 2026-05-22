@@ -275,6 +275,11 @@ function _updateBasicUI(r) { // Global function
       `;
     }
  
+    // Apply semantic styles to the header temperature container
+    if (hasW && w.current) {
+      globalApplyWeatherStyles('out-location-weather', 'temp', w.current.temp);
+    }
+
   document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
 
     // Move detailed Meteo component into the grid placeholder
