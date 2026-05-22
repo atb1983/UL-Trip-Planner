@@ -359,8 +359,8 @@ window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable a
  * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
  */
 function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") {
-  if (!weatherObj?.current) return "weather is missing";
-  const w = weatherObj;
+  if (!weatherData?.current) return "weather is missing";
+  const w = weatherData;
   const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
   const isCountdown = (parseInt(startDate) || 0) > 0;
   

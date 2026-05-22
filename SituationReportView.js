@@ -1421,16 +1421,6 @@ const SituationReportView = {
       
       const fSum = day.forecastSummary || {};
 
-      // Construct a compatible weather object for globalRenderWeatherIconForPlan
-      const compatibleWeatherObj = {
-        current: day.peak, // Use day.peak as the 'current' for this specific day's rendering
-        days: [day], // Wrap the single day in an array
-        forecastSummary: fSum,
-        daySummary: day.daySummary,
-        isNight: isNow && isNight, // Pass the night status for this specific day
-        daylightRemaining: "" // Not relevant for individual forecast rows
-      };
-
       // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
       const iconHtml = this.renderWeatherIcon(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", "", fSum.animationClass || "");
       const tooltipContentHtml = fSum.hasHazard ? `<div style="font-weight:900; margin-bottom:4px; color:${fSum.color};">${fSum.icon} ${fSum.titles.join(', ')}</div>${fSum.hazardList.replace(/\n/g, '<br>')}` : `<b>Stable Conditions</b><br>No hazards predicted for ${day.weekday}.`;
