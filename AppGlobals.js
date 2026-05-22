@@ -380,7 +380,16 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
     // Store timestamp for staleness check
     props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
-    console.log(`> [RPC] getGearData success. Items: ${result.totalList?.length || 0}. Final Weight: ${result.weight}kg.`);
+    // Add forecastSummary, daySummary, and daylightRemaining to weather object as requested
+    if (result.weather && result.briefing) {
+      result.weather.forecastSummary = result.briefing.forecastSummary;
+      result.weather.daySummary = result.briefing.daySummary;
+      result.weather.daylightRemaining = result.briefing.daylightRemaining;
+
+      // Include isNight flag directly in the weather object for self-contained rendering
+      const w = result.weather;
+      result.weather.isNight = (w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0));
+    }
     
     // Store in cache for future rapid access
     SessionService.saveResult(params, result);

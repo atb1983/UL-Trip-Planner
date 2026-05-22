@@ -358,19 +358,52 @@ window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable a
  * Orchestrates the construction of a rich weather icon using the full plan context.
  * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
  */
-function globalRenderWeatherIconForPlan(r, size = '36px', extraStyles = "", extraClasses = "", showDaylight = false) {
-  if (!r || !r.weather?.current) return "";
-  const w = r.weather;
-  const isNight = window.globalIsNight ? window.globalIsNight(w) : false;
-  const isCountdown = (parseInt(r.startDate) || 0) > 0;
-  const dr = showDaylight ? (r.briefing?.currentWeather?.daylightRemaining || "") : "";
+function globalRenderWeatherIconForPlan(weatherObj, startDate, size = '36px', extraStyles = "", extraClasses = "") {
+  console.log("> [UI-RENDER] globalRenderWeatherIconForPlan triggered.", { size, extraClasses });
+  if (!weatherObj?.current) return "weather is missing";
+  const w = weatherObj;
+  const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
+  const isCountdown = (parseInt(startDate) || 0) > 0;
   
-  const fSum = r.briefing?.forecastSummary;
-  // Combine hazard details with the weather summary for a consistent, rich tooltip
-  const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${r.briefing.daySummary}</div>` : "");
+  const startIdx = parseInt(startDate) || 0;
+  const day = w.days?.[startIdx];
+  
+  let detailedTooltip = "";
+  if (day) {
+    const condition = day.peak?.condition || "Clear";
+    const highVal = Math.round(parseFloat(day.peak?.temp || 0));
+    const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
+    const windVal = parseInt(day.peak?.wind || 0);
+    const rainVal = parseInt(day.peak?.rain || 0);
+    const humVal = parseInt(day.peak?.humidity || 0);
+    const feel = day.peak?.feel || "--";
+
+    detailedTooltip = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
+        `<span>${day.weekday} ${day.dateLabel}</span>` +
+        `<span>${condition}</span>` +
+      `</div>` +
+      `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
+        `<div>🌡️ High: <b>${highVal}°C</b></div>` +
+        `<div>🧊 Low: <b>${lowVal}°C</b></div>` +
+        `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
+        `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
+        `<div>💧 Humid: <b>${humVal}%</b></div>` +
+        `<div>✨ Feel: <b>${feel}</b></div>` +
+      `</div>`;
+  }
+
+  const fSum = w.forecastSummary;
+  console.log("> [UI-RENDER] fSum:", fSum); // Keep logs for debugging
+  console.log("> [UI-RENDER] w.daySummary:", w.daySummary); // Keep logs for debugging
+
+  const tooltip = detailedTooltip + (fSum?.tooltipSection || "") + (w.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${w.daySummary}</div>` : "");
   const combinedClasses = `${fSum?.animationClass || ""} ${extraClasses}`.trim();
 
-  return globalRenderWeatherIcon(w.current.condition, isNight, size, w.current.temp, extraStyles, isCountdown, dr, tooltip, combinedClasses);
+  console.log("> [UI-RENDER] Constructed tooltipSection:", tooltip);
+  console.log(`> [UI-RENDER] Icon Meta: Cond="${w.current.condition}", Night=${isNight}, Countdown=${isCountdown}, Classes="${combinedClasses}"`); // Keep logs for debugging
+
+  return globalRenderWeatherIcon(w.current.condition, isNight, size, w.current.temp, extraStyles, isCountdown, w.daylightRemaining, tooltip, combinedClasses);
+
 }
 window.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
 

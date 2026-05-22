@@ -256,7 +256,7 @@ function _updateBasicUI(r) { // Global function
     const outHead = document.getElementById('out-head');
     if (outHead) {
       const locationName = (hasW ? w.location : (r.locationLabel || "Manual Location"));
-      const weatherIconHtml = window.globalRenderWeatherIconForPlan(r, '24px', '', 'tooltip-bottom', false);
+      const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
       const tempText = (hasW && w.current) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(w.current.temp)}°C</span>` : '';
 
       const locationDetailsHtml = _renderOutHeadLocationDetails(r);
@@ -405,7 +405,7 @@ function globalUpdateWeatherCard(r) {
   }
 
   if (snapshotIcon && r.briefing?.currentWeather) {
-    snapshotIcon.innerHTML = window.globalRenderWeatherIconForPlan(r, '36px', '', 'tooltip-right', true);
+    snapshotIcon.innerHTML = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '36px', '', 'tooltip-right');
   }
   if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
 
