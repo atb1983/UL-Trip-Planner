@@ -102,7 +102,7 @@ const TripSummaryCardComponent = {
     const planSummary = `
       <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; font-size: 13px; color: #fff; opacity: 0.9; text-transform: none;">
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 16px;">${loadoutEmoji}</span> <b>MODE ${data?.sleepMode?.toUpperCase() ?? ''}</b>
+          <span style="font-size: 16px;">${loadoutEmoji}</span> <b>${data?.sleepMode?.toUpperCase() ?? ''} SETUP</b>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 16px;">${data.activityIcon || '🥾'}</span> <b>${data.intensityIndicator}</b>

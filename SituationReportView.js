@@ -654,11 +654,11 @@ const SituationReportView = {
     const daylightHtml = this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
 
     const content = `
-      <div class="pulse-intel-body" style="display: flex; flex-direction: column; gap: 14px;">
-        <!-- Mission Health Bar -->
-        <div class="mission-health-wrapper">
+      <div class="pulse-insights-body" style="display: flex; flex-direction: column; gap: 14px;">
+        <!-- Trip Health Bar -->
+        <div class="trip-health-wrapper">
            <div class="health-label">
-              <span>Mission Health</span>
+              <span>Trip Health</span>
               <span>${score.value}%</span>
            </div>
            <div class="health-bar-container">
@@ -994,7 +994,7 @@ const SituationReportView = {
     const pulseClass = isVisibilityHazard ? 'vis-alert-pulse' : ''; // Only pulse for actual hazards
 
     const content = `
-      <div class="visibility-intel-body" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="visibility-insights-body" style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 4px;">
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">

@@ -21,7 +21,7 @@ function globalSwitchMainTab(tabId) {
     return;
   }
   if (window.isMissionLocked && !window.isMissionCompleted && tabId === 'completed') {
-    globalShowToast("🔒 Complete mission journal to proceed.");
+    globalShowToast("🔒 Complete trip journal to proceed.");
     return;
   }
   // If mission IS finished, prevent going back to summary or journal
@@ -31,7 +31,7 @@ function globalSwitchMainTab(tabId) {
   }
   // If mission IS ready, prevent going back to briefing or gear (This is a hard lock)
   if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
-    globalShowToast("🔒 Mission is deployed and locked.");
+    globalShowToast("🔒 Trip is started and locked.");
     return;
   }
 
@@ -174,7 +174,7 @@ function globalSwitchMainTab(tabId) {
         if (window.isMissionCompleted) {
           lockReason = "Adventure is archived. View final report in Done tab.";
         } else if (window.isMissionLocked) {
-          lockReason = "Mission is deployed and locked.";
+          lockReason = "Trip is started and locked.";
         }
 
         iconSpan.innerHTML = `🔒<div class="custom-tooltip" style="width:180px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">${lockReason}</div>`;
@@ -714,7 +714,7 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
   if (lastApiResult && !window.isMissionCompleted) {
     window._pendingLocationSelection = { name, lat, lon, suggestedActivity, startDateVal };
     showConfirmDialog(
-      "START NEW MISSION?",
+      "START NEW ADVENTURE?",
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
       "YES, START NEW",
       "NO, CANCEL",
@@ -1472,9 +1472,31 @@ function globalChangeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
   const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
 
+  // Enforce Sequential Progress: Prevent jumping ahead (e.g. Step 1 -> Step 3)
+  if (stepNumber > currentStep + 1 && currentStep !== 0) {
+    globalShowToast("🔒 Step is locked. Please complete the current setup phase.");
+    return;
+  }
+
   // Persist dashboard preference if explicitly navigating to step 0
   if (stepNumber === 0) {
     localStorage.setItem('show_dashboard_on_load', 'true');
+  }
+
+  // Step 1 Validation (Trip Profile)
+  if (currentStep === 1 && stepNumber > currentStep) {
+    const uW = parseFloat(document.getElementById('user-weight-in')?.value || 0);
+    const dC = document.getElementById('dog-coming')?.checked;
+    const dW = parseFloat(document.getElementById('dog-weight-in')?.value || 0);
+
+    if (isNaN(uW) || uW <= 0) {
+      globalShowToast("⚠️ Please enter a valid weight for yourself.", "error");
+      return;
+    }
+    if (dC && (isNaN(dW) || dW <= 0)) {
+      globalShowToast("⚠️ Please enter a valid weight for your dog.", "error");
+      return;
+    }
   }
 
   // Requirement: Validate location manually typed in Step 2 when clicking Next

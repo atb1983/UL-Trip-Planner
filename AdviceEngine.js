@@ -9,7 +9,7 @@ const WarningService = {
     CRITICAL: 2
   },
 
-  getMissionIntel(p) {
+  getTripInsights(p) {
     let alerts = [];
     
     /**
@@ -143,7 +143,7 @@ const WarningService = {
     else if (scoreValue < 85) { color = THEME.SEMANTIC.WARNING; label = "CAUTION"; }
 
     return {
-      missionScore: scoreValue, // Maintain compatibility with Presenter
+      tripScore: scoreValue, // Maintain compatibility with Presenter
       value: scoreValue,
       color: color,
       label: label,
@@ -156,7 +156,7 @@ const WarningService = {
 };
 
 // Legacy alias for internal compatibility
-const getHazardAdvice = (p) => WarningService.getMissionIntel(p).alerts;
+const getTripAdvice = (p) => WarningService.getTripInsights(p).alerts;
 
 const AdviceModules = {
   ThermalAdvice: {
@@ -527,7 +527,7 @@ const AdviceModules = {
       if (ctx.durationHours < 18) return; // Only for multi-day/overnight missions
       const pool = [
         { text: "Carry a small strip of Tenacious Tape for instant field repairs on shells, quilts, or sleeping pads.", type: "tip", title: "🩹 INSTANT PATCH", color: THEME.SEMANTIC.INFO },
-        { text: "A needle and a few feet of high-strength thread can save a mission if a strap or seam fails.", type: "tip", title: "🧵 SEWING KIT", color: THEME.SEMANTIC.INFO },
+        { text: "A needle and a few feet of high-strength thread can save a trip if a strap or seam fails.", type: "tip", title: "🧵 SEWING KIT", color: THEME.SEMANTIC.INFO },
         { text: "Include a spare buckle or cord lock in your repair kit to mitigate critical hardware failure.", type: "tip", title: "⚙️ SPARE PARTS", color: THEME.SEMANTIC.INFO },
         { text: "If your water filter flow slows down, try back-flushing it in the field to restore output.", type: "tip", title: "💧 FILTER CARE", color: THEME.SEMANTIC.INFO },
         { text: "Clean your stove burner with a small wire or needle if the flame becomes inconsistent.", type: "tip", title: "🔥 STOVE CARE", color: THEME.SEMANTIC.INFO },

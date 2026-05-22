@@ -16,7 +16,7 @@ const SituationReportPresenter = {
     const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
 
     // 3. Advice and Section Logic
-    const adviceList = getHazardAdvice({ 
+    const adviceList = getTripAdvice({ 
       check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours, 
       isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp, 
       hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
@@ -140,7 +140,7 @@ const SituationReportPresenter = {
 
     const snapshots = {
       insights: maxWeatherSeverity === 2 ? `🚨 ${forecastCount}` : (maxWeatherSeverity === 1 ? `⚠️ ${forecastCount}` : "STABLE"),
-      intel: `SCORE: ${score.value}/100`,
+      health: `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "",
       tips: warningCount > 0 ? `⚠️ ${warningCount}` : (tipCount > 0 ? `💡 ${tipCount}` : "STABLE")
