@@ -995,37 +995,47 @@ function globalShowFloatingTooltip(targetElement, tooltipHtml, baseTooltipClass)
   const offset = 10; // Distance from the target element
 
   // Vertical positioning
-  if (targetElement.classList.contains('tooltip-bottom')) {
-    top = rect.bottom + scrollY + offset;
+  let preferredVertical = targetElement.classList.contains('tooltip-bottom') ? 'bottom' : 'top';
+  let initialTop;
+
+  if (preferredVertical === 'bottom') {
+    initialTop = rect.bottom + scrollY + offset;
+  } else { // Default to top
+    initialTop = rect.top + scrollY - tooltipRect.height - offset;
+  }
+
+  // Check for vertical collision and flip if necessary
+  if (initialTop < scrollY) { // Goes off screen at the top
+    top = rect.bottom + scrollY + offset; // Try to place at bottom
+  } else if (initialTop + tooltipRect.height > window.innerHeight + scrollY) { // Goes off screen at the bottom
+    top = rect.top + scrollY - tooltipRect.height - offset; // Try to place at top
   } else {
-    // Default to top
-    top = rect.top + scrollY - tooltipRect.height - offset;
+    top = initialTop; // No collision, use initial position
   }
 
   // Horizontal positioning
+  let preferredHorizontal = 'center';
   if (targetElement.classList.contains('tooltip-left')) {
-    left = rect.left + scrollX;
+    preferredHorizontal = 'left';
   } else if (targetElement.classList.contains('tooltip-right')) {
+    preferredHorizontal = 'right';
+  }
+
+  if (preferredHorizontal === 'left') {
+    left = rect.left + scrollX;
+  } else if (preferredHorizontal === 'right') {
     left = rect.right + scrollX - tooltipRect.width;
-  } else {
-    // Default to center
+  } else { // Default to center
     left = rect.left + scrollX + (rect.width / 2) - (tooltipRect.width / 2);
   }
 
   // Basic viewport collision detection and adjustment
-  // Adjust left if it goes off screen to the left
+  const padding = 5; // 5px padding from screen edges
   if (left < scrollX) {
-    left = scrollX + 5; // 5px padding from left edge
+    left = scrollX + padding;
   }
-  // Adjust left if it goes off screen to the right
   if (left + tooltipRect.width > window.innerWidth + scrollX) {
-    left = window.innerWidth + scrollX - tooltipRect.width - 5; // 5px padding from right edge
-  }
-
-  // Adjust top if it goes off screen to the top (flip to bottom)
-  if (top < scrollY && !targetElement.classList.contains('tooltip-bottom')) {
-    top = rect.bottom + scrollY + offset;
-    // Also adjust the arrow if it were visible, but we hide it for floating tooltips
+    left = window.innerWidth + scrollX - tooltipRect.width - padding;
   }
 
   floatingTooltip.style.top = `${top}px`;
