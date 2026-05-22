@@ -1,0 +1,40 @@
+<div id="step-1" class="setup-step">
+  <div id="setup-step1-mission-card" style="margin-bottom: 25px;"></div>
+
+  <h3 style="margin-top:0;">1. Trip Profile 🏔️</h3>
+  <label>Select Activity</label>
+  <div id="activity-opts" class="option-grid">
+    <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk<small>⚡ LOW</small></div>
+    <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike<small>⚡⚡ MOD</small></div>
+    <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div>
+    <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')"><span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div> 
+  </div>
+  <select id="act-in" class="hidden">
+    <option value="Walk 🚶">Walk 🚶</option>
+    <option value="Hiking 🏔️">Hiking 🏔️</option>
+    <option value="Cycling 🚴">Cycling 🚴</option>
+    <option value="Running 🏃">Running 🏃</option>
+  </select>
+
+  <label style="margin-top: 25px;">Crew Stats ⚖️</label>
+  <div class="stat-row">
+    <span class="label-text">Your Weight</span>
+    <div class="input-badge"><input id="user-weight-in" type="number" value="68"><span class="unit-text">kg</span></div>
+  </div>
+  <div class="option-grid" style="grid-template-columns: 1fr 1fr; margin: 20px 0;">
+    <div class="option-opt" id="dog-no-btn" onclick="setDogComing(false)"><span>👤</span> Solo Trip</div>
+    <div class="option-opt" id="dog-yes-btn" onclick="setDogComing(true)"><span>🐶</span> Dog Coming</div>
+  </div>
+  <input type="checkbox" id="dog-coming" class="hidden" checked>
+
+  <div id="dog-subgroup">
+    <div class="stat-row dog-active" style="border-style: dashed;">
+      <span class="label-text">Dog's Weight</span>
+      <div class="input-badge"><input type="number" id="dog-weight-in" value="8.7" step="0.1"><span class="unit-text">kg</span></div>
+    </div>
+  </div>
+  <div class="nav-buttons">
+    <button class="btn-secondary" onclick="changeStep(0)">🏠 Home</button>
+    <button onclick="changeStep(2)">Next: Location →</button>
+  </div>
+</div>

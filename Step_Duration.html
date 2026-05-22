@@ -1,0 +1,25 @@
+<div id="step-3" class="setup-step hidden">
+  <h3 style="margin-top:0;">3. Duration 🕒</h3>
+  <label>Trip Start Date</label>
+  <div id="start-date-opts" class="option-grid">
+    <div class="option-opt active" data-value="0" onclick="setStartDate('0')"><span>🗓️</span>Today</div>
+    <div class="option-opt" data-value="1" onclick="setStartDate('1')"><span>⏭️</span>Tomorrow</div>
+    <div class="option-opt" data-value="2" onclick="setStartDate('2')"><span>📅</span>Day After</div>
+  </div>
+  <select id="start-date-in" class="hidden">
+    <option value="0">0</option><option value="1">1</option><option value="2">2</option>
+  </select>
+  <label>Trip Duration</label>
+  <div id="duration-opts" class="duration-grid">
+    <div class="duration-opt active" data-value="quick" onclick="setDuration('quick')"><span>⚡</span>Quick (1-3hours)</div>
+    <div class="duration-opt" data-value="day" onclick="setDuration('day')"><span>☀️</span>Full Day</div>
+    <div class="duration-opt" data-value="overnight" onclick="setDuration('overnight')"><span>⛺</span>Overnight</div>
+  </div>
+  <select id="duration-in" class="hidden">
+    <option value="quick">quick</option><option value="day">day</option><option value="overnight">overnight</option>
+  </select>
+  <div class="nav-buttons">
+    <button class="btn-secondary" onclick="changeStep(2)">← Back</button>
+    <button onclick="window.globalStartPlanning()" style="background: #27ae60;">🚀 START PLANNING</button>
+  </div>
+</div>
