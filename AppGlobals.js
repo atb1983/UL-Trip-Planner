@@ -120,6 +120,15 @@ function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
 }
 
 /**
+ * Global helper to render a fully contextual weather icon with overlays, tooltips, and animations.
+ * Primarily used in the Situation Report dashboard.
+ */
+function globalRenderWeatherIconForPlan(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, tooltipHtml = "", extraClasses = "") {
+  // Proxies to the View component which handles the actual HTML construction
+  return SituationReportView.renderWeatherIcon(condition, isNight, size, temp, extraStyles, isCountdown, "", tooltipHtml, extraClasses);
+}
+
+/**
  * Global helper to render a weather icon with an optional night moon overlay.
  */
 function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "") {
