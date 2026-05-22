@@ -1414,7 +1414,6 @@ const SituationReportView = {
   renderForecastContent(days, isNight = false) {
     if (!days || days.length === 0) return "";
     
-    console.log(`> [VIEW] renderForecastContent: Rendering ${days.length} table rows.`);
     const rows = days.map((day, idx) => {
       if (!day || !day.peak) return "";
       
@@ -1422,18 +1421,22 @@ const SituationReportView = {
       const highVal = Math.round(parseFloat(day.peak?.temp || 0));
       const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
       const condition = day.peak?.condition || "Clear";
-      
+
       const fSum = day.forecastSummary || {};
 
       // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
       const iconHtml = globalRenderWeatherIconForPlan(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", fSum.animationClass || "");
       const tooltipContentHtml = globalWeatherTooltip(day, fSum);
 
-      let conditionStyle = '';
+      let conditionStyle = this._getWeatherMetricStyle(highVal, 'temp');
+
+      let fontWeight = TYPOGRAPHY.FONT_WEIGHTS.BOLD;
       let alertLabel = '';
+
       if (fSum.hasHazard) {
-        conditionStyle = `color: ${fSum.color}; font-weight: 800;`;
+        fontWeight = 800;
         alertLabel = fSum.isCritical ? 'CRITICAL' : (fSum.isAdvisory ? 'WARNING' : '');
+        // Prioritize the hazard color (e.g. Red for storms) over the temperature color (Blue)
       }
       const alertBadgeHtml = fSum.hasHazard ? `<span title="${alertLabel} ALERT" class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
