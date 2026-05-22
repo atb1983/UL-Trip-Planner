@@ -1,0 +1,51 @@
+<div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
+  <div class="dashboard-topbar">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="toggleCustomTooltip(event, this)">
+      ● STATUS: --
+      <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Pack weight check.</div>
+    </div>
+    <div id="ft-sticky-toggle" class="sticky-toggle-btn has-tooltip" onclick="globalToggleDashboardSticky(event)">
+      📌
+      <div class="custom-tooltip" style="width: 140px; right: 0; left: auto; transform: none;"><b>Pin Dashboard</b></div>
+    </div>
+  </div>
+
+  <div class="tracker-header">
+    <button id="ft-pack-all-btn" class="tracker-pack-all-btn has-tooltip" onclick="globalPackAllMissionItems(this)" style="flex: 0.9;">
+      <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK</span>
+    </button>
+    
+    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="toggleCustomTooltip(event, this)">
+      <small>PACKED BASE</small>
+      <div class="weight-value" style="font-size: 19px;"><span id="ft-base-weight">0.00</span><span class="unit"></span></div>
+    </div>
+
+    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="toggleCustomTooltip(event, this)">
+      <small>VERIFIED TOTAL</small>
+      <div class="weight-value" style="font-size: 19px;"><span id="ft-current-weight">0.00</span><span class="unit"></span></div>
+    </div>
+  </div>
+
+  <div class="tracker-bars has-tooltip" onclick="toggleCustomTooltip(event, this)">
+    <div class="segmented-bar">
+      <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
+      <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
+      <div id="ft-worn-segment" class="weight-segment worn-bg" style="width: 0%"></div>
+      <div id="ft-limit-marker" class="bar-marker marker-ul" title="UL Target Weight">
+        <span class="marker-label">UL TARGET</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="telemetry-chips">
+    <div class="telemetry-chip worn-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
+    </div>
+    <div class="telemetry-chip carry-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
+    </div>
+    <div class="telemetry-chip cons-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
+    </div>
+  </div>
+</div>
