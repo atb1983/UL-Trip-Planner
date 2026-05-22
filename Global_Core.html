@@ -327,6 +327,13 @@ window.globalGetMoonEmoji = globalGetMoonEmoji;
 
 // Environment Utilities for consistent naming and calculations
 window.EnvironmentUtils = {
+  /**
+   * Standard math for calculating lunar phase (0-1) from a unix timestamp.
+   */
+  calculateMoonPhase: function(dt) {
+    return (dt % 2551443) / 2551443;
+  },
+
   getMoonPhaseName: function(p) {
     if (p < 0.05 || p > 0.95) return "New Moon";
     if (p < 0.2) return "Waxing Crescent";
