@@ -231,7 +231,6 @@ const SituationReportPresenter = {
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'inspiration', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
-    const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
     const severityClass = this._getSeverityClass(weather.maxWeatherColor, weather.maxWeatherSeverity, context.weatherMode === 'mock');
     const actEmoji = (context.activity.toLowerCase().includes('run') ? "🏃" : (context.activity.toLowerCase().includes('cycl') ? "🚴" : (context.activity.toLowerCase().includes('hike') ? "⛰️" : "🥾")));
@@ -311,7 +310,6 @@ const SituationReportPresenter = {
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
       environmentalTrendsBg: environmentalTrendsBg,     
-      sectionsHtml: sectionsHtml,
       essentialsList: essentials,
       advice: adviceList,
       adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title, a.color)).join("")}</div>`,
