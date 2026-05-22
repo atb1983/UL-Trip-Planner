@@ -621,15 +621,6 @@ function globalRefreshDashboardExtras() {
   const isLocked = window.isMissionLocked && !window.isMissionCompleted;
 
   mgmtGrid.style.display = isLocked ? 'none' : 'grid';
-  featuredContainer.style.display = hasActiveTrip ? 'none' : 'block';
-  
-  if (hasActiveTrip) return;
-
-  // Visual feedback: dim slot while loading fresh inspiration
-  const inspSlotInit = document.getElementById('inspiration-slot');
-  if (inspSlotInit && inspSlotInit.innerHTML !== '') {
-    inspSlotInit.style.opacity = '0.6';
-  }
 
   // 1. Calculate Lifetime Stats from Journal Repo
   const logs = journalRepo.getAll();
@@ -658,8 +649,18 @@ function globalRefreshDashboardExtras() {
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
+  // Visibility Logic for Featured Content (Inspiration)
+  if (hasActiveTrip) {
+    featuredContainer.style.display = 'none';
+    return; // Exit early: only show inspiration when idle
+  } else {
+    featuredContainer.style.display = 'flex';
+    featuredContainer.classList.remove('hidden'); // Force visibility during refresh
+  }
+
   // 2. Featured Content Logic (Stack both Last Adventure AND Inspiration)
-  featuredContainer.innerHTML = '<div id="last-adventure-slot"></div><div id="inspiration-slot"></div>';
+  // Provide immediate placeholder while Inspiration Component fetches background data
+  featuredContainer.innerHTML = '<div id="last-adventure-slot"></div><div id="inspiration-slot" style="min-height:120px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.02); border-radius:12px; border:1px dashed rgba(255,255,255,0.1); color:#444; font-size:9px; font-weight:800; letter-spacing:1px; text-transform:uppercase;">Searching Horizon...</div>';
   featuredContainer.style.marginBottom = "25px";
   
   let hasLastAdventure = false;
