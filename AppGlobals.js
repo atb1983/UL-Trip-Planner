@@ -120,6 +120,41 @@ function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
 }
 
 /**
+ * Server-side helper to generate a consistent weather metric breakdown for tooltips.
+ * Maintains parity with the client-side version in Global_UI_Renderers.html.
+ * 
+ * @param {Object} day - The day data object.
+ * @param {Object} forecastSummary - The hazard summary object.
+ * @returns {string} Combined HTML tooltip content.
+ */
+function globalWeatherTooltip(day, forecastSummary) {
+  let detailedTooltip = "";
+  if (day) {
+    const dayCondition = day.peak?.condition || "Clear";
+    const highVal = Math.round(parseFloat(day.peak?.temp || 0));
+    const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
+    const windVal = parseInt(day.peak?.wind || 0);
+    const rainVal = parseInt(day.peak?.rain || 0);
+    const humVal = parseInt(day.peak?.humidity || 0);
+    const feel = day.peak?.feel || "--";
+
+    detailedTooltip = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
+        `<span>${day.weekday} ${day.dateLabel}</span>` +
+        `<span>${dayCondition}</span>` +
+      `</div>` +
+      `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
+        `<div>🌡️ High: <b>${highVal}°C</b></div>` +
+        `<div>🧊 Low: <b>${lowVal}°C</b></div>` +
+        `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
+        `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
+        `<div>💧 Humid: <b>${humVal}%</b></div>` +
+        `<div>✨ Feel: <b>${feel}</b></div>` +
+      `</div>`;
+  }
+  return detailedTooltip + (forecastSummary?.tooltipSection || "");
+}
+
+/**
  * Global helper to render a fully contextual weather icon with overlays, tooltips, and animations.
  * Primarily used in the Situation Report dashboard.
  */
