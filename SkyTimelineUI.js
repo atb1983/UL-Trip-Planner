@@ -239,7 +239,7 @@ const SkyTimelineUI = {
         const timeStr = isPrecise ? ' @ ' + activeToday.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
         
         // Focus on a single primary event per day for clarity in the summary
-        skyInsights.push(`<span${colorStyle}><b>Primary Sky Event:</b> ${icon} ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr}${timeStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date)}`);
+        skyInsights.push(`<span${colorStyle}><b>Primary Sky Event:</b> ${icon} ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr}${timeStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date, activeToday.type)}`);
         
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
@@ -280,7 +280,7 @@ const SkyTimelineUI = {
         const isPrecise = nextEvent.date.getHours() !== 0 || nextEvent.date.getMinutes() !== 0;
         const timeStr = isPrecise ? ' @ ' + nextEvent.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
-        skyInsights.push(`<span${colorStyle}>${icon} <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr}${timeStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date)}`);
+        skyInsights.push(`<span${colorStyle}>${icon} <b>Nearest Event:</b> ${nextEvent.name}</span> <small style="opacity:0.7;">(${dateStr}${timeStr} ${getCalendarBtn(nextEvent.name, nextEvent.date)})</small> ${getSkyMapBtn(nextEvent.name, nextEvent.date, nextEvent.type)}`);
       }
 
       // Specialized Niche Tips
