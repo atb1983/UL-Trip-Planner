@@ -99,9 +99,8 @@ const SituationReportView = {
    * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
    */
   renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
-    // No change here
     const emoji = globalGetWeatherEmoji(condition, false, temp);
-    let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
+    let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown, tooltipHtml, extraClasses);
     
     if (daylightRemaining) {
       return iconHtml + this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
@@ -132,22 +131,27 @@ const SituationReportView = {
   /**
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
    * **/
-  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
-    // No change here
+  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false, tooltipHtml = "", extraClasses = "") {
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
     const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
     
     let overlay = '';
     if (isCountdown) {
-      overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">⏱️</span>`;
+      overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">⏱️</span>`;
     } else if (isNight) {
-      overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
+      overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
     }
 
+    const hasTooltip = !!tooltipHtml;
+    const tooltipClass = hasTooltip ? 'has-tooltip' : '';
+    const clickHandler = hasTooltip ? 'onclick="globalToggleCustomTooltip(event, this)"' : '';
+    const tooltipDiv = hasTooltip ? `<div class="custom-tooltip">${tooltipHtml}</div>` : '';
+
     return `
-      <div style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
+      <div class="${extraClasses} ${tooltipClass}" ${clickHandler} style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
         ${icon}
         ${overlay}
+        ${tooltipDiv}
       </div>`;
   },
 
@@ -651,7 +655,7 @@ const SituationReportView = {
 
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            ${this.renderWeatherIcon(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, "", tooltip, pulseClass)}
+            ${globalRenderWeatherIconForPlan(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, tooltip, pulseClass)}
             <div>
               <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
               <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
@@ -709,7 +713,7 @@ const SituationReportView = {
     const currentContext = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          ${this.renderWeatherIcon(current.condition, isNightNow, '36px', current.temp, '', isCountdown)}
+          ${globalRenderWeatherIconForPlan(current.condition, isNightNow, '36px', current.temp, '', isCountdown)}
           <div style="line-height: 1.2;">
             <div style="font-size: 20px; font-weight: 900; color: #fff;">${Math.round(current.temp)}°C</div>
             <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
@@ -1422,7 +1426,7 @@ const SituationReportView = {
       const fSum = day.forecastSummary || {};
 
       // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
-      const iconHtml = this.renderWeatherIcon(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", "", fSum.animationClass || "");
+      const iconHtml = globalRenderWeatherIconForPlan(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", fSum.animationClass || "");
       const tooltipContentHtml = fSum.hasHazard ? `<div style="font-weight:900; margin-bottom:4px; color:${fSum.color};">${fSum.icon} ${fSum.titles.join(', ')}</div>${fSum.hazardList.replace(/\n/g, '<br>')}` : `<b>Stable Conditions</b><br>No hazards predicted for ${day.weekday}.`;
 
       let conditionStyle = '';

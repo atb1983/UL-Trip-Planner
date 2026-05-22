@@ -359,17 +359,24 @@ window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable a
  * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
  */
 function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") {
-  if (!weatherData?.current) return "weather is missing";
-  const w = weatherData;
+  // Resilient check: Support both the full result object and the specific weather subset
+  const w = weatherData?.weather || weatherData;
+  if (!w?.days) return "weather is missing";
+
   const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
   const isCountdown = (parseInt(startDate) || 0) > 0;
   
   const startIdx = parseInt(startDate) || 0;
   const day = w.days?.[startIdx];
   
+  // Contextual Weather: Use 'current' for today (index 0), otherwise use the summary data 
+  // for the specific day in the forecast to ensure icons match the day in list views.
+  const condition = (startIdx === 0 && w.current) ? w.current.condition : (day?.peak?.condition || "Clear");
+  const temp = (startIdx === 0 && w.current) ? w.current.temp : (day?.peak?.temp || null);
+
   let detailedTooltip = ""; // This will be the content of the custom-tooltip div
   if (day) {
-    const condition = day.peak?.condition || "Clear";
+    const dayCondition = day.peak?.condition || "Clear";
     const highVal = Math.round(parseFloat(day.peak?.temp || 0));
     const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
     const windVal = parseInt(day.peak?.wind || 0);
@@ -379,7 +386,7 @@ function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36
 
     detailedTooltip = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
         `<span>${day.weekday} ${day.dateLabel}</span>` +
-        `<span>${condition}</span>` +
+        `<span>${dayCondition}</span>` +
       `</div>` +
       `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
         `<div>🌡️ High: <b>${highVal}°C</b></div>` +
@@ -395,7 +402,7 @@ function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36
   const tooltip = detailedTooltip + (fSum?.tooltipSection || "") + (w.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${w.daySummary}</div>` : "");
   const combinedClasses = `${fSum?.animationClass || ""} ${extraClasses}`.trim();
 
-  return globalRenderWeatherIcon(w.current.condition, isNight, size, w.current.temp, extraStyles, isCountdown, w.daylightRemaining, tooltip, combinedClasses);
+  return globalRenderWeatherIcon(condition, isNight, size, temp, extraStyles, isCountdown, w.daylightRemaining, tooltip, combinedClasses);
 
 }
 window.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
