@@ -227,10 +227,11 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'inspiration', 'tips'];
+    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
+    const sectionsHtml = SituationReportView.renderGrid(sections, gridIcons);
 
-    const severityClass = this._getSeverityClass(weather.maxWeatherColor, weather.maxWeatherSeverity, context.weatherMode === 'mock');
+    const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, context.weatherMode === 'mock');
     const actEmoji = (context.activity.toLowerCase().includes('run') ? "🏃" : (context.activity.toLowerCase().includes('cycl') ? "🚴" : (context.activity.toLowerCase().includes('hike') ? "⛰️" : "🥾")));
 
     return {
@@ -283,6 +284,7 @@ const SituationReportPresenter = {
           generalSummary: context.generalSummary,
           pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml, alertTooltipHtml: alertTooltip }
       },
+      sectionsHtml: sectionsHtml,
       gearLogistics: gearLogistics,
       snapshots,
       weather: weatherObj,
@@ -436,7 +438,6 @@ const SituationReportPresenter = {
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
-      'inspiration': { html: `<div id="inspiration-card-placeholder"></div>`, icon: '🧭' },
       'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
     const sections = [], gridIcons = [];
