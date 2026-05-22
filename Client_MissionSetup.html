@@ -285,6 +285,56 @@ window.resumeActiveTrip = function() {
   }
 };
 
+window.globalDeleteActiveTrip = function(event) {
+  if (event) event.stopPropagation();
+  showConfirmDialog(
+    "DELETE ACTIVE TRIP?",
+    "This will permanently remove the current draft or locked mission. This action cannot be undone. Proceed?",
+    "YES, DELETE",
+    "CANCEL",
+    "globalConfirmDeleteActiveTrip",
+    "🗑️",
+    "#e74c3c"
+  );
+};
+window.globalDeleteActiveTrip = globalDeleteActiveTrip;
+
+window.globalConfirmDeleteActiveTrip = function() {
+  console.log("> [SYSTEM] Deleting active trip from dashboard...");
+  
+  // 1. Clear all session/mission state
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+  
+  localStorage.removeItem('lastApiResult');
+  localStorage.removeItem('mission_deployed_at');
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('gear_checklist_state');
+  localStorage.removeItem('active_mission_photo_url');
+  
+  // Clear persistent journal section states
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+  });
+
+  lastApiResult = null;
+  
+  // 2. Update UI
+  updateActiveMissionSummaryCard(null);
+  _updateDashboardDynamicGreeting();
+  globalUpdateActiveMissionBadgeVisibility();
+  
+  // 3. Inform server (silent)
+  if (typeof google !== 'undefined' && google.script) {
+    google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  }
+  
+  globalShowToast("🗑️ Active trip deleted.");
+};
+window.globalConfirmDeleteActiveTrip = globalConfirmDeleteActiveTrip;
+
 window.startFreshTrip = function() {
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
