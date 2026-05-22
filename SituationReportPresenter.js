@@ -201,8 +201,6 @@ const SituationReportPresenter = {
 
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.duration === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
-
-    const inspirationContentHtml = SituationReportView.getNearbyDiscoveryHtml(locationDetails.lat, locationDetails.lon);
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
@@ -293,7 +291,6 @@ const SituationReportPresenter = {
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       pitchAssistantContentHtml: pitchAssistantContentHtml,
-      inspirationContentHtml: inspirationContentHtml,
       forecastContentHtml: forecastContentHtml,
       packingStatus: {
         isComplete: isMissionPacked,
