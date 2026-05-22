@@ -1427,7 +1427,7 @@ const SituationReportView = {
 
       // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
       const iconHtml = globalRenderWeatherIconForPlan(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", fSum.animationClass || "");
-      const tooltipContentHtml = fSum.hasHazard ? `<div style="font-weight:900; margin-bottom:4px; color:${fSum.color};">${fSum.icon} ${fSum.titles.join(', ')}</div>${fSum.hazardList.replace(/\n/g, '<br>')}` : `<b>Stable Conditions</b><br>No hazards predicted for ${day.weekday}.`;
+      const tooltipContentHtml = day.daySummary;
 
       let conditionStyle = '';
       let alertLabel = '';
