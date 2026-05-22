@@ -103,21 +103,6 @@ const SituationReportView = {
     const emoji = globalGetWeatherEmoji(condition, false, temp);
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
     
-    if (tooltipHtml) {
-      // Separate animation classes (pulse/blink) from utility/positioning classes (tooltip-bottom)
-      // This ensures only the icon pulses, while the tooltip remains stable and readable.
-      const classList = extraClasses.split(' ').filter(c => c.trim().length > 0);
-      const anims = classList.filter(c => c.includes('animation') || c.includes('pulse')).join(' ');
-      const utils = classList.filter(c => !c.includes('animation') && !c.includes('pulse')).join(' ');
-
-      iconHtml = `<span class="has-tooltip ${utils}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">` +
-                   `<div class="${anims}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>` +
-                   `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div>` +
-                 `</span>`;
-    } else {
-      iconHtml = `<div class="${extraClasses}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>`;
-    }
-    
     if (daylightRemaining) {
       return iconHtml + this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
     }
@@ -126,7 +111,6 @@ const SituationReportView = {
 
   /**
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
-   */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
     // No change here
     if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
@@ -146,7 +130,6 @@ const SituationReportView = {
 
   /**
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
-   */
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
     // No change here
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
@@ -168,7 +151,6 @@ const SituationReportView = {
 
   /**
    * Shared component to render a weather metric with appropriate styling and warning icons.
-   */
   renderWeatherMetric(val, type, options = {}) {
     // No change here
     const { label = "", suffix = "", extraStyle = "", iconStyle = "" } = options;
@@ -182,7 +164,6 @@ const SituationReportView = {
 
   _getCategoryStyles(category, useDefault = false) {
     // No change here
-    if (useDefault) return { color: 'var(--accent)', background: 'transparent' };
     
     const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
     
@@ -199,7 +180,6 @@ const SituationReportView = {
 
   /**
    * Renders a "Trip Ready" indicator card for the Gear tab.
-   */
   renderTripReadyIndicator(isComplete, bgImg = "") {
     // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
@@ -218,7 +198,6 @@ const SituationReportView = {
 
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
-   */
   renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "", containerId ) {
     // No change here
     if (!name || name === "-") return name;
@@ -261,7 +240,6 @@ const SituationReportView = {
 
   /**
    * Renders the Gear Logic Manager table for the Settings UI.
-   */
   renderGearLogicManager(rules) {
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
@@ -382,7 +360,6 @@ const SituationReportView = {
 
   /**
    * Renders the astronomical solar ribbon for the weather card.
-   */
   renderSolarRibbon(w) {
     // No change here
     if (!w || w.sunriseRaw === undefined) return "";
@@ -424,7 +401,6 @@ const SituationReportView = {
 
   /**
    * Returns specific CSS styles for weather metrics based on safety thresholds.
-   */
   _getWeatherMetricStyle(val, type) {
     // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
@@ -450,7 +426,6 @@ const SituationReportView = {
 
   /**
    * Returns a warning icon if a weather metric exceeds safety thresholds.
-   */
   _getWeatherMetricIcon(val, type) {
     // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
@@ -471,7 +446,6 @@ const SituationReportView = {
 
   /**
    * Renders a dynamic weather grid for the briefing card.
-   * Adaptive Layout: Switches from a fixed grid (2-3 items) to horizontal scroll (4+ items).
    */
   renderWeatherBriefingGrid(cols) {
     // No change here
@@ -571,7 +545,6 @@ const SituationReportView = {
 
   /**
    * Injects a script to enable drag-to-scroll functionality for the weather briefing container.
-   */
   _getWeatherBriefingDragScript() {
     return `
     <script>
@@ -627,7 +600,6 @@ const SituationReportView = {
 
   /**
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
-   */
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
     // No change here
     if (!remaining || !isCountdown) return "";
@@ -1432,36 +1404,24 @@ const SituationReportView = {
       if (!day || !day.peak) return "";
       
       const isNow = idx === 0;
-      const highVal = Math.round(parseFloat(day.peak.temp || 0));
-      const lowVal = Math.round(parseFloat(day.cold?.temp || highVal)); // Fallback to high if cold is missing
-      const windVal = parseInt(day.peak.wind || 0);
-      const rainVal = parseInt(day.peak.rain || 0);
-      const humVal = parseInt(day.peak.humidity || 0);
-      const condition = day.peak.condition || "Clear";
+      const highVal = Math.round(parseFloat(day.peak?.temp || 0));
+      const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
+      const condition = day.peak?.condition || "Clear";
       
-      const fSum = day.forecastSummary;
-      const hazardBadge = fSum.badgeHtml;
-      const tooltipAlerts = fSum.tooltipSection
+      const fSum = day.forecastSummary || {};
 
-      // Comprehensive Tooltip Data
-      let tooltipHtml = `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">` +
-        `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
-          `<span>${day.weekday} ${day.dateLabel}</span>` +
-          `<span>${condition}</span>` +
-        `</div>` +
-        `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
-          `<div>🌡️ High: <b>${highVal}°C</b></div>` +
-          `<div>🧊 Low: <b>${lowVal}°C</b></div>` + // No change here
-          `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
-          `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
-          `<div>💧 Humid: <b>${humVal}%</b></div>` +
-          `<div>✨ Feel: <b>${day.peak.feel}</b></div>` + // No change here
-        `</div>`;
+      // Construct a compatible weather object for globalRenderWeatherIconForPlan
+      const compatibleWeatherObj = {
+        current: day.peak, // Use day.peak as the 'current' for this specific day's rendering
+        days: [day], // Wrap the single day in an array
+        forecastSummary: fSum,
+        daySummary: day.daySummary,
+        isNight: isNow && isNight, // Pass the night status for this specific day
+        daylightRemaining: "" // Not relevant for individual forecast rows
+      };
 
-      tooltipHtml += tooltipAlerts + `</div>`;
-
-      const pulseClass = fSum.animationClass; // Use the specific animation class from fSum
-
+      // Call globalRenderWeatherIconForPlan to get the icon and tooltip content separately
+      const { iconHtml, tooltipContentHtml } = globalRenderWeatherIconForPlan(compatibleWeatherObj, '0', '24px', '', fSum.animationClass || "");
       let conditionStyle = '';
       let alertLabel = '';
       if (fSum.hasHazard) {
@@ -1477,20 +1437,18 @@ const SituationReportView = {
       return ` 
       <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
            data-date="${day.dateLabel}" 
-           onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);" 
+           onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);"
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
            onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
            onmouseleave="this.classList.remove('active'); this.closest('.forecast-list').classList.remove('active');"
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}" class="${fSum.alertClass} ${fSum.animationClass}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
-        ${tooltipHtml}
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
+        <div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">${tooltipContentHtml}</div>
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: center; position: relative;">
-          <span class="${pulseClass}" style="display: inline-flex;">
-            ${this.renderWeatherIconWithOverlay(globalGetWeatherEmoji(condition, false, highVal), isNow && isNight, '24px')}
-          </span>
+          ${iconHtml}
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
           <b style="font-weight: 800;">${this.renderWeatherMetric(highVal, 'temp', { suffix: '°' })}</b> <span style="opacity: 0.3;">/</span> <b style="font-weight: 800;">${this.renderWeatherMetric(lowVal, 'temp', { suffix: '°C' })}</b>
@@ -1498,8 +1456,8 @@ const SituationReportView = {
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
           <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${fSum.hasHazard ? fSum.icon + ' ' : ''}${condition}${alertBadgeHtml}</div>
           <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
-            ${this.renderWeatherMetric(windVal, 'wind', { label: '💨 ', suffix: 'km/h' })} <span style="margin: 0 2px; opacity: 0.2;">|</span> 
-            ${this.renderWeatherMetric(rainVal, 'rain', { label: '🌧️ ', suffix: '%' })}
+            ${this.renderWeatherMetric(parseInt(day.peak?.wind || 0), 'wind', { label: '💨 ', suffix: 'km/h' })} <span style="margin: 0 2px; opacity: 0.2;">|</span> 
+            ${this.renderWeatherMetric(parseInt(day.peak?.rain || 0), 'rain', { label: '🌧️ ', suffix: '%' })}
           </div>
         </div>
       </div>`
