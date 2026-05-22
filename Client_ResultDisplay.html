@@ -257,10 +257,13 @@ function _updateBasicUI(r) { // Global function
     if (outHead) {
       const locationName = (hasW ? w.location : (r.locationLabel || "Manual Location"));
       const isNight = window.globalIsNight ? window.globalIsNight(w) : false;
-      const emoji = window.globalGetWeatherEmoji ? window.globalGetWeatherEmoji(w.current?.condition, isNight, w.current?.temp) : '🌡️';
-      const locationWeather = (hasW && w.current) ? `${emoji} ${Math.round(w.current.temp)}°C` : '';
 
-      const weatherTooltipHtml = window.globalGenerateWeatherTooltipContent(w);
+      const fSum = r.briefing?.forecastSummary;
+      const tooltip = (fSum?.tooltipSection || "") + (r.briefing?.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${r.briefing.daySummary}</div>` : "");
+      const isCountdown = (parseInt(r.startDate) || 0) > 0;
+
+      const weatherIconHtml = window.globalRenderWeatherIcon(w.current?.condition, isNight, '24px', w.current?.temp, '', isCountdown, "", tooltip, 'tooltip-bottom');
+      const tempText = (hasW && w.current) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(w.current.temp)}°C</span>` : '';
 
       const locationDetailsHtml = _renderOutHeadLocationDetails(r);
  
@@ -271,11 +274,9 @@ function _updateBasicUI(r) { // Global function
                   ${locationDetailsHtml}
               </div>
           </span>
-          <span id="out-location-weather" class="has-tooltip tooltip-bottom";  style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; cursor: pointer;">
-              ${locationWeather}
-              <div class="custom-tooltip" style="width: 180px; text-transform: none; letter-spacing: normal; font-weight: normal; text-align: left;">
-                  ${weatherTooltipHtml}
-              </div>
+          <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">
+              ${weatherIconHtml}
+              ${tempText}
           </span>
       `;
     }
