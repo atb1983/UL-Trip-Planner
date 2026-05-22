@@ -111,6 +111,7 @@ const SituationReportView = {
 
   /**
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
+   **/
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
     // No change here
     if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
@@ -130,6 +131,7 @@ const SituationReportView = {
 
   /**
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
+   * **/
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
     // No change here
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
@@ -151,6 +153,7 @@ const SituationReportView = {
 
   /**
    * Shared component to render a weather metric with appropriate styling and warning icons.
+   * **/
   renderWeatherMetric(val, type, options = {}) {
     // No change here
     const { label = "", suffix = "", extraStyle = "", iconStyle = "" } = options;
@@ -180,6 +183,7 @@ const SituationReportView = {
 
   /**
    * Renders a "Trip Ready" indicator card for the Gear tab.
+   * **/
   renderTripReadyIndicator(isComplete, bgImg = "") {
     // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
@@ -198,6 +202,7 @@ const SituationReportView = {
 
   /**
    * Wraps a gear item name with a packable icon for the UI tables.
+   * **/
   renderPackableItem(name, isPacked = false, weight = 0, icon = "", category = "", isConsumable = false, isWorn = false, isRecommended = false, displayName = "", logicContext = null, img = "", desc = "", temp = "", containerId ) {
     // No change here
     if (!name || name === "-") return name;
@@ -240,6 +245,7 @@ const SituationReportView = {
 
   /**
    * Renders the Gear Logic Manager table for the Settings UI.
+   * **/
   renderGearLogicManager(rules) {
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
@@ -360,6 +366,7 @@ const SituationReportView = {
 
   /**
    * Renders the astronomical solar ribbon for the weather card.
+   * **/
   renderSolarRibbon(w) {
     // No change here
     if (!w || w.sunriseRaw === undefined) return "";
@@ -401,6 +408,7 @@ const SituationReportView = {
 
   /**
    * Returns specific CSS styles for weather metrics based on safety thresholds.
+   * **/
   _getWeatherMetricStyle(val, type) {
     // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
@@ -426,6 +434,7 @@ const SituationReportView = {
 
   /**
    * Returns a warning icon if a weather metric exceeds safety thresholds.
+   */
   _getWeatherMetricIcon(val, type) {
     // No change here
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
@@ -544,7 +553,8 @@ const SituationReportView = {
   },
 
   /**
-   * Injects a script to enable drag-to-scroll functionality for the weather briefing container.
+   * Injects a script to enable drag-to-scroll functionality for the weather briefing container.  
+   * **/
   _getWeatherBriefingDragScript() {
     return `
     <script>
@@ -600,6 +610,7 @@ const SituationReportView = {
 
   /**
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
+   * **/
   renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
     // No change here
     if (!remaining || !isCountdown) return "";
@@ -1420,8 +1431,10 @@ const SituationReportView = {
         daylightRemaining: "" // Not relevant for individual forecast rows
       };
 
-      // Call globalRenderWeatherIconForPlan to get the icon and tooltip content separately
-      const { iconHtml, tooltipContentHtml } = globalRenderWeatherIconForPlan(compatibleWeatherObj, '0', '24px', '', fSum.animationClass || "");
+      // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
+      const iconHtml = this.renderWeatherIcon(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", "", fSum.animationClass || "");
+      const tooltipContentHtml = fSum.hasHazard ? `<div style="font-weight:900; margin-bottom:4px; color:${fSum.color};">${fSum.icon} ${fSum.titles.join(', ')}</div>${fSum.hazardList.replace(/\n/g, '<br>')}` : `<b>Stable Conditions</b><br>No hazards predicted for ${day.weekday}.`;
+
       let conditionStyle = '';
       let alertLabel = '';
       if (fSum.hasHazard) {
