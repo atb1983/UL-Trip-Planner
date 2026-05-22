@@ -5,29 +5,33 @@
  */
 
 /**
+ * Shared Color & Style Utilities
+ */
+window.globalColorUtils = {
+  getWeatherMetricStyle(type, value, thresholds, palette) {
+    const numValue = (typeof value === 'string') ? parseFloat(value.replace('°C', '')) : value;
+    if (isNaN(numValue)) return { color: 'inherit', fontWeight: 'normal' };
+
+    if (type === 'temp' || type === 'feel') {
+      if (numValue <= thresholds.THERMAL_CRITICAL_LOW) return { color: palette.BLUE_MAIN, fontWeight: '900' };
+      if (numValue < thresholds.THERMAL_ADVISORY_LOW) return { color: palette.BLUE_LIGHT, fontWeight: 'normal' };
+      if (numValue >= thresholds.THERMAL_CRITICAL_HIGH) return { color: palette.RED, fontWeight: '900' };
+      if (numValue >= thresholds.RADIANT_HEAT_TEMP) return { color: palette.GOLD, fontWeight: 'normal' };
+    }
+    return { color: 'inherit', fontWeight: 'normal' };
+  }
+};
+
+/**
  * Utility to apply thematic styles to weather data elements.
  */
 function globalApplyWeatherStyles(elementId, type, value) {
   const el = document.getElementById(elementId);
-  if (!el || value === undefined || value === null) return;
+  if (!el || !lastApiResult?.thresholds) return;
 
-  // Clean value (strip °C if present for numeric comparison)
-  const numValue = (typeof value === 'string') ? parseFloat(value.replace('°C', '')) : value;
-  if (isNaN(numValue)) return;
-
-  // Thermal thresholds (matching WeatherProcessingService logic)
-  const isHot = numValue >= 30;
-  const isCold = numValue <= 10;
-  const isFreezing = numValue <= 0;
-
-  if (type === 'temp' || type === 'feel') {
-    if (isFreezing) el.style.color = '#3498db'; // Deep Blue for freezing
-    else if (isCold) el.style.color = '#5dade2';   // Light Blue for chilly
-    else if (isHot) el.style.color = '#e74c3c';    // Red for heat warning
-    else el.style.color = 'inherit';
-    
-    el.style.fontWeight = (isHot || isFreezing) ? '800' : 'normal';
-  }
+  const style = window.globalColorUtils.getWeatherMetricStyle(type, value, lastApiResult.thresholds, lastApiResult.theme.PALETTE);
+  el.style.color = style.color;
+  el.style.fontWeight = style.fontWeight;
 }
 window.globalApplyWeatherStyles = globalApplyWeatherStyles;
 
