@@ -138,7 +138,9 @@ class MissionPlanner {
       totalList: uniqueList,
       weight: uniqueList.filter(i => !i.isWorn).reduce((acc, item) => acc + item.weight, 0).toFixed(2),
       nutritionMeta: nutrition,
-      gearCategories: APP_CONSTANTS.GEAR_CATEGORIES
+      gearCategories: APP_CONSTANTS.GEAR_CATEGORIES,
+      theme: THEME,
+      thresholds: APP_CONSTANTS.SCORE_THRESHOLDS
     };
 
     console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);

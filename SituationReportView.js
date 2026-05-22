@@ -263,12 +263,7 @@ const SituationReportView = {
       
       // Semantic Temperature Color coding
       const tempNum = parseInt(r.temp.match(/-?\d+/)?.[0] || 0);
-      let tempColor = "rgba(255,255,255,0.05)";
-      let tempBorder = "rgba(255,255,255,0.1)";
-      if (tempNum <= 0) { tempColor = "rgba(52, 152, 219, 0.25)"; tempBorder = "rgba(52, 152, 219, 0.5)"; }
-      else if (tempNum < 10) { tempColor = "rgba(52, 152, 219, 0.15)"; tempBorder = "rgba(52, 152, 219, 0.3)"; }
-      else if (tempNum >= 30) { tempColor = "rgba(231, 76, 60, 0.25)"; tempBorder = "rgba(231, 76, 60, 0.5)"; }
-      else if (tempNum >= 20) { tempColor = "rgba(241, 196, 15, 0.15)"; tempBorder = "rgba(241, 196, 15, 0.3)"; }
+      const tempStyle = this._getWeatherMetricStyle(tempNum, 'temp');
 
       // Heuristic for type icons in the manager table
       const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt'].some(k => r.key.toLowerCase().includes(k));
@@ -284,7 +279,7 @@ const SituationReportView = {
       return `
         <tr class="logic-row ${isModified ? 'row-modified' : ''}" data-search="${(r.activity + ' ' + r.temp + ' ' + activeGear).toLowerCase()}">
           <td class="col-activity"><b>${r.activity}</b></td>
-          <td class="col-temp"><span class="badge-temp" style="background:${tempColor}; border:1px solid ${tempBorder};">${r.temp}</span></td>
+          <td class="col-temp"><span class="badge-temp" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); ${tempStyle}">${r.temp}</span></td>
           <td class="col-mode"><small style="text-transform:capitalize; opacity:0.6;">${r.loadout}</small></td>
           <td class="gear-cell">${suggestionHtml}</td>
           <td class="col-actions">
@@ -1436,7 +1431,8 @@ const SituationReportView = {
       if (fSum.hasHazard) {
         fontWeight = 800;
         alertLabel = fSum.isCritical ? 'CRITICAL' : (fSum.isAdvisory ? 'WARNING' : '');
-        // Prioritize the hazard color (e.g. Red for storms) over the temperature color (Blue)
+        // Centralization: Prioritize the hazard color over the temperature color
+        conditionStyle = `color: ${fSum.color}; font-weight: 900;`;
       }
       const alertBadgeHtml = fSum.hasHazard ? `<span title="${alertLabel} ALERT" class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
