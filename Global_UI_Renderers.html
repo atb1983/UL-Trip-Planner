@@ -399,7 +399,7 @@ function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36
   }
 
   const fSum = w.forecastSummary;
-  const tooltip = detailedTooltip + (fSum?.tooltipSection || "") + (w.daySummary ? `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.15); font-size: 11px;">${w.daySummary}</div>` : "");
+  const tooltip = detailedTooltip + (fSum?.tooltipSection || "")
   const combinedClasses = `${fSum?.animationClass || ""} ${extraClasses}`.trim();
 
   return globalRenderWeatherIcon(condition, isNight, size, temp, extraStyles, isCountdown, w.daylightRemaining, tooltip, combinedClasses);
