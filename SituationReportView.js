@@ -652,8 +652,8 @@ const SituationReportView = {
           <div style="display: flex; align-items: center; gap: 12px;">
             ${globalRenderWeatherIconForPlan(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, tooltip, pulseClass)}
             <div>
-              <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
-              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
+              <div style="font-size: 22px; font-weight: 900; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
+              <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
             </div>
           </div> 
           <div style="text-align: right; position: relative;">
@@ -709,9 +709,9 @@ const SituationReportView = {
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
         <div style="display: flex; align-items: center; gap: 12px;">
           ${globalRenderWeatherIconForPlan(current.condition, isNightNow, '36px', current.temp, '', isCountdown)}
-          <div style="line-height: 1.2;">
-            <div style="font-size: 20px; font-weight: 900; color: #fff;">${Math.round(current.temp)}°C</div>
-            <div style="font-size: 9px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
+          <div style="line-height: 1.1;">
+            <div style="font-size: 20px; font-weight: 900;">${this.renderWeatherMetric(Math.round(current.temp), 'temp', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
+            <div style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
           </div>
         </div>
         <div style="text-align: right;">
@@ -758,7 +758,7 @@ const SituationReportView = {
                           `<div style="display: flex; flex-direction: column; gap: 2px; font-size: 9px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;">` +
                           `</div>` +
                           `<div style="text-align: right; line-height: 1.1;">` +
-                            `<div style="font-size: 13px; font-weight: 800; color: #fff;">${this.renderWeatherMetric(highTemp, 'temp', { suffix: '°' })} <span style="opacity: 0.2; font-weight: 400;">/</span> ${this.renderWeatherMetric(lowTemp, 'temp', { suffix: '°C' })}</div>` +
+                            `<div style="font-size: 13px; font-weight: 800; line-height: 1;">${this.renderWeatherMetric(highTemp, 'temp', { suffix: '°' })} <span style="opacity: 0.2; font-weight: 400; color: #eee;">/</span> ${this.renderWeatherMetric(lowTemp, 'temp', { suffix: '°C' })}</div>` +
                             `<div style="font-size: 8px; opacity: 0.4; font-weight: 900; letter-spacing: 1px;">THERMAL RANGE</div>` +
                           `</div>` +
                         `</div>` : "";
