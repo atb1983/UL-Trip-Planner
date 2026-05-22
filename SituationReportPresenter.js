@@ -202,6 +202,7 @@ const SituationReportPresenter = {
     const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
     const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.duration === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
 
+    const inspirationContentHtml = SituationReportView.getNearbyDiscoveryHtml(locationDetails.lat, locationDetails.lon);
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
@@ -228,7 +229,7 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
+    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'inspiration', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
     const sectionsHtml = TripSummaryCardComponent.renderGrid(sections, gridIcons);
 
@@ -293,6 +294,7 @@ const SituationReportPresenter = {
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       pitchAssistantContentHtml: pitchAssistantContentHtml,
+      inspirationContentHtml: inspirationContentHtml,
       forecastContentHtml: forecastContentHtml,
       packingStatus: {
         isComplete: isMissionPacked,
@@ -439,6 +441,7 @@ const SituationReportPresenter = {
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
+      'inspiration': { html: `<div id="inspiration-card-placeholder"></div>`, icon: '🧭' },
       'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
     };
     const sections = [], gridIcons = [];
