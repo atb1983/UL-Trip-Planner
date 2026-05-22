@@ -355,17 +355,6 @@ window.globalRenderWeatherIcon = globalRenderWeatherIcon;
 window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable alias for overlap effect
 
 /**
- * Generates the HTML content for the weather tooltip in the header.
- */
-function globalGenerateWeatherTooltipContent(w) {
-  if (!w || !w.current) {
-    return 'Weather telemetry not available.';
-  }
-  return `<b>Weather Conditions</b><br>${w.current.condition}<br>Feels like: ${Math.round(w.current.feel)}°C<br>Humidity: ${w.current.humidity}%<br>Wind: ${w.current.wind}km/h`;
-}
-window.globalGenerateWeatherTooltipContent = globalGenerateWeatherTooltipContent;
-
-/**
  * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
  */
 function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = false) {
