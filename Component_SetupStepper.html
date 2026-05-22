@@ -30,12 +30,13 @@ function globalRenderSetupStepper(currentStep) {
   steps.forEach((step, idx) => {
     const isActive = step.id === currentStep;
     const isCompleted = step.id < currentStep;
-    const statusClass = isActive ? 'active' : (isCompleted ? 'completed' : '');
+    const isLocked = step.id > currentStep + 1 && currentStep !== 0;
+    const statusClass = isActive ? 'active' : (isCompleted ? 'completed' : (isLocked ? 'locked' : ''));
     
     html += `
       <div class="mission-step ${statusClass}" onclick="globalChangeStep(${step.id})">
         <div class="step-circle">
-          ${isCompleted ? '✅' : (isActive ? step.id : step.icon)}
+          ${isCompleted ? '✅' : (isLocked ? '🔒' : (isActive ? step.id : step.icon))}
         </div>
         <span class="step-label">${step.label}</span>
       </div>
@@ -43,7 +44,9 @@ function globalRenderSetupStepper(currentStep) {
     
     if (idx < steps.length - 1) {
       const isConnectorActive = currentStep > step.id;
-      html += `<div class="mission-step-line ${isConnectorActive ? 'active' : ''}"></div>`;
+      const nextStepId = steps[idx + 1].id;
+      const isNextStepLocked = nextStepId > currentStep + 1 && currentStep !== 0;
+      html += `<div class="mission-step-line ${isConnectorActive ? 'active' : ''} ${isNextStepLocked ? 'locked' : ''}"></div>`;
     }
   });
 
@@ -66,4 +69,15 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   }
   #setup-stepper .mission-step { flex: 0 0 65px; padding: 10px 0; }
   #setup-stepper .mission-step-line { flex: 0 1 40px; margin-top: 24px; min-width: 10px; }
+
+  /* Locked State Visuals */
+  #setup-stepper .mission-step.locked {
+    opacity: 0.15;
+    pointer-events: none;
+  }
+  #setup-stepper .mission-step.locked .step-circle {
+    background: rgba(0,0,0,0.4);
+    border-color: rgba(255,255,255,0.05);
+  }
+  #setup-stepper .mission-step-line.locked { opacity: 0.1; }
 </style>
