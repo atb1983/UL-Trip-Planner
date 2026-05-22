@@ -658,7 +658,7 @@ const SituationReportView = {
             ${globalRenderWeatherIconForPlan(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, tooltip, pulseClass)}
             <div>
               <div style="font-size: 22px; font-weight: 900; color: #fff; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
-              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">${current.condition}</div>
+              <div style="font-size: 11px; opacity: 0.5; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
             </div>
           </div> 
           <div style="text-align: right; position: relative;">
@@ -1457,7 +1457,7 @@ const SituationReportView = {
         <div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">${tooltipContentHtml}</div>
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
-        <div style="flex: 0 0 45px; text-align: center; position: relative;">
+        <div style="flex: 0 0 45px; text-align: right; position: relative;">
           ${iconHtml}
         </div>
         <div style="flex: 0 0 110px; margin-left: 10px;">
