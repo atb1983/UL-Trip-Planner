@@ -1,0 +1,18 @@
+<div id="view-briefing-tab" class="result-tab-content">
+  <div id="out-status"></div>
+
+  <div id="out-briefing" style="position: relative;"></div>
+  <div id="out-briefing-grid" class="briefing-sections-grid"></div>
+
+  <div id="hidden-component-container" class="hidden">
+    <?!= include('Component_TacticalPulseCard'); ?>
+    <?!= include('Component_WeatherCard'); ?>
+    <?!= include('Component_Trends'); ?>
+    <?!= include('Component_PitchAssistantCard'); ?>
+    <?!= include('Component_SkyTimelineCard'); ?>
+    <?!= include('Component_AdviceTipsCard'); ?>
+  </div>
+  <button class="btn-primary next-step-btn" id="btn-check-gear" onclick="globalSwitchMainTab('gear')">
+    🎒 CHECK YOUR GEAR →
+  </button>
+</div>

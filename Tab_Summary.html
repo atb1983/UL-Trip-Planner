@@ -1,0 +1,23 @@
+<div id="view-summary-tab" class="result-tab-content hidden">
+  <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); background-image: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80');">
+     <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
+     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">ADVENTURE TIME</h2>
+     <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+       <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+      </div>
+      <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
+        <span id="summary-location-name"></span>
+        <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
+        <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
+     </div>
+     <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
+     <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
+       <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;" title="Unlock gear">🔓</button>
+       <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;" title="Add to Calendar">🗓️</button>
+     </div>
+     <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
+       <button onclick="globalDownloadTripSummary()" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 EXPORT TRIP</button>
+       <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
+     </div>
+  </div>
+</div>
