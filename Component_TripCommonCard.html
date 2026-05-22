@@ -18,7 +18,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
     title = "", 
     tags = [],
     isDashboard = false,
-    showShuffle = true,
+   
     isSetupStep1 = false, // New parameter for Step 1 rendering
     actionButtonsHtml = "" 
   } = options;
@@ -31,7 +31,8 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const criticalClass = isCritical ? 'mission-card-critical-glow' : '';
   const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   
-  const shuffleBtn = showShuffle ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip" style="position: static !important; margin: 0;">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
+
+  const shuffleBtn = !isDashboard ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip" style="position: static !important; margin: 0;">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
   
   const deleteBtn = (isDashboard && !isSetupStep1) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
   
