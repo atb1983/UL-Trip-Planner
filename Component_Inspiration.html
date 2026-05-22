@@ -144,18 +144,15 @@ function globalGenerateInspiration(hasLastAdventure) {
   
   if (inspSlot) {
     inspSlot.style.width = '100%';
-    inspSlot.style.display = 'block';
-    // Ensure content alignment is centered horizontally
     inspSlot.style.display = 'flex';
     inspSlot.style.flexDirection = 'column';
     inspSlot.style.gap = '10px';
   }
   
-  const handlePlaces = (saved, discovery = []) => {
-    // Merge Saved Favorites and Discovery items for diversity
-    const places = [...discovery, ...saved];
+  const handleAllData = (saved, discovery = [], astroEvents = []) => {
+    const places = [...discovery, ...saved].filter(p => !!p.name);
 
-    if (!places || places.length === 0) {
+    if (places.length === 0 && astroEvents.length === 0) {
       if (!hasLastAdventure) featuredContainer.classList.add('hidden');
       return;
     }
@@ -163,86 +160,119 @@ function globalGenerateInspiration(hasLastAdventure) {
     if (featuredContainer) featuredContainer.classList.remove('hidden');
     inspSlot.style.opacity = '1';
 
-    // 1. Establish User Reference Point (Base of Operations from IP-local items)
-  const basePlace = discovery.find(p => p.isLocal);
-  const userLat = userCoords ? userCoords.lat : (basePlace ? basePlace.lat : null);
-  const userLon = userCoords ? userCoords.lon : (basePlace ? basePlace.lon : null);
+    const basePlace = discovery.find(p => p.isLocal);
+    const userLat = userCoords ? userCoords.lat : (basePlace ? basePlace.lat : null);
+    const userLon = userCoords ? userCoords.lon : (basePlace ? basePlace.lon : null);
 
-  // 2. Calculate Distances and Filter "Too Far" (Max 500km for inspiration)
-  const validPlaces = places.map(p => {
-    if (userLat && userLon && p.lat && p.lon) {
-      p.distAway = window.globalCalculateDistance(userLat, userLon, p.lat, p.lon);
+    // 1. Preparation: Filter and Distance
+    const validPlaces = places.map(p => {
+      if (userLat && userLon && p.lat && p.lon) {
+        p.distAway = window.globalCalculateDistance(userLat, userLon, p.lat, p.lon);
+      }
+      return p;
+    }).filter(p => p.isLocal || (p.distAway && p.distAway < 500));
+
+    const selectionPool = [];
+
+    // 2. Strategy: Astronomical Windows (30% weight)
+    // Scan for meteor showers or significant celestial events
+    const horizon = Date.now() + (7 * 86400000);
+    const criticalHorizon = Date.now() + (2 * 86400000); // 48 hours for prioritization
+
+    const imminentAstro = astroEvents.find(ev => {
+      const et = new Date(ev.date).getTime();
+      return et > Date.now() && et < horizon && (ev.type === 'meteor' || ev.type === 'eclipse');
+    });
+
+    if (imminentAstro) {
+      const isMajorMeteor = imminentAstro.type === 'meteor' && imminentAstro.zhr > 100 && new Date(imminentAstro.date).getTime() < criticalHorizon;
+      const targetPlace = validPlaces[Math.floor(Math.random() * validPlaces.length)] || { name: 'Dark Sky Area' };
+      
+      const astroSuggestion = {
+        type: 'ASTRO',
+        badge: isMajorMeteor ? '🔥 MAJOR CELESTIAL EVENT' : '✨ CELESTIAL WINDOW',
+        icon: window.EnvironmentUtils.getEventIcon(imminentAstro.type),
+        title: `${imminentAstro.name} Peak`,
+        text: `Optimal viewing conditions expected. Perfect for a ridge hike near <span class="insp-highlight-loc">${targetPlace.name.split(',')[0]}</span>.`,
+        img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?auto=format&fit=crop&w=1200&q=80',
+        place: targetPlace,
+        activity: 'Hiking 🏔️',
+        time: '1' // Tomorrow / Night
+      };
+
+      // Prioritize major meteor showers by adding more weight to the pool
+      const weight = isMajorMeteor ? 8 : 1;
+      for (let i = 0; i < weight; i++) selectionPool.push(astroSuggestion);
     }
-    return p;
-  }).filter(p => {
-    if (p.isLocal) return true;
-    if (p.distAway !== undefined && p.distAway !== null) return p.distAway < 500;
-    return true;
-  });
 
-  // 3. Selection Logic: Prefer local/near places 85% of the time
-  const selectionPool = validPlaces.length > 0 ? validPlaces : places;
-  // Prefer discovery spots or user favorites that are within proximity
-  const localPool = selectionPool.filter(p => p.isLocal || p.isFavorite || (p.distAway && p.distAway < 100));
-  
-  const rand = (localPool.length > 0 && Math.random() < 0.85) 
-    ? localPool[Math.floor(Math.random() * localPool.length)]
-    : selectionPool[Math.floor(Math.random() * selectionPool.length)];
+    // 3. Strategy: Lunar Windows (20% weight)
+    // Check for Full Moons (Navigation helper) or New Moons (Photography helper)
+    const phase = window.EnvironmentUtils.calculateMoonPhase(Date.now() / 1000);
+    if (phase > 0.45 && phase < 0.55) {
+      const targetPlace = validPlaces[Math.floor(Math.random() * validPlaces.length)] || { name: 'The Wild' };
+      selectionPool.push({
+        type: 'LUNAR',
+        badge: '🌙 NIGHT OPS',
+        icon: '🌕',
+        title: 'Full Moon Navigation',
+        text: `High ambient night light. Ideal for a <span class="insp-highlight-act">Midnight Session</span> near <span class="insp-highlight-loc">${targetPlace.name.split(',')[0]}</span>.`,
+        img: 'https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?auto=format&fit=crop&w=1200&q=80',
+        place: targetPlace,
+        activity: 'Walk 🚶',
+        time: '0'
+      });
+    }
 
-  if (!rand) return; // Exit if no valid location found
+    // 4. Strategy: Classic Place-based Adventure (Default 50% or Fallback)
+    if (validPlaces.length > 0) {
+      const activities = [
+        { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶" },
+        { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️" },
+        { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴" },
+        { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃" }
+      ];
+      const timeOpts = [{ label: "today", val: "0" }, { label: "tomorrow", val: "1" }, { label: "this weekend", val: "2" }];
+      
+      const localPool = validPlaces.filter(p => p.isLocal || p.isFavorite || (p.distAway && p.distAway < 100));
+      const randPlace = (localPool.length > 0 && Math.random() < 0.85) ? localPool[Math.floor(Math.random() * localPool.length)] : validPlaces[Math.floor(Math.random() * validPlaces.length)];
+      const act = activities[Math.floor(Math.random() * activities.length)];
+      const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
+      const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
+      const city = randPlace.name.split(',')[0].trim();
 
-  // 4. Adventure Idea Generator
-  const activities = [
-    { label: "Walk", icon: "🚶", range: [3, 15], val: "Walk 🚶" },
-    { label: "Hike", icon: "🏔️", range: [10, 45], val: "Hiking 🏔️" },
-    { label: "Cycle", icon: "🚴", range: [30, 150], val: "Cycling 🚴" },
-    { label: "Run", icon: "🏃", range: [5, 30], val: "Running 🏃" }
-  ];
-  const timeOpts = [
-    { label: "today", val: "0" },
-    { label: "tomorrow", val: "1" },
-    { label: "this weekend", val: "2" }
-  ];
+      selectionPool.push({
+        type: 'PLACE',
+        badge: '✨ ADVENTURE IDEA',
+        icon: act.icon,
+        title: `${act.label} near ${city}`,
+        text: `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`,
+        img: randPlace.img || act.img || ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)],
+        place: randPlace,
+        activity: act.val,
+        time: time.val
+      });
+    }
 
-  const act = activities[Math.floor(Math.random() * activities.length)];
-  const time = timeOpts[Math.floor(Math.random() * timeOpts.length)];
-  const dist = Math.floor(Math.random() * (act.range[1] - act.range[0] + 1)) + act.range[0];
-  const city = (rand.name || "Destination").split(',')[0].trim();
-  
-  // Highlighting key trip parameters for better scanability
-  const adventureIdea = `<span class="insp-highlight-act">${act.label}</span> about <span class="insp-highlight-val">${dist}km</span> near <span class="insp-highlight-loc">${city}</span> <span class="insp-highlight-time">${time.label}</span>`;
-  
-  // 5. Proximity & Travel Metadata
-  const distanceVal = Math.round(rand.distAway || 0);
-  const distanceLabel = (distanceVal > 0) ? `<span class="inspiration-travel-pill">📍 ${distanceVal}km</span>` : '';
-  
-  let travelInfo = [];
-  if (distanceVal > 0) {
-    // Always show car travel time
-    travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'car'));
-    // Show cycling time only for reasonable distances (< 50km)
-    if (distanceVal < 50) travelInfo.push(window.globalEstimateTravelTime(distanceVal, 'cycle'));
-  }
-  const travelLabel = travelInfo.map(t => `<span class="inspiration-travel-pill">${t}</span>`).join(' ');
+    // 5. Pick random suggestion from weighted pool
+    const finalChoice = selectionPool[Math.floor(Math.random() * selectionPool.length)];
+    if (!finalChoice) return;
 
-  const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${(rand.name || "DESTINATION").split(',')[0].toUpperCase()}`;
+    // 6. Travel Metadata
+    const distanceVal = Math.round(finalChoice.place.distAway || 0);
+    const travelLabel = distanceVal > 0 ? `<span class="inspiration-travel-pill">📍 ${distanceVal}km</span> ${window.globalEstimateTravelTime(distanceVal, 'car')}` : '';
+    const fromToLabel = `📍 FROM ${userLocName.split(',')[0].toUpperCase()} TO ${finalChoice.place.name.split(',')[0].toUpperCase()}`;
+    const escapedName = finalChoice.place.name.replace(/'/g, "\\'");
+    const fallbackImg = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
 
-  // Fallback Image logic to prevent 404s from Unsplash external links
-  const fallbackImg = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
-  // Priority: Specific Landmark Image -> Activity Mood Image -> System Fallback
-  const safeImg = rand.img || act.img || fallbackImg;
-  
-  const escapedName = (rand.name || "Unknown Spot").replace(/'/g, "\\'");
-  inspSlot.innerHTML = `
-    <div class="featured-inspiration-card" style="background-image: url('${safeImg}'), url('${fallbackImg}');" onclick="window.selectBucketLocation('${escapedName}', null, null, '${act.val.replace(/'/g, "\\'")}', '${time.val}')">
-       <div class="insp-badge">✨ ADVENTURE IDEA</div>
+    inspSlot.innerHTML = `
+    <div class="featured-inspiration-card" style="background-image: url('${finalChoice.img}'), url('${fallbackImg}');" onclick="window.selectBucketLocation('${escapedName}', null, null, '${finalChoice.activity.replace(/'/g, "\\'")}', '${finalChoice.time}')">
+       <div class="insp-badge">${finalChoice.badge}</div>
        
        <div class="insp-text-container">
           <div class="insp-content-left" style="flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
              <div style="font-size: 9px; color: rgba(255,255,255,0.6); font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">${fromToLabel}</div>
-             <div style="font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2; margin: 2px 0;">${act.icon} ${adventureIdea}</div>
+             <div style="font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2; margin: 2px 0;">${finalChoice.icon} ${finalChoice.text}</div>
              <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 8px; align-items: center; cursor: help;">
-                ${distanceLabel}
                 ${travelLabel}
                 <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;"><b>Travel Metrics:</b> Estimates based on straight-line distance. Click to auto-plan this mission.</div>
              </div>
@@ -255,23 +285,24 @@ function globalGenerateInspiration(hasLastAdventure) {
     </div>
   `;
 };
+  };
 
-  // Proactive Sync: Fetch favorites and merge with discovery results
+  // Proactive Sync: Fetch favorites, discovery results, and astro events
   google.script.run.withSuccessHandler(saved => {
     const cachedDiscovery = localStorage.getItem('nearby_inspiration_cache');
     const discoveryItems = cachedDiscovery ? JSON.parse(cachedDiscovery) : [];
     
-    handlePlaces(saved, discoveryItems);
+    // Chain Astro Data fetching
+    google.script.run.withSuccessHandler(astroData => {
+      handleAllData(saved, discoveryItems, astroData.events || []);
 
-    // Background Recon: If discovery is empty but we have coords, trigger a scan for next time
-    if (discoveryItems.length === 0 && userCoords) {
-      google.script.run.withSuccessHandler(nearby => {
-        if (nearby && nearby.length > 0) {
-          localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
-          handlePlaces(saved, nearby);
-        }
-      }).fetchNearbyLocations(userCoords.lat, userCoords.lon);
-    }
+      // Background Recon for landmarks if needed
+      if (discoveryItems.length === 0 && userCoords) {
+        google.script.run.withSuccessHandler(nearby => {
+          if (nearby && nearby.length > 0) localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
+        }).fetchNearbyLocations(userCoords.lat, userCoords.lon);
+      }
+    }).getAstroEventsData(userLocName, 'live');
   }).getFavoritePlaces();
  }
 window.globalGenerateInspiration = globalGenerateInspiration;
