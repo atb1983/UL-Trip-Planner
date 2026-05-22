@@ -355,26 +355,13 @@ window.globalRenderWeatherIcon = globalRenderWeatherIcon;
 window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable alias for overlap effect
 
 /**
- * Orchestrates the construction of a rich weather icon using the full plan context.
- * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
+ * Generates a consistent weather metric breakdown for tooltips.
+ * @param {Object} day - The day data object.
+ * @param {Object} forecastSummary - The hazard summary object.
+ * @returns {string} Combined HTML tooltip content.
  */
-function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") {
-  // Resilient check: Support both the full result object and the specific weather subset
-  const w = weatherData?.weather || weatherData;
-  if (!w?.days) return "weather is missing";
-
-  const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
-  const isCountdown = (parseInt(startDate) || 0) > 0;
-  
-  const startIdx = parseInt(startDate) || 0;
-  const day = w.days?.[startIdx];
-  
-  // Contextual Weather: Use 'current' for today (index 0), otherwise use the summary data 
-  // for the specific day in the forecast to ensure icons match the day in list views.
-  const condition = (startIdx === 0 && w.current) ? w.current.condition : (day?.peak?.condition || "Clear");
-  const temp = (startIdx === 0 && w.current) ? w.current.temp : (day?.peak?.temp || null);
-
-  let detailedTooltip = ""; // This will be the content of the custom-tooltip div
+function globalWeatherTooltip(day, forecastSummary) {
+  let detailedTooltip = "";
   if (day) {
     const dayCondition = day.peak?.condition || "Clear";
     const highVal = Math.round(parseFloat(day.peak?.temp || 0));
@@ -397,9 +384,32 @@ function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36
         `<div>✨ Feel: <b>${feel}</b></div>` +
       `</div>`;
   }
+  return detailedTooltip + (forecastSummary?.tooltipSection || "");
+}
+window.globalWeatherTooltip = globalWeatherTooltip;
+
+/**
+ * Orchestrates the construction of a rich weather icon using the full plan context.
+ * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
+ */
+function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") {
+  // Resilient check: Support both the full result object and the specific weather subset
+  const w = weatherData?.weather || weatherData;
+  if (!w?.days) return "weather is missing";
+
+  const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
+  const isCountdown = (parseInt(startDate) || 0) > 0;
+  
+  const startIdx = parseInt(startDate) || 0;
+  const day = w.days?.[startIdx];
+  
+  // Contextual Weather: Use 'current' for today (index 0), otherwise use the summary data 
+  // for the specific day in the forecast to ensure icons match the day in list views.
+  const condition = (startIdx === 0 && w.current) ? w.current.condition : (day?.peak?.condition || "Clear");
+  const temp = (startIdx === 0 && w.current) ? w.current.temp : (day?.peak?.temp || null);
 
   const fSum = w.forecastSummary;
-  const tooltip = detailedTooltip + (fSum?.tooltipSection || "")
+  const tooltip = globalWeatherTooltip(day, fSum);
   const combinedClasses = `${fSum?.animationClass || ""} ${extraClasses}`.trim();
 
   return globalRenderWeatherIcon(condition, isNight, size, temp, extraStyles, isCountdown, w.daylightRemaining, tooltip, combinedClasses);
