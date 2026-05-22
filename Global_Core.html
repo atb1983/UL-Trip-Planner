@@ -400,10 +400,6 @@ function globalCalculateWeightBreakdown(totalList) {
   return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
 }
 window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
-
-/**
- * Global Error Handling Overlay.
- */
 function globalShowErrorOverlay(r) {
   document.getElementById('error-msg').innerText = r.error || "Unknown Error";
   document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
@@ -412,11 +408,6 @@ function globalShowErrorOverlay(r) {
   document.getElementById('error-overlay').classList.remove('hidden');
   document.getElementById('loader').classList.add('hidden');
 }
-window.globalShowErrorOverlay = globalShowErrorOverlay;
-
-/**
- * Global RPC Failure Handler.
- */
 function globalHandleGlobalError(err) {
   isProcessing = false;
   const loader = document.getElementById('loader');
@@ -430,11 +421,6 @@ function globalHandleGlobalError(err) {
   if (miniLoader) miniLoader.classList.add('hidden');
   globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
 };
-window.globalHandleGlobalError = globalHandleGlobalError;
-
-/**
- * Global Toast Notification.
- */
 function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
   if (!toast) {
@@ -454,16 +440,12 @@ function globalShowToast(message, type = 'info', duration = 3500) {
   // Auto-hide after duration
   setTimeout(() => toast.classList.remove('show'), duration);
 }
-window.globalShowToast = globalShowToast;
 
 /**
  * Updates the storage quota indicator in the global menu.
  */
 function updateStorageUsageIndicator() {
   // UserProperties are no longer used for state, so this indicator is obsolete.
-  // Hide the container or remove it from the HTML if it's no longer needed.
-  const container = document.getElementById('storage-usage-container');
-  if (container) container.style.display = 'none';
 };
 window.updateStorageUsageIndicator = updateStorageUsageIndicator; // Expose globally
 
