@@ -202,7 +202,6 @@ window.addEventListener('load', function() {
           const setupView = document.getElementById('setup-view');
           if (setupView) setupView.classList.remove('hidden');
           if (showDashboard) globalChangeStep(0);
-          else if (p && p.cityInput) globalChangeStep(3);
           else globalChangeStep(1); 
           globalRefreshDashboardExtras();
           globalDisplayMissionCompletedStatus();
