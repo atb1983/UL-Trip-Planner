@@ -1,0 +1,28 @@
+<div id="setup-header" class="header hidden" style="margin-bottom: 25px;">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
+      <div onclick="globalChangeStep(0)" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+        <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
+      </div>
+      <div id="setup-prev-btn" onclick="globalHandleSetupBack()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ BACK
+        <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Previous Step</div>
+      </div>
+    </div>
+    <div style="flex: 2 1 0; text-align: center; padding: 0 10px;">
+      <h2 style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
+        MISSION SETUP
+      </h2>
+    </div>
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
+      <div onclick="globalToggleGlobalMenu(event)" class="header-btn" title="System Options">⚙️</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function globalHandleSetupBack() {
+    const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
+    const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
+    if (currentStep > 0) globalChangeStep(currentStep - 1);
+  }
+</script>

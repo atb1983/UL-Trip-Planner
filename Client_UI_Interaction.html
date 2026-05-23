@@ -1515,6 +1515,19 @@ function globalApplyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
+  // Setup Header Visibility and Back Button State
+  const setupHeader = document.getElementById('setup-header');
+  const setupBackBtn = document.getElementById('setup-prev-btn');
+  if (setupHeader) {
+    setupHeader.classList.toggle('hidden', stepNumber === 0);
+  }
+  if (setupBackBtn) {
+    setupBackBtn.style.visibility = (stepNumber === 1) ? 'hidden' : 'visible';
+  }
+
+  // Update Setup Stepper Progress
+  if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
+
   if (stepNumber === 1) window.globalRenderRecentLocations();
   if (stepNumber === 2) window.globalRenderSetupStep2MissionCard();
   
