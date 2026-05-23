@@ -10,7 +10,7 @@ class MissionPlanner {
   plan(params, forceRefresh) {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
-    const { activity, manualTemp, cityInput, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
+    const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed
     
     const userOverrides = clientOverrides; // Use client-provided overrides
@@ -22,10 +22,10 @@ class MissionPlanner {
     const durationHours = WeatherInteractor.calculateDynamicDurationHours(duration, startIdx);
 
     // Pass numeric duration to the weather service
-    const weather = WeatherInteractor.getWeatherData(cityInput, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
+    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
 
     const astroService = ServiceRegistry.getAstroEventsService();
-    const astroData = astroService.fetchEvents(weather.location || cityInput, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };
+    const astroData = astroService.fetchEvents({ name: cityInput || weather.location, lat, lon }, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };
     weather.astroEvents = astroData.events;
 
     const { targetTemp, gearRange } = WeatherProcessingService.resolveThermalContext(weather, weatherMode, manualTemp);

@@ -420,7 +420,11 @@ const WeatherInteractor = {
       };
     } else {
       const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';
-      const locKey = this._normalizeLocationKey(location);
+
+      // Prioritize coordinates over city name for accurate forecasting
+      const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
+      const locKey = this._normalizeLocationKey(searchSource);
+
       // Include provider type in cache key to prevent collision between live and simulation results
       const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + type + "_" + locKey;
       const cache = CacheService.getScriptCache();

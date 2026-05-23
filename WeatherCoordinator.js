@@ -30,12 +30,20 @@ const WeatherCoordinator = {
     return null;
   },
 
-  reverseGeocode(lat, lon, query = null) {
+  reverseGeocode(latOrInfo, lon = null, query = null) {
+    // Handle both legacy positional arguments and the new location object
+    const isObject = (typeof latOrInfo === 'object' && latOrInfo !== null);
+    const lat = isObject ? (latOrInfo.lat ?? null) : latOrInfo;
+    const effectiveLon = isObject ? (latOrInfo.lon ?? null) : lon;
+    const effectiveQuery = isObject ? (latOrInfo.name ?? null) : query;
+
+    console.log(`> [COORDINATOR] reverseGeocode: Lat=${lat}, Lon=${effectiveLon}, Query=${effectiveQuery}`);
+
     // If a query (string) is provided instead of coordinates, we use the provider's fetch to verify it
-    if (query && !lat && !lon) {
+    if (effectiveQuery && (lat === null || lat === undefined) && (effectiveLon === null || effectiveLon === undefined)) {
       try {
         const provider = WeatherInteractor.getProvider('live');
-        const data = provider.fetch(query);
+        const data = provider.fetch(effectiveQuery);
         if (data && data.current) {
           return {
             success: true,
@@ -46,7 +54,7 @@ const WeatherCoordinator = {
         }
       } catch (e) { return null; }
     }
-    const name = WeatherInteractor.reverseGeocode(lat, lon);
-    return { success: true, name: name, lat: lat, lon: lon };
+    const name = WeatherInteractor.reverseGeocode(lat, effectiveLon);
+    return { success: true, name: name, lat: lat, lon: effectiveLon };
   }
 };

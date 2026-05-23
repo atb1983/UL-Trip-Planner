@@ -533,9 +533,10 @@
               } else if (cachedCoords && cachedCoords !== "null") {
                 try {
                   const c = JSON.parse(cachedCoords);
-                  this.server.withSuccessHandler(cityName => {
-                    if (cityName) modalInput.value = cityName;
-                  }).reverseGeocode(c.lat, c.lon);
+                  this.server.withSuccessHandler(res => {
+                    const name = (res && typeof res === 'object') ? res.name : res;
+                    if (name) modalInput.value = name;
+                  }).reverseGeocode({ lat: c.lat, lon: c.lon });
                 } catch(e) {}
               }
             }
@@ -586,7 +587,7 @@
                 input.style.color = 'var(--accent)';
                 if (clearBtn) clearBtn.style.display = 'block';
                 this.globalShowToast("GPS Synced (Geocode offline).");
-              }).reverseGeocode(loc.lat, loc.lon);
+              }).reverseGeocode({ lat: loc.lat, lon: loc.lon });
             }
           } catch(e) { this.globalShowToast("GPS Link Failure."); }
           finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
@@ -902,7 +903,7 @@
                this.globalShowToast("Lookup Failed");
                if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
                if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
-            }).reverseGeocode(null, null, refInput);
+            }).reverseGeocode({ name: refInput });
             return; // Exit and wait for handler
             } else {
               targetCoords = currentCoords;
@@ -1282,7 +1283,7 @@ const distHtml = (dVal !== null)
             this.globalInit(null, true);
             btn.disabled = false;
             btn.innerText = "SAVE";
-          }).addFavoritePlaceEnriched(val);
+          }).addFavoritePlaceEnriched({ name: val, lat, lon });
         },
 
         globalCopy(text, msg = "Copied to clipboard!") {

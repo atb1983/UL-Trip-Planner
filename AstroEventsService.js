@@ -13,13 +13,19 @@ const AstroEventsService = {
    * @param {number} daysAhead - Number of days to look ahead.
    * @returns {Array<Object>} An array of astronomical events.
    */
-  fetchEvents(location, startDate, daysAhead = 30, weatherMode = 'live', forceRefresh = false) {
-    console.log(`> [ASTRO] Service initiated for ${location} (${weatherMode})`);
+  fetchEvents(locationInfo, startDate, daysAhead = 30, weatherMode = 'live', forceRefresh = false) {
+    // Handle both legacy string input and new location object { name, lat, lon }
+    const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
+    const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
+    const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
+
+    const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
+    console.log(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
     const cache = CacheService.getScriptCache();
     const props = PropertiesService.getUserProperties();
 
     // Differentiate cache by mode and location to prevent "sticky" mock data
-    const locId = (location || "global").toLowerCase().replace(/\W/g, '');
+    const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
     const metaKey = `ASTRO_META_${locId}`;
     const storageKey = `ASTRO_DATA_${locId}`;
@@ -40,7 +46,7 @@ const AstroEventsService = {
 
     // If in mock mode, bypass all API calls and return mock data directly
     if (weatherMode === 'mock') {
-      console.log(`> [ASTRO] MOCK MODE ACTIVE: Suppressing all external API calls for ${location}`);
+      console.log(`> [ASTRO] MOCK MODE ACTIVE: Suppressing all external API calls for ${searchSource}`);
       const mocks = this._getMockEvents(safeDate, daysAhead);
       return { events: mocks, lastUpdated: Date.now(), isMock: true };
     }
@@ -102,8 +108,8 @@ const AstroEventsService = {
     const ipgKey = PropertiesService.getScriptProperties().getProperty("IPGEOLOCATION_KEY");
     if (ipgKey) {
       try {
-        const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(location)}&date=${startStr}`;
-        console.log(`> [ASTRO] Requesting IPGeolocation for ${location} on ${startStr}`);
+        const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(searchSource)}&date=${startStr}`;
+        console.log(`> [ASTRO] Requesting IPGeolocation for ${searchSource} on ${startStr}`);
         const ipgRes = UrlFetchApp.fetch(ipgUrl, { muteHttpExceptions: true });
         if (ipgRes.getResponseCode() === 200) {
           const ipgData = JSON.parse(ipgRes.getContentText());

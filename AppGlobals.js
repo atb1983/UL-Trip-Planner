@@ -82,13 +82,20 @@ const ServiceRegistry = {
  */
 const InputValidator = {
   validateMissionParams(params) {
-    const { cityInput, weatherMode, userWeight, dogWeight, dogComing } = params;
-    const trimmedLoc = (cityInput || "").trim();
+    const { cityInput, lat, lon, weatherMode, userWeight, dogWeight, dogComing } = params;
+    
+    const isObject = (typeof cityInput === 'object' && cityInput !== null);
+    const locName = isObject ? cityInput.name : cityInput;
+    const effectiveLat = isObject ? (cityInput.lat ?? lat) : lat;
+    const effectiveLon = isObject ? (cityInput.lon ?? lon) : lon;
+
+    const trimmedLoc = (locName || "").trim();
 
     // Location Validation
     if (weatherMode !== 'manual') {
-      if (!trimmedLoc) throw new Error("Please enter a destination to fetch the forecast.");
-      if (trimmedLoc.length < 2) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
+      const hasCoords = (effectiveLat !== null && effectiveLon !== null);
+      if (!trimmedLoc && !hasCoords) throw new Error("Please enter a destination to fetch the forecast.");
+      if (trimmedLoc.length < 2 && !hasCoords) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
     }
 
     // Weight Validation
@@ -104,7 +111,7 @@ const InputValidator = {
         throw new Error(`Please select a dog weight between ${DOG.MIN}kg and ${DOG.MAX}kg.`);
       }
     }
-    return { ...params, cityInput: trimmedLoc };
+    return { ...params, cityInput: trimmedLoc, lat: effectiveLat, lon: effectiveLon };
   }
 };
 
@@ -1174,7 +1181,7 @@ function deleteTripLog(index) {
  */
 function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh) {
   const favoritePlaces = getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
-  const astroEventsData = getAstroEventsData(userLocName, weatherMode, forceRefresh);
+  const astroEventsData = getAstroEventsData({ name: userLocName, lat: userLat, lon: userLon }, weatherMode, forceRefresh);
 
   let discoveryPlaces = [];
   if (userLat && userLon) {
@@ -1545,16 +1552,13 @@ function toggleFavoriteMarker(name, isFav) {
  * Consolidated RPC: Validates, enriches, and saves a favorite place in one trip.
  * Significantly improves "Add" speed by reducing round-trips.
  */
-function addFavoritePlaceEnriched(query, lat = null, lon = null) {
+function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
   try {
-    console.log(`> [PLACES] Fast-track save initiated for: ${query}`);
+    const locationInfo = (typeof queryOrInfo === 'object' && queryOrInfo !== null) ? queryOrInfo : { name: queryOrInfo, lat, lon };
+    console.log(`> [PLACES] Fast-track save initiated for: ${locationInfo.name || 'Unknown'}`);
     
-    let validation = { success: true, name: query, lat: lat, lon: lon };
-    
-    if (lat === null || lon === null) {
-      validation = validateLocation(query);
-      if (!validation.success) return validation;
-    }
+    const validation = validateLocation(locationInfo);
+    if (!validation.success) return validation;
 
     const meta = globalEnrichLocationMetadata(validation.name);
     const place = {
@@ -1629,15 +1633,29 @@ function updateFavoriteNote(name, note) {
   return false;
 }
 
-function validateLocation(query) {
+function validateLocation(queryOrInfo) {
   try {
-    if (!query || query.trim().length < 2) throw new Error("Location name is too short.");
+    const isObject = (typeof queryOrInfo === 'object' && queryOrInfo !== null);
+    const query = isObject ? queryOrInfo.name : queryOrInfo;
+    const latIn = isObject ? (queryOrInfo.lat ?? null) : null;
+    const lonIn = isObject ? (queryOrInfo.lon ?? null) : null;
+
+    // Fast-path: If we already have coordinates and a name, we're good
+    if (latIn !== null && lonIn !== null && query) {
+      return { success: true, name: query, lat: latIn, lon: lonIn };
+    }
+
+    const trimmed = (query || "").trim();
+
+    if (!trimmed || trimmed.length < 2) {
+      if (latIn !== null && lonIn !== null) return reverseGeocode(latIn, lonIn);
+      throw new Error("Location name is too short.");
+    }
     
     // Correct Forward Geocoding: We need name, lat, and lon for a query string.
     const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
     if (!apiKey) throw new Error("System configuration error: API Key missing.");
 
-    const trimmed = query.trim();
     // Detect Coordinate Pair
     const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
     
@@ -1687,11 +1705,16 @@ function validateLocation(query) {
 /**
  * RPC: Resolves coordinates to a city name or validates a query string.
  */
-function reverseGeocode(lat, lon, query = null) {
+function reverseGeocode(latOrInfo, lon = null, query = null) {
   try {
-    const result = WeatherCoordinator.reverseGeocode(lat, lon, query);
+    const result = WeatherCoordinator.reverseGeocode(latOrInfo, lon, query);
     if (result && typeof result === 'object') return result;
-    return { success: true, name: result || "Unknown Location", lat, lon };
+
+    const isObject = (typeof latOrInfo === 'object' && latOrInfo !== null);
+    const lat = isObject ? latOrInfo.lat : latOrInfo;
+    const effectiveLon = isObject ? latOrInfo.lon : lon;
+
+    return { success: true, name: result || "Unknown Location", lat, lon: effectiveLon };
   } catch (e) { 
     return { success: false, error: e.message }; 
   }
@@ -1710,11 +1733,14 @@ function deleteFavoritePlace(name) {
 /**
  * RPC Proxy for DuckDuckGo Instant Answer API.
  */
-function globalEnrichLocationMetadata(query) {
+function globalEnrichLocationMetadata(queryOrInfo) {
   const out = { img: '', details: '', wiki: '', source: 'none' };
-  if (!query) return out;
+  if (!queryOrInfo) return out;
 
-  const cleanName = query.split(',')[0].trim(); // "Madrid, ES" -> "Madrid"
+  const name = (typeof queryOrInfo === 'object' && queryOrInfo !== null) ? queryOrInfo.name : queryOrInfo;
+  if (!name) return out;
+
+  const cleanName = name.split(',')[0].trim(); // "Madrid, ES" -> "Madrid"
   
   try {
     // 1. Primary: DuckDuckGo (Fast, wide coverage)
@@ -1779,11 +1805,13 @@ function resetFavoritesToDefault() {
 /**
  * Specifically fetches the primary image thumbnail from a Wikipedia page.
  */
-function getWikipediaPageImage(query) {
+function getWikipediaPageImage(queryOrInfo) {
+  const name = (typeof queryOrInfo === 'object' && queryOrInfo !== null) ? queryOrInfo.name : queryOrInfo;
+  if (!name) return "";
   try {
     // 1. Use opensearch to find the most relevant article title first.
     // Searching for "Madrid, ES" directly might fail, but opensearch finds "Madrid".
-    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json`;
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name)}&limit=1&namespace=0&format=json`;
     const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
     if (searchRes.getResponseCode() !== 200) return "";
     
