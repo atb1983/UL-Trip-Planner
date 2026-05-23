@@ -347,8 +347,8 @@ function globalToggleGlobalMenu(event) {
     const isOpening = overlay.classList.contains('hidden');
     overlay.classList.toggle('hidden');
     if (isOpening) {
-      updateStorageUsageIndicator();
-      refreshExcelStatus();
+      window.updateStorageUsageIndicator();
+      window.globalRefreshExcelStatus();
     }
   }
 }
@@ -456,7 +456,7 @@ function globalHandleMenuAction(action) {
       globalOpenGearConfigurationDirect();
       break;
     case 'reset':
-      clearCache();
+      globalClearCache();
       break;
   }
 }
@@ -569,7 +569,12 @@ function globalShowGearConfigModal() {
  * Initiates the process to add trip details to Google Calendar by requesting user confirmation.
  */
 function globalAddTripToCalendar() {
-  _executeAddTripToCalendar();
+  const btn = (typeof event !== 'undefined' && event?.target) || document.querySelector('button[onclick="globalAddTripToCalendar()"]');
+  if (typeof globalExecuteAddTripToCalendar === 'function') {
+    globalExecuteAddTripToCalendar(btn);
+  } else {
+    console.error("globalExecuteAddTripToCalendar not found.");
+  }
 }
 
 /**

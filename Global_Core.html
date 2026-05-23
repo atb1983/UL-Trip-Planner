@@ -447,6 +447,7 @@ function globalShowToast(message, type = 'info', duration = 3500) {
   // Auto-hide after duration
   setTimeout(() => toast.classList.remove('show'), duration);
 }
+window.globalShowToast = globalShowToast;
 
 /**
  * Updates the storage quota indicator in the global menu.

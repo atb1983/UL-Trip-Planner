@@ -26,7 +26,7 @@
          <span>📜</span> <b>HISTORY</b> <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
          <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
        </button>
-       <button id="btn-new-trip" onclick="window.startFreshTrip()" class="db-btn-primary has-tooltip" style="background: rgba(46, 204, 113, 0.1) !important; border: 1px solid rgba(46, 204, 113, 0.3) !important; color: #2ecc71 !important; position: relative;">
+       <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip" style="background: rgba(46, 204, 113, 0.1) !important; border: 1px solid rgba(46, 204, 113, 0.3) !important; color: #2ecc71 !important; position: relative;">
          <span>🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #1e1e1e; font-weight: 900; z-index: 5;">⚠️</span>
          <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
        </button>
@@ -43,7 +43,7 @@
     </div>
     
     <!-- Unified Mission Summary Card (Shared with Journal) -->
-    <div id="active-mission-summary-card" class="hidden" onclick="window.resumeActiveTrip()" style="position: relative; margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
+    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()" style="position: relative; margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
