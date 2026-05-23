@@ -442,7 +442,7 @@
       console.log("> [INSPIRATION] Client-side cache miss or stale. Fetching from server.");
       
       // Placeholder UI while loading
-      inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">SYNCING INTELLIGENCE...</div></div>`;
+      inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;
 
       // Make a single RPC call to fetch all necessary data
       google.script.run.withSuccessHandler(data => {
