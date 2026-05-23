@@ -442,16 +442,6 @@
       
       google.script.run.withSuccessHandler(astro => handleAllData(saved, discovery, astro)).getAstroEventsData(userLocName, 'live');
     }).getFavoritePlaces();
-
-    // Inject Settings Header if not present
-    if (!document.getElementById('insp-header')) {
-      container.insertAdjacentHTML('afterbegin', `
-        <div id="insp-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
-          <div style="font-size: 10px; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 1.5px;">Adventure Insights</div>
-          <div onclick="window.globalOpenInspirationSettings()" style="cursor: pointer; opacity: 0.6; font-size: 14px;" title="Settings">⚙️</div>
-        </div>
-      `);
-    }
   };
 
   window.globalRefreshInspiration = function(event) {
