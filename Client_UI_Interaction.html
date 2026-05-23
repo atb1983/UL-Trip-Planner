@@ -269,7 +269,7 @@ function globalCloseAllTooltips() {
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-function globalEnterTripReadyMode() {
+function globalEnterMissionReadyMode() {
   const stats = globalUpdateProgressBar(); // Get current packing stats
   const percentPacked = stats?.readiness?.percent || 0;
   const remainingItems = stats.counts.totalPackable - stats.counts.packed;
@@ -280,17 +280,17 @@ function globalEnterTripReadyMode() {
       `You have ${remainingItems} optional item(s) left to review. You can still proceed with your adventure, or go back to finalize your pack.`,
       "CONTINUE TO ADVENTURE",
       "CANCEL",
-      "globalConfirmEnterTripReadyMode"
+      "globalConfirmMissionReadyMode"
     );
   } else {
-    globalConfirmEnterTripReadyMode();
+    globalConfirmMissionReadyMode();
   }
 }
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-function globalConfirmEnterTripReadyMode() {
+function globalConfirmMissionReadyMode() {
   window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true'); // Corrected key to match initialization
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
@@ -311,19 +311,19 @@ function globalConfirmEnterTripReadyMode() {
 /**
  * Unlocks the UI and allows editing gear again, persisting the state.
  */
-function globalExitTripReadyMode() {
+function globalExitMissionReadyMode() {
   showConfirmDialog(
     "⚠️ UNLOCK TRIP?", // Title
     "This will re-enable gear editing and plan modifications. Your current journal draft will be cleared. Proceed?",
     "YES, UNLOCK",
     "CANCEL",
-    "globalConfirmExitTripReadyMode"
+    "globalConfirmExitMissionReadyMode"
   );
 }
 /**
  * Executed after user confirms the unlock via custom dialog.
  */
-function globalConfirmExitTripReadyMode() {
+function globalConfirmExitMissionReadyMode() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
@@ -2880,6 +2880,8 @@ window.globalSetDuration = globalSetDuration;
 window.globalSetDogComing = globalSetDogComing;
 window.globalEnterMissionReadyMode = globalEnterMissionReadyMode;
 window.globalExitMissionReadyMode = globalExitMissionReadyMode;
+window.globalConfirmMissionReadyMode = globalConfirmMissionReadyMode;
+window.globalConfirmExitMissionReadyMode = globalConfirmExitMissionReadyMode;
 window.globalToggleGlobalMenu = globalToggleGlobalMenu;
 window.globalShowPastLogs = globalShowPastLogs;
 </script>

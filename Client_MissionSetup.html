@@ -567,9 +567,11 @@ function updateActiveMissionSummaryCard(r) {
   const container = document.getElementById('active-mission-summary-card');
   const btnNew = document.getElementById('btn-new-trip');
   const warningBadge = document.getElementById('new-trip-warning-badge');
+  const inspContainer = document.getElementById('dashboard-inspiration-container');
 
   if (!container || !r) {
     if (container) container.classList.add('hidden');
+    if (inspContainer) inspContainer.classList.remove('hidden');
     if (btnNew) {
       btnNew.style.setProperty('background', 'rgba(46, 204, 113, 0.1)', 'important');
       btnNew.style.setProperty('color', '#2ecc71', 'important');
@@ -592,6 +594,7 @@ function updateActiveMissionSummaryCard(r) {
 
   if (window.isMissionCompleted) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
+    if (inspContainer) inspContainer.classList.remove('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP LOGGED";
     if (dbSub) dbSub.innerText = "Your adventure is complete and secured."; // No change here
     if (btnNew) {
@@ -603,6 +606,7 @@ function updateActiveMissionSummaryCard(r) {
     if (warningBadge) warningBadge.style.display = 'none';
   } else {
     if (container) container.classList.remove('hidden');
+    if (inspContainer) inspContainer.classList.add('hidden');
     if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
     if (dbSub) dbSub.innerText = "You can create a new trip or revisit old ones.";
     if (btnNew) {
