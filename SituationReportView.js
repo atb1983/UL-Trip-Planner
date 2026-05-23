@@ -650,7 +650,7 @@ const SituationReportView = {
       </div>`;
   },
 
-  renderPulseContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}) {
+  renderInsightContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}) {
     const tooltip = forecastSummary?.tooltipSection || "";
     const pulseClass = forecastSummary?.animationClass || "";
     const hasHazard = nextChangeText.includes('style="color:');
@@ -1003,7 +1003,7 @@ const SituationReportView = {
         <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 4px;">
           <span style="font-size: 32px; filter: drop-shadow(0 0 8px ${titleColor}66);">${data.icon}</span>
           <div style="line-height: 1.2;">
-            <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title.replace('ADVENTURE', 'TRIP')}</b><br>
+            <b class="${pulseClass}" style="font-size: ${TYPOGRAPHY.FONT_SIZES.MD}; color: ${titleColor}; text-transform: uppercase;">${data.title}</b><br>
             <span style="font-size: 10px; opacity: 0.5; font-weight: 800; letter-spacing: 0.5px;"><span style="margin-right:4px;">🕯️</span>LIGHTING SPECS</span>
           </div>
         </div>
@@ -1019,21 +1019,21 @@ const SituationReportView = {
   },
 
 
-  renderGearLogisticsContent(data) {
+  renderGearPlanningContent(data) {
     const isStandardClothing = data.clothing === "Standard layers"; //
     let tacticsLine = ""; //
 
-    if (isStandardClothing) { //
+    if (isStandardClothing) {
       tacticsLine = `Standard gear recommended for ${data.clothingReason}.`; //
-    } else { //
+    } else {
       tacticsLine = `${data.clothing} layers recommended due to ${data.clothingReason}.`; //
     }
 
-    if (data.advice && data.advice !== "No tactical adjustments.") { //
+    if (data.advice && data.advice !== "No strategic adjustments.") {
       tacticsLine += ` Note: ${data.advice}`; //
     }
 
-    let setupWarning = ""; //
+    let setupWarning = "";
     if (data.minTemp <= APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_CRITICAL_LOW) { //
       setupWarning = `<span style="color: #e74c3c; font-weight: bold;">⚠️ CRITICAL COLD: Risk of frostbite/hypothermia.</span> Ensure adequate insulation and monitor exposure.`; //
     } else if (data.minTemp < APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_ADVISORY_LOW) { //
@@ -1043,7 +1043,7 @@ const SituationReportView = {
     const content = `
       <div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 0;">
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
-          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ TRIP PROFILE</div>
+          <div style="color: var(--accent); font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⚡ ADVENTURE PROFILE</div>
           <div style="font-size: 13px; line-height: 1.4;">${tacticsLine}</div>
         </div>
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
@@ -1063,8 +1063,8 @@ const SituationReportView = {
     `;
   },
 
-  renderGearLogisticsSummary(data) {
-    const hasWarnings = data.advice && data.advice !== "No tactical adjustments.";
+  renderGearPlanningSummary(data) {
+    const hasWarnings = data.advice && data.advice !== "No strategic adjustments.";
     const strategyColor = APP_CONSTANTS.GEAR_CATEGORIES['strategy'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
@@ -1072,7 +1072,7 @@ const SituationReportView = {
 
     const tacticsLine = !hasWarnings
       ? `Trip profile: Standard layers.`
-      : `Focusing on ${data.clothing} due to ${data.advice.replace('tactical', 'gear')}`;
+      : `Focusing on ${data.clothing} based on ${data.advice.replace('strategic', 'gear')}`;
 
     const warningIndicator = hasWarnings ? `<span style="color:${strategyColor}; margin-left: 6px; font-size: 14px;" title="Planning Alerts Active">⚠️</span>` : '';
     const overrideIndicator = data.logicOverridden ? `<span style="color:${baseColor}; margin-left: 6px; font-size: 14px;" title="Custom Settings Applied">⚙️</span>` : '';
