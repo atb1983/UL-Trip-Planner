@@ -922,7 +922,19 @@
     transform: scale(1.15);
   }
   .mission-step.completed .step-circle { background: #27ae60; border-color: #27ae60; }
-  .step-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #666; }
+  .step-label { 
+    font-size: 10px; 
+    font-weight: 800; 
+    text-transform: uppercase; 
+    letter-spacing: 0.8px; 
+    color: #666; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    gap: 4px; 
+    height: 18px; /* Fixed height to prevent vertical jitter between steps */
+    line-height: 1;
+  }
   .mission-step.active .step-label { color: var(--accent); }
   .mission-step.active .step-label { text-shadow: 0 0 8px rgba(52, 152, 219, 0.6); }
 
@@ -1831,7 +1843,7 @@ body {
     text-align: center;
   }
 
-  .nav-item span { font-size: 20px; margin-bottom: 2px; }
+  .nav-item span { font-size: 20px; margin-bottom: 2px; display: flex; align-items: center; justify-content: center; height: 32px; line-height: 1; }
   .nav-item small { font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; }
   .nav-item.active { color: var(--accent); }
   .nav-item.active span { transform: scale(1.1); }

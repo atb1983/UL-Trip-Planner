@@ -127,7 +127,7 @@ function globalSwitchMainTab(tabId) {
           baseLabel = labelSpan.innerText;
           labelSpan.setAttribute('data-base-label', baseLabel);
         }
-        labelSpan.innerHTML = `🔒 ${baseLabel}`;
+        labelSpan.innerHTML = `<span style="line-height:0; margin-top:-1px;">🔒</span>${baseLabel}`;
       }
     } else if (labelSpan) {
       // Re-enable and restore original label
@@ -176,7 +176,7 @@ function globalSwitchMainTab(tabId) {
           lockReason = "Trip is started and locked.";
         }
 
-        iconSpan.innerHTML = `🔒<div class="custom-tooltip" style="width:180px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">${lockReason}</div>`;
+        iconSpan.innerHTML = `<span style="line-height:0; margin-top:-1px;">🔒</span><div class="custom-tooltip" style="width:180px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">${lockReason}</div>`;
         iconSpan.classList.add('has-tooltip');
         iconSpan.style.cursor = 'help';
         iconSpan.setAttribute('onclick', 'globalToggleCustomTooltip(event, this)');
