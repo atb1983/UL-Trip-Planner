@@ -201,7 +201,7 @@ const SituationReportPresenter = {
       ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (nightContext.isNightMission ? "NIGHT TRIP" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail })
       : "";
 
-    const gearLogicContentHtml = SituationReportView.renderGearLogisticsContent(gearLogistics);
+    const gearLogicContentHtml = SituationReportView.renderGearPlanningContent(gearLogistics);
     const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.duration === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
@@ -318,7 +318,7 @@ const SituationReportPresenter = {
       adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title, a.color)).join("")}</div>`,
       weatherBriefingHtml: weatherBriefingHtml,
       solarRibbonHtml: solarRibbonHtml,
-      gearSummaryHtml: SituationReportView.renderGearLogisticsSummary(gearLogistics),
+      gearSummaryHtml: SituationReportView.renderGearPlanningSummary(gearLogistics),
       journalTechNotes: (journalTechNotes.length > 5) ? journalTechNotes.trim() : "ADVENTURE LOG: [DATA UNAVAILABLE]\nPlease refresh to regenerate trip notes.",
       primaryAstroEventSummary: astro.primaryAstroEventSummary,
       actionButtonLabel: "START ADVENTURE",
