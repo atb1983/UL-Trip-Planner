@@ -98,7 +98,7 @@ function globalSwitchMainTab(tabId) {
   const summaryTab = document.getElementById('view-summary-tab');
   const journalTab = document.getElementById('view-journal-tab');
 
-  if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isTripLocked);
+  if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isMissionLocked);
   if (gearTab) gearTab.classList.toggle('locked-tab', window.isMissionLocked);
   if (summaryTab) summaryTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
   if (journalTab) journalTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
@@ -292,7 +292,7 @@ function globalEnterTripReadyMode() {
  */
 function globalConfirmEnterTripReadyMode() {
   window.isMissionLocked = true;
-  localStorage.setItem('is_trip_locked', 'true'); // Persist lock state
+  localStorage.setItem('is_mission_locked', 'true'); // Corrected key to match initialization
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
   // Server-side setMissionLockState is now a no-op, state is client-side
 
@@ -2405,7 +2405,7 @@ window.globalSetMissionWindow = globalSetMissionWindow;
 /**
  * Opens a quick editor popover for crew weights and dog status.
  */
-function globalOpenTeamQuickEditor(event) {
+function globalOpenCrewQuickEditor(event) {
   if (event) event.stopPropagation();
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
@@ -2488,7 +2488,7 @@ function globalOpenTeamQuickEditor(event) {
         <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #aaa; border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; height: 58px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
           <span>❌</span> DISCARD
         </button>
-        <button onclick="globalSaveTeamQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 18px; height: 58px; margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4); display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <button onclick="globalSaveCrewQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 18px; height: 58px; margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4); display: flex; align-items: center; justify-content: center; gap: 8px;">
           <span>✅</span> CONFIRM DETAILS
         </button>
       </div>
@@ -2525,7 +2525,7 @@ window._updateCrewBiometricsUI = function() {
   }
 };
 
-function globalSaveTeamQuickEditor() {
+function globalSaveCrewQuickEditor() {
   const uW = document.getElementById('quick-user-weight').value;
   const dWEl = document.getElementById('quick-dog-weight');
   const dW = dWEl ? dWEl.value : null;

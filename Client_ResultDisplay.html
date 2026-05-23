@@ -198,6 +198,11 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     globalInitializePackAllIcons(); // Initialize the state of Pack All icons
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {
+    const rv = document.getElementById('result-view');
+    if (rv) rv.classList.remove('view-blur-transition'); // Emergency filter removal
+    const ld = document.getElementById('loader');
+    if (ld) ld.classList.add('hidden');
+
     console.error("> [DRAW] Critical crash during render:", err);
     globalShowErrorOverlay({ 
       error: "Client Rendering Crash", 
