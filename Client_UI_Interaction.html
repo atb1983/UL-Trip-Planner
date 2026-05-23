@@ -749,10 +749,10 @@ function globalExecuteLocationSelection(name, lat = null, lon = null, suggestedA
     window.globalSetStartDate(startDateVal.toString());
   }
 
-  // Navigate to Environment Setup (Step 2) if selection happened from the dashboard
+  // Navigate to Environment Setup (Step 1) if selection happened from the dashboard
   const step0 = document.getElementById('step-0');
   if (step0 && !step0.classList.contains('hidden')) {
-    window.globalChangeStep(2);
+    window.globalChangeStep(1);
   }
   
   if (typeof window.globalCloseWebAppModal === 'function') {
@@ -1432,8 +1432,8 @@ function globalChangeStep(stepNumber) { // Global function
     localStorage.setItem('show_dashboard_on_load', 'true');
   }
 
-  // Step 1 Validation (Trip Profile)
-  if (currentStep === 1 && stepNumber > currentStep) {
+  // Step 2 Validation (Trip Profile)
+  if (currentStep === 2 && stepNumber > currentStep) {
     const uW = parseFloat(document.getElementById('user-weight-in')?.value || 0);
     const dC = document.getElementById('dog-coming')?.checked;
     const dW = parseFloat(document.getElementById('dog-weight-in')?.value || 0);
@@ -1448,8 +1448,8 @@ function globalChangeStep(stepNumber) { // Global function
     }
   }
 
-  // Requirement: Validate location manually typed in Step 2 when clicking Next
-  if (stepNumber > currentStep && currentStep === 2) {
+  // Requirement: Validate location manually typed in Step 1 when clicking Next
+  if (stepNumber > currentStep && currentStep === 1) {
     const weatherMode = document.getElementById('logic-in').value;
     if (weatherMode === 'mock') {
       // Skip server geocoding validation for mock mode
@@ -1470,7 +1470,7 @@ function globalChangeStep(stepNumber) { // Global function
       return;
     }
 
-    const loader = document.getElementById('step-2-loader');
+    const loader = document.getElementById('step-1-loader');
     if (loader) {
       loader.classList.remove('hidden');
       const b = loader.querySelector('b');
@@ -1515,8 +1515,8 @@ function globalApplyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   document.getElementById('step-' + stepNumber).classList.remove('hidden');
   
-  if (stepNumber === 2) window.globalRenderRecentLocations();
-  if (stepNumber === 1) window.globalRenderSetupStep1MissionCard();
+  if (stepNumber === 1) window.globalRenderRecentLocations();
+  if (stepNumber === 2) window.globalRenderSetupStep2MissionCard();
   
   // Ensure dashboard metrics and favorite counters are fresh when returning to the Home screen
   if (stepNumber === 0 && typeof window.globalRefreshDashboardExtras === 'function') {

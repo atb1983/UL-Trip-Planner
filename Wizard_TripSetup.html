@@ -71,19 +71,19 @@
 
 <script>
   /**
-   * Renders a simplified mission card for Step 1 of the setup wizard.
+   * Renders a simplified mission card for Step 2 of the setup wizard.
    * This card only shows the title, activity, and crew stats, with highlights.
    */
-  function globalRenderSetupStep1MissionCard() {
-    const container = document.getElementById('setup-step1-mission-card');
+  function globalRenderSetupStep2MissionCard() {
+    const container = document.getElementById('setup-step2-mission-card');
     if (!container || !lastApiResult) return;
-    container.innerHTML = globalGenerateMissionCardHtml(lastApiResult, { isSetupStep1: true });
+    container.innerHTML = globalGenerateMissionCardHtml(lastApiResult, { isSetupStep1: true }); // keep isSetupStep1 flag for card styling
   }
-  window.globalRenderSetupStep1MissionCard = globalRenderSetupStep1MissionCard;
+  window.globalRenderSetupStep2MissionCard = globalRenderSetupStep2MissionCard;
 </script>
 
 <div id="setup-stepper"></div>
 <?!= include('Step_Dashboard'); ?>
-<?!= include('Step_TripProfile'); ?>
 <?!= include('Step_Environment'); ?>
+<?!= include('Step_TripProfile'); ?>
 <?!= include('Step_Duration'); ?>
