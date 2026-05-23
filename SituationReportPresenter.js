@@ -207,22 +207,7 @@ const SituationReportPresenter = {
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
 
-    let inspirationContentHtml = "";
-    if (inspirationLoc) {
-      const choice = {
-        badge: '🌲 ADVENTURE IDEA',
-        icon: '🥾',
-        text: `Exploration near <span class="insp-highlight-loc">${inspirationLoc.name.split(',')[0]}</span>`,
-        img: inspirationLoc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
-        place: inspirationLoc,
-        activity: 'Hiking 🏔️',
-        time: '2',
-        fromTo: 'ADVENTURE OPPORTUNITY',
-        travelLabel: inspirationLoc.distance ? `<span class="inspiration-travel-pill">📍 ${Math.round(inspirationLoc.distance)}km</span>` : ""
-      };
-      inspirationContentHtml = SituationReportView.renderInspirationCard(choice);
-    }
-
+  
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
@@ -245,7 +230,7 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'insights', 'inspiration', 'trends', 'pitch-assistant', 'sky', 'tips'];
+    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
     const sectionsHtml = SituationReportView.renderGrid(sections, gridIcons);
 
@@ -309,7 +294,6 @@ const SituationReportPresenter = {
       weather: weatherObj,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
-      inspirationContentHtml: inspirationContentHtml,
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       pitchAssistantContentHtml: pitchAssistantContentHtml,

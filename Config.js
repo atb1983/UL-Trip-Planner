@@ -59,6 +59,10 @@ const APP_CONSTANTS = {
     DOG_WEIGHT: 10,
     TEMP_BUCKET: "gt18"
   },
+  WEIGHT_SLIDER_SETTINGS: {
+    USER: { MIN: 30, MAX: 150, STEP: 1 },
+    DOG: { MIN: 1, MAX: 70, STEP: 0.5 }
+  },
   DURATION_MAP: { 'quick': 4, 'day': 14, 'overnight': 32 },
   INTENSITY_MAP: { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 },
   SYSTEM_QUOTA_BYTES: 512000,

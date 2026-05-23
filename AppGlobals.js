@@ -92,13 +92,17 @@ const InputValidator = {
     }
 
     // Weight Validation
+    const { USER, DOG } = APP_CONSTANTS.WEIGHT_SLIDER_SETTINGS;
     const parsedUserWeight = parseFloat(userWeight);
-    if (isNaN(parsedUserWeight) || parsedUserWeight <= 0) {
-      throw new Error("Please enter a valid weight for the user.");
+    if (isNaN(parsedUserWeight) || parsedUserWeight < USER.MIN || parsedUserWeight > USER.MAX) {
+      throw new Error(`Please select a weight between ${USER.MIN}kg and ${USER.MAX}kg.`);
     }
+
     const parsedDogWeight = parseFloat(dogWeight);
-    if (dogComing && (isNaN(parsedDogWeight) || parsedDogWeight <= 0)) {
-      throw new Error("Please enter a valid weight for your dog.");
+    if (dogComing) {
+      if (isNaN(parsedDogWeight) || parsedDogWeight < DOG.MIN || parsedDogWeight > DOG.MAX) {
+        throw new Error(`Please select a dog weight between ${DOG.MIN}kg and ${DOG.MAX}kg.`);
+      }
     }
     return { ...params, cityInput: trimmedLoc };
   }
