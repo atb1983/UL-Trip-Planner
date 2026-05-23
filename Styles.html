@@ -93,10 +93,11 @@
     .custom-tooltip {
       visibility: hidden;
       width: 180px;
-      background-color: #1a1a1a; /* Tooltip background is opaque when visible */
+      background-color: rgba(26, 26, 26, 0.98); 
       color: #fff;
       text-align: left;
-      border: 1px solid rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.25);
+      backdrop-filter: blur(8px);
       border-radius: 8px;
       padding: 10px;
       position: absolute;
@@ -914,6 +915,7 @@
     font-weight: 800;
     color: #fff;
     transition: all 0.3s ease;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
   }
   .mission-step.active .step-circle {
     background: var(--accent);
@@ -1443,10 +1445,17 @@ select {
   
   /* 3. STYLING */
   background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 10px;
   outline: none;
   font-family: inherit;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+select:focus, select:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--accent);
 }
 
 /* 4. FIX FOR FOLDERS/OPTIONS COLOR */
@@ -1545,6 +1554,9 @@ body {
     font-family: inherit;
     padding: 0;
     margin: 0;
+    transition: color 0.2s ease;
+  }
+  .input-badge input:focus { color: var(--accent); }
   }
 
 .stat-row {
@@ -1705,10 +1717,12 @@ body {
     .option-opt.active, .duration-opt.active {
       background: var(--accent) !important;
       color: white;
-      border: 2px solid #fff !important;
-      box-shadow: 0 4px 12px rgba(52, 152, 219, 0.5);
+      border: 1px solid rgba(255,255,255,0.4) !important;
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(255,255,255,0.1);
       opacity: 1;
+      transform: translateY(-2px);
     }
+    .option-opt:hover:not(.active), .duration-opt:hover:not(.active) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
     .option-opt span, .duration-opt span { 
       display: block; 
       font-size: 24px; 

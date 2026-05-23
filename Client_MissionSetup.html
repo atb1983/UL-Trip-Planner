@@ -26,7 +26,13 @@ function updateLoaderTip() {
     "Wear your 'static' insulation while setting up camp to trap heat early."
   ];
   const tipEl = document.getElementById('loader-random-tip');
-  if (tipEl) tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
+  if (tipEl) {
+    tipEl.style.opacity = '0';
+    setTimeout(() => {
+      tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
+      tipEl.style.opacity = '1';
+    }, 400);
+  }
 }
 
 /**
@@ -98,7 +104,10 @@ window.addEventListener('load', function() {
 
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('loader').classList.remove('hidden');
+  
+  // Start cyclical tip updates during loading
   updateLoaderTip();
+  const tipCycle = setInterval(updateLoaderTip, 4000);
 
   // Inject a subtle emergency reset button for when results aren't shown
   const resetBtn = document.createElement('div');
@@ -118,6 +127,7 @@ window.addEventListener('load', function() {
   google.script.run
     .withSuccessHandler(function(state) {
       const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
+      clearInterval(tipCycle);
 
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
