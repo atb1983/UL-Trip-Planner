@@ -280,10 +280,10 @@ function globalEnterMissionReadyMode() {
       `You have ${remainingItems} optional item(s) left to review. You can still proceed with your adventure, or go back to finalize your pack.`,
       "CONTINUE TO ADVENTURE",
       "CANCEL",
-      "_confirmEnterMissionReadyMode"
+      "globalConfirmEnterMissionReadyMode"
     );
   } else {
-    _confirmEnterMissionReadyMode();
+    globalConfirmEnterMissionReadyMode();
   }
 }
 
@@ -317,7 +317,7 @@ function globalExitMissionReadyMode() {
     "This will re-enable gear editing and plan modifications. Your current journal draft will be cleared. Proceed?",
     "YES, UNLOCK",
     "CANCEL",
-    "_confirmExitMissionReadyMode"
+    "globalConfirmExitMissionReadyMode"
   );
 }
 /**

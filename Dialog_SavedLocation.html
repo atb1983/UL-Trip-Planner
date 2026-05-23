@@ -503,7 +503,7 @@
 
             // Persistent Discovery: Restore previous scan results from cache if session state is empty
             if (!this.state.rawDiscoveryResult) {
-              const cached = localStorage.getItem('nearby_inspiration_cache');
+              const cached = localStorage.getItem('nearby_discovery_cache');
               if (cached && cached !== "null") {
                 try {
                   console.log("> [BUCKET] Landmarks: Restoring previous scan results from local cache.");
@@ -806,8 +806,8 @@
               this.state.discoveryReference = referenceCoords;
               this.state.discoveryTimestamp = Date.now();
 
-              // PRO UPGRADE: Prime the Dashboard Inspiration engine with these results
-              localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
+              // Persist discovery results for session continuity
+              localStorage.setItem('nearby_discovery_cache', JSON.stringify(nearby));
 
               // Apply current filter selection (including category picked in advance)
               this.globalFilterDiscoveryResults(); 
