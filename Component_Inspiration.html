@@ -224,7 +224,7 @@ function globalGenerateInspiration(hasLastAdventure) {
       const targetPlace = validPlaces[Math.floor(Math.random() * validPlaces.length)] || { name: 'The Wild' };
       selectionPool.push({
         type: 'LUNAR',
-        badge: '🌙 NIGHT OPS',
+        badge: '🌙 NIGHT ADVENTURE',
         icon: '🌕',
         title: 'Full Moon Navigation',
         text: `High ambient night light. Ideal for a <span class="insp-highlight-act">Midnight Session</span> near <span class="insp-highlight-loc">${targetPlace.name.split(',')[0]}</span>.`,
@@ -248,7 +248,7 @@ function globalGenerateInspiration(hasLastAdventure) {
       place: { name: userLocName, distAway: 0 },
       activity: 'Planning 📋',
       time: '0'
-    }); // Corrected: Re-added missing closing brace
+    });
 
     // 5. Strategy: Classic Place-based Adventure
     if (validPlaces.length > 0) {
@@ -296,7 +296,7 @@ function globalGenerateInspiration(hasLastAdventure) {
     const fallbackImg = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
 
     const cardHtml = `
-    <div class="featured-inspiration-card" style="background-image: url('${finalChoice.img}'), url('${fallbackImg}');" onclick="window.selectBucketLocation('${escapedName}', null, null, '${finalChoice.activity.replace(/'/g, "\\'")}', '${finalChoice.time}')">
+    <div class="featured-inspiration-card" style="background-image: url('${finalChoice.img}'), url('${fallbackImg}');" onclick="window.globalSelectLocation('${escapedName}', null, null, '${finalChoice.activity.replace(/'/g, "\\'")}', '${finalChoice.time}')">
        <div class="insp-badge">${finalChoice.badge}</div>
        
        <div class="insp-text-container">
@@ -353,7 +353,6 @@ function globalGenerateInspiration(hasLastAdventure) {
 };
  
 window.globalGenerateInspiration = globalGenerateInspiration;
-window.generateInspiration = globalGenerateInspiration;
 
 function globalRefreshInspiration(event) {
   console.log("> [INSPIRATION] Manual refresh triggered.");
@@ -382,6 +381,7 @@ function globalRefreshInspiration(event) {
 
   const finalize = () => {
     // Refresh the dashboard slots to show the new data
+    if (btn) btn.classList.remove('spinning');
     if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
     console.log("globalRefreshInspiration: Finalizing refresh, calling globalRefreshDashboardExtras.");
   };

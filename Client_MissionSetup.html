@@ -681,8 +681,8 @@ function globalRefreshDashboardExtras() {
   }
 
   // Show Inspiration Card via Isolated Component
-  if (typeof window.generateInspiration === 'function') {
-    window.generateInspiration(hasLastAdventure);
+  if (typeof window.globalGenerateInspiration === 'function') {
+    window.globalGenerateInspiration(hasLastAdventure);
   }
 }
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
