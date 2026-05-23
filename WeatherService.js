@@ -349,10 +349,15 @@ const WeatherInteractor = {
     return Math.ceil((targetEndDt - now) / 3600); // Hours from now until target end
   },
 
-  getWeatherData(location, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
+  getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
     
+    // Handle both legacy string input and new location object { name, lat, lon }
+    const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
+    const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
+    const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
+    console.log("> [WeATHER] Requested for:", { name, lat, lon, weatherMode, duration, startIdx, manualTemp, mockScenario });
     let data;
     if (weatherMode === 'manual') {
       const manualBaseTemp = MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;
