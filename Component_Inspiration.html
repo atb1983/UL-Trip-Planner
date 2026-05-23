@@ -174,7 +174,9 @@
   /**
    * UI: Renders the inspiration preference modal.
    */
-  window.globalOpenInspirationSettings = function() {
+  window.globalOpenInspirationSettings = function(event) {
+    if (event) event.stopPropagation();
+
     const settings = {
       celestial: localStorage.getItem('insp_celestial') !== 'false',
       moon: localStorage.getItem('insp_moon') !== 'false',
