@@ -606,14 +606,13 @@ function globalRefreshDashboardExtras() {
     })
     .getFavoritePlaces();
 
-  // Show management/inspiration only when idle.
-  // Logic: Hide the inspiration card if there is an active mission (draft or locked).
+  // Show management grid only when idle.
   const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
   const isLocked = window.isMissionLocked && !window.isMissionCompleted;
 
   mgmtGrid.style.display = isLocked ? 'none' : 'grid';
 
-  // 1. Calculate Lifetime Stats from Journal Repo
+  // 1. Lifetime Metrics
   const logs = journalRepo.getAll();
   const totalMissions = logs.length;
   const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
@@ -640,23 +639,19 @@ function globalRefreshDashboardExtras() {
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
-  // Visibility Logic for Featured Content (Inspiration)
-  if (hasActiveTrip) {
+  // 2. Featured Content Logic (Show Last Adventure only when idle)
+  if (hasActiveTrip || logs.length === 0) {
     featuredContainer.style.display = 'none';
-    return; // Exit early: only show inspiration when idle
-  } else {
-    featuredContainer.style.display = 'flex';
-    featuredContainer.classList.remove('hidden'); // Force visibility during refresh
+    featuredContainer.classList.add('hidden');
+    return;
   }
 
-  // 2. Featured Content Logic (Stack both Last Adventure AND Inspiration)
-  // Provide immediate placeholder while Inspiration Component fetches background data
-  featuredContainer.innerHTML = '<div id="last-adventure-slot"></div><div id="inspiration-slot" style="min-height:120px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.02); border-radius:12px; border:1px dashed rgba(255,255,255,0.1); color:#444; font-size:9px; font-weight:800; letter-spacing:1px; text-transform:uppercase;">Searching Horizon...</div>';
-  featuredContainer.style.marginBottom = "25px";
+  featuredContainer.style.display = 'flex';
+  featuredContainer.classList.remove('hidden');
+  featuredContainer.innerHTML = '<div id="last-adventure-slot"></div>';
+  featuredContainer.style.marginBottom = "20px";
   
-  let hasLastAdventure = false;
   if (logs.length > 0) {
-    hasLastAdventure = true;
     featuredContainer.classList.remove('hidden');
     const last = logs[0];
     const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[last.tripVibe] || '🏔️';
@@ -672,82 +667,9 @@ function globalRefreshDashboardExtras() {
       </div>
     `;
   }
-
-
-  // Safely invoke the inspiration engine if available
-  if (typeof window.globalGenerateInspiration === 'function') {
-    window.globalGenerateInspiration(hasLastAdventure);
-  } else {
-    console.warn("> [DASHBOARD] globalGenerateInspiration is not available in the current context.");
-  }
 }
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
-
-let dashboardCountdownInterval = null;
-/**
- * Updates the Mission Countdown timer on the Step 0 dashboard.
- */
-function startDashboardCountdown(r) {
-  if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
-  
-  const updateTimer = () => {
-    const el = document.getElementById('dashboard-mission-countdown');
-    if (!el) {
-      clearInterval(dashboardCountdownInterval);
-      return;
-    }
-
-    const startDateIndex = parseInt(r.startDate);
-    const now = Math.floor(Date.now() / 1000);
-
-    if (startDateIndex > 0 && r.weather && r.weather.days && r.weather.days[startDateIndex]) {
-        // Trip starts in the future, show countdown
-        const tripStartTimestamp = r.weather.days[startDateIndex].dt;
-        const timeRemaining = tripStartTimestamp - now;
-
-        if (timeRemaining <= 0) {
-            el.innerHTML = `🚀 TRIP STARTED!`;
-            el.style.color = '#2ecc71';
-        } else {
-            const days = Math.floor(timeRemaining / (3600 * 24));
-            const hours = Math.floor((timeRemaining % (3600 * 24)) / 3600);
-            const minutes = Math.floor((timeRemaining % 3600) / 60);
-
-            let countdownText = ``;
-            if (days > 0) countdownText += `${days}d `;
-            if (hours > 0 || days > 0) countdownText += `${hours}h `; // Show hours if days exist or hours are non-zero
-            countdownText += `${minutes}m`;
-
-            el.innerHTML = `⏳ STARTS IN: <b>${countdownText}</b>`;
-            el.style.color = 'var(--accent)'; // Or a different color for countdown
-        }
-    } else {
-        // Trip starts today, show daylight left/night ops
-        if (!r.weather || !r.weather.sunriseRaw || !r.weather.sunsetRaw) {
-            el.style.display = 'none';
-            return;
-        }
-
-        const w = r.weather;
-        const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
-
-        if (isDay) {
-            const diff = w.sunsetRaw - now;
-            const h = Math.floor(diff / 3600);
-            const m = Math.floor((diff % 3600) / 60);
-            el.innerHTML = `☀️ DAYLIGHT LEFT: <b>${h}h ${m}m</b>`;
-            el.style.color = 'var(--sun)';
-        } else {
-            el.innerHTML = `🌙 DAYLIGHT OVER (NIGHT OPS)`;
-            el.style.color = '#a29bfe';
-        }
-    }
-  };
-
-  updateTimer();
-  dashboardCountdownInterval = setInterval(updateTimer, 30000); // Update every 30s
-}
 
 // Explicitly expose to global window object
 window.process = process;
