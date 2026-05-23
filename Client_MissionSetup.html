@@ -388,6 +388,9 @@ window.globalConfirmDeleteActiveTrip = function() {
   _updateDashboardDynamicGreeting();
   globalUpdateActiveMissionBadgeVisibility();
   
+  // Refresh inspiration card since we are now idle
+  if (window.globalGenerateInspiration) window.globalGenerateInspiration(false);
+
   // 3. Inform server (silent)
   if (typeof google !== 'undefined' && google.script) {
     google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
