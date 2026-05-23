@@ -109,26 +109,6 @@ const SituationReportView = {
   },
 
   /**
-   * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
-   **/
-  renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
-    // No change here
-    if (!remaining || (isNight && !isCountdown)) return ""; // Hide during standard Night hours
-    const label = isCountdown ? "STARTING WINDOW" : "DAYLIGHT WINDOW";
-    const icon = isCountdown ? "⏱️" : "☀️";
-    
-    return `
-      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
-        <div style="display: flex; flex-direction: column;">
-          <span style="font-size: 9px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${label}</span>
-          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${remaining}</span>
-        </div>
-        <span style="font-size: 20px; opacity: 0.6;">${icon}</span>
-      </div>`;
-  },
-
-
-  /**
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
    * **/
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false, tooltipHtml = "", extraClasses = "") {

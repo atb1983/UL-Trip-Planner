@@ -8,7 +8,6 @@
  * Navigation: Switches between the main result views (Briefing, Gear, Checklist, Summary)
  * Merged and fixed to support both bottom nav and mission stepper.
  */
-window.globalSwitchMainTab = globalSwitchMainTab;
 
 function globalSwitchMainTab(tabId) {
   // Capture the previous tab before updating state to determine navigation origin
@@ -221,7 +220,6 @@ function globalSwitchMainTab(tabId) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-window.switchMainTab = globalSwitchMainTab;
 
 /**
  * Jump to forecast table from Tactical Pulse timeline.
@@ -267,8 +265,6 @@ window.globalJumpToForecastTime = globalJumpToForecastTime;
 function globalCloseAllTooltips() {
   document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
 }
-window.globalCloseAllTooltips = globalCloseAllTooltips; // Expose globally
-window.closeAllTooltips = globalCloseAllTooltips;
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
@@ -290,8 +286,6 @@ function globalEnterMissionReadyMode() {
     _confirmEnterMissionReadyMode();
   }
 }
-window.globalEnterMissionReadyMode = globalEnterMissionReadyMode; // Expose globally
-window.enterMissionReadyMode = globalEnterMissionReadyMode;
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
@@ -313,8 +307,6 @@ function globalConfirmEnterMissionReadyMode() {
   window.completedTabConfettiFired = false; // Reset for potential future completions
   localStorage.setItem('mission_deployed_at', now); // Persist deployedAt client-side
 };
-window.globalConfirmEnterMissionReadyMode = globalConfirmEnterMissionReadyMode; // Expose globally
-window._confirmEnterMissionReadyMode = globalConfirmEnterMissionReadyMode;
 
 /**
  * Unlocks the UI and allows editing gear again, persisting the state.
@@ -328,7 +320,6 @@ function globalExitMissionReadyMode() {
     "_confirmExitMissionReadyMode"
   );
 }
-window.globalExitMissionReadyMode = globalExitMissionReadyMode;
 /**
  * Executed after user confirms the unlock via custom dialog.
  */
@@ -344,8 +335,6 @@ function globalConfirmExitMissionReadyMode() {
   globalShowToast("🔓 Trip unlocked for editing.");
   globalUpdateActiveMissionBadgeVisibility();
 }
-window.globalConfirmExitMissionReadyMode = globalConfirmExitMissionReadyMode;
-window._confirmExitMissionReadyMode = globalConfirmExitMissionReadyMode;
 window.completedTabConfettiFired = false; // Initialize the flag
 window.gearRecalculationTriggered = false; // Initialize the flag for gear recalculation
 /**
@@ -363,8 +352,6 @@ function globalToggleGlobalMenu(event) {
     }
   }
 }
-window.globalToggleGlobalMenu = globalToggleGlobalMenu;
-window.toggleGlobalMenu = globalToggleGlobalMenu;
 
 /**
  * Opens the Bucket List / Saved Locations management modal.
@@ -397,8 +384,6 @@ function globalOpenBucketListModal(btnEl) {
     })
     .showBucketListDialog();
 }
-window.globalOpenBucketListModal = globalOpenBucketListModal;
-window.openBucketListModal = globalOpenBucketListModal;
 
 /**
  * Updates the storage quota indicator in the global menu.
@@ -427,8 +412,6 @@ function globalRefreshExcelStatus() {
     })
     .getExcelSyncStatus();
 }
-window.globalRefreshExcelStatus = globalRefreshExcelStatus;
-window.refreshExcelStatus = globalRefreshExcelStatus;
 
 /**
  * Routes global menu actions to their respective handlers.
@@ -437,10 +420,10 @@ function globalHandleMenuAction(action) {
   globalToggleGlobalMenu(); // Close the menu
   switch (action) {
     case 'dashboard':
-      returnToDashboard();
+      globalReturnToDashboard();
       break;
     case 'packwizard':
-      openGearSheet();
+      globalOpenGearSheet();
       break;
     case 'sync': // No change here
       google.script.run
@@ -555,8 +538,6 @@ function globalOpenGearConfigurationDirect(btnEl) {
     .withFailureHandler((err) => { if (btnEl) btnEl.innerHTML = originalHtml; globalHandleGlobalError(err); })
     .showLogicManagerDialog();
 }
-window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
-window.openGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
 /**
  * Global entry for Past Logs overlay.
@@ -575,7 +556,6 @@ function globalShowPastLogs() {
     }
   } 
 }
-window.showPastLogs = globalShowPastLogs;
 
 function globalShowGearConfigModal() {
   google.script.run
@@ -585,8 +565,6 @@ function globalShowGearConfigModal() {
     .withFailureHandler(globalHandleGlobalError)
     .showSettingsDialog();
 }
-window.globalShowGearConfigModal = globalShowGearConfigModal;
-window.showGearConfigModal = globalShowGearConfigModal;
 
 /**
  * Initiates the process to add trip details to Google Calendar by requesting user confirmation.
@@ -594,9 +572,6 @@ window.showGearConfigModal = globalShowGearConfigModal;
 function globalAddTripToCalendar() {
   _executeAddTripToCalendar();
 }
-
-window.globalAddTripToCalendar = globalAddTripToCalendar;
-window.addTripToCalendar = globalAddTripToCalendar;
 
 /**
  * Internal helper to format dates for Google Calendar Template URLs (YYYYMMDDTHHMMSSZ).
@@ -690,8 +665,6 @@ function globalExecuteAddTripToCalendar(btn) { // Now accepts the button element
   // Call the global calendar add function
   window.globalExecuteCalendarAdd(btn, title, eventStart.toISOString(), tripMetadata);
 }
-window.globalExecuteAddTripToCalendar = globalExecuteAddTripToCalendar;
-window._executeAddTripToCalendar = globalExecuteAddTripToCalendar;
 
 /**
  * This function is now deprecated as globalExecuteCalendarAdd is generic and directly callable.
@@ -725,8 +698,6 @@ function globalSelectLocation(name, lat = null, lon = null, suggestedActivity = 
   }
   globalExecuteLocationSelection(name, lat, lon, suggestedActivity, startDateVal);
 }
-window.globalSelectLocation = globalSelectLocation;
-window.selectBucketLocation = globalSelectLocation; // Support legacy and dialog calls
 
 /**
  * Executes the actual location selection and UI update.
@@ -898,12 +869,8 @@ function _updateSelection(containerSelector, val, inputId) {
 window._updateSelection = _updateSelection;
 
 function globalSetActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
-window.globalSetActivity = globalSetActivity;
-window.setActivity = globalSetActivity;
 
 function globalSetStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
-window.globalSetStartDate = globalSetStartDate;
-window.setStartDate = globalSetStartDate;
 
 function globalSetSleepMode(val, triggerRefresh = false) {
   _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
@@ -922,7 +889,6 @@ function globalSetDogComing(coming) {
   document.getElementById('dog-yes-btn').classList.toggle('active', coming);
   document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
 }
-window.setDogComing = globalSetDogComing;
 
 function globalSetForecastSource(val) {
   _updateSelection('#forecast-opts', val, 'logic-in');
@@ -1105,10 +1071,6 @@ function globalToggleCustomTooltip(event, el) {
     globalShowFloatingTooltip(el, tooltipContentEl.innerHTML, baseTooltipClass);
   }
 }
-window.globalToggleCustomTooltip = globalToggleCustomTooltip;
-window.toggleCustomTooltip = globalToggleCustomTooltip; // For backward compatibility
-window.globalToggleScoreTooltip = globalToggleCustomTooltip; // Unify score tooltip handling
-window.toggleScoreTooltip = globalToggleCustomTooltip; // For backward compatibility
 
 // Modify globalCloseAllTooltips to also hide the floating tooltip
 const originalGlobalCloseAllTooltips = window.globalCloseAllTooltips;
@@ -1134,16 +1096,12 @@ function globalClearLocation() { // Global function
   globalToggleClearBtn();
   if (locIn) locIn.focus();
 }
-window.globalClearLocation = globalClearLocation;
-window.clearLocation = globalClearLocation;
 
 function globalToggleClearBtn() {
   const locIn = document.getElementById('loc-in'); // Global function
   const clearBtn = document.getElementById('clear-loc-btn');
   if (clearBtn && locIn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
 }
-window.globalToggleClearBtn = globalToggleClearBtn;
-window.toggleClearBtn = globalToggleClearBtn;
 
 function highlightLocationField() {
   const locIn = document.getElementById('loc-in');
@@ -1170,8 +1128,6 @@ function globalToggleTripNotes() { // Global function
     btn.style.borderColor = isActive ? 'var(--accent)' : '';
   }
 }
-window.globalToggleTripNotes = globalToggleTripNotes;
-window.toggleTripNotes = globalToggleTripNotes;
 
 /**
  * Opens a modal showing only the items left to pack.
@@ -1202,8 +1158,6 @@ function globalOpenQuickReview() {
     document.getElementById('webapp-modal-overlay').classList.remove('hidden');
   }
 }
-window.globalOpenQuickReview = globalOpenQuickReview;
-window.openQuickReview = globalOpenQuickReview;
 
 /**
  * Renders the Final Mission Summary view.
@@ -1245,8 +1199,6 @@ function globalRenderMissionSummary() {
     </div>
   `;
 }
-window.globalRenderMissionSummary = globalRenderMissionSummary;
-window.renderMissionSummary = globalRenderMissionSummary;
 
 function globalSaveSectionNote(key, text) {
   if (!lastApiResult.notes) lastApiResult.notes = {};
@@ -1255,8 +1207,6 @@ function globalSaveSectionNote(key, text) {
     .withFailureHandler(globalHandleGlobalError)
     .updateMissionNotes(key, text);
 }
-window.globalSaveSectionNote = globalSaveSectionNote;
-window.saveSectionNote = globalSaveSectionNote;
 
 let tripLogData = {}; // Stores data for the trip log panel
 let cachedSettingsData = null;
@@ -1348,8 +1298,6 @@ function globalRenderEmbeddedSettings() { // Global function
     document.getElementById('embed-category-nav').innerHTML = categoryNavHtml;
   }).getSettingsData();
 }
-window.globalRenderEmbeddedSettings = globalRenderEmbeddedSettings;
-window.renderEmbeddedSettings = globalRenderEmbeddedSettings;
 
 /**
  * Collapsible Settings Categories
@@ -1361,8 +1309,6 @@ function globalToggleSettingsCategory(headerEl) { // Global function
   headerEl.classList.toggle('collapsed');
   if (content) content.classList.toggle('collapsed');
 }
-window.globalToggleSettingsCategory = globalToggleSettingsCategory;
-window.toggleSettingsCategory = globalToggleSettingsCategory;
 
 function globalFilterEmbeddedSettings(query) {
   const q = query.toLowerCase(); // Global function
@@ -1378,8 +1324,6 @@ function globalFilterEmbeddedSettings(query) {
     block.style.display = hasVisible ? 'block' : 'none';
   });
 }
-window.globalFilterEmbeddedSettings = globalFilterEmbeddedSettings;
-window.filterEmbeddedSettings = globalFilterEmbeddedSettings;
 
 function globalClearEmbeddedSearch() { // Global function
   const input = document.getElementById('eb-search-input');
@@ -1387,8 +1331,6 @@ function globalClearEmbeddedSearch() { // Global function
   globalFilterEmbeddedSettings('');
   if (input) input.focus();
 }
-window.globalClearEmbeddedSearch = globalClearEmbeddedSearch;
-window.clearEmbeddedSearch = globalClearEmbeddedSearch;
 
 function globalScrollToCategory(categoryName) {
   const categoryHeader = document.querySelector(`.settings-category-head[data-category-name="${categoryName}"]`); // Global function
@@ -1406,8 +1348,6 @@ function globalScrollToCategory(categoryName) {
     setTimeout(() => categoryHeader.classList.remove('category-highlight-pulse'), 2000);
   }
 }
-window.globalScrollToCategory = globalScrollToCategory;
-window.scrollToCategory = globalScrollToCategory;
 
 function globalSaveEmbeddedSettings() { // Global function
   const overrides = {};
@@ -1434,8 +1374,6 @@ function globalSaveEmbeddedSettings() { // Global function
   globalCloseWebAppModal();
   window.process(false, true, 'gear'); // Soft loading: reuse weather, show mini-loader
 }
-window.globalSaveEmbeddedSettings = globalSaveEmbeddedSettings;
-window.saveEmbeddedSettings = globalSaveEmbeddedSettings;
 
 function globalUseCurrentLocation() { // Global function
   if (!navigator.geolocation) {
@@ -1474,8 +1412,6 @@ function globalUseCurrentLocation() { // Global function
     }
   );
 }
-window.globalUseCurrentLocation = globalUseCurrentLocation;
-window.useCurrentLocation = globalUseCurrentLocation;
 
 function globalChangeStep(stepNumber) { // Global function
   const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
@@ -1570,8 +1506,6 @@ function globalChangeStep(stepNumber) { // Global function
 
   globalApplyStepTransition(stepNumber);
 }
-window.globalChangeStep = globalChangeStep;
-window.changeStep = globalChangeStep;
 
 function globalApplyStepTransition(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
@@ -1584,12 +1518,8 @@ function globalApplyStepTransition(stepNumber) {
   if (stepNumber === 0 && typeof window.globalRefreshDashboardExtras === 'function') {
     window.globalRefreshDashboardExtras();
   }
-
-  if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
-window.globalApplyStepTransition = globalApplyStepTransition;
-window.applyStepTransition = globalApplyStepTransition;
 
 function globalHandleGlobalError(err) { // Global function
   isProcessing = false;
@@ -1629,8 +1559,6 @@ function globalOpenExternal(type) { // Global function
   }
   if (url) window.open(url, '_blank');
 }
-window.globalOpenExternal = globalOpenExternal;
-window.openExternal = globalOpenExternal;
 
 /**
  * Non-destructive return to the main Dashboard (Step 0).
@@ -1657,8 +1585,6 @@ function globalReturnToDashboard() {
   globalUpdateActiveMissionBadgeVisibility();
   window.scrollTo(0, 0);
 }
-window.globalReturnToDashboard = globalReturnToDashboard;
-window.returnToDashboard = globalReturnToDashboard;
 
 function globalBackToWizard(targetStep) { // Global function
   window.isProcessing = false; // Reset processing flag to prevent "stuck" state on replan
@@ -1708,7 +1634,6 @@ function globalBackToWizard(targetStep) { // Global function
   
   window.scrollTo(0, 0);
 };
-window.backToWizard = globalBackToWizard;
 
 /**
  * Unified source of truth for exiting result views and returning to setup steps.
@@ -1743,8 +1668,6 @@ function globalOpenGearSheet() { // Global function
     .withFailureHandler(globalHandleGlobalError)
     .withSuccessHandler(url => window.open(url, '_blank')).getSheetUrl();
 }
-window.globalOpenGearSheet = globalOpenGearSheet;
-window.openGearSheet = globalOpenGearSheet;
 
 function globalClearCache() {
   showConfirmDialog(
@@ -1797,10 +1720,6 @@ function globalExecuteFullReset() {
     .withFailureHandler(() => { location.reload(true); }) // Force reload even if RPC fails
     .clearAllCaches();
 }
-window.globalExecuteFullReset = globalExecuteFullReset;
-
-window.globalClearCache = globalClearCache;
-window.clearCache = globalClearCache;
 
 function globalRefreshApp() { // Global function
   document.getElementById('result-view').classList.add('hidden');
@@ -1872,8 +1791,6 @@ function globalShowGearRecalculationCompleteAlert() {
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 }
-window.globalShowGearRecalculationCompleteAlert = globalShowGearRecalculationCompleteAlert;
-window.showGearRecalculationCompleteAlert = globalShowGearRecalculationCompleteAlert;
 
 function globalUpdateMissionStatus(percent, skipCelebration = false) {
   const statusDiv = document.getElementById('out-status');
@@ -1900,7 +1817,6 @@ function globalUpdateMissionStatus(percent, skipCelebration = false) {
     if (gearStatusDiv) gearStatusDiv.innerHTML = "";
   }
 }
-window.globalUpdateMissionStatus = globalUpdateMissionStatus;
 
 /**
  * Web App Modal Helpers
@@ -1947,9 +1863,6 @@ function globalCloseWebAppModal(needsRefresh = false) {
     window.process(true); // Auto-refresh results in case weights were modified
   }
 }
-window.globalCloseWebAppModal = globalCloseWebAppModal;
-window.closeWebAppModal = globalCloseWebAppModal;
-window.globalCloseWebAppModal = globalCloseWebAppModal;
 
 /**
  * Shows the webapp modal with a loading spinner and message.
@@ -1987,8 +1900,6 @@ function globalToggleNightVision(btn) {
     globalShowToast("🔭 Stargazing Windows Highlighted");
   }
 }
-window.globalToggleNightVision = globalToggleNightVision;
-window.toggleNightVision = globalToggleNightVision;
 
 /**
  * Toggles the 'Sun Exposure' mode for the Sky Timeline.
@@ -2012,8 +1923,6 @@ function globalToggleSunExposure(btn) {
     globalShowToast("☀️ High Exposure Windows Highlighted");
   }
 }
-window.globalToggleSunExposure = globalToggleSunExposure;
-window.toggleSunExposure = globalToggleSunExposure;
 
 /**
  * Toggles the 'Photo Mode' for the Sky Timeline (Cloud Diffusion).
@@ -2037,8 +1946,6 @@ function globalTogglePhotoMode(btn) {
     globalShowToast("📷 Photography Windows Highlighted");
   }
 }
-window.globalTogglePhotoMode = globalTogglePhotoMode;
-window.togglePhotoMode = globalTogglePhotoMode;
 
 /**
  * Toggles the 'Milky Way' mode for the Sky Timeline.
@@ -2062,8 +1969,6 @@ function globalToggleMilkyWay(btn) {
     globalShowToast("🌌 Milky Way Visibility Windows Highlighted");
   }
 }
-window.globalToggleMilkyWay = globalToggleMilkyWay;
-window.toggleMilkyWay = globalToggleMilkyWay;
 
 /**
  * Updates the Sky Timeline intensity based on the UVI of the selected (hovered) hour.
@@ -2092,8 +1997,6 @@ function globalUpdateActiveMissionBadgeVisibility() {
   const currentStep = parseInt(document.querySelector('.setup-step:not(.hidden)')?.id.replace('step-', '') || '-1');
   badge.classList.toggle('hidden', !(window.isMissionLocked && currentStep === 0));
 }
-window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
-window.updateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
 
 function globalQuickUpdateWeight(event, itemName, currentWeight, currentCons, currentWorn) { // Global function
   if (event) {
@@ -2114,8 +2017,6 @@ function globalQuickUpdateWeight(event, itemName, currentWeight, currentCons, cu
     .withFailureHandler(globalHandleGlobalError)
     .updateSingleWeightOverride(itemName, parsed, isCons, isWorn);
 }
-window.globalQuickUpdateWeight = globalQuickUpdateWeight;
-window.quickUpdateWeight = globalQuickUpdateWeight;
 
 /**
  * Displays a "Mission Completed" status message on the Step 0 Dashboard
@@ -2139,8 +2040,6 @@ function globalDisplayMissionCompletedStatus() {
     statusEl.innerHTML = ''; // Clear content if not completed
   }
 }
-window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
-window.displayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
 
 /**
  * Toggles the Sky Timeline between the card view and full-screen overlay.
@@ -2164,8 +2063,6 @@ function globalToggleSkyTimelineFullScreen() {
     document.body.style.overflow = '';
   }
 }
-window.globalToggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
-window.toggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
 
 /**
  * Toggles the Trends card between the grid view and full-screen overlay.
@@ -2189,8 +2086,6 @@ function globalToggleTrendsFullScreen() {
     document.body.style.overflow = '';
   }
 }
-window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
-window.toggleTrendsFullScreen = globalToggleTrendsFullScreen;
 
 /**
  * Initiates the process to change the mission location.
