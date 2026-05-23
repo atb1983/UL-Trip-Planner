@@ -291,7 +291,7 @@ const AdviceModules = {
       });
     }
   },
-  TacticalAdvice: {
+  TechnicalAdvice: {
     check(ctx) {
       const isAero = (ctx.activity || "").toLowerCase().match(/run|cycl/);
       if (isAero && ctx.maxRain >= 20) {

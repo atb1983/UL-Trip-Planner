@@ -98,7 +98,7 @@ function globalSwitchMainTab(tabId) {
   const summaryTab = document.getElementById('view-summary-tab');
   const journalTab = document.getElementById('view-journal-tab');
 
-  if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isMissionLocked);
+  if (briefingTab) briefingTab.classList.toggle('locked-tab', window.isTripLocked);
   if (gearTab) gearTab.classList.toggle('locked-tab', window.isMissionLocked);
   if (summaryTab) summaryTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
   if (journalTab) journalTab.classList.toggle('locked-tab', !!window.isMissionCompleted);
@@ -202,7 +202,7 @@ function globalSwitchMainTab(tabId) {
   const replanBtn = document.getElementById('btn-replan-header');
   if (replanBtn) {
     if (window.isMissionLocked) {
-      replanBtn.innerHTML = '⬅️ REPLAN (🔒)';
+      replanBtn.innerHTML = '⬅️ REPLAN (LOCKED)';
       replanBtn.title = 'Trip is committed and locked. Unlock in the Ready tab to edit.';
       replanBtn.classList.add('locked-button');
     } else {
@@ -269,7 +269,7 @@ function globalCloseAllTooltips() {
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-function globalEnterMissionReadyMode() {
+function globalEnterTripReadyMode() {
   const stats = globalUpdateProgressBar(); // Get current packing stats
   const percentPacked = stats?.readiness?.percent || 0;
   const remainingItems = stats.counts.totalPackable - stats.counts.packed;
@@ -280,19 +280,19 @@ function globalEnterMissionReadyMode() {
       `You have ${remainingItems} optional item(s) left to review. You can still proceed with your adventure, or go back to finalize your pack.`,
       "CONTINUE TO ADVENTURE",
       "CANCEL",
-      "globalConfirmEnterMissionReadyMode"
+      "globalConfirmEnterTripReadyMode"
     );
   } else {
-    globalConfirmEnterMissionReadyMode();
+    globalConfirmEnterTripReadyMode();
   }
 }
 
 /**
  * Locks the UI for the adventure and moves to the summary tab, persisting the state.
  */
-function globalConfirmEnterMissionReadyMode() {
+function globalConfirmEnterTripReadyMode() {
   window.isMissionLocked = true;
-  localStorage.setItem('is_mission_locked', 'true'); // Persist lock state
+  localStorage.setItem('is_trip_locked', 'true'); // Persist lock state
   localStorage.setItem('lastApiResult', JSON.stringify(lastApiResult)); // Persist the full result to localStorage
   // Server-side setMissionLockState is now a no-op, state is client-side
 
@@ -311,19 +311,19 @@ function globalConfirmEnterMissionReadyMode() {
 /**
  * Unlocks the UI and allows editing gear again, persisting the state.
  */
-function globalExitMissionReadyMode() {
+function globalExitTripReadyMode() {
   showConfirmDialog(
     "⚠️ UNLOCK TRIP?", // Title
     "This will re-enable gear editing and plan modifications. Your current journal draft will be cleared. Proceed?",
     "YES, UNLOCK",
     "CANCEL",
-    "globalConfirmExitMissionReadyMode"
+    "globalConfirmExitTripReadyMode"
   );
 }
 /**
  * Executed after user confirms the unlock via custom dialog.
  */
-function globalConfirmExitMissionReadyMode() {
+function globalConfirmExitTripReadyMode() {
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('journal_draft'); // Clear draft on intentional unlock
@@ -519,14 +519,14 @@ window.showConfirmDialog = globalShowConfirmDialog;
 /**
  * Directly opens the Gear Logic Manager (now Gear Configuration) without toggling menus.
  */
-function globalOpenGearConfigurationDirect(btnEl) {
+function globalOpenGearPlanningDirect(btnEl) {
   const originalHtml = btnEl ? btnEl.innerHTML : null;
   if (btnEl) {
     btnEl.style.pointerEvents = 'none';
     btnEl.innerHTML = '<span class="mgmt-icon">⌛</span><span class="mgmt-label">Loading Config...</span>';
   }
   // Show immediate feedback if triggered from menu (no btnEl)
-  if (!btnEl) globalShowModalLoading("⚙️ GEAR CONFIGURATION", "Synchronizing logic and library...");
+  if (!btnEl) globalShowModalLoading("⚙️ GEAR PLANNING", "Updating gear library...");
 
   google.script.run
     .withSuccessHandler(html => { 
@@ -770,7 +770,7 @@ function globalConfirmSelectLocation() {
 
   // Reset active trip state (parity with _confirmStartFreshTrip)
   window.isMissionLocked = false;
-  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('is_trip_locked');
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
   
@@ -891,7 +891,7 @@ function globalSetDogComing(coming) {
   if (cb) cb.checked = coming;
   document.getElementById('dog-no-btn').classList.toggle('active', !coming);
   document.getElementById('dog-yes-btn').classList.toggle('active', coming);
-  document.getElementById('dog-subgroup').classList.toggle('hidden', !coming);
+  // Subgroup hidden state is now managed via the Crew Config modal
 }
 
 function globalSetForecastSource(val) {
@@ -2405,43 +2405,76 @@ window.globalSetMissionWindow = globalSetMissionWindow;
 /**
  * Opens a quick editor popover for crew weights and dog status.
  */
-function globalOpenCrewQuickEditor(event) {
+function globalOpenTeamQuickEditor(event) {
   if (event) event.stopPropagation();
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
 
-  const uW = document.getElementById('user-weight-in')?.value || 75;
-  const dW = document.getElementById('dog-weight-in')?.value || 20;
+  const uW = parseFloat(document.getElementById('user-weight-in')?.value || 75);
+  const dW = parseFloat(document.getElementById('dog-weight-in')?.value || 20);
   const dC = document.getElementById('dog-coming')?.checked || false;
 
-  modalTitle.innerText = "👥 CREW STATS";
+  modalTitle.innerText = "👥 ADVENTURE TEAM";
+
+  const totalWeight = uW + (dC ? dW : 0);
+  const hikerPct = (uW / totalWeight) * 100;
+  const dogPct = 100 - hikerPct;
+
   modalBody.innerHTML = `
-    <div style="padding: 20px;">
-      <div class="stat-row" style="margin-bottom: 15px;">
-        <span class="label-text">👤 USER WEIGHT</span>
-        <div class="input-badge">
-          <input type="number" id="quick-user-weight" value="${uW}">
-          <span class="unit-text">kg</span>
+    <div style="padding: 15px;">
+      <!-- Real-time Balance Bar -->
+      <div style="margin-bottom: 25px; background: rgba(0,0,0,0.25); padding: 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+        <div style="display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; color: #666; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">
+          <span>Weight Distribution</span>
+          <span style="color: var(--accent);"><span id="total-crew-weight">${totalWeight.toFixed(1)}</span> kg TOTAL</span>
+        </div>
+        <div style="height: 10px; background: rgba(255,255,255,0.03); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid rgba(255,255,255,0.05);">
+          <div id="hiker-bar" style="width: ${hikerPct}%; background: var(--accent); transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 15px rgba(52, 152, 219, 0.3);"></div>
+          <div id="dog-bar" style="width: ${dC ? dogPct : 0}%; background: #9b59b6; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 15px rgba(155, 89, 182, 0.3);"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px;">
+           <span style="color: var(--accent); display: flex; align-items: center; gap: 5px;">👤 HIKER <small id="hiker-pct-label" style="opacity:0.5;">(${Math.round(hikerPct)}%)</small></span>
+           <span id="dog-legend-label" style="color: #9b59b6; display: ${dC ? 'flex' : 'none'}; align-items: center; gap: 5px;">🐕 DOG <small id="dog-pct-label" style="opacity:0.5;">(${Math.round(dogPct)}%)</small></span>
         </div>
       </div>
-      <div class="stat-row" style="margin-bottom: 25px;">
-        <span class="label-text">🐶 DOG COMING?</span>
-        <div style="display: flex; gap: 8px;">
-          <button id="quick-dog-no" onclick="this.classList.add('active'); document.getElementById('quick-dog-yes').classList.remove('active'); document.getElementById('quick-dog-box').classList.add('hidden');" class="tab-btn ${!dC ? 'active' : ''}" style="margin:0; font-size:10px;">NO</button>
-          <button id="quick-dog-yes" onclick="this.classList.add('active'); document.getElementById('quick-dog-no').classList.remove('active'); document.getElementById('quick-dog-box').classList.remove('hidden');" class="tab-btn ${dC ? 'active' : ''}" style="margin:0; font-size:10px;">YES</button>
+
+      <!-- Hiker Config -->
+      <div style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.2); padding: 20px; border-radius: 20px; position: relative; overflow: hidden;">
+        <div style="position: absolute; right: -5px; top: -10px; font-size: 70px; opacity: 0.03; pointer-events: none; transform: rotate(10deg);">👤</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <label style="margin:0; font-size: 10px; color: var(--accent); font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">Hiker Biometrics</label>
+          <span style="font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="user-weight-display">${uW}</span><small style="font-size: 11px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
         </div>
+        <input type="range" id="quick-user-weight" 
+               min="${WEIGHT_SETTINGS.USER.MIN}" max="${WEIGHT_SETTINGS.USER.MAX}" step="${WEIGHT_SETTINGS.USER.STEP}" 
+               value="${uW}" class="log-slider" 
+               oninput="window._updateCrewBiometricsUI()">
       </div>
-      <div id="quick-dog-box" class="stat-row ${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: rgba(155, 89, 182, 0.05); border-color: rgba(155, 89, 182, 0.2);">
-        <span class="label-text" style="color: #9b59b6;">🐶 DOG WEIGHT</span>
-        <div class="input-badge">
-          <input type="number" id="quick-dog-weight" value="${dW}">
-          <span class="unit-text">kg</span>
+
+      <!-- Dog Config -->
+      <div id="quick-dog-box" class="${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(155, 89, 182, 0.2); padding: 20px; border-radius: 20px; position: relative; overflow: hidden;">
+        <div style="position: absolute; right: -5px; top: -10px; font-size: 70px; opacity: 0.03; pointer-events: none; transform: rotate(-10deg);">🐕</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <label style="margin:0; font-size: 10px; color: #9b59b6; font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">Canine Partner</label>
+          <span style="font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="dog-weight-display">${dW}</span><small style="font-size: 11px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
         </div>
+        <input type="range" id="quick-dog-weight" 
+               min="${WEIGHT_SETTINGS.DOG.MIN}" max="${WEIGHT_SETTINGS.DOG.MAX}" step="${WEIGHT_SETTINGS.DOG.STEP}" 
+               value="${dW}" class="log-slider" 
+               oninput="window._updateCrewBiometricsUI()">
+        <div style="font-size: 9px; color: #666; margin-top: 10px; font-style: italic; line-height: 1.4;">Metabolic demand scales with body mass. Accurate weights ensure safe hydration planning.</div>
       </div>
+
+      <!-- System Prompt -->
+      <div style="margin-bottom: 25px; background: rgba(255,255,255,0.02); padding: 14px; border-radius: 12px; text-align: center; border: 1px dashed rgba(255,255,255,0.1);">
+        <span style="font-size: 10px; color: #777; font-weight: 600; letter-spacing: 0.5px;">Biometric data is used to calculate personalized energy & hydration requirements.</span>
+      </div>
+
+      <!-- Final Actions -->
       <div style="display: flex; gap: 10px;">
-        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">CANCEL</button>
-        <button onclick="globalSaveCrewQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 12px; height: 48px; margin: 0; font-size: 12px; font-weight: 800;">APPLY CHANGES</button>
+        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; height: 56px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 1px;">DISCARD</button>
+        <button onclick="globalSaveCrewQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 16px; height: 56px; margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);">CONFIRM DETAILS</button>
       </div>
     </div>
   `;
@@ -2449,18 +2482,44 @@ function globalOpenCrewQuickEditor(event) {
 }
 window.globalOpenCrewQuickEditor = globalOpenCrewQuickEditor;
 
-function globalSaveCrewQuickEditor() {
+/**
+ * Internal: Real-time UI synchronization for Crew Biometrics.
+ */
+window._updateCrewBiometricsUI = function() {
+  const uW = parseFloat(document.getElementById('quick-user-weight').value);
+  const dWEl = document.getElementById('quick-dog-weight');
+  const dW = dWEl ? parseFloat(dWEl.value) : 0;
+  const dC = !document.getElementById('quick-dog-box').classList.contains('hidden');
+
+  document.getElementById('user-weight-display').innerText = uW;
+  if (dWEl) document.getElementById('dog-weight-display').innerText = dW;
+
+  const total = uW + (dC ? dW : 0);
+  document.getElementById('total-crew-weight').innerText = total.toFixed(1);
+
+  const hPct = (uW / total) * 100;
+  const dPct = 100 - hPct;
+
+  document.getElementById('hiker-bar').style.width = hPct + '%';
+  document.getElementById('hiker-pct-label').innerText = `(${Math.round(hPct)}%)`;
+  
+  if (dC) {
+    document.getElementById('dog-bar').style.width = dPct + '%';
+    document.getElementById('dog-pct-label').innerText = `(${Math.round(dPct)}%)`;
+  }
+};
+
+function globalSaveTeamQuickEditor() {
   const uW = document.getElementById('quick-user-weight').value;
-  const dW = document.getElementById('quick-dog-weight').value;
-  const dC = document.getElementById('quick-dog-yes').classList.contains('active');
+  const dWEl = document.getElementById('quick-dog-weight');
+  const dW = dWEl ? dWEl.value : null;
 
   const uIn = document.getElementById('user-weight-in');
   const dIn = document.getElementById('dog-weight-in');
   if (uIn) uIn.value = uW;
-  if (dIn) dIn.value = dW;
-  window.globalSetDogComing(dC);
+  if (dIn && dW !== null) dIn.value = dW;
 
-  window.globalShowToast("Optimizing crew logistics...", "info");
+  window.globalShowToast("Updating team details...", "info");
   window.globalCloseWebAppModal();
   window.process(false, true, localStorage.getItem('last_active_tab') || 'briefing');
 }

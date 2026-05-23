@@ -291,31 +291,31 @@ const SessionService = {
 
   setLocked(isLocked) {
     const props = PropertiesService.getUserProperties();
-    props.setProperty('IS_MISSION_LOCKED', isLocked ? 'true' : 'false');
+    props.setProperty('IS_TRIP_LOCKED', isLocked ? 'true' : 'false');
     
     if (isLocked) {
       // If locking (committing), set the trip start timestamp if it's missing
-      if (!props.getProperty('MISSION_DEPLOYED_AT')) {
+      if (!props.getProperty('TRIP_STARTED_AT')) {
         const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
-        props.setProperty('MISSION_DEPLOYED_AT', now);
+        props.setProperty('TRIP_STARTED_AT', now);
       }
     } else {
       // If trip is unlocked, clear the start timestamp as it's no longer "active"
-      props.deleteProperty('MISSION_DEPLOYED_AT');
+      props.deleteProperty('TRIP_STARTED_AT');
     }
   },
 
   getLocked() {
-    return PropertiesService.getUserProperties().getProperty('IS_MISSION_LOCKED') === 'true';
+    return PropertiesService.getUserProperties().getProperty('IS_TRIP_LOCKED') === 'true';
   },
   getDeployedAt() {
-    return PropertiesService.getUserProperties().getProperty('MISSION_DEPLOYED_AT') || '';
+    return PropertiesService.getUserProperties().getProperty('TRIP_STARTED_AT') || '';
   },
 
   clear() {
     const props = PropertiesService.getUserProperties();
-    props.deleteProperty('IS_MISSION_LOCKED');
-    props.deleteProperty('MISSION_DEPLOYED_AT');
+    props.deleteProperty('IS_TRIP_LOCKED');
+    props.deleteProperty('TRIP_STARTED_AT');
     props.deleteProperty('PACKED_ITEMS');
     clearLastResult();
   }
@@ -375,7 +375,7 @@ const PackingService = {
  */
 function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
-    console.log(`> [RPC] Planning gear: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
+    console.log(`> [RPC] Trip Planning: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
     
     const props = PropertiesService.getUserProperties();
     const isLocked = SessionService.getLocked();
