@@ -36,7 +36,7 @@ function globalRenderSetupStepper(currentStep) {
     html += `
       <div class="mission-step ${statusClass}" onclick="globalChangeStep(${step.id})">
         <div class="step-circle">
-          ${isCompleted ? '✅' : (isLocked ? '🔒' : (isActive ? step.id : step.icon))}
+          ${isCompleted ? '✅' : (isLocked ? '🔒' : (isActive ? '<b>' + step.id + '</b>' : step.icon))}
         </div>
         <span class="step-label">${step.label}</span>
       </div>
