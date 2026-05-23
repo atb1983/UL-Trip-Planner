@@ -119,12 +119,6 @@ window.addEventListener('load', function() {
     .withSuccessHandler(function(state) {
       const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
 
-      // Inject Trip Inspiration into the Dashboard container
-      const inspirationContainer = document.getElementById('dashboard-inspiration-container');
-      if (inspirationContainer && state.inspirationHtml) {
-        inspirationContainer.innerHTML = state.inspirationHtml;
-      }
-
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
 
@@ -260,6 +254,7 @@ window.addEventListener('load', function() {
           updateActiveMissionSummaryCard(null);
           globalUpdateDashboardDynamicGreeting();
           globalUpdateActiveMissionBadgeVisibility();
+          globalGenerateInspiration(!!lastApiResult);
         }
       }
 
@@ -278,6 +273,94 @@ window.addEventListener('load', function() {
     .withFailureHandler(globalHandleGlobalError)
     .getLastMissionState();
 });
+
+/**
+ * Inspiration Engine: Generates weighted adventure ideas based on history, discovery, and celestial events.
+ */
+window.globalGenerateInspiration = function(hasLastAdventure) {
+  const inspSlot = document.getElementById('inspiration-slot');
+  if (!inspSlot) return;
+  
+  const userLocName = localStorage.getItem('user_location_name') || "Base";
+  const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+  
+  const handleAllData = (saved, discovery = [], astroData = {}) => {
+    const places = [...discovery, ...saved].filter(p => !!p.name);
+    const astroEvents = astroData.events || [];
+    
+    if (places.length === 0 && astroEvents.length === 0) {
+      if (!hasLastAdventure) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock inspiration.</div></div>`;
+      return;
+    }
+
+    const selectionPool = [];
+    const userLat = userCoords?.lat;
+    const userLon = userCoords?.lon;
+
+    // Enrich places with distance
+    places.forEach(p => {
+      if (userLat && userLon && p.lat && p.lon) p.distAway = window.globalCalculateDistance ? window.globalCalculateDistance(userLat, userLon, p.lat, p.lon) : 0;
+    });
+
+    // Strategy A: Astronomical Window (30% weight)
+    const imminentAstro = astroEvents.find(ev => {
+      const et = new Date(ev.date).getTime();
+      return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse');
+    });
+    if (imminentAstro) {
+      const target = places[0] || { name: 'Dark Sky Area' };
+      selectionPool.push({
+        badge: '✨ CELESTIAL WINDOW', icon: '🌌', time: '1', activity: 'Hiking 🏔️',
+        img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=600',
+        text: `${imminentAstro.name} peak near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+        place: target
+      });
+    }
+
+    // Strategy B: Classic Local Adventure
+    if (places.length > 0) {
+      const randPlace = places[Math.floor(Math.random() * places.length)];
+      const activities = [{l:"Hike", v:"Hiking 🏔️", i:"🥾"}, {l:"Cycle", v:"Cycling 🚴", i:"🚲"}, {l:"Run", v:"Running 🏃", i:"🏃"}];
+      const act = activities[Math.floor(Math.random() * activities.length)];
+      const city = randPlace.name.split(',')[0];
+      
+      selectionPool.push({
+        badge: '🌲 ADVENTURE IDEA', icon: act.i, time: '2', activity: act.v,
+        img: randPlace.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
+        text: `<span class="insp-highlight-act">${act.l}</span> exploration near <span class="insp-highlight-loc">${city}</span>`,
+        place: randPlace
+      });
+    }
+
+    const choice = selectionPool[Math.floor(Math.random() * selectionPool.length)];
+    if (choice) {
+      const dist = Math.round(choice.place.distAway || 0);
+      choice.fromTo = `FROM ${userLocName.split(',')[0].toUpperCase()} TO ${choice.place.name.split(',')[0].toUpperCase()}`;
+      choice.travelLabel = dist > 0 ? `<span class="inspiration-travel-pill">📍 ${dist}km</span>` : "";
+      
+      google.script.run.withSuccessHandler(html => {
+        inspSlot.innerHTML = html;
+      })
+      .withFailureHandler(err => console.error("> [INSPIRATION] Generation failed:", err))
+      .globalRenderInspirationCard(choice);
+    }
+  };
+
+  // Fetch data components
+  google.script.run.withSuccessHandler(saved => {
+    const discovery = JSON.parse(localStorage.getItem('nearby_inspiration_cache') || '[]');
+    google.script.run.withSuccessHandler(astro => {
+      handleAllData(saved, discovery, astro);
+    }).getAstroEventsData(userLocName, 'live');
+  }).getFavoritePlaces();
+};
+
+window.globalRefreshInspiration = function(event) {
+  if (event) event.stopPropagation();
+  const slot = document.getElementById('inspiration-slot');
+  if (slot) slot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:20px;height:20px;border-top-color:var(--accent);"></div></div>`;
+  window.globalGenerateInspiration(!!lastApiResult);
+};
 
 /**
  * UX: Updates the dashboard greeting based on time of day and user history.

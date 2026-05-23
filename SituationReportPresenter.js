@@ -207,7 +207,21 @@ const SituationReportPresenter = {
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
 
-    const inspirationContentHtml = SituationReportView.renderInspirationCard(inspirationLoc);
+    let inspirationContentHtml = "";
+    if (inspirationLoc) {
+      const choice = {
+        badge: '🌲 ADVENTURE IDEA',
+        icon: '🥾',
+        text: `Exploration near <span class="insp-highlight-loc">${inspirationLoc.name.split(',')[0]}</span>`,
+        img: inspirationLoc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
+        place: inspirationLoc,
+        activity: 'Hiking 🏔️',
+        time: '2',
+        fromTo: 'ADVENTURE OPPORTUNITY',
+        travelLabel: inspirationLoc.distance ? `<span class="inspiration-travel-pill">📍 ${Math.round(inspirationLoc.distance)}km</span>` : ""
+      };
+      inspirationContentHtml = SituationReportView.renderInspirationCard(choice);
+    }
 
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);

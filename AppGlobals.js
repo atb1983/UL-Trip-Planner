@@ -541,8 +541,20 @@ function getLastMissionState() {
   // Prepare trip inspiration for the initial dashboard screen
   let inspirationHtml = "";
   try {
-    const inspirationLoc = SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
-    inspirationHtml = SituationReportView.renderInspirationCard(inspirationLoc);
+    const loc = SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
+    if (loc) {
+      const choice = {
+        badge: '🌲 ADVENTURE IDEA',
+        icon: '🥾',
+        text: `Exploration near <span class="insp-highlight-loc">${loc.name.split(',')[0]}</span>`,
+        img: loc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
+        place: loc,
+        activity: 'Hiking 🏔️',
+        time: '2',
+        fromTo: 'ADVENTURE OPPORTUNITY'
+      };
+      inspirationHtml = SituationReportView.renderInspirationCard(choice);
+    }
   } catch (e) { 
     console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message); 
   }
@@ -554,6 +566,13 @@ function getLastMissionState() {
     deployedAt: SessionService.getDeployedAt(),
     inspirationHtml: inspirationHtml
   };
+}
+
+/**
+ * RPC Bridge: Renders a trip inspiration card for the client.
+ */
+function globalRenderInspirationCard(choice) {
+  return SituationReportView.renderInspirationCard(choice);
 }
 
 /**
