@@ -134,6 +134,24 @@
     opacity: 1;
     box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
+
+  .insp-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 15px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+  }
+  .insp-settings-row label {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #eee;
+    text-transform: none;
+    cursor: pointer;
+  }
 </style>
 
 <script>
@@ -153,19 +171,79 @@
     'Running 🏃': { label: "Run", icon: "🏃", distRange: [5, 30], speed: 8 }
   };
 
+  /**
+   * UI: Renders the inspiration preference modal.
+   */
+  window.globalOpenInspirationSettings = function() {
+    const settings = {
+      celestial: localStorage.getItem('insp_celestial') !== 'false',
+      moon: localStorage.getItem('insp_moon') !== 'false',
+      activities: localStorage.getItem('insp_activities') !== 'false',
+      favorites: localStorage.getItem('insp_favorites') !== 'false',
+      discovery: localStorage.getItem('insp_discovery') !== 'false'
+    };
+
+    const renderRow = (id, label) => `
+      <div class="insp-settings-row">
+        <label for="insp-set-${id}">${label}</label>
+        <input type="checkbox" id="insp-set-${id}" style="width:24px; height:24px; margin:0;" ${settings[id] ? 'checked' : ''}>
+      </div>
+    `;
+
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+
+    modalTitle.innerText = "🚀 INSPIRATION SETTINGS";
+    modalBody.innerHTML = `
+      <div style="padding: 20px;">
+        <p style="font-size: 13px; color: #888; margin-bottom: 20px;">Personalize your adventure discovery engine. Changes will apply on the next refresh.</p>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          ${renderRow('celestial', '🌌 Celestial Windows')}
+          ${renderRow('moon', '🌙 Moon Phases')}
+          ${renderRow('activities', '🏃 Activity Ideas')}
+          ${renderRow('favorites', '⭐ Saved Favorites')}
+          ${renderRow('discovery', '🛰️ Discovered Landmarks')}
+        </div>
+        <button onclick="window.globalSaveInspirationSettings()" style="margin-top: 25px; background: var(--accent); color: #fff; font-weight: 800; height: 50px; border-radius: 12px;">SAVE PREFERENCES</button>
+      </div>
+    `;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  };
+
+  window.globalSaveInspirationSettings = function() {
+    const keys = ['celestial', 'moon', 'activities', 'favorites', 'discovery'];
+    keys.forEach(key => {
+      const el = document.getElementById(`insp-set-${key}`);
+      if (el) localStorage.setItem(`insp_celestial`.replace('celestial', key), el.checked);
+    });
+    
+    window.globalCloseWebAppModal();
+    window.globalRefreshInspiration();
+    window.globalShowToast("Preferences synchronized.");
+  };
+
   window.globalGenerateInspiration = function(hasLastAdventure) {
     const container = document.getElementById('dashboard-inspiration-container');
     const inspSlot = document.getElementById('inspiration-slot');
     if (!container || !inspSlot) return;
-    
+
     const userLocName = (localStorage.getItem('user_location_name') || "Current Base").replace("[object Object]", "Base");
     const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
     const currentMood = localStorage.getItem('insp_mood_pref') || '🔭'; // Default to Discovery
+
+    const inspSettings = {
+      celestial: localStorage.getItem('insp_celestial') !== 'false',
+      moon: localStorage.getItem('insp_moon') !== 'false',
+      activities: localStorage.getItem('insp_activities') !== 'false',
+      favorites: localStorage.getItem('insp_favorites') !== 'false',
+      discovery: localStorage.getItem('insp_discovery') !== 'false'
+    };
     
     const handleAllData = (saved, discovery = [], astroData = {}) => {
       // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
-      const uniqueSaved = (saved || []).filter(p => !!p.name);
-      const uniqueDisc = (discovery || []).filter(p => !!p.name);
+      const uniqueSaved = inspSettings.favorites ? (saved || []).filter(p => !!p.name) : [];
+      const uniqueDisc = inspSettings.discovery ? (discovery || []).filter(p => !!p.name) : [];
       
       const allPlacesMap = new Map();
       uniqueDisc.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: true }));
@@ -195,10 +273,10 @@
       let astroWeight = 10; // Base weight for celestial
       if (currentMood === '📸') astroWeight *= 2; // Boost if photography mood
 
-      const imminentAstro = astroEvents.find(ev => { // Prioritize meteor showers or eclipses
+      const imminentAstro = inspSettings.celestial ? astroEvents.find(ev => { // Prioritize meteor showers or eclipses
         const et = new Date(ev.date).getTime();
         return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse' || ev.type === 'planet');
-      });
+      }) : null;
       if (imminentAstro) {
         const target = places.find(p => p.distAway < 150) || places[0] || { name: 'Dark Sky Area' };
         const actType = 'Hiking 🏔️'; // Default activity for astro
@@ -216,7 +294,7 @@
       let newMoonWeight = 8; // Base weight for new moon
       if (currentMood === '📸') newMoonWeight *= 2; // Boost if photography mood
 
-      if (moonPhase <= 0.08 || moonPhase >= 0.92) {
+      if (inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92)) {
         const target = places.find(p => p.distAway < 200) || places[0];
         const actType = 'Walk 🚶'; // Default activity for dark sky
         const act = ACTIVITY_PROPS[actType];
@@ -274,7 +352,7 @@
       if (currentMood === '🏃') activityWeight *= 2; // Boost if fitness mood
       if (currentMood === '⛺') activityWeight *= 1.5; // Boost if overnight mood
 
-      if (places.length > 0) {
+      if (inspSettings.activities && places.length > 0) {
         const randPlace = places[Math.floor(Math.random() * places.length)];
         const isMountain = randPlace.name.toLowerCase().match(/peak|mount|sierra|cima|pico/);
         
@@ -364,6 +442,16 @@
       
       google.script.run.withSuccessHandler(astro => handleAllData(saved, discovery, astro)).getAstroEventsData(userLocName, 'live');
     }).getFavoritePlaces();
+
+    // Inject Settings Header if not present
+    if (!document.getElementById('insp-header')) {
+      container.insertAdjacentHTML('afterbegin', `
+        <div id="insp-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
+          <div style="font-size: 10px; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 1.5px;">Adventure Insights</div>
+          <div onclick="window.globalOpenInspirationSettings()" style="cursor: pointer; opacity: 0.6; font-size: 14px;" title="Settings">⚙️</div>
+        </div>
+      `);
+    }
   };
 
   window.globalRefreshInspiration = function(event) {
