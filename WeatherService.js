@@ -353,10 +353,12 @@ const WeatherInteractor = {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
     
-    // Handle both legacy string input and new location object { name, lat, lon }
-    const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
-    const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
-    const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
+    // Ensure coordinates and name are correctly extracted before any logic executes
+    const isObj = (typeof locationInfo === 'object' && locationInfo !== null);
+    const name = isObj ? locationInfo.name : locationInfo;
+    const lat = isObj ? (locationInfo.lat ?? null) : null;
+    const lon = isObj ? (locationInfo.lon ?? null) : null;
+
     console.log("> [WeATHER] Requested for:", { name, lat, lon, weatherMode, duration, startIdx, manualTemp, mockScenario });
     let data;
     if (weatherMode === 'manual') {
