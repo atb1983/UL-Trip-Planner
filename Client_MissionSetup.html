@@ -5,6 +5,7 @@
  */
 
 window.completedTabConfettiFired = false;
+let dashboardCountdownInterval = null;
 
 /**
  * Injects a randomized Adventure Fact or UL Tip into the loader.
@@ -27,6 +28,54 @@ function updateLoaderTip() {
   const tipEl = document.getElementById('loader-random-tip');
   if (tipEl) tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
 }
+
+/**
+ * Manages the ticking countdown on the Dashboard summary card.
+ */
+function startDashboardCountdown(r) {
+  const countdownEl = document.getElementById('dashboard-mission-countdown');
+  if (!countdownEl || !r || !r.weather) return;
+
+  if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
+
+  const updateUI = () => {
+    const startIdx = parseInt(r.startDate) || 0;
+    if (startIdx > 0) {
+      countdownEl.innerHTML = `⌛ STARTING IN ${startIdx}D<div class="custom-tooltip" style="width: 200px;">Trip is scheduled for a future window.</div>`;
+      return;
+    }
+
+    const w = r.weather;
+    if (!w.days || !w.days[0] || w.days[0].sunriseRaw === undefined) {
+      const text = r.briefing?.currentWeather?.daylightRemaining || "";
+      if (text) countdownEl.innerHTML = `⌛ ${text}<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div>`;
+      return;
+    }
+
+    const d0 = w.days[0];
+    const now = Math.floor(Date.now() / 1000);
+    const isNight = now < d0.sunriseRaw || now > d0.sunsetRaw;
+    
+    let targetTs = d0.sunsetRaw;
+    let label = "DAYLIGHT";
+    
+    if (isNight) {
+      label = "NIGHTLIGHT";
+      targetTs = d0.sunriseRaw;
+      if (now > d0.sunsetRaw) targetTs += 86400;
+    }
+    
+    const diff = Math.max(0, targetTs - now);
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    
+    countdownEl.innerHTML = `⌛ ${label}: ${h}h ${m}m<div class="custom-tooltip" style="width: 200px;">Real-time countdown to next solar transition.</div>`;
+  };
+
+  updateUI();
+  dashboardCountdownInterval = setInterval(updateUI, 30000); // Tick every 30s
+}
+window.startDashboardCountdown = startDashboardCountdown;
 
 window.addEventListener('load', function() {
   // 1. Version-based Cache Busting: Detect if app was updated
