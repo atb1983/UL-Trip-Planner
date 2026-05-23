@@ -223,7 +223,7 @@
     window.globalShowToast("Preferences synchronized.");
   };
 
-  window.globalGenerateInspiration = function(hasLastAdventure) {
+  window.globalGenerateInspiration = function(hasLastAdventure, force = false) {
     const container = document.getElementById('dashboard-inspiration-container');
     const inspSlot = document.getElementById('inspiration-slot');
     if (!container || !inspSlot) return;
@@ -240,11 +240,12 @@
       discovery: localStorage.getItem('insp_discovery') !== 'false'
     };
     
-    const handleAllData = (saved, discovery = [], astroData = {}) => {
+    const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
+      console.log(`> [INSPIRATION] handleAllData called. Data source: ${isCached ? 'Client Cache' : 'Server'}`);
       // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
       const uniqueSaved = inspSettings.favorites ? (saved || []).filter(p => !!p.name) : [];
-      const uniqueDisc = inspSettings.discovery ? (discovery || []).filter(p => !!p.name) : [];
-      
+      const uniqueDisc = inspSettings.discovery ? (discoveryPlaces || []).filter(p => !!p.name) : [];
+
       const allPlacesMap = new Map();
       uniqueDisc.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: true }));
       uniqueSaved.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: false }));
@@ -313,7 +314,7 @@
       if (currentMood === '⛺') ruralWeight *= 1.5; // Boost if overnight mood
 
       const month = new Date().getMonth();
-      const isES = userLocName.toLowerCase().includes("spain") || (discovery.length > 0 && discovery[0].name.includes(", ES"));
+      const isES = userLocName.toLowerCase().includes("spain") || (uniqueDisc.length > 0 && uniqueDisc[0].name.includes(", ES"));
       if (isES && (month >= 9 || month <= 1)) {
         const target = places[Math.floor(Math.random() * places.length)];
         const actType = 'Hiking 🏔️'; // Default activity for rural
@@ -421,34 +422,39 @@
         const commuteSpeed = 75; 
         choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
         
+        choice.isCached = isCached;
         google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
       }
-    };
+    }; // End of handleAllData
 
-    google.script.run.withSuccessHandler(saved => {
-      // Consolidate discovery caches: priming cache + manual search cache
-      const discKeys = ['nearby_inspiration_cache', 'nearby_discovery_cache'];
-      const dMap = new Map();
-      discKeys.forEach(k => {
-        const raw = localStorage.getItem(k);
-        if (raw && raw !== "null") {
-          try {
-            const items = JSON.parse(raw);
-            if (Array.isArray(items)) items.forEach(it => { if(it.name) dMap.set(it.name, it); });
-          } catch(e) {}
-        }
-      });
-      const discovery = Array.from(dMap.values());
+    // Client-side caching for inspiration data
+    const CLIENT_INSPIRATION_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+    const cachedData = force ? null : localStorage.getItem('insp_cache_data');
+    const cachedTimestamp = force ? null : localStorage.getItem('insp_cache_timestamp');
+
+    if (cachedData && cachedTimestamp && (Date.now() - parseInt(cachedTimestamp) < CLIENT_INSPIRATION_CACHE_TTL)) {
+      console.log("> [INSPIRATION] Client-side cache hit. Rendering from cache.");
+      const data = JSON.parse(cachedData);
+      handleAllData(data.favoritePlaces, data.discoveryPlaces, data.astroEventsData, true);
+    } else {
+      console.log("> [INSPIRATION] Client-side cache miss or stale. Fetching from server.");
       
-      google.script.run.withSuccessHandler(astro => handleAllData(saved, discovery, astro)).getAstroEventsData(userLocName, 'live');
-    }).getFavoritePlaces();
+      // Placeholder UI while loading
+      inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">SYNCING INTELLIGENCE...</div></div>`;
+
+      // Make a single RPC call to fetch all necessary data
+      google.script.run.withSuccessHandler(data => {
+        // Store fresh data in client-side cache
+        localStorage.setItem('insp_cache_data', JSON.stringify(data));
+        localStorage.setItem('insp_cache_timestamp', Date.now().toString());
+        handleAllData(data.favoritePlaces, data.discoveryPlaces, data.astroEventsData, false);
+      }).getInspirationData(userLocName, userCoords?.lat, userCoords?.lon, 'live', false);
+    }
   };
 
   window.globalRefreshInspiration = function(event) {
     if (event) event.stopPropagation();
-    const slot = document.getElementById('inspiration-slot');
-    if (slot) slot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:20px;height:20px;border-top-color:var(--accent);"></div></div>`;
-    window.globalGenerateInspiration(!!window.lastApiResult);
+    window.globalGenerateInspiration(!!window.lastApiResult, true);
   };
 
   function globalEstimateTravelTime(dist, speedKmH = 75) {

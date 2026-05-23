@@ -36,6 +36,10 @@ const SituationReportView = {
     const lat = choice.place.lat || 'null';
     const lon = choice.place.lon || 'null';
 
+    const sourceIndicator = choice.isCached 
+      ? `<div class="has-tooltip" style="position: absolute; bottom: 15px; right: 85px; z-index: 10; font-size: 10px; opacity: 0.4; cursor: help;">🕒<div class="custom-tooltip">Loaded from local cache</div></div>`
+      : `<div class="has-tooltip" style="position: absolute; bottom: 15px; right: 85px; z-index: 10; font-size: 10px; color: #2ecc71; cursor: help; filter: drop-shadow(0 0 5px #2ecc71);">●<div class="custom-tooltip">Live Intelligence Sync</div></div>`;
+
     return `
       <div class="featured-inspiration-card" 
            style="background-image: url('${choice.img}');" 

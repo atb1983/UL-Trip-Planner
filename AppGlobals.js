@@ -1166,6 +1166,21 @@ function deleteTripLog(index) {
   return JournalService.deleteLog(index);
 }
 /**
+ * RPC to fetch all data required for the inspiration card in a single call.
+ */
+function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh) {
+  const favoritePlaces = getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
+  const astroEventsData = getAstroEventsData(userLocName, weatherMode, forceRefresh);
+
+  let discoveryPlaces = [];
+  if (userLat && userLon) {
+    discoveryPlaces = fetchNearbyLocations(userLat, userLon, false, 10000, 'all');
+  }
+
+  return { favoritePlaces, astroEventsData, discoveryPlaces };
+}
+
+/**
  * MIGRATION UTILITY
  * Transfers data from Spreadsheet to your MongoDB backend.
  * Triggered from the System Options menu.
