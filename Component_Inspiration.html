@@ -107,6 +107,33 @@
     background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 12px; margin-bottom: 12px;
   }
+
+  /* Mood Toggle Styles */
+  .mood-toggle-container {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    background: rgba(255,255,255,0.03);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .mood-btn {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    border-radius: 6px;
+    transition: 0.3s;
+    opacity: 0.4;
+  }
+  .mood-btn.active {
+    background: rgba(52, 152, 219, 0.2);
+    opacity: 1;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
 </style>
 
 <script>
@@ -115,21 +142,39 @@
  */
 (function() {
   const FALLBACK_IMAGES = [
-    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800",
-    "https://images.unsplash.com/photo-1501555088652-021faa106b9b?w=800",
-    "https://images.unsplash.com/photo-1439853949127-fa647821eba0?w=800"
+    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80"
   ];
 
+  const ACTIVITY_PROPS = {
+    'Walk 🚶': { label: "Walk", icon: "🚶", distRange: [3, 15], speed: 5 },
+    'Hiking 🏔️': { label: "Hike", icon: "🏔️", distRange: [10, 45], speed: 4 },
+    'Cycling 🚴': { label: "Cycle", icon: "🚴", distRange: [30, 150], speed: 20 },
+    'Running 🏃': { label: "Run", icon: "🏃", distRange: [5, 30], speed: 8 }
+  };
+
   window.globalGenerateInspiration = function(hasLastAdventure) {
+    const container = document.getElementById('dashboard-inspiration-container');
     const inspSlot = document.getElementById('inspiration-slot');
-    if (!inspSlot) return;
+    if (!container || !inspSlot) return;
     
-    const userLocName = localStorage.getItem('user_location_name') || "Current Base";
+    const userLocName = (localStorage.getItem('user_location_name') || "Current Base").replace("[object Object]", "Base");
     const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+    const currentMood = localStorage.getItem('insp_mood_pref') || '🔭'; // Default to Discovery
     
     const handleAllData = (saved, discovery = [], astroData = {}) => {
-      const places = [...discovery, ...saved].filter(p => !!p.name);
+      // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
+      const uniqueSaved = (saved || []).filter(p => !!p.name);
+      const uniqueDisc = (discovery || []).filter(p => !!p.name);
+      
+      const allPlacesMap = new Map();
+      uniqueDisc.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: true }));
+      uniqueSaved.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: false }));
+      
+      const places = Array.from(allPlacesMap.values());
+
       const astroEvents = astroData.events || [];
+      const moonPhase = astroData.moonPhase !== undefined ? astroData.moonPhase : 0.5;
 
       if (places.length === 0 && astroEvents.length === 0) {
         if (!hasLastAdventure) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
@@ -141,51 +186,182 @@
       const userLon = userCoords?.lon;
 
       places.forEach(p => {
-        if (userLat && userLon && p.lat && p.lon && window.CommonUtils?.calculateDistance) {
-          p.distAway = window.CommonUtils.calculateDistance(userLat, userLon, p.lat, p.lon);
+        if (userLat && userLon && p.lat && p.lon) {
+          p.distAway = window.globalCalculateDistance ? window.globalCalculateDistance(userLat, userLon, p.lat, p.lon) : null;
         }
       });
 
-      // Strategy: Celestial Window (30% weight)
-      const imminentAstro = astroEvents.find(ev => {
+      // --- Strategy A: Celestial/Astrophotography ---
+      let astroWeight = 10; // Base weight for celestial
+      if (currentMood === '📸') astroWeight *= 2; // Boost if photography mood
+
+      const imminentAstro = astroEvents.find(ev => { // Prioritize meteor showers or eclipses
         const et = new Date(ev.date).getTime();
-        return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse');
+        return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse' || ev.type === 'planet');
       });
       if (imminentAstro) {
-        const target = places[0] || { name: 'Dark Sky Area' };
+        const target = places.find(p => p.distAway < 150) || places[0] || { name: 'Dark Sky Area' };
+        const actType = 'Hiking 🏔️'; // Default activity for astro
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
         selectionPool.push({
-          badge: '✨ CELESTIAL WINDOW', icon: '🌌', time: '1', activity: 'Hiking 🏔️',
-          img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=800',
-          text: `${imminentAstro.name} peak near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
-          place: target
+          badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
+          img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
+          text: `${imminentAstro.name} Viewing: A <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          place: target, weight: astroWeight
         });
       }
 
-      // Strategy: Local Exploration (70% weight)
+      let newMoonWeight = 8; // Base weight for new moon
+      if (currentMood === '📸') newMoonWeight *= 2; // Boost if photography mood
+
+      if (moonPhase <= 0.08 || moonPhase >= 0.92) {
+        const target = places.find(p => p.distAway < 200) || places[0];
+        const actType = 'Walk 🚶'; // Default activity for dark sky
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        if (target) selectionPool.push({
+          badge: '📸 PHOTO OPPORTUNITY', icon: '🔭', time: '1', activity: actType,
+          img: 'https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?w=1200&q=80',
+          text: `A <span class="insp-highlight-val">${randomDist}km</span> <span class="insp-highlight-act">Dark Sky</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          place: target, weight: newMoonWeight
+        });
+      }
+
+      // --- Strategy B: Spanish Seasonal Awareness ---
+      let ruralWeight = 5; // Base weight for rural advice
+      if (currentMood === '⛺') ruralWeight *= 1.5; // Boost if overnight mood
+
+      const month = new Date().getMonth();
+      const isES = userLocName.toLowerCase().includes("spain") || (discovery.length > 0 && discovery[0].name.includes(", ES"));
+      if (isES && (month >= 9 || month <= 1)) {
+        const target = places[Math.floor(Math.random() * places.length)];
+        const actType = 'Hiking 🏔️'; // Default activity for rural
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        if (target) selectionPool.push({
+          badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
+          img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
+          text: `Mid-week <span class="insp-highlight-val">${randomDist}km</span> trek at <span class="insp-highlight-loc">${target.name.split(',')[0]}</span> (avoid hunting activity).`,
+          place: target, weight: ruralWeight
+        });
+      }
+
+      // --- Strategy C: Unexplored Frontier (Unique to Discovery Caches) ---
+      let frontierWeight = 12; // Base weight for new frontier
+      if (currentMood === '🔭') frontierWeight *= 2; // Boost if discovery mood
+
+      const unexplored = places.filter(p => p.isDiscovery);
+      if (unexplored.length > 0) {
+        const target = unexplored[Math.floor(Math.random() * unexplored.length)];
+        const actType = 'Running 🏃'; // Default activity for frontier
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        selectionPool.push({
+          badge: '🚀 NEW FRONTIER', icon: '🗺️', time: '1', activity: actType,
+          img: target.img || FALLBACK_IMAGES[0],
+          text: `Unexplored territory: A <span class="insp-highlight-val">${randomDist}km</span> scouting mission near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          place: target, weight: frontierWeight
+        });
+      }
+
+      // --- Strategy D: Elevation & Activity Awareness ---
+      let activityWeight = 7; // Base weight for activity
+      if (currentMood === '🏃') activityWeight *= 2; // Boost if fitness mood
+      if (currentMood === '⛺') activityWeight *= 1.5; // Boost if overnight mood
+
       if (places.length > 0) {
         const randPlace = places[Math.floor(Math.random() * places.length)];
-        const acts = [{l:"Hike", v:"Hiking 🏔️", i:"🥾"}, {l:"Cycle", v:"Cycling 🚴", i:"🚲"}];
-        const act = acts[Math.floor(Math.random() * acts.length)];
+        const isMountain = randPlace.name.toLowerCase().match(/peak|mount|sierra|cima|pico/);
+        
+        // Select activity based on mood or randomly
+        let selectedActivityType;
+        if (currentMood === '🏃') { // Fitness mood
+          selectedActivityType = Math.random() < 0.5 ? 'Running 🏃' : 'Cycling 🚴';
+        } else if (currentMood === '📸') { // Photography mood
+          selectedActivityType = 'Walk 🚶'; // Photography often involves walking
+        } else if (isMountain) {
+          selectedActivityType = 'Hiking 🏔️';
+        } else {
+          const availableActivities = Object.keys(ACTIVITY_PROPS);
+          selectedActivityType = availableActivities[Math.floor(Math.random() * availableActivities.length)];
+        }
+        const act = ACTIVITY_PROPS[selectedActivityType];
+
+        const minKm = act.distRange[0];
+        const maxKm = act.distRange[1];
+        const randomDist = Math.floor(Math.random() * (maxKm - minKm + 1)) + minKm;
+        
         selectionPool.push({
-          badge: '🌲 ADVENTURE IDEA', icon: act.i, time: '2', activity: act.v,
+          badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
+          icon: act.i, time: '2', activity: act.v,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          text: `<span class="insp-highlight-act">${act.l}</span> near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>`,
-          place: randPlace
+          text: `<span class="insp-highlight-act">${act.label}</span>: A <span class="insp-highlight-val">${randomDist}km</span> session (${globalEstimateTravelTime(randomDist, act.speed)}) near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>`,
+          place: randPlace,
+          routeDist: randomDist,
+          weight: activityWeight
         });
       }
 
-      const choice = selectionPool[Math.floor(Math.random() * selectionPool.length)];
+      // --- Strategy E: Fallback Wisdom (Ensures pool is never empty) ---
+      // This is a low-weight fallback, but ensures something is always shown.
+      selectionPool.push({
+        type: 'TIP',
+        badge: '💡 ULTRALIGHT WISDOM',
+        icon: '🚀',
+        title: 'Technical Insight',
+        text: `&lt;span class="insp-highlight-act"&gt;Mission Tip:&lt;/span&gt; Smartwater bottles are the gold standard for ultralight hydration.`,
+        img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+        place: { name: userLocName, distAway: 0 },
+        activity: 'Planning 📋',
+        time: '0',
+        weight: 1 // Low weight
+      });
+
+      // --- Weighted Random Selection ---
+      const totalWeight = selectionPool.reduce((sum, item) => sum + (item.weight || 1), 0);
+      let randomWeight = Math.random() * totalWeight;
+      let choice = null;
+      for (const item of selectionPool) {
+        randomWeight -= (item.weight || 1);
+        if (randomWeight <= 0) {
+          choice = item;
+          break;
+        }
+      }
+      if (!choice && selectionPool.length > 0) choice = selectionPool[0]; // Fallback if calculation error
+
       if (choice) {
-        const dist = Math.round(choice.place.distAway || 0);
+        const travelDist = Math.round(choice.place.distAway || 0);
         choice.fromTo = `FROM ${userLocName.split(',')[0].toUpperCase()} TO ${choice.place.name.split(',')[0].toUpperCase()}`;
-        choice.travelLabel = dist > 0 ? `<span class="inspiration-travel-pill">📍 ${dist}km</span> ${globalEstimateTravelTime(dist)}` : "";
+        
+        // Commute is estimated using car speed
+        const commuteSpeed = 75; 
+        choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
         
         google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
       }
     };
 
     google.script.run.withSuccessHandler(saved => {
-      const discovery = JSON.parse(localStorage.getItem('nearby_inspiration_cache') || '[]');
+      // Consolidate discovery caches: priming cache + manual search cache
+      const discKeys = ['nearby_inspiration_cache', 'nearby_discovery_cache'];
+      const dMap = new Map();
+      discKeys.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw && raw !== "null") {
+          try {
+            const items = JSON.parse(raw);
+            if (Array.isArray(items)) items.forEach(it => { if(it.name) dMap.set(it.name, it); });
+          } catch(e) {}
+        }
+      });
+      const discovery = Array.from(dMap.values());
+      
       google.script.run.withSuccessHandler(astro => handleAllData(saved, discovery, astro)).getAstroEventsData(userLocName, 'live');
     }).getFavoritePlaces();
   };
@@ -197,9 +373,9 @@
     window.globalGenerateInspiration(!!window.lastApiResult);
   };
 
-  function globalEstimateTravelTime(dist) {
+  function globalEstimateTravelTime(dist, speedKmH = 75) {
     if (!dist || dist <= 0) return '';
-    const totalMinutes = (dist / 75) * 60; // 75km/h avg
+    const totalMinutes = (dist / speedKmH) * 60;
     const h = Math.floor(totalMinutes / 60), m = Math.round(totalMinutes % 60);
     return `~${h > 0 ? h + 'h ' : ''}${m}m`;
   }
