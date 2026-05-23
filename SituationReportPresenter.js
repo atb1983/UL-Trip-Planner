@@ -188,7 +188,7 @@ const SituationReportPresenter = {
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
 
-    const pulseContentHtml = SituationReportView.renderPulseContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary);
+    const pulseContentHtml = SituationReportView.renderInsightContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
