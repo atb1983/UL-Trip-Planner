@@ -36,10 +36,12 @@ const SituationReportPresenter = {
 
     const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice);
 
+    // 5.5 Inspiration selection: Suggest trips based on favorites or discovery history
+    const inspirationLoc = this._selectInspirationLocation(context);
+
     // 6. Report Assembly
     const report = this._assembleReport({
-      context, astro, weather, ui, nightContext, adviceList, tips, 
-      sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText
+      context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, inspirationLoc
     });
 
     // Intermediate Data Cleanup: Prune raw weather data blocks before returning to save payload size.
@@ -205,6 +207,8 @@ const SituationReportPresenter = {
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
 
+    const inspirationContentHtml = SituationReportView.renderInspirationCard(inspirationLoc);
+
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
@@ -227,7 +231,7 @@ const SituationReportPresenter = {
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
+    const defaultOrder = ['weather', 'insights', 'inspiration', 'trends', 'pitch-assistant', 'sky', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
     const sectionsHtml = SituationReportView.renderGrid(sections, gridIcons);
 
@@ -291,6 +295,7 @@ const SituationReportPresenter = {
       weather: weatherObj,
       pulseContentHtml: pulseContentHtml,
       timelineContentHtml: timelineContentHtml,
+      inspirationContentHtml: inspirationContentHtml,
       visibilityContentHtml: visibilityContentHtml,
       gearLogicContentHtml: gearLogicContentHtml,
       pitchAssistantContentHtml: pitchAssistantContentHtml,
@@ -439,7 +444,8 @@ const SituationReportPresenter = {
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
-      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' }
+      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' },
+      'inspiration': { html: `<div id="inspiration-card-placeholder"></div>`, icon: '🚀' }
     };
     const sections = [], gridIcons = [];
     order.forEach(key => {
@@ -893,5 +899,39 @@ const SituationReportPresenter = {
       `ADVICE: ${advice || 'Standard planning.'}`
     ];
     return notes.join('\n');
+  },
+
+  /**
+   * Logic to select a suggested location for the inspiration feature.
+   */
+  _selectInspirationLocation(context = {}) {
+    const { cityInput, weatherObj } = context || {};
+    try {
+      const favorites = getFavoritePlaces();
+      const currentLocName = (cityInput || weatherObj?.location || "").toLowerCase();
+      const candidates = (favorites || []).filter(f => (f.name || "").toLowerCase() !== currentLocName);
+      
+      if (candidates.length > 0) {
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      const recents = SessionService.getRecentLocations();
+      const recentCandidates = (recents || []).filter(r => (r.name || "").toLowerCase() !== currentLocName);
+      if (recentCandidates.length > 0) {
+        const pick = recentCandidates[Math.floor(Math.random() * recentCandidates.length)];
+        return { ...pick, ...globalEnrichLocationMetadata(pick.name) };
+      }
+
+      // Fallback: Iconic hand-picked destinations for new users
+      const fallbacks = [
+        { name: "Chamonix, FR", details: "The heart of the French Alps. Iconic trails and high-alpine views.", img: "https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600", lat: 45.9237, lon: 6.8694 },
+        { name: "Yosemite, US", details: "Vast wilderness and granite monoliths. A must-do for any hiker.", img: "https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600", lat: 37.8651, lon: -119.5383 },
+        { name: "Dolomites, IT", details: "Sharp limestone peaks and perfect alpine meadows.", img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600", lat: 46.41, lon: 11.84 }
+      ];
+      return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+    } catch (e) {
+      console.warn("> [PRESENTER] Inspiration selection failed:", e.message);
+    }
+    return null;
   }
 };

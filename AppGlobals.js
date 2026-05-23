@@ -538,11 +538,21 @@ function getLastMissionState() {
     mockScenario: "clear"
   };
 
+  // Prepare trip inspiration for the initial dashboard screen
+  let inspirationHtml = "";
+  try {
+    const inspirationLoc = SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
+    inspirationHtml = SituationReportView.renderInspirationCard(inspirationLoc);
+  } catch (e) { 
+    console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message); 
+  }
+
   return {
     params: lastParams || defaults,
     result: lastResult, 
     isLocked: SessionService.getLocked(),
-    deployedAt: SessionService.getDeployedAt()
+    deployedAt: SessionService.getDeployedAt(),
+    inspirationHtml: inspirationHtml
   };
 }
 

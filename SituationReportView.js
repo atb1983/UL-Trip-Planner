@@ -23,6 +23,43 @@ const SituationReportView = {
   },
 
   /**
+   * Renders a visually striking "Inspiration" card for the next trip suggestion.
+   */
+  renderInspirationCard(loc) {
+    if (!loc) return "";
+    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
+    const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600";
+    
+    // Ensure name is safe for JS calls
+    const escapedName = (loc.name || "Unknown").replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    const lat = loc.lat || 0;
+    const lon = loc.lon || 0;
+
+    return `
+      <div class="inspiration-card dashboard-card-animate" 
+           onclick="if(window.globalSelectLocation) { window.globalSelectLocation('${escapedName}', ${lat}, ${lon}); } else if(window.selectBucketLocation) { window.selectBucketLocation('${escapedName}', ${lat}, ${lon}); }"
+           style="position: relative; border-radius: 12px; overflow: hidden; height: 165px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: #000; margin-top: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
+        <div style="position: absolute; inset: 0; background-image: url('${bgImg}'); background-size: cover; background-position: center; transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);" class="inspiration-bg"></div>
+        <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 50%, transparent 100%);"></div>
+        
+        <div style="position: absolute; top: 12px; left: 12px; background: ${navColor}; color: #fff; font-size: 8px; font-weight: 900; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 1.5px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 2;">💡 TRIP INSPIRATION</div>
+        
+        <div style="position: absolute; bottom: 15px; left: 15px; right: 15px; z-index: 2;">
+          <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); letter-spacing: -0.5px;">${loc.name}</div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.8); margin-top: 6px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500;">
+            ${loc.details || 'How about a trip to this location next? Start planning with a single tap.'}
+          </div>
+        </div>
+      </div>
+      <style>
+        .inspiration-card:hover .inspiration-bg { transform: scale(1.1) rotate(1deg); }
+        .inspiration-card:hover { border-color: ${navColor}; transform: translateY(-2px); box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
+        .inspiration-card:active { transform: scale(0.98); transition: 0.1s; }
+      </style>
+    `;
+  },
+
+  /**
    * Renders a single advice entry as a light row.
    */
   renderAdviceRow(text, type, title, explicitColor = null, severity = 0) {

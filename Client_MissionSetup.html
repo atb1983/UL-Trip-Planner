@@ -119,6 +119,12 @@ window.addEventListener('load', function() {
     .withSuccessHandler(function(state) {
       const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
 
+      // Inject Trip Inspiration into the Dashboard container
+      const inspirationContainer = document.getElementById('dashboard-inspiration-container');
+      if (inspirationContainer && state.inspirationHtml) {
+        inspirationContainer.innerHTML = state.inspirationHtml;
+      }
+
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
 
