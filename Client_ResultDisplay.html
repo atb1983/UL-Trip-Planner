@@ -97,7 +97,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     // Ensure timestamp is visible if locked
 
     // Tab navigation
-    if (typeof switchMainTab === 'function') switchMainTab(targetTab);
+    if (typeof globalSwitchMainTab === 'function') globalSwitchMainTab(targetTab);
 
     // After the target tab is made visible, ensure the sleep mode selection is applied
     const preferredSleep = localStorage.getItem('preferred_sleep_mode') || r.sleepMode || "comfort";
