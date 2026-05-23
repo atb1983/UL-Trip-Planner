@@ -1522,6 +1522,12 @@ function globalApplyStepTransition(stepNumber) {
   if (stepNumber === 0 && typeof window.globalRefreshDashboardExtras === 'function') {
     window.globalRefreshDashboardExtras();
   }
+
+  // Ensure inspiration card is populated when navigating to the dashboard
+  if (stepNumber === 0 && window.globalGenerateInspiration) {
+    window.globalGenerateInspiration(!!lastApiResult);
+  }
+
   globalUpdateActiveMissionBadgeVisibility(); // Update badge visibility after step change
 }
 
