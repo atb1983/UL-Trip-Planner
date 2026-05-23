@@ -19,7 +19,6 @@ function globalRenderSetupStepper(currentStep) {
   container.style.display = 'flex';
 
   const steps = [
-    { id: 0, label: 'Dashboard', icon: '🏠' },
     { id: 1, label: 'Environment', icon: '🌍' },
     { id: 2, label: 'Profile', icon: '👤' },
     { id: 3, label: 'Plan', icon: '🕒' }
@@ -44,8 +43,8 @@ function globalRenderSetupStepper(currentStep) {
     
     if (idx < steps.length - 1) {
       const isConnectorActive = currentStep > step.id;
-      const nextStepId = steps[idx + 1].id;
-      const isNextStepLocked = nextStepId > currentStep + 1 && currentStep !== 0;
+      const nextStep = steps[idx + 1];
+      const isNextStepLocked = nextStep.id > currentStep + 1 && currentStep !== 0;
       html += `<div class="mission-step-line ${isConnectorActive ? 'active' : ''} ${isNextStepLocked ? 'locked' : ''}"></div>`;
     }
   });
