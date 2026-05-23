@@ -305,11 +305,17 @@ window.globalUpdateDashboardDynamicGreeting = function() {
     greeting = greeting.replace(/Scout|Explorer|Voyager/, "Pathfinder");
   }
 
+  // Requirement: Append current location to greeting if selected
+  const cachedName = localStorage.getItem('user_location_name');
+  if (cachedName && cachedName !== "null" && cachedName !== "[object Object]") {
+    const cityName = cachedName.split(',')[0].trim();
+    if (cityName) greeting += ` near ${cityName}`;
+  }
+
   titleEl.innerText = greeting.toUpperCase();
   iconEl.innerText = icon;
 
   // Hydrate Base Weather Widget if coordinates are available
-  const cachedName = localStorage.getItem('user_location_name');
   const cachedCoords = localStorage.getItem('user_location_coords');
   if (cachedName && cachedCoords && cachedName !== "null") {
     const widget = document.getElementById('base-weather-widget');
