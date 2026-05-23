@@ -37,25 +37,6 @@
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 
-  function globalShowToast(message, type = 'success') {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-' + type;
-    toast.textContent = message;
-    container.appendChild(toast);
-    
-    // Trigger animation via reflow and class change
-    setTimeout(() => { toast.style.opacity = '1'; toast.style.transform = 'translateY(0)'; }, 10);
-    
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(20px)';
-      setTimeout(() => { if (toast.parentNode) container.removeChild(toast); }, 400);
-    }, 4000);
-  }
-  window.globalShowToast = globalShowToast;
-
   function globalAddAstroEventToCalendar(el, name, iso) {
     const original = el.innerHTML;
     el.style.pointerEvents = 'none';

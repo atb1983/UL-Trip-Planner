@@ -103,7 +103,7 @@ window.addEventListener('load', function() {
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
-        _updateDashboardDynamicGreeting();
+        globalUpdateDashboardDynamicGreeting();
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
@@ -164,7 +164,7 @@ window.addEventListener('load', function() {
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
-              _updateDashboardDynamicGreeting();
+              globalUpdateDashboardDynamicGreeting();
             } else {
               globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
@@ -191,7 +191,7 @@ window.addEventListener('load', function() {
               globalDisplayMissionCompletedStatus();
           globalInitializeDashboardStickyState();
               globalUpdateActiveMissionBadgeVisibility();
-              _updateDashboardDynamicGreeting();
+              globalUpdateDashboardDynamicGreeting();
           }
           globalUpdateActiveMissionBadgeVisibility();
         } else {
@@ -203,7 +203,7 @@ window.addEventListener('load', function() {
           globalDisplayMissionCompletedStatus();
           globalInitializeDashboardStickyState();
           updateActiveMissionSummaryCard(null);
-          _updateDashboardDynamicGreeting();
+          globalUpdateDashboardDynamicGreeting();
           globalUpdateActiveMissionBadgeVisibility();
         }
       }
@@ -227,7 +227,7 @@ window.addEventListener('load', function() {
 /**
  * UX: Updates the dashboard greeting based on time of day and user history.
  */
-function _updateDashboardDynamicGreeting() {
+window.globalUpdateDashboardDynamicGreeting = function() {
   const titleEl = document.getElementById('dashboard-title');
   const iconEl = document.getElementById('dashboard-welcome-icon');
   if (!titleEl || !iconEl) return;
@@ -266,15 +266,16 @@ function _updateDashboardDynamicGreeting() {
       locSpot.innerText = cachedName.split(',')[0];
     }
   }
-}
+};
+const _updateDashboardDynamicGreeting = window.globalUpdateDashboardDynamicGreeting;
 
 /**
  * Dashboard Actions for Step 0
  */
-window.resumeActiveTrip = function() {
+window.globalResumeActiveTrip = function() {
   if (lastApiResult) {
     const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
-    globalDraw(lastApiResult, target);
+    window.globalDraw(lastApiResult, target);
     updateActiveMissionSummaryCard(lastApiResult);
     globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
     globalUpdateActiveMissionBadgeVisibility();
@@ -329,7 +330,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   globalShowToast("🗑️ Active trip deleted.");
 };
 
-window.startFreshTrip = function() {
+window.globalStartFreshTrip = function() {
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
   if (lastApiResult && !window.isMissionCompleted) {
@@ -338,16 +339,16 @@ window.startFreshTrip = function() {
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
       "YES, START NEW",
       "NO, CANCEL",
-      "_confirmStartFreshTrip",
+      "globalConfirmStartFreshTrip",
       "⚠️", // Warning icon
       "#e74c3c" // Red button for destructive action
     );
   } else {
-    window._confirmStartFreshTrip();
+    window.globalConfirmStartFreshTrip();
   }
 };
 
-window._confirmStartFreshTrip = function() {
+window.globalConfirmStartFreshTrip = function() {
   // Capture completion state before resetting globals
   const wasCompleted = window.isMissionCompleted;
 
@@ -392,7 +393,7 @@ window._confirmStartFreshTrip = function() {
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   globalUpdateActiveMissionBadgeVisibility();
 };
-window.completedTabConfettiFired = false; // Reset on fresh trip
+window.globalCompletedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {

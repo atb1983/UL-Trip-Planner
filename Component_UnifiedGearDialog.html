@@ -414,7 +414,7 @@ function _deleteUnifiedItem(id, name) { // Internal helper
   
   globalCloseWebAppModal();
   window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
-  showToast(`Removed ${name}`);
+  globalShowToast(`Removed ${name}`);
 }
 window._deleteUnifiedItem = _deleteUnifiedItem; // Expose if needed, but typically not with '_' prefix.
 

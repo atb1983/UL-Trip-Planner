@@ -2,7 +2,7 @@
   <div class="modal-content" style="max-width: 500px;">
     <div class="modal-header">
       <h3 id="logic-tuner-title">⚙️ Tune Gear Suggestion</h3>
-      <span class="modal-close" onclick="closeLogicTunerModal()">&times;</span>
+      <span class="modal-close" onclick="globalCloseLogicTunerModal()">&times;</span>
     </div>
     <div class="modal-body" style="padding: 15px;">
       <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
@@ -31,7 +31,7 @@
       </div>
 
       <div class="actions" style="margin-top: 20px; display: flex; gap: 10px;">
-        <button class="btn-cancel" onclick="closeLogicTunerModal()" style="flex: 1; margin: 0; background: #444;">Cancel</button>
+        <button class="btn-cancel" onclick="globalCloseLogicTunerModal()" style="flex: 1; margin: 0; background: #444;">Cancel</button>
         <button class="btn-save" onclick="saveLogicTunerChanges()" style="flex: 2; margin: 0; background: var(--accent);">Save Override</button>
       </div>
     </div>
@@ -71,7 +71,7 @@
     loadGearAlternatives();
   };
 
-  window.closeLogicTunerModal = function() {
+  window.globalCloseLogicTunerModal = function() {
     document.getElementById('logic-tuner-modal').classList.add('hidden');
     document.getElementById('tuner-alternatives-list').innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
   };
@@ -146,13 +146,13 @@
     const currentItem = document.getElementById('tuner-current-item').value.trim();
 
     if (!selectedItem) {
-      showToast("Please select or type a gear item.");
+      globalShowToast("Please select or type a gear item.");
       return;
     }
 
     if (selectedItem === currentItem) {
-      showToast("No change detected.");
-      closeLogicTunerModal();
+      globalShowToast("No change detected.");
+      globalCloseLogicTunerModal();
       return;
     }
 
@@ -175,8 +175,8 @@
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
         
         if (typeof window.process === 'function') window.process(true); // Refresh mission
-        if (typeof showToast === 'function') showToast("Logic updated! Rule saved to your preferences.");
-        closeLogicTunerModal();
+        if (typeof globalShowToast === 'function') globalShowToast("Logic updated! Rule saved to your preferences.");
+        globalCloseLogicTunerModal();
       })
       .withFailureHandler(err => {
         alert("Failed to update logic: " + err);

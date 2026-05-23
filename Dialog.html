@@ -89,7 +89,7 @@
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
         <h3 id="fullscreen-sky-timeline-title">🌌 Sky Timeline</h3>
-        <span class="modal-close" onclick="toggleSkyTimelineFullScreen()">✖️</span>
+        <span class="modal-close" onclick="globalToggleSkyTimelineFullScreen()">✖️</span>
       </div>
       <div id="fullscreen-sky-timeline-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
         <!-- Sky Timeline content will be moved here -->
@@ -102,7 +102,7 @@
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
         <h3 id="fullscreen-trends-title">📈 Weather Trends</h3>
-        <span class="modal-close" onclick="toggleTrendsFullScreen()">✖️</span>
+        <span class="modal-close" onclick="globalToggleTrendsFullScreen()">✖️</span>
       </div>
       <div id="fullscreen-trends-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
         <!-- Trends content will be moved here -->
@@ -115,7 +115,7 @@
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
         <h3 id="fullscreen-temperature-graph-title">🌡️ Temperature Trends</h3>
-        <span class="modal-close" onclick="toggleIndividualGraphFullScreen(event, 'temperature')">✖️</span>
+        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'temperature')">✖️</span>
       </div>
       <div id="fullscreen-temperature-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
         <!-- Temperature graph content will be moved here -->
@@ -128,7 +128,7 @@
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
         <h3 id="fullscreen-rain-graph-title">🌧️ Rain Probability Trends</h3>
-        <span class="modal-close" onclick="toggleIndividualGraphFullScreen(event, 'rain')">✖️</span>
+        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'rain')">✖️</span>
       </div>
       <div id="fullscreen-rain-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
         <!-- Rain graph content will be moved here -->
@@ -141,7 +141,7 @@
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
         <h3 id="fullscreen-wind-graph-title">🚩 Wind Speed Trends</h3>
-        <span class="modal-close" onclick="toggleIndividualGraphFullScreen(event, 'wind')">✖️</span>
+        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')">✖️</span>
       </div>
       <div id="fullscreen-wind-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
         <!-- Wind graph content will be moved here -->

@@ -1622,7 +1622,7 @@ function globalSaveCurrentTripLog(event) {
   }
 
   // Navigate to the final "Completed" tab
-  if (typeof switchMainTab === 'function') switchMainTab('completed');
+  if (typeof globalSwitchMainTab === 'function') globalSwitchMainTab('completed');
 }
 window.globalSaveCurrentTripLog = globalSaveCurrentTripLog;
 
@@ -2118,7 +2118,7 @@ function globalAddTag(tagText) {
       } else if (tagText === '#emergency') {
         targetPhaseIdx = phases.findIndex(p => p.id === 'performance');
         if (targetPhaseIdx !== -1 && targetPhaseIdx !== window.currentJournalPhaseIdx) {
-          window.goToJournalPhase(targetPhaseIdx);
+          window.globalGoToJournalPhase(targetPhaseIdx);
           globalShowToast("🚨 Safety alert triggered via #emergency tag!");
         }
       }
@@ -2148,7 +2148,7 @@ function globalRenderTags(tags) {
   if (tagsDisplay) {
     tagsDisplay.innerHTML = tags.map(tag => `
       <span class="tag-bubble">
-        ${tag} <span class="tag-remove-btn" onclick="window.removeTag('${tag}')">✕</span>
+        ${tag} <span class="tag-remove-btn" onclick="window.globalRemoveTag('${tag}')">✕</span>
       </span>`).join('');
   }
 };
