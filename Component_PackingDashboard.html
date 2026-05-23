@@ -1,6 +1,6 @@
 <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
   <div class="dashboard-topbar">
-    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="toggleCustomTooltip(event, this)">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
       ● STATUS: --
       <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Pack weight check.</div>
     </div>
@@ -15,18 +15,18 @@
       <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK</span>
     </button>
     
-    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="toggleCustomTooltip(event, this)">
+    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="globalToggleCustomTooltip(event, this)">
       <small>PACKED BASE</small>
       <div class="weight-value" style="font-size: 19px;"><span id="ft-base-weight">0.00</span><span class="unit"></span></div>
     </div>
 
-    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="toggleCustomTooltip(event, this)">
+    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="globalToggleCustomTooltip(event, this)">
       <small>VERIFIED TOTAL</small>
       <div class="weight-value" style="font-size: 19px;"><span id="ft-current-weight">0.00</span><span class="unit"></span></div>
     </div>
   </div>
 
-  <div class="tracker-bars has-tooltip" onclick="toggleCustomTooltip(event, this)">
+  <div class="tracker-bars has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
     <div class="segmented-bar">
       <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
       <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>

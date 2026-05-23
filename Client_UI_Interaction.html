@@ -450,7 +450,7 @@ function globalHandleMenuAction(action) {
       globalOpenBucketListModal();
       break;
     case 'history':
-      window.showPastLogs();
+      window.globalShowPastLogs();
       break;
     case 'logicManager':
       globalOpenGearConfigurationDirect();
@@ -461,7 +461,6 @@ function globalHandleMenuAction(action) {
   }
 }
 window.globalHandleMenuAction = globalHandleMenuAction;
-window.handleMenuAction = globalHandleMenuAction;
 
 /**
  * Opens the Lunar Forecast dialog for a specific location.
@@ -1167,7 +1166,7 @@ function globalRenderMissionSummary() {
   if (!container || !lastApiResult) return;
 
   const r = lastApiResult;
-  const stats = updateProgressBar(); // Use our diagnostic helper
+  const stats = globalUpdateProgressBar(); // Use our diagnostic helper
   const notes = r.notes || {};
 
   container.innerHTML = `
@@ -2792,4 +2791,15 @@ function globalStartPlanning() {
 window.globalStartPlanning = globalStartPlanning;
 window._searchImageForUnifiedDialog = _searchImageForUnifiedDialog;
 window.globalSwitchTrendTab = globalSwitchTrendTab;
+window.globalChangeStep = globalChangeStep;
+window.globalToggleCustomTooltip = globalToggleCustomTooltip;
+window.globalSetActivity = globalSetActivity;
+window.globalSetStartDate = globalSetStartDate;
+window.globalSetForecastSource = globalSetForecastSource;
+window.globalSetDuration = globalSetDuration;
+window.globalSetDogComing = globalSetDogComing;
+window.globalEnterMissionReadyMode = globalEnterMissionReadyMode;
+window.globalExitMissionReadyMode = globalExitMissionReadyMode;
+window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+window.globalShowPastLogs = globalShowPastLogs;
 </script>

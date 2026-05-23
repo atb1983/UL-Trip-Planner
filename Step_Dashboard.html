@@ -5,7 +5,7 @@
       <span class="pulse-dot" style="margin: 0;"></span> ONLINE
       <div class="custom-tooltip" style="width: 140px; top: 120%; bottom: auto;">System is synchronized with live weather and celestial data streams.</div>
     </div>
-    <div onclick="toggleGlobalMenu(event)" style="cursor: pointer; opacity: 0.6; font-size: 18px;" title="System Options">⚙️</div>
+    <div onclick="globalToggleGlobalMenu(event)" style="cursor: pointer; opacity: 0.6; font-size: 18px;" title="System Options">⚙️</div>
   </div>
 
   <div style="text-align: center;">
@@ -22,7 +22,7 @@
     </div>
 
     <div class="primary-action-container">
-       <button onclick="window.showPastLogs()" class="db-btn-primary has-tooltip" style="background: rgba(52, 152, 219, 0.18) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #3498db !important; position: relative; opacity: 1 !important; cursor: pointer !important;">
+       <button onclick="window.globalShowPastLogs()" class="db-btn-primary has-tooltip" style="background: rgba(52, 152, 219, 0.18) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #3498db !important; position: relative; opacity: 1 !important; cursor: pointer !important;">
          <span>📜</span> <b>HISTORY</b> <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
          <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
        </button>
@@ -66,7 +66,7 @@
     <div id="dashboard-featured-card" class="hidden" style="width: 100%; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
     
     <!-- Lifetime Stats Footer with Tooltip -->
-    <div id="mgmt-stats-card" class="has-tooltip" onclick="toggleCustomTooltip(event, this)" style="margin-top: 15px; opacity: 0.8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: help; display: inline-block;">
+    <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 15px; opacity: 0.8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: help; display: inline-block;">
       📈 <span id="mgmt-stats-label">0km • 0 trips</span>
       <div id="mgmt-stats-tooltip" class="custom-tooltip" style="width: 220px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
          Calculating lifetime metrics...

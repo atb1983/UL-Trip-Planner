@@ -412,7 +412,7 @@ function _deleteUnifiedItem(id, name) { // Internal helper
   items = items.filter(i => i.id !== id);
   localStorage.setItem('custom_gear_items', JSON.stringify(items));
   
-  closeWebAppModal();
+  globalCloseWebAppModal();
   window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
   showToast(`Removed ${name}`);
 }

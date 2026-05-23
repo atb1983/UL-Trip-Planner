@@ -7,8 +7,8 @@
 
   <label>Forecast Source</label>
   <div id="forecast-opts" class="option-grid">
-    <div class="option-opt active" data-value="live" onclick="setForecastSource('live')"><span>📡</span>Live</div>
-    <div class="option-opt" data-value="mock" onclick="setForecastSource('mock')"><span>🧪</span>Mock</div>
+    <div class="option-opt active" data-value="live" onclick="globalSetForecastSource('live')"><span>📡</span>Live</div>
+    <div class="option-opt" data-value="mock" onclick="globalSetForecastSource('mock')"><span>🧪</span>Mock</div>
   </div>
   <select id="logic-in" class="hidden">
     <option value="live">live</option>
@@ -47,7 +47,7 @@
     <input type="hidden" id="mock-scenario-in" value="clear">
   </div>
   <div class="nav-buttons">
-    <button class="btn-secondary" onclick="changeStep(1)">← Back</button>
-    <button onclick="changeStep(3)">Next: Duration →</button>
+    <button class="btn-secondary" onclick="globalChangeStep(1)">← Back</button>
+    <button onclick="globalChangeStep(3)">Next: Duration →</button>
   </div>
 </div>

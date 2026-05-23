@@ -586,7 +586,7 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
   
         <div id="journal-fields-container" style="padding: 0 20px;">
           <div class="journal-section sec-blue" id="journal-entry-title-section" data-section-id="journal-entry-title-section">
-            <span class="journal-section-title" onclick="toggleJournalSection(this)">
+            <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
               <span>📝 Journal Entry Title</span>
               <span class="section-status-icon"></span>
             </span> <!-- No change here -->
@@ -1399,7 +1399,7 @@ window.globalRenderJournalSectionNav = function(r, draft, sectionsConfig) {
   navContainer.innerHTML = sectionsConfig.map(section => {
     if (section.conditional && !section.conditional(r)) return ''; // Skip section if its conditional is not met
     const isCompleted = section.check(draft, r);
-    return `<button class="section-nav-btn ${isCompleted ? 'completed' : ''}" style="border-color: ${section.color};" onclick="window.navigateToJournalSection('${section.id}')"><span>${section.icon}</span><small>${section.label}</small>${isCompleted ? '<span class="completion-icon">✅</span>' : ''}</button>`;
+    return `<button class="section-nav-btn ${isCompleted ? 'completed' : ''}" style="border-color: ${section.color};" onclick="window.globalNavigateToJournalSection('${section.id}')"><span>${section.icon}</span><small>${section.label}</small>${isCompleted ? '<span class="completion-icon">✅</span>' : ''}</button>`;
   }).join('');
 };
 window.renderJournalSectionNav = globalRenderJournalSectionNav;
