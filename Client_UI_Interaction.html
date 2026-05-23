@@ -2424,12 +2424,12 @@ function globalOpenTeamQuickEditor(event) {
   modalBody.innerHTML = `
     <div style="padding: 15px;">
       <!-- Real-time Balance Bar -->
-      <div style="margin-bottom: 25px; background: rgba(0,0,0,0.25); padding: 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+      <div style="margin-bottom: 25px; background: rgba(0,0,0,0.25); padding: 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
         <div style="display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; color: #666; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">
-          <span>Weight Distribution</span>
+          <span>⚖️ Weight Distribution</span>
           <span style="color: var(--accent);"><span id="total-crew-weight">${totalWeight.toFixed(1)}</span> kg TOTAL</span>
         </div>
-        <div style="height: 10px; background: rgba(255,255,255,0.03); border-radius: 5px; overflow: hidden; display: flex; border: 1px solid rgba(255,255,255,0.05);">
+        <div style="height: 12px; background: rgba(255,255,255,0.03); border-radius: 6px; overflow: hidden; display: flex; border: 1px solid rgba(255,255,255,0.05);">
           <div id="hiker-bar" style="width: ${hikerPct}%; background: var(--accent); transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 15px rgba(52, 152, 219, 0.3);"></div>
           <div id="dog-bar" style="width: ${dC ? dogPct : 0}%; background: #9b59b6; transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 15px rgba(155, 89, 182, 0.3);"></div>
         </div>
@@ -2440,41 +2440,57 @@ function globalOpenTeamQuickEditor(event) {
       </div>
 
       <!-- Hiker Config -->
-      <div style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.2); padding: 20px; border-radius: 20px; position: relative; overflow: hidden;">
-        <div style="position: absolute; right: -5px; top: -10px; font-size: 70px; opacity: 0.03; pointer-events: none; transform: rotate(10deg);">👤</div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <label style="margin:0; font-size: 10px; color: var(--accent); font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">Hiker Biometrics</label>
-          <span style="font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="user-weight-display">${uW}</span><small style="font-size: 11px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
+      <div style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.2); padding: 22px; border-radius: 24px; position: relative; overflow: hidden;">
+        <div style="position: absolute; right: -5px; top: -10px; font-size: 80px; opacity: 0.03; pointer-events: none; transform: rotate(10deg);">👤</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <label style="margin:0; font-size: 11px; color: var(--accent); font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">👤 Hiker Biometrics</label>
+          <span style="font-size: 24px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="user-weight-display">${uW}</span><small style="font-size: 12px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
         </div>
-        <input type="range" id="quick-user-weight" 
-               min="${WEIGHT_SETTINGS.USER.MIN}" max="${WEIGHT_SETTINGS.USER.MAX}" step="${WEIGHT_SETTINGS.USER.STEP}" 
-               value="${uW}" class="log-slider" 
-               oninput="window._updateCrewBiometricsUI()">
+        <div style="display: flex; align-items: center; gap: 12px;">
+           <span style="font-size: 14px; opacity: 0.3;">🪶</span>
+           <input type="range" id="quick-user-weight" 
+                  min="${WEIGHT_SETTINGS.USER.MIN}" max="${WEIGHT_SETTINGS.USER.MAX}" step="${WEIGHT_SETTINGS.USER.STEP}" 
+                  value="${uW}" class="log-slider" style="flex: 1; margin: 0;"
+                  oninput="window._updateCrewBiometricsUI()">
+           <span style="font-size: 14px; opacity: 0.3;">⚖️</span>
+        </div>
       </div>
 
       <!-- Dog Config -->
-      <div id="quick-dog-box" class="${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(155, 89, 182, 0.2); padding: 20px; border-radius: 20px; position: relative; overflow: hidden;">
-        <div style="position: absolute; right: -5px; top: -10px; font-size: 70px; opacity: 0.03; pointer-events: none; transform: rotate(-10deg);">🐕</div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <label style="margin:0; font-size: 10px; color: #9b59b6; font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">Canine Partner</label>
-          <span style="font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="dog-weight-display">${dW}</span><small style="font-size: 11px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
+      <div id="quick-dog-box" class="${!dC ? 'hidden' : ''}" style="margin-bottom: 25px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.1), rgba(0,0,0,0.3)); border: 1px solid rgba(155, 89, 182, 0.2); padding: 22px; border-radius: 24px; position: relative; overflow: hidden;">
+        <div style="position: absolute; right: -5px; top: -10px; font-size: 80px; opacity: 0.03; pointer-events: none; transform: rotate(-10deg);">🐕</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <label style="margin:0; font-size: 11px; color: #9b59b6; font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;">🐕 Canine Partner</label>
+          <span style="font-size: 24px; font-weight: 900; color: #fff; letter-spacing: -0.5px;"><span id="dog-weight-display">${dW}</span><small style="font-size: 12px; opacity: 0.4; margin-left: 4px; font-weight: 800;">kg</small></span>
         </div>
-        <input type="range" id="quick-dog-weight" 
-               min="${WEIGHT_SETTINGS.DOG.MIN}" max="${WEIGHT_SETTINGS.DOG.MAX}" step="${WEIGHT_SETTINGS.DOG.STEP}" 
-               value="${dW}" class="log-slider" 
-               oninput="window._updateCrewBiometricsUI()">
-        <div style="font-size: 9px; color: #666; margin-top: 10px; font-style: italic; line-height: 1.4;">Metabolic demand scales with body mass. Accurate weights ensure safe hydration planning.</div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+           <span style="font-size: 14px; opacity: 0.3;">🐩</span>
+           <input type="range" id="quick-dog-weight" 
+                  min="${WEIGHT_SETTINGS.DOG.MIN}" max="${WEIGHT_SETTINGS.DOG.MAX}" step="${WEIGHT_SETTINGS.DOG.STEP}" 
+                  value="${dW}" class="log-slider" style="flex: 1; margin: 0;"
+                  oninput="window._updateCrewBiometricsUI()">
+           <span style="font-size: 14px; opacity: 0.3;">⚖️</span>
+        </div>
+        <div style="font-size: 10px; color: #777; margin-top: 12px; font-style: italic; line-height: 1.5; display: flex; gap: 8px; align-items: flex-start;">
+          <span style="font-style: normal;">🐾</span>
+          <span>Metabolic demand scales with body mass. Accurate weights ensure safe hydration planning.</span>
+        </div>
       </div>
 
       <!-- System Prompt -->
-      <div style="margin-bottom: 25px; background: rgba(255,255,255,0.02); padding: 14px; border-radius: 12px; text-align: center; border: 1px dashed rgba(255,255,255,0.1);">
-        <span style="font-size: 10px; color: #777; font-weight: 600; letter-spacing: 0.5px;">Biometric data is used to calculate personalized energy & hydration requirements.</span>
+      <div style="margin-bottom: 30px; background: rgba(255,255,255,0.02); padding: 16px; border-radius: 14px; text-align: center; border: 1px dashed rgba(255,255,255,0.05); display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 20px;">💡</span>
+        <span style="font-size: 11px; color: #777; font-weight: 600; letter-spacing: 0.4px; text-align: left; line-height: 1.4;">Biometric data is used to calculate personalized energy & hydration requirements for the team.</span>
       </div>
 
       <!-- Final Actions -->
-      <div style="display: flex; gap: 10px;">
-        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; height: 56px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 1px;">DISCARD</button>
-        <button onclick="globalSaveCrewQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 16px; height: 56px; margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);">CONFIRM DETAILS</button>
+      <div style="display: flex; gap: 12px;">
+        <button onclick="globalCloseWebAppModal()" style="flex:1; background: rgba(255,255,255,0.05); color: #aaa; border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; height: 58px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+          <span>❌</span> DISCARD
+        </button>
+        <button onclick="globalSaveTeamQuickEditor()" style="flex:2; background: var(--accent); color: #fff; border-radius: 18px; height: 58px; margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 1.5px; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4); display: flex; align-items: center; justify-content: center; gap: 8px;">
+          <span>✅</span> CONFIRM DETAILS
+        </button>
       </div>
     </div>
   `;
