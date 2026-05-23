@@ -4,10 +4,10 @@
   <h3 style="margin-top:0;">1. Trip Profile 🏔️</h3>
   <label>Select Activity</label>
   <div id="activity-opts" class="option-grid">
-    <div class="option-opt active" data-value="Walk 🚶" onclick="setActivity('Walk 🚶')"><span>🚶</span>Walk<small>⚡ LOW</small></div>
-    <div class="option-opt" data-value="Hiking 🏔️" onclick="setActivity('Hiking 🏔️')"><span>🏔️</span>Hike<small>⚡⚡ MOD</small></div>
-    <div class="option-opt" data-value="Cycling 🚴" onclick="setActivity('Cycling 🚴')"><span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div>
-    <div class="option-opt" data-value="Running 🏃" onclick="setActivity('Running 🏃')"><span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div> 
+    <div class="option-opt active" data-value="Walk 🚶" onclick="globalSetActivity('Walk 🚶')"><span>🚶</span>Walk<small>⚡ LOW</small></div>
+    <div class="option-opt" data-value="Hiking 🏔️" onclick="globalSetActivity('Hiking 🏔️')"><span>🏔️</span>Hike<small>⚡⚡ MOD</small></div>
+    <div class="option-opt" data-value="Cycling 🚴" onclick="globalSetActivity('Cycling 🚴')"><span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div>
+    <div class="option-opt" data-value="Running 🏃" onclick="globalSetActivity('Running 🏃')"><span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div> 
   </div>
   <select id="act-in" class="hidden">
     <option value="Walk 🚶">Walk 🚶</option>
@@ -22,8 +22,8 @@
     <div class="input-badge"><input id="user-weight-in" type="number" value="68"><span class="unit-text">kg</span></div>
   </div>
   <div class="option-grid" style="grid-template-columns: 1fr 1fr; margin: 20px 0;">
-    <div class="option-opt" id="dog-no-btn" onclick="setDogComing(false)"><span>👤</span> Solo Trip</div>
-    <div class="option-opt" id="dog-yes-btn" onclick="setDogComing(true)"><span>🐶</span> Dog Coming</div>
+    <div class="option-opt" id="dog-no-btn" onclick="globalSetDogComing(false)"><span>👤</span> Solo Trip</div>
+    <div class="option-opt" id="dog-yes-btn" onclick="globalSetDogComing(true)"><span>🐶</span> Dog Coming</div>
   </div>
   <input type="checkbox" id="dog-coming" class="hidden" checked>
 
@@ -34,7 +34,7 @@
     </div>
   </div>
   <div class="nav-buttons">
-    <button class="btn-secondary" onclick="changeStep(0)">🏠 Home</button>
-    <button onclick="changeStep(2)">Next: Location →</button>
+    <button class="btn-secondary" onclick="globalChangeStep(0)">🏠 Home</button>
+    <button onclick="globalChangeStep(2)">Next: Location →</button>
   </div>
 </div>

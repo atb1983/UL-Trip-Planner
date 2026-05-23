@@ -103,7 +103,6 @@ window.addEventListener('load', function() {
         if (loader) loader.classList.add('hidden'); // Hide loader
         if (setupView) setupView.classList.remove('hidden');
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
-        if (showDashboard) globalRefreshDashboardExtras();
         _updateDashboardDynamicGreeting();
       } else {
         // Restore mission parameters from localStorage, falling back to server defaults
@@ -163,7 +162,6 @@ window.addEventListener('load', function() {
               const setupView = document.getElementById('setup-view');
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
-              globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
               globalUpdateActiveMissionBadgeVisibility();
               _updateDashboardDynamicGreeting();
@@ -190,7 +188,6 @@ window.addEventListener('load', function() {
               updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
-              globalRefreshDashboardExtras();
               globalDisplayMissionCompletedStatus();
           globalInitializeDashboardStickyState();
               globalUpdateActiveMissionBadgeVisibility();
@@ -203,7 +200,6 @@ window.addEventListener('load', function() {
           if (setupView) setupView.classList.remove('hidden');
           if (showDashboard) globalChangeStep(0);
           else globalChangeStep(1); 
-          globalRefreshDashboardExtras();
           globalDisplayMissionCompletedStatus();
           globalInitializeDashboardStickyState();
           updateActiveMissionSummaryCard(null);
@@ -441,8 +437,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       localStorage.removeItem('journal_draft'); // New plan, new journal
       window.completedTabConfettiFired = false; // Reset confetti flag
       missionReadyToastFired = false; // Reset introductory gear dialog flag
-      google.script.run
-        .withFailureHandler(globalHandleGlobalError)
   } else {
     // Subtle UI feedback for loadout change
     const miniLoader = document.getElementById('loadout-mini-loader');
@@ -522,7 +516,6 @@ function updateActiveMissionSummaryCard(r) {
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
-    globalRefreshDashboardExtras();
     return;
   }
 
@@ -589,7 +582,6 @@ function updateActiveMissionSummaryCard(r) {
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);
-  globalRefreshDashboardExtras();
 }
 
 /**
@@ -680,11 +672,15 @@ function globalRefreshDashboardExtras() {
     `;
   }
 
-  // Show Inspiration Card via Isolated Component
+
+  // Safely invoke the inspiration engine if available
   if (typeof window.globalGenerateInspiration === 'function') {
     window.globalGenerateInspiration(hasLastAdventure);
+  } else {
+    console.warn("> [DASHBOARD] globalGenerateInspiration is not available in the current context.");
   }
 }
+
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 
 let dashboardCountdownInterval = null;

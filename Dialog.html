@@ -41,18 +41,18 @@
   <?!= include('Global_Journal_Utils'); ?>
   <?!= include('Global_Animation_Effects'); ?>
 
-  <div id="global-menu-overlay" class="modal-overlay hidden" onclick="toggleGlobalMenu()">
+  <div id="global-menu-overlay" class="modal-overlay hidden" onclick="globalToggleGlobalMenu()">
     <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h3>🛠️ SYSTEM OPTIONS</h3>
-        <span class="modal-close" onclick="toggleGlobalMenu()">&times;</span>
+        <span class="modal-close" onclick="globalToggleGlobalMenu()">&times;</span>
       </div>
       <div class="menu-list">
-        <button class="menu-item" onclick="handleMenuAction('packwizard')"><span class="menu-icon">🔗</span> Open PackWizard</button>
-        <button class="menu-item" onclick="handleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial Outlook</button>
-        <button class="menu-item" onclick="handleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
-        <button class="menu-item" onclick="handleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
-        <button class="menu-item" onclick="handleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('packwizard')"><span class="menu-icon">🔗</span> Open PackWizard</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial Outlook</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
         <div class="menu-divider"></div>
         <div id="storage-usage-container" style="padding: 10px 16px; font-size: 10px; background: rgba(255,255,255,0.02); border-radius: 8px; margin: 4px 0;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
