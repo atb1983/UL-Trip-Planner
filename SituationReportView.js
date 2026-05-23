@@ -23,39 +23,131 @@ const SituationReportView = {
   },
 
   /**
-   * Renders a visually striking "Inspiration" card for the next trip suggestion.
+   * Renders the CSS required for the high-end inspiration feature.
    */
-  renderInspirationCard(loc) {
-    if (!loc) return "";
+  renderInspirationStyles() {
     const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
-    const bgImg = loc.img || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600";
+    return `
+      <style>
+        .insp-highlight-act { color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
+        .insp-highlight-val { color: #2ecc71; font-weight: 800; background: rgba(46, 204, 113, 0.15); padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(46, 204, 113, 0.2); }
+        .insp-highlight-loc { color: ${navColor}; font-weight: 800; border-bottom: 1px dashed rgba(52, 152, 219, 0.4); }
+        .insp-highlight-time { color: #f1c40f; font-weight: 700; font-size: 0.85em; text-transform: uppercase; }
+
+        .inspiration-travel-pill {
+          background: rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(4px);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 12px;
+          padding: 2px 8px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #eee;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        
+        .featured-inspiration-card {
+          width: 100%;
+          box-sizing: border-box;
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          min-height: 185px;
+          border-radius: 16px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+          transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+          background-color: #000;
+          background-size: cover;
+          background-position: center;
+          cursor: pointer;
+          overflow: hidden;
+          animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .insp-text-container {
+          width: 100%;
+          background: linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.7) 60%, transparent 100%);
+          padding: 60px 20px 20px 20px;
+          box-sizing: border-box;
+          z-index: 1;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 15px;
+        }
+
+        .insp-badge {
+          position: absolute; top: 15px; left: 15px;
+          font-size: 9px; font-weight: 900; color: #fff;
+          background: rgba(52, 152, 219, 0.7);
+          padding: 5px 14px; border-radius: 20px;
+          backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2);
+          letter-spacing: 1.2px; z-index: 2; text-transform: uppercase;
+        }
+
+        .insp-cta-btn {
+          background: rgba(255, 255, 255, 0.1);
+          color: #fff; padding: 8px 18px; border-radius: 10px;
+          font-size: 10px; font-weight: 900; text-transform: uppercase;
+          letter-spacing: 1px; border: 1px solid rgba(255, 255, 255, 0.15);
+          transition: 0.3s;
+        }
+
+        .featured-inspiration-card:hover { transform: translateY(-4px); border-color: ${navColor}; }
+        .featured-inspiration-card:hover .insp-cta-btn { background: ${navColor}; border-color: transparent; box-shadow: 0 0 20px ${navColor}66; }
+
+        @keyframes inspEntrance {
+          from { opacity: 0; transform: translateY(10px) scale(0.98); filter: blur(10px); }
+          to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+
+        .insp-loader {
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          min-height: 185px; width: 100%; background: rgba(255, 255, 255, 0.03);
+          border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; margin-bottom: 20px;
+        }
+      </style>`;
+  },
+
+  /**
+   * Renders a Striking Featured Inspiration Card.
+   */
+  renderInspirationCard(choice) {
+    if (!choice) return "";
+    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
+    const escapedName = choice.place.name.replace(/'/g, "\\'");
+    const escapedAct = choice.activity.replace(/'/g, "\\'");
+    const travelHtml = choice.travelLabel || "";
     
-    // Ensure name is safe for JS calls
-    const escapedName = (loc.name || "Unknown").replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-    const lat = loc.lat || 0;
-    const lon = loc.lon || 0;
+    // If location coords are missing, pass null so the click handler triggers geocoding
+    const lat = choice.place.lat || 'null';
+    const lon = choice.place.lon || 'null';
 
     return `
-      <div class="inspiration-card dashboard-card-animate" 
-           onclick="if(window.globalSelectLocation) { window.globalSelectLocation('${escapedName}', ${lat}, ${lon}); } else if(window.selectBucketLocation) { window.selectBucketLocation('${escapedName}', ${lat}, ${lon}); }"
-           style="position: relative; border-radius: 12px; overflow: hidden; height: 165px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: #000; margin-top: 5px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
-        <div style="position: absolute; inset: 0; background-image: url('${bgImg}'); background-size: cover; background-position: center; transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);" class="inspiration-bg"></div>
-        <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 50%, transparent 100%);"></div>
-        
-        <div style="position: absolute; top: 12px; left: 12px; background: ${navColor}; color: #fff; font-size: 8px; font-weight: 900; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 1.5px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 2;">💡 TRIP INSPIRATION</div>
-        
-        <div style="position: absolute; bottom: 15px; left: 15px; right: 15px; z-index: 2;">
-          <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); letter-spacing: -0.5px;">${loc.name}</div>
-          <div style="font-size: 11px; color: rgba(255,255,255,0.8); margin-top: 6px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500;">
-            ${loc.details || 'How about a trip to this location next? Start planning with a single tap.'}
+      <div class="featured-inspiration-card" 
+           style="background-image: url('${choice.img}');" 
+           onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')">
+        <div class="insp-badge">${choice.badge}</div>
+        <div class="insp-text-container">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 8px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
+              ${choice.fromTo || 'ADVENTURE OPPORTUNITY'}
+            </div>
+            <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2;">
+              ${choice.icon} ${choice.text}
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; margin-top: 2px;">
+              ${travelHtml}
+            </div>
           </div>
+          <div class="insp-cta-btn">PLAN ⮕</div>
         </div>
+        <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Refresh">🔄</div>
       </div>
-      <style>
-        .inspiration-card:hover .inspiration-bg { transform: scale(1.1) rotate(1deg); }
-        .inspiration-card:hover { border-color: ${navColor}; transform: translateY(-2px); box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
-        .inspiration-card:active { transform: scale(0.98); transition: 0.1s; }
-      </style>
     `;
   },
 

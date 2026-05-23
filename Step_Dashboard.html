@@ -48,7 +48,10 @@
     </div>
 
     <!-- Trip Inspiration Section (First Step) -->
-    <div id="dashboard-inspiration-container" style="margin-bottom: 25px; text-align: left;"></div>
+    <div id="dashboard-inspiration-container" style="margin-bottom: 25px; text-align: left;">
+      <?!= SituationReportView.renderInspirationStyles(); ?>
+      <div id="inspiration-slot"></div>
+    </div>
 
     <!-- Management Grid: Active only when idle -->
     <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr;">
