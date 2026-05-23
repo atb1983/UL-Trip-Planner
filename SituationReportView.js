@@ -55,6 +55,7 @@ const SituationReportView = {
           </div>
           <div class="insp-cta-btn">PLAN ⮕</div>
         </div>
+        <div onclick="window.globalOpenInspirationSettings(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Settings">⚙️</div>
         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Refresh">🔄</div>
       </div>
     `;
