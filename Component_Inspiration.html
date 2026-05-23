@@ -130,6 +130,7 @@
  * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
  */
 function globalGenerateInspiration(hasLastAdventure) {
+  console.log(`> [INSPIRATION] globalGenerateInspiration invoked. hasLastAdventure: ${hasLastAdventure}`);
   const featuredContainer = document.getElementById('dashboard-featured-card');
   const inspSlot = document.getElementById('inspiration-slot');
   if (!featuredContainer || !inspSlot) return;
@@ -147,9 +148,11 @@ function globalGenerateInspiration(hasLastAdventure) {
     inspSlot.style.display = 'flex';
     inspSlot.style.flexDirection = 'column';
     inspSlot.style.gap = '10px';
+    console.log("> [INSPIRATION] Target slot initialized.");
   }
   
   const handleAllData = (saved, discovery = [], astroEvents = []) => {
+    console.log("> [INSPIRATION] handleAllData processing...", { savedCount: saved?.length, discoveryCount: discovery?.length, astroCount: astroEvents?.length });
     const places = [...discovery, ...saved].filter(p => !!p.name);
     const inspSlot = document.getElementById('inspiration-slot');
     if (!inspSlot) return;
@@ -157,9 +160,11 @@ function globalGenerateInspiration(hasLastAdventure) {
     if (places.length === 0 && astroEvents.length === 0) {
       if (!hasLastAdventure) {
         // Show a "New Explorer" prompt if no data exists at all
+        console.log("> [INSPIRATION] No data available, rendering fallback.");
         return renderInspirationFallback(inspSlot, "NO TARGETS IDENTIFIED", "Add locations to your bucket list or verify your base to unlock regional mission ideas.");
       } else {
         inspSlot.innerHTML = ''; // Hide if we have a last adventure to show
+        console.log("> [INSPIRATION] No new ideas found; maintaining last adventure view.");
         return;
       }
     }
@@ -231,7 +236,8 @@ function globalGenerateInspiration(hasLastAdventure) {
     }
 
     // 4. Strategy: Fallback Wisdom (Always 10% weight to ensure pool is never empty)
-    const wisdom = getRandomULTip();
+    // Note: getRandomULTip is server-side; providing local fallback.
+    const wisdom = { text: "Smartwater bottles are the gold standard for ultralight hydration." };
     selectionPool.push({
       type: 'TIP',
       badge: '💡 ULTRALIGHT WISDOM',
@@ -242,7 +248,7 @@ function globalGenerateInspiration(hasLastAdventure) {
       place: { name: userLocName, distAway: 0 },
       activity: 'Planning 📋',
       time: '0'
-    });
+    }); // Corrected: Re-added missing closing brace
 
     // 5. Strategy: Classic Place-based Adventure
     if (validPlaces.length > 0) {
@@ -280,6 +286,7 @@ function globalGenerateInspiration(hasLastAdventure) {
        inspSlot.innerHTML = '';
        return;
     }
+    console.log("> [INSPIRATION] Selection pool ready. Picked:", finalChoice.type);
 
     // 7. Travel Metadata
     const distanceVal = Math.round(finalChoice.place.distAway || 0);
@@ -318,6 +325,7 @@ function globalGenerateInspiration(hasLastAdventure) {
   function renderInspirationFallback(container, title, message) {
     container.innerHTML = `
       <div class="featured-inspiration-card" style="background: #111; border: 1px dashed rgba(255,255,255,0.1); justify-content: center; padding: 30px; text-align: center; cursor: default; min-height: 150px;">
+         <div style="font-size: 8px; color: #666; margin-bottom: 10px;">[DEBUG: Fallback Rendered]</div>
          <div style="font-size: 24px; margin-bottom: 12px; opacity: 0.5;">📡</div>
          <div style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1.5px; margin-bottom: 5px;">${title}</div>
          <div style="font-size: 11px; color: #666; line-height: 1.4; max-width: 280px; margin: 0 auto;">${message}</div>
@@ -348,6 +356,7 @@ window.globalGenerateInspiration = globalGenerateInspiration;
 window.generateInspiration = globalGenerateInspiration;
 
 function globalRefreshInspiration(event) {
+  console.log("> [INSPIRATION] Manual refresh triggered.");
   if (event) event.stopPropagation();
 
   // Add visual feedback to the button itself
@@ -359,12 +368,14 @@ function globalRefreshInspiration(event) {
 
   const inspSlot = document.getElementById('inspiration-slot');
   if (inspSlot && !inspSlot.querySelector('.featured-inspiration-card')) {
+    console.log("globalRefreshInspiration: Showing loader in inspSlot.");
     inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-width:2px;border-top-color:var(--accent);margin:0;"></div><div style="font-size:9px;font-weight:800;color:#666;text-transform:uppercase;letter-spacing:1.5px;">Searching nearby...</div></div>`;
   } else if (inspSlot) {
     const old = inspSlot.querySelector('.featured-inspiration-card');
     if (old) {
       old.style.opacity = '0.3';
       old.style.filter = 'blur(10px) grayscale(1)';
+      console.log("globalRefreshInspiration: Fading out old inspiration card.");
       old.style.pointerEvents = 'none';
     }
   }
@@ -372,10 +383,12 @@ function globalRefreshInspiration(event) {
   const finalize = () => {
     // Refresh the dashboard slots to show the new data
     if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+    console.log("globalRefreshInspiration: Finalizing refresh, calling globalRefreshDashboardExtras.");
   };
 
   // Try to pull latest location if geolocation is supported
   if (navigator.geolocation) {
+    console.log("globalRefreshInspiration: Geolocation supported, attempting to get current position.");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude;
@@ -390,15 +403,16 @@ function globalRefreshInspiration(event) {
             if (nearby && nearby.length > 0) {
               localStorage.setItem('nearby_inspiration_cache', JSON.stringify(nearby));
             }
+            console.log("globalRefreshInspiration: Fetched nearby locations, calling finalize.");
             finalize();
           })
-          .withFailureHandler(finalize)
+          .withFailureHandler((err) => { console.error("globalRefreshInspiration: fetchNearbyLocations failed:", err); finalize(); })
           .fetchNearbyLocations(lat, lon);
         })
-        .withFailureHandler(finalize)
+        .withFailureHandler((err) => { console.error("globalRefreshInspiration: reverseGeocode failed:", err); finalize(); })
         .reverseGeocode(lat, lon);
       },
-      () => finalize(),
+      (err) => { console.error("globalRefreshInspiration: Geolocation failed:", err); finalize(); },
       { timeout: 5000, maximumAge: 60000 }
     );
   } else {

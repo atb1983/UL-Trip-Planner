@@ -289,36 +289,6 @@ class MockWeatherProvider extends BaseWeatherProvider {
     return slot;
   }
 
-  _generateManualHourlyData(manualBaseTemp, startDt, sunriseRaw, sunsetRaw, moonPhase) {
-    const provider = new MockWeatherProvider();
-    // Generate 48 hours instead of 24 to support "Tomorrow" starts in manual mode
-    const hourly48 = [];
-    for(let i=0; i<48; i++) {
-      const hourDt = startDt + (i * 3600);
-      const hourVal = new Date(hourDt * 1000).getHours();
-      const isDay = hourVal >= 6 && hourVal < 20;
-      const temp = manualBaseTemp + 4 * Math.sin((hourVal - 14) * Math.PI / 12);
-      const uvi = isDay ? Math.max(0, Math.round(5 + 5 * Math.sin((hourVal - 12) * Math.PI / 12))) : 0;
-
-      hourly48.push({
-        dt: hourDt,
-        slot: {
-          temp: Math.round(temp),
-          feel: Math.round(temp) + "°C",
-          wind: 5,
-          windDeg: 0,
-          rain: 0,
-          clouds: 10,
-          uvi: uvi,
-          humidity: 70,
-          condition: "Clear"
-        },
-        time: new Date(hourDt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        delta: i
-      });
-    }
-    return hourly48;
-  }
   reverseGeocode(lat, lon) { return "Mock City, MC"; }
 }
 
