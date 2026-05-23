@@ -7,11 +7,14 @@ const LunarPhasePresenter = {
   /**
    * RPC logic to generate a detailed 60-day lunar forecast for LunarPhaseDialog.
    */
-  getLunarForecastData(location = null, mode = null) {
+  getLunarForecastData(locationInfo = null, mode = null) {
     try {
-      console.log(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${location || 'Session'} (Dialog 2)`);
+      // Normalize input for display consistency
+      const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
+
+      console.log(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${name || 'Session'} (Dialog 2)`);
       
-      const config = this.getDialogConfig(location, mode);
+      const config = this.getDialogConfig(name, mode);
       const forecast = [];
       const nowTs = Math.floor(Date.now() / 1000);
 

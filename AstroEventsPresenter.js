@@ -7,13 +7,21 @@ const AstroEventsPresenter = {
   /**
    * RPC logic to fetch astronomical events for the UI.
    */
-  getForecast(location = null, mode = null) {
+  getForecast(locationInfo = null, mode = null, forceRefresh = false) {
     try {
-      console.log(`> [ASTRO-PRESENTER] Fetching events for ${location || 'Session Loc'}`);
+      // Normalize input: handle both legacy string and new location object
+      const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
+      const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
+      const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
+
+      console.log(`> [ASTRO-PRESENTER] Fetching events for ${name || 'Session Loc'}`);
       
-      const config = this.getDialogConfig(location, mode);
+      const config = this.getDialogConfig(name, mode);
+      const effectiveLat = lat ?? config.coords.lat;
+      const effectiveLon = lon ?? config.coords.lon;
+
       const service = ServiceRegistry.getAstroEventsService();
-      const serviceResponse = service.fetchEvents(config.location, new Date(), 180, config.weatherMode) || { events: [] };
+      const serviceResponse = service.fetchEvents({ name: config.location, lat: effectiveLat, lon: effectiveLon }, new Date(), 180, config.weatherMode, forceRefresh) || { events: [] };
       const rawEvents = serviceResponse.events || [];
       const lastUpdated = serviceResponse.lastUpdated;
       const isMock = serviceResponse.isMock;
