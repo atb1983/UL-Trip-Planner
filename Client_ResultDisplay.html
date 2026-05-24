@@ -648,7 +648,7 @@ function _renderValueAsPackable(val, sectionKey = 'other', containerId = '') {
   const parts = val.toString().split(" + ");
   
   // Map the UI section to a technical data category for styling
-  const catMapping = { 'clothing': 'Clothing', 'dog': 'Dog Gear', 'sleep': 'Sleep System', 'nutrition': 'nutrition', 'essentials': 'base' };
+  const catMapping = { 'clothing': 'Clothing', 'dog': 'Pet Gear', 'sleep': 'Sleep System', 'nutrition': 'nutrition', 'essentials': 'base' };
   const category = catMapping[sectionKey] || 'other';
 
   return parts.map(part => {
@@ -734,8 +734,8 @@ function globalUpdateNutrition(r) { // Global function
   html += renderNutRow("⚡ Electrolytes", ["electrolyte"], `${m.tabsPerLiter} tabs / L`);
   
   if (r.dogComing) {
-    html += renderNutRow("🐶 Water (Dog)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
-    html += renderNutRow("🦴 Food (Dog)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
+    html += renderNutRow("🐾 Water (Pet)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
+    html += renderNutRow("🦴 Food (Pet)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
   }
 
   html += window.globalRenderCustomItemsForSection('nutrition');

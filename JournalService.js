@@ -39,7 +39,7 @@ const JournalService = {
       // Define trip-aligned category order and colors
       const categories = [
         { id: 'clothing', label: '🧥 CLOTHING', color: THEME.PALETTE.ORANGE },
-        { id: 'dog', label: '🐶 CANINE GEAR', color: THEME.PALETTE.PURPLE_MAIN },
+        { id: 'dog', label: '🐾 PET GEAR', color: THEME.PALETTE.PURPLE_MAIN },
         { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: THEME.PALETTE.VIOLET },
         { id: 'nutrition', label: '🍎 NUTRITION & HYDRATION', color: THEME.PALETTE.GREEN },
         { id: 'safety', label: '🩹 CARE & SAFETY', color: THEME.PALETTE.RED },
@@ -269,7 +269,7 @@ const JournalService = {
 
       const categories = [
         { id: 'clothing', label: '🧥 CLOTHING', color: '#e67e22' },
-        { id: 'dog', label: '🐶 CANINE GEAR', color: '#9b59b6' },
+        { id: 'dog', label: '🐾 PET GEAR', color: '#9b59b6' },
         { id: 'sleep', label: '🛌 SLEEP SYSTEM', color: '#8b5cf6' },
         { id: 'nutrition', label: '🍎 NUTRITION', color: '#2ecc71' },
         { id: 'safety', label: '🩹 SAFETY & MEDICAL', color: '#e74c3c' },
