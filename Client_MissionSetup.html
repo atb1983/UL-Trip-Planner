@@ -135,6 +135,16 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
+      // Render standardized Location Component for Setup Step 1
+      const locSlot = document.getElementById('main-loc-input-slot');
+      if (locSlot && typeof globalGetLocationInputHtml === 'function') {
+        locSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'loc' });
+        globalInitLocationComponent('loc', (res) => {
+          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
+          localStorage.setItem('user_location_name', res.name);
+        });
+      }
+
       const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
       if (window.isMissionLocked && deployedAtFromLocalStorage) {
         if (state.result) state.result.deployedAt = deployedAtFromLocalStorage;
@@ -185,7 +195,6 @@ window.addEventListener('load', function() {
             } catch(e) {}
           }
 
-          globalToggleClearBtn();
           globalSetForecastSource(p.weatherMode || "live"); // No change here
           globalSetStartDate(p.startDate || "0");
           globalSetDuration(p.duration || "quick");
@@ -266,18 +275,7 @@ window.addEventListener('load', function() {
           globalUpdateActiveMissionBadgeVisibility();
           globalGenerateInspiration(!!lastApiResult);
         }
-      }
-
-      // Initialize Shared Location Detection for Step 2 with hydrated verification metadata
-      if (typeof globalInitLocationDetection === 'function') {
-        const locIcon = document.getElementById('loc-input-type-icon');
-        const locValidate = document.getElementById('loc-validate-btn');
-        const locGps = document.getElementById('gps-btn');
-        
-        globalInitLocationDetection(locIn, locIcon, locValidate, locGps, (res) => {
-          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
-          localStorage.setItem('user_location_name', res.name);
-        });
+        if (locIn && typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
       }
     }) // No change here
     .withFailureHandler(globalHandleGlobalError)

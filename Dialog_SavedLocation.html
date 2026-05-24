@@ -364,14 +364,7 @@
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
         <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
-        <div style="display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.6); padding: 4px 12px; border-radius: 12px; border: 1px solid #333; height: 48px;">
-          <span id="modal-input-type-icon" style="opacity: 0.5; font-size: 16px; margin-left: 4px; transition: all 0.3s ease;">🔍</span>
-          <input type="text" id="modalRefInput" placeholder="Enter city or coordinates..." aria-label="Search center" style="flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 0;" oninput="window.globalBucketActions.globalHandleCenterChange(this.value)">
-          <span id="modal-clear-ref" onclick="document.getElementById('modalRefInput').value=''; this.style.display='none'; window.globalBucketActions.globalHandleCenterChange('');" style="cursor: pointer; font-size: 18px; color: #555; display: none;" title="Clear input">&times;</span>
-          <div style="width: 1px; height: 20px; background: #222; margin: 0 5px;"></div>
-          <span id="modal-gps-trigger" style="cursor: pointer; font-size: 20px; color: #3498db;" title="Sync Adventure Base with Current GPS">𖦏</span>
-          <button id="modalRefValidate" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
-        </div>
+        <div id="base-loc-input-slot"></div>
     </div>
 
 
@@ -390,13 +383,7 @@
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved" class="hidden">
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
-        <div class="input-group" style="align-items: center; background: transparent; border: none; padding: 0; gap: 10px;">
-          <label class="input-label" for="locationInput"><span id="locationInputIcon">📍</span> Your new location</label>
-          <div class="input-group" style="flex:1; background: rgba(0, 0, 0, 0.6); border: 1px solid #333; border-radius: 10px; padding: 4px;">
-          <input type="text" id="locationInput" placeholder="e.g. Patagonia, CL" aria-label="New location name" onkeydown="if(event.key==='Enter') window.globalBucketActions.globalAdd()">
-          <button class="btn-add" id="btnAdd" onclick="window.globalBucketActions.globalAdd()" title="Add this location to favorites">➕ ADD</button>
-          </div>
-        </div>
+        <div id="add-favorite-loc-slot"></div>
       </div>
 
       <div class="toolbar">
@@ -703,30 +690,22 @@
             }
           }
 
-          // 2. Initialize Reusable Location Detection Components
-          const initLoc = window.globalInitLocationDetection || window.parent?.globalInitLocationDetection;
-          const modalRefIcon = document.getElementById('modal-input-type-icon');
-          const modalRefValidate = document.getElementById('modalRefValidate');
-          const modalRefGps = document.getElementById('modal-gps-trigger');
-          
-          if (initLoc) initLoc(modalRefInput, modalRefIcon, modalRefValidate, modalRefGps, (res) => {
-            // Specific Base behavior: Update shared reference and re-render list
-            this.state.coords = { lat: res.lat, lon: res.lon };
-            localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
-            localStorage.setItem('user_location_name', res.name);
-            this.globalRender();
-            this.globalShowTabs();
-            // Add visual flash to the input field
-            modalRefInput.classList.add('validation-flash');
-            setTimeout(() => {
-              modalRefInput.classList.remove('validation-flash');
-            }, 1000); // Flash for 1 second
-          });
-
-          modalRefInput.addEventListener('input', () => {
-            // Hide UI if validation is broken during typing
-            if (modalRefInput.dataset.validated !== 'true') this.globalHideTabs();
-          });
+          // 2. Reference Point Component
+          const locSlot = document.getElementById('base-loc-input-slot');
+          if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
+             locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
+             
+             window.parent.globalInitLocationComponent('modalRef', (res) => {
+                this.state.coords = { lat: res.lat, lon: res.lon };
+                localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
+                localStorage.setItem('user_location_name', res.name);
+                this.globalRender();
+                this.globalShowTabs();
+             });
+             
+             // Link input changes to tab visibility
+             document.getElementById('modalRef-in')?.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
+          }
 
           // UI Sync: Ensure clear button visibility matches pre-filled state
           if (modalRefInput && modalRefInput.value) {
@@ -1249,27 +1228,32 @@ const distHtml = (dVal !== null)
           }
         },
 
-        async globalAdd() {
-          const input = document.getElementById('locationInput');
-          const btn = document.getElementById('btnAdd');
+        async globalAdd(resolvedRes = null) {
+          const input = document.getElementById('addFav-in');
+          const btn = document.getElementById('addFav-validate-btn');
           const val = input.value.trim();
-          if (!val || btn.disabled) return;
+          if (!val) return;
+          
+          if (btn.disabled && !resolvedRes) return;
 
-          const lat = input.dataset.lat ? parseFloat(input.dataset.lat) : null;
-          const lon = input.dataset.lon ? parseFloat(input.dataset.lon) : null;
+          const lat = resolvedRes ? resolvedRes.lat : (input.dataset.lat ? parseFloat(input.dataset.lat) : null);
+          const lon = resolvedRes ? resolvedRes.lon : (input.dataset.lon ? parseFloat(input.dataset.lon) : null);
 
           btn.disabled = true;
-          btn.innerHTML = `<span class="btn-spinner"></span> <span class="shimmer-text">SAVING...</span>`;
+          const originalLabel = btn.innerText;
+          btn.innerHTML = `<span class="btn-spinner"></span>`;
 
           this.server.withSuccessHandler(res => {
             if (!res || !res.success) {
               this.globalShowToast(res?.error || "Failed to process location.");
               btn.disabled = false;
-              btn.innerText = "➕ ADD";
+              btn.innerText = originalLabel;
               return;
             }
 
             input.value = '';
+            if (typeof input.syncComponentUI === 'function') input.syncComponentUI();
+
             this.globalShowToast(`✅ Saved: ${res.name}`);
             
             // Optimistic rendering: push to state and render without a server round-trip
@@ -1277,13 +1261,12 @@ const distHtml = (dVal !== null)
             this.globalRender(res.name);
             
             btn.disabled = false;
-            btn.innerText = "SAVE";
+            btn.innerText = originalLabel;
           }).withFailureHandler(err => {
             this.globalHandleRpcFailure(err, "Location Save");
-            this.globalInit(null, true);
             btn.disabled = false;
-            btn.innerText = "SAVE";
-          }).addFavoritePlaceEnriched({ name: val, lat, lon });
+            btn.innerText = originalLabel;
+          }).addFavoritePlaceEnriched({ name: resolvedRes ? resolvedRes.name : val, lat, lon });
         },
 
         globalCopy(text, msg = "Copied to clipboard!") {
