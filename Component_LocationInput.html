@@ -1,9 +1,42 @@
+<style>
+  /* Standard Tooltip behavior for the Location Input component */
+  /* This ensures it works even in isolated dialogs (like Saved Locations) that omit Styles.html */
+  .location-info-tip {
+    position: absolute !important;
+    visibility: hidden;
+    opacity: 0;
+    z-index: 1000;
+    background: #1a1a1a;
+    color: #fff;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    bottom: 125%;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+  }
+
+  .has-tooltip:hover .location-info-tip,
+  .has-tooltip.tooltip-open .location-info-tip {
+    visibility: visible !important;
+    opacity: 1 !important;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .tooltip-bottom .location-info-tip {
+    bottom: auto !important;
+    top: 110% !important;
+    transform: translateX(-50%) translateY(-5px);
+  }
+</style>
 <script>
 /**
  * Component_LocationInput.html
  * Reusable UI and logic for geocoded location input fields.
  */
-
 /**
  * Returns standardized HTML for the location input component.
  */
