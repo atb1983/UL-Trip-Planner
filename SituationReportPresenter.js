@@ -75,6 +75,13 @@ const SituationReportPresenter = {
     }
 
     const isHighIntensity = !!activity.toLowerCase().match(/run|cycling/);
+
+    // Enrich primary weather check with intensity if rain is detected
+    const checkSev = WeatherProcessingService.getWeatherSeverity(check, isHighIntensity);
+    if (check.condition && check.condition.toLowerCase().includes('rain') && checkSev.rainIntensityLabel && checkSev.rainIntensityLabel !== "None") {
+      check.condition = `${checkSev.rainIntensityLabel} Rain`;
+    }
+
     const hazards = this._scanHazards(weatherObj, check, startIdx, isHighIntensity);
     return { check, pitchingCheck, isHighIntensity, ...hazards };
   },
@@ -571,6 +578,12 @@ const SituationReportPresenter = {
 
     filteredSlots.forEach(slot => {
       const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
+
+      // Enrich slot condition with intensity if it's rain
+      if (slot.condition && slot.condition.toLowerCase().includes('rain') && sev.rainIntensityLabel && sev.rainIntensityLabel !== "None") {
+        slot.condition = `${sev.rainIntensityLabel} Rain`;
+      }
+
       const dateLabel = new Date(slot.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
       const time = new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -826,6 +839,11 @@ const SituationReportPresenter = {
       const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
       if (lastSlot && lastSlot.dt !== check.dt) {
         const retSev = WeatherProcessingService.getWeatherSeverity(lastSlot, isHighIntensity);
+
+        if (lastSlot.condition && lastSlot.condition.toLowerCase().includes('rain') && retSev.rainIntensityLabel && retSev.rainIntensityLabel !== "None") {
+          lastSlot.condition = `${retSev.rainIntensityLabel} Rain`;
+        }
+
         const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
@@ -851,6 +869,11 @@ const SituationReportPresenter = {
         // Use "TODAY" for the first day's MIN/MAX to avoid "NOW MIN/MAX" confusion
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
         const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
+
+        if (day.peak.condition && day.peak.condition.toLowerCase().includes('rain') && pSev.rainIntensityLabel && pSev.rainIntensityLabel !== "None") {
+          day.peak.condition = `${pSev.rainIntensityLabel} Rain`;
+        }
+
         const maxCol = {
           label: `${dayName} MAX`, date: dLabel.date,
           time: "@" + day.peakTime,
@@ -864,6 +887,11 @@ const SituationReportPresenter = {
         weatherCols.push(maxCol);
 
         const cSev = WeatherProcessingService.getWeatherSeverity(day.cold, isHighIntensity);
+
+        if (day.cold.condition && day.cold.condition.toLowerCase().includes('rain') && cSev.rainIntensityLabel && cSev.rainIntensityLabel !== "None") {
+          day.cold.condition = `${cSev.rainIntensityLabel} Rain`;
+        }
+
         const minCol = {
           label: `${dayName} MIN`, date: dLabel.date,
           time: "@" + day.coldTime,
