@@ -32,7 +32,7 @@ const SituationReportPresenter = {
     // 5. Environmental Projections
     const daylightInfo = (startIdx === 0) 
       ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, nightContext.missionStartTime) 
-      : ui.tripArrivalText;
+      : this._calculateArrivalCountdown(context.missionWindow.start);
 
     const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice, context.missionWindow);
 
@@ -148,7 +148,11 @@ const SituationReportPresenter = {
     const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.missionWindow.durationLabel, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
     const adviceHtml = this._renderAdviceGroups(adviceList, tips);
-    const updateInfo = context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || "");
+    const lastUpdateTs = weatherObj.dt || 0;
+    const isStale = (Math.floor(Date.now() / 1000) - lastUpdateTs) > 1800; // Stale if older than 30 mins
+    const updateInfo = (isStale || context.weatherRefreshedOnUnlock)
+      ? (context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || ""))
+      : "";
 
     // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
     const alertTitles = [...(context.forecastSummary?.titles || [])];
@@ -205,7 +209,18 @@ const SituationReportPresenter = {
       const win = context.missionWindow;
       const missionTimeRange = `${new Date(win.start * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} – ${new Date(win.end * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`;
   
-      const pulseContentHtml = SituationReportView.renderInsightContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary, missionTimeRange);
+      const pulseContentHtml = SituationReportView.renderInsightContent(
+        weatherObj.current, 
+        nextChangeText, 
+        nightContext.isCurrentlyNight, 
+        daylightInfo, 
+        (parseInt(context.startDate) || 0) > 0, 
+        forecastCount, 
+        alertTitles, 
+        score, 
+        { ...context.forecastSummary, startTs: context.missionWindow.start }, 
+        missionTimeRange
+      );
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
@@ -298,6 +313,11 @@ const SituationReportPresenter = {
         locationDetails: {
           ...nightContext.locationDetails,
           destTime: nightContext.destTime
+        },
+        missionStatus: {
+          isLive: startIdx === 0,
+          label: startIdx === 0 ? "LIVE" : "UPCOMING",
+          startTs: context.missionWindow.start
         },
         sections,
         sectionIcons: gridIcons,
@@ -661,7 +681,19 @@ const SituationReportPresenter = {
   },
 
   _getTripArrivalText(weatherObj, startIdx) {
-    return startIdx === 0 ? "Starting Today" : `Starting in ${startIdx}d`;
+    return startIdx === 0 ? "IN PROGRESS" : `Upcoming Adventure`;
+  },
+
+  _calculateArrivalCountdown(startTs) {
+    const now = Math.floor(Date.now() / 1000);
+    const diff = startTs - now;
+    if (diff <= 0) return "Starting now";
+    const days = Math.floor(diff / 86400);
+    const hours = Math.floor((diff % 86400) / 3600);
+    let parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    if (hours > 0 || days === 0) parts.push(`${hours}h`);
+    return `Starts in ${parts.join(' ')}`;
   },
 
   _calculateDaylightRemaining(weatherObj, startIdx, isCurrentlyNight, sunsetRaw, missionStartTime) {

@@ -104,7 +104,7 @@ function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "
   
   let overlay = '';
   if (isCountdown) {
-    overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">⏱️</span>`;
+    overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">📅</span>`;
   } else if (isNight) {
     overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
   }
@@ -422,17 +422,17 @@ window.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
  * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
  */
 function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = false) {
-  if (!daylightRemaining || !isCountdown) return ""; // Only show banner for future mission countdowns
+  if (!daylightRemaining) return "";
   
-  const label = "STARTING WINDOW";
-  const icon = "⏱️";
+  const label = isCountdown ? "STARTING SOON" : "MISSION WINDOW";
+  const icon = isCountdown ? "📅" : "⏱️";
   const color = isNight ? "#a29bfe" : "#3498db";
   
   return `
-    <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+    <div class="pulse-row mission-time-status" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
       <div style="display: flex; flex-direction: column;">
         <span style="font-size: 9px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${label}</span>
-        <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
+        <span class="time-status-value" style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${daylightRemaining}</span>
       </div>
       <span style="font-size: 20px; opacity: 0.6;">${icon}</span>
     </div>`;
