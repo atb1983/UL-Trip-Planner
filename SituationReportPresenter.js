@@ -131,7 +131,7 @@ const SituationReportPresenter = {
     });
 
     const weightBreakdown = this._calculateWeightBreakdown(totalList);
-    const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.missionWindow.type, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
+    const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.missionWindow.durationLabel, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
     const adviceHtml = this._renderAdviceGroups(adviceList, tips);
     const updateInfo = context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || "");
@@ -275,7 +275,7 @@ const SituationReportPresenter = {
         },
         sections,
         sectionIcons: gridIcons,
-        activity: context.activity, duration: context.missionWindow.type, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
+        activity: context.activity, duration: context.missionWindow.durationLabel, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
         startDay: ui.firstDay,
         group: { userWeight: context.userWeight, dogComing: context.dogComing, dogWeight: context.dogWeight },
         sectionsConfig,

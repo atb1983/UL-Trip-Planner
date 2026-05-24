@@ -54,10 +54,16 @@ function runMissionWindowTests() {
     tester.assert(win.type === 'overnight', "Window type matches");
     tester.assert(win.startIdx === 1, "Window startIdx matches");
     tester.assert(win.label === "TOMORROW", "Window label matches");
+    tester.assert(win.durationLabel === "OVERNIGHT", "Window durationLabel matches");
+
+    const winToday = MissionWindowService.create(0, 'day');
+    tester.assert(winToday.durationLabel === "REST OF DAY", "Today 'day' label is REST OF DAY");
+    tester.assert(winToday.label === "NOW", "Today start label is NOW");
+
     tester.assert(win.durationHours === 48, "Window durationHours uses future rule (48h)");
     tester.assert(typeof win.start === 'number', "Start is unix timestamp");
     tester.assert(win.end === win.start + (48 * 3600), "End calculation is mathematically correct");
-    
+
     tester.assert(MissionWindowService.create(2, 'day').label === "DAY AFTER", "Index 2 label matches");
   });
 

@@ -15,11 +15,24 @@ const MissionWindowService = {
     const durationHours = this.getDurationHours(idx, durationType);
     
     const labels = ["NOW", "TOMORROW", "DAY AFTER"];
+
+    // Determine the descriptive duration label based on the start context
+    let durationLabel = "";
+    if (idx === 0) {
+      if (durationType === 'quick') durationLabel = "NOW";
+      else if (durationType === 'day') durationLabel = "REST OF DAY";
+      else if (durationType === 'overnight') durationLabel = "OVERNIGHT";
+    } else {
+      if (durationType === 'quick') durationLabel = "QUICK TRIP";
+      else if (durationType === 'day') durationLabel = "FULL DAY";
+      else if (durationType === 'overnight') durationLabel = "OVERNIGHT";
+    }
     
     return {
       type: durationType,
       startIdx: idx,
       label: labels[idx] || "FUTURE",
+      durationLabel: durationLabel,
       start: startTs,
       durationHours: durationHours,
       end: startTs + (durationHours * 3600)
