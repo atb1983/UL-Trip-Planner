@@ -464,6 +464,10 @@ function globalUpdateTacticalPulseCard(r) {
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
   if (gearLogicIn) gearLogicIn.innerHTML = r.gearLogicContentHtml || "";
 
+  // NEW: Inject Nutrition & Hydration Overview
+  const nutritionIn = document.getElementById('tactical-nutrition-injection');
+  if (nutritionIn) nutritionIn.innerHTML = r.nutritionOverviewHtml || "";
+
   // 4. Conditional Visibility (Check content AFTER injection)
   const toggleGroup = (injectionId, groupSelector) => {
     const injection = document.getElementById(injectionId);
@@ -748,19 +752,17 @@ function globalUpdateNutrition(r) { // Global function
 
   html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
   
-  const totalMissionWater = m.totalWater + (r.dogComing ? m.totalDogWater : 0);
-  const waterColor = totalMissionWater >= 4.0 ? '#ff7675' : 'inherit';
-  const waterStyle = `color: ${waterColor}; font-weight: 800;`;
+  // Use centralized summary text from server-side NutritionService
+  let summary = m.summaryText || "";
 
-  let summary = `Total for <b>${m.totalHrs}h mission</b>: You need <span style="${waterStyle}">${m.totalWater.toFixed(1)}L</span> water`;
-  if (r.dogComing && m.totalDogWater > 0) {
-    summary += ` + <span style="${waterStyle}">${m.totalDogWater.toFixed(1)}L</span> (dog)`;
+  // Apply tactical water warning color if needed (unique to the Nutrition Tab)
+  const totalWater = m.humanWater + m.totalDogWater;
+  if (totalWater >= 4.0) {
+    summary = summary.replace(/<b>(\d+\.\dL)<\/b> water/g, '<b><span style="color: #ff7675;">$1</span></b> water');
+    if (r.dogComing && m.totalDogWater > 0) {
+       summary = summary.replace(/<b>(\d+\.\dL)<\/b> \(dog\)/g, '<b><span style="color: #ff7675;">$1</span></b> (dog)');
+    }
   }
-  summary += ` and <b>${m.totalCals.toLocaleString()} kcal</b>`;
-  if (r.dogComing && m.totalDogCals > 0) {
-    summary += ` + <b>${m.totalDogCals.toLocaleString()} kcal</b> (dog)`;
-  }
-  summary += ` in total.`;
 
   html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
 
