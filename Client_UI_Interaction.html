@@ -1475,6 +1475,9 @@ function globalApplyStepTransition(stepNumber) {
   // Update Setup Stepper Progress
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
 
+  // Update Setup Header with location context starting from Step 2
+  if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
+
   if (stepNumber === 1) window.globalRenderRecentLocationsComponent('recent-locations');
   if (stepNumber === 2) window.globalRenderSetupStep2MissionCard();
   
