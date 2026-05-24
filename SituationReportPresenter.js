@@ -12,7 +12,7 @@ const SituationReportPresenter = {
     const ui = this._prepareUIHelper(weatherObj, startIdx, context);
 
     // 2. Night and Visibility Analysis
-    const nightContext = this._getNightContext(weatherObj, weather.check, startIdx, durationHours, cityInput);
+    const nightContext = this._getNightContext(weatherObj, weather.check, startIdx, durationHours, cityInput, context.missionWindow);
     const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
 
     // 3. Advice and Section Logic
@@ -546,7 +546,7 @@ const SituationReportPresenter = {
     return { hazardsByDate, maxWeatherSeverity, maxWeatherColor, filteredSlots, maxRain, maxWind };
   },
 
-  _getNightContext(weatherObj, check, startIdx, duration, cityInput) {
+  _getNightContext(weatherObj, check, startIdx, duration, cityInput, missionWindow) {
     const arrivalDay = weatherObj.days[startIdx];
     const todayAtLoc = weatherObj.days[0];
     const now = Math.floor(Date.now() / 1000);
@@ -555,7 +555,7 @@ const SituationReportPresenter = {
     const isCurrentlyNight = now < todayAtLoc.sunriseRaw || now > todayAtLoc.sunsetRaw;
     
     // SINGLE SOURCE OF TRUTH: Utilize MissionWindowService for night activity calculation
-    const nightContext = MissionWindowService.getNightActivityBreakdown(weatherObj.missionSlots, weatherObj.days);
+    const nightContext = MissionWindowService.getNightActivityBreakdown(weatherObj.missionSlots, weatherObj.days, missionWindow);
 
     // NEW: Detailed location info for display
     const locationDetails = {

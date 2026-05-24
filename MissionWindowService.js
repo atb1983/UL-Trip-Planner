@@ -98,17 +98,26 @@ const MissionWindowService = {
    * Calculates the distribution of night activity across the mission window.
    * @param {Array} missionSlots - Array of weather slots for the mission.
    * @param {Array} weatherDays - Array of normalized day objects.
+   * @param {Object} missionWindow - The centralized mission window object.
    * @returns {Object} Analysis including breakdown map and summary text.
    */
-  getNightActivityBreakdown(missionSlots, weatherDays) {
+  getNightActivityBreakdown(missionSlots, weatherDays, missionWindow) {
     const nightMinsByDay = new Map();
-    if (!missionSlots || !weatherDays) {
+    if (!missionSlots || !weatherDays || !missionWindow) {
       return { nightMinsByDay, visibilityDetail: "Data unavailable", isNightMission: false, nightMinutes: 0 };
     }
 
+    // Determine the logical days to analyze based on mission duration.
+    let dayLimit = 1;
+    if (missionWindow.type === 'overnight') dayLimit = 2;
+    else if (missionWindow.type === 'manual' || !['quick', 'day'].includes(missionWindow.type)) dayLimit = 3;
+
+    // Filter to only include days that are actually part of the mission window
+    const activeMissionDays = weatherDays.slice(missionWindow.startIdx, missionWindow.startIdx + dayLimit);
+
     missionSlots.forEach(s => {
-      // Find the corresponding day for this slot to get correct sunrise/sunset
-      const sDay = weatherDays.find(d => Math.abs(d.dt - s.dt) < 43200);
+      // Find matching day by proximity, but ONLY among active mission days to avoid overlapping Today/Tomorrow
+      const sDay = activeMissionDays.find(d => Math.abs(d.dt - s.dt) < 43200);
       if (!sDay) return;
 
       if (s.dt < sDay.sunriseRaw || s.dt > sDay.sunsetRaw) {
