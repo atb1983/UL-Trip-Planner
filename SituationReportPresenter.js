@@ -772,9 +772,12 @@ const SituationReportPresenter = {
     
     // 1. Entry Column (NOW if starting today, START if starting in the future)
     const entryLabel = startIdx === 0 ? "NOW" : "START";
+    // Resolve the specific local time for the entry point
+    const entryTime = startIdx === 0 ? weatherObj.lastUpdated : (weatherObj.days[startIdx]?.startTime || "");
 
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
+      time: entryTime ? "@" + entryTime : "",
       icon: globalGetWeatherEmoji(check.condition, false, check.temp),
       isNight: isCurrentlyNight,
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
