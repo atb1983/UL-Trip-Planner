@@ -345,6 +345,21 @@
         border: 1px solid var(--glass-border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
         pointer-events: none; display: none; white-space: nowrap; animation: toastIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
       }
+
+      /* Global Toast Compatibility for isolated dialogs */
+      .toast-notification {
+        position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(30px);
+        background: #27ae60; color: white; padding: 14px 28px; border-radius: 50px;
+        font-weight: 800; font-size: 14px; letter-spacing: 1px; z-index: 10002;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.4); opacity: 0;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none;
+        text-transform: uppercase;
+      }
+      .toast-notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .toast-success { background-color: #2ecc71; }
+      .toast-error { background-color: #e74c3c; }
+      .toast-ready { background: linear-gradient(135deg, #2ecc71, #27ae60); border: 1px solid rgba(255,255,255,0.3); }
+
       @keyframes toastIn { from { opacity: 0; bottom: 10px; } to { opacity: 1; bottom: 30px; } }
 
       /* Skeleton Shimmer Animation */
@@ -366,6 +381,16 @@
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
         <label class="input-label" for="modalRef-in" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
         <div id="main-loc-input-slot" style="display: flex;"></div>
+    </div>
+
+    <!-- Validation Prompt: Encourages user to set a base before accessing collections -->
+    <div id="validation-prompt" style="padding: 80px 40px; text-align: center; animation: cardEntrance 0.6s ease-out;">
+        <div style="font-size: 52px; margin-bottom: 25px; filter: drop-shadow(0 0 15px rgba(52, 152, 219, 0.4));">🧭</div>
+        <h3 style="color: #fff; font-weight: 900; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;">Set Your Adventure Base</h3>
+        <p style="color: #777; font-size: 13px; line-height: 1.6; max-width: 320px; margin: 0 auto;">
+            Enter a location above and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
+            This creates the anchor point for your saved favorites and discovery scans.
+        </p>
     </div>
 
     <!-- Main Tab Navigation -->
@@ -555,9 +580,7 @@
          * Detection logic for the Adventure Anchor input.
          */
         globalHandleCenterChange(val) {
-          const clearBtn = document.getElementById('modal-clear-ref');
-          const input = document.getElementById('modalRefInput');
-          if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
+          const input = document.getElementById('modalRef-in');
           if (!val) {
             if (input) input.dataset.validated = 'false';
             this.globalHideTabs();
@@ -648,7 +671,7 @@
 
           if (!srv) {
             console.error("> [BUCKET-V2] Landmarks: RPC Link unavailable.");
-            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
             return;
           }
 
@@ -662,7 +685,7 @@
           if (!loc || loc.lat === null || loc.lat === undefined) {
             console.warn("> [BUCKET-V2] Landmarks: Position resolution failed. Aborting multi-source scan.");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ GPS TELEMETRY FAILED. UNABLE TO SCAN SECTOR.</div>`;
-            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
             return;
           }
 
@@ -695,12 +718,12 @@
               console.log("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
               if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius/1000}km.</div>`;
             }
-            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
           })
           .withFailureHandler(err => {
             this.globalHandleRpcFailure(err, "Landmarks Scan");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
-            if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
           }).fetchNearbyLocations(cleanLat, cleanLon, false, radius);
         },
 
@@ -775,12 +798,12 @@
                  this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
                } else {
                  this.globalShowToast("Location not identified.");
-                 if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+                 if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
                  if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Location not identified.</div>`;
                }
             }).withFailureHandler(e => {
                this.globalShowToast("Lookup Failed");
-               if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+               if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
                if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
             }).reverseGeocode({ name: refInput });
             return; // Exit and wait for handler
@@ -800,11 +823,6 @@
           }
 
           await this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
-          
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = `🔍 FIND SPOTS`;
-          }
         },
 
         /**
