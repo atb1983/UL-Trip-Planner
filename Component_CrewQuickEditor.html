@@ -15,7 +15,7 @@ function globalOpenCrewQuickEditor(event) {
 
   // Expand modal width for a more spacious crew management experience
   const modalContent = document.querySelector('#webapp-modal-overlay .modal-content');
-  if (modalContent) modalContent.style.maxWidth = '650px';
+  if (modalContent) modalContent.style.maxWidth = '800px';
 
   window._activeEditIdx = -1; // Start in Preview mode (no active selection)
 
@@ -216,11 +216,11 @@ window._renderCrewModalContent = function() {
     </div>
 
     <style>
-      .crew-editor-modern { padding: 30px; display: flex; flex-direction: column; gap: 25px; min-height: 450px; }
+      .crew-editor-modern { padding: 30px; display: flex; flex-direction: column; gap: 25px; min-height: 600px; }
 
 
       /* Gallery Styles */
-      .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 100px; }
+      .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 120px; }
       .crew-mini-card {
         background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
         padding: 15px 8px; text-align: center; cursor: pointer; transition: all 0.3s; position: relative;
@@ -332,6 +332,49 @@ window._renderCrewModalContent = function() {
       .modern-input { background: #000 !important; border: 1px solid #333 !important; font-weight: bold; }
       .weight-readout { font-size: 32px; font-weight: 900; color: #fff; font-family: monospace; }
       .weight-readout small { font-size: 12px; color: var(--accent); margin-left: 4px; }
+      
+      .crew-icon-trigger {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        padding: 8px 12px;
+        background: rgba(255,255,255,1);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 8px;
+        width: fit-content;
+        transition: all 0.2s;
+      }
+      .crew-icon-trigger:hover {
+        background: rgba(255,255,255,0.1);
+        border-color: var(--accent);
+      }
+      .crew-icon-trigger span { font-size: 20px; }
+      .crew-icon-trigger small { font-size: 9px; font-weight: 800; color: #888; }
+
+      .crew-icon-popover {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 100;
+        background: #1a1a1a;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 12px;
+        padding: 15px;
+        width: 220px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        margin-top: 5px;
+      }
+      .crew-popover-header {
+        font-size: 9px;
+        font-weight: 900;
+        color: #555;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        padding-bottom: 6px;
+      }
       
       .crew-icon-picker-grid {
         display: grid;
@@ -569,13 +612,20 @@ window._toggleCrewIconPicker = function(event) {
   }
 };
 
-if (!window._crewEditorListenerAttached) {
-  document.addEventListener('click', function(e) {
-    if (!e.target.closest('.crew-icon-trigger') && !e.target.closest('.crew-icon-popover')) {
-       const p = document.getElementById('crew-icon-popover');
-       if (p) p.classList.add('hidden');
+// Global listener to close the role icon popover when clicking anywhere else on the screen
+if (!window._crewPopoverListenerAttached) {
+  document.addEventListener('click', (event) => {
+    const popover = document.getElementById('crew-icon-popover');
+    if (!popover || popover.classList.contains('hidden')) return;
+
+    // Check if the click happened outside both the popover and the trigger button
+    const isTrigger = event.target.closest('.crew-icon-trigger');
+    const isInsidePopover = event.target.closest('.crew-icon-popover');
+
+    if (!isTrigger && !isInsidePopover) {
+      popover.classList.add('hidden');
     }
   });
-  window._crewEditorListenerAttached = true;
+  window._crewPopoverListenerAttached = true;
 }
 </script>
