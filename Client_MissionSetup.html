@@ -139,7 +139,24 @@ window.addEventListener('load', function() {
       const locSlot = document.getElementById('main-loc-input-slot');
       if (locSlot && typeof globalGetLocationInputHtml === 'function') {
         locSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'loc' });
-        globalInitLocationComponent('loc'); // Verification logic now auto-saves to storage
+        globalInitLocationComponent('loc', 
+          (res) => { 
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+            if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+          },
+          () => { 
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1); 
+            if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+          }
+        );
+
+        // Immediately update header as user types to reflect the unvalidated "MISSION SETUP" state
+        const locInField = document.getElementById('loc-in');
+        if (locInField) {
+          locInField.addEventListener('input', () => {
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+          });
+        }
       }
 
       const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
