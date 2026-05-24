@@ -75,8 +75,8 @@ window._renderCrewModalContent = function() {
                <div class="avatar-emoji-overlay">${exp.icon}</div>
                <div class="edit-pencil-mini">✏️</div>
             </div>
-            <div class="card-label">${exp.name}</div>
-            <div class="card-weight">${exp.weight}kg</div>
+            <div class="card-label" id="mini-card-label-${idx}">${exp.name}</div>
+            <div class="card-weight" id="mini-card-weight-${idx}">${exp.weight}kg</div>
             ${idx > 0 ? `<div class="card-remove" onclick="event.stopPropagation(); window._removeExplorerModal(${idx})">×</div>` : ''}
           </div>
         `).join('')}
@@ -87,7 +87,7 @@ window._renderCrewModalContent = function() {
                <div class="edit-pencil-mini">✏️</div>
             </div>
             <div class="card-label">Partner</div>
-            <div class="card-weight">${window._partnerWeight}kg</div>
+            <div class="card-weight" id="mini-card-weight-partner">${window._partnerWeight}kg</div>
             <div class="card-remove" onclick="event.stopPropagation(); window._toggleModalCanine()">×</div>
           </div>
         ` : ''}
@@ -104,7 +104,7 @@ window._renderCrewModalContent = function() {
         <div class="panel-header" style="border-left-color: ${isEditingPartner ? '#9b59b6' : 'var(--accent)'};">
           <div style="display:flex; flex-direction:column;">
             <span class="panel-subtitle">${isEditingPartner ? 'CANINE METRICS' : 'EXPLORER SPECS'}</span>
-            <span class="panel-title">${activeMember.name.toUpperCase()}</span>
+            <span class="panel-title" id="active-member-panel-title">${activeMember.name.toUpperCase()}</span>
           </div>
           <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()" 
                style="background-image: url('${isEditingPartner ? (window._partnerImgUrl || DOG_IMG) : (activeMember.imgUrl || EXPLORER_IMG)}'); cursor: pointer;">
@@ -333,27 +333,41 @@ window._updateActiveMemberData = function(property, value) {
   const isPartner = activeIdx === 'partner';
 
   if (isPartner) {
-    if (property === 'weight') window._partnerWeight = parseFloat(value);
+    if (property === 'weight') {
+      window._partnerWeight = parseFloat(value);
+      const miniWeight = document.getElementById('mini-card-weight-partner');
+      if (miniWeight) miniWeight.innerText = value + 'kg';
+    }
     else if (property === 'imgUrl') window._partnerImgUrl = value;
   } else {
     const exp = window._crewExplorers[activeIdx];
     if (exp) {
-      if (property === 'weight') exp.weight = parseFloat(value);
-      else if (property === 'name') exp.name = value;
+      if (property === 'weight') {
+        exp.weight = parseFloat(value);
+        const miniWeight = document.getElementById(`mini-card-weight-${activeIdx}`);
+        if (miniWeight) miniWeight.innerText = value + 'kg';
+      }
+      else if (property === 'name') {
+        exp.name = value;
+        const miniLabel = document.getElementById(`mini-card-label-${activeIdx}`);
+        if (miniLabel) miniLabel.innerText = value;
+        const panelTitle = document.getElementById('active-member-panel-title');
+        if (panelTitle) panelTitle.innerText = value.toUpperCase();
+      }
       else if (property === 'icon') exp.icon = value;
       else if (property === 'imgUrl') exp.imgUrl = value;
     }
   }
 
-  // Reactive updates for display elements that don't need a full re-render
+  // Immediate reactive update for the active readout in the panel
   const readout = document.getElementById('active-weight-num');
   if (readout) readout.innerText = value;
   
-  // Debounce the full re-render for smooth slider interaction
-  if (window._renderTimeout) clearTimeout(window._renderTimeout);
-  window._renderTimeout = setTimeout(() => {
+  // SOFT REFRESH: Structural elements are updated directly above.
+  // Only trigger full re-render for assets (images/icons) which require layout adjustments.
+  if (property === 'imgUrl' || property === 'icon') {
     window._renderCrewModalContent();
-  }, 500);
+  }
 };
 
 window._addExplorerModal = function() {
