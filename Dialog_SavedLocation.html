@@ -639,28 +639,8 @@
           }
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          // 1. Recover Reference Context from Cache
-          const cachedCoords = localStorage.getItem('user_location_coords');
-          const cachedName = localStorage.getItem('user_location_name');
-          let modalRefInput = document.getElementById('modalRef-in');
-
-          if (cachedCoords && cachedCoords !== "null") {
-            try { 
-              this.state.coords = JSON.parse(cachedCoords); 
-              if (modalRefInput) {
-                if (cachedName && cachedName !== "null" && cachedName !== "[object Object]" && cachedName !== "RESOLVING...") {
-                  // Attach validation metadata BEFORE initializing component
-                  modalRefInput.value = cachedName;
-                  modalRefInput.dataset.validated = 'true';
-                  modalRefInput.dataset.lat = this.state.coords.lat;
-                  modalRefInput.dataset.lon = this.state.coords.lon;
-                  modalRefInput.dataset.resolvedName = cachedName;
-                }
-              }
-            } catch(e) {}
-          }
-
           // Fallback: If still empty, attempt to inherit context from the active mission or UI state in parent
+          let modalRefInput = document.getElementById('modalRef-in');
           if (modalRefInput && !modalRefInput.value) {
             const parentR = window.parent?.lastApiResult;
             const parentLocIn = window.parent?.document?.getElementById('loc-in');
@@ -697,12 +677,14 @@
              
              window.parent.globalInitLocationComponent('modalRef', (res) => {
                 this.state.coords = { lat: res.lat, lon: res.lon };
-                localStorage.setItem('user_location_coords', JSON.stringify(this.state.coords));
-                localStorage.setItem('user_location_name', res.name);
                 this.globalRender();
                 this.globalShowTabs();
              });
              
+             // Centralized Restoration: Syncs technical metadata from parent context or storage
+             const restored = window.parent.globalRestoreLocationFromStorage('modalRef');
+             if (restored) this.state.coords = restored.coords;
+
              // Link input changes to tab visibility
              document.getElementById('modalRef-in')?.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
              
