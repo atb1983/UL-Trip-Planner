@@ -9,8 +9,9 @@
       </div>
     </div>
     <div style="flex: 2 1 0; text-align: center; padding: 0 10px;">
-      <h2 style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
-        MISSION SETUP
+      <h2 id="setup-header-title" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
+        <span id="setup-location-name">MISSION SETUP</span>
+        <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
       </h2>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
@@ -25,4 +26,40 @@
     const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
     if (currentStep > 0) globalChangeStep(currentStep - 1);
   }
+
+  /**
+   * Updates the setup header title with the selected location when progressing past Step 1.
+   */
+  function globalUpdateSetupHeader(stepNumber) {
+    const titleEl = document.getElementById('setup-header-title');
+    if (!titleEl) return;
+
+    if (stepNumber >= 2) {
+      const locIn = document.getElementById('loc-in');
+      const name = locIn ? (locIn.dataset.resolvedName || locIn.value.trim()) : null;
+      const lat = locIn ? parseFloat(locIn.dataset.lat) : null;
+      const lon = locIn ? parseFloat(locIn.dataset.lon) : null;
+      
+      if (name) {
+        if (typeof window.globalRenderLocationComponentHtml === 'function') {
+          // Synchronize with trip_main structure: Re-render title content using the shared location component
+          const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, { id: 'setup-location-name' });
+          titleEl.innerHTML = `
+            ${locationHtml}
+            <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+          `;
+        } else {
+          titleEl.innerHTML = `<span id="setup-location-name" style="color: var(--accent);">📍 ${name}</span><span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+        }
+        return;
+      }
+    }
+    
+    // Default fallback for Step 0/1
+    titleEl.innerHTML = `
+      <span id="setup-location-name">MISSION SETUP</span>
+      <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+    `;
+  }
+  window.globalUpdateSetupHeader = globalUpdateSetupHeader;
 </script>
