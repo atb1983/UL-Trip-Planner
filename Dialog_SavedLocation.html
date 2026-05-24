@@ -369,7 +369,11 @@
     <!-- VIEW 1: SAVED LOCATIONS -->
     <div id="view-saved" class="hidden">
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
-        <div id="add-favorite-loc-slot"></div>
+        <label class="input-label" style="display: block; margin-bottom: 8px; color: #888;">🎯 ADD NEW LOCATION</label>
+        <div class="input-group">
+          <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..." aria-label="Add new favorite location">
+          <button class="btn-add" id="btn-add-fav" onclick="window.globalBucketActions.globalAdd()">ADD</button>
+        </div>
       </div>
 
       <div class="toolbar">
@@ -516,55 +520,6 @@
           }
         },
 
-        /**
-         * Syncs the discovery modal center using GPS.
-         */
-        async globalModalGpsSync() {
-          const trigger = document.getElementById('modal-gps-trigger');
-          const input = document.getElementById('modalRefInput');
-          const clearBtn = document.getElementById('modal-clear-ref');
-          
-          if (trigger) trigger.classList.add('pulsing-gps');
-          if (input) input.value = "RESOLVING GPS...";
-          
-          const iconEl = document.getElementById('modal-input-type-icon');
-          if (iconEl) iconEl.innerText = '📡';
-
-          try {
-            const loc = await this.globalGetPos();
-            if (loc && loc.lat) {
-              this.state.coords = loc; // Update shared reference point
-
-              // Update Icon to GPS
-              if (iconEl) {
-                iconEl.innerText = '𖦏';
-                iconEl.style.opacity = '1';
-                iconEl.style.color = 'var(--accent)';
-              }
-
-              // Sync reference point for dashboard travel estimates
-              localStorage.setItem('user_location_coords', JSON.stringify(loc));
-              this.globalRender();    // Recalculate distances for "Saved" tab
-              
-              this.server.withSuccessHandler(res => {
-                const name = (res && typeof res === 'object') ? res.name : res;
-                input.value = name || "Unknown Location";
-                input.style.color = 'var(--accent)';
-                if (clearBtn) clearBtn.style.display = 'block';
-                
-                // Sync base name for dashboard "FROM" label
-                if (name) localStorage.setItem('user_location_name', name);
-                this.globalShowToast("GPS position resolved.");
-              }).withFailureHandler(() => {
-                input.value = `${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)}`;
-                input.style.color = 'var(--accent)';
-                if (clearBtn) clearBtn.style.display = 'block';
-                this.globalShowToast("GPS Synced (Geocode offline).");
-              }).reverseGeocode({ lat: loc.lat, lon: loc.lon });
-            }
-          } catch(e) { this.globalShowToast("GPS Link Failure."); }
-          finally { if (trigger) trigger.classList.remove('pulsing-gps'); }
-        },
 
         globalShowTabs() {
           const prompt = document.getElementById('validation-prompt');
@@ -637,29 +592,9 @@
                 this.globalShowTabs();
              });
              
-             // Sequential Restoration: Check local storage, then fallback to parent context
-             let restored = globalRestoreLocationFromStorage('modalRef');
-
-             if (!restored) {
-               const parentR = window.parent?.lastApiResult;
-               const parentLocIn = window.parent?.document?.getElementById('loc-in');
-               let fallback = null;
-               
-               if (parentR) {
-                 fallback = { 
-                   lat: parentR.weather?.coord?.lat || parentR.lat, 
-                   lon: parentR.weather?.coord?.lon || parentR.lon, 
-                   cityInput: parentR.weather?.location || parentR.cityInput 
-                 };
-               } else if (parentLocIn?.dataset.validated === 'true') {
-                 fallback = { 
-                   lat: parentLocIn.dataset.lat, 
-                   lon: parentLocIn.dataset.lon, 
-                   cityInput: parentLocIn.value 
-                 };
-               }
-               restored = globalRestoreLocationFromStorage('modalRef', fallback);
-             }
+             // Restoration: Sync from the global Adventure Base (Storage)
+             // This ensures one source of truth across the mission setup and location management.
+             const restored = globalRestoreLocationFromStorage('modalRef');
 
              if (restored) {
                this.state.coords = restored.coords;
@@ -671,13 +606,6 @@
                input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
                if (input.value) this.globalHandleCenterChange(input.value);
              }
-          }
-
-          // Initialize the Add Favorite component using the shared location helper
-          const addSlot = document.getElementById('add-favorite-loc-slot');
-          if (addSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
-             addSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'addFav', btnLabel: 'ADD' });
-             globalInitLocationComponent('addFav', (res) => this.globalAdd(res));
           }
 
           // Fast Load Stage: Fetch saved favorites immediately
@@ -1192,16 +1120,13 @@ const distHtml = (dVal !== null)
           }
         },
 
-        async globalAdd(resolvedRes = null) {
-          const input = document.getElementById('addFav-in');
-          const btn = document.getElementById('addFav-validate-btn');
+        async globalAdd() {
+          const input = document.getElementById('add-fav-input');
+          const btn = document.getElementById('btn-add-fav');
           const val = input.value.trim();
           if (!val) return;
           
-          if (btn.disabled && !resolvedRes) return;
-
-          const lat = resolvedRes ? resolvedRes.lat : (input.dataset.lat ? parseFloat(input.dataset.lat) : null);
-          const lon = resolvedRes ? resolvedRes.lon : (input.dataset.lon ? parseFloat(input.dataset.lon) : null);
+          if (btn.disabled) return;
 
           btn.disabled = true;
           const originalLabel = btn.innerText;
@@ -1216,8 +1141,6 @@ const distHtml = (dVal !== null)
             }
 
             input.value = '';
-            if (typeof input.syncComponentUI === 'function') input.syncComponentUI();
-
             this.globalShowToast(`✅ Saved: ${res.name}`);
             
             // Optimistic rendering: push to state and render without a server round-trip
@@ -1230,7 +1153,7 @@ const distHtml = (dVal !== null)
             this.globalHandleRpcFailure(err, "Location Save");
             btn.disabled = false;
             btn.innerText = originalLabel;
-          }).addFavoritePlaceEnriched({ name: resolvedRes ? resolvedRes.name : val, lat, lon });
+          }).addFavoritePlaceEnriched(val);
         },
 
         globalCopy(text, msg = "Copied to clipboard!") {
