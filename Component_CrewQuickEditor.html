@@ -77,13 +77,14 @@ window._renderCrewModalContent = function() {
 
       <div class="crew-composition-grid" id="crew-composition-grid" style="justify-content: center; margin-bottom: ${hasSelection ? '10px' : '30px'};">
         ${explorers.map((exp, idx) => `
-          <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''}" 
+          <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''} ${idx === 0 ? 'is-main' : ''}" 
                onclick="window._setActiveMember(${idx})" 
                draggable="true"
                ondragstart="window._onCrewDragStart(event, ${idx})"
                ondragend="window._onCrewDragEnd(event)"
                ondragover="window._onCrewDragOver(event)"
                ondrop="window._onCrewDrop(event, ${idx})">
+            ${idx === 0 ? '<div class="main-badge-mini">LEAD</div>' : ''}
             <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || EXPLORER_IMAGES[idx % EXPLORER_IMAGES.length]}');">
                <div class="avatar-emoji-overlay">${exp.icon}</div>
                <div class="edit-pencil-mini">✏️</div> 
@@ -226,6 +227,26 @@ window._renderCrewModalContent = function() {
       .crew-mini-card.active { 
         background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05); 
         box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px var(--accent); 
+      }
+
+      /* Lead Member Distinction */
+      .crew-mini-card.is-main {
+        border-color: rgba(241, 196, 15, 0.4);
+        background: linear-gradient(180deg, rgba(241, 196, 15, 0.08) 0%, rgba(0,0,0,0.2) 100%);
+      }
+      .crew-mini-card.is-main.active {
+         border-color: #f1c40f;
+         box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px #f1c40f;
+      }
+      .crew-mini-card.is-main .card-avatar { border-color: rgba(241, 196, 15, 0.6); }
+      .crew-mini-card.is-main.active .card-avatar { border-color: #f1c40f; box-shadow: 0 0 15px rgba(241, 196, 15, 0.4); }
+
+      .main-badge-mini {
+        position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+        background: #f1c40f; color: #000; font-size: 8px; font-weight: 900;
+        padding: 2px 8px; border-radius: 4px; text-transform: uppercase;
+        letter-spacing: 1px; z-index: 15; box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        pointer-events: none;
       }
       
       .crew-mini-card[draggable="true"] { cursor: grab; }
