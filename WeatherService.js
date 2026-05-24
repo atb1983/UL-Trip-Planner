@@ -321,34 +321,6 @@ const WeatherInteractor = {
     return this._providers[type];
   },
 
-  /**
-   * Calculates the dynamic duration in hours based on the trip type and start time.
-   * @param {string} durationType - 'quick', 'day', or 'overnight'.
-   * @param {number} startIdx - The index of the start day (0 for today, 1 for tomorrow, etc.).
-   * @returns {number} The calculated duration in hours.
-   */
-  calculateDynamicDurationHours(durationType, startIdx) {
-    const now = Math.floor(Date.now() / 1000);
-    const tripStartDt = now + (startIdx * 86400); // Unix timestamp for the start of the trip's first day
-    const tripStartDate = new Date(tripStartDt * 1000);
-
-    if (durationType === 'quick') {
-      return 3; // Fixed 3-hour span for quick trips
-    }
-
-    // Calculate end of day for the given date
-    const endOfDay = new Date(tripStartDate);
-    endOfDay.setHours(23, 59, 59, 999);
-    let targetEndDt = Math.floor(endOfDay.getTime() / 1000);
-
-    if (durationType === 'overnight') {
-      // For overnight, extend to the end of the *next* day
-      targetEndDt += 86400; // Add 24 hours
-    }
-
-    return Math.ceil((targetEndDt - now) / 3600); // Hours from now until target end
-  },
-
   getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
@@ -468,7 +440,7 @@ const WeatherInteractor = {
   },
 
   _extractMissionSlots(data, durationHours, startIdx) {
-    const startTime = (startIdx === 0) ? data.dt : (data.days[startIdx]?.dt || data.dt);
+    const startTime = MissionWindowService.getStartTime(startIdx);
     const endTime = startTime + (durationHours * 3600);
 
     console.log(`> [WEATHER] Window Calculation: Duration=${durationHours}h | Start=${new Date(startTime * 1000).toLocaleString()} | End=${new Date(endTime * 1000).toLocaleString()}`);
