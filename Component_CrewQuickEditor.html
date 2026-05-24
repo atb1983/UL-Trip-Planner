@@ -80,10 +80,10 @@ window._renderCrewModalContent = function() {
           <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''} ${idx === 0 ? 'is-main' : ''}" 
                onclick="window._setActiveMember(${idx})" 
                draggable="true"
-               ondragstart="window._onCrewDragStart(event, ${idx})"
+               ondragstart="window._onCrewDragStart(event, 'explorer', ${idx})"
                ondragend="window._onCrewDragEnd(event)"
                ondragover="window._onCrewDragOver(event)"
-               ondrop="window._onCrewDrop(event, ${idx})">
+               ondrop="window._onCrewDrop(event, 'explorer', ${idx})">
             ${idx === 0 ? '<div class="main-badge-mini">LEAD</div>' : ''}
             <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || EXPLORER_IMAGES[idx % EXPLORER_IMAGES.length]}');">
                <div class="avatar-emoji-overlay">${exp.icon}</div>
@@ -96,7 +96,13 @@ window._renderCrewModalContent = function() {
         `).join('')}
 
         ${partners.map((p, idx) => `
-          <div class="crew-mini-card partner ${activeIdx === 'p_' + idx ? 'active' : ''}" onclick="window._setActiveMember('p_${idx}')">
+          <div class="crew-mini-card partner ${activeIdx === 'p_' + idx ? 'active' : ''}" 
+               onclick="window._setActiveMember('p_${idx}')"
+               draggable="true"
+               ondragstart="window._onCrewDragStart(event, 'partner', ${idx})"
+               ondragend="window._onCrewDragEnd(event)"
+               ondragover="window._onCrewDragOver(event)"
+               ondrop="window._onCrewDrop(event, 'partner', ${idx})">
             <div class="card-avatar" style="--accent: #9b59b6; background-image: url('${p.imgUrl || DOG_IMG}');">
                <div class="avatar-emoji-overlay">${p.icon}</div>
                <div class="edit-pencil-mini">✏️</div>
