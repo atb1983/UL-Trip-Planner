@@ -12,14 +12,14 @@ function globalOpenCrewQuickEditor(event) {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
-  window._activeEditIdx = window._activeEditIdx !== undefined ? window._activeEditIdx : 0;
+  window._activeEditIdx = -1; // Start in Preview mode (no active selection)
 
   // Initialize internal state from existing inputs or defaults
   const savedExplorersRaw = localStorage.getItem('crew_explorers_list');
   let savedExplorers = savedExplorersRaw ? JSON.parse(savedExplorersRaw) : null;
   
   if (!savedExplorers) {
-    savedExplorers = [{ name: 'Explorer 1', weight: parseFloat(document.getElementById('user-weight-in')?.value || 75), icon: '👤' }];
+    savedExplorers = [{ name: 'Explorer 1', weight: parseFloat(document.getElementById('user-weight-in')?.value || 75), icon: '👤', id: 'explorer_0' }];
   } else if (typeof savedExplorers[0] === 'number') {
     // Migration logic for old numeric arrays
     savedExplorers = savedExplorers.map((w, idx) => ({ name: `Explorer ${idx + 1}`, weight: w, icon: '👤' }));
@@ -30,13 +30,12 @@ function globalOpenCrewQuickEditor(event) {
   window._crewExplorers = savedExplorers;
   
   const dW = parseFloat(window._partnerWeight || document.getElementById('dog-weight-in')?.value || 20);
-  window._partnerWeight = dW;
+  window._partnerWeight = dW; // Ensure partner weight is initialized
   const dC = document.getElementById('dog-coming')?.checked || false;
 
   modalTitle.innerText = "👥 ADVENTURE TEAM";
   window._renderCrewModalContent();
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-  window._activeEditIdx = 0; // Default to first explorer
 }
 window.globalOpenCrewQuickEditor = globalOpenCrewQuickEditor;
 
@@ -47,52 +46,71 @@ window._renderCrewModalContent = function() {
   const modalBody = document.getElementById('modal-body');
   const dC = document.getElementById('dog-coming')?.checked || false;
   
+  // Visual Assets
+  const EXPLORER_IMG = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=200&h=200&fit=crop';
+  const DOG_IMG = 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=200&h=200&fit=crop';
+
   // Object Composition: Determine which object we are currently editing
   const explorers = window._crewExplorers || [];
   const activeIdx = window._activeEditIdx;
+  const hasSelection = activeIdx !== -1;
+
   const isEditingPartner = activeIdx === 'partner';
-  const activeMember = isEditingPartner 
-    ? { name: 'Partner', weight: window._partnerWeight || 20, icon: '🐾', type: 'partner' }
+  const activeMember = isEditingPartner
+    ? { name: 'Partner', weight: window._partnerWeight || 20, icon: '🐾', type: 'partner', id: 'partner_dog' }
     : (explorers[activeIdx] || explorers[0]);
 
   modalBody.innerHTML = `
     <div class="crew-editor-modern">
-      <!-- 1. The Visual Gallery: Big Crew Drawings -->
-      <div class="crew-composition-grid">
+      <!-- 1. The Visual Gallery: Preview state -->
+      <div style="font-size: 10px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 12px; text-transform: uppercase; text-align: center;">Team Preview</div>
+      
+      <div class="crew-composition-grid" id="crew-composition-grid" style="justify-content: center; margin-bottom: ${hasSelection ? '10px' : '30px'};">
         ${explorers.map((exp, idx) => `
           <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''}" onclick="window._setActiveMember(${idx})">
-            <div class="card-avatar" style="--accent: var(--accent);">${exp.icon}</div>
+            <div class="card-avatar" style="--accent: var(--accent); background-image: url('${EXPLORER_IMG}');">
+               <div class="avatar-emoji-overlay">${exp.icon}</div>
+            </div>
             <div class="card-label">${exp.name}</div>
             <div class="card-weight">${exp.weight}kg</div>
             ${idx > 0 ? `<div class="card-remove" onclick="event.stopPropagation(); window._removeExplorerModal(${idx})">×</div>` : ''}
           </div>
         `).join('')}
 
-        ${dC ? `
+        ${dC || isEditingPartner ? `
           <div class="crew-mini-card partner ${activeIdx === 'partner' ? 'active' : ''}" onclick="window._setActiveMember('partner')">
-            <div class="card-avatar" style="--accent: #9b59b6;">🐾</div>
+            <div class="card-avatar" style="--accent: #9b59b6; background-image: url('${DOG_IMG}');"></div>
             <div class="card-label">Partner</div>
             <div class="card-weight">${window._partnerWeight}kg</div>
             <div class="card-remove" onclick="event.stopPropagation(); window._toggleModalCanine()">×</div>
           </div>
         ` : ''}
 
-        <!-- Quick Add Slots -->
-        <div class="crew-add-slot" onclick="window._addExplorerModal()" title="Add Explorer"><span>👤+</span></div>
-        ${!dC ? `<div class="crew-add-slot partner" onclick="window._toggleModalCanine()" title="Add Partner"><span>🐾+</span></div>` : ''}
+        <!-- Minimalist Add Buttons -->
+        <div style="display: flex; flex-direction: column; gap: 8px; justify-content: center;">
+           <div class="crew-add-btn-small" onclick="window._addExplorerModal()" title="Add Explorer"><span>+</span>👤</div>
+           ${!dC && !isEditingPartner ? `<div class="crew-add-btn-small partner" onclick="window._toggleModalCanine()" title="Add Partner"><span>+</span>🐾</div>` : ''}
+        </div>
       </div>
 
-      <!-- 2. The Property Composer: Edits the 'Active' Object -->
-      <div class="member-property-panel">
+      ${!hasSelection ? `
+        <div style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02); border-radius: 20px; border: 1px dashed rgba(255,255,255,0.1);">
+           <div style="font-size: 24px; margin-bottom: 10px; opacity: 0.5;">👤</div>
+           <div style="font-size: 12px; font-weight: 800; color: #666; text-transform: uppercase; letter-spacing: 1px;">Tap a visual to edit biometrics</div>
+        </div>
+      ` : ''}
+
+      <!-- 2. The Property Composer: Visible only when an object is selected -->
+      <div class="member-property-panel ${hasSelection ? '' : 'hidden'}">
         <div class="panel-header" style="border-left-color: ${isEditingPartner ? '#9b59b6' : 'var(--accent)'};">
           <div style="display:flex; flex-direction:column;">
             <span class="panel-subtitle">${isEditingPartner ? 'CANINE METRICS' : 'EXPLORER SPECS'}</span>
             <span class="panel-title">${activeMember.name.toUpperCase()}</span>
           </div>
-          <div class="panel-large-icon">${activeMember.icon}</div>
+          <div class="panel-large-icon" style="background-image: url('${isEditingPartner ? DOG_IMG : EXPLORER_IMG}');"></div>
         </div>
 
-        <div class="panel-body">
+        <div class="panel-body" id="member-property-panel-body">
            <div class="tray-input-group">
             <label class="tray-label">Identity</label>
             <input type="text" id="edit-member-name" class="log-textarea modern-input" 
@@ -103,7 +121,7 @@ window._renderCrewModalContent = function() {
           </div>
 
           ${!isEditingPartner ? `
-          <div class="tray-input-group">
+          <div class="tray-input-group" style="margin-top: 20px;">
             <label class="tray-label">Mission Avatar</label>
             <div class="icon-picker-grid">
               ${['👤', '🧑‍🚀', '🧗', '🚵', '🏃', '🏊', '🚣', '🚶', '🧘', '🏄'].map(icon => `
@@ -114,7 +132,7 @@ window._renderCrewModalContent = function() {
           </div>
           ` : `
             <div style="display: flex; gap: 8px; margin-top: 15px;">
-               <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 5)">SMALL <small>5KG</small></button>
+               <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 5)">SMALL <small>5KG</small></button> <!-- No change here -->
                <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 15)">MEDIUM <small>15KG</small></button>
                <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 30)">LARGE <small>30KG</small></button>
             </div>
@@ -147,23 +165,47 @@ window._renderCrewModalContent = function() {
       .crew-editor-modern { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
       
       /* Gallery Styles */
-      .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; }
+      .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 100px; }
       .crew-mini-card {
-        background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
+        background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
         padding: 15px 8px; text-align: center; cursor: pointer; transition: all 0.3s; position: relative;
-      }
+      } /* No change here */
       .crew-mini-card.active { background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-      .card-avatar { font-size: 32px; margin-bottom: 8px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent), transparent 50%)); }
+      
+      .card-avatar { 
+        width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%;
+        background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.1);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5); position: relative;
+        transition: all 0.3s ease;
+      }
+      .crew-mini-card.active .card-avatar { border-color: var(--accent); box-shadow: 0 0 15px var(--accent); }
+      
+      .avatar-emoji-overlay {
+        position: absolute; bottom: -2px; right: -2px; background: #111; border-radius: 50%;
+        width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+        font-size: 14px; border: 1px solid rgba(255,255,255,0.2);
+      }
+
       .card-label { font-size: 10px; font-weight: 900; text-transform: uppercase; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .card-weight { font-size: 12px; font-weight: bold; color: #fff; margin-top: 2px; }
       .card-remove { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; background: #e74c3c; color: #fff; border-radius: 50%; font-size: 14px; line-height: 16px; opacity: 0; transition: 0.2s; }
       .crew-mini-card:hover .card-remove { opacity: 1; }
       
       .crew-add-slot { 
-        border: 1px dashed rgba(255,255,255,0.1); border-radius: 16px; display: flex; align-items: center; justify-content: center;
+        border: 1px dashed rgba(255,255,255,0.1); border-radius: 16px; display: flex; align-items: center; justify-content: center; /* No change here */
         color: #444; font-size: 16px; font-weight: 800; cursor: pointer; transition: 0.2s; min-height: 80px;
       }
       .crew-add-slot:hover { border-color: var(--accent); color: var(--accent); background: rgba(52, 152, 219, 0.05); }
+      
+      .crew-add-btn-small {
+        width: 40px; height: 40px; border-radius: 12px; border: 1px dashed rgba(255,255,255,0.2);
+        display: flex; align-items: center; justify-content: center; color: #666;
+        cursor: pointer; transition: all 0.2s; font-size: 16px;
+      }
+      .crew-add-btn-small span { font-size: 12px; margin-right: 2px; color: var(--accent); font-weight: 900; }
+      .crew-add-btn-small:hover { border-color: var(--accent); background: rgba(52,152,219,0.1); color: #fff; transform: scale(1.1); }
+      .crew-add-btn-small.partner span { color: #9b59b6; }
+      .crew-add-btn-small.partner:hover { border-color: #9b59b6; background: rgba(155,89,182,0.1); }
 
       /* Panel Styles */
       .member-property-panel { 
@@ -174,12 +216,30 @@ window._renderCrewModalContent = function() {
       .panel-header { display: flex; justify-content: space-between; align-items: center; border-left: 4px solid; padding-left: 15px; margin-bottom: 25px; }
       .panel-subtitle { font-size: 9px; font-weight: 900; letter-spacing: 1px; color: #666; }
       .panel-title { font-size: 18px; font-weight: 900; color: #fff; }
-      .panel-large-icon { font-size: 44px; filter: drop-shadow(0 0 15px rgba(255,255,255,0.1)); }
+      
+      .panel-large-icon { 
+        width: 60px; height: 60px; border-radius: 50%;
+        background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.1);
+        filter: drop-shadow(0 0 15px rgba(0,0,0,0.5));
+      }
 
       .modern-input { background: #000 !important; border: 1px solid #333 !important; font-weight: bold; }
       .weight-readout { font-size: 32px; font-weight: 900; color: #fff; font-family: monospace; }
       .weight-readout small { font-size: 12px; color: var(--accent); margin-left: 4px; }
       
+      .icon-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+        margin-top: 15px;
+      }
+      .icon-picker-opt {
+        font-size: 24px;
+        cursor: pointer;
+        opacity: 0.5;
+        transition: all 0.2s;
+      }
+      .icon-picker-opt.active { opacity: 1; transform: scale(1.2); filter: drop-shadow(0 0 8px var(--accent)); }
       .crew-footer-actions { display: flex; gap: 12px; margin-top: 10px; }
       .crew-modal-btn { height: 55px; border-radius: 14px; font-weight: 900; text-transform: uppercase; cursor: pointer; transition: 0.3s; }
       .crew-modal-btn.primary { flex: 2; background: var(--accent); color: #fff; border: none; box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4); }
@@ -265,7 +325,7 @@ window._updateActiveMemberData = function(property, value) {
 };
 
 window._addExplorerModal = function() {
-  if (window._crewExplorers.length >= 4) return window.globalShowToast("Max crew size reached", "info");
+  if (window._crewExplorers.length >= 4) return window.globalShowToast("Max 4 explorers supported", "info");
   window._crewExplorers.push({ name: `Explorer ${window._crewExplorers.length + 1}`, weight: 70, icon: '👤' });
   window._activeEditIdx = window._crewExplorers.length - 1; 
   window._renderCrewModalContent();
@@ -280,7 +340,10 @@ window._removeExplorerModal = function(idx) {
 
 window._toggleModalCanine = function() {
   const cb = document.getElementById('dog-coming');
-  if (cb) cb.checked = !cb.checked;
+  if (cb) {
+    cb.checked = !cb.checked;
+    window.globalSetDogComing(cb.checked); // Sync the main form checkbox
+  }
   window._activeEditIdx = (cb && cb.checked) ? 'partner' : -1;
   window._renderCrewModalContent();
 };
