@@ -141,6 +141,14 @@
         from { opacity: 0; transform: translateY(15px); }
         to { opacity: 1; transform: translateY(0); }
       }
+
+      @keyframes validationShake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
+      }
+      .validation-shake { animation: validationShake 0.15s ease-in-out 0s 2; }
+
       .place-card:hover { 
         border-color: var(--accent); 
         background: rgba(255,255,255,0.06); 
@@ -1134,7 +1142,17 @@ const distHtml = (dVal !== null)
 
           this.server.withSuccessHandler(res => {
             if (!res || !res.success) {
-              this.globalShowToast(res?.error || "Failed to process location.");
+              this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
+              
+              // Visual cue for error
+              input.style.borderColor = '#ff7675';
+              input.classList.add('validation-shake');
+              
+              setTimeout(() => {
+                input.style.borderColor = '';
+                input.classList.remove('validation-shake');
+              }, 2000);
+
               btn.disabled = false;
               btn.innerText = originalLabel;
               return;
@@ -1305,9 +1323,11 @@ const distHtml = (dVal !== null)
           });
         },
 
-        globalShowToast(m) {
+        globalShowToast(m, type = 'info') {
           const t = document.getElementById('toast');
-          t.innerText = m; t.style.display = 'block';
+          t.innerText = m; 
+          t.style.display = 'block';
+          t.style.background = (type === 'error' || m.includes('❌')) ? 'rgba(231, 76, 60, 0.95)' : 'rgba(0,0,0,0.95)';
           setTimeout(() => t.style.display = 'none', 3000);
         },
 

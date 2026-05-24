@@ -1635,9 +1635,10 @@ function updateFavoriteNote(name, note) {
 }
 
 function validateLocation(queryOrInfo) {
+  const isObject = (typeof queryOrInfo === 'object' && queryOrInfo !== null);
+  const query = isObject ? queryOrInfo.name : queryOrInfo;
+
   try {
-    const isObject = (typeof queryOrInfo === 'object' && queryOrInfo !== null);
-    const query = isObject ? queryOrInfo.name : queryOrInfo;
     const latIn = isObject ? (queryOrInfo.lat ?? null) : null;
     const lonIn = isObject ? (queryOrInfo.lon ?? null) : null;
 
