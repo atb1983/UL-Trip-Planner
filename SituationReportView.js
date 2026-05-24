@@ -160,7 +160,7 @@ const SituationReportView = {
     
     let overlay = '';
     if (isCountdown) {
-      overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">⏱️</span>`;
+      overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">📅</span>`;
     } else if (isNight) {
       overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
     }
@@ -633,18 +633,17 @@ const SituationReportView = {
   /**
    * Renders a "Time Window" status banner (Daylight/Night/Starting Remaining).
    * **/
-  renderTimeWindowStatus(remaining, isNight, isCountdown = false) {
-    // No change here
-    if (!remaining || !isCountdown) return "";
-    const label = "STARTING WINDOW";
-    const icon = "⏱️";
+  renderTimeWindowStatus(remaining, isNight, isCountdown = false, extraAttr = "") {
+    if (!remaining) return "";
+    const label = isCountdown ? "STARTING SOON" : "MISSION WINDOW";
+    const icon = isCountdown ? "📅" : "⏱️";
     const color = isNight ? "#a29bfe" : "#3498db";
     
     return `
-      <div class="pulse-row" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+      <div class="pulse-row mission-time-status" ${extraAttr} style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
         <div style="display: flex; flex-direction: column;">
           <span style="font-size: 9px; font-weight: 900; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${label}</span>
-          <span style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${remaining}</span>
+          <span class="time-status-value" style="font-size: 15px; font-weight: 800; color: #fff; font-family: monospace;">${remaining}</span>
         </div>
         <span style="font-size: 20px; opacity: 0.6;">${icon}</span>
       </div>`;
@@ -656,14 +655,22 @@ const SituationReportView = {
     const hasHazard = nextChangeText.includes('style="color:');
 
     const feelVal = parseInt(current.feel.toString().replace('°C', ''));
-    const daylightHtml = this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
+    const startTsAttr = isCountdown ? `data-start-ts="${forecastSummary?.startTs || 0}"` : "";
+    const daylightHtml = this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown, startTsAttr);
+
+    const statusLabel = isCountdown ? '' : 'LIVE'; // If it's a countdown, don't show "UPCOMING" here, the countdown banner handles it
+    const statusColor = isCountdown ? '#3498db' : '#2ecc71';
+    const statusIcon = isCountdown ? '⏳' : '🛰️';
 
     const content = `
       <div class="pulse-insights-body" style="display: flex; flex-direction: column; gap: 14px;">
         <!-- Trip Health Bar -->
         <div class="trip-health-wrapper">
            <div class="health-label">
-              <span>Trip Health</span>
+              <span style="display: flex; align-items: center; gap: 8px;">` +
+                (statusLabel ? `<span style="background: ${statusColor}; color: #fff; padding: 1px 8px; border-radius: 4px; font-size: 9px; font-weight: 900; display: flex; align-items: center; gap: 4px; letter-spacing: 0.5px;">${statusIcon} ${statusLabel}</span>` : '') + `
+                Trip Health
+              </span>
               <span>${score.value}%</span>
            </div>
            <div class="health-bar-container">

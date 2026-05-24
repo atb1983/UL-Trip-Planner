@@ -31,12 +31,25 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const criticalClass = isCritical ? 'mission-card-critical-glow' : '';
   const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
   
+  const status = r.briefing?.missionStatus || { isLive: true, label: 'LIVE' };
+  const statusColor = status.isLive ? '#2ecc71' : '#3498db';
+  const statusIcon = status.isLive ? '🛰️' : '⏳';
+  const isUpcoming = !status.isLive;
 
-  const shuffleBtn = !isDashboard ? `<button onclick="window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn has-tooltip" style="position: static !important; margin: 0;">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
+  const shuffleBtn = !isDashboard ? `<button onclick="event.stopPropagation(); window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn shuffle-btn-card has-tooltip" style="position: static !important; margin: 0; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 2px 6px; font-size: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; height: 18px;">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
+
+  const pillLabel = status.isLive ? `<span class="mission-status-pill pulse-live" style="background: ${statusColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">${statusIcon} ${status.label}</span>` : '';
+
+  const statusPill = (pillLabel || shuffleBtn) ? `
+    <div class="status-group-wrapper" style="position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 10;">
+      ${pillLabel}
+      ${shuffleBtn}
+    </div>` : '';
   
   const deleteBtn = (isDashboard && !isSetupStep1) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
   
-  const countdownHtml = isDashboard ? `<div id="dashboard-mission-countdown" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: var(--sun); background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(241, 196, 15, 0.2); display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ INITIALIZING TIMER...<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div></div>` : '';
+  const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
+  const countdownHtml = (isDashboard || isUpcoming) ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">${status.isLive ? '⌛' : '📅'} ${displayTime}<div class="custom-tooltip" style="width: 200px;">${status.isLive ? 'Remaining daylight or nightlight.' : 'Time remaining until trip starts.'}</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
@@ -45,6 +58,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   return `
     <div class="active-mission-bg ${isMock ? 'is-sim' : ''} ${criticalClass}" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.92)), url('${photoUrl}'); --mission-accent: ${scoreColor};">
       <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
+      ${statusPill}
       <div class="mission-card-content-wrapper">
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" 
@@ -59,7 +73,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
           <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="globalToggleCustomTooltip(event, this)"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>
           ${_renderCardSpecs(r, isLocked)}
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">${actionButtonsHtml}${countdownHtml}${shuffleBtn}${deleteBtn}</div>
+        <div style="display: flex; align-items: center; gap: 8px;">${actionButtonsHtml}${countdownHtml}${deleteBtn}</div>
       </div>
       <div class="mission-card-footer-row">
         ${_renderCardStatsBar(r, isDashboard, isLocked)}
@@ -401,4 +415,10 @@ window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTit
     50% { transform: scale(1.05); color: var(--accent); }
     100% { transform: scale(1); }
   }
+
+  @keyframes live-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(0.98); }
+  }
+  .pulse-live { animation: live-pulse 2s infinite ease-in-out; }
 </style>

@@ -47,7 +47,7 @@ function startDashboardCountdown(r) {
   const updateUI = () => {
     const startIdx = parseInt(r.startDate) || 0;
     if (startIdx > 0) {
-      countdownEl.innerHTML = `⌛ STARTING IN ${startIdx}D<div class="custom-tooltip" style="width: 200px;">Trip is scheduled for a future window.</div>`;
+      countdownEl.innerHTML = `📅 STARTING IN ${startIdx}D<div class="custom-tooltip" style="width: 200px;">Trip is scheduled for a future window.</div>`;
       return;
     }
 
