@@ -94,21 +94,11 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
     const wrapper = inputEl.parentElement;
     if (!wrapper) return;
     
-    if (inputEl.dataset.validated === 'true') {
-       wrapper.classList.add('has-tooltip', 'tooltip-bottom'); // Apply tooltip to the whole component
-       let tip = wrapper.querySelector('.location-info-tip');
-       if (!tip) {
-         tip = document.createElement('div');
-         tip.className = 'custom-tooltip location-info-tip'; // Re-using floating system styles
-         tip.style.width = '220px';
-         tip.style.textTransform = 'none';
-         tip.style.letterSpacing = 'normal';
-         tip.style.fontWeight = 'normal';
-         tip.style.display = 'none'; // Ensure the static tooltip is always hidden
-         wrapper.appendChild(tip);
-       }
-       
-       // Parse values safely to ensure they are updated correctly in the view
+    const tip = wrapper.querySelector('.location-info-tip');
+
+    if (inputEl.dataset.validated === 'true' && tip) {
+       wrapper.classList.add('has-tooltip', 'tooltip-bottom'); 
+
        const name = inputEl.dataset.resolvedName || inputEl.value;
        const latVal = parseFloat(inputEl.dataset.lat);
        const lonVal = parseFloat(inputEl.dataset.lon);
@@ -118,17 +108,12 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
        tip.innerHTML = `
          <div style="margin-bottom: 8px;"><b>${name}</b></div>
          <div style="opacity:0.6; font-family:monospace; font-size:10px; margin-bottom: 12px;">LAT: ${lat}<br>LON: ${lon}</div>
-         <button onclick="event.stopPropagation(); globalCopyToClipboard('${lat}, ${lon}', 'Coordinates copied!')" 
-                 style="width: 100%; height: 32px; padding: 0; margin: 0; background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; font-size: 10px; font-weight: 900; border-radius: 6px; cursor: pointer; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 6px;">
-           <span>📋</span> COPY COORDINATES
-         </button>`;
+         `;
        wrapper.setAttribute('onclick', 'if(window.globalToggleCustomTooltip) globalToggleCustomTooltip(event, this)');
        wrapper.style.cursor = 'help';
     } else {
        wrapper.classList.remove('has-tooltip', 'tooltip-open');
-       const tip = wrapper.querySelector('.location-info-tip');
-       if (tip) tip.remove();
-       wrapper.removeAttribute('onclick');
+       if (tip) tip.innerHTML = '';
        wrapper.style.cursor = '';
     }
   };
