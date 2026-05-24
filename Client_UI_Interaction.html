@@ -851,13 +851,29 @@ function globalSetDogComing(coming) {
   if (cb) cb.checked = coming;
   document.getElementById('dog-no-btn').classList.toggle('active', !coming);
 
+  // Retrieve Roster data to update icons
+  const explorersRaw = localStorage.getItem('crew_explorers_list');
+  const explorers = explorersRaw ? JSON.parse(explorersRaw) : [];
   const partnersRaw = localStorage.getItem('crew_partners_list');
-  const hasPartners = partnersRaw ? JSON.parse(partnersRaw).length > 0 : false;
+  const partners = partnersRaw ? JSON.parse(partnersRaw) : [];
+
+  // Solo Logic: Use the primary explorer's icon
+  const soloIconEl = document.getElementById('solo-btn-icon');
+  if (soloIconEl) soloIconEl.innerText = explorers[0]?.icon || '👤';
+
+  // Team Logic: Show all icons for the team
+  const hasTeam = explorers.length > 1 || partners.length > 0;
+  const teamIcons = [...explorers, ...partners].map(m => m.icon || (m.type === 'partner' ? '🐾' : '👤')).join('');
+  const teamIconEl = document.getElementById('team-btn-icon');
+  if (teamIconEl) teamIconEl.innerText = teamIcons || '👥';
+
+  const partnerCount = partners.length;
+  const hasPartners = partnerCount > 0; // Keeping dog count badge logic separate
 
   const yesBtn = document.getElementById('dog-yes-btn');
   if (yesBtn) {
     yesBtn.classList.toggle('active', coming);
-    yesBtn.classList.toggle('hidden', !coming && !hasPartners);
+    yesBtn.classList.toggle('hidden', !coming && !hasTeam);
   }
   const container = document.getElementById('dog-opts');
   if (container && yesBtn) {
