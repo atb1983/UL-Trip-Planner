@@ -567,10 +567,14 @@ window._addExplorerModal = function() {
 };
 
 window._removeExplorerModal = function(idx) {
-  if (idx === 0) return; // Prevent removing primary explorer
-  window._crewExplorers.splice(idx, 1);
-  window._activeEditIdx = -1;
-  window._renderCrewModalContent();
+  if (idx === 0) return; 
+  const name = window._crewExplorers[idx]?.name || "this explorer";
+  if (confirm(`Are you sure you want to remove ${name.toUpperCase()} from the roster?`)) {
+    window._crewExplorers.splice(idx, 1);
+    window._activeEditIdx = -1;
+    window._renderCrewModalContent();
+    if (window.globalShowToast) window.globalShowToast("Explorer removed", "info");
+  }
 };
 
 window._addPartnerModal = function() {
@@ -581,9 +585,13 @@ window._addPartnerModal = function() {
 };
 
 window._removePartnerModal = function(idx) {
-  window._crewPartners.splice(idx, 1);
-  window._activeEditIdx = -1;
-  window._renderCrewModalContent();
+  const name = window._crewPartners[idx]?.name || "this partner";
+  if (confirm(`Are you sure you want to remove ${name.toUpperCase()} from the team?`)) {
+    window._crewPartners.splice(idx, 1);
+    window._activeEditIdx = -1;
+    window._renderCrewModalContent();
+    if (window.globalShowToast) window.globalShowToast("Partner removed", "info");
+  }
 };
 
 function globalSaveCrewQuickEditor() {
