@@ -31,7 +31,7 @@ const WarningService = {
     alerts = alerts.filter((v, i, a) => a.findIndex(t => (t.text === v.text && t.title === v.title)) === i);
 
     // Add the random UL tip
-    const tip = getRandomULTip();
+    const tip = getRandomULTip(); // No change here
     alerts.push({ ...tip, severity: this.SEVERITY.INFO, isForecast: false });
 
     // Calculate centralized Safety Score
@@ -235,6 +235,34 @@ const AdviceModules = {
           ctx.add(`Moderate winds (${w}km/h) on ${dateLabel}. Wind-blocking layers recommended.`, 'weather', `🚩 WIND ALERT${timeSuffix}`, THEME.SEMANTIC.WARNING, 1, true);
         } else if (w >= 15) {
           ctx.add(`Breezy conditions (${w}km/h) on ${dateLabel}.`, 'weather', `🚩 BREEZY${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
+        }
+      });
+    }
+  },
+  RainAdvice: {
+    check(ctx) {
+      const slots = ctx.weatherObj?.missionSlots || [];
+      const dailyRainIntensity = {};
+
+      slots.forEach(s => {
+        const date = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+        if (!dailyRainIntensity[date]) dailyRainIntensity[date] = { maxIntensity: 0, label: 'None' };
+        if (s.rainIntensity > dailyRainIntensity[date].maxIntensity) {
+          dailyRainIntensity[date].maxIntensity = s.rainIntensity;
+          dailyRainIntensity[date].label = s.rainIntensityLabel;
+        }
+      });
+
+      Object.entries(dailyRainIntensity).forEach(([dateLabel, rain]) => {
+        const timeSuffix = ` (${dateLabel})`;
+        if (rain.maxIntensity === 4) { // Extreme Rain
+          ctx.add(`Extreme rain (${rain.label}) on ${dateLabel}. Waterproofing is critical.`, 'warning', `🌧️ EXTREME RAIN${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } else if (rain.maxIntensity === 3) { // Heavy Rain
+          ctx.add(`Heavy rain (${rain.label}) on ${dateLabel}. Expect reduced visibility and wet conditions.`, 'weather', `🌧️ HEAVY RAIN${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
+        } else if (rain.maxIntensity === 2) { // Moderate Rain
+          ctx.add(`Moderate rain (${rain.label}) on ${dateLabel}. Consider waterproof layers.`, 'weather', `🌧️ MODERATE RAIN${timeSuffix}`, THEME.SEMANTIC.WARNING, 1, true);
+        } else if (rain.maxIntensity === 1) { // Light Rain
+          ctx.add(`Light rain (${rain.label}) on ${dateLabel}. Prepare for damp conditions.`, 'weather', `🌧️ LIGHT RAIN${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
         }
       });
     }
@@ -485,15 +513,15 @@ const AdviceModules = {
       const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
       if (!isSpain) return;
 
-      const date = new Date((ctx.dt || Date.now() / 1000) * 1000);
+      const date = new Date((ctx.dt || Date.now() / 1000) * 1000); // No change here
       const month = date.getMonth();
       
       // Flash flood risk (Autumn/Spring storms)
       const isFloodMonth = [2, 3, 4, 8, 9, 10].includes(month);
-      const hasRain = (ctx.maxRain || 0) > 20 || (ctx.weatherObj && ctx.weatherObj.recentRain);
+      const hasRain = (ctx.maxRain || 0) >= 40 || (ctx.weatherObj && ctx.weatherObj.recentRain); // Changed threshold to 40% for flood risk
 
       if (isFloodMonth && hasRain) {
-        ctx.add("Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", "warning", "🌊 WATER LEVEL ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
+        ctx.add("Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", "warning", "🌊 FLASH FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
         ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
       }
       if (!isFloodMonth || !hasRain) return;
