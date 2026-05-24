@@ -159,28 +159,25 @@ window._renderCrewModalContent = function() {
 
         <div class="panel-body" id="member-property-panel-body">
            <div class="tray-input-group" style="animation-delay: 0.1s;">
-            <label class="tray-label">Identity</label>
+            <label class="tray-label" style="margin-bottom: 12px;">Identity</label>
             <div style="display: flex; gap: 12px; align-items: flex-start;">
               <input type="text" id="edit-member-name" class="log-textarea modern-input" 
                      value="${activeMember.name}" 
                      placeholder="Name..." 
                      oninput="window._updateActiveMemberData('name', this.value)"
                      style="flex: 1; margin: 0; height: 48px;">
-
-              <div style="position: relative;">
-                  <div class="crew-icon-trigger" onclick="window._toggleCrewIconPicker(event)" style="height: 48px; min-width: 48px; padding: 0; justify-content: center;">
-                    <span style="font-size: 22px; margin: 0;">${activeMember.icon}</span>
-                  </div>
-                  
-                  <div id="crew-icon-popover" class="crew-icon-popover hidden" onclick="event.stopPropagation()" style="top: 55px; right: 0; left: auto;">
-                    <div class="crew-popover-header">Assign Role Icon</div>
-                    <div class="crew-icon-picker-grid">
-                      ${['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸', '🐕', '🐾', '🦄', '🦖', '🤖', '👾', '🦊'].map(icon => `
-                        <div class="crew-icon-picker-opt ${activeMember.icon === icon ? 'active' : ''}" 
-                             onclick="window._updateActiveMemberData('icon', '${icon}')">${icon}</div>
-                      `).join('')}
-                    </div>
-                  </div>
+              <div class="crew-icon-trigger" onclick="window._toggleCrewIconPicker(event)" style="height: 48px; min-width: 48px; padding: 0; justify-content: center;">
+                <span style="font-size: 22px; margin: 0;">${activeMember.icon}</span>
+              </div>
+            </div>
+            
+            <div id="crew-icon-inline-picker" class="crew-icon-inline-tray hidden">
+              <div class="crew-popover-header" style="margin-top: 0;">Assign Role Icon</div>
+              <div class="crew-icon-picker-grid">
+                ${['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸', '🐕', '🐾', '🦄', '🦖', '🤖', '👾', '🦊'].map(icon => `
+                  <div class="crew-icon-picker-opt ${activeMember.icon === icon ? 'active' : ''}" 
+                       onclick="window._updateActiveMemberData('icon', '${icon}')">${icon}</div>
+                `).join('')}
               </div>
             </div>
           </div>
@@ -355,19 +352,20 @@ window._renderCrewModalContent = function() {
       .crew-icon-trigger span { font-size: 20px; }
       .crew-icon-trigger small { font-size: 9px; font-weight: 800; color: #888; }
 
-      .crew-icon-popover {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        z-index: 1000;
-        background: rgba(20, 20, 20, 0.95);
+      .crew-icon-inline-tray {
+        margin-top: 12px;
+        background: rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 16px;
-        padding: 18px;
-        width: 220px;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
-        margin-top: 5px;
-        animation: fadeInUp 0.3s ease-out;
+        border-radius: 12px;
+        padding: 15px;
+        box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+        animation: trayExpand 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      @keyframes trayExpand {
+        from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
       }
       .crew-popover-header {
         font-size: 9px;
@@ -623,26 +621,12 @@ window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
 
 window._toggleCrewIconPicker = function(event) {
   if (event) event.stopPropagation();
-  const popover = document.getElementById('crew-icon-popover');
-  if (popover) {
-    popover.classList.toggle('hidden');
+  const tray = document.getElementById('crew-icon-inline-picker');
+  if (tray) {
+    tray.classList.toggle('hidden');
+    if (!tray.classList.contains('hidden')) {
+      tray.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 };
-
-// Global listener to close the role icon popover when clicking anywhere else on the screen
-if (!window._crewPopoverListenerAttached) {
-  document.addEventListener('click', (event) => {
-    const popover = document.getElementById('crew-icon-popover');
-    if (!popover || popover.classList.contains('hidden')) return;
-
-    // Check if the click happened outside both the popover and the trigger button
-    const isTrigger = event.target.closest('.crew-icon-trigger');
-    const isInsidePopover = event.target.closest('.crew-icon-popover');
-
-    if (!isTrigger && !isInsidePopover) {
-      popover.classList.add('hidden');
-    }
-  });
-  window._crewPopoverListenerAttached = true;
-}
 </script>
