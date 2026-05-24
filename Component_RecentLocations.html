@@ -37,11 +37,14 @@ function globalRenderRecentLocationsComponent(containerId) {
         const chipsHtml = enrichedLocations.map(loc => {
           const distanceHtml = loc.distanceLabel ? `<small>${loc.distanceLabel}</small>` : '';
           const onclickAttr = `globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})`;
+          const deleteOnclick = `globalDeleteRecentLocation(event, '${loc.name.replace(/'/g, "\\'")}')`;
           const lat = (typeof loc.lat === 'number') ? loc.lat.toFixed(4) : "N/A";
           const lon = (typeof loc.lon === 'number') ? loc.lon.toFixed(4) : "N/A";
           return `
             <div class="recent-loc-chip has-tooltip" onclick="${onclickAttr}">
               <span>📍 ${loc.name}</span>
+              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history" 
+                    style="margin-left: 6px; opacity: 0.3; transition: all 0.2s; font-size: 14px; padding: 0 4px;">&times;</span>
               ${distanceHtml}
               <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal; font-weight: normal;">
                 <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
@@ -56,6 +59,10 @@ function globalRenderRecentLocationsComponent(containerId) {
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
             ${chipsHtml}
           </div>
+          <style>
+            .delete-recent-btn:hover { opacity: 1 !important; color: #ff7675 !important; transform: scale(1.2); }
+            .recent-loc-chip:hover { border-color: var(--accent); }
+          </style>
         `;
       } else {
         container.classList.add('hidden');
@@ -63,5 +70,35 @@ function globalRenderRecentLocationsComponent(containerId) {
     })
     .getEnrichedRecentLocations(coords.lat, coords.lon);
 }
+
+/**
+ * Removes a location from both client-side and server-side history.
+ */
+function globalDeleteRecentLocation(e, name) {
+  if (e) e.stopPropagation();
+  
+  // 1. Update localStorage history
+  let history = JSON.parse(localStorage.getItem('location_history') || '[]');
+  history = history.filter(n => n.toLowerCase() !== name.toLowerCase());
+  localStorage.setItem('location_history', JSON.stringify(history));
+
+  // 2. Visual feedback
+  const chip = e.target.closest('.recent-loc-chip');
+  if (chip) {
+    chip.style.opacity = '0.3';
+    chip.style.pointerEvents = 'none';
+  }
+
+  // 3. Server-side update
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res && res.success) {
+        if (chip) chip.remove();
+        if (window.globalShowToast) window.globalShowToast("History Updated");
+      }
+    })
+    .deleteRecentLocation(name);
+}
+window.globalDeleteRecentLocation = globalDeleteRecentLocation;
 window.globalRenderRecentLocationsComponent = globalRenderRecentLocationsComponent;
 </script>
