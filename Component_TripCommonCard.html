@@ -152,6 +152,12 @@ function _renderCardMeta(r, isMock, isLocked = false) {
 function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
   if (!r.briefing) return '';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+
+  // Resolve Custom Crew Icons from Storage for visual consistency
+  const explorers = JSON.parse(localStorage.getItem('crew_explorers_list') || '[{"icon":"👤"}]');
+  const humanIcons = explorers.map(e => e.icon || '👤').join('');
+  const partnerIcon = localStorage.getItem('crew_partner_icon') || '🐾';
+
   return `
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
@@ -163,7 +169,7 @@ function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', 'Trip duration', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        👤 ${_renderEditable(`${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + 🐶 ${r.briefing.group?.dogWeight}kg` : ""}`, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights', isLocked)}
+        ${humanIcons} ${_renderEditable(`${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + ${partnerIcon} ${r.briefing.group?.dogWeight}kg` : ""}`, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights', isLocked)}
         <div class="custom-tooltip" style="width: 150px;">Crew weights.</div>
       </div>
     </div>`;

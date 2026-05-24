@@ -33,6 +33,7 @@ function globalOpenCrewQuickEditor(event) {
   // Initialize partner data from local storage
   window._partnerImgUrl = localStorage.getItem('crew_partner_img_url') || '';
   window._partnerIcon = localStorage.getItem('crew_partner_icon') || '🐾';
+  window._partnerName = localStorage.getItem('crew_partner_name') || 'Partner';
   
   window._partnerWeight = dW; // Ensure partner weight is initialized
   const dC = document.getElementById('dog-coming')?.checked || false;
@@ -61,7 +62,7 @@ window._renderCrewModalContent = function() {
 
   const isEditingPartner = activeIdx === 'partner';
   const activeMember = isEditingPartner
-    ? { name: 'Partner', weight: window._partnerWeight || 20, icon: window._partnerIcon, type: 'partner', id: 'partner_dog' }
+    ? { name: window._partnerName || 'Partner', weight: window._partnerWeight || 20, icon: window._partnerIcon, type: 'partner', id: 'partner_dog' }
     : (explorers[activeIdx] || explorers[0]);
 
   modalBody.innerHTML = `
@@ -92,9 +93,10 @@ window._renderCrewModalContent = function() {
         ${dC || isEditingPartner ? `
           <div class="crew-mini-card partner ${activeIdx === 'partner' ? 'active' : ''}" onclick="window._setActiveMember('partner')">
             <div class="card-avatar" style="--accent: #9b59b6; background-image: url('${window._partnerImgUrl || DOG_IMG}');">
+               <div class="avatar-emoji-overlay">${window._partnerIcon}</div>
                <div class="edit-pencil-mini">✏️</div>
             </div>
-            <div class="card-label">Partner</div>
+            <div class="card-label" id="mini-card-label-partner">${window._partnerName || 'Partner'}</div>
             <div class="card-weight" id="mini-card-weight-partner">${window._partnerWeight}kg</div>
             <div class="card-remove" onclick="event.stopPropagation(); window._toggleModalCanine()">×</div>
           </div>
@@ -114,13 +116,13 @@ window._renderCrewModalContent = function() {
            <div class="summary-list">
               ${explorers.map((exp, idx) => `
                 <div class="summary-item" onclick="window._setActiveMember(${idx})">
-                   <span>${exp.icon} ${exp.name}</span>
+                   <span id="summary-label-${idx}">${exp.icon} ${exp.name}</span>
                    <b id="summary-weight-${idx}">${exp.weight}kg</b>
                 </div>
               `).join('')}
               ${dC ? `
                 <div class="summary-item partner" onclick="window._setActiveMember('partner')">
-                   <span>${window._partnerIcon} Canine Partner</span>
+                   <span id="summary-label-partner">${window._partnerIcon} ${window._partnerName || 'Partner'}</span>
                    <b id="summary-weight-partner">${window._partnerWeight}kg</b>
                 </div>
               ` : ''}
@@ -137,6 +139,7 @@ window._renderCrewModalContent = function() {
           <div style="display: flex; align-items: center; gap: 15px;">
             <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()" 
                  style="background-image: url('${isEditingPartner ? (window._partnerImgUrl || DOG_IMG) : (activeMember.imgUrl || EXPLORER_IMG)}'); cursor: pointer;">
+               <div class="avatar-emoji-overlay" style="width: 30px; height: 30px; font-size: 18px; bottom: 0; right: 0;">${activeMember.icon}</div>
                <div class="image-edit-overlay">📸</div>
                <div class="custom-tooltip">Change Image URL</div>
             </div>
@@ -150,8 +153,7 @@ window._renderCrewModalContent = function() {
             <input type="text" id="edit-member-name" class="log-textarea modern-input" 
                    value="${activeMember.name}" 
                    placeholder="Name..." 
-                   oninput="window._updateActiveMemberData('name', this.value)"
-                   ${isEditingPartner ? 'readonly' : ''}>
+                   oninput="window._updateActiveMemberData('name', this.value)">
           </div>
 
           <!-- Role Icon Picker -->
@@ -228,6 +230,7 @@ window._renderCrewModalContent = function() {
         position: absolute; bottom: -2px; right: -2px; background: #111; border-radius: 50%;
         width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
         font-size: 14px; border: 1px solid rgba(255,255,255,0.2);
+        z-index: 10;
       }
 
       .card-label { font-size: 10px; font-weight: 900; text-transform: uppercase; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -411,6 +414,15 @@ window._updateActiveMemberData = function(property, value) {
       const sumWeight = document.getElementById('summary-weight-partner');
       if (sumWeight) sumWeight.innerText = value + 'kg';
     }
+    else if (property === 'name') {
+      window._partnerName = value;
+      const miniLabel = document.getElementById('mini-card-label-partner');
+      if (miniLabel) miniLabel.innerText = value;
+      const sumLabel = document.getElementById('summary-label-partner');
+      if (sumLabel) sumLabel.innerHTML = `${window._partnerIcon} ${value}`;
+      const panelTitle = document.getElementById('active-member-panel-title');
+      if (panelTitle) panelTitle.innerText = value.toUpperCase();
+    }
     else if (property === 'imgUrl') window._partnerImgUrl = value;
     else if (property === 'icon') window._partnerIcon = value;
   } else {
@@ -427,6 +439,8 @@ window._updateActiveMemberData = function(property, value) {
         exp.name = value;
         const miniLabel = document.getElementById(`mini-card-label-${activeIdx}`);
         if (miniLabel) miniLabel.innerText = value;
+        const sumLabel = document.getElementById(`summary-label-${activeIdx}`);
+        if (sumLabel) sumLabel.innerHTML = `${exp.icon} ${value}`;
         const panelTitle = document.getElementById('active-member-panel-title');
         if (panelTitle) panelTitle.innerText = value.toUpperCase();
       }
@@ -436,8 +450,10 @@ window._updateActiveMemberData = function(property, value) {
   }
 
   // Immediate reactive update for the active readout in the panel
-  const readout = document.getElementById('active-weight-num');
-  if (readout) readout.innerText = value;
+  if (property === 'weight') {
+    const readout = document.getElementById('active-weight-num');
+    if (readout) readout.innerText = value;
+  }
   
   // SOFT REFRESH: Structural elements are updated directly above.
   // Only trigger full re-render for assets (images/icons) which require layout adjustments.
@@ -485,6 +501,7 @@ function globalSaveCrewQuickEditor() {
   localStorage.setItem('crew_explorers_list', JSON.stringify(window._crewExplorers));
   localStorage.setItem('crew_partner_img_url', window._partnerImgUrl || '');
   localStorage.setItem('crew_partner_icon', window._partnerIcon || '🐾');
+  localStorage.setItem('crew_partner_name', window._partnerName || 'Partner');
 
   const dC = document.getElementById('dog-coming')?.checked || false;
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
