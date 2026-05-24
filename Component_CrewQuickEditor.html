@@ -36,6 +36,8 @@ function globalOpenCrewQuickEditor(event) {
   window._partnerWeight = dW; // Ensure partner weight is initialized
   const dC = document.getElementById('dog-coming')?.checked || false;
 
+  const totalWeight = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
+
   modalTitle.innerText = "👥 ADVENTURE TEAM";
   window._renderCrewModalContent();
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
@@ -57,6 +59,7 @@ window._renderCrewModalContent = function() {
   const explorers = window._crewExplorers || [];
   const activeIdx = window._activeEditIdx;
   const hasSelection = activeIdx !== -1;
+  const totalMass = explorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
 
   const isEditingPartner = activeIdx === 'partner';
   const activeMember = isEditingPartner
@@ -65,8 +68,19 @@ window._renderCrewModalContent = function() {
 
   modalBody.innerHTML = `
     <div class="crew-editor-modern">
+      <!-- 0. The Totalizer: Real-time team metrics -->
+      <div class="crew-totalizer-bar">
+         <div style="display:flex; flex-direction:column;">
+            <span style="font-size: 8px; font-weight: 900; color: var(--accent); opacity: 0.6; letter-spacing: 1px;">TOTAL TEAM MASS</span>
+            <span class="total-mass-ticker"><span id="crew-total-mass-readout">${totalMass.toFixed(1)}</span><small>KG</small></span>
+         </div>
+         <div style="text-align: right;">
+            <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1px;">ROSTER COUNT</span>
+            <div style="font-size: 18px; font-weight: 900; color: #fff;">${explorers.length + (dC ? 1 : 0)}</div>
+         </div>
+      </div>
+
       <!-- 1. The Visual Gallery: Preview state -->
-      <div style="font-size: 10px; font-weight: 900; color: #555; letter-spacing: 1.5px; margin-bottom: 12px; text-transform: uppercase; text-align: center;">Team Preview</div>
       
       <div class="crew-composition-grid" id="crew-composition-grid" style="justify-content: center; margin-bottom: ${hasSelection ? '10px' : '30px'};">
         ${explorers.map((exp, idx) => `
@@ -99,8 +113,28 @@ window._renderCrewModalContent = function() {
         </div>
       </div>
 
-      <!-- 2. The Property Composer: Features a slide-and-stagger entrance animation on member switch -->
-      <div class="member-property-panel ${hasSelection ? '' : 'hidden'}">
+      <!-- 2. The Contextual Workspace -->
+      ${!hasSelection ? `
+        <div class="team-summary-pane dashboard-card-animate">
+           <div style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1.5px; margin-bottom: 15px; text-transform: uppercase;">Team Snapshot</div>
+           <div class="summary-list">
+              ${explorers.map((exp, idx) => `
+                <div class="summary-item" onclick="window._setActiveMember(${idx})">
+                   <span>${exp.icon} ${exp.name}</span>
+                   <b id="summary-weight-${idx}">${exp.weight}kg</b>
+                </div>
+              `).join('')}
+              ${dC ? `
+                <div class="summary-item partner" onclick="window._setActiveMember('partner')">
+                   <span>🐾 Canine Partner</span>
+                   <b id="summary-weight-partner">${window._partnerWeight}kg</b>
+                </div>
+              ` : ''}
+           </div>
+           <div style="margin-top: 15px; text-align: center; font-size: 11px; opacity: 0.4; font-weight: 700;">TAP AN EXPLORER TO ADJUST BIOMETRICS</div>
+        </div>
+      ` : `
+      <div class="member-property-panel">
         <div class="panel-header" style="border-left-color: ${isEditingPartner ? '#9b59b6' : 'var(--accent)'};">
           <div style="display:flex; flex-direction:column;">
             <span class="panel-subtitle">${isEditingPartner ? 'CANINE METRICS' : 'EXPLORER SPECS'}</span>
@@ -149,7 +183,7 @@ window._renderCrewModalContent = function() {
                    oninput="window._updateActiveMemberData('weight', this.value)">
           </div>
         </div>
-      </div>
+      </div>`}
       
       <div class="crew-footer-actions">
         <button onclick="globalCloseWebAppModal()" class="crew-modal-btn secondary">CANCEL</button>
@@ -160,13 +194,24 @@ window._renderCrewModalContent = function() {
     <style>
       .crew-editor-modern { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
       
+      .crew-totalizer-bar {
+        background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px;
+        padding: 12px 20px; display: flex; justify-content: space-between; align-items: center;
+        box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+      }
+      .total-mass-ticker { font-size: 28px; font-weight: 900; color: #fff; font-family: monospace; line-height: 1; }
+      .total-mass-ticker small { font-size: 12px; color: var(--accent); margin-left: 4px; }
+
       /* Gallery Styles */
       .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 100px; }
       .crew-mini-card {
         background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
         padding: 15px 8px; text-align: center; cursor: pointer; transition: all 0.3s; position: relative;
       } /* No change here */
-      .crew-mini-card.active { background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+      .crew-mini-card.active { 
+        background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05); 
+        box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px var(--accent); 
+      }
       
       .card-avatar { 
         width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%;
@@ -208,6 +253,21 @@ window._renderCrewModalContent = function() {
       .crew-add-btn-small:hover { border-color: var(--accent); background: rgba(52,152,219,0.1); color: #fff; transform: scale(1.1); }
       .crew-add-btn-small.partner span { color: #9b59b6; }
       .crew-add-btn-small.partner:hover { border-color: #9b59b6; background: rgba(155,89,182,0.1); }
+
+      /* Summary Pane */
+      .team-summary-pane {
+        background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1);
+        border-radius: 20px; padding: 20px;
+      }
+      .summary-list { display: flex; flex-direction: column; gap: 8px; }
+      .summary-item {
+        display: flex; justify-content: space-between; padding: 10px 15px;
+        background: rgba(0,0,0,0.2); border-radius: 10px; font-size: 13px;
+        border: 1px solid transparent; cursor: pointer; transition: 0.2s;
+      }
+      .summary-item:hover { border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); }
+      .summary-item.partner { color: #a29bfe; }
+      .summary-item b { font-family: monospace; color: #fff; }
 
       /* Panel Styles */
       .member-property-panel { 
@@ -339,12 +399,15 @@ window._promptForMemberImageUrl = function() {
 window._updateActiveMemberData = function(property, value) {
   const activeIdx = window._activeEditIdx;
   const isPartner = activeIdx === 'partner';
+  const dC = document.getElementById('dog-coming')?.checked || false;
 
   if (isPartner) {
     if (property === 'weight') {
       window._partnerWeight = parseFloat(value);
       const miniWeight = document.getElementById('mini-card-weight-partner');
       if (miniWeight) miniWeight.innerText = value + 'kg';
+      const sumWeight = document.getElementById('summary-weight-partner');
+      if (sumWeight) sumWeight.innerText = value + 'kg';
     }
     else if (property === 'imgUrl') window._partnerImgUrl = value;
   } else {
@@ -354,6 +417,8 @@ window._updateActiveMemberData = function(property, value) {
         exp.weight = parseFloat(value);
         const miniWeight = document.getElementById(`mini-card-weight-${activeIdx}`);
         if (miniWeight) miniWeight.innerText = value + 'kg';
+        const sumWeight = document.getElementById(`summary-weight-${activeIdx}`);
+        if (sumWeight) sumWeight.innerText = value + 'kg';
       }
       else if (property === 'name') {
         exp.name = value;
@@ -371,6 +436,11 @@ window._updateActiveMemberData = function(property, value) {
   const readout = document.getElementById('active-weight-num');
   if (readout) readout.innerText = value;
   
+  // Real-time update of the total team mass ticker
+  const newTotal = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
+  const totalTicker = document.getElementById('crew-total-mass-readout');
+  if (totalTicker) totalTicker.innerText = newTotal.toFixed(1);
+
   // SOFT REFRESH: Structural elements are updated directly above.
   // Only trigger full re-render for assets (images/icons) which require layout adjustments.
   if (property === 'imgUrl' || property === 'icon') {
