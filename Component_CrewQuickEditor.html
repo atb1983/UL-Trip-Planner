@@ -106,10 +106,13 @@ window._renderCrewModalContent = function() {
             <span class="panel-subtitle">${isEditingPartner ? 'CANINE METRICS' : 'EXPLORER SPECS'}</span>
             <span class="panel-title" id="active-member-panel-title">${activeMember.name.toUpperCase()}</span>
           </div>
-          <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()" 
-               style="background-image: url('${isEditingPartner ? (window._partnerImgUrl || DOG_IMG) : (activeMember.imgUrl || EXPLORER_IMG)}'); cursor: pointer;">
-             <div class="image-edit-overlay">📸</div>
-             <div class="custom-tooltip">Change Image URL</div>
+          <div style="display: flex; align-items: center; gap: 15px;">
+            <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()" 
+                 style="background-image: url('${isEditingPartner ? (window._partnerImgUrl || DOG_IMG) : (activeMember.imgUrl || EXPLORER_IMG)}'); cursor: pointer;">
+               <div class="image-edit-overlay">📸</div>
+               <div class="custom-tooltip">Change Image URL</div>
+            </div>
+            <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="Unselect Member">×</div>
           </div>
         </div>
 
@@ -227,6 +230,11 @@ window._renderCrewModalContent = function() {
       .panel-subtitle { font-size: 9px; font-weight: 900; letter-spacing: 1px; color: #666; }
       .panel-title { font-size: 18px; font-weight: 900; color: #fff; }
       
+      .panel-close-btn {
+        font-size: 28px; color: #666; cursor: pointer; transition: all 0.2s; line-height: 1; margin-top: -4px;
+      }
+      .panel-close-btn:hover { color: #fff; transform: scale(1.1); }
+
       .panel-large-icon { 
         width: 60px; height: 60px; border-radius: 50%; position: relative; overflow: hidden;
         background-size: cover; background-position: center; border: 2px solid rgba(255,255,255,0.1);
@@ -308,7 +316,7 @@ window._renderCrewModalContent = function() {
 };
 
 window._setActiveMember = function(idx) {
-  window._activeEditIdx = idx;
+  window._activeEditIdx = (window._activeEditIdx === idx) ? -1 : idx;
   window._renderCrewModalContent();
 };
 
