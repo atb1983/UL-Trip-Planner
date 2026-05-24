@@ -1430,7 +1430,7 @@ const SituationReportView = {
       ${eventHtml}
       <div style="background: #000; border-radius: 8px; padding: 10px; overflow: hidden; position: relative;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-          <div style="font-size: 7px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">24H Sky Awareness Timeline</div>
+          <div style="font-size: 7px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Mission Sky Awareness Timeline</div>
           <div onclick="window.toggleSkyTimelineFullScreen()" style="cursor: pointer; font-size: 14px; opacity: 0.7;" title="Expand to Full Screen View">⛶</div>
         </div>
         ${skyTimelineHtml}

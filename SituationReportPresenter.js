@@ -7,7 +7,7 @@ const SituationReportPresenter = {
     const startIdx = parseInt(startDate) || 0;
 
     // 1. Data Orchestration
-    const astro = this._prepareAstroHelper(weatherObj, startIdx, durationHours, weatherMode === 'mock');
+    const astro = this._prepareAstroHelper(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
     const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity);
     const ui = this._prepareUIHelper(weatherObj, startIdx, context);
 
@@ -54,8 +54,8 @@ const SituationReportPresenter = {
 
   /* --- High-Level Orchestrators --- */
 
-  _prepareAstroHelper(weatherObj, startIdx, durationHours, isMock) {
-    return this._prepareAstroData(weatherObj, startIdx, durationHours, isMock);
+  _prepareAstroHelper(weatherObj, startIdx, durationHours, isMock, missionWindow) {
+    return this._prepareAstroData(weatherObj, startIdx, durationHours, isMock, missionWindow);
   },
 
   _prepareWeatherHelper(weatherObj, startIdx, activity) {
@@ -67,7 +67,7 @@ const SituationReportPresenter = {
 
   _prepareUIHelper(weatherObj, startIdx, context) {
     const firstDay = this._getDayLabelInfo(startIdx);
-    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, context.duration, firstDay);
+    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, context.missionWindow.type, firstDay);
     const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
     const intensityIndicator = this._getIntensityIndicator(context.activity);
     return { dateLabels, tripArrivalText, intensityIndicator, firstDay };
@@ -131,7 +131,7 @@ const SituationReportPresenter = {
     });
 
     const weightBreakdown = this._calculateWeightBreakdown(totalList);
-    const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.duration, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
+    const journalTechNotes = this._compileJournalNotes(nightContext.locationDetails.name, ui.dateLabels, context.activity, context.missionWindow.type, score, context.targetTemp, context.gearRange, weather.check, weather.maxWind, weather.maxRain, astro.primaryAstroEventSummary, totalList, nutrition, gearLogistics.advice.replace('tactical', 'gear'));
 
     const adviceHtml = this._renderAdviceGroups(adviceList, tips);
     const updateInfo = context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || "");
@@ -197,7 +197,7 @@ const SituationReportPresenter = {
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.duration, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
     const visibilityContentHtml = (isLowVisibility || nightContext.isNightMission) 
@@ -205,7 +205,7 @@ const SituationReportPresenter = {
       : "";
 
     const gearLogicContentHtml = SituationReportView.renderGearPlanningContent(gearLogistics);
-    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.duration === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
+    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.missionWindow.type === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
@@ -216,7 +216,7 @@ const SituationReportPresenter = {
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
     const forecastContentHtml = this._prepareForecastTable(weatherObj, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.forecastAlerts, context.generalAlerts, nightContext.isCurrentlyNight);
 
-    const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.duration, (parseInt(context.startDate) || 0), weather.isHighIntensity);
+    const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.missionWindow.type, (parseInt(context.startDate) || 0), weather.isHighIntensity);
 
     // 6. Environmental Trends Widget
     const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain); // No change here
@@ -275,7 +275,7 @@ const SituationReportPresenter = {
         },
         sections,
         sectionIcons: gridIcons,
-        activity: context.activity, duration: context.duration, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
+        activity: context.activity, duration: context.missionWindow.type, intensityIndicator: ui.intensityIndicator, sleepMode: context.sleepMode,
         startDay: ui.firstDay,
         group: { userWeight: context.userWeight, dogComing: context.dogComing, dogWeight: context.dogWeight },
         sectionsConfig,
@@ -457,7 +457,7 @@ const SituationReportPresenter = {
     return { sections, gridIcons };
   },
 
-  _prepareAstroData(weatherObj, startIdx, duration, isMock = false) {
+  _prepareAstroData(weatherObj, startIdx, durationHours, isMock = false, missionWindow = null) {
     const day = weatherObj.days[startIdx];
     const events = (weatherObj.astroEvents || []).map(ev => ({
       ...ev,
@@ -465,7 +465,7 @@ const SituationReportPresenter = {
     }));
 
     const startTime = (startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000);
-    const endTime = startTime + (duration * 3600000);
+    const endTime = startTime + (durationHours * 3600000);
 
     // Find all events occurring within the mission's precise temporal window
     const activeEvents = events.filter(ev => {
@@ -494,9 +494,10 @@ const SituationReportPresenter = {
       weatherObj.coord || { lat: 40.41, lon: -3.70 },
       events,
       globalGetWeatherEmoji,
-      duration,
+      durationHours,
       weatherObj.location,
-      isMock
+      isMock,
+      missionWindow
     );
 
     return { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml };
@@ -889,9 +890,9 @@ const SituationReportPresenter = {
   _compileJournalNotes(location, dateLabels, activity, duration, score, targetTemp, gearRange, check, maxWind, maxRain, astro, totalList, nutrition, advice) {
     const date = dateLabels[0]?.date || "Unknown";
     const notes = [
-      `TRIP LOG: ${activity.toUpperCase()}`,
+      `TRIP LOG: ${(activity || "ADVENTURE").toUpperCase()}`,
       `LOCATION: ${location}`,
-      `WINDOW: ${date} (${duration.toUpperCase()})`,
+      `WINDOW: ${date} (${(duration || "N/A").toUpperCase()})`,
       `SAFETY SCORE: ${score.value}/100`,
       `---------------------------------`,
       `THERMAL: Target ${targetTemp}°C (Range: ${gearRange})`,

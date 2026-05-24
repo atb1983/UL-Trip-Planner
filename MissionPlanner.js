@@ -85,7 +85,6 @@ class MissionPlanner {
     const missionContext = {
       weatherObj: weather,
       missionWindow: missionWindow,
-      duration: duration, // Keep original label for UI compatibility
       durationHours: durationHours, // No change here
       targetTemp: targetTemp,
       temp: targetTemp, // Alias for ThermalAdvice module
