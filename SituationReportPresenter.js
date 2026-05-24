@@ -34,7 +34,7 @@ const SituationReportPresenter = {
       ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, nightContext.missionStartTime) 
       : ui.tripArrivalText;
 
-    const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice);
+    const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice, context.missionWindow);
 
     // 5.5 Inspiration selection: Suggest trips based on favorites or discovery history
     const inspirationLoc = this._selectInspirationLocation(context);
@@ -188,13 +188,16 @@ const SituationReportPresenter = {
         <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Active Events (${eventCount}):</b><br>${eventTitles}</div>
       </div>` : "";
 
-    const pulseContentHtml = SituationReportView.renderInsightContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary);
+      const win = context.missionWindow;
+      const missionTimeRange = `${new Date(win.start * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} – ${new Date(win.end * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  
+      const pulseContentHtml = SituationReportView.renderInsightContent(weatherObj.current, nextChangeText, nightContext.isCurrentlyNight, daylightInfo, (parseInt(context.startDate) || 0) > 0, forecastCount, alertTitles, score, context.forecastSummary, missionTimeRange);
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
     const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
-    const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.duration, score, context.generalAlerts, nextChangeText, daylightInfo);
+    const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.duration, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
     
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
     const visibilityContentHtml = (isLowVisibility || nightContext.isNightMission) 
@@ -676,7 +679,7 @@ const SituationReportPresenter = {
     return `DAYLIGHT REMAINING: ${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
   },
 
-  _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots = [], generalAdvice = "") {
+  _getPulseNextChangeText(weatherObj, isCurrentlyNight, startIdx, isHighIntensity, filteredSlots = [], generalAdvice = "", missionWindow = null) {
     const slots = filteredSlots.length > 0 ? filteredSlots : (weatherObj.missionSlots || []);
 
     const baseStatus = generalAdvice ? `<span style="font-weight: 800; text-transform: uppercase;">${generalAdvice}</span> ` : "";
@@ -713,29 +716,25 @@ const SituationReportPresenter = {
 
     // Check for extreme peaks in the first day window
     const day = weatherObj.days[startIdx];
-    if (day) {
-      if (parseInt(day.peak.temp) >= 30) return baseStatus + `🥵 <span style="color:${THEME.SEMANTIC.WARNING}; font-weight:bold;">High thermal window detected</span> (Peak: ${day.peak.feel} @ ${day.peakTime}). Next hour stable.`;
-      if (parseInt(day.cold.temp) <= 0) return baseStatus + `🥶 <span style="color:${THEME.SEMANTIC.INFO}; font-weight:bold;">Freezing window detected</span> (Low: ${day.cold.feel} @ ${day.coldTime}). Next hour stable.`;
+    if (day && missionWindow) {
+      const isPeakInWindow = day.peak.dt >= missionWindow.start && day.peak.dt <= missionWindow.end;
+      const isColdInWindow = day.cold.dt >= missionWindow.start && day.cold.dt <= missionWindow.end;
+
+      if (isPeakInWindow && parseInt(day.peak.temp) >= 30) return baseStatus + `🥵 <span style="color:${THEME.SEMANTIC.WARNING}; font-weight:bold;">High thermal window detected</span> (Peak: ${day.peak.feel} @ ${day.peakTime}). Next hour stable.`;
+      if (isColdInWindow && parseInt(day.cold.temp) <= 0) return baseStatus + `🥶 <span style="color:${THEME.SEMANTIC.INFO}; font-weight:bold;">Freezing window detected</span> (Low: ${day.cold.feel} @ ${day.coldTime}). Next hour stable.`;
     }
 
     return baseStatus + "Stable atmospheric conditions.";
   },
 
   _getHourlyDataForGraphs(weatherObj, startIdx, durationHours) {
-    const startTime = (startIdx === 0) ? weatherObj.dt : (weatherObj.days[startIdx]?.dt || weatherObj.dt);
-    const endTime = startTime + (durationHours * 3600);
-    
-    let combined = [];
-    weatherObj.days.forEach(day => {
-      if (day.hourly) {
-        day.hourly.forEach(h => {
-          if (h.dt >= startTime && h.dt <= endTime) {
-            combined.push(h);
-          }
-        });
-      }
-    });
-    return combined.length > 0 ? combined : (weatherObj.days[startIdx]?.hourly || []);
+    // SINGLE SOURCE OF TRUTH: Use missionSlots directly
+    const slots = weatherObj.missionSlots || [];
+    return slots.map(s => ({
+        slot: s,
+        dt: s.dt,
+        time: new Date(s.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+    }));
   },
 
   _generateGraphs(hourlyData) {
@@ -850,8 +849,12 @@ const SituationReportPresenter = {
   _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts, generalAlerts, isCurrentlyNight = false) {
     const activeDates = dateLabels.map(l => l.date);
 
+    // Pass the slots into the summarizer so it can scope alerts to the specific day's window
+    const alertsWithSlots = [...forecastAlerts];
+    alertsWithSlots.slots = weatherObj.missionSlots;
+
     const filteredDays = (weatherObj.days || []).filter(d => activeDates.includes(d.dateLabel)).map((day, dIdx) => {
-      const dayHazards = WarningService.summarizeDayHazards(day, forecastAlerts, isHighIntensity);
+      const dayHazards = WarningService.summarizeDayHazards(day, alertsWithSlots, isHighIntensity);
       return {
         ...day,
         badgeLabel: (dIdx === 0 && startIdx === 0) ? "TODAY" : null,

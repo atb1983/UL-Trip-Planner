@@ -650,7 +650,7 @@ const SituationReportView = {
       </div>`;
   },
 
-  renderInsightContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}) {
+  renderInsightContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}, missionTimeRange = "") {
     const tooltip = forecastSummary?.tooltipSection || "";
     const pulseClass = forecastSummary?.animationClass || "";
     const hasHazard = nextChangeText.includes('style="color:');
@@ -685,6 +685,7 @@ const SituationReportView = {
               <div class="score-tooltip" style="right: 0; left: auto; transform: none; bottom: 120%; top: auto;">
                 <div style="color: ${score.color}; font-weight: 900; font-size: 11px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">${score.generalAdvice || 'SAFETY OUTLOOK'}</div>
                 ${score.explanation || ''}
+                <div style="margin-top: 8px; font-size: 9px; opacity: 0.6; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 4px;">Analyzed: ${missionTimeRange}</div>
               </div>
             </span>
           </div>
@@ -697,7 +698,7 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, generalAlerts = [], nextChangeText = "", daylightRemaining = "") {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, generalAlerts = [], nextChangeText = "", daylightRemaining = "", missionWindow = null) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -803,48 +804,57 @@ const SituationReportView = {
       });
 
       if (dayData) {
+        const win = missionWindow;
         // Add Sunrise event
-        allEventsForDay.push({
-          time: dayData.sunrise,
-          sev: {
-            reason: "Daylight Arrives",
-            color: THEME.PALETTE.GOLD,
-            severity: 0
-          },
-          isDistinctEvent: true
-        });
+        if (!win || (dayData.sunriseRaw >= win.start && dayData.sunriseRaw <= win.end)) {
+          allEventsForDay.push({
+            time: dayData.sunrise,
+            sev: {
+              reason: "Daylight Arrives",
+              color: THEME.PALETTE.GOLD,
+              severity: 0
+            },
+            isDistinctEvent: true
+          });
+        }
         // Add Sunset event
-        allEventsForDay.push({
-          time: dayData.sunset,
-          sev: {
-            reason: "Night Arrives",
-            color: THEME.PALETTE.PURPLE_SOFT,
-            severity: 0
-          },
-          isDistinctEvent: true
-        });
+        if (!win || (dayData.sunsetRaw >= win.start && dayData.sunsetRaw <= win.end)) {
+          allEventsForDay.push({
+            time: dayData.sunset,
+            sev: {
+              reason: "Night Arrives",
+              color: THEME.PALETTE.PURPLE_SOFT,
+              severity: 0
+            },
+            isDistinctEvent: true
+          });
+        }
         // Add Peak Temp event
-        allEventsForDay.push({
-          time: dayData.peakTime,
-          sev: {
-            reason: `Peak Temp (${Math.round(dayData.peak.temp)}º)`,
-            color: THEME.PALETTE.RED,
-            severity: 0
-          },
-          temp: dayData.peak.temp,
-          isDistinctEvent: true
-        });
+        if (!win || (dayData.peak.dt >= win.start && dayData.peak.dt <= win.end)) {
+          allEventsForDay.push({
+            time: dayData.peakTime,
+            sev: {
+              reason: `Peak Temp (${Math.round(dayData.peak.temp)}º)`,
+              color: THEME.PALETTE.RED,
+              severity: 0
+            },
+            temp: dayData.peak.temp,
+            isDistinctEvent: true
+          });
+        }
         // Add Min Temp event
-        allEventsForDay.push({
-          time: dayData.coldTime,
-          sev: {
-            reason: `Min Temp (${Math.round(dayData.cold.temp)}º)`,
-            color: THEME.PALETTE.BLUE_MAIN,
-            severity: 0
-          },
-          temp: dayData.cold.temp,
-          isDistinctEvent: true
-        });
+        if (!win || (dayData.cold.dt >= win.start && dayData.cold.dt <= win.end)) {
+          allEventsForDay.push({
+            time: dayData.coldTime,
+            sev: {
+              reason: `Min Temp (${Math.round(dayData.cold.temp)}º)`,
+              color: THEME.PALETTE.BLUE_MAIN,
+              severity: 0
+            },
+            temp: dayData.cold.temp,
+            isDistinctEvent: true
+          });
+        }
       }
 
       // Sort all events for the day chronologically

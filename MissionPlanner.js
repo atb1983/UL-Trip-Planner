@@ -68,10 +68,7 @@ class MissionPlanner {
     const gearStr = JSON.stringify(result).toLowerCase();
     const hasHeadlamp = gearStr.includes("headlamp") || APP_CONSTANTS.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); // Uses APP_CONSTANTS
     
-    const nutritionTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (targetTemp || 0);
-    const nutrition = NutritionService.calculate({ searchAct: actLower, duration: durationHours, nutritionTemp, userWeight, dogWeight, dogComing });
-
-    // Pre-calculate mission-wide weather extremes for the advice engine context
+    // SINGLE SOURCE OF TRUTH: Pre-calculate mission-wide weather extremes for nutrition and advice engine
     const filteredSlots = weather?.missionSlots || [];
     const maxRain = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.rain || 0)), 0);
     const maxTemp = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.temp || 0)), 0);
@@ -79,11 +76,18 @@ class MissionPlanner {
     const maxUvi = filteredSlots.reduce((max, s) => Math.max(max, parseFloat(s.uvi || 0)), 0);
     const minFeel = filteredSlots.length > 0 ? Math.min(...filteredSlots.map(s => parseInt(s.feel))) : targetTemp;
 
+    const nutrition = NutritionService.calculate({ searchAct: actLower, duration: durationHours, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing });
+
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
       weatherObj: weather,
+      missionWindow: {
+        start: (startIdx === 0) ? weather.dt : (weather.days[startIdx]?.dt || weather.dt),
+        end: ((startIdx === 0) ? weather.dt : (weather.days[startIdx]?.dt || weather.dt)) + (durationHours * 3600),
+        durationHours: durationHours
+      },
       duration: duration, // Keep original label for UI compatibility
       durationHours: durationHours,
       targetTemp: targetTemp,

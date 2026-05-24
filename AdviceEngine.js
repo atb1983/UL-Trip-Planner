@@ -98,23 +98,40 @@ const WarningService = {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     const relevant = (forecastAlerts || []).filter(a => {
       const title = a.title.toLowerCase();
+      const dateLabel = day.dateLabel;
 
       // Filter out alerts belonging to other dates if date-tagged (for multi-day counting)
       const dateMatch = title.match(/\((\d{2}\/\d{2})\)/);
-      if (dateMatch && dateMatch[1] !== day.dateLabel) return false;
+      if (dateMatch && dateMatch[1] !== dateLabel) return false;
 
-      if (title.includes('wind') && day.peak.wind >= T.WIND_ADVISORY) return true;
-      if (title.includes('rain') && day.peak.rain >= T.RAIN_ADVISORY) return true;
+      // NEW: Only summarize hazards that occurred WITHIN the mission window for this specific day
+      const daySlots = (forecastAlerts.slots || []).filter(s => {
+        const sDate = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+        return sDate === dateLabel;
+      });
+
+      // If no mission slots exist for this day (outside window), don't show hazards
+      if (daySlots.length === 0) return false;
+
+      const maxWind = Math.max(...daySlots.map(s => s.wind || 0));
+      const maxRain = Math.max(...daySlots.map(s => s.rain || 0));
+      const minFeel = Math.min(...daySlots.map(s => parseInt(s.feel) || 99));
+      const maxTemp = Math.max(...daySlots.map(s => parseInt(s.temp) || -99));
+
+      if (title.includes('wind') && maxWind >= T.WIND_ADVISORY) return true;
+      if (title.includes('rain') && maxRain >= T.RAIN_ADVISORY) return true;
       if (title.includes('cold') || title.includes('freeze') || title.includes('chill')) {
-        if (parseInt(day.cold.feel) < T.THERMAL_ADVISORY_LOW) return true;
+        if (minFeel < T.THERMAL_ADVISORY_LOW) return true;
       }
       if (title.includes('heat') || title.includes('stroke') || title.includes('warm')) {
         const h = isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
-        if (parseInt(day.peak.temp) >= h) return true;
+        if (maxTemp >= h) return true;
       }
       return false;
     });
-    return this.summarizeAlerts(relevant, "WEATHER CONDITIONS");
+    const summary = this.summarizeAlerts(relevant, "WEATHER CONDITIONS");
+    summary.slots = forecastAlerts.slots; // Preserve slots for nested checks
+    return summary;
   },
 
   calculateSafetyScore(alerts, p) {
@@ -164,34 +181,32 @@ const AdviceModules = {
       const T = APP_CONSTANTS.SCORE_THRESHOLDS;
       const hThreshold = ctx.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
 
-      // Identify relevant days for the mission window
-      const startIdx = parseInt(ctx.startDate) || 0;
-      const days = (ctx.weatherObj?.days || []).slice(startIdx);
-      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
+      // SINGLE SOURCE OF TRUTH: Analyze slots, not full days.
+      const slots = ctx.weatherObj?.missionSlots || [];
+      
+      // Group extremes by date to avoid redundant alerts
+      const dailyExtremes = {};
+      slots.forEach(s => {
+        const date = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+        if (!dailyExtremes[date]) dailyExtremes[date] = { minFeel: 99, maxTemp: -99 };
+        dailyExtremes[date].minFeel = Math.min(dailyExtremes[date].minFeel, parseInt(s.feel));
+        dailyExtremes[date].maxTemp = Math.max(dailyExtremes[date].maxTemp, parseInt(s.temp));
+      });
 
-      days.forEach(day => {
-        if (day.dt > endTimeTs) return;
-
-        const f = parseInt(day.cold.feel);
-        const t = parseInt(day.peak.temp);
-        const dateLabel = day.dateLabel;
+      Object.entries(dailyExtremes).forEach(([dateLabel, extremes]) => {
+        const f = extremes.minFeel;
+        const t = extremes.maxTemp;
         const timeSuffix = ` (${dateLabel})`;
 
-        // Critical Cold (<= 0)
         if (f <= 0) {
           ctx.add(`RealFeel is ${f}°C on ${dateLabel}. Risk of rapid energy loss and cooling.`, 'warning', `🧊 COLD ALERT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
-        } 
-        // Advisory Cold (< 10)
-        else if (f < T.THERMAL_ADVISORY_LOW) {
+        } else if (f < T.THERMAL_ADVISORY_LOW) {
           ctx.add(`RealFeel is ${f}°C on ${dateLabel}. Prepare static insulation for stops.`, 'weather', `❄️ COLD WARNING${timeSuffix}`, THEME.SEMANTIC.WARNING, 1, true);
         }
 
-        // Critical Heat
         if (t >= T.THERMAL_CRITICAL_HIGH) {
           ctx.add(`Extreme heat (${t}°C) on ${dateLabel}. High risk of exhaustion.`, "warning", `🌡️ EXTREME HEAT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
-        } 
-        // Advisory Heat
-        else if (t >= hThreshold) {
+        } else if (t >= hThreshold) {
           ctx.add(`High temperatures (${t}°C) on ${dateLabel} reaching advisory levels.`, "weather", `☀️ HEAT ADVISORY${timeSuffix}`, THEME.SEMANTIC.CAUTION, 1, true);
         }
       });
@@ -204,16 +219,16 @@ const AdviceModules = {
   WindAdvice: {
     check(ctx) {
       const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-      const startIdx = parseInt(ctx.startDate) || 0;
-      const days = (ctx.weatherObj?.days || []).slice(startIdx);
-      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
+      const slots = ctx.weatherObj?.missionSlots || [];
+      
+      const dailyMaxWind = {};
+      slots.forEach(s => {
+        const date = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+        dailyMaxWind[date] = Math.max(dailyMaxWind[date] || 0, parseInt(s.wind));
+      });
 
-      days.forEach(day => {
-        if (day.dt > endTimeTs) return;
-        const w = parseInt(day.peak.wind);
-        const dateLabel = day.dateLabel;
+      Object.entries(dailyMaxWind).forEach(([dateLabel, w]) => {
         const timeSuffix = ` (${dateLabel})`;
-
         if (w >= T.WIND_CRITICAL) {
           ctx.add(`Gale force winds (${w}km/h) on ${dateLabel}. Expect stability issues.`, 'warning', `🚩 WIND ALERT${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
         } else if (w >= T.WIND_ADVISORY) {
@@ -273,16 +288,16 @@ const AdviceModules = {
   UVAdvice: {
     check(ctx) {
       const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-      const startIdx = parseInt(ctx.startDate) || 0;
-      const days = (ctx.weatherObj?.days || []).slice(startIdx);
-      const endTimeTs = (ctx.weatherObj.dt + (startIdx * 86400)) + (ctx.durationHours * 3600);
+      const slots = ctx.weatherObj?.missionSlots || [];
 
-      days.forEach(day => {
-        if (day.dt > endTimeTs) return;
-        const uvi = day.peak.uvi || 0;
-        const dateLabel = day.dateLabel;
+      const dailyMaxUvi = {};
+      slots.forEach(s => {
+        const date = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+        dailyMaxUvi[date] = Math.max(dailyMaxUvi[date] || 0, s.uvi || 0);
+      });
+
+      Object.entries(dailyMaxUvi).forEach(([dateLabel, uvi]) => {
         const timeSuffix = ` (${dateLabel})`;
-
         if (uvi >= 8) {
           ctx.add(`Extreme UV levels on ${dateLabel}. Technical layers and SPF 50+ critical.`, "weather", `☀️ UV PROTECTION${timeSuffix}`, THEME.SEMANTIC.CRITICAL, 2, true);
         } else if (uvi >= 5) {
