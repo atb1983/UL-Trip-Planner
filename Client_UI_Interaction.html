@@ -789,39 +789,6 @@ function globalConfirmSelectLocation() {
 window.globalConfirmSelectLocation = globalConfirmSelectLocation;
 
 /**
- * Renders the Recently Used Locations list in Step 2.
- */
-function globalRenderRecentLocations() {
-  const container = document.getElementById('recent-locations');
-  if (!container) return;
-
-  const history = JSON.parse(localStorage.getItem('location_history') || '[]');
-  if (history.length === 0) {
-    container.classList.add('hidden');
-    return;
-  }
-
-  const coords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
-
-  google.script.run
-    .withSuccessHandler(chipsHtmlArray => {
-      if (chipsHtmlArray && chipsHtmlArray.length > 0) {
-        container.classList.remove('hidden');
-        container.innerHTML = `
-          <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Used</div>
-          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-            ${chipsHtmlArray.join('')}
-          </div>
-        `;
-      } else {
-        container.classList.add('hidden');
-      }
-    })
-    .getEnrichedRecentLocations(coords.lat, coords.lon);
-}
-window.globalRenderRecentLocations = globalRenderRecentLocations;
-
-/**
  * Toggles the favorite status of a location marker in the UI.
  */
 function globalToggleFavoriteMarker(name, el) {
@@ -1508,7 +1475,7 @@ function globalApplyStepTransition(stepNumber) {
   // Update Setup Stepper Progress
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
 
-  if (stepNumber === 1) window.globalRenderRecentLocations();
+  if (stepNumber === 1) window.globalRenderRecentLocationsComponent('recent-locations');
   if (stepNumber === 2) window.globalRenderSetupStep2MissionCard();
   
   // Ensure dashboard metrics and favorite counters are fresh when returning to the Home screen

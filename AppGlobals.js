@@ -1583,7 +1583,8 @@ function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
  */
 function getEnrichedRecentLocations(userLat = null, userLon = null) {
   const recents = SessionService.getRecentLocations();
-  return recents.map(loc => { 
+  // Strictly enforce the limit for UI consistency
+  return recents.slice(0, SessionService.MAX_RECENT_LOCATIONS).map(loc => { 
     let distance = null;
     if (userLat !== null && userLon !== null && loc.lat && loc.lon) {
       distance = CommonUtils.calculateDistance(userLat, userLon, loc.lat, loc.lon);
@@ -1593,8 +1594,8 @@ function getEnrichedRecentLocations(userLat = null, userLon = null) {
       distance: distance,
       distanceLabel: distance ? `${distance.toFixed(1)} km away` : "Distance unknown"
     };
-    // Use the server-side SituationReportView to render the chip HTML
-    return SituationReportView.renderRecentLocationChip(enrichedLoc);
+    // Return structured data for client-side rendering
+    return enrichedLoc;
   });
 }
 
