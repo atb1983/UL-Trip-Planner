@@ -885,6 +885,12 @@ function globalSetForecastSource(val) {
     globalSetMockScenario(currentScenario);
   }
 
+  // Reactive UI: Update Setup Header to reflect Source change (e.g. show Simulation label)
+  if (typeof globalUpdateSetupHeader === 'function') {
+    const step0 = document.getElementById('step-0');
+    if (step0 && step0.classList.contains('hidden')) globalUpdateSetupHeader(1);
+  }
+
   const weatherCard = document.getElementById('weather-card-id');
   if (weatherCard) weatherCard.classList.remove('hidden');
 }

@@ -249,15 +249,21 @@ function _updateBasicUI(r) { // Global function
       const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
       const tempText = (hasW && w.current) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(w.current.temp)}°C</span>` : '';
 
-      const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name' });
+      // Check for Simulation Mode via the briefing metadata
+      const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
 
-      outHead.innerHTML = `
-          ${locationHtml}
-          <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">
-              ${weatherIconHtml}
-              ${tempText}
-          </span>
-      `;
+      if (isMock) {
+        outHead.innerHTML = `<span id="out-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+      } else {
+        const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name' });
+        outHead.innerHTML = `
+            ${locationHtml}
+            <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">
+                ${weatherIconHtml}
+                ${tempText}
+            </span>
+        `;
+      }
     }
  
     // Apply semantic styles to the header temperature container

@@ -19,10 +19,13 @@ function globalOpenCrewQuickEditor(event) {
   let savedExplorers = savedExplorersRaw ? JSON.parse(savedExplorersRaw) : null;
   
   if (!savedExplorers) {
-    savedExplorers = [{ name: 'Explorer 1', weight: parseFloat(document.getElementById('user-weight-in')?.value || 75) }];
+    savedExplorers = [{ name: 'Explorer 1', weight: parseFloat(document.getElementById('user-weight-in')?.value || 75), icon: '👤' }];
   } else if (typeof savedExplorers[0] === 'number') {
     // Migration logic for old numeric arrays
-    savedExplorers = savedExplorers.map((w, idx) => ({ name: `Explorer ${idx + 1}`, weight: w }));
+    savedExplorers = savedExplorers.map((w, idx) => ({ name: `Explorer ${idx + 1}`, weight: w, icon: '👤' }));
+  } else {
+    // Ensure icons exist for all explorers
+    savedExplorers = savedExplorers.map(exp => ({ ...exp, icon: exp.icon || '👤' }));
   }
   window._crewExplorers = savedExplorers;
   
@@ -51,7 +54,7 @@ window._renderCrewModalContent = function() {
       <div id="crew-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px;">
         <!-- Explorer Members -->
         ${window._crewExplorers.map((exp, idx) => window._renderMemberRow({
-          type: 'explorer', idx: idx, name: exp.name, weight: exp.weight, icon: '👤', accent: 'var(--accent)', isRemovable: idx > 0
+          type: 'explorer', idx: idx, name: exp.name, weight: exp.weight, icon: exp.icon || '👤', accent: 'var(--accent)', isRemovable: idx > 0
         })).join('')}
 
         <!-- Partner Member -->
@@ -125,6 +128,16 @@ window._renderCrewModalContent = function() {
       .tray-input-group { margin-top: 15px; }
       .tray-label { font-size: 9px; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block; }
 
+      .icon-picker-grid {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px;
+      }
+      .icon-picker-opt {
+        height: 40px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; cursor: pointer; font-size: 18px; transition: all 0.2s;
+      }
+      .icon-picker-opt:hover { background: rgba(52, 152, 219, 0.15); border-color: var(--accent); }
+      .icon-picker-opt.active { background: var(--accent); border-color: #fff; color: #fff; box-shadow: 0 0 10px rgba(52, 152, 219, 0.4); }
+
       .quick-size-btn {
         flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
         border-radius: 10px; color: #fff; padding: 10px 5px; cursor: pointer; transition: all 0.2s;
@@ -141,7 +154,8 @@ window._renderMemberRow = function(cfg) {
   const isActive = window._activeEditIdx === cfg.idx;
   const activeClass = isActive ? 'active' : '';
   const isPartner = cfg.type === 'partner';
-  
+  const availableIcons = ['👤', '🧑‍🚀', '🧗', '🚵', '🏃', '🏊', '🚣', '🚶', '🧘', '🏄'];
+
   return `
     <div class="member-row ${activeClass}" id="member-row-${cfg.idx}">
       <div class="member-summary" onclick="window._toggleEditMember('${cfg.idx}')">
@@ -164,6 +178,14 @@ window._renderMemberRow = function(cfg) {
                  placeholder="${isPartner ? 'Partner' : 'Explorer name...'}" style="height: 44px; padding: 0 12px; font-size: 14px;"
                  oninput="window._updateCrewBiometricsUI()" ${isPartner ? 'readonly' : ''}>
         </div>
+        ${!isPartner ? `
+        <div class="tray-input-group">
+          <label class="tray-label">Mission Avatar</label>
+          <div class="icon-picker-grid" data-idx="${cfg.idx}">
+            ${availableIcons.map(icon => `<div class="icon-picker-opt ${icon === cfg.icon ? 'active' : ''}" onclick="window._selectMemberIcon(this, '${icon}', ${cfg.idx})">${icon}</div>`).join('')}
+          </div>
+        </div>
+        ` : ''}
         <div class="tray-input-group">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <label class="tray-label" style="margin: 0;">Biometric Weight</label>
@@ -209,9 +231,23 @@ window._toggleEditMember = function(idx) {
   });
 };
 
+window._selectMemberIcon = function(el, icon, idx) {
+  const grid = el.parentElement;
+  grid.querySelectorAll('.icon-picker-opt').forEach(opt => opt.classList.remove('active'));
+  el.classList.add('active');
+  
+  if (window._crewExplorers[idx]) {
+    window._crewExplorers[idx].icon = icon;
+    
+    // Immediate UI feedback in the row summary icon
+    const rowIcon = document.querySelector(`#member-row-${idx} .member-icon`);
+    if (rowIcon) rowIcon.innerText = icon;
+  }
+};
+
 window._addExplorerModal = function() {
   if (window._crewExplorers.length >= 4) return window.globalShowToast("Max crew size reached", "info");
-  window._crewExplorers.push({ name: `Explorer ${window._crewExplorers.length + 1}`, weight: 70 });
+  window._crewExplorers.push({ name: `Explorer ${window._crewExplorers.length + 1}`, weight: 70, icon: '👤' });
   window._activeEditIdx = window._crewExplorers.length - 1; 
   window._renderCrewModalContent();
 };
@@ -247,8 +283,9 @@ window._updateCrewBiometricsUI = function() {
        const i = parseInt(idx);
        const nameInput = document.querySelector(`.exp-name-input[data-idx="${i}"]`);
        const name = nameInput ? nameInput.value : `Explorer ${i + 1}`;
+       const icon = window._crewExplorers[i]?.icon || '👤';
        
-       window._crewExplorers[i] = { name, weight: val };
+       window._crewExplorers[i] = { name, weight: val, icon: icon };
        
        const trayVal = document.getElementById(`tray-weight-val-${i}`);
        if (trayVal) trayVal.innerText = val;

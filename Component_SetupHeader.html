@@ -38,6 +38,16 @@
     const name = locIn ? (locIn.dataset.resolvedName || locIn.value.trim()) : null;
     const isValidated = locIn?.dataset.validated === 'true';
 
+    // Check for Mock Mode via the hidden logic input
+    const logicIn = document.getElementById('logic-in');
+    const isMock = logicIn && logicIn.value === 'mock';
+
+    // Priority: If in Mock mode, override the location display with a simulation label
+    if (isMock && stepNumber >= 1) {
+      titleEl.innerHTML = `<span id="setup-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+      return;
+    }
+
     // Show location if we are in Step 2+ OR if we are in Step 1 and the location is validated
     if (name && (stepNumber >= 2 || (stepNumber === 1 && isValidated))) {
       const lat = locIn ? parseFloat(locIn.dataset.lat) : null;
