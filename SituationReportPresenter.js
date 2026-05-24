@@ -472,12 +472,17 @@ const SituationReportPresenter = {
       const et = ev.date.getTime();
       return et >= startTime && et <= endTime;
     });
-    const primaryEvent = events.length > 0 ? events[0] : null;
+    
+    // The "Primary" event for the UI headers and Journal should be one that actually happens during the mission
+    const primaryEvent = activeEvents.length > 0 ? activeEvents[0] : null;
+
     let primaryAstroEventSummary = 'No special events.';
     if (primaryEvent) {
       const d = primaryEvent.date;
       const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
       primaryAstroEventSummary = primaryEvent.name + (hasTime ? ` @ ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : '');
+    } else if (events.length > 0) {
+      primaryAstroEventSummary = "No active events in mission window.";
     }
 
     const missionHourlyData = (weatherObj.missionSlots || []).map(slot => ({
