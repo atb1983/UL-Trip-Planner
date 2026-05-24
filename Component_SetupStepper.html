@@ -70,13 +70,22 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   #setup-stepper .mission-step-line { flex: 0 1 40px; margin-top: 24px; min-width: 10px; }
 
   /* Locked State Visuals */
-  #setup-stepper .mission-step.locked {
-    opacity: 0.15;
-    pointer-events: none;
+  #setup-stepper .mission-step.locked,
+  #setup-stepper .mission-step.locked .step-label {
+    opacity: 0.5 !important;
+    pointer-events: none !important;
+    filter: grayscale(0.6) brightness(0.7);
+    cursor: not-allowed;
   }
   #setup-stepper .mission-step.locked .step-circle {
-    background: rgba(0,0,0,0.4);
-    border-color: rgba(255,255,255,0.05);
+    background: rgba(0,0,0,0.2) !important;
+    border-color: rgba(255,255,255,0.08) !important;
+    color: #888 !important;
+    box-shadow: none !important;
+    transform: scale(1) !important;
   }
-  #setup-stepper .mission-step-line.locked { opacity: 0.1; }
+  #setup-stepper .mission-step-line.locked {
+    opacity: 0.2 !important;
+    background: rgba(255,255,255,0.05) !important;
+  }
 </style>

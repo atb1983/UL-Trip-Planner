@@ -72,6 +72,7 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       validateBtnEl.style.background = '#27ae60';
       validateBtnEl.style.color = '#fff';
     }
+    updateTooltip();
   };
 
   const resetValidation = () => {
@@ -83,6 +84,38 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       validateBtnEl.innerHTML = 'VALIDATE';
       validateBtnEl.style.background = '';
       validateBtnEl.style.color = '';
+    }
+    updateTooltip();
+  };
+
+  const updateTooltip = () => {
+    const wrapper = inputEl.parentElement;
+    if (!wrapper) return;
+    
+    if (inputEl.dataset.validated === 'true') {
+       wrapper.classList.add('has-tooltip');
+       let tip = wrapper.querySelector('.location-info-tip');
+       if (!tip) {
+         tip = document.createElement('div');
+         tip.className = 'custom-tooltip location-info-tip';
+         tip.style.width = '220px';
+         tip.style.textTransform = 'none';
+         tip.style.letterSpacing = 'normal';
+         tip.style.fontWeight = 'normal';
+         wrapper.appendChild(tip);
+       }
+       const name = inputEl.dataset.resolvedName || inputEl.value;
+       const lat = parseFloat(inputEl.dataset.lat || 0).toFixed(4);
+       const lon = parseFloat(inputEl.dataset.lon || 0).toFixed(4);
+       tip.innerHTML = `<b>${name}</b><br><span style="opacity:0.6; font-family:monospace; font-size:10px;">LAT: ${lat}<br>LON: ${lon}</span>`;
+       wrapper.setAttribute('onclick', 'if(window.globalToggleCustomTooltip) globalToggleCustomTooltip(event, this)');
+       wrapper.style.cursor = 'help';
+    } else {
+       wrapper.classList.remove('has-tooltip', 'tooltip-open');
+       const tip = wrapper.querySelector('.location-info-tip');
+       if (tip) tip.remove();
+       wrapper.removeAttribute('onclick');
+       wrapper.style.cursor = '';
     }
   };
 
@@ -204,6 +237,7 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
     setVerifiedUI();
   }
   update();
+  updateTooltip();
 }
 window.globalInitLocationDetection = globalInitLocationDetection;
 
