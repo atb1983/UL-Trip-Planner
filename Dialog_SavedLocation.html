@@ -357,14 +357,7 @@
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
         <label class="input-label" for="modalRef-in" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
-        <div id="base-loc-input-slot"></div>
-    </div>
-
-
-    <!-- Validation Prompt (Visible when tabs are hidden) -->
-    <div id="validation-prompt" style="padding: 40px 20px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
-       <div style="font-size: 32px; margin-bottom: 15px;">📍</div>
-       Please verify your <b>Adventure Base</b> above<br>to unlock your favorites and discovery tools.
+        <div id="main-loc-input-slot"></div>
     </div>
 
     <!-- Main Tab Navigation -->
@@ -633,8 +626,7 @@
           if (!this.server) return this.showError("System Link Failure: Context lost.");
 
           // 1. Reference Point Component Injection & Initialization
-          const locSlot = document.getElementById('base-loc-input-slot');
-          let modalRefInput = null;
+          const locSlot = document.getElementById('main-loc-input-slot');
 
           if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
              locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
@@ -645,56 +637,40 @@
                 this.globalShowTabs();
              });
              
-             // Centralized Restoration: Syncs technical metadata from parent context or storage
-             const restored = globalRestoreLocationFromStorage('modalRef');
-             if (restored) {
-               this.state.coords = restored.coords;
-               this.globalShowTabs(); // Show tabs if location was restored from storage
+             // Sequential Restoration: Check local storage, then fallback to parent context
+             let restored = globalRestoreLocationFromStorage('modalRef');
+
+             if (!restored) {
+               const parentR = window.parent?.lastApiResult;
+               const parentLocIn = window.parent?.document?.getElementById('loc-in');
+               let fallback = null;
+               
+               if (parentR) {
+                 fallback = { 
+                   lat: parentR.weather?.coord?.lat || parentR.lat, 
+                   lon: parentR.weather?.coord?.lon || parentR.lon, 
+                   cityInput: parentR.weather?.location || parentR.cityInput 
+                 };
+               } else if (parentLocIn?.dataset.validated === 'true') {
+                 fallback = { 
+                   lat: parentLocIn.dataset.lat, 
+                   lon: parentLocIn.dataset.lon, 
+                   cityInput: parentLocIn.value 
+                 };
+               }
+               restored = globalRestoreLocationFromStorage('modalRef', fallback);
              }
 
-             // Link input changes to tab visibility
-             document.getElementById('modalRef-in')?.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
-             
-             // Update reference after component injection to ensure valid access in success handlers
-             modalRefInput = document.getElementById('modalRef-in');
-          }
+             if (restored) {
+               this.state.coords = restored.coords;
+               this.globalShowTabs();
+             }
 
-          // 2. Fallback: If still empty, attempt to inherit context from the active mission or UI state in parent
-          if (modalRefInput && !modalRefInput.value) {
-            const parentR = window.parent?.lastApiResult;
-            const parentLocIn = window.parent?.document?.getElementById('loc-in');
-            
-            if (parentR) {
-              const locName = parentR.weather?.location || parentR.cityInput;
-              const locCoords = parentR.weather?.coord || (parentR.lat ? { lat: parentR.lat, lon: parentR.lon } : null);
-              if (locName) {
-                modalRefInput.value = locName;
-                if (locCoords && typeof locCoords.lat === 'number') {
-                   this.state.coords = { lat: locCoords.lat, lon: locCoords.lon };
-                   modalRefInput.dataset.validated = 'true';
-                   modalRefInput.dataset.lat = locCoords.lat;
-                   modalRefInput.dataset.lon = locCoords.lon;
-                   modalRefInput.dataset.resolvedName = locName;
-                   this.globalShowTabs();
-                }
-              }
-            } else if (parentLocIn && parentLocIn.value) {
-               modalRefInput.value = parentLocIn.value;
-               if (parentLocIn.dataset.validated === 'true') {
-                 modalRefInput.dataset.validated = 'true';
-                 modalRefInput.dataset.lat = parentLocIn.dataset.lat;
-                 modalRefInput.dataset.lon = parentLocIn.dataset.lon;
-                 modalRefInput.dataset.resolvedName = parentLocIn.dataset.resolvedName;
-                 this.state.coords = { lat: parseFloat(parentLocIn.dataset.lat), lon: parseFloat(parentLocIn.dataset.lon) };
-                 this.globalShowTabs();
-               }
-            }
-            if (typeof modalRefInput.syncComponentUI === 'function') modalRefInput.syncComponentUI();
-          }
-
-          // UI Sync: Ensure clear button visibility matches pre-filled state
-          if (modalRefInput && modalRefInput.value) {
-            this.globalHandleCenterChange(modalRefInput.value);
+             const input = document.getElementById('modalRef-in');
+             if (input) {
+               input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
+               if (input.value) this.globalHandleCenterChange(input.value);
+             }
           }
 
           // Initialize the Add Favorite component using the shared location helper
@@ -711,6 +687,7 @@
             this.globalRender(newItemName);
 
             // Auto-reveal if we entered the dialog with a pre-validated location
+            const modalRefInput = document.getElementById('modalRef-in');
             if (modalRefInput && modalRefInput.dataset.validated === 'true') {
               this.globalShowTabs();
             }
