@@ -733,7 +733,7 @@ const SituationReportPresenter = {
     const changes = [];
     if (next.rain >= 40 && (now.rain || 0) < 20) {
       changes.push(`<span style="color:#3498db; font-weight:bold;">Incoming rain window</span> detected.`);
-    } else if (rDiff > 20) {
+    } else if (rDiff > 20) { // No change here
       changes.push(`Probability of precipitation rising.`);
     }
 

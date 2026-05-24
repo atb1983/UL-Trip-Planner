@@ -189,6 +189,18 @@ const WeatherProcessingService = {
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     let severity = 0, reasons = [], color = "";
     const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
+
+    // Determine Rain Intensity
+    let rainIntensity = 0; // 0: None, 1: Light, 2: Moderate, 3: Heavy, 4: Extreme
+    let rainIntensityLabel = "None";
+    if (r >= 90) { rainIntensity = 4; rainIntensityLabel = "Extreme"; }
+    else if (r >= 70) { rainIntensity = 3; rainIntensityLabel = "Heavy"; }
+    else if (r >= 40) { rainIntensity = 2; rainIntensityLabel = "Moderate"; }
+    else if (r >= 20) { rainIntensity = 1; rainIntensityLabel = "Light"; }
+
+    slot.rainIntensity = rainIntensity;
+    slot.rainIntensityLabel = rainIntensityLabel;
+
     const windLabel = `(${compass} @ ${w}km/h)`;
 
     const isHeatStroke = (t >= (isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL)) && hum >= 70;
@@ -217,7 +229,7 @@ const WeatherProcessingService = {
     }
 
     if (severity === 0) return { severity: 0, reason: "", color: "" };
-    return { severity, reason: reasons.join(" + "), color };
+    return { severity, reason: reasons.join(" + "), color, rainIntensity, rainIntensityLabel };
   },
 
   getWeatherEmoji(c, isNight = false, temp = null) {

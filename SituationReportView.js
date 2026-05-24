@@ -997,7 +997,7 @@ const SituationReportView = {
     const t = (type || "").toLowerCase();
     if (t.includes('rain')) return '🌧️';
     if (t.includes('wind') || t.includes('breezy')) return '💨';
-    if (t.includes('heat') || t.includes('warm') || t.includes('hot')) return '🌡️';
+    if (t.includes('heat') || t.includes('warm') || t.includes('hot')) return '🥵'; // Changed to hot emoji
     if (t.includes('freezing') || t.includes('chill') || t.includes('cold')) return '❄️';
     if (t.includes('storm') || t.includes('thunder')) return '⛈️';
     if (t.includes('fog') || t.includes('mist')) return '🌫️';
