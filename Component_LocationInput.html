@@ -1,37 +1,5 @@
-<style>
-  /* Standard Tooltip behavior for the Location Input component */
-  /* This ensures it works even in isolated dialogs (like Saved Locations) that omit Styles.html */
-  .location-info-tip {
-    position: absolute !important;
-    visibility: hidden;
-    opacity: 0;
-    z-index: 1000;
-    background: #1a1a1a;
-    color: #fff;
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.2);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-    bottom: 125%;
-    left: 50%;
-    transform: translateX(-50%) translateY(10px);
-  }
-
-  .has-tooltip:hover .location-info-tip,
-  .has-tooltip.tooltip-open .location-info-tip {
-    visibility: visible !important;
-    opacity: 1 !important;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  .tooltip-bottom .location-info-tip {
-    bottom: auto !important;
-    top: 110% !important;
-    transform: translateX(-50%) translateY(-5px);
-  }
-</style>
+<!-- Component_LocationInput.html -->
+<!-- Reusable UI and logic for geocoded location input fields. -->
 <script>
 /**
  * Component_LocationInput.html
@@ -56,7 +24,6 @@ function globalGetLocationInputHtml(config = {}) {
       <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
       <span id="${prefix}-gps-btn" class="location-input-icon-style" style="font-size: 20px; color: var(--accent); cursor: pointer;" title="Use GPS Location">𖦏</span>
       <button id="${prefix}-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; line-height: 32px; cursor: pointer;">${btnLabel}</button>
-      <div class="custom-tooltip location-info-tip" style="width: 220px; text-transform: none; letter-spacing: normal; font-weight: normal;"></div>
     </div>
   `;
 }
