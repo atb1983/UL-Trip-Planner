@@ -30,13 +30,12 @@ function globalOpenCrewQuickEditor(event) {
   window._crewExplorers = savedExplorers;
   
   const dW = parseFloat(window._partnerWeight || document.getElementById('dog-weight-in')?.value || 20);
-  // Initialize partner image from local storage
+  // Initialize partner data from local storage
   window._partnerImgUrl = localStorage.getItem('crew_partner_img_url') || '';
+  window._partnerIcon = localStorage.getItem('crew_partner_icon') || '🐾';
   
   window._partnerWeight = dW; // Ensure partner weight is initialized
   const dC = document.getElementById('dog-coming')?.checked || false;
-
-  const totalWeight = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
 
   modalTitle.innerText = "👥 ADVENTURE TEAM";
   window._renderCrewModalContent();
@@ -59,21 +58,16 @@ window._renderCrewModalContent = function() {
   const explorers = window._crewExplorers || [];
   const activeIdx = window._activeEditIdx;
   const hasSelection = activeIdx !== -1;
-  const totalMass = explorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
 
   const isEditingPartner = activeIdx === 'partner';
   const activeMember = isEditingPartner
-    ? { name: 'Partner', weight: window._partnerWeight || 20, icon: '🐾', type: 'partner', id: 'partner_dog' }
+    ? { name: 'Partner', weight: window._partnerWeight || 20, icon: window._partnerIcon, type: 'partner', id: 'partner_dog' }
     : (explorers[activeIdx] || explorers[0]);
 
   modalBody.innerHTML = `
     <div class="crew-editor-modern">
       <!-- 0. The Totalizer: Real-time team metrics -->
       <div class="crew-totalizer-bar">
-         <div style="display:flex; flex-direction:column;">
-            <span style="font-size: 8px; font-weight: 900; color: var(--accent); opacity: 0.6; letter-spacing: 1px;">TOTAL TEAM MASS</span>
-            <span class="total-mass-ticker"><span id="crew-total-mass-readout">${totalMass.toFixed(1)}</span><small>KG</small></span>
-         </div>
          <div style="text-align: right;">
             <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1px;">ROSTER COUNT</span>
             <div style="font-size: 18px; font-weight: 900; color: #fff;">${explorers.length + (dC ? 1 : 0)}</div>
@@ -126,7 +120,7 @@ window._renderCrewModalContent = function() {
               `).join('')}
               ${dC ? `
                 <div class="summary-item partner" onclick="window._setActiveMember('partner')">
-                   <span>🐾 Canine Partner</span>
+                   <span>${window._partnerIcon} Canine Partner</span>
                    <b id="summary-weight-partner">${window._partnerWeight}kg</b>
                 </div>
               ` : ''}
@@ -158,6 +152,17 @@ window._renderCrewModalContent = function() {
                    placeholder="Name..." 
                    oninput="window._updateActiveMemberData('name', this.value)"
                    ${isEditingPartner ? 'readonly' : ''}>
+          </div>
+
+          <!-- Role Icon Picker -->
+          <div class="tray-input-group" style="margin-top: 15px; animation-delay: 0.2s;">
+            <label class="tray-label">Role Icon</label>
+            <div class="icon-picker-grid">
+              ${['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸', '🐕', '🐾', '🦄', '🦖', '🤖', '👾', '🦊'].map(icon => `
+                <div class="icon-picker-opt ${activeMember.icon === icon ? 'active' : ''}" 
+                     onclick="window._updateActiveMemberData('icon', '${icon}')">${icon}</div>
+              `).join('')}
+            </div>
           </div>
 
           ${isEditingPartner ? `
@@ -196,11 +201,9 @@ window._renderCrewModalContent = function() {
       
       .crew-totalizer-bar {
         background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px;
-        padding: 12px 20px; display: flex; justify-content: space-between; align-items: center;
+        padding: 12px 20px; display: flex; justify-content: flex-end; align-items: center;
         box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
       }
-      .total-mass-ticker { font-size: 28px; font-weight: 900; color: #fff; font-family: monospace; line-height: 1; }
-      .total-mass-ticker small { font-size: 12px; color: var(--accent); margin-left: 4px; }
 
       /* Gallery Styles */
       .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 100px; }
@@ -399,7 +402,6 @@ window._promptForMemberImageUrl = function() {
 window._updateActiveMemberData = function(property, value) {
   const activeIdx = window._activeEditIdx;
   const isPartner = activeIdx === 'partner';
-  const dC = document.getElementById('dog-coming')?.checked || false;
 
   if (isPartner) {
     if (property === 'weight') {
@@ -410,6 +412,7 @@ window._updateActiveMemberData = function(property, value) {
       if (sumWeight) sumWeight.innerText = value + 'kg';
     }
     else if (property === 'imgUrl') window._partnerImgUrl = value;
+    else if (property === 'icon') window._partnerIcon = value;
   } else {
     const exp = window._crewExplorers[activeIdx];
     if (exp) {
@@ -436,11 +439,6 @@ window._updateActiveMemberData = function(property, value) {
   const readout = document.getElementById('active-weight-num');
   if (readout) readout.innerText = value;
   
-  // Real-time update of the total team mass ticker
-  const newTotal = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0) + (dC ? window._partnerWeight : 0);
-  const totalTicker = document.getElementById('crew-total-mass-readout');
-  if (totalTicker) totalTicker.innerText = newTotal.toFixed(1);
-
   // SOFT REFRESH: Structural elements are updated directly above.
   // Only trigger full re-render for assets (images/icons) which require layout adjustments.
   if (property === 'imgUrl' || property === 'icon') {
@@ -486,6 +484,7 @@ function globalSaveCrewQuickEditor() {
   // Persist the roster list for next time
   localStorage.setItem('crew_explorers_list', JSON.stringify(window._crewExplorers));
   localStorage.setItem('crew_partner_img_url', window._partnerImgUrl || '');
+  localStorage.setItem('crew_partner_icon', window._partnerIcon || '🐾');
 
   const dC = document.getElementById('dog-coming')?.checked || false;
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
