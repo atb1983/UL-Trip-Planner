@@ -363,7 +363,7 @@
 
     <!-- Global Header: Shared Search Center & Reference Point -->
     <div class="search-center-header" style="background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border); padding: 22px 15px 15px 15px; margin: -15px -15px 20px -15px;">
-        <label class="input-label" for="modalRefInput" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
+        <label class="input-label" for="modalRef-in" style="display: block; margin-bottom: 8px; color: #888;">📍 ADVENTURE BASE</label>
         <div id="base-loc-input-slot"></div>
     </div>
 
@@ -642,13 +642,13 @@
           // 1. Recover Reference Context from Cache
           const cachedCoords = localStorage.getItem('user_location_coords');
           const cachedName = localStorage.getItem('user_location_name');
-          const modalRefInput = document.getElementById('modalRefInput');
+          let modalRefInput = document.getElementById('modalRef-in');
 
           if (cachedCoords && cachedCoords !== "null") {
             try { 
               this.state.coords = JSON.parse(cachedCoords); 
               if (modalRefInput) {
-                if (cachedName && cachedName !== "null" && cachedName !== "[object Object]") {
+                if (cachedName && cachedName !== "null" && cachedName !== "[object Object]" && cachedName !== "RESOLVING...") {
                   // Attach validation metadata BEFORE initializing component
                   modalRefInput.value = cachedName;
                   modalRefInput.dataset.validated = 'true';
@@ -705,6 +705,9 @@
              
              // Link input changes to tab visibility
              document.getElementById('modalRef-in')?.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
+             
+             // Update reference after component injection to ensure valid access in success handlers
+             modalRefInput = document.getElementById('modalRef-in');
           }
 
           // UI Sync: Ensure clear button visibility matches pre-filled state
@@ -712,10 +715,12 @@
             this.globalHandleCenterChange(modalRefInput.value);
           }
 
-          const locationInput = document.getElementById('locationInput');
-          const locationInputIcon = document.getElementById('locationInputIcon');
-          const locationValidate = document.getElementById('locationValidate');
-          if (initLoc) initLoc(locationInput, locationInputIcon, locationValidate);
+          // Initialize the Add Favorite component using the shared location helper
+          const addSlot = document.getElementById('add-favorite-loc-slot');
+          if (addSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
+             addSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'addFav', btnLabel: 'ADD' });
+             window.parent.globalInitLocationComponent('addFav', (res) => this.globalAdd(res));
+          }
 
           // Fast Load Stage: Fetch saved favorites immediately
           this.server.withSuccessHandler(places => {
@@ -724,7 +729,7 @@
             this.globalRender(newItemName);
 
             // Auto-reveal if we entered the dialog with a pre-validated location
-            if (modalRefInput.dataset.validated === 'true') {
+            if (modalRefInput && modalRefInput.dataset.validated === 'true') {
               this.globalShowTabs();
             }
             document.getElementById('loading-overlay').classList.add('hidden'); // Hide on success
