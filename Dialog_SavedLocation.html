@@ -1339,12 +1339,7 @@ const distHtml = (dVal !== null)
         }
       };
 
-      /**
-       * Tooltip Bridge: Redirects component tooltip triggers to the parent's floating system.
-       */
-      window.globalToggleCustomTooltip = (e, el) => window.parent.globalToggleCustomTooltip(e, el);
-      window.globalCopyToClipboard = (t, m) => window.parent.globalCopyToClipboard(t, m);
-
+      
       document.addEventListener('DOMContentLoaded', () => window.globalBucketActions.globalInit());
     </script>
   </body>

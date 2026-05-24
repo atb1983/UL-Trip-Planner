@@ -96,22 +96,27 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
     
     const tip = wrapper.querySelector('.location-info-tip');
 
-    if (inputEl.dataset.validated === 'true' && tip) {
-       wrapper.classList.add('has-tooltip', 'tooltip-bottom'); 
-
+    if (inputEl.dataset.validated === 'true') {
        const name = inputEl.dataset.resolvedName || inputEl.value;
        const latVal = parseFloat(inputEl.dataset.lat);
        const lonVal = parseFloat(inputEl.dataset.lon);
        const lat = !isNaN(latVal) ? latVal.toFixed(4) : "0.0000";
        const lon = !isNaN(lonVal) ? lonVal.toFixed(4) : "0.0000";
 
-       tip.innerHTML = `
-         <div style="margin-bottom: 8px;"><b>${name}</b></div>
-         <div style="opacity:0.6; font-family:monospace; font-size:10px; margin-bottom: 12px;">LAT: ${lat}<br>LON: ${lon}</div>
-         `;
-       wrapper.setAttribute('onclick', 'if(window.globalToggleCustomTooltip) globalToggleCustomTooltip(event, this)');
+       // Technical metadata fallback: use native browser title (normal tooltip)
+       // This ensures info is accessible even in dialogs with isolated styles
+       wrapper.title = `${name}\nLAT: ${lat}\nLON: ${lon}`;
        wrapper.style.cursor = 'help';
+
+       if (tip) {
+         wrapper.classList.add('has-tooltip', 'tooltip-bottom'); 
+         tip.innerHTML = `
+           <div style="margin-bottom: 8px;"><b>${name}</b></div>
+           <div style="opacity:0.6; font-family:monospace; font-size:10px; margin-bottom: 12px;">LAT: ${lat}<br>LON: ${lon}</div>
+           `;
+       }
     } else {
+       wrapper.removeAttribute('title');
        wrapper.classList.remove('has-tooltip', 'tooltip-open');
        if (tip) tip.innerHTML = '';
        wrapper.style.cursor = '';
