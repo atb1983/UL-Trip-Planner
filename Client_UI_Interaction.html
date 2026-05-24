@@ -738,6 +738,10 @@ function globalExecuteLocationSelection(name, lat = null, lon = null, suggestedA
     window.globalSetStartDate(startDateVal.toString());
   }
 
+  if (typeof window.globalRenderRecentLocationsComponent === 'function') {
+    window.globalRenderRecentLocationsComponent('recent-locations');
+  }
+
   // Navigate to Environment Setup (Step 1) if selection happened from the dashboard
   const step0 = document.getElementById('step-0');
   if (step0 && !step0.classList.contains('hidden')) {
