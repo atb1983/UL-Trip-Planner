@@ -37,10 +37,17 @@ function globalRenderRecentLocationsComponent(containerId) {
         const chipsHtml = enrichedLocations.map(loc => {
           const distanceHtml = loc.distanceLabel ? `<small>${loc.distanceLabel}</small>` : '';
           const onclickAttr = `globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})`;
+          const lat = (typeof loc.lat === 'number') ? loc.lat.toFixed(4) : "N/A";
+          const lon = (typeof loc.lon === 'number') ? loc.lon.toFixed(4) : "N/A";
           return `
-            <div class="recent-loc-chip" onclick="${onclickAttr}">
+            <div class="recent-loc-chip has-tooltip" onclick="${onclickAttr}">
               <span>📍 ${loc.name}</span>
               ${distanceHtml}
+              <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal; font-weight: normal;">
+                <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
+                <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">LAT: ${lat} • LON: ${lon}</div>
+                <div style="font-size: 11px; font-weight: 800; color: #fff;">${loc.distanceLabel || 'Distance unknown'}</div>
+              </div>
             </div>
           `;
         }).join('');
