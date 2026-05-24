@@ -3,7 +3,7 @@
  * Decoupled UI logic for the 24H visual sky outlook.
  */ 
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "", isMock = false, missionWindow = null) {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, durationHours = 24, location = "", isMock = false, missionWindow = null) {
     const handlers = this._getGlobalHandlersScript();
     if (!hourly || hourly.length === 0) return handlers;
 
@@ -38,7 +38,7 @@ const SkyTimelineUI = {
     // Generate 24-hour Track Gradient
     const stops = [];
     const twilightDuration = goldenWindow + (2 * 3600); // Gradual 3-hour transition window
-    for (let i = 0; i <= 24; i++) {
+    for (let i = 0; i <= durationHours; i++) {
       const targetDt = startDt + (i * 3600);
       let effSunrise = sunriseRaw;
       let effSunset = sunsetRaw;
@@ -60,12 +60,12 @@ const SkyTimelineUI = {
       } else if (targetDt >= (effSunrise + twilightDuration) && targetDt < (effSunset - twilightDuration)) {
         color = dayC;
       }
-      stops.push(`${color} ${(i / 24 * 100).toFixed(1)}%`);
+      stops.push(`${color} ${(i / durationHours * 100).toFixed(1)}%`);
     }
     const trackGradient = `linear-gradient(to right, ${stops.join(', ')})`;
 
-    const hours24 = [];
-    for (let i = 0; i < 24; i++) {
+    const missionHours = [];
+    for (let i = 0; i < durationHours; i++) {
       const targetDt = startDt + (i * 3600);
       const closest = hourly.reduce((prev, curr) => 
         Math.abs(curr.dt - targetDt) < Math.abs(prev.dt - targetDt) ? curr : prev
@@ -82,10 +82,10 @@ const SkyTimelineUI = {
       const isSunrise = isGolden && Math.abs(targetDt - effSunrise) < Math.abs(targetDt - effSunset);
       const isSunset = isGolden && !isSunrise;
       
-      hours24.push({ 
-        dt: targetDt, slot: closest.slot, time: this._formatTime(targetDt), 
+      missionHours.push({ 
+        dt: targetDt, slot: closest.slot, time: this._formatTime(targetDt),
         isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset 
-      });
+      }); 
     }
 
     // 5. Generate Dynamic Insights Summary
@@ -95,13 +95,12 @@ const SkyTimelineUI = {
     let fogWindow = false, fogLater = false;
     let minTemp = 99, maxTemp = -99;
     let maxWind = 0, maxPop = 0;
-    const hasNight = hours24.some(h => h.isNight);
+    const hasNight = missionHours.some(h => h.isNight);
 
-    // Map mission duration to window hours for targeted insights
-    const windowHrs = duration === 'quick' ? 3 : (duration === 'day' ? 8 : 16);
-    let hourlyVisibility = [];
+    let hourlyVisibility = []; // Visibility score calculation (0-100)
+    const windowHrs = Math.ceil(durationHours / 3);
 
-    hours24.forEach((h, i) => {
+    missionHours.forEach((h, i) => {
       const s = h.slot;
       const cond = (h.slot.condition || "").toLowerCase();
       const isFog = cond.includes("fog") || cond.includes("mist") || cond.includes("haze");
@@ -134,7 +133,7 @@ const SkyTimelineUI = {
     });
 
     // Visibility Score Insights (Averaged for the specific mission window)
-    const windowVisScores = hourlyVisibility.slice(0, windowHrs);
+    const windowVisScores = hourlyVisibility;
     const avgWindowVis = Math.round(windowVisScores.reduce((a, b) => a + b, 0) / windowVisScores.length);
     let visLabel = "Poor";
     if (avgWindowVis >= 85) visLabel = "Excellent";
@@ -154,7 +153,7 @@ const SkyTimelineUI = {
                   `</span>`);
     
     if (hasNight) {
-      const nightSlots = hours24.filter(h => h.isNight);
+      const nightSlots = missionHours.filter(h => h.isNight);
       const avgNightClouds = nightSlots.reduce((sum, h) => sum + (h.slot.clouds || 0), 0) / nightSlots.length;
       const maxNightClouds = nightSlots.length > 0 ? Math.max(...nightSlots.map(h => h.slot.clouds || 0)) : 0;
 
@@ -314,7 +313,7 @@ const SkyTimelineUI = {
     const skyStyles = this._getStyles(trackGradient);
 
     let nodesHtml = "";
-    hours24.forEach(hourData => {
+    missionHours.forEach(hourData => {
       nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents, missionWindow);
     });
     
