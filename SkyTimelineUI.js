@@ -1,9 +1,9 @@
 /**
  * SKY TIMELINE PLUGIN
  * Decoupled UI logic for the 24H visual sky outlook.
- */
+ */ 
 const SkyTimelineUI = {
-  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "", isMock = false) {
+  render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, duration = 'day', location = "", isMock = false, missionWindow = null) {
     const handlers = this._getGlobalHandlersScript();
     if (!hourly || hourly.length === 0) return handlers;
 
@@ -302,7 +302,7 @@ const SkyTimelineUI = {
     if (extremeHeat) envInsights.push("🥵 <b>Thermal Peak:</b> Heatwave levels detected (35°C+).");
 
     // Add Solar Declination as the final technical insight
-    envInsights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`);
+    envInsights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`); // No change here
 
     const formatRow = text => `<div class="insight-row">${text}</div>`;
     
@@ -315,7 +315,7 @@ const SkyTimelineUI = {
 
     let nodesHtml = "";
     hours24.forEach(hourData => {
-      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents);
+      nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents, missionWindow);
     });
     
     // Return only the content to be injected into the component's details-content div
@@ -347,7 +347,7 @@ const SkyTimelineUI = {
         </div>` + handlers + this._getDragScript();
   },
 
-  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, allEvents) {
+  _renderNode(h, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, allEvents, missionWindow = null) {
     const dt = h.dt;
     const isNow = Math.abs(dt - now) < 1800;
     const slot = h.slot;
@@ -424,6 +424,12 @@ const SkyTimelineUI = {
       if (isHot || isUvWarning) stateClass += ' now-warning';
     }
     if (isRainy || isStormy) stateClass += ' rainy';
+
+    // Apply mission active class if within the mission window
+    if (missionWindow && dt >= missionWindow.start && dt <= missionWindow.end) {
+      stateClass += ' is-mission-active';
+    }
+
     else if (isFoggy) stateClass += ' foggy';
     if (isPartlyCloudy) stateClass += ' partly-cloudy';
     if (isCloudy) stateClass += ' cloudy';
@@ -474,7 +480,7 @@ const SkyTimelineUI = {
     }
 
     return `
-      <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
+      <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};"> 
         ${showEventStar ? `<div class="event-star" title="${eventTitle}">${displayedIcon}</div>` : ''}
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
@@ -633,6 +639,7 @@ const SkyTimelineUI = {
         .sky-node.is-now.now-warning { border-color: #ff7675 !important; background: rgba(255, 118, 117, 0.2) !important; animation: warning-pulse 2s infinite; }
         @keyframes warning-pulse { 0%, 100% { border-color: #ff7675; } 50% { border-color: #ff4757; } }
         .current-marker { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #3498db; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 4px; border-radius: 0 0 4px 4px; z-index: 10; pointer-events: none; }
+        .sky-node.is-mission-active { background: rgba(52, 152, 219, 0.08); border-color: rgba(52, 152, 219, 0.2); }
         .node-animation-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 1; pointer-events: none; }
         .sky-node { 
           flex: 0 0 65px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; 
