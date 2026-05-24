@@ -658,7 +658,7 @@ const SituationReportView = {
     const startTsAttr = isCountdown ? `data-start-ts="${forecastSummary?.startTs || 0}"` : "";
     const daylightHtml = this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown, startTsAttr);
 
-    const statusLabel = isCountdown ? '' : 'LIVE'; // If it's a countdown, don't show "UPCOMING" here, the countdown banner handles it
+    const statusLabel = isCountdown ? '' : 'ACTIVE'; // If it's a countdown, don't show "UPCOMING" here, the countdown banner handles it
     const statusColor = isCountdown ? '#3498db' : '#2ecc71';
     const statusIcon = isCountdown ? '⏳' : '🛰️';
 
