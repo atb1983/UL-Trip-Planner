@@ -1,0 +1,83 @@
+/**
+ * MissionWindowService: Centralized logic for calculating mission start times 
+ * and durations based on selected start dates and trip types.
+ */
+const MissionWindowService = {
+  /**
+   * Creates a centralized mission window object.
+   * @param {number|string} startIdx - 0 (Now), 1 (Tomorrow), 2 (Day After).
+   * @param {string} durationType - 'quick', 'day', 'overnight'.
+   * @returns {Object} The mission window configuration.
+   */
+  create(startIdx, durationType) {
+    const idx = parseInt(startIdx) || 0;
+    const startTs = this.getStartTime(idx);
+    const durationHours = this.getDurationHours(idx, durationType);
+    
+    const labels = ["NOW", "TOMORROW", "DAY AFTER"];
+    
+    return {
+      type: durationType,
+      startIdx: idx,
+      label: labels[idx] || "FUTURE",
+      start: startTs,
+      durationHours: durationHours,
+      end: startTs + (durationHours * 3600)
+    };
+  },
+
+  /**
+   * Calculates the specific start timestamp for a mission.
+   * For future starts (Tomorrow/Day After), it ignores the current time 
+   * and anchors the mission to exactly 00:00.
+   * @param {number|string} startIdx - 0 (Now), 1 (Tomorrow), 2 (Day After).
+   * @returns {number} Unix timestamp.
+   */
+  getStartTime(startIdx) {
+    const idx = parseInt(startIdx) || 0;
+    const now = new Date();
+    if (idx === 0) return Math.floor(now.getTime() / 1000);
+
+    // Anchor future starts to exactly midnight
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + idx, 0, 0, 0, 0);
+    return Math.floor(d.getTime() / 1000);
+  },
+
+  /**
+   * Public method to calculate duration based on start context.
+   * 'Now' rules: Quick (4h), Rest of day (until 23:59), Overnight (until end of next day).
+   * 'Future' rules: Quick (4h), Full day (24h), Overnight (48h).
+   */
+  getDurationHours(startIdx, durationType) {
+    const idx = parseInt(startIdx) || 0;
+    if (durationType === 'quick') {
+      return 4; // Standard 4-hour window for quick trips
+    }
+
+    if (idx === 0) {
+      // Logic for "Now" starts: calculations are relative to current time
+      const now = new Date();
+      const nowTs = Math.floor(now.getTime() / 1000);
+      
+      const endOfToday = new Date(now);
+      endOfToday.setHours(23, 59, 59, 999);
+      const endOfTodayTs = Math.floor(endOfToday.getTime() / 1000);
+      
+      if (durationType === 'day') {
+        // "Rest of day": From this moment until midnight
+        return Math.max(1, Math.ceil((endOfTodayTs - nowTs) / 3600));
+      }
+      if (durationType === 'overnight') {
+        // "Overnight" (Now + remainder of today + all of tomorrow)
+        return Math.ceil(((endOfTodayTs + 86400) - nowTs) / 3600);
+      }
+    } else {
+      // Logic for "Tomorrow" / "Day After": "Now" is ignored.
+      // Durations are fixed blocks starting from 00:00.
+      if (durationType === 'day') return 24; // "Full day" (00:00 to 23:59)
+      if (durationType === 'overnight') return 48; // "Overnight" (2 full days)
+    }
+
+    return 4; // Fallback
+  }
+};

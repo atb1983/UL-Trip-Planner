@@ -12,14 +12,15 @@ class MissionPlanner {
     
     const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed
+
+    // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
+    const missionWindow = MissionWindowService.create(startIdx, duration);
+    const durationHours = missionWindow.durationHours;
     
     const userOverrides = clientOverrides; // Use client-provided overrides
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
-    
-    // Dynamically calculate durationHours based on the logical span
-    const durationHours = WeatherInteractor.calculateDynamicDurationHours(duration, startIdx);
 
     // Pass numeric duration to the weather service
     const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
@@ -83,11 +84,7 @@ class MissionPlanner {
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
       weatherObj: weather,
-      missionWindow: {
-        start: (startIdx === 0) ? weather.dt : (weather.days[startIdx]?.dt || weather.dt),
-        end: ((startIdx === 0) ? weather.dt : (weather.days[startIdx]?.dt || weather.dt)) + (durationHours * 3600),
-        durationHours: durationHours
-      },
+      missionWindow: missionWindow,
       duration: duration, // Keep original label for UI compatibility
       durationHours: durationHours,
       targetTemp: targetTemp,
