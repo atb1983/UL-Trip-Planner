@@ -354,6 +354,7 @@ function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null,
 window.globalRenderWeatherIcon = globalRenderWeatherIcon;
 window.globalGetWeatherEmojiWithOverlay = globalRenderWeatherIcon; // Reusable alias for overlap effect
 
+
 /**
  * Generates a consistent weather metric breakdown for tooltips.
  * @param {Object} day - The day data object.
@@ -439,4 +440,76 @@ function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = 
 window.globalRenderTimeWindowStatus = globalRenderTimeWindowStatus;
 
 window.globalRenderCalendarIconButton = globalRenderCalendarIconButton;
+
+/**
+ * Global helper function to render detailed location information for tooltips.
+ * Performs a lookup in local caches (Saved Favorites / Discovery) to provide rich metadata.
+ */
+function globalRenderLocationDetailsHtml(locationInfo) {
+  if (!locationInfo) return "Location context unavailable.";
+
+  // 1. Resolve basic identity
+  const name = locationInfo.name || locationInfo.cityInput || (locationInfo.weather?.location) || "";
+  
+  // 2. Perform Lookup in Local Storage Caches
+  let locDetails = locationInfo.briefing?.locationDetails || null;
+  
+  if (!locDetails && name) {
+    const searchKey = name.toLowerCase().trim();
+    
+    // Check Discovery Cache
+    const discCache = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]');
+    locDetails = discCache.find(d => (d.name || "").toLowerCase().trim() === searchKey);
+
+    // Check Inspiration Cache (Favorites + Landmarks)
+    if (!locDetails) {
+      const inspCache = JSON.parse(localStorage.getItem('insp_cache_data') || '{}');
+      const pool = [...(inspCache.favoritePlaces || []), ...(inspCache.discoveryPlaces || [])];
+      locDetails = pool.find(p => (p.name || "").toLowerCase().trim() === searchKey);
+    }
+  }
+
+  // 3. Construct Tooltip HTML
+  let fullLocationTooltip = locDetails ? `<b>${locDetails.name}</b><br>` : `<b>${name}</b><br>Geocoded location for this trip.`;
+
+  if (locDetails) {
+    if (locDetails.img) fullLocationTooltip += `<img src="${locDetails.img}" style="max-width:150px; max-height:100px; margin-top:5px; margin-bottom:5px; border-radius:4px;"><br>`;
+    if (locDetails.details) fullLocationTooltip += `${locDetails.details}<br>`;
+    if (locDetails.lat && locDetails.lon) fullLocationTooltip += `Coords: ${locDetails.lat.toFixed(4)}, ${locDetails.lon.toFixed(4)}<br>`;
+    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
+  }
+
+  return fullLocationTooltip;
+}
+window.globalRenderLocationDetailsHtml = globalRenderLocationDetailsHtml;
+
+/**
+ * Shared Component: Renders a standardized location label with an integrated rich tooltip.
+ * Can be called from anywhere in the app to ensure visual and data consistency.
+ */
+function globalRenderLocationComponentHtml(locationInfo, options = {}) {
+  const name = locationInfo.name || locationInfo.cityInput || (locationInfo.weather?.location) || "Unknown Location";
+  const details = window.globalRenderLocationDetailsHtml(locationInfo);
+  
+  const {
+    id = "",
+    showIcon = true,
+    icon = '📍',
+    onclick = "globalOpenExternal('maps')",
+    extraClasses = "has-tooltip tooltip-bottom",
+    style = "cursor: help; color: var(--accent);"
+  } = options;
+
+  const idAttr = id ? `id="${id}"` : "";
+
+  return `
+    <span ${idAttr} class="${extraClasses}" onclick="${onclick}" style="${style}">
+      ${showIcon ? icon + ' ' : ''}${name}
+      <div class="location-tooltip custom-tooltip" style="width: 280px; text-transform: none; letter-spacing: normal; font-weight: normal; text-align: left;">
+        ${details}
+      </div>
+    </span>`;
+}
+window.globalRenderLocationComponentHtml = globalRenderLocationComponentHtml;
+
 </script>
