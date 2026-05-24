@@ -30,19 +30,7 @@ function globalOpenCrewQuickEditor(event) {
   
   // Initialize partners list
   const savedPartnersRaw = localStorage.getItem('crew_partners_list');
-  let savedPartners = savedPartnersRaw ? JSON.parse(savedPartnersRaw) : null;
-  if (!savedPartners) {
-    // Legacy migration
-    const legacyName = localStorage.getItem('crew_partner_name');
-    if (legacyName) {
-      savedPartners = [{
-        name: legacyName,
-        weight: parseFloat(localStorage.getItem('crew_partner_weight') || document.getElementById('dog-weight-in')?.value || 10),
-        icon: localStorage.getItem('crew_partner_icon') || '🐾',
-        imgUrl: localStorage.getItem('crew_partner_img_url') || ''
-      }];
-    } else { savedPartners = []; }
-  }
+  let savedPartners = savedPartnersRaw ? JSON.parse(savedPartnersRaw) : [];
   window._crewPartners = savedPartners;
 
   modalTitle.innerText = "👥 ADVENTURE TEAM";
@@ -65,7 +53,6 @@ window._renderCrewModalContent = function() {
     'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&h=200&fit=crop', // Male portrait
     'https://images.unsplash.com/photo-1520452343493-f09559385923?w=200&h=200&fit=crop' // Group
   ];
-  const getRandomExplorerImage = () => EXPLORER_IMAGES[Math.floor(Math.random() * EXPLORER_IMAGES.length)];
   const DOG_IMG = 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=200&h=200&fit=crop';
 
   // Object Composition: Determine which object we are currently editing
@@ -97,7 +84,7 @@ window._renderCrewModalContent = function() {
                ondragend="window._onCrewDragEnd(event)"
                ondragover="window._onCrewDragOver(event)"
                ondrop="window._onCrewDrop(event, ${idx})">
-            <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || EXPLORER_IMG}');">
+            <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || EXPLORER_IMAGES[idx % EXPLORER_IMAGES.length]}');">
                <div class="avatar-emoji-overlay">${exp.icon}</div>
                <div class="edit-pencil-mini">✏️</div> 
             </div>
@@ -161,7 +148,7 @@ window._renderCrewModalContent = function() {
           </div>
           <div style="display: flex; align-items: center; gap: 15px;">
             <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()" 
-                 style="background-image: url('${activeMember.imgUrl || (isPartner ? DOG_IMG : getRandomExplorerImage())}'); cursor: pointer;">
+                 style="background-image: url('${activeMember.imgUrl || (isPartner ? DOG_IMG : EXPLORER_IMAGES[activeIdx % EXPLORER_IMAGES.length])}'); cursor: pointer;">
                <div class="avatar-emoji-overlay" style="width: 30px; height: 30px; font-size: 18px; bottom: 0; right: 0;">${activeMember.icon}</div>
                <div class="image-edit-overlay">📸</div>
                <div class="custom-tooltip">Change Image URL</div>
@@ -372,10 +359,8 @@ window._renderCrewModalContent = function() {
         position: absolute;
         top: 100%;
         left: 0;
-        z-index: 100;
+        z-index: 1000;
         background: rgba(20, 20, 20, 0.95);
-        backdrop-filter: blur(15px);
-        -webkit-backdrop-filter: blur(15px);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 16px;
         padding: 18px;
@@ -407,13 +392,14 @@ window._renderCrewModalContent = function() {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255,255,255,0.03);
+        background: rgba(255,255,255,0.08);
         border-radius: 8px;
         border: 1px solid transparent;
         cursor: pointer;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        opacity: 1 !important;
       }
-      .crew-icon-picker-opt:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); transform: translateY(-2px); }
+      .crew-icon-picker-opt:hover { background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.3); transform: translateY(-2px); }
       .crew-icon-picker-opt.active { 
         background: var(--accent); 
         color: #fff; 
@@ -587,32 +573,32 @@ window._removeExplorerModal = function(idx) {
   window._renderCrewModalContent();
 };
 
-window._toggleModalCanine = function() {
-  const cb = document.getElementById('dog-coming');
-  if (cb) {
-    cb.checked = !cb.checked;
-    window.globalSetDogComing(cb.checked); // Sync the main form checkbox
-  }
-  window._activeEditIdx = (cb && cb.checked) ? 'partner' : -1;
+window._addPartnerModal = function() {
+  if (window._crewPartners.length >= 3) return window.globalShowToast("Max 3 pets supported", "info");
+  window._crewPartners.push({ name: `Partner ${window._crewPartners.length + 1}`, weight: 15, icon: '🐾' });
+  window._activeEditIdx = 'p_' + (window._crewPartners.length - 1);
+  window._renderCrewModalContent();
+};
+
+window._removePartnerModal = function(idx) {
+  window._crewPartners.splice(idx, 1);
+  window._activeEditIdx = -1;
   window._renderCrewModalContent();
 };
 
 function globalSaveCrewQuickEditor() {
   // Aggregate explorer weights for the planning engine
   const totalUserWeight = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0);
-  
-  const dW = window._partnerWeight || 20;
+  const totalPartnerWeight = window._crewPartners.reduce((acc, p) => acc + p.weight, 0);
 
   const uIn = document.getElementById('user-weight-in');
   const dIn = document.getElementById('dog-weight-in');
   if (uIn) uIn.value = totalUserWeight;
-  if (dIn && dW !== null) dIn.value = dW;
+  if (dIn) dIn.value = totalPartnerWeight;
 
   // Persist the roster list for next time
   localStorage.setItem('crew_explorers_list', JSON.stringify(window._crewExplorers));
-  localStorage.setItem('crew_partner_img_url', window._partnerImgUrl || '');
-  localStorage.setItem('crew_partner_icon', window._partnerIcon || '🐾');
-  localStorage.setItem('crew_partner_name', window._partnerName || 'Partner');
+  localStorage.setItem('crew_partners_list', JSON.stringify(window._crewPartners));
 
   // Reset modal size to default
   const mc = document.querySelector('#webapp-modal-overlay .modal-content');
