@@ -1012,8 +1012,8 @@ const SituationReportView = {
         </div>
       </div>`;
     return `
-      <div class="tactical-pulse-group visibility-group ${isVisibilityHazard ? 'has-mist' : ''}" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
-        <h5 class="tactical-pulse-section-header" style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; color: ${THEME.PALETTE.PURPLE_SOFT}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px;">👁️ Visibility</h5>
+      <div class="insight-group visibility-group ${isVisibilityHazard ? 'has-mist' : ''}" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
+        <h5 class="insight-section-header" style="font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; color: ${THEME.PALETTE.PURPLE_SOFT}; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 12px;">👁️ Visibility</h5>
         <div id="tactical-visibility-injection">${content}</div>
       </div>`;
   },
