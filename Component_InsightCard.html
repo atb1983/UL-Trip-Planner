@@ -1,32 +1,32 @@
-<details class="sit-rep-details" id="tactical-pulse-card-id">
+<details class="sit-rep-details" id="insight-card-id">
   <summary>
     <div class="summary-wrapper">
-      <span id="tactical-pulse-icon-grid" class="summary-icon">🛡️</span>
-      <b id="tactical-pulse-title">TRIP INSIGHTS</b>
-      <div id="tactical-pulse-badges" class="summary-badges-container"></div>
+      <span id="insight-icon-grid" class="summary-icon">🛡️</span>
+      <b id="insight-title">TRIP INSIGHTS</b>
+      <div id="insight-badges" class="summary-badges-container"></div>
 
     </div>
   </summary>
   <div class="details-content" style="padding-top: 10px;">
-    <div class="tactical-pulse-group timeline-group">
-      <h5 class="tactical-pulse-section-header"><span>📍</span> Timeline</h5>
+    <div class="insight-group timeline-group">
+      <h5 class="insight-section-header"><span>📍</span> Timeline</h5>
       <div id="tactical-timeline-injection"></div>
     </div>
     <!-- NEW: Celestial Events Section -->
-    <div class="tactical-pulse-group celestial-events-group">
-      <h5 class="tactical-pulse-section-header">🌌 Celestial Events</h5>
+    <div class="insight-group celestial-events-group">
+      <h5 class="insight-section-header">🌌 Celestial Events</h5>
       <div id="tactical-astro-injection"></div>
     </div>
     <!-- Full Visibility Content (including header and group) will be injected here -->
     <div id="tactical-visibility-full-injection"></div>
-    <div class="tactical-pulse-group gear-logic-group">
-      <h5 class="tactical-pulse-section-header">🎒 Gear Guide</h5>
+    <div class="insight-group gear-logic-group">
+      <h5 class="insight-section-header">🎒 Gear Guide</h5>
       <div id="tactical-gear-logic-injection"></div>
     </div>
   </div>
 
   <style>
-    #tactical-pulse-card-id.sit-rep-details {
+    #insight-card-id.sit-rep-details {
       --card-bg-img: url('https://images.unsplash.com/photo-1759167625071-069dc252702f?auto=format&fit=crop&w=1200&q=80');
       background-image: linear-gradient(rgba(26,26,26,0.3) 0%, rgba(10,10,10,0.85) 100%), var(--card-bg-img);
       background-size: cover;
@@ -39,13 +39,13 @@
       backdrop-filter: blur(25px);
       -webkit-backdrop-filter: blur(25px);
     }
-    #tactical-pulse-card-id.sit-rep-details[open] {
+    #insight-card-id.sit-rep-details[open] {
       grid-column: 1 / -1;
       background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
       min-height: auto;
     }
 
-    #tactical-pulse-card-id summary {
+    #insight-card-id summary {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -55,7 +55,7 @@
       transition: all 0.3s ease;
     }
 
-    #tactical-pulse-card-id .summary-wrapper {
+    #insight-card-id .summary-wrapper {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -65,48 +65,48 @@
       transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
 
-    #tactical-pulse-card-id .summary-icon {
+    #insight-card-id .summary-icon {
       font-size: 32px;
       transition: transform 0.3s ease, filter 0.3s ease;
     }
 
     /* Reactive Hover State */
-    #tactical-pulse-card-id:hover {
+    #insight-card-id:hover {
       transform: translateY(-4px) scale(1.02);
       filter: brightness(1.2);
       box-shadow: 0 12px 40px rgba(231, 76, 60, 0.3);
     }
-    #tactical-pulse-card-id:hover .summary-icon {
+    #insight-card-id:hover .summary-icon {
       transform: scale(1.2) rotate(-5deg);
       filter: drop-shadow(0 0 10px rgba(231, 76, 60, 0.6));
     }
 
-    #tactical-pulse-card-id[open] summary {
+    #insight-card-id[open] summary {
       flex-direction: row;
       justify-content: flex-start;
       text-align: left;
     }
-    #tactical-pulse-card-id[open] .summary-wrapper {
+    #insight-card-id[open] .summary-wrapper {
       flex-direction: row;
       gap: 10px;
       justify-content: flex-start;
     }
-    #tactical-pulse-card-id[open] .summary-icon {
+    #insight-card-id[open] .summary-icon {
       font-size: 20px;
     }
-    #tactical-pulse-card-id .summary-snapshot {
+    #insight-card-id .summary-snapshot {
       font-weight: normal;
       opacity: 0.8;
       font-size: 14px;
     }
-    #tactical-pulse-card-id[open] .summary-snapshot { margin-left: auto; }
-    #tactical-pulse-card-id .summary-status {
+    #insight-card-id[open] .summary-snapshot { margin-left: auto; }
+    #insight-card-id .summary-status {
       font-weight: normal;
       opacity: 0.6;
       font-size: 12px;
       letter-spacing: 0.5px;
     }
-    #tactical-pulse-card-id[open] .summary-status { margin-left: 8px; }
+    #insight-card-id[open] .summary-status { margin-left: 8px; }
 
     /* Summary Badges Styling */
     .summary-badges-container {
@@ -115,7 +115,7 @@
       margin-left: 10px;
       transition: opacity 0.3s ease;
     }
-    #tactical-pulse-card-id[open] .summary-badges-container { opacity: 0; pointer-events: none; }
+    #insight-card-id[open] .summary-badges-container { opacity: 0; pointer-events: none; }
     
     .summary-badge-pill {
       background: rgba(0,0,0,0.4);
@@ -160,7 +160,7 @@
       opacity: 0.6;
     }
 
-    .tactical-pulse-group {
+    .insight-group {
       margin-bottom: 15px;
       padding: 14px;
       background: rgba(255,255,255,0.03);
@@ -169,9 +169,9 @@
       transition: all 0.3s ease;
     }
 
-    .tactical-pulse-group:last-child { margin-bottom: 0; }
+    .insight-group:last-child { margin-bottom: 0; }
 
-    .tactical-pulse-section-header {
+    .insight-section-header {
       margin: 0 0 10px 0;
       font-size: 9px;
       text-transform: uppercase;
@@ -191,14 +191,14 @@
 
     /* Group Specific Color Accents and Styles */
     .forecast-group { border-left: 4px solid #3498db; }
-    .forecast-group .tactical-pulse-section-header { color: #3498db; }
+    .forecast-group .insight-section-header { color: #3498db; }
 
     .timeline-group {
       border-left: 4px solid #3498db;
       background: rgba(52, 152, 219, 0.03);
       border-color: rgba(52, 152, 219, 0.15);
     }
-    .timeline-group .tactical-pulse-section-header { 
+    .timeline-group .insight-section-header { 
       color: #3498db; 
       opacity: 1;
       border-bottom-color: rgba(52, 152, 219, 0.2);
@@ -209,7 +209,7 @@
       background: rgba(46, 204, 113, 0.06) !important;
       border-color: rgba(46, 204, 113, 0.2) !important;
     }
-    .hazard-group.is-optimal .tactical-pulse-section-header, .timeline-group.is-optimal .tactical-pulse-section-header {
+    .hazard-group.is-optimal .insight-section-header, .timeline-group.is-optimal .insight-section-header {
       color: #2ecc71 !important;
       border-bottom-color: rgba(46, 204, 113, 0.2);
     }
@@ -222,7 +222,7 @@
       background: radial-gradient(circle at top right, rgba(241, 196, 15, 0.08), rgba(255,255,255,0.02));
       box-shadow: inset 0 0 20px rgba(241, 196, 15, 0.05);
     }
-    .celestial-events-group .tactical-pulse-section-header { color: #f1c40f; border-bottom-color: rgba(241, 196, 15, 0.2); }
+    .celestial-events-group .insight-section-header { color: #f1c40f; border-bottom-color: rgba(241, 196, 15, 0.2); }
 
     /* Visibility Mist/Fog Effect */
     .visibility-group.has-mist {
@@ -244,7 +244,7 @@
       background: rgba(162, 155, 254, 0.03);
       border-color: rgba(162, 155, 254, 0.15);
     }
-    .visibility-group .tactical-pulse-section-header { 
+    .visibility-group .insight-section-header { 
       color: #a29bfe; 
       opacity: 1;
       border-bottom-color: rgba(162, 155, 254, 0.2);
@@ -255,7 +255,7 @@
       background: rgba(230, 126, 34, 0.03); /* Consistent with other groups */
       border-color: rgba(230, 126, 34, 0.15);
     }
-    .gear-logic-group .tactical-pulse-section-header { 
+    .gear-logic-group .insight-section-header { 
       color: #e67e22; 
       opacity: 1;
       border-bottom-color: rgba(230, 126, 34, 0.2);

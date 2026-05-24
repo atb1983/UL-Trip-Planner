@@ -438,7 +438,7 @@ const SituationReportPresenter = {
   _prepareInteractiveGrid(order) {
     const config = {
       'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'insights': { html: `<div id="tactical-pulse-card-placeholder"></div>`, icon: '🛡️' },
+      'insights': { html: `<div id="insight-card-placeholder"></div>`, icon: '🛡️' },
       'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
       'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
       'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },

@@ -282,12 +282,12 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
   }
 
-  // Move Tactical Pulse component into the grid placeholder
-  const tacticalPulsePlaceholder = document.getElementById('tactical-pulse-card-placeholder');
-  const tacticalPulseCard = document.getElementById('tactical-pulse-card-id');
+  // Move Insight component into the grid placeholder
+  const tacticalPulsePlaceholder = document.getElementById('insight-card-placeholder');
+  const tacticalPulseCard = document.getElementById('insight-card-id');
   if (tacticalPulsePlaceholder && tacticalPulseCard) {
     tacticalPulsePlaceholder.replaceWith(tacticalPulseCard);
-    const gridIcon = document.getElementById('tactical-pulse-icon-grid');
+    const gridIcon = document.getElementById('insight-icon-grid');
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '🛡️';
   }
 
@@ -418,11 +418,11 @@ function globalUpdateWeatherCard(r) {
 }
 
 /**
- * Populates the Tactical Pulse card.
+ * Populates the Insight card.
  */
 function globalUpdateTacticalPulseCard(r) {
   // 1. Update Header Badges (TL;DR)
-  const badgeContainer = document.getElementById('tactical-pulse-badges');
+  const badgeContainer = document.getElementById('insight-badges');
   if (badgeContainer && r.briefing?.pulseBadges) {
     const b = r.briefing.pulseBadges;
     badgeContainer.innerHTML = (b.alertHtml || "") + (b.eventHtml || "");
@@ -440,7 +440,7 @@ function globalUpdateTacticalPulseCard(r) {
     hazardIcon.style.opacity = (hasHazards || isOptimal) ? '1' : '0.5';
   }
 
-  const pulseIn = document.getElementById('tactical-pulse-injection');
+  const pulseIn = document.getElementById('insight-injection');
   if (pulseIn) pulseIn.innerHTML = r.pulseContentHtml || "";
   const timelineIn = document.getElementById('tactical-timeline-injection');
   if (timelineIn) {
