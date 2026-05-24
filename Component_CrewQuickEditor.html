@@ -73,7 +73,7 @@ window._renderCrewModalContent = function() {
   modalBody.innerHTML = `
     <div class="crew-editor-modern">
       <!-- 1. The Visual Gallery: Team Roster -->
-      <div style="font-size: 8px; font-weight: 900; color: #555; text-align: center; margin-bottom: 10px; letter-spacing: 2px; text-transform: uppercase;">Drag members to rearrange roster</div>
+      <div style="font-size: 8px; font-weight: 900; color: #555; text-align: center; margin-bottom: 10px; letter-spacing: 2px; text-transform: uppercase;">🖐️ Drag members to rearrange roster</div>
 
       <div class="crew-composition-grid" id="crew-composition-grid" style="justify-content: center; margin-bottom: ${hasSelection ? '10px' : '30px'};">
         ${explorers.map((exp, idx) => `
@@ -118,9 +118,9 @@ window._renderCrewModalContent = function() {
       ${!hasSelection ? `
         <div class="team-summary-pane dashboard-card-animate">
            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px;">
-              <div style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase;">Team Snapshot</div>
+              <div style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase;">📋 Team Snapshot</div>
               <div style="text-align: right;">
-                 <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1px;">ROSTER COUNT</span>
+                 <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1px;">👥 ROSTER COUNT</span>
                  <span style="font-size: 14px; font-weight: 900; color: #fff; margin-left: 8px;">${explorers.length + partners.length}</span>
               </div>
            </div>
@@ -138,7 +138,7 @@ window._renderCrewModalContent = function() {
                 </div>
               `).join('')}
            </div>
-           <div style="margin-top: 15px; text-align: center; font-size: 11px; opacity: 0.4; font-weight: 700;">TAP AN EXPLORER TO ADJUST BIOMETRICS</div>
+           <div style="margin-top: 15px; text-align: center; font-size: 11px; opacity: 0.4; font-weight: 700;">👆 TAP AN EXPLORER TO ADJUST BIOMETRICS</div>
         </div>
       ` : `
       <div class="member-property-panel">
@@ -160,7 +160,7 @@ window._renderCrewModalContent = function() {
 
         <div class="panel-body" id="member-property-panel-body">
            <div class="tray-input-group" style="animation-delay: 0.1s;">
-            <label class="tray-label" style="margin-bottom: 12px;">Identity</label>
+            <label class="tray-label" style="margin-bottom: 12px;">🆔 Identity</label>
             <div style="display: flex; gap: 12px; align-items: flex-start;">
               <input type="text" id="edit-member-name" class="log-textarea modern-input" 
                      value="${activeMember.name}" 
@@ -193,7 +193,7 @@ window._renderCrewModalContent = function() {
 
           <div class="tray-input-group" style="margin-top: 25px; animation-delay: 0.3s;">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
-              <label class="tray-label" style="margin:0;">Biometric Mass</label>
+              <label class="tray-label" style="margin:0;">⚖️ Biometric Mass</label>
               <div class="weight-readout">
                 <span id="active-weight-num" style="font-size: 24px;">${activeMember.weight}</span><small style="font-size: 10px;">kg</small>
               </div>
