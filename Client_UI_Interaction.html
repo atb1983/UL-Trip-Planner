@@ -711,10 +711,10 @@ function globalExecuteLocationSelection(name, lat = null, lon = null, suggestedA
   if (!input) return;
 
   input.value = name;
-  window.globalToggleClearBtn();
+  if (typeof input.syncComponentUI === 'function') input.syncComponentUI();
   
-  // Store coordinates in localStorage for `process` to pick up during planning
-  if (lat !== null && lon !== null) {
+  // Robust update of coordinates and technical metadata
+  if (typeof lat === 'number' && typeof lon === 'number') {
     localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
 
     // Mark component as verified for the technical input
@@ -723,21 +723,10 @@ function globalExecuteLocationSelection(name, lat = null, lon = null, suggestedA
     input.dataset.lon = lon;
     input.dataset.resolvedName = name;
 
-    const validateBtn = document.getElementById('loc-validate-btn');
-    if (validateBtn) {
-      validateBtn.innerHTML = '✅ Verified';
-      validateBtn.style.background = '#27ae60';
-      validateBtn.style.color = '#fff';
-    }
-
-    const locIcon = document.getElementById('loc-input-type-icon');
-    if (locIcon) {
-       locIcon.innerText = '🏙️';
-       locIcon.style.opacity = '1';
-       locIcon.style.color = '#3498db';
-    }
+    // Centrally update button state, icons, and validation tooltips via exposed method
+    if (typeof input.refreshLocationUI === 'function') input.refreshLocationUI();
   }
-  
+
   window.globalSaveToLocationHistory(name);
   window.globalSetForecastSource('live'); // Automatically select LIVE when a location is chosen
 
@@ -906,7 +895,10 @@ function globalSetForecastSource(val) {
   if (isMock) {
     // Ensure location field has a value for validation logic in mock mode
     const locIn = document.getElementById('loc-in');
-    if (locIn && !locIn.value) locIn.value = "Mock City, MC";
+    if (locIn && !locIn.value) {
+      locIn.value = "Mock City, MC";
+      if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+    }
   }
   
   // If switching to Mock, ensure the sub-options (scenarios) are correctly highlighted
@@ -1093,19 +1085,6 @@ document.addEventListener('click', (event) => {
     });
   }
 });
-
-function globalClearLocation() { // Global function
-  const locIn = document.getElementById('loc-in');
-  if (locIn) locIn.value = '';
-  globalToggleClearBtn();
-  if (locIn) locIn.focus();
-}
-
-function globalToggleClearBtn() {
-  const locIn = document.getElementById('loc-in'); // Global function
-  const clearBtn = document.getElementById('clear-loc-btn');
-  if (clearBtn && locIn) clearBtn.style.display = locIn.value.length > 0 ? 'inline' : 'none';
-}
 
 function highlightLocationField() {
   const locIn = document.getElementById('loc-in');
@@ -2614,15 +2593,8 @@ function globalOpenLocationQuickEditor(event) {
     <div style="padding: 20px;">
       <p style="font-size: 13px; color: #888; margin-bottom: 25px; text-align: center; line-height: 1.5;">Update the primary location for your adventure.</p>
       
-      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
-        <div style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: 48px;">
-          <span id="quick-loc-input-type-icon" style="opacity: 0.5; font-size: 16px; transition: all 0.3s ease;">🔍</span>
-          <input type="text" id="quick-loc-in" placeholder="Enter city or coordinates..." class="location-input" autocomplete="off" value="${currentLocation}" style="flex: 1; background: transparent !important; border: none !important; color: #fff; font-size: 15px; outline: none; padding: 0; height: 100%;">
-          <span id="quick-clear-loc-btn" onclick="document.getElementById('quick-loc-in').value=''; this.style.display='none';" class="location-input-icon-style" style="display: none;" title="Clear input">&times;</span>
-          <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
-          <span id="quick-gps-btn" style="cursor: pointer; font-size: 20px; color: var(--accent);" title="Use my current GPS location">𖦏</span>
-          <button id="quick-loc-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800;">VALIDATE</button>
-        </div>
+      <div id="quick-loc-slot" style="margin-bottom: 15px;">
+        ${globalGetLocationInputHtml({ prefix: 'quick-loc', value: currentLocation, height: '48px' })}
       </div>
 
       <div style="display: flex; gap: 10px;">
@@ -2633,28 +2605,17 @@ function globalOpenLocationQuickEditor(event) {
   `;
   document.getElementById('webapp-modal-overlay').classList.remove('hidden');
 
-  // Initialize location detection for the quick editor's input
+  // Initialize location component for quick editor
+  globalInitLocationComponent('quick-loc');
+  
   const quickLocIn = document.getElementById('quick-loc-in');
-  const quickLocIcon = document.getElementById('quick-loc-input-type-icon');
-  const quickLocValidate = document.getElementById('quick-loc-validate-btn');
-  const quickGpsBtn = document.getElementById('quick-gps-btn');
-  const quickClearBtn = document.getElementById('quick-clear-loc-btn');
-
-  // Pre-fill data attributes if current location is already validated
-  if (currentLat !== null && currentLon !== null) {
-    quickLocIn.dataset.validated = 'true';
-    quickLocIn.dataset.lat = currentLat;
-    quickLocIn.dataset.lon = currentLon;
-    quickLocIn.dataset.resolvedName = currentLocation;
-    quickLocIcon.innerText = '✅'; // Show verified icon
-    quickLocIcon.style.opacity = '1';
-    quickLocIcon.style.color = '#2ecc71';
+  if (currentLat !== null && currentLon !== null && quickLocIn) {
+     quickLocIn.dataset.validated = 'true';
+     quickLocIn.dataset.lat = currentLat;
+     quickLocIn.dataset.lon = currentLon;
+     quickLocIn.dataset.resolvedName = currentLocation;
+     if (typeof quickLocIn.refreshLocationUI === 'function') quickLocIn.refreshLocationUI();
   }
-  if (currentLocation) quickClearBtn.style.display = 'block';
-
-  globalInitLocationDetection(quickLocIn, quickLocIcon, quickLocValidate, quickGpsBtn, (res) => {
-    // No specific action needed on resolve, as globalSaveLocationQuickEditor will handle it
-  });
 }
 window.globalOpenLocationQuickEditor = globalOpenLocationQuickEditor;
 
