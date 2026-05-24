@@ -174,7 +174,7 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       if (!server) return console.warn("Location validation offline: API not found.");
 
       validateBtnEl.disabled = true;
-      validateBtnEl.innerText = '...';
+      validateBtnEl.innerHTML = '<span class="btn-spinner" style="margin:0; width:10px; height:10px; border-width:1px;"></span>';
 
       server
         .withSuccessHandler(res => {
@@ -188,7 +188,7 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
             setVerifiedUI();
             update();
             if (onResolve) onResolve(res);
-            if (window.globalShowToast) window.globalShowToast("Location Verified!");
+            if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
           } else {
             validateBtnEl.innerText = 'VALIDATE';
             if (window.globalShowToast) window.globalShowToast(res.error || "Lookup Failed", "error");
