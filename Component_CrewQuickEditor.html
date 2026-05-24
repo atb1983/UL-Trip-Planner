@@ -12,6 +12,11 @@ function globalOpenCrewQuickEditor(event) {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
+
+  // Expand modal width for a more spacious crew management experience
+  const modalContent = document.querySelector('#webapp-modal-overlay .modal-content');
+  if (modalContent) modalContent.style.maxWidth = '650px';
+
   window._activeEditIdx = -1; // Start in Preview mode (no active selection)
 
   // Initialize internal state from existing inputs or defaults
@@ -67,11 +72,18 @@ window._renderCrewModalContent = function() {
 
   modalBody.innerHTML = `
     <div class="crew-editor-modern">
-      <!-- 1. The Visual Gallery: Preview state -->
-      
+      <!-- 1. The Visual Gallery: Team Roster -->
+      <div style="font-size: 8px; font-weight: 900; color: #555; text-align: center; margin-bottom: 10px; letter-spacing: 2px; text-transform: uppercase;">Drag members to rearrange roster</div>
+
       <div class="crew-composition-grid" id="crew-composition-grid" style="justify-content: center; margin-bottom: ${hasSelection ? '10px' : '30px'};">
         ${explorers.map((exp, idx) => `
-          <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''}" onclick="window._setActiveMember(${idx})">
+          <div class="crew-mini-card ${activeIdx === idx ? 'active' : ''}" 
+               onclick="window._setActiveMember(${idx})"
+               draggable="true"
+               ondragstart="window._onCrewDragStart(event, ${idx})"
+               ondragend="window._onCrewDragEnd(event)"
+               ondragover="window._onCrewDragOver(event)"
+               ondrop="window._onCrewDrop(event, ${idx})">
             <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || EXPLORER_IMG}');">
                <div class="avatar-emoji-overlay">${exp.icon}</div>
                <div class="edit-pencil-mini">✏️</div>
@@ -154,14 +166,21 @@ window._renderCrewModalContent = function() {
                    oninput="window._updateActiveMemberData('name', this.value)">
           </div>
 
-          <!-- Role Icon Picker -->
-          <div class="tray-input-group" style="margin-top: 15px; animation-delay: 0.2s;">
-            <label class="tray-label">Role Icon</label>
-            <div class="icon-picker-grid">
-              ${['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸', '🐕', '🐾', '🦄', '🦖', '🤖', '👾', '🦊'].map(icon => `
-                <div class="icon-picker-opt ${activeMember.icon === icon ? 'active' : ''}" 
-                     onclick="window._updateActiveMemberData('icon', '${icon}')">${icon}</div>
-              `).join('')}
+          <!-- Role Icon Trigger & Quick Dialog -->
+          <div class="tray-input-group" style="margin-top: 15px; animation-delay: 0.2s; position: relative;">
+            <div class="crew-icon-trigger" onclick="window._toggleCrewIconPicker(event)">
+              <span>${activeMember.icon}</span>
+              <small>CHANGE ICON▾</small>
+            </div>
+            
+            <div id="crew-icon-popover" class="crew-icon-popover hidden" onclick="event.stopPropagation()">
+              <div class="crew-popover-header">Assign Role Icon</div>
+              <div class="crew-icon-picker-grid">
+                ${['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸', '🐕', '🐾', '🦄', '🦖', '🤖', '👾', '🦊'].map(icon => `
+                  <div class="crew-icon-picker-opt ${activeMember.icon === icon ? 'active' : ''}" 
+                       onclick="window._updateActiveMemberData('icon', '${icon}')">${icon}</div>
+                `).join('')}
+              </div>
             </div>
           </div>
 
@@ -191,14 +210,14 @@ window._renderCrewModalContent = function() {
       </div>`}
       
       <div class="crew-footer-actions">
-        <button onclick="globalCloseWebAppModal()" class="crew-modal-btn secondary">CANCEL</button>
+        <button onclick="globalCloseWebAppModal(); const mc = document.querySelector('#webapp-modal-overlay .modal-content'); if(mc) mc.style.maxWidth='';" class="crew-modal-btn secondary">CANCEL</button>
         <button onclick="globalSaveCrewQuickEditor()" class="crew-modal-btn primary">Update Roster</button>
       </div>
     </div>
 
     <style>
-      .crew-editor-modern { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
-      
+      .crew-editor-modern { padding: 30px; display: flex; flex-direction: column; gap: 25px; min-height: 450px; }
+
 
       /* Gallery Styles */
       .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 100px; }
@@ -210,6 +229,9 @@ window._renderCrewModalContent = function() {
         background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05); 
         box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px var(--accent); 
       }
+      
+      .crew-mini-card[draggable="true"] { cursor: grab; }
+      .crew-mini-card.dragging { opacity: 0.4; border: 2px dashed var(--accent) !important; transform: scale(0.95); }
       
       .card-avatar { 
         width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%;
@@ -311,19 +333,18 @@ window._renderCrewModalContent = function() {
       .weight-readout { font-size: 32px; font-weight: 900; color: #fff; font-family: monospace; }
       .weight-readout small { font-size: 12px; color: var(--accent); margin-left: 4px; }
       
-      .icon-picker-grid {
+      .crew-icon-picker-grid {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
         gap: 8px;
-        margin-top: 15px;
       }
-      .icon-picker-opt {
+      .crew-icon-picker-opt {
         font-size: 24px;
         cursor: pointer;
         opacity: 0.5;
         transition: all 0.2s;
       }
-      .icon-picker-opt.active { opacity: 1; transform: scale(1.2); filter: drop-shadow(0 0 8px var(--accent)); }
+      .crew-icon-picker-opt.active { opacity: 1; transform: scale(1.2); filter: drop-shadow(0 0 8px var(--accent)); }
       .crew-footer-actions { display: flex; gap: 12px; margin-top: 10px; }
       .crew-modal-btn { height: 55px; border-radius: 14px; font-weight: 900; text-transform: uppercase; cursor: pointer; transition: 0.3s; }
       .crew-modal-btn.primary { flex: 2; background: var(--accent); color: #fff; border: none; box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4); }
@@ -455,6 +476,37 @@ window._updateActiveMemberData = function(property, value) {
   }
 };
 
+/**
+ * Drag and Drop Roster Logic
+ */
+window._onCrewDragStart = function(e, idx) {
+  window._draggedIdx = idx;
+  e.dataTransfer.effectAllowed = 'move';
+  e.currentTarget.classList.add('dragging');
+};
+
+window._onCrewDragEnd = function(e) {
+  e.currentTarget.classList.remove('dragging');
+};
+
+window._onCrewDragOver = function(e) {
+  e.preventDefault();
+  return false;
+};
+
+window._onCrewDrop = function(e, targetIdx) {
+  e.preventDefault();
+  const sourceIdx = window._draggedIdx;
+  if (sourceIdx === undefined || sourceIdx === targetIdx) return;
+
+  const explorers = window._crewExplorers;
+  const movedItem = explorers.splice(sourceIdx, 1)[0];
+  explorers.splice(targetIdx, 0, movedItem);
+  
+  window._activeEditIdx = -1; // Reset selection to avoid index confusion after movement
+  window._renderCrewModalContent();
+};
+
 window._addExplorerModal = function() {
   if (window._crewExplorers.length >= 4) return window.globalShowToast("Max 4 explorers supported", "info");
   window._crewExplorers.push({ name: `Explorer ${window._crewExplorers.length + 1}`, weight: 70, icon: '👤' });
@@ -496,6 +548,10 @@ function globalSaveCrewQuickEditor() {
   localStorage.setItem('crew_partner_icon', window._partnerIcon || '🐾');
   localStorage.setItem('crew_partner_name', window._partnerName || 'Partner');
 
+  // Reset modal size to default
+  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+  if (mc) mc.style.maxWidth = '';
+
   const dC = document.getElementById('dog-coming')?.checked || false;
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
 
@@ -504,4 +560,22 @@ function globalSaveCrewQuickEditor() {
   window.process(false, true, localStorage.getItem('last_active_tab') || 'briefing');
 }
 window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
+
+window._toggleCrewIconPicker = function(event) {
+  if (event) event.stopPropagation();
+  const popover = document.getElementById('crew-icon-popover');
+  if (popover) {
+    popover.classList.toggle('hidden');
+  }
+};
+
+if (!window._crewEditorListenerAttached) {
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.crew-icon-trigger') && !e.target.closest('.crew-icon-popover')) {
+       const p = document.getElementById('crew-icon-popover');
+       if (p) p.classList.add('hidden');
+    }
+  });
+  window._crewEditorListenerAttached = true;
+}
 </script>
