@@ -554,39 +554,8 @@ const SituationReportPresenter = {
     // Correctly determine if it is night RIGHT NOW at the location for the Indicator
     const isCurrentlyNight = now < todayAtLoc.sunriseRaw || now > todayAtLoc.sunsetRaw;
     
-    // nightMinutes should be calculated per-slot against the specific astronomical data of the slot's day.
-    // This ensures multi-day or future trips don't incorrectly group daylight hours into "night".
-    const nightMinsByDay = new Map();
-    (weatherObj.missionSlots || []).forEach(s => {
-      const sDay = weatherObj.days.find(d => Math.abs(d.dt - s.dt) < 43200) || arrivalDay;
-      if (s.dt < sDay.sunriseRaw || s.dt > sDay.sunsetRaw) {
-        const current = nightMinsByDay.get(sDay.dateLabel) || 0;
-        nightMinsByDay.set(sDay.dateLabel, current + 60);
-      }
-    });
-    
-    const isNightMission = nightMinsByDay.size > 0;
-    const nightMinutes = Array.from(nightMinsByDay.values()).reduce((a, b) => a + b, 0);
-    let visibilityDetail = "High daylight clarity for the trip duration.";
-
-    if (isNightMission) {
-      const breakdowns = [];
-      let dayCounter = 1;
-      nightMinsByDay.forEach((mins, date) => {
-        const hVal = Math.floor(mins / 60);
-        const mVal = Math.round(mins % 60);
-        const durStr = hVal > 0 ? `${hVal}h${mVal > 0 ? ` ${mVal}m` : ""}` : `${mVal}m`;
-        breakdowns.push(`Day ${dayCounter} (${date}): <b>${durStr}</b>`);
-        dayCounter++;
-      });
-
-      const totalH = nightMinutes / 60;
-      let recommendation = "Standard headlamp recommended for navigation.";
-      if (totalH >= 8) recommendation = `🕯️ <b style="color: ${THEME.PALETTE.GOLD};">EXTENDED NIGHT OPS:</b> High-capacity lighting system + spare power source critical.`;
-      else if (totalH >= 4) recommendation = `🔦 <b style="color: ${THEME.PALETTE.BLUE_LIGHT};">SIGNIFICANT NIGHT WINDOW:</b> Verify primary light is fully charged and beam distance.`;
-      
-      visibilityDetail = `Evening activity expected: ${breakdowns.join(" • ")}.<br><br>${recommendation}`;
-    }
+    // SINGLE SOURCE OF TRUTH: Utilize MissionWindowService for night activity calculation
+    const nightContext = MissionWindowService.getNightActivityBreakdown(weatherObj.missionSlots, weatherObj.days);
 
     // NEW: Detailed location info for display
     const locationDetails = {
@@ -610,7 +579,7 @@ const SituationReportPresenter = {
     const startTs = (startIdx === 0) ? (weatherObj.current.dt || now) : arrivalDay.dt;
     const missionStartTime = new Date(startTs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-    return { isCurrentlyNight, isNightMission, nightMinutes, visibilityDetail, missionStartTime, locationDetails, destTime };
+    return { ...nightContext, isCurrentlyNight, missionStartTime, locationDetails, destTime };
   },
 
   _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {

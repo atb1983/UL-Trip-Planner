@@ -92,5 +92,54 @@ const MissionWindowService = {
     }
 
     return 4; // Fallback
+  },
+
+  /**
+   * Calculates the distribution of night activity across the mission window.
+   * @param {Array} missionSlots - Array of weather slots for the mission.
+   * @param {Array} weatherDays - Array of normalized day objects.
+   * @returns {Object} Analysis including breakdown map and summary text.
+   */
+  getNightActivityBreakdown(missionSlots, weatherDays) {
+    const nightMinsByDay = new Map();
+    if (!missionSlots || !weatherDays) {
+      return { nightMinsByDay, visibilityDetail: "Data unavailable", isNightMission: false, nightMinutes: 0 };
+    }
+
+    missionSlots.forEach(s => {
+      // Find the corresponding day for this slot to get correct sunrise/sunset
+      const sDay = weatherDays.find(d => Math.abs(d.dt - s.dt) < 43200);
+      if (!sDay) return;
+
+      if (s.dt < sDay.sunriseRaw || s.dt > sDay.sunsetRaw) {
+        const current = nightMinsByDay.get(sDay.dateLabel) || 0;
+        nightMinsByDay.set(sDay.dateLabel, current + 60);
+      }
+    });
+
+    const nightMinutes = Array.from(nightMinsByDay.values()).reduce((a, b) => a + b, 0);
+    const isNightMission = nightMinsByDay.size > 0;
+    let visibilityDetail = "High daylight clarity for the trip duration.";
+
+    if (isNightMission) {
+      const breakdowns = [];
+      let dayCounter = 1;
+      nightMinsByDay.forEach((mins, date) => {
+        const hVal = Math.floor(mins / 60);
+        const mVal = Math.round(mins % 60);
+        const durStr = hVal > 0 ? `${hVal}h${mVal > 0 ? ` ${mVal}m` : ""}` : `${mVal}m`;
+        breakdowns.push(`Day ${dayCounter} (${date}): <b>${durStr}</b>`);
+        dayCounter++;
+      });
+
+      const totalH = nightMinutes / 60;
+      let recommendation = "Standard headlamp recommended for navigation.";
+      if (totalH >= 8) recommendation = `🕯️ <b style="color: ${THEME.PALETTE.GOLD};">EXTENDED NIGHT OPS:</b> High-capacity lighting system + spare power source critical.`;
+      else if (totalH >= 4) recommendation = `🔦 <b style="color: ${THEME.PALETTE.BLUE_LIGHT};">SIGNIFICANT NIGHT WINDOW:</b> Verify primary light is fully charged and beam distance.`;
+      
+      visibilityDetail = `Evening activity expected: ${breakdowns.join(" • ")}.<br><br>${recommendation}`;
+    }
+
+    return { nightMinsByDay, visibilityDetail, isNightMission, nightMinutes };
   }
 };
