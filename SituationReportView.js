@@ -1748,8 +1748,11 @@ const SituationReportView = {
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
-        <div class="custom-tooltip" style="width: 160px; bottom: 130%; top: auto; z-index: 1000;">
-          <div style="font-weight: bold; color: var(--accent); margin-bottom: 4px;">Quick Overview</div>
+        <div class="custom-tooltip" style="width: 200px; bottom: 130%; top: auto; z-index: 1000; text-transform: none; font-weight: normal; letter-spacing: normal;">
+          <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
+          <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">
+            LAT: ${(typeof loc.lat === 'number') ? loc.lat.toFixed(4) : "N/A"} • LON: ${(typeof loc.lon === 'number') ? loc.lon.toFixed(4) : "N/A"}
+          </div>
           <div style="font-size: 10px; line-height: 1.4;">
             Last used: ${new Date(loc.lastUsed).toLocaleDateString()}<br>
             ${loc.distanceLabel || "Coordinates cached"}
