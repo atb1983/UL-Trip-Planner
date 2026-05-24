@@ -348,6 +348,9 @@
     </style>
   </head>
   <body>
+    <?!= include('Global_Core'); ?>
+    <?!= include('Component_LocationInput'); ?>
+
     <!-- Hidden State Logic -->
     <input type="hidden" id="selectionDisabled" value="<?= isSelectionDisabled ?>">
 
@@ -636,14 +639,14 @@
           if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
              locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
              
-             window.parent.globalInitLocationComponent('modalRef', (res) => {
+             globalInitLocationComponent('modalRef', (res) => {
                 this.state.coords = { lat: res.lat, lon: res.lon };
                 this.globalRender();
                 this.globalShowTabs();
              });
              
              // Centralized Restoration: Syncs technical metadata from parent context or storage
-             const restored = window.parent.globalRestoreLocationFromStorage('modalRef');
+             const restored = globalRestoreLocationFromStorage('modalRef');
              if (restored) {
                this.state.coords = restored.coords;
                this.globalShowTabs(); // Show tabs if location was restored from storage
@@ -698,7 +701,7 @@
           const addSlot = document.getElementById('add-favorite-loc-slot');
           if (addSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
              addSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'addFav', btnLabel: 'ADD' });
-             window.parent.globalInitLocationComponent('addFav', (res) => this.globalAdd(res));
+             globalInitLocationComponent('addFav', (res) => this.globalAdd(res));
           }
 
           // Fast Load Stage: Fetch saved favorites immediately
@@ -1415,6 +1418,12 @@ const distHtml = (dVal !== null)
           t.innerHTML = `<span style="color:#ff7675">⚠️ ${m}</span><br><button onclick="location.reload()" style="margin-top:20px; background:#333; color:#fff; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-size:10px;">RETRY CONNECTION</button>`;
         }
       };
+
+      /**
+       * Tooltip Bridge: Redirects component tooltip triggers to the parent's floating system.
+       */
+      window.globalToggleCustomTooltip = (e, el) => window.parent.globalToggleCustomTooltip(e, el);
+      window.globalCopyToClipboard = (t, m) => window.parent.globalCopyToClipboard(t, m);
 
       document.addEventListener('DOMContentLoaded', () => window.globalBucketActions.globalInit());
     </script>
