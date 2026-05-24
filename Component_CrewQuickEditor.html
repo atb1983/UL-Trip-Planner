@@ -610,7 +610,12 @@ function globalSaveCrewQuickEditor() {
   const mc = document.querySelector('#webapp-modal-overlay .modal-content');
   if (mc) mc.style.maxWidth = '';
 
-  const dC = document.getElementById('dog-coming')?.checked || false;
+  let dC = document.getElementById('dog-coming')?.checked || false;
+  const hasPartners = window._crewPartners.length > 0;
+  
+  if (hasPartners && !dC) dC = true; // Auto-enable Team if partners were just added
+  if (!hasPartners) dC = false;    // Force Solo if all partners were removed
+
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
 
   window.globalShowToast("Updating team details...", "info");
