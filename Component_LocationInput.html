@@ -16,7 +16,7 @@ function globalGetLocationInputHtml(config = {}) {
   const btnLabel = config.btnLabel || 'VALIDATE';
   
   return `
-    <div id="${prefix}-input-wrapper" style="flex: 1; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: ${height}; position: relative; transition: all 0.3s ease;">
+    <div id="${prefix}-input-wrapper" style="flex: 1; width: 100%; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: ${height}; position: relative; transition: all 0.3s ease;">
       <span id="${prefix}-input-type-icon" class="location-input-icon-style">🔍</span>
       <input type="text" id="${prefix}-in" placeholder="${placeholder}" class="location-input" autocomplete="off" value="${val}"
              style="flex: 1; background: transparent !important; border: none !important; color: #fff; font-size: 15px; outline: none; padding: 0; height: 100%; line-height: 42px;">
