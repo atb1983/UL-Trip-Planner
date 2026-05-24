@@ -140,7 +140,24 @@ const SkyTimelineUI = {
     else if (avgWindowVis >= 65) visLabel = "Good";
     else if (avgWindowVis >= 40) visLabel = "Moderate";
 
-    const { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
+    let { activeToday, nextEvent } = this._filterAstroEvents(astroEvents, date);
+
+    // CRITICAL: Ensure activeToday actually falls within the temporal mission window.
+    // This prevents showing icons/insights for events that happen before or after the mission hours on the same day.
+    if (activeToday && missionWindow) {
+      const et = Math.floor(activeToday.date.getTime() / 1000);
+      const isDayEvent = activeToday.date.getHours() === 0 && activeToday.date.getMinutes() === 0;
+      
+      // If it's a precise time event, it must be within the window.
+      // If it's a day-long event (00:00), we accept it if the mission overlaps with that day.
+      const fallsInWindow = isDayEvent || (et >= missionWindow.start && et <= missionWindow.end);
+      
+      if (!fallsInWindow) {
+        if (et > missionWindow.end && (!nextEvent || activeToday.date < nextEvent.date)) nextEvent = activeToday;
+        activeToday = null;
+      }
+    }
+
     const isImminent = activeToday || (nextEvent && (nextEvent.date - date) / 86400000 <= 3);
     let isExcellent = false;
 
