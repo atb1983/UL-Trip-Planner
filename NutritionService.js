@@ -50,11 +50,26 @@ const NutritionService = {
       checklist.push({ name: `🦴 Food (Dog): ${totalDogCals.toLocaleString()} kcal`, weight: parseFloat((totalDogCals / 4000).toFixed(2)), consumable: true, categoryType: 'nutrition' });
     }
 
+    const totalHrs = activeHrs + restHrs;
+    const totalMissionWater = humanWater + totalDogWater;
+    const totalMissionCals = humanCals + totalDogCals;
+
+    let summaryText = `Total for <b>${totalHrs}h mission</b>: You need <b>${humanWater.toFixed(1)}L</b> water`;
+    if (dogComing && totalDogWater > 0) {
+      summaryText += ` + <b>${totalDogWater.toFixed(1)}L</b> (dog)`;
+    }
+    summaryText += ` and <b>${humanCals.toLocaleString()} kcal</b>`;
+    if (dogComing && totalDogCals > 0) {
+      summaryText += ` + <b>${totalDogCals.toLocaleString()} kcal</b> (dog)`;
+    }
+    summaryText += ` in total.`;
+
     return { 
       checklist, 
-      activeHrs, restHrs, totalHrs: (activeHrs + restHrs),
+      activeHrs, restHrs, totalHrs,
       hWaterRate, hCalsRate, dWaterRate, dCalsRate, tabsPerLiter,
       humanWater, humanCals, electrolyteTabs, totalDogWater, totalDogCals,
+      summaryText,
       totalWater: humanWater, // Alias for legacy UI compatibility
       totalCals: humanCals    // Alias for legacy UI compatibility
     };
