@@ -77,7 +77,7 @@ const SituationReportPresenter = {
     const isHighIntensity = !!activity.toLowerCase().match(/run|cycling/);
 
     // Enrich primary weather check with intensity if rain is detected
-    const checkSev = WeatherProcessingService.getWeatherSeverity(check, isHighIntensity);
+    const checkSev = WeatherProcessingService.getWeatherSeverity(check, isHighIntensity); // Enrich primary weather check with intensity if rain is detected
     if (check.condition && check.condition.toLowerCase().includes('rain') && checkSev.rainIntensityLabel && checkSev.rainIntensityLabel !== "None") {
       check.condition = `${checkSev.rainIntensityLabel} Rain`;
     }

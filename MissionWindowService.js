@@ -19,8 +19,8 @@ const MissionWindowService = {
     // Determine the descriptive duration label based on the start context
     let durationLabel = "";
     if (idx === 0) {
-      if (durationType === 'quick') durationLabel = "NOW";
-      else if (durationType === 'day') durationLabel = "REST OF DAY";
+      if (durationType === 'quick') durationLabel = "QUICK";
+      else if (durationType === 'day') durationLabel = "REST OF THE DAY";
       else if (durationType === 'overnight') durationLabel = "OVERNIGHT";
     } else {
       if (durationType === 'quick') durationLabel = "QUICK TRIP";
