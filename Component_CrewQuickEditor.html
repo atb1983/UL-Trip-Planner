@@ -292,7 +292,9 @@ window._renderCrewModalContent = function() {
 
       /* Panel Styles */
       .member-property-panel { 
-        background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 25px;
         animation: panelSlideIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
       }
@@ -338,9 +340,9 @@ window._renderCrewModalContent = function() {
         align-items: center;
         gap: 10px;
         cursor: pointer;
-        padding: 8px 12px;
-        background: rgba(255,255,255,1);
-        border: 1px solid rgba(255,255,255,0.1);
+        padding: 10px 16px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 8px;
         width: fit-content;
         transition: all 0.2s;
@@ -357,13 +359,16 @@ window._renderCrewModalContent = function() {
         top: 100%;
         left: 0;
         z-index: 100;
-        background: #1a1a1a;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 12px;
-        padding: 15px;
+        background: rgba(20, 20, 20, 0.95);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 18px;
         width: 220px;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
         margin-top: 5px;
+        animation: fadeInUp 0.3s ease-out;
       }
       .crew-popover-header {
         font-size: 9px;
@@ -382,12 +387,25 @@ window._renderCrewModalContent = function() {
         gap: 8px;
       }
       .crew-icon-picker-opt {
-        font-size: 24px;
+        font-size: 22px;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255,255,255,0.03);
+        border-radius: 8px;
+        border: 1px solid transparent;
         cursor: pointer;
-        opacity: 0.5;
-        transition: all 0.2s;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       }
-      .crew-icon-picker-opt.active { opacity: 1; transform: scale(1.2); filter: drop-shadow(0 0 8px var(--accent)); }
+      .crew-icon-picker-opt:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); transform: translateY(-2px); }
+      .crew-icon-picker-opt.active { 
+        background: var(--accent); 
+        color: #fff; 
+        box-shadow: 0 0 15px var(--accent);
+        border-color: rgba(255,255,255,0.3);
+      }
       .crew-footer-actions { display: flex; gap: 12px; margin-top: 10px; }
       .crew-modal-btn { height: 55px; border-radius: 14px; font-weight: 900; text-transform: uppercase; cursor: pointer; transition: 0.3s; }
       .crew-modal-btn.primary { flex: 2; background: var(--accent); color: #fff; border: none; box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4); }
