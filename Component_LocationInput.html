@@ -59,8 +59,66 @@ function globalInitLocationComponent(prefix, onResolve) {
   }
 
   if (typeof globalInitLocationDetection === 'function') {
-    globalInitLocationDetection(input, icon, validate, gps, onResolve);
+    globalInitLocationDetection(input, icon, validate, gps, (res) => {
+      // Auto-save technical metadata whenever location is resolved (GPS or Validation)
+      globalSaveLocationToStorage(prefix);
+      if (onResolve) onResolve(res);
+    });
   }
 }
 window.globalInitLocationComponent = globalInitLocationComponent;
+
+/**
+ * Persistence: Saves the current validated location state of a component to local storage.
+ * Synchronizes lat/lon, resolved name, and updates the global location history.
+ */
+function globalSaveLocationToStorage(prefix) {
+  const input = document.getElementById(`${prefix}-in`);
+  if (!input || input.dataset.validated !== 'true') return null;
+
+  const lat = parseFloat(input.dataset.lat);
+  const lon = parseFloat(input.dataset.lon);
+  const name = input.dataset.resolvedName || input.value;
+
+  if (!isNaN(lat) && !isNaN(lon)) {
+    const coords = { lat, lon };
+    localStorage.setItem('user_location_coords', JSON.stringify(coords));
+    localStorage.setItem('user_location_name', name);
+    
+    const saveToHistory = window.globalSaveToLocationHistory || window.parent?.globalSaveToLocationHistory;
+    if (saveToHistory) saveToHistory(name);
+    
+    return { name, coords };
+  }
+  return null;
+}
+window.globalSaveLocationToStorage = globalSaveLocationToStorage;
+
+/**
+ * Persistence: Restores location state for a component from local storage or fallback parameters.
+ * Automatically synchronizes the internal dataset and triggers UI refresh.
+ */
+function globalRestoreLocationFromStorage(prefix, fallbackParams = null) {
+  const input = document.getElementById(`${prefix}-in`);
+  if (!input) return null;
+
+  const cachedCoords = localStorage.getItem('user_location_coords');
+  const cachedName = localStorage.getItem('user_location_name');
+  
+  let lat = null, lon = null, name = "";
+
+  if (fallbackParams && fallbackParams.lat && fallbackParams.lon && fallbackParams.lat !== "null") {
+    lat = fallbackParams.lat; lon = fallbackParams.lon; name = fallbackParams.cityInput;
+  } else if (cachedCoords && cachedCoords !== "null" && cachedName && cachedName !== "null" && cachedName !== "RESOLVING...") {
+    try { const c = JSON.parse(cachedCoords); lat = c.lat; lon = c.lon; name = cachedName; } catch(e) {}
+  }
+
+  if (lat !== null && lon !== null) {
+    input.value = name; input.dataset.validated = 'true'; input.dataset.lat = lat; input.dataset.lon = lon; input.dataset.resolvedName = name;
+    if (typeof input.syncComponentUI === 'function') input.syncComponentUI();
+    return { name, coords: { lat, lon } };
+  }
+  return null;
+}
+window.globalRestoreLocationFromStorage = globalRestoreLocationFromStorage;
 </script>

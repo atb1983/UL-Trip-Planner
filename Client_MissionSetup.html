@@ -139,10 +139,7 @@ window.addEventListener('load', function() {
       const locSlot = document.getElementById('main-loc-input-slot');
       if (locSlot && typeof globalGetLocationInputHtml === 'function') {
         locSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'loc' });
-        globalInitLocationComponent('loc', (res) => {
-          localStorage.setItem('user_location_coords', JSON.stringify({ lat: res.lat, lon: res.lon }));
-          localStorage.setItem('user_location_name', res.name);
-        });
+        globalInitLocationComponent('loc'); // Verification logic now auto-saves to storage
       }
 
       const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
@@ -181,18 +178,10 @@ window.addEventListener('load', function() {
         if (p) {
           globalSetActivity(p.activity || "Hiking 🏔️");
 
-          const effectiveLoc = p.cityInput || (cachedName && cachedName !== "null" ? cachedName : "") || "";
-          if (locIn) locIn.value = effectiveLoc;
-
-          // Persistent Verification: Sync status if location matches the verified Adventure Base
-          if (cachedName && effectiveLoc === cachedName && cachedCoords && cachedCoords !== "null") {
-            try {
-              const c = JSON.parse(cachedCoords);
-              locIn.dataset.validated = 'true';
-              locIn.dataset.lat = c.lat;
-              locIn.dataset.lon = c.lon;
-              locIn.dataset.resolvedName = cachedName;
-            } catch(e) {}
+          // Centralized Restoration: Recovers Coords/Name/Validation Status
+          if (!globalRestoreLocationFromStorage('loc', p)) {
+            const effectiveLoc = p.cityInput || (cachedName && cachedName !== "null" ? cachedName : "") || "";
+            if (locIn) locIn.value = effectiveLoc;
           }
 
           globalSetForecastSource(p.weatherMode || "live"); // No change here

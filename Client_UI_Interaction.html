@@ -1445,6 +1445,7 @@ function globalChangeStep(stepNumber) { // Global function
 
     // If already validated via the shared component button, skip re-validation
     if (locIn.dataset.validated === 'true' && locIn.dataset.resolvedName === loc) {
+      globalSaveLocationToStorage('loc'); // Ensure technical metadata and history are synchronized
       globalApplyStepTransition(stepNumber);
       return;
     }
