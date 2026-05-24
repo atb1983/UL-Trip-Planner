@@ -229,9 +229,9 @@ const AdviceModules = {
       if (!ctx.dogComing) return;
       // Use maximum temperature for dog heat risk assessment
       const t = ctx.maxTemp || ctx.temp || 0;
-      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐶 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
+      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
       if (t >= 32) {
-        ctx.add("Dogs are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐶 DOG HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
+        ctx.add("Pets are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 PET HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
       }
     }
   },
@@ -352,7 +352,7 @@ const AdviceModules = {
 
       ctx.add("Respect private property: Always close gates behind you to prevent livestock from escaping. Do not disturb farm animals.", "rural", "🐄 FARM ETIQUETTE", THEME.PALETTE.TEAL);
       if (month >= 3 && month <= 10) { // Broader season for farm dog activity
-        ctx.add("Be aware of farm dogs, especially near isolated cortijos or livestock. Approach cautiously and avoid sudden movements.", "rural", "🐕 FARM DOGS", THEME.PALETTE.TEAL);
+        ctx.add("Be aware of guardian animals, especially near isolated cortijos or livestock. Approach cautiously and avoid sudden movements.", "rural", "🐾 RURAL ANIMALS", THEME.PALETTE.TEAL);
       }
 
       // Chemical/Irrigation alerts

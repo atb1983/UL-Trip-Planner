@@ -18,13 +18,13 @@
 
   <label style="margin-top: 25px;">Adventure Team ⚖️</label>
   <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-    <div id="dog-opts" class="option-grid" style="flex: 1; margin: 0; grid-template-columns: 1fr 1fr;">
-      <div class="option-opt" id="dog-no-btn" onclick="globalSetDogComing(false)"><span>👤</span> Solo</div>
-      <div class="option-opt" id="dog-yes-btn" onclick="globalSetDogComing(true)"><span>🐶</span> Team</div>
+    <div id="dog-opts" class="option-grid" style="flex: 1; margin: 0; grid-template-columns: 1fr;">
+      <div class="option-opt active" id="dog-no-btn" onclick="globalSetDogComing(false)"><span>👤</span> Solo</div>
+      <div class="option-opt hidden" id="dog-yes-btn" onclick="globalSetDogComing(true)"><span>👥</span> Team</div>
     </div>
     <button onclick="globalOpenCrewQuickEditor(event)" class="icon-action-btn" style="width: 50px; height: 50px; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; font-size: 20px;" title="Team Configuration">⚙️</button>
   </div>
-  <input type="checkbox" id="dog-coming" class="hidden" checked>
+  <input type="checkbox" id="dog-coming" class="hidden">
   <input type="hidden" id="user-weight-in" value="68">
   <input type="hidden" id="dog-weight-in" value="8.7">
 

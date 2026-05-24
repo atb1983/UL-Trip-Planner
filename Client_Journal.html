@@ -56,7 +56,7 @@ const JOURNAL_SECTIONS_CONFIG = [
     getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
   },
   {
-    id: 'canine-companion-section', label: 'Dog', icon: '🐶', color: window.globalUISectionColors.purple, conditional: (r) => !!r.dogComing,
+    id: 'canine-companion-section', label: 'Partner', icon: '🐾', conditional: (r) => !!r.dogComing,
     check: (draft, r) => !!draft.dogBehaviorRating && !!draft.dogHealthRating,
     getValueIcon: (draft) => ({ 'calm': '🧘', 'good': '🎾', 'chaos': '🌪️' }[draft.dogBehaviorRating] || null)
   },
@@ -808,10 +808,10 @@ function globalRenderTripNotesPanel(missionResult, logEntry = null) {
           ${dogComing ? `
             <div class="journal-section sec-purple" id="canine-companion-section" data-section-id="canine-companion-section">
               <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
-                <span>🐶 Canine Companion</span>
+                <span>🐾 Team Partner</span>
                 <span class="section-status-icon"></span>
               </span> <!-- No change here -->
-              ${window.globalRenderIconSelector('dog-behavior', '🐶 Dog Behavior', [
+              ${window.globalRenderIconSelector('dog-behavior', '🐾 Partner Behavior', [
                 {val: 'calm', icon: '🧘', label: 'Calm'}, {val: 'good', icon: '🎾', label: 'Good'}, {val: 'chaos', icon: '🌪️', label: 'Chaos'}
               ], draft.dogBehaviorRating)}
               <div class="journal-section-content">
