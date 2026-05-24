@@ -338,7 +338,7 @@ const SituationReportPresenter = {
   },
 
   _getDayLabelInfo(startIdx) {
-    const label = (startIdx === 0) ? "NOW" : getTripDayLabel(startIdx).name;
+    const label = (startIdx === 0) ? "TODAY" : getTripDayLabel(startIdx).name;
     const icon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
     return { name: label, icon: icon, color: getTripDayLabel(startIdx).color };
   },
@@ -639,7 +639,7 @@ const SituationReportPresenter = {
       let labelName = `Day ${i + 1}`;
       let labelIcon = "🗓️";
       if (startIdx === 0) { // Only apply "NOW", "TOMORROW", "DAY AFTER" if the trip starts today
-        if (i === 0) { labelName = "NOW"; labelIcon = "🗓️"; }
+        if (i === 0) { labelName = "TODAY"; labelIcon = "🗓️"; }
         else if (i === 1) { labelName = "TOMORROW"; labelIcon = "⏭️"; }
         else if (i === 2) { labelName = "DAY AFTER"; labelIcon = "📅"; }
       }
