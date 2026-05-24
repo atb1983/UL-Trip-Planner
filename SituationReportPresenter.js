@@ -502,7 +502,7 @@ const SituationReportPresenter = {
     return { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml };
   },
 
-  _getWeatherCheckSlot(weatherObj, startIdx) {
+  _getWeatherCheckSlot(weatherObj, startIdx) { // No change here
     const day = weatherObj.days[startIdx];
     return (startIdx === 0) ? weatherObj.current : day.start;
   },
