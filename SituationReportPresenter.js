@@ -316,7 +316,7 @@ const SituationReportPresenter = {
         },
         missionStatus: {
           isLive: startIdx === 0,
-          label: startIdx === 0 ? "LIVE" : "UPCOMING",
+          label: startIdx === 0 ? "ACTIVE" : "UPCOMING",
           startTs: context.missionWindow.start
         },
         sections,
