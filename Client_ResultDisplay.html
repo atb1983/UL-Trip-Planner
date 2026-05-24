@@ -750,21 +750,7 @@ function globalUpdateNutrition(r) { // Global function
 
   html += window.globalRenderCustomItemsForSection('nutrition');
 
-  html += `<div style="height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0;"></div>`;
-  
-  // Use centralized summary text from server-side NutritionService
-  let summary = m.summaryText || "";
-
-  // Apply tactical water warning color if needed (unique to the Nutrition Tab)
-  const totalWater = m.humanWater + m.totalDogWater;
-  if (totalWater >= 4.0) {
-    summary = summary.replace(/<b>(\d+\.\dL)<\/b> water/g, '<b><span style="color: #ff7675;">$1</span></b> water');
-    if (r.dogComing && m.totalDogWater > 0) {
-       summary = summary.replace(/<b>(\d+\.\dL)<\/b> \(dog\)/g, '<b><span style="color: #ff7675;">$1</span></b> (dog)');
-    }
-  }
-
-  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px;">${summary}</div>`;
+  html += `<div style="font-size: 12px; opacity: 0.7; line-height: 1.4; margin-bottom: 15px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">${m.summaryText || ""}</div>`;
 
   // Pass the container ID to the footer renderer
   html += `<div id="footer-wrapper-nutrition">${window.globalRenderCategoryFooter('#out-nutrition', 'nutrition')}</div>`;
