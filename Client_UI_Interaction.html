@@ -850,10 +850,14 @@ function globalSetDogComing(coming) {
   const cb = document.getElementById('dog-coming');
   if (cb) cb.checked = coming;
   document.getElementById('dog-no-btn').classList.toggle('active', !coming);
+
+  const partnersRaw = localStorage.getItem('crew_partners_list');
+  const hasPartners = partnersRaw ? JSON.parse(partnersRaw).length > 0 : false;
+
   const yesBtn = document.getElementById('dog-yes-btn');
   if (yesBtn) {
     yesBtn.classList.toggle('active', coming);
-    if (coming) yesBtn.classList.remove('hidden');
+    yesBtn.classList.toggle('hidden', !coming && !hasPartners);
   }
   const container = document.getElementById('dog-opts');
   if (container && yesBtn) {
@@ -1496,7 +1500,11 @@ function globalApplyStepTransition(stepNumber) {
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 
   if (stepNumber === 1) window.globalRenderRecentLocationsComponent('recent-locations');
-  if (stepNumber === 2) window.globalRenderSetupStep2MissionCard();
+  if (stepNumber === 2) {
+    window.globalRenderSetupStep2MissionCard();
+    const isComing = document.getElementById('dog-coming')?.checked || false;
+    globalSetDogComing(isComing);
+  }
   
   // Ensure dashboard metrics and favorite counters are fresh when returning to the Home screen
   if (stepNumber === 0 && typeof window.globalRefreshDashboardExtras === 'function') {
