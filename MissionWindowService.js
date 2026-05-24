@@ -14,7 +14,7 @@ const MissionWindowService = {
     const startTs = this.getStartTime(idx);
     const durationHours = this.getDurationHours(idx, durationType);
     
-    const labels = ["NOW", "TOMORROW", "DAY AFTER"];
+    const labels = ["TODAY", "TOMORROW", "DAY AFTER"];
 
     // Determine the descriptive duration label based on the start context
     let durationLabel = "";

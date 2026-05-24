@@ -58,7 +58,7 @@ function runMissionWindowTests() {
 
     const winToday = MissionWindowService.create(0, 'day');
     tester.assert(winToday.durationLabel === "REST OF DAY", "Today 'day' label is REST OF DAY");
-    tester.assert(winToday.label === "NOW", "Today start label is NOW");
+    tester.assert(winToday.label === "TODAY", "Today start label is TODAY");
 
     tester.assert(win.durationHours === 48, "Window durationHours uses future rule (48h)");
     tester.assert(typeof win.start === 'number', "Start is unix timestamp");
