@@ -1743,11 +1743,14 @@ const SituationReportView = {
    * Renders a quick-overview chip for Recently Used Locations.
    */
   renderRecentLocationChip(loc) {
+    const deleteOnclick = `globalDeleteRecentLocation(event, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})`;
     return ` 
       <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})" onmouseleave="this.classList.remove('active')"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
+        <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history" 
+              style="margin-left: 2px; font-size: 14px; opacity: 0.3; transition: all 0.2s; padding: 0 4px;">&times;</span>
         <div class="custom-tooltip" style="width: 200px; bottom: 130%; top: auto; z-index: 1000; text-transform: none; font-weight: normal; letter-spacing: normal;">
           <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
           <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">
@@ -1764,6 +1767,7 @@ const SituationReportView = {
       </div>
       <style>
         .recent-loc-chip:hover { background: rgba(52, 152, 219, 0.15); border-color: var(--accent); transform: translateY(-1px); }
+        .delete-recent-btn:hover { opacity: 1 !important; color: #ff7675 !important; transform: scale(1.2); }
       </style>
     `;
   },

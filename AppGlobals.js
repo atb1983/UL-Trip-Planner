@@ -1732,6 +1732,23 @@ function deleteFavoritePlace(name) {
 }
 
 /**
+ * RPC to remove a specific location from the user's recent history.
+ */
+function deleteRecentLocation(name) {
+  try {
+    const props = PropertiesService.getUserProperties();
+    let recentLocations = SessionService.getRecentLocations();
+    const target = (name || "").trim().toLowerCase();
+    
+    const filtered = recentLocations.filter(loc => (loc.name || "").trim().toLowerCase() !== target);
+    props.setProperty('RECENT_LOCATIONS', JSON.stringify(filtered));
+    return { success: true };
+  } catch (e) {
+    return ErrorHandler.format(e);
+  }
+}
+
+/**
  * RPC Proxy for DuckDuckGo Instant Answer API.
  */
 function globalEnrichLocationMetadata(queryOrInfo) {
