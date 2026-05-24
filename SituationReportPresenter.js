@@ -8,7 +8,7 @@ const SituationReportPresenter = {
 
     // 1. Data Orchestration
     const astro = this._prepareAstroHelper(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
-    const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity);
+    const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, context.missionWindow);
     const ui = this._prepareUIHelper(weatherObj, startIdx, context);
 
     // 2. Night and Visibility Analysis
@@ -58,11 +58,25 @@ const SituationReportPresenter = {
     return this._prepareAstroData(weatherObj, startIdx, durationHours, isMock, missionWindow);
   },
 
-  _prepareWeatherHelper(weatherObj, startIdx, activity) {
+  _prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow) {
     const check = this._getWeatherCheckSlot(weatherObj, startIdx);
+
+    // For Pitch Assistant: resolve the meteorological state at the point of setup (sunset)
+    let pitchingCheck = check;
+    if (missionWindow.type === 'overnight') {
+      const day = weatherObj.days[startIdx];
+      const sunsetTs = day.sunsetRaw;
+      const slots = weatherObj.missionSlots || [];
+      if (slots.length > 0) {
+        pitchingCheck = slots.reduce((prev, curr) => 
+          Math.abs(curr.dt - sunsetTs) < Math.abs(prev.dt - sunsetTs) ? curr : prev
+        );
+      }
+    }
+
     const isHighIntensity = !!activity.toLowerCase().match(/run|cycling/);
     const hazards = this._scanHazards(weatherObj, check, startIdx, isHighIntensity);
-    return { check, isHighIntensity, ...hazards };
+    return { check, pitchingCheck, isHighIntensity, ...hazards };
   },
 
   _prepareUIHelper(weatherObj, startIdx, context) {
@@ -205,7 +219,19 @@ const SituationReportPresenter = {
       : "";
 
     const gearLogicContentHtml = SituationReportView.renderGearPlanningContent(gearLogistics);
-    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(weatherObj.moonPhase, weather.check.windDeg, context.missionWindow.type === 'overnight', weather.check.wind, weather.check.temp, weather.check.humidity, new Date(weatherObj.dt * 1000).getUTCMonth(), weatherObj.moonrise, weatherObj.moonset, weather.check.rain, weatherObj.recentRain);
+    const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(
+      weatherObj.moonPhase, 
+      weather.pitchingCheck.windDeg, 
+      context.missionWindow.type === 'overnight', 
+      weather.pitchingCheck.wind, 
+      weather.pitchingCheck.temp, 
+      weather.pitchingCheck.humidity, 
+      new Date(weatherObj.dt * 1000).getUTCMonth(), 
+      weatherObj.moonrise, 
+      weatherObj.moonset, 
+      weather.pitchingCheck.rain, 
+      weatherObj.recentRain
+    );
     
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
