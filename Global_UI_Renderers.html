@@ -267,6 +267,51 @@ function globalRenderTooltipContent(stats) {
 window.globalRenderTooltipContent = globalRenderTooltipContent;
 
 /**
+ * Renders the data-driven duration selection grid and hidden select.
+ */
+function globalRenderDurationOptions() {
+  const optsContainer = document.getElementById('duration-opts');
+  const selectContainer = document.getElementById('duration-in');
+  if (!optsContainer || !selectContainer) return;
+
+  const options = window.MISSION_DURATION_OPTIONS || [];
+  
+  optsContainer.innerHTML = options.map(opt => `
+    <div class="duration-opt" data-value="${opt.value}" onclick="globalSetDuration('${opt.value}')">
+      <span>${opt.icon}</span>${opt.label}
+      ${opt.sub ? `<small>${opt.sub}</small>` : ''}
+    </div>
+  `).join('');
+
+  selectContainer.innerHTML = options.map(opt => `
+    <option value="${opt.value}">${opt.value}</option>
+  `).join('');
+}
+window.globalRenderDurationOptions = globalRenderDurationOptions;
+
+/**
+ * Renders the data-driven start date selection grid and hidden select.
+ */
+function globalRenderStartDateOptions() {
+  const optsContainer = document.getElementById('start-date-opts');
+  const selectContainer = document.getElementById('start-date-in');
+  if (!optsContainer || !selectContainer) return;
+
+  const options = window.MISSION_START_DATE_OPTIONS || [];
+
+  optsContainer.innerHTML = options.map(opt => `
+    <div class="option-opt" data-value="${opt.value}" onclick="globalSetStartDate('${opt.value}')">
+      <span>${opt.icon}</span>${opt.label}
+    </div>
+  `).join('');
+
+  selectContainer.innerHTML = options.map(opt => `
+    <option value="${opt.value}">${opt.value}</option>
+  `).join('');
+}
+window.globalRenderStartDateOptions = globalRenderStartDateOptions;
+
+/**
  * Utility: Converts hex color to RGB components.
  */
 function globalHexToRgb(hex) {
