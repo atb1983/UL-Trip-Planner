@@ -456,6 +456,28 @@ function globalWeatherTooltip(day, forecastSummary) {
 window.globalWeatherTooltip = globalWeatherTooltip;
 
 /**
+ * Updates a weather snapshot UI (icon + temp) using pre-calculated representative data.
+ */
+function globalUpdateWeatherSnapshot(r, tempElId, iconElId) {
+  const rep = r?.briefing?.representativeWeather;
+  if (!rep) return;
+
+  const tempEl = document.getElementById(tempElId);
+  const iconEl = document.getElementById(iconElId);
+  
+  if (tempEl) {
+    tempEl.innerText = Math.round(rep.temp) + '°C';
+    window.globalApplyWeatherStyles(tempElId, 'temp', rep.temp);
+  }
+
+  if (iconEl) {
+    iconEl.innerHTML = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '36px', '', 'tooltip-right');
+  }
+}
+window.globalUpdateWeatherSnapshot = globalUpdateWeatherSnapshot;
+
+
+/**
  * Orchestrates the construction of a rich weather icon using the full plan context.
  * Consolidates hazard summaries and trend descriptions into the tooltip automatically.
  */

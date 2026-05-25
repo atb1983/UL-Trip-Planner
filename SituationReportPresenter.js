@@ -161,6 +161,8 @@ const SituationReportPresenter = {
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = tips.length;
 
+    const representativeSlot = WeatherProcessingService.getRepresentativeSlot(weatherObj, startIdx) || weather.check;
+
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
     const essentials = totalList.filter(item => {
       const n = CommonUtils.normalizeGearName(item.name);
@@ -341,6 +343,11 @@ const SituationReportPresenter = {
             isHighIntensity: (astro.activeEvents[0].type === 'meteor' && (astro.activeEvents[0].zhr || 0) >= 60) || (astro.activeEvents[0].type === 'neo' && (astro.activeEvents[0].zhr || 0) >= 30)
           } : null,
           warningCount: adviceList.filter(a => a.type !== 'tip').length
+        },
+        representativeWeather: {
+          temp: representativeSlot.temp,
+          condition: representativeSlot.condition,
+          isNight: (startIdx === 0) ? nightContext.isCurrentlyNight : false
         },
         weatherBriefingHtml: weatherBriefingHtml,
         solarRibbonHtml: solarRibbonHtml,
