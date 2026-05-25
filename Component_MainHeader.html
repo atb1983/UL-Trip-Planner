@@ -8,10 +8,10 @@
         <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
       </div>
     </div>
-    <div style="flex: 2 1 0; text-align: center; padding: 0 10px;">
-      <h2 id="out-head" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+      <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
         <span id="out-location-name"></span>
-        <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+        <span id="out-location-weather"></span>
       </h2>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
@@ -33,3 +33,21 @@
     syncVisibility(); // Initial check
   })();
 </script>
+
+<style>
+  #out-location-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #out-location-weather {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+  }
+</style>

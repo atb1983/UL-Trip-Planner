@@ -8,8 +8,8 @@
         <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Previous Step</div>
       </div>
     </div>
-    <div style="flex: 2 1 0; text-align: center; padding: 0 10px;">
-      <h2 id="setup-header-title" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3);">
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+      <h2 id="setup-header-title" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
         <span id="setup-location-name">MISSION SETUP</span>
         <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
       </h2>
@@ -55,7 +55,10 @@
       
       if (typeof window.globalRenderLocationComponentHtml === 'function') {
         // Synchronize with trip_main structure: Re-render title content using the shared location component
-        const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, { id: 'setup-location-name' });
+        const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, { 
+          id: 'setup-location-name',
+          onclick: "globalToggleCustomTooltip(event, this)" 
+        });
         titleEl.innerHTML = `
           ${locationHtml}
           <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
@@ -74,3 +77,21 @@
   }
   window.globalUpdateSetupHeader = globalUpdateSetupHeader;
 </script>
+
+<style>
+  #setup-location-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #setup-location-weather {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+  }
+</style>
