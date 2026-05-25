@@ -516,9 +516,10 @@ const SituationReportView = {
       let colBg = 'rgba(0,0,0,0.2)'; // Default to a slightly opaque dark background
       if (isNow) colBg = `${THEME.PALETTE.GREEN}33`; // Increased alpha
       else if (c.label.includes("MAX")) colBg = `${THEME.PALETTE.GOLD}22`; // Increased alpha
+      else if (c.label.includes("REC.")) colBg = `${THEME.PALETTE.BLUE_MAIN}22`; // Distinct color for recommendations
       else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = `${THEME.PALETTE.PURPLE_SOFT}22`; // Increased alpha
 
-      const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color));
+      const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("REC.") ? THEME.PALETTE.BLUE_MAIN : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color)));
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
