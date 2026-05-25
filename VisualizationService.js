@@ -6,12 +6,17 @@ const VisualizationService = {
   /**
    * Generates an SVG string for a temperature line graph.
    * @param {Array<Object>} hourlyData - Array of hourly weather slots.
+   * @param {Object} missionWindow - The temporal window for scaling the X-axis.
    * @returns {string} SVG string.
    */
-  generateTemperatureGraphSvg(hourlyData) {
+  generateTemperatureGraphSvg(hourlyData, missionWindow = null) {
     if (!hourlyData || hourlyData.length < 2) {
       return `<div style="text-align: center; color: #999; font-size: 9px; padding: 10px;">Temperature graph data insufficient.</div>`;
     }
+
+    const startTs = missionWindow?.start || hourlyData[0].dt;
+    const endTs = missionWindow?.end || hourlyData[hourlyData.length - 1].dt;
+    const windowSeconds = Math.max(1, endTs - startTs);
 
     const temps = hourlyData.map(h => h.slot.temp);
     const minTemp = Math.min(...temps) - 2; // Add some padding
@@ -24,7 +29,7 @@ const VisualizationService = {
 
     // Points for the temperature line
     const points = hourlyData.map((h, i) => {
-      const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+      const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
       const y = height - padding - ((h.slot.temp - minTemp) / tempRange) * (height - 2 * padding);
       return `${x},${y}`;
     }).join(' ');
@@ -35,7 +40,7 @@ const VisualizationService = {
     const timeLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Add labels for every timeLabelInterval or the last point
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -48,7 +53,7 @@ const VisualizationService = {
     const dataLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const y = height - padding - ((h.slot.temp - minTemp) / tempRange) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.temp)}°</text>`;
       }
@@ -87,7 +92,7 @@ const VisualizationService = {
         ${hourlyData.map((h, i) => {
           const isDayBoundary = h.time === "00:00";
           if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
-            const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+            const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
             const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
             const strokeWidth = isDayBoundary ? "1.5" : "0.5";
             const dashArray = isDayBoundary ? "" : "2,2";
@@ -137,12 +142,17 @@ const VisualizationService = {
   /**
    * Generates an SVG string for a rain probability line graph.
    * @param {Array<Object>} hourlyData - Array of hourly weather slots.
+   * @param {Object} missionWindow - The temporal window for scaling the X-axis.
    * @returns {string} SVG string.
    */
-  generateRainGraphSvg(hourlyData) {
+  generateRainGraphSvg(hourlyData, missionWindow = null) {
     if (!hourlyData || hourlyData.length < 2) {
       return `<div style="text-align: center; color: #999; font-size: 9px; padding: 10px;">Rain probability graph data insufficient.</div>`;
     }
+
+    const startTs = missionWindow?.start || hourlyData[0].dt;
+    const endTs = missionWindow?.end || hourlyData[hourlyData.length - 1].dt;
+    const windowSeconds = Math.max(1, endTs - startTs);
 
     const rainProbs = hourlyData.map(h => h.slot.rain);
     const maxRain = Math.max(...rainProbs);
@@ -152,7 +162,7 @@ const VisualizationService = {
     const padding = 20;
 
     const points = hourlyData.map((h, i) => {
-      const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+      const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
       const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding); // Rain is 0-100%
       return `${x},${y}`;
     }).join(' ');
@@ -162,7 +172,7 @@ const VisualizationService = {
     let timeLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -175,7 +185,7 @@ const VisualizationService = {
     const dataLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.rain)}%</text>`;
       }
@@ -204,7 +214,7 @@ const VisualizationService = {
         ${hourlyData.map((h, i) => {
           const isDayBoundary = h.time === "00:00";
           if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
-            const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+            const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
             const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
             const strokeWidth = isDayBoundary ? "1.5" : "0.5";
             const dashArray = isDayBoundary ? "" : "2,2";
@@ -233,12 +243,17 @@ const VisualizationService = {
   /**
    * Generates an SVG string for a wind speed line graph.
    * @param {Array<Object>} hourlyData - Array of hourly weather slots.
+   * @param {Object} missionWindow - The temporal window for scaling the X-axis.
    * @returns {string} SVG string.
    */
-  generateWindGraphSvg(hourlyData) {
+  generateWindGraphSvg(hourlyData, missionWindow = null) {
     if (!hourlyData || hourlyData.length < 2) {
       return `<div style="text-align: center; color: #999; font-size: 9px; padding: 10px;">Wind speed graph data insufficient.</div>`;
     }
+
+    const startTs = missionWindow?.start || hourlyData[0].dt;
+    const endTs = missionWindow?.end || hourlyData[hourlyData.length - 1].dt;
+    const windowSeconds = Math.max(1, endTs - startTs);
 
     const windSpeeds = hourlyData.map(h => h.slot.wind);
     const maxWind = Math.max(...windSpeeds) + 5; // Add some padding
@@ -248,7 +263,7 @@ const VisualizationService = {
     const padding = 20;
 
     const points = hourlyData.map((h, i) => {
-      const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+      const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
       const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
       return `${x},${y}`;
     }).join(' ');
@@ -258,7 +273,7 @@ const VisualizationService = {
     let timeLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const label = isDayBoundary ? `🗓️ ${h.time}` : h.time;
         const fill = isDayBoundary ? "#fff" : "#777";
         const weight = isDayBoundary ? "bold" : "normal";
@@ -271,7 +286,7 @@ const VisualizationService = {
     const dataLabelsSvg = hourlyData.map((h, i) => {
       const isDayBoundary = h.time === "00:00";
       if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) { // Only label points that have time labels
-        const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+        const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
         const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.wind)}</text>`;
       }
@@ -300,7 +315,7 @@ const VisualizationService = {
         ${hourlyData.map((h, i) => {
           const isDayBoundary = h.time === "00:00";
           if (isDayBoundary || i % timeLabelInterval === 0 || i === hourlyData.length - 1) {
-            const x = padding + (i / (hourlyData.length - 1)) * (width - 2 * padding);
+            const x = padding + ((h.dt - startTs) / windowSeconds) * (width - 2 * padding);
             const stroke = isDayBoundary ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.05)";
             const strokeWidth = isDayBoundary ? "1.5" : "0.5";
             const dashArray = isDayBoundary ? "" : "2,2";
