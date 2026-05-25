@@ -858,197 +858,102 @@ const SituationReportPresenter = {
   _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, forecastAlerts) {
     console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
-    
-    // Prepare alerts context for tooltips
     const alertsWithSlots = [...(forecastAlerts || [])];
     alertsWithSlots.slots = weatherObj.missionSlots || [];
+
+    // 1. Add Entry Column (NOW if starting today, START if starting in the future)
+    this._addEntryColumn(weatherCols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots);
+
+    // 2. Add Recommended Tactical Slots (Now enabled for Today as well)
+    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
+    this._addTacticalSlots(weatherCols, weatherObj, rec, check.dt, isHighIntensity, alertsWithSlots);
+
+    // 3. Add Mission Context (Quick vs Standard)
+    this._addMissionContextSlots(weatherCols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, check.dt);
+
+    console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
     
-    // 1. Entry Column (NOW if starting today, START if starting in the future)
+    const sortBase = weatherObj.dt || Math.floor(Date.now() / 1000);
+    weatherCols.sort((a, b) => (a.dt || sortBase) - (b.dt || sortBase));
+
+    return SituationReportView.renderWeatherBriefingGrid(weatherCols);
+  },
+
+  _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null) {
+    const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
+    const fSum = WarningService.summarizeDayHazards(dayContext, alertsWithSlots, isHighIntensity);
+    
+    let condition = slot.condition;
+    if (condition && condition.toLowerCase().includes('rain') && sev.rainIntensityLabel && sev.rainIntensityLabel !== "None") {
+      condition = `${sev.rainIntensityLabel} Rain`;
+    }
+
+    const time = timeOverride || (slot.dt ? new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : "");
+
+    return {
+      label, date: date || "??",
+      time: time ? "@" + time : "",
+      dt: slot.dt,
+      condition,
+      icon: globalGetWeatherEmoji(condition, false, slot.temp),
+      isNight,
+      temp: Math.round(parseFloat(slot.temp || 0)) + "°C",
+      feel: "Feels " + (slot.feel || (Math.round(slot.temp) + "°C")),
+      wind: (slot.wind || 0) + " km/h", windDeg: slot.windDeg || 0, rain: (slot.rain || 0) + "%", hum: (slot.humidity || 0) + "%",
+      dayContext,
+      forecastSummary: fSum,
+      severity: sev.severity, hazard: ""
+    };
+  },
+
+  _addEntryColumn(cols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots) {
     const entryLabel = startIdx === 0 ? "NOW" : "START";
-    // Resolve the specific local time for the entry point
     const entryTime = startIdx === 0 
       ? weatherObj.lastUpdated 
       : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
-    const fSumEntry = WarningService.summarizeDayHazards(dayForEntry, alertsWithSlots, isHighIntensity);
+    cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime));
+  },
 
-    weatherCols.push({
-      label: entryLabel, date: dateLabels[0]?.date || "??",
-      time: entryTime ? "@" + entryTime : "",
-      dt: check.dt,
-      tzOffset: weatherObj.tzOffset || 0,
-      condition: check.condition,
-      icon: globalGetWeatherEmoji(check.condition, false, check.temp),
-      isNight: isCurrentlyNight,
-      temp: Math.round(parseFloat(check.temp || 0)) + "°C",
-      feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
-      wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%",
-      dayContext: dayForEntry,
-      forecastSummary: fSumEntry
-    });
-    console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
-
-    // 2. Recommended Tactical Slots (Now enabled for Today as well)
-    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
-
+  _addTacticalSlots(cols, weatherObj, rec, checkDt, isHighIntensity, alertsWithSlots) {
     if (rec.start) {
-      // Only add REC. START if it occurs after the current/selected start time
-      const isSignificantlyLater = (rec.start.dt - (check.dt || 0)) > 2700; // > 45 mins
-
+      const isSignificantlyLater = (rec.start.dt - (checkDt || 0)) > 2700;
       if (isSignificantlyLater) {
-        const startSev = WeatherProcessingService.getWeatherSeverity(rec.start, isHighIntensity);
-
-        const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || dayForEntry;
-        const fSumStart = WarningService.summarizeDayHazards(dayAtStart, alertsWithSlots, isHighIntensity);
-
-        const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || weatherObj.days[0];
         const recStartDate = new Date(rec.start.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-
-        weatherCols.push({
-          label: "REC. START", date: recStartDate,
-          time: "@" + startTime,
-          dt: rec.start.dt,
-          condition: rec.start.condition,
-          icon: globalGetWeatherEmoji(rec.start.condition, false, rec.start.temp),
-          isNight: false,
-          temp: Math.round(parseFloat(rec.start.temp || 0)) + "°C",
-          feel: "Feels " + (rec.start.feel || (Math.round(rec.start.temp) + "°C")),
-          wind: (rec.start.wind || 0) + " km/h", windDeg: rec.start.windDeg || 0, rain: (rec.start.rain || 0) + "%", hum: (rec.start.humidity || 0) + "%",
-          dayContext: dayAtStart,
-          forecastSummary: fSumStart,
-          severity: startSev.severity, hazard: ""
-        });
+        cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity));
       }
     }
 
     if (rec.return) {
-      // Check if this rec return is already represented by a RETURN slot (for quick missions) or daily MAX/MIN
-      const isDupe = weatherCols.some(col => Math.abs((col.dt || 0) - rec.return.dt) < 1800);
-
+      const isDupe = cols.some(col => Math.abs((col.dt || 0) - rec.return.dt) < 1800);
       if (!isDupe) {
-        const retSev = WeatherProcessingService.getWeatherSeverity(rec.return, isHighIntensity);
-        const retTime = new Date(rec.return.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        
-        // Calculate isNight for the return slot based on its specific timestamp
-        const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[startIdx];
-        const fSumRet = WarningService.summarizeDayHazards(dayAtRet, alertsWithSlots, isHighIntensity);
-
+        const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[0];
         const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
         const recRetDate = new Date(rec.return.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-
-        weatherCols.push({
-          label: "REC. RETURN", date: recRetDate,
-          time: "@" + retTime,
-          dt: rec.return.dt,
-          condition: rec.return.condition,
-          icon: globalGetWeatherEmoji(rec.return.condition, false, rec.return.temp),
-          isNight: isRetNight,
-          temp: Math.round(parseFloat(rec.return.temp || 0)) + "°C",
-          feel: "Feels " + (rec.return.feel || (Math.round(rec.return.temp) + "°C")),
-          wind: (rec.return.wind || 0) + " km/h", windDeg: rec.return.windDeg || 0, rain: (rec.return.rain || 0) + "%", hum: (rec.return.humidity || 0) + "%",
-          dayContext: dayAtRet,
-          forecastSummary: fSumRet,
-          severity: retSev.severity, hazard: ""
-        });
+        cols.push(this._createBriefingColumn("REC. RETURN", recRetDate, rec.return, isRetNight, dayAtRet, alertsWithSlots, isHighIntensity));
       }
     }
+  },
 
-    // 3. Mission Context (Return conditions vs Daily Extremes)
+  _addMissionContextSlots(cols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, checkDt) {
     if (durationHours <= 6) {
-      console.log(`> [PRESENTER] Quick mission detected (<= 6h). Checking for distinct RETURN slot...`);
       const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
-      if (lastSlot && lastSlot.dt !== check.dt) {
-        const retSev = WeatherProcessingService.getWeatherSeverity(lastSlot, isHighIntensity);
-
-        if (lastSlot.condition && lastSlot.condition.toLowerCase().includes('rain') && retSev.rainIntensityLabel && retSev.rainIntensityLabel !== "None") {
-          lastSlot.condition = `${retSev.rainIntensityLabel} Rain`;
-        }
-
-        const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      if (lastSlot && lastSlot.dt !== checkDt) {
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
-        const fSumRet = WarningService.summarizeDayHazards(sDay, alertsWithSlots, isHighIntensity);
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
-
-        const returnCol = {
-          label: "RETURN", date: dateLabels[0]?.date || "??",
-          time: "@" + returnTime,
-          dt: lastSlot.dt,
-          condition: lastSlot.condition,
-          icon: globalGetWeatherEmoji(lastSlot.condition, false, lastSlot.temp),
-          isNight: isReturnNight,
-          temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
-          feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
-          wind: (lastSlot.wind || 0) + " km/h", windDeg: lastSlot.windDeg || 0, rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
-          dayContext: sDay,
-          forecastSummary: fSumRet,
-          severity: retSev.severity, hazard: "" // Removed hazard from briefing grid
-        };
-        weatherCols.push(returnCol);
+        cols.push(this._createBriefingColumn("RETURN", dateLabels[0]?.date || "??", lastSlot, isReturnNight, sDay, alertsWithSlots, isHighIntensity));
       }
     } else {
-      console.log(`> [PRESENTER] Standard/Long mission detected (> 6h). Processing ${dateLabels.length} date labels.`);
-      dateLabels.forEach((dLabel, i) => {
+      dateLabels.forEach(dLabel => {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
         if (!day) return;
-
-        // Use "TODAY" for the first day's MIN/MAX to avoid "NOW MIN/MAX" confusion
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
-        const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
-
-        const fSum = WarningService.summarizeDayHazards(day, alertsWithSlots, isHighIntensity);
-
-        if (day.peak.condition && day.peak.condition.toLowerCase().includes('rain') && pSev.rainIntensityLabel && pSev.rainIntensityLabel !== "None") {
-          day.peak.condition = `${pSev.rainIntensityLabel} Rain`;
-        }
-
-        const maxCol = {
-          label: `${dayName} MAX`, date: dLabel.date,
-          time: "@" + day.peakTime,
-          dt: day.peak.dt,
-          condition: day.peak.condition,
-          icon: globalGetWeatherEmoji(day.peak.condition, false, day.peak.temp),
-          isNight: false,
-          temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
-          feel: "Feels " + day.peak.feel,
-          wind: day.peak.wind + " km/h", windDeg: day.peak.windDeg || 0, rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
-          dayContext: day,
-          forecastSummary: fSum,
-          severity: pSev.severity, hazard: "" // Removed hazard from briefing grid
-        };
-        weatherCols.push(maxCol);
-
-        const cSev = WeatherProcessingService.getWeatherSeverity(day.cold, isHighIntensity);
-
-        if (day.cold.condition && day.cold.condition.toLowerCase().includes('rain') && cSev.rainIntensityLabel && cSev.rainIntensityLabel !== "None") {
-          day.cold.condition = `${cSev.rainIntensityLabel} Rain`;
-        }
-
-        const minCol = {
-          label: `${dayName} MIN`, date: dLabel.date,
-          time: "@" + day.coldTime,
-          dt: day.cold.dt,
-          condition: day.cold.condition,
-          icon: globalGetWeatherEmoji(day.cold.condition, false, day.cold.temp),
-          isNight: true,
-          temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
-          feel: "Feels " + day.cold.feel,
-          wind: day.cold.wind + " km/h", windDeg: day.cold.windDeg || 0, rain: day.cold.rain + "%", hum: day.cold.humidity + "%",
-          dayContext: day,
-          forecastSummary: fSum,
-          severity: cSev.severity, hazard: "" // Removed hazard from briefing grid
-        };
-        weatherCols.push(minCol);
+        cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime));
+        cols.push(this._createBriefingColumn(`${dayName} MIN`, dLabel.date, day.cold, true, day, alertsWithSlots, isHighIntensity, day.coldTime));
       });
     }
-    console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
-    
-    // Robust Sorting: Handle potential missing dt values by treating them as 'Now' 
-    const sortBase = weatherObj.dt || Math.floor(Date.now() / 1000);
-    weatherCols.sort((a, b) => {
-      return (a.dt || sortBase) - (b.dt || sortBase);
-    });
-    return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
   _prepareForecastTable(weatherObj, dateLabels, isHighIntensity, startIdx, forecastAlerts, generalAlerts, isCurrentlyNight = false) {
