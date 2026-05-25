@@ -26,8 +26,8 @@ const SituationReportPresenter = {
     const tzOffset = weatherObj.tzOffset || 0;
     const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
     if (rec.start) {
-      const isSignificantlyLater = Math.abs(rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
-      if (isSignificantlyLater || startIdx > 0) {
+      const isSignificantlyLater = (rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
+      if (isSignificantlyLater) {
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         const t = Math.round(rec.start.temp);
         const w = rec.start.wind;
@@ -893,18 +893,20 @@ const SituationReportPresenter = {
     const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
 
     if (rec.start) {
-      // Only add REC. START if it's significantly better or later than NOW/current START
-      const isSignificantlyLater = Math.abs(rec.start.dt - (check.dt || 0)) > 2700; // > 45 mins
+      // Only add REC. START if it occurs after the current/selected start time
+      const isSignificantlyLater = (rec.start.dt - (check.dt || 0)) > 2700; // > 45 mins
 
-      if (isSignificantlyLater || startIdx > 0) {
+      if (isSignificantlyLater) {
         const startSev = WeatherProcessingService.getWeatherSeverity(rec.start, isHighIntensity);
 
         const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || dayForEntry;
         const fSumStart = WarningService.summarizeDayHazards(dayAtStart, alertsWithSlots, isHighIntensity);
 
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        const recStartDate = new Date(rec.start.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+
         weatherCols.push({
-          label: "REC. START", date: dateLabels[0]?.date || "??",
+          label: "REC. START", date: recStartDate,
           time: "@" + startTime,
           dt: rec.start.dt,
           condition: rec.start.condition,
@@ -933,9 +935,10 @@ const SituationReportPresenter = {
         const fSumRet = WarningService.summarizeDayHazards(dayAtRet, alertsWithSlots, isHighIntensity);
 
         const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
+        const recRetDate = new Date(rec.return.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
 
         weatherCols.push({
-          label: "REC. RETURN", date: dateLabels[0]?.date || "??",
+          label: "REC. RETURN", date: recRetDate,
           time: "@" + retTime,
           dt: rec.return.dt,
           condition: rec.return.condition,
@@ -1171,7 +1174,9 @@ const SituationReportPresenter = {
     };
 
     // Find Recommended Start: Best window between sunrise (or now) and late afternoon
-    const earliestAllowed = startIdx === 0 ? (weatherObj.dt || Math.floor(Date.now() / 1000)) : day.sunriseRaw;
+    const anchorNow = Math.floor(Date.now() / 1000);
+    // Ensure the floor is the actual clock time to prevent recommending past slots from a cached weather object
+    const earliestAllowed = (startIdx === 0) ? Math.max(weatherObj.dt || 0, anchorNow) : day.sunriseRaw;
 
     // Candidates for start: post-sunrise (or post-now) and generally before evening
     const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= 16);
