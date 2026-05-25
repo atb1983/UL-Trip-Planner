@@ -899,7 +899,9 @@ const SituationReportPresenter = {
       : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
-    cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime));
+    if (startIdx === 0) { // Only add the "NOW" column for today's missions
+      cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime));
+    }
   },
 
   _addTacticalSlots(cols, weatherObj, rec, checkDt, isHighIntensity, alertsWithSlots) {
