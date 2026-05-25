@@ -59,14 +59,15 @@ const SituationReportPresenter = {
   },
 
   _prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow) {
-    const check = this._getWeatherCheckSlot(weatherObj, startIdx);
+    const slots = weatherObj.missionSlots || [];
+    // Align the primary weather check with the first filtered slot of the mission window
+    const check = (slots.length > 0) ? slots[0] : this._getWeatherCheckSlot(weatherObj, startIdx);
 
     // For Pitch Assistant: resolve the meteorological state at the point of setup (sunset)
     let pitchingCheck = check;
     if (missionWindow.type === 'overnight') {
       const day = weatherObj.days[startIdx];
       const sunsetTs = day.sunsetRaw;
-      const slots = weatherObj.missionSlots || [];
       if (slots.length > 0) {
         pitchingCheck = slots.reduce((prev, curr) => 
           Math.abs(curr.dt - sunsetTs) < Math.abs(prev.dt - sunsetTs) ? curr : prev
