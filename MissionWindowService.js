@@ -47,6 +47,14 @@ const MissionWindowService = {
   },
 
   /**
+   * Resolves the anchor timestamp for UI timelines and briefing grids.
+   * Prioritizes the mission's logical start (e.g., 00:00 for future trips).
+   */
+  getAnchorTimestamp(missionWindow, fallbackDt) {
+    return (missionWindow && missionWindow.start) ? missionWindow.start : fallbackDt;
+  },
+
+  /**
    * Calculates the specific start timestamp for a mission.
    * For future starts (Tomorrow/Day After), it ignores the current time 
    * and anchors the mission to exactly 00:00.

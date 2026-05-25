@@ -230,7 +230,7 @@ const SituationReportPresenter = {
       );
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0));
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.missionWindow);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
@@ -267,7 +267,7 @@ const SituationReportPresenter = {
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.missionWindow.type, (parseInt(context.startDate) || 0), weather.isHighIntensity);
 
     // 6. Environmental Trends Widget
-    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain); // No change here
+    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain, context.missionWindow); 
 
     const packedMap = PackingService.getPackedMap();
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(this._groupLoadout(totalList, packedMap), this._getLoadoutCategories());
@@ -813,14 +813,16 @@ const SituationReportPresenter = {
   /**
    * Dynamically constructs the horizontal weather briefing columns.
    */
-  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx) {
+  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow) {
     console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
     
     // 1. Entry Column (NOW if starting today, START if starting in the future)
     const entryLabel = startIdx === 0 ? "NOW" : "START";
     // Resolve the specific local time for the entry point
-    const entryTime = startIdx === 0 ? weatherObj.lastUpdated : (weatherObj.days[startIdx]?.startTime || "");
+    const entryTime = startIdx === 0 
+      ? weatherObj.lastUpdated 
+      : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
@@ -930,9 +932,9 @@ const SituationReportPresenter = {
     return SituationReportView.renderForecastContent(filteredDays, isCurrentlyNight);
   },
 
-  _prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain) {
+  _prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain, missionWindow) {
     const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, durationHours);
-    const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs);
+    const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs, missionWindow);
     
     const trendsSummaries = {
       temp: hourlyDataForGraphs.length ? {

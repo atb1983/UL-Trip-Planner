@@ -530,7 +530,7 @@ const WeatherInteractor = {
       if (blocks.length === 0 && idx > 0) return null;
 
       const getFeel = (b) => (b.main ? b.main.feels_like : (b.feels_like || (b.main ? b.main.temp : 0)));
-      let peakBlock = blocks[0], coldBlock = blocks[0], middayBlock = blocks[0];
+      let peakBlock = blocks[0], coldBlock = blocks[0];
       let maxFeel = blocks[0] ? getFeel(blocks[0]) : (current.main ? current.main.feels_like : 0);
       let minFeel = blocks[0] ? getFeel(blocks[0]) : (current.main ? current.main.feels_like : 0);
 
@@ -538,14 +538,11 @@ const WeatherInteractor = {
         const f = getFeel(b);
         if (f > maxFeel) { maxFeel = f; peakBlock = b; } 
         if (f < minFeel) { minFeel = f; coldBlock = b; }
-        if (idx > 0) {
-          const bHour = new Date((b.dt + tzOffset) * 1000).getUTCHours();
-          const mHour = middayBlock ? new Date((middayBlock.dt + tzOffset) * 1000).getUTCHours() : 99;
-          if (Math.abs(bHour - 12) < Math.abs(mHour - 12)) middayBlock = b;
-        }
       });
 
-      const startSlot = (idx === 0) ? (blocks[0] || null) : middayBlock;
+      // Anchor the startSlot to the earliest available block of the day.
+      // This ensures the Weather Briefing grid "START" column aligns with the beginning of the mission window.
+      const startSlot = (blocks && blocks.length > 0) ? blocks[0] : null;
       const rawDaySunrise = astro.sunriseRaw + (idx * 86400);
       const rawDaySunset = astro.sunsetRaw + (idx * 86400);
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);

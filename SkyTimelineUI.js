@@ -34,7 +34,7 @@ const SkyTimelineUI = {
     const sunsetC = THEME.ATMOSPHERE.SUNSET;
 
     // Anchor the timeline to the mission's logical start (00:00 for future trips) instead of the first data point
-    const startDt = (missionWindow && missionWindow.start) ? missionWindow.start : hourly[0].dt;
+    const startDt = MissionWindowService.getAnchorTimestamp(missionWindow, hourly[0]?.dt);
 
     // Generate 24-hour Track Gradient
     const stops = [];
