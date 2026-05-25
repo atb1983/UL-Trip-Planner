@@ -21,7 +21,11 @@ const WarningService = {
       alerts.push({ text, type, title, color, severity, isForecast });
     };
 
-    const ctx = { ...(p.check || {}), ...p, add };
+    // SINGLE SOURCE OF TRUTH: Calculate correct duration hours using MissionWindowService.
+    // This ensures that "Now" vs "Future" start dates are handled intelligently across all advice modules.
+    const durationHours = MissionWindowService.getDurationHours(p.startDate, p.duration);
+
+    const ctx = { ...(p.check || {}), ...p, durationHours, add };
 
     Object.values(AdviceModules).forEach(module => {
       try { module.check(ctx); } catch (e) { console.error(`Warning Module Error: ${e.message}`); }

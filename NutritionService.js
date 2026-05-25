@@ -3,15 +3,31 @@
  */
 const NutritionService = {
   calculate(p) {
-    const { searchAct, duration, nutritionTemp, userWeight, dogWeight, dogComing } = p;
-    const activeHrs = (duration === 'quick') ? 3 :
-                   (duration === 'day') ? 10 : // Changed from 8 to 10 hours for full day
-                   (duration === 'overnight') ? APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT : // This is 10 hours
-                   3; // Default to 3 hours if duration is unrecognized
-    const restHrs = duration === 'overnight' ? APP_CONSTANTS.HUMAN.REST_HRS_OVERNIGHT : 0; // Uses APP_CONSTANTS
+    const { searchAct, missionWindow, nutritionTemp, userWeight, dogWeight, dogComing } = p;
+    const { type: missionType, durationHours } = missionWindow;
 
-    let type = searchAct.includes("run") || searchAct.includes("cycl") ? "aerobic" : (searchAct.includes("hike") ? "standard" : "low");
-    let { hWR, dWR, hCR, dCR } = APP_CONSTANTS.HYDRATION_RATES[type]; // Uses APP_CONSTANTS
+    let activeHrs, restHrs;
+
+    // SINGLE SOURCE OF TRUTH: Dynamically calculate phase hours based on the mission window
+    if (missionType === 'quick') {
+      activeHrs = Math.max(1, durationHours - 1); // e.g., 4h total -> 3h active
+      restHrs = 0;
+    } else if (missionType === 'day') {
+      // Cap activity at 10 hours, even for 24h blocks, but allow it to be lower for "Rest of Day" starts
+      activeHrs = Math.min(durationHours, 10);
+      restHrs = Math.max(0, durationHours - activeHrs);
+    } else if (missionType === 'overnight') {
+      // Scalable Overnight Logic: Distributed based on 24h segments to handle 32h vs 48h windows
+      const dayScale = durationHours / 24;
+      activeHrs = APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT * dayScale;
+      restHrs = APP_CONSTANTS.HUMAN.REST_HRS_OVERNIGHT * dayScale;
+    } else {
+      activeHrs = 3;
+      restHrs = 0;
+    }
+
+    let intensityType = searchAct.includes("run") || searchAct.includes("cycl") ? "aerobic" : (searchAct.includes("hike") ? "standard" : "low");
+    let { hWR, dWR, hCR, dCR } = APP_CONSTANTS.HYDRATION_RATES[intensityType]; // Uses APP_CONSTANTS
 
     // Environmental Multiplier (SRP: Impacts both active and rest phases in HEAT)
     const envMult = nutritionTemp >= 35 ? 2.2 : (nutritionTemp >= 28 ? 1.6 : (nutritionTemp > 25 ? 1.3 : 1.0));
