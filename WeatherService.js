@@ -556,7 +556,7 @@ const WeatherInteractor = {
       
       // For Today (idx 0), we only want future blocks. For future days, we want the full calendar day's cycle.
       const hourlySource = (idx === 0) 
-        ? list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt)
+        ? blocks.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt)
         : blocks.sort((a, b) => a.dt - b.dt);
       
       return {
