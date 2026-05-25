@@ -7,7 +7,7 @@ const SituationReportPresenter = {
     const startIdx = parseInt(startDate) || 0;
 
     // 1. Data Orchestration
-    const astro = this._prepareAstroHelper(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
+    const astro = AstroEvaluator.prepare(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
     const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, context.missionWindow);
     const ui = this._prepareUIHelper(weatherObj, startIdx, context);
 
@@ -24,7 +24,7 @@ const SituationReportPresenter = {
     
     // Tactical Window Analysis for Recommendations
     const tzOffset = weatherObj.tzOffset || 0;
-    const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
+    const rec = TacticalWindowEvaluator.find(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
     if (rec.start) {
       const isSignificantlyLater = (rec.start.dt - (weather.check.dt || 0)) > 1800; // > 30 mins
       const isCurrentIdeal = startIdx === 0 && !isSignificantlyLater && rec.startExplanation !== "Standard mission start window.";
@@ -53,7 +53,7 @@ const SituationReportPresenter = {
     const sectionsConfig = this._prepareSectionsConfig(adviceList.filter(a => a.type !== 'tip').length, tips.length, logicOverridden);
 
     // 4. Logistics and Weight Integrity
-    const gearLogistics = this._prepareGearLogistics(weather, context, nightContext);
+    const gearLogistics = LogisticsEvaluator.prepare(weather, context);
     this._synchronizeExtraItems(totalList, result);
 
     // 5. Environmental Projections
@@ -80,10 +80,6 @@ const SituationReportPresenter = {
   },
 
   /* --- High-Level Orchestrators --- */
-
-  _prepareAstroHelper(weatherObj, startIdx, durationHours, isMock, missionWindow) {
-    return this._prepareAstroData(weatherObj, startIdx, durationHours, isMock, missionWindow);
-  },
 
   _prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow) {
     const slots = weatherObj.missionSlots || [];
@@ -120,33 +116,6 @@ const SituationReportPresenter = {
     const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
     const intensityIndicator = this._getIntensityIndicator(context.activity);
     return { dateLabels, tripArrivalText, intensityIndicator, firstDay };
-  },
-
-  _prepareGearLogistics(weather, context, night) {
-    const { maxRain, maxWind, filteredSlots, check } = weather;
-    const { targetTemp, sleepMode, gearRange, logicOverridden, activity, weatherObj } = context;
-
-    const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
-    const terrainMsg = isMuddy ? (activity.toLowerCase().includes("cycl") ? "Slippery tarmac & Muddy trails." : "Muddy trails.") : "";
-    const isULloadout = sleepMode === SLEEP_MODE_ULTRALIGHT;
-
-    const logistics = this._prepareGearLogisticsData(maxRain, maxWind, targetTemp, weather.isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
-    
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
-    const hThreshold = weather.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
-    const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
-    const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;
-
-    let icon = "👕", tooltip = "Standard Clothing Conditions";
-    if (maxRain >= 40) { icon = "🌧️"; tooltip = "Heavy Rain Predicted"; }
-    else if (maxWind >= 30) { icon = "🚩"; tooltip = "High Wind Impact"; }
-    else if (isHot) { icon = "🥵"; tooltip = "High UV & Heat"; }
-    else if (targetTemp <= T.THERMAL_CRITICAL_LOW) { icon = "🧊"; tooltip = "Freezing Conditions"; }
-    else if (isChilly) { icon = "❄️"; tooltip = "Chilly Windows"; }
-
-    logistics.weatherIcon = icon;
-    logistics.weatherTooltip = this._buildWeatherTooltip(tooltip, check, maxRain, targetTemp);
-    return logistics;
   },
 
   _assembleReport({ context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, rec }) {
@@ -479,11 +448,6 @@ const SituationReportPresenter = {
     addExtras(result.dog.extra, 'dog');
   },
 
-  _buildWeatherTooltip(baseText, check, maxRain, targetTemp) {
-    const temp = Math.round(check.temp || targetTemp || 0);
-    return `${baseText}\n\nTemp: ${temp}°C (feels ${Math.round(check.feelsLike || temp)}°C)\nWind: ${Math.round(check.wind || 0)}km/h\nRain: ${Math.round(maxRain || 0)}%\nCondition: ${check.condition || "N/A"}`;
-  },
-
   _renderAdviceGroups(adviceList, tips) {
     const typeOrder = ['warning', 'weather', 'dog', 'rural', 'nutrition', 'clothing', 'tip'];
     const nonTip = adviceList.filter(a => a.type !== 'tip');
@@ -545,57 +509,6 @@ const SituationReportPresenter = {
       gridIcons.push(config[key].icon);
     });
     return { sections, gridIcons };
-  },
-
-  _prepareAstroData(weatherObj, startIdx, durationHours, isMock = false, missionWindow = null) {
-    const day = weatherObj.days[startIdx];
-    const events = (weatherObj.astroEvents || []).map(ev => ({
-      ...ev,
-      date: (ev.date instanceof Date) ? ev.date : new Date(ev.date)
-    }));
-
-    const startTime = (startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000);
-    const endTime = startTime + (durationHours * 3600000);
-
-    // Find all events occurring within the mission's precise temporal window
-    const activeEvents = events.filter(ev => {
-      const et = ev.date.getTime();
-      return et >= startTime && et <= endTime;
-    });
-    
-    // The "Primary" event for the UI headers and Journal should be one that actually happens during the mission
-    const primaryEvent = activeEvents.length > 0 ? activeEvents[0] : null;
-
-    let primaryAstroEventSummary = 'No special events.';
-    if (primaryEvent) {
-      const d = primaryEvent.date;
-      const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
-      primaryAstroEventSummary = primaryEvent.name + (hasTime ? ` @ ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : '');
-    } else if (events.length > 0) {
-      primaryAstroEventSummary = "No active events in mission window.";
-    }
-
-    const missionHourlyData = (weatherObj.missionSlots || []).map(slot => ({
-      slot: slot,
-      time: new Date(slot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
-      dt: slot.dt
-    }));
-
-    const skyTimelineHtml = SkyTimelineUI.render(
-      missionHourlyData, // Pass the correctly formatted mission hourly data
-      day.sunsetRaw,
-      day.sunriseRaw,
-      weatherObj.moonPhase,
-      weatherObj.coord || { lat: 40.41, lon: -3.70 },
-      events,
-      globalGetWeatherEmoji,
-      durationHours,
-      weatherObj.location,
-      isMock,
-      missionWindow
-    );
-
-    return { primaryEvent, activeEvents, primaryAstroEventSummary, skyTimelineHtml };
   },
 
   _getWeatherCheckSlot(weatherObj, startIdx) { // No change here
@@ -714,20 +627,6 @@ const SituationReportPresenter = {
     });
 
     return labels;
-  },
-
-  _prepareGearLogisticsData(maxRain, maxWind, targetTemp, isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden) {
-    const sleepTxt = isULloadout ? " (Ultralight)" : " (Comfort)";
-    let clothing = "Standard layers";
-    let clothingReason = "standard conditions";
-    if (maxRain >= 40) {
-      clothing = "Rain shells";
-      clothingReason = "heavy rain";
-    } else if (targetTemp < 5) {
-      clothing = "Heavy insulation";
-      clothingReason = "cold temperatures";
-    }
-    return { clothing, clothingReason, advice: terrainMsg || "No specific adjustments.", minTemp: targetTemp, sleepTxt, gearRange, logicOverridden };
   },
 
   _getTripArrivalText(weatherObj, startIdx) {
@@ -1075,92 +974,4 @@ const SituationReportPresenter = {
     }
     return null;
   },
-
-  /**
-   * Analyzes weather data to suggest optimal windows for mission start and return.
-   * Prioritizes dry windows and moderate thermal comfort.
-   */
-  _findRecommendedSlots(weatherObj, startIdx, durationType, isHighIntensity, tzOffset = 0) {
-    const day = weatherObj.days[startIdx];
-    if (!day) return { start: null, return: null };
-
-    // Use the full hourly forecast for that day to find the best window
-    const daySlots = (day.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
-    if (daySlots.length === 0 && startIdx !== 0) return { start: null, return: null };
-
-    const scoreSlot = (s) => {
-      let score = 100;
-      let factors = [];
-      
-      if ((s.rain || 0) < 15) factors.push("dry conditions");
-      else score -= (s.rain || 0) * 1.5;
-
-      if ((s.wind || 0) < 15) factors.push("stable winds");
-      score -= (s.wind || 0) * 0.4;
-
-      const t = parseInt(s.temp);
-      if (t >= 12 && t <= 26) factors.push("mild temperatures");
-      else {
-        if (t < 12) score -= (12 - t) * 4;
-        if (t > 26) score -= (t - 26) * 4;
-      }
-
-      const explanation = factors.length > 0 
-        ? `This window was selected for its <b>${factors.join(', ')}</b>.` 
-        : "This window provides the best balance of atmospheric conditions.";
-      return { score, explanation };
-    };
-
-    const getLocalHour = (dt) => {
-      // Use UTC methods adjusted by offset to get accurate local destination hour
-      const d = new Date((dt + tzOffset) * 1000);
-      return d.getUTCHours();
-    };
-
-    // Find Recommended Start: Best window between sunrise (or now) and late afternoon
-    const earliestAllowed = MissionWindowService.getEarliestRecommendationStart(startIdx, day, weatherObj.dt);
-
-    // Candidates for start: post-sunrise (or post-now) and generally before evening
-    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= MissionWindowService.RECOMMENDED_START_CUTOFF_HOUR);
-    
-    const startCandidatesWithScores = startCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
-    const bestStartObj = startCandidatesWithScores.length > 0 
-      ? startCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev)
-      : null;
-
-    const bestStart = bestStartObj?.slot || (startIdx === 0 ? weatherObj.current : (daySlots.find(s => s.dt >= day.sunriseRaw) || null));
-    const startExplanation = bestStartObj?.explanation || "Standard mission start window.";
-
-    let bestReturn = null, returnExplanation = null;
-    if (bestStart) {
-      let bounds = null;
-      let returnDay = day;
-      let returnSlots = daySlots;
-
-      // For multi-day missions, target the concluding day for return recommendations
-      if (durationType === MissionWindowService.TYPES.OVERNIGHT) {
-        returnDay = weatherObj.days[startIdx + 1] || day;
-        returnSlots = (returnDay.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
-      }
-
-      if (durationType === MissionWindowService.TYPES.QUICK) {
-        bounds = MissionWindowService.getQuickTripReturnBounds(bestStart.dt);
-      } else {
-        // Suggest a return window relative to sunset on the concluding day of the mission
-        bounds = MissionWindowService.getDayReturnBounds(bestStart.dt, returnDay.sunsetRaw);
-      }
-
-      if (bounds && returnSlots.length > 0) {
-        const returnCandidates = returnSlots.filter(s => s.dt >= bounds.min && s.dt <= bounds.max);
-        const returnCandidatesWithScores = returnCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
-        if (returnCandidatesWithScores.length > 0) {
-          const bestRetObj = returnCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev);
-          bestReturn = bestRetObj.slot;
-          returnExplanation = bestRetObj.explanation;
-        }
-      }
-    }
-
-    return { start: bestStart, startExplanation, return: bestReturn, returnExplanation };
-  }
 };

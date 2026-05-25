@@ -8,6 +8,19 @@ const APP_VERSION = "v1.4.0-" + Utilities.formatDate(new Date(), Session.getScri
  */
 const CommonUtils = {
   /**
+   * Debounces a function execution.
+   */
+  debounce(func, wait) {
+    let timeout;
+    return function(...args) {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        func.apply(this, args);
+      }, wait);
+    };
+  },
+
+  /**
    * Normalizes a gear name for matching by stripping HTML, emojis, and common modifiers.
    */
   normalizeGearName(s) {

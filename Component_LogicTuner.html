@@ -6,18 +6,66 @@
 let cachedLogicHtml = null;
 window.cachedMasterGearList = null;
 window.cachedRichGearLibrary = null;
+const GEAR_DB_NAME = 'UL_TripPlanner_DB';
+const GEAR_STORE_NAME = 'GearLibrary';
+const GEAR_VERSION_KEY = 'gear_library_version';
+
+/**
+ * IndexedDB Utility for persistent gear storage.
+ */
+const GearDB = {
+  async open() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(GEAR_DB_NAME, 1);
+      request.onupgradeneeded = (e) => e.target.result.createObjectStore(GEAR_STORE_NAME);
+      request.onsuccess = (e) => resolve(e.target.result);
+      request.onerror = (e) => reject(e.target.error);
+    });
+  },
+  async get() {
+    const db = await this.open();
+    return new Promise((resolve) => {
+      const transaction = db.transaction(GEAR_STORE_NAME, 'readonly');
+      const request = transaction.objectStore(GEAR_STORE_NAME).get('full_library');
+      request.onsuccess = () => resolve(request.result);
+    });
+  },
+  async save(data) {
+    const db = await this.open();
+    const transaction = db.transaction(GEAR_STORE_NAME, 'readwrite');
+    transaction.objectStore(GEAR_STORE_NAME).put(data, 'full_library');
+  }
+};
 
 /**
  * Triggered on app load to cache rules and gear library.
  */
-window.preFetchGearLogicData = function() {
+window.preFetchGearLogicData = async function() {
   console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
   // Cache the rendered Logic Manager table
   google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml();
+  
   // Cache the full Master Gear list for the Tuner search
   google.script.run.withSuccessHandler(items => { window.cachedMasterGearList = items; }).getAllGearItems();
-  // Cache the rich objects for the Custom Item dialog
-  google.script.run.withSuccessHandler(items => { window.cachedRichGearLibrary = items; }).getGearLibraryFull();
+
+  // Advanced Cache: IndexedDB for Rich Gear Library
+  const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
+  const serverVersion = "<?!= getLastUpdatedTimestamp() ?>"; // Injected from server
+
+  if (localVersion === serverVersion) {
+    const cached = await GearDB.get();
+    if (cached) {
+      console.log("> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant)");
+      window.cachedRichGearLibrary = cached;
+      return;
+    }
+  }
+
+  google.script.run.withSuccessHandler(async (items) => {
+    window.cachedRichGearLibrary = items;
+    await GearDB.save(items);
+    localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
+  }).getGearLibraryFull();
 };
 
 function openLogicTuner(event, element) {
