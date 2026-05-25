@@ -1147,6 +1147,86 @@ function globalOpenQuickReview() {
 }
 
 /**
+ * Opens a categorized overview of all currently packed gear.
+ */
+function globalOpenPackedGearOverview() {
+  if (!lastApiResult) return;
+
+  const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
+  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+  const categories = {};
+  const catNames = lastApiResult.gearCategories || {};
+
+  // 1. Process items from the main mission library (totalList)
+  lastApiResult.totalList.forEach(item => {
+    if (savedPacked[item.name] === true) {
+      const category = item.categoryType || 'other';
+      if (!categories[category]) categories[category] = { items: [], weight: 0 };
+
+      const weight = parseFloat(item.weight || 0);
+      const weightStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(3) + "kg";
+
+      categories[category].items.push({ 
+        text: item.displayName || item.name, 
+        weight: weightStr, 
+        isWorn: !!item.isWorn, 
+        isCons: !!item.isConsumable 
+      });
+      if (!item.isWorn) categories[category].weight += weight;
+    }
+  });
+
+  // 2. Add local custom items belonging to this mission
+  customItems.forEach(ci => {
+    if (savedPacked[ci.name] === true) {
+      const category = ci.section === 'essentials' ? 'base' : (ci.section || 'other');
+      if (!categories[category]) categories[category] = { items: [], weight: 0 };
+
+      const weight = parseFloat(ci.weight || 0);
+      const weightStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(3) + "kg";
+
+      categories[category].items.push({ 
+        text: ci.displayName || ci.name, 
+        weight: weightStr, 
+        isWorn: !!ci.isWorn, 
+        isCons: !!ci.isConsumable 
+      });
+      if (!ci.isWorn) categories[category].weight += weight;
+    }
+  });
+
+  const categoryOrder = ['clothing', 'dog', 'sleep', 'nutrition', 'safety', 'base', 'other'];
+  let html = '<div style="padding: 5px 15px; max-height: 500px; overflow-y: auto;">';
+
+  const renderCategory = (catKey, catData) => {
+    const cfg = catNames[catKey] || { label: catKey.toUpperCase(), color: '#888' };
+    html += `<div style="margin-bottom: 25px;">` +
+                `<div style="color: ${cfg.color}; font-size: 10px; font-weight: 900; border-bottom: 1px solid ${cfg.color}44; padding-bottom: 5px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between;">` +
+                  `<span>${cfg.label}</span><span>${catData.weight.toFixed(2)}kg</span>` +
+                `</div>` +
+                `<div style="display: flex; flex-direction: column; gap: 4px;">` +
+                  catData.items.map(it => `<div style="display: flex; justify-content: space-between; font-size: 13px; background: rgba(255,255,255,0.02); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);"><span style="color: #eee;">${it.isWorn ? '👕' : (it.isCons ? '🍶' : '🎒')} ${it.text}</span><span style="font-family: monospace; opacity: 0.4; font-size: 11px;">${it.weight}</span></div>`).join('') +
+                `</div>` +
+              `</div>`;
+  };
+
+  let hasItems = false;
+  categoryOrder.forEach(catKey => {
+    const catData = categories[catKey];
+    if (catData && catData.items.length > 0) {
+      hasItems = true;
+      renderCategory(catKey, catData);
+    }
+  });
+
+  if (!hasItems) html += '<div style="text-align:center; padding: 60px 20px; opacity: 0.5;"><div style="font-size: 40px; margin-bottom: 15px;">🎒</div><p style="font-weight: 800; font-size: 12px; letter-spacing: 1px; text-transform: uppercase;">No items verified in pack yet</p></div>';
+  
+  html += '</div><button onclick="globalCloseWebAppModal()" style="margin-top:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); width:100%; height:48px; border-radius:12px; color:#fff; font-weight:800; letter-spacing:1px; cursor:pointer;">CLOSE OVERVIEW</button>';
+  globalShowWebAppModal(html, "📊 VERIFIED LOADOUT SUMMARY", false);
+}
+window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
+
+/**
  * Renders the Final Mission Summary view.
  */
 function globalRenderMissionSummary() {
