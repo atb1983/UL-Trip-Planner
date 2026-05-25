@@ -551,7 +551,11 @@ const WeatherInteractor = {
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
       const dayMoonPhase = EnvironmentUtils.calculateMoonPhase(idx === 0 ? current.dt : (startSlot?.dt || 0));
       const dayMoonTimes = EnvironmentUtils.getMoonTimes(dayMoonPhase);
-      const hourlySource = list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt);
+      
+      // For Today (idx 0), we only want future blocks. For future days, we want the full calendar day's cycle.
+      const hourlySource = (idx === 0) 
+        ? list.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt)
+        : blocks.sort((a, b) => a.dt - b.dt);
       
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
