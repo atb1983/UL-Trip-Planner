@@ -496,7 +496,7 @@ const SituationReportView = {
 
     let lastDate = null;
     cols.forEach((c, i) => {
-      const isNow = c.label === "NOW";
+      const isNow = c.label === "NOW" || c.label === "START";
 
       // Granular Metric Parsing and Styling
       const tVal = parseInt(c.temp.match(/-?\d+/)?.[0] || 0);
@@ -523,8 +523,28 @@ const SituationReportView = {
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
 
+      const tooltipHtml = `
+        <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 10px;">
+          <span>${c.label}</span>
+          <span style="opacity: 0.6; font-size: 9px;">${c.date} ${c.time}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
+          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.HOT}88);">🌡️</span> Temp: <b>${c.temp}</b></div>
+          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.BLUE_SKY}88);">✨</span> Feel: <b>${c.feel.replace('Feels ', '')}</b></div>
+          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.WIND.MOD}88);">💨</span> Wind: <b>${c.wind}</b></div>
+          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.RAIN.LOW}88);">🌧️</span> Rain: <b>${c.rain}</b></div>
+          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.PURPLE_SOFT}88);">💧</span> Humid: <b>${c.hum}</b></div>
+          <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); margin-top: 4px; padding-top: 4px; display: flex; align-items: center; gap: 4px;">
+             <span style="font-size: 1.2em; filter: drop-shadow(0 0 3px rgba(255,255,255,0.2));">${c.icon}</span> Cond: <b>${c.condition || 'N/A'}</b>
+          </div>
+        </div>`;
+
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}" style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: default; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+        <div class="weather-briefing-col has-tooltip dashboard-card-animate ${isNow ? 'is-now' : ''}" 
+             onclick="globalToggleCustomTooltip(event, this)"
+             style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%;">${tooltipHtml}</div>
+          ${hazardBadge}
           <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
           <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
           <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">

@@ -154,12 +154,12 @@ function globalWeatherTooltip(day, forecastSummary) {
         `<span>${dayCondition}</span>` +
       `</div>` +
       `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
-        `<div>🌡️ High: <b>${highVal}°C</b></div>` +
-        `<div>🧊 Low: <b>${lowVal}°C</b></div>` +
-        `<div>💨 Wind: <b>${windVal}km/h</b></div>` +
-        `<div>🌧️ Rain: <b>${rainVal}%</b></div>` +
-        `<div>💧 Humid: <b>${humVal}%</b></div>` +
-        `<div>✨ Feel: <b>${feel}</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.HOT}88);">🌡️</span> High: <b>${highVal}°C</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.COLD}88);">🧊</span> Low: <b>${lowVal}°C</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.WIND.MOD}88);">💨</span> Wind: <b>${windVal}km/h</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.RAIN.LOW}88);">🌧️</span> Rain: <b>${rainVal}%</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.PURPLE_SOFT}88);">💧</span> Humid: <b>${humVal}%</b></div>` +
+        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.BLUE_SKY}88);">✨</span> Feel: <b>${feel}</b></div>` +
       `</div>`;
   }
   return detailedTooltip + (forecastSummary?.tooltipSection || "");
