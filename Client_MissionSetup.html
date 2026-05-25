@@ -119,14 +119,31 @@ window.addEventListener('load', function() {
   resetBtn.onclick = function() { if (typeof globalClearCache === 'function') globalClearCache(); };
   document.body.appendChild(resetBtn);
 
-  // Restore mission lock state from persistency
-  window.isMissionLocked = localStorage.getItem('is_mission_locked') === 'true';
-  window.isMissionCompleted = localStorage.getItem('is_mission_completed') === 'true';
+  // 1.5 Instant-Resume Logic: Render cached state while synchronizing
+  window.isMissionLocked = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_LOCKED) === true;
+  window.isMissionCompleted = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_COMPLETED) === true;
+  const cachedResult = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT);
+  const showDashboardPref = globalPreferenceManager.get(globalPreferenceManager.KEYS.DASHBOARD_LOAD) === true;
+
+  if (cachedResult) {
+    console.log("> [SYSTEM] Instant-Resume: Drawing cached state...");
+    lastApiResult = cachedResult;
+    if (window.isMissionLocked) {
+      const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
+      globalDraw(cachedResult, target);
+    } else if (showDashboardPref) {
+      updateActiveMissionSummaryCard(cachedResult);
+      globalChangeStep(0);
+      document.getElementById('setup-view').classList.remove('hidden');
+      document.getElementById('loader').classList.add('hidden');
+    }
+  }
+
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
   google.script.run
     .withSuccessHandler(function(state) {
-      const showDashboard = localStorage.getItem('show_dashboard_on_load') === 'true';
+      const showDashboard = globalPreferenceManager.get(globalPreferenceManager.KEYS.DASHBOARD_LOAD) === true;
       clearInterval(tipCycle);
 
       // Pre-fetch logic rules and master gear list while app loads
