@@ -171,12 +171,19 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     
     globalUpdateGearSections(r);
     globalUpdateNutrition(r);
-    globalUpdateTacticalPulseCard(r);
-    globalUpdatePitchAssistantCard(r);
-    globalUpdateCelestialOutlookCard(r);
-    globalUpdateAdviceTipsCard(r);
-    globalUpdateTrendsCard(r);
-    globalUpdateWeatherCard(r);
+
+    // Lazy Hydration: Render the identity card immediately to hide the loader.
+    // Defer the heavy SIT-REP grid hydration to free up the main thread.
+    setTimeout(() => {
+      globalHydrateBriefingGrid(r);
+      globalUpdateTacticalPulseCard(r);
+      globalUpdatePitchAssistantCard(r);
+      globalUpdateCelestialOutlookCard(r);
+      globalUpdateAdviceTipsCard(r);
+      globalUpdateTrendsCard(r);
+      globalUpdateWeatherCard(r);
+      console.log("> [PERF] SIT-REP Grid Hydrated (Deferred)");
+    }, 80);
 
     console.log("> [JOURNAL-UI] draw() - Checking window.globalRenderTripNotesPanel availability.");
 
@@ -216,20 +223,19 @@ window.globalDraw = globalDraw;
 function _updateBasicUI(r) { // Global function
   if (!r) return;
   
-  // Safely move components back to hidden container before grid refresh
-  // This prevents 'Component Not Showing' bugs when draw() is called multiple times
+  // Step 1: Cleanup - move existing cards back to storage before re-rendering grid placeholders
   const grid = document.getElementById('out-briefing-grid');
   const hiddenContainer = document.getElementById('hidden-component-container');
   if (grid && hiddenContainer) {
     Array.from(grid.children).forEach(child => hiddenContainer.appendChild(child));
   }
 
-  const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
-    globalRenderChecklist(r.essentialsList, r.gearCategories); // No change here
-    const s = window.globalTripStateResolver.resolve(r);
+  // Step 2: Render Above-the-Fold components immediately
+  const hasW = !!r.weather, w = r.weather;
+  globalRenderChecklist(r.essentialsList, r.gearCategories);
+  const s = window.globalTripStateResolver.resolve(r);
 
   const updateInfoEl = document.getElementById('out-update-info');
-
   let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   const timestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
 
@@ -242,50 +248,43 @@ function _updateBasicUI(r) { // Global function
   }
  
   const repTemp = r.briefing?.representativeWeather?.temp;
-
   const briefingContainer = document.getElementById('out-briefing');
   const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { 
     isDashboard: false,
     photoUrl: r.environmentalTrendsBg,
-      title: journalDraft.title, // No change here
+    title: journalDraft.title,
     tags: journalDraft.tags
   });
  
-    // Update out-head with detailed location and tooltip
-    const outHead = document.getElementById('out-head');
-    if (outHead) {
-      const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
-      const tempText = (repTemp !== undefined) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(repTemp)}°C</span>` : '';
+  const outHead = document.getElementById('out-head');
+  if (outHead) {
+    const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
+    const tempText = (repTemp !== undefined) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(repTemp)}°C</span>` : '';
+    const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
 
-      // Check for Simulation Mode via the briefing metadata
-      const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-
-      if (isMock) {
-        outHead.innerHTML = `<span id="out-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
-      } else {
-        const locationHtml = window.globalRenderLocationComponentHtml(r, { 
-          id: 'out-location-name',
-          onclick: "globalToggleCustomTooltip(event, this)" 
-        });
-        outHead.innerHTML = `
-            ${locationHtml}
-            <span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">
-                ${weatherIconHtml}
-                ${tempText}
-            </span>
-        `;
-      }
+    if (isMock) {
+      outHead.innerHTML = `<span id="out-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+    } else {
+      const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name', onclick: "globalToggleCustomTooltip(event, this)" });
+      outHead.innerHTML = `${locationHtml}<span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">${weatherIconHtml}${tempText}</span>`;
     }
+  }
  
-    // Apply semantic styles to the header temperature container
-    if (hasW && w.current) {
-      globalApplyWeatherStyles('out-location-weather', 'temp', w.current.temp);
-    }
+  if (hasW && w.current) {
+    globalApplyWeatherStyles('out-location-weather', 'temp', w.current.temp);
+  }
 
-  document.getElementById('out-briefing-grid').innerHTML = r.sectionsHtml || ""; // The 6-item grid
+  // Render shell structure immediately
+  if (grid) grid.innerHTML = r.sectionsHtml || "";
+}
 
-    // Move detailed Meteo component into the grid placeholder
+/**
+ * Hybrid Lazy Hydration: Swaps placeholders for heavy functional components.
+ */
+function globalHydrateBriefingGrid(r) {
+  if (!r) return;
+  
   const placeholder = document.getElementById('weather-card-placeholder');
   const weatherCard = document.getElementById('weather-card-id');
   if (placeholder && weatherCard) {
@@ -294,7 +293,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
   }
 
-  // Move Insight component into the grid placeholder
   const tacticalPulsePlaceholder = document.getElementById('insight-card-placeholder');
   const tacticalPulseCard = document.getElementById('insight-card-id');
   if (tacticalPulsePlaceholder && tacticalPulseCard) {
@@ -303,8 +301,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '🛡️';
   }
 
-
-  // Move Trends component into the grid placeholder
   const envTrendsPlaceholder = document.getElementById('environmental-trends-card-placeholder');
   const trendsCard = document.getElementById('trends-card-id');
   if (envTrendsPlaceholder && trendsCard) {
@@ -313,7 +309,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '📈';
   }
 
-  // Move Pitch Assistant component into the grid placeholder
   const pitchAssistantPlaceholder = document.getElementById('pitch-assistant-card-placeholder');
   const pitchAssistantCard = document.getElementById('pitch-assistant-card-id');
   if (pitchAssistantPlaceholder && pitchAssistantCard) {
@@ -322,8 +317,7 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[3] || '🏕️';
   }
 
-  // Move Sky Timeline component into the grid placeholder
-    const skyTimelinePlaceholder = document.getElementById('sky-timeline-card-placeholder');
+  const skyTimelinePlaceholder = document.getElementById('sky-timeline-card-placeholder');
   const skyTimelineCard = document.getElementById('sky-timeline-card-id');
   if (skyTimelinePlaceholder && skyTimelineCard) {
     skyTimelinePlaceholder.replaceWith(skyTimelineCard);
@@ -331,7 +325,6 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '🌌';
   }
 
-  // Move Advice & Tips component into the grid placeholder
   const adviceTipsPlaceholder = document.getElementById('advice-tips-card-placeholder');
   const adviceTipsCard = document.getElementById('advice-tips-card-id');
   if (adviceTipsPlaceholder && adviceTipsCard) {
@@ -340,6 +333,7 @@ function _updateBasicUI(r) { // Global function
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[5] || '💡';
   }
 }
+window.globalHydrateBriefingGrid = globalHydrateBriefingGrid;
 
 /**
  * Populates the detailed weather forecast card.

@@ -1,5 +1,5 @@
 <style>
-    details.sit-rep-details[open] { overflow: visible; z-index: 100; }
+    .sit-rep-details[open] { overflow: visible; z-index: 100; }
 
   .advice-card { 
     position: relative; margin-bottom: 20px; 
@@ -354,6 +354,22 @@
     0% { transform: scale(1); }
     50% { transform: scale(1.05); color: var(--accent); }
     100% { transform: scale(1); }
+  }
+
+  /* Skeleton Shimmer Animation */
+  @keyframes shimmer {
+    0% { background-position: -468px 0 }
+    100% { background-position: 468px 0 }
+  }
+  .shimmer {
+    animation-duration: 2.2s;
+    animation-fill-mode: forwards;
+    animation-iteration-count: infinite;
+    animation-name: shimmer;
+    animation-timing-function: linear;
+    background: linear-gradient(to right, rgba(255, 255, 255, 0.02) 8%, rgba(255, 255, 255, 0.08) 18%, rgba(255, 255, 255, 0.02) 33%);
+    background-size: 800px 104px;
+    position: relative;
   }
 
 </style>

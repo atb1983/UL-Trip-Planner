@@ -2014,5 +2014,14 @@ const SituationReportView = {
       return `<div style="font-size: 10px; color: ${THEME.PALETTE.GOLD}; margin-top: 4px; font-weight: 700; letter-spacing: 0.5px;">Starts in: ${hours > 0 ? `${hours}h ` : ''}${minutes}m ${seconds}s</div>`;
     }
     return '';
+  },
+
+  renderBriefingSkeleton(id) {
+    return `
+      <div id="${id}" class="sit-rep-details skeleton-card dashboard-card-animate" style="min-height: 110px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; opacity: 0.6; cursor: wait; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+        <div class="shimmer" style="font-size: 32px; opacity: 0.2; transform: scale(0.9); transition: all 0.3s ease;">SUMMARY_ICON</div>
+        <div class="shimmer" style="width: 50%; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.05);"></div>
+        <div class="shimmer" style="width: 30%; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.03);"></div>
+      </div>`;
   }
 };
