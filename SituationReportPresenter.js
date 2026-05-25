@@ -836,7 +836,47 @@ const SituationReportPresenter = {
     });
     console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
 
-    // 2. Mission Context (Return conditions vs Daily Extremes)
+    // 2. Recommended Tactical Slots (Only for future trips starting tomorrow or later)
+    if (startIdx > 0) {
+      const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity);
+      
+      if (rec.start) {
+        const startSev = WeatherProcessingService.getWeatherSeverity(rec.start, isHighIntensity);
+        const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        weatherCols.push({
+          label: "REC. START", date: dateLabels[0]?.date || "??",
+          time: "@" + startTime,
+          icon: globalGetWeatherEmoji(rec.start.condition, false, rec.start.temp),
+          isNight: false,
+          temp: Math.round(parseFloat(rec.start.temp || 0)) + "°C",
+          feel: "Feels " + (rec.start.feel || (Math.round(rec.start.temp) + "°C")),
+          wind: (rec.start.wind || 0) + " km/h", windDeg: rec.start.windDeg || 0, rain: (rec.start.rain || 0) + "%", hum: (rec.start.humidity || 0) + "%",
+          severity: startSev.severity, hazard: ""
+        });
+      }
+
+      if (rec.return) {
+        const retSev = WeatherProcessingService.getWeatherSeverity(rec.return, isHighIntensity);
+        const retTime = new Date(rec.return.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        
+        // Calculate isNight for the return slot based on its specific timestamp
+        const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[startIdx];
+        const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
+
+        weatherCols.push({
+          label: "REC. RETURN", date: dateLabels[0]?.date || "??",
+          time: "@" + retTime,
+          icon: globalGetWeatherEmoji(rec.return.condition, false, rec.return.temp),
+          isNight: isRetNight,
+          temp: Math.round(parseFloat(rec.return.temp || 0)) + "°C",
+          feel: "Feels " + (rec.return.feel || (Math.round(rec.return.temp) + "°C")),
+          wind: (rec.return.wind || 0) + " km/h", windDeg: rec.return.windDeg || 0, rain: (rec.return.rain || 0) + "%", hum: (rec.return.humidity || 0) + "%",
+          severity: retSev.severity, hazard: ""
+        });
+      }
+    }
+
+    // 3. Mission Context (Return conditions vs Daily Extremes)
     if (durationHours <= 6) {
       console.log(`> [PRESENTER] Quick mission detected (<= 6h). Checking for distinct RETURN slot...`);
       const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
@@ -1003,5 +1043,59 @@ const SituationReportPresenter = {
       console.warn("> [PRESENTER] Inspiration selection failed:", e.message);
     }
     return null;
+  },
+
+  /**
+   * Analyzes weather data to suggest optimal windows for mission start and return.
+   * Prioritizes dry windows and moderate thermal comfort.
+   */
+  _findRecommendedSlots(weatherObj, startIdx, durationType, isHighIntensity) {
+    const day = weatherObj.days[startIdx];
+    if (!day) return { start: null, return: null };
+
+    // Filter mission slots belonging strictly to this calendar day
+    const daySlots = (weatherObj.missionSlots || []).filter(s => {
+      const sDate = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
+      return sDate === day.dateLabel;
+    });
+
+    if (daySlots.length === 0) return { start: null, return: null };
+
+    const scoreSlot = (s) => {
+      let score = 100;
+      score -= (s.rain || 0) * 1.5; // High priority for dry windows
+      score -= (s.wind || 0) * 0.4;
+      const t = parseInt(s.temp);
+      // Comfort penalty: penalize temperatures outside the 12°C - 26°C range
+      if (t < 12) score -= (12 - t) * 4;
+      if (t > 26) score -= (t - 26) * 4;
+      return score;
+    };
+
+    // Find Recommended Start: Best window between sunrise and noon
+    const startCandidates = daySlots.filter(s => s.dt >= day.sunriseRaw && new Date(s.dt * 1000).getHours() <= 12);
+    const bestStart = (startCandidates.length > 0) 
+      ? startCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev)
+      : daySlots.find(s => s.dt >= day.sunriseRaw); // Fallback to earliest post-sunrise slot
+
+    let bestReturn = null;
+    if (bestStart) {
+      if (durationType === 'quick') {
+        // Quick trip: target a 3-5 hour duration window
+        const targetEnd = bestStart.dt + (4 * 3600);
+        const returnCandidates = daySlots.filter(s => s.dt >= targetEnd && s.dt <= targetEnd + (3 * 3600));
+        if (returnCandidates.length > 0) {
+          bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
+        }
+      } else {
+        // Full day: suggest returning in the afternoon window prior to sunset
+        const returnCandidates = daySlots.filter(s => (s.dt - bestStart.dt) >= 6 * 3600 && s.dt <= day.sunsetRaw);
+        if (returnCandidates.length > 0) {
+          bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
+        }
+      }
+    }
+
+    return { start: bestStart, return: bestReturn };
   }
 };
