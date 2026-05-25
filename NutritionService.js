@@ -30,7 +30,11 @@ const NutritionService = {
     let { hWR, dWR, hCR, dCR } = APP_CONSTANTS.HYDRATION_RATES[intensityType]; // Uses APP_CONSTANTS
 
     // Environmental Multiplier (SRP: Impacts both active and rest phases in HEAT)
-    const envMult = nutritionTemp >= 35 ? 2.2 : (nutritionTemp >= 28 ? 1.6 : (nutritionTemp > 25 ? 1.3 : 1.0));
+    let envMult = 1.0;
+    if (nutritionTemp >= 35) envMult = 1.8; // Reduced from 2.2
+    else if (nutritionTemp >= 28) envMult = 1.5; // Reduced from 1.6
+    else if (nutritionTemp > 25) envMult = 1.2; // Reduced from 1.3
+
     
     // Apply multiplier to active rate as well (Sweat rate increases significantly in heat)
     const humanWater = ((hWR * envMult * userWeight * activeHrs) + (APP_CONSTANTS.HUMAN.REST_WATER * envMult * userWeight * restHrs)) / 1000; // Uses APP_CONSTANTS

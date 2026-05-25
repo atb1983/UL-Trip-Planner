@@ -209,7 +209,7 @@ const APP_CONSTANTS = {
     UL_TARGET_WEIGHT: 5.0  // kg - The target "Ultralight" goal
   },
   HYDRATION_RATES: {
-    aerobic:  { hWR: 14, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output)
+    aerobic:  { hWR: 12, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output) - Reduced hWR
     standard: { hWR: 9,  dWR: 14, hCR: 7.5, dCR: 9.5 }, // Hike
     low:      { hWR: 4.5, dWR: 7.5, hCR: 5.5, dCR: 5.5 } // Walk (Revised for safer minimums)
   },
@@ -228,8 +228,8 @@ const APP_CONSTANTS = {
     CACHE_TTL: 43200 // 12 hours
   },
   HUMAN: {
-    REST_WATER: 1.4, // Targeted ~1.5L daily baseline at rest for 70kg
-    REST_CAL: 1.4,   // Revised resting metabolic rate
+    REST_WATER: 0.9, // Revised to ~1.5L daily baseline at rest for 70kg (1.5L / 24h / 70kg = 0.89 ml/kg/hr)
+    REST_CAL: 1.0,   // Revised resting metabolic rate (approx. BMR)
     ACTIVE_HRS_OVERNIGHT: 10,
     REST_HRS_OVERNIGHT: 14
   },
