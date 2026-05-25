@@ -29,14 +29,7 @@ const SituationReportPresenter = {
       const isSignificantlyLater = (rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
       if (isSignificantlyLater) {
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        const t = Math.round(rec.start.temp);
-        const w = rec.start.wind;
-        const r = rec.start.rain;
-        let factors = [];
-        if (r < 15) factors.push("dry conditions");
-        if (w < 15) factors.push("low wind");
-        if (t >= 12 && t <= 26) factors.push("optimal temperatures");
-        const reason = factors.length > 0 ? `This slot was selected for its <b>${factors.join(', ')}</b>.` : "This window provides the best balance of atmospheric conditions.";
+        const reason = rec.startExplanation;
         adviceList.push({
           text: `Tactical suggestion: Consider starting at <b>${startTime}</b>. ${reason}`,
           type: 'tip', title: '🚀 RECOMMENDED START', color: THEME.PALETTE.BLUE_MAIN, severity: 0, isForecast: false
@@ -46,16 +39,7 @@ const SituationReportPresenter = {
 
     if (rec.return) {
       const retTime = new Date(rec.return.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      const r = rec.return.rain;
-      const w = rec.return.wind;
-      const t = Math.round(rec.return.temp);
-
-      let factors = [];
-      if (r < 15) factors.push("dry conditions");
-      if (w < 15) factors.push("stable winds");
-      if (t >= 12 && t <= 26) factors.push("mild temperatures");
-
-      const reason = factors.length > 0 ? `This window was selected for its <b>${factors.join(', ')}</b>.` : "This time provides the best balance of conditions for finishing your trip.";
+      const reason = rec.returnExplanation;
 
       adviceList.push({
         text: `Mission conclusion: Aim to return by <b>${retTime}</b>. ${reason}`,
@@ -879,7 +863,7 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null, badge = null) {
+  _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null, badge = null, recExplanation = null) {
     const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
     const fSum = WarningService.summarizeDayHazards(dayContext, alertsWithSlots, isHighIntensity);
     
@@ -903,7 +887,8 @@ const SituationReportPresenter = {
       dayContext,
       forecastSummary: fSum,
       severity: sev.severity, hazard: "",
-      badge: badge
+      badge: badge,
+      recExplanation: recExplanation
     };
   },
 
@@ -923,7 +908,7 @@ const SituationReportPresenter = {
       if (isSignificantlyLater) {
         const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || weatherObj.days[0];
         const recStartDate = new Date(rec.start.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-        cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity, null, "🚀 BEST START"));
+        cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity, null, "🚀 BEST START", rec.startExplanation));
       }
     }
 
@@ -933,7 +918,7 @@ const SituationReportPresenter = {
         const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[0];
         const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
         const recRetDate = new Date(rec.return.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-        cols.push(this._createBriefingColumn("REC. RETURN", recRetDate, rec.return, isRetNight, dayAtRet, alertsWithSlots, isHighIntensity, null, "🏁 BEST FINISH"));
+        cols.push(this._createBriefingColumn("REC. RETURN", recRetDate, rec.return, isRetNight, dayAtRet, alertsWithSlots, isHighIntensity, null, "🏁 BEST FINISH", rec.returnExplanation));
       }
     }
   },
@@ -1064,13 +1049,25 @@ const SituationReportPresenter = {
 
     const scoreSlot = (s) => {
       let score = 100;
-      score -= (s.rain || 0) * 1.5; // High priority for dry windows
+      let factors = [];
+      
+      if ((s.rain || 0) < 15) factors.push("dry conditions");
+      else score -= (s.rain || 0) * 1.5;
+
+      if ((s.wind || 0) < 15) factors.push("stable winds");
       score -= (s.wind || 0) * 0.4;
+
       const t = parseInt(s.temp);
-      // Comfort penalty: penalize temperatures outside the 12°C - 26°C range
-      if (t < 12) score -= (12 - t) * 4;
-      if (t > 26) score -= (t - 26) * 4;
-      return score;
+      if (t >= 12 && t <= 26) factors.push("mild temperatures");
+      else {
+        if (t < 12) score -= (12 - t) * 4;
+        if (t > 26) score -= (t - 26) * 4;
+      }
+
+      const explanation = factors.length > 0 
+        ? `This window was selected for its <b>${factors.join(', ')}</b>.` 
+        : "This window provides the best balance of atmospheric conditions.";
+      return { score, explanation };
     };
 
     const getLocalHour = (dt) => {
@@ -1085,11 +1082,15 @@ const SituationReportPresenter = {
     // Candidates for start: post-sunrise (or post-now) and generally before evening
     const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= MissionWindowService.RECOMMENDED_START_CUTOFF_HOUR);
     
-    const bestStart = (startCandidates.length > 0) 
-      ? startCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev)
-      : (startIdx > 0 ? daySlots.find(s => s.dt >= day.sunriseRaw) : null); // Fallback for future starts
+    const startCandidatesWithScores = startCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
+    const bestStartObj = startCandidatesWithScores.length > 0 
+      ? startCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev)
+      : null;
 
-    let bestReturn = null;
+    const bestStart = bestStartObj?.slot || (startIdx > 0 ? daySlots.find(s => s.dt >= day.sunriseRaw) : null);
+    const startExplanation = bestStartObj?.explanation || "Standard mission start window.";
+
+    let bestReturn = null, returnExplanation = null;
     if (bestStart) {
       let bounds = null;
 
@@ -1102,12 +1103,15 @@ const SituationReportPresenter = {
 
       if (bounds) {
         const returnCandidates = daySlots.filter(s => s.dt >= bounds.min && s.dt <= bounds.max);
-        if (returnCandidates.length > 0) {
-          bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
+        const returnCandidatesWithScores = returnCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
+        if (returnCandidatesWithScores.length > 0) {
+          const bestRetObj = returnCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev);
+          bestReturn = bestRetObj.slot;
+          returnExplanation = bestRetObj.explanation;
         }
       }
     }
 
-    return { start: bestStart, return: bestReturn };
+    return { start: bestStart, startExplanation, return: bestReturn, returnExplanation };
   }
 };
