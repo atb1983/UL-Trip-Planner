@@ -879,7 +879,7 @@ const SituationReportPresenter = {
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
-  _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null) {
+  _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null, badge = null) {
     const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
     const fSum = WarningService.summarizeDayHazards(dayContext, alertsWithSlots, isHighIntensity);
     
@@ -902,7 +902,8 @@ const SituationReportPresenter = {
       wind: (slot.wind || 0) + " km/h", windDeg: slot.windDeg || 0, rain: (slot.rain || 0) + "%", hum: (slot.humidity || 0) + "%",
       dayContext,
       forecastSummary: fSum,
-      severity: sev.severity, hazard: ""
+      severity: sev.severity, hazard: "",
+      badge: badge
     };
   },
 
@@ -922,7 +923,7 @@ const SituationReportPresenter = {
       if (isSignificantlyLater) {
         const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || weatherObj.days[0];
         const recStartDate = new Date(rec.start.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-        cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity));
+        cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity, null, "🚀 BEST START"));
       }
     }
 
@@ -932,7 +933,7 @@ const SituationReportPresenter = {
         const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[0];
         const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
         const recRetDate = new Date(rec.return.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-        cols.push(this._createBriefingColumn("REC. RETURN", recRetDate, rec.return, isRetNight, dayAtRet, alertsWithSlots, isHighIntensity));
+        cols.push(this._createBriefingColumn("REC. RETURN", recRetDate, rec.return, isRetNight, dayAtRet, alertsWithSlots, isHighIntensity, null, "🏁 BEST FINISH"));
       }
     }
   },
