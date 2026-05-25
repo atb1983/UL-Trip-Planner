@@ -27,18 +27,14 @@ const AstroEventsService = {
     // Differentiate cache by mode and location to prevent "sticky" mock data
     const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
-    const metaKey = `ASTRO_META_${locId}`;
-    const storageKey = `ASTRO_DATA_${locId}`;
 
     let cachedEvents = cache.get(specificCacheKey);
-    let persistentData = props.getProperty(storageKey);
-    let lastSync = props.getProperty(metaKey);
 
-    // Return cached/persistent data if not forcing refresh
-    if (!forceRefresh && (cachedEvents || persistentData)) {
+    // Return cached data if not forcing refresh
+    if (!forceRefresh && cachedEvents) {
       console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
-      const data = cachedEvents ? JSON.parse(cachedEvents) : JSON.parse(persistentData);
-      return { events: data, lastUpdated: lastSync ? parseInt(lastSync) : Date.now() };
+      const data = JSON.parse(cachedEvents);
+      return { events: data, lastUpdated: Date.now() };
     }
 
     // Ensure startDate is a valid Date object for both logic and formatting
@@ -144,11 +140,8 @@ const AstroEventsService = {
     const nowTs = Date.now();
     const serialized = JSON.stringify(combined);
     
-    // Store in short-term cache and persistent user properties
+    // Store in short-term cache (Fast)
     cache.put(specificCacheKey, serialized, APP_CONSTANTS.ASTRO.CACHE_TTL);
-    if (serialized.length < 9000) { // PropertiesService limit is 9KB
-       props.setProperties({ [storageKey]: serialized, [metaKey]: nowTs.toString() });
-    }
 
     return { events: combined, lastUpdated: nowTs };
   },
