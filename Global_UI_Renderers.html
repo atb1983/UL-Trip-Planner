@@ -272,16 +272,21 @@ window.globalRenderTooltipContent = globalRenderTooltipContent;
 function globalRenderDurationOptions() {
   const optsContainer = document.getElementById('duration-opts');
   const selectContainer = document.getElementById('duration-in');
+  const startDateIn = document.getElementById('start-date-in');
   if (!optsContainer || !selectContainer) return;
-
+  
+  const isToday = startDateIn ? startDateIn.value === '0' : true;
   const options = window.MISSION_DURATION_OPTIONS || [];
+  const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '');
   
   optsContainer.innerHTML = options.map(opt => `
-    <div class="duration-opt" data-value="${opt.value}" onclick="globalSetDuration('${opt.value}')">
-      <span>${opt.icon}</span>${opt.label}
-      ${opt.sub ? `<small>${opt.sub}</small>` : ''}
+    <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}" 
+         data-value="${opt.value}" 
+         onclick="globalSetDuration('${opt.value}')">
+      <span>${opt.icon}</span>${(isToday && opt.todayLabel) ? opt.todayLabel : opt.label}
+      ${(isToday && opt.todaySub) ? `<small>${opt.todaySub}</small>` : (opt.sub ? `<small>${opt.sub}</small>` : '')}
     </div>
-  `).join('');
+  `).join(''); // No change here
 
   selectContainer.innerHTML = options.map(opt => `
     <option value="${opt.value}">${opt.value}</option>
@@ -298,9 +303,12 @@ function globalRenderStartDateOptions() {
   if (!optsContainer || !selectContainer) return;
 
   const options = window.MISSION_START_DATE_OPTIONS || [];
+  const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
 
   optsContainer.innerHTML = options.map(opt => `
-    <div class="option-opt" data-value="${opt.value}" onclick="globalSetStartDate('${opt.value}')">
+    <div class="option-opt ${opt.value === currentValue ? 'active' : ''}" 
+         data-value="${opt.value}" 
+         onclick="globalSetStartDate('${opt.value}')">
       <span>${opt.icon}</span>${opt.label}
     </div>
   `).join('');

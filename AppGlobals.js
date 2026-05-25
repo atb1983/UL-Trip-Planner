@@ -615,9 +615,8 @@ function resetAppAndReloadDialog() {
 }
 
 function getTripDayLabel(idx) {
-  const icons = ["🗓️", "⏭️", "📅", "📆"];
-  const names = ["Today", "Tomorrow", "Day After", "Following"];
-  return { icon: icons[idx] || "🗓️", name: names[idx] || "FUTURE", color: THEME.PALETTE.GRAY_DIM };
+  const opt = MissionWindowService.START_DATE_OPTIONS[idx] || { label: "FUTURE", icon: "🗓️" };
+  return { icon: opt.icon, name: opt.label, color: THEME.PALETTE.GRAY_DIM };
 }
 
 function verifyOpenWeatherKey() {
