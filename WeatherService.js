@@ -394,9 +394,10 @@ const WeatherInteractor = {
         lastUpdated: "N/A",
         lastUpdatedRaw: now * 1000,
         days: [createDay(0), createDay(1), createDay(2)],
-        current: hourly72[0].slot,
+        current: { ...hourly72[0].slot, dt: now },
         astroEvents: []
       };
+      data.tzOffset = 0; // Manual mode uses script default TZ
     } else {
       const type = (weatherMode === 'mock' || weatherMode === 'manual') ? 'mock' : 'live';
 
@@ -505,9 +506,10 @@ const WeatherInteractor = {
       isNight: (current.dt < astro.sunriseRaw || current.dt > astro.sunsetRaw),
       moonrise: moonTimes.moonrise,
       moonset: moonTimes.moonset,
+      tzOffset: tzOffset,
       sunset: astro.sunset, sunrise: astro.sunrise, sunriseRaw: astro.sunriseRaw, sunsetRaw: astro.sunsetRaw,
       lastUpdated: this._getFormattedTime(current.dt, tzOffset), lastUpdatedRaw: current.dt * 1000,
-      days, current: provider.formatSlot(current, true)
+      days, current: { ...provider.formatSlot(current, true), dt: current.dt }
     };
   },
 
@@ -541,6 +543,9 @@ const WeatherInteractor = {
       });
 
       // Anchor the startSlot to the earliest available block of the day.
+      const peakWithDt = peakBlock ? { ...provider.formatSlot(peakBlock), dt: peakBlock.dt } : provider.formatSlot(current, true);
+      const coldWithDt = coldBlock ? { ...provider.formatSlot(coldBlock), dt: coldBlock.dt } : provider.formatSlot(current, true);
+
       // This ensures the Weather Briefing grid "START" column aligns with the beginning of the mission window.
       const startSlot = (blocks && blocks.length > 0) ? blocks[0] : null;
       const rawDaySunrise = astro.sunriseRaw + (idx * 86400);
@@ -558,9 +563,9 @@ const WeatherInteractor = {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         weekday: new Date((current.dt + (idx * 86400)) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
         dt: current.dt + (idx * 86400), // Unix timestamp for the start of the day
-        peak: provider.formatSlot(peakBlock || current),
+        peak: peakWithDt,
         peakTime: peakBlock ? this._getFormattedTime(peakBlock.dt, tzOffset) : "Now",
-        cold: provider.formatSlot(coldBlock || current),
+        cold: coldWithDt,
         coldTime: coldBlock ? this._getFormattedTime(coldBlock.dt, tzOffset) : "Now",
         start: provider.formatSlot(startSlot || current),
         startTime: startSlot ? this._getFormattedTime(startSlot.dt, tzOffset) : "Now",

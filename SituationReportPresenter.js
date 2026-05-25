@@ -23,7 +23,8 @@ const SituationReportPresenter = {
     });
     
     // Tactical Window Analysis for Recommendations
-    const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity);
+    const tzOffset = weatherObj.tzOffset || 0;
+    const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
     if (rec.start) {
       const isSignificantlyLater = Math.abs(rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
       if (isSignificantlyLater || startIdx > 0) {
@@ -41,6 +42,25 @@ const SituationReportPresenter = {
           type: 'tip', title: '🚀 RECOMMENDED START', color: THEME.PALETTE.BLUE_MAIN, severity: 0, isForecast: false
         });
       }
+    }
+
+    if (rec.return) {
+      const retTime = new Date(rec.return.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const r = rec.return.rain;
+      const w = rec.return.wind;
+      const t = Math.round(rec.return.temp);
+
+      let factors = [];
+      if (r < 15) factors.push("dry conditions");
+      if (w < 15) factors.push("stable winds");
+      if (t >= 12 && t <= 26) factors.push("mild temperatures");
+
+      const reason = factors.length > 0 ? `This window was selected for its <b>${factors.join(', ')}</b>.` : "This time provides the best balance of conditions for finishing your trip.";
+
+      adviceList.push({
+        text: `Mission conclusion: Aim to return by <b>${retTime}</b>. ${reason}`,
+        type: 'tip', title: '🏁 RECOMMENDED RETURN', color: THEME.PALETTE.PURPLE_SOFT, severity: 0, isForecast: false
+      });
     }
 
     const tips = this._prepareTips(adviceList);
@@ -850,6 +870,7 @@ const SituationReportPresenter = {
       label: entryLabel, date: dateLabels[0]?.date || "??",
       time: entryTime ? "@" + entryTime : "",
       dt: check.dt,
+      tzOffset: weatherObj.tzOffset || 0,
       condition: check.condition,
       icon: globalGetWeatherEmoji(check.condition, false, check.temp),
       isNight: isCurrentlyNight,
@@ -860,7 +881,7 @@ const SituationReportPresenter = {
     console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
 
     // 2. Recommended Tactical Slots (Now enabled for Today as well)
-    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity);
+    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
 
     if (rec.start) {
       // Only add REC. START if it's significantly better or later than NOW/current START
@@ -990,7 +1011,12 @@ const SituationReportPresenter = {
       });
     }
     console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
-    weatherCols.sort((a, b) => (a.dt || 0) - (b.dt || 0));
+    
+    // Robust Sorting: Handle potential missing dt values by treating them as 'Now' 
+    const sortBase = weatherObj.dt || Math.floor(Date.now() / 1000);
+    weatherCols.sort((a, b) => {
+      return (a.dt || sortBase) - (b.dt || sortBase);
+    });
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
@@ -1091,15 +1117,12 @@ const SituationReportPresenter = {
    * Analyzes weather data to suggest optimal windows for mission start and return.
    * Prioritizes dry windows and moderate thermal comfort.
    */
-  _findRecommendedSlots(weatherObj, startIdx, durationType, isHighIntensity) {
+  _findRecommendedSlots(weatherObj, startIdx, durationType, isHighIntensity, tzOffset = 0) {
     const day = weatherObj.days[startIdx];
     if (!day) return { start: null, return: null };
 
-    const nowTs = Math.floor(Date.now() / 1000);
-
     // Use the full hourly forecast for that day to find the best window
     const daySlots = (day.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
-
     if (daySlots.length === 0) return { start: null, return: null };
 
     const scoreSlot = (s) => {
@@ -1113,12 +1136,17 @@ const SituationReportPresenter = {
       return score;
     };
 
+    const getLocalHour = (dt) => {
+      // Correctly calculate local hour using timezone offset
+      return Math.floor(((dt + tzOffset) % 86400) / 3600);
+    };
+
     // Find Recommended Start: Best window between sunrise (or now) and late afternoon
-    const earliestAllowed = startIdx === 0 ? nowTs : day.sunriseRaw;
+    const earliestAllowed = startIdx === 0 ? (weatherObj.dt || Math.floor(Date.now() / 1000)) : day.sunriseRaw;
 
-    // Candidates for start: post-sunrise (or post-now) and usually early.
-    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && new Date(s.dt * 1000).getHours() <= 16);
-
+    // Candidates for start: post-sunrise (or post-now) and generally before evening
+    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= 16);
+    
     const bestStart = (startCandidates.length > 0) 
       ? startCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev)
       : (startIdx > 0 ? daySlots.find(s => s.dt >= day.sunriseRaw) : null); // Fallback for future starts
@@ -1133,8 +1161,10 @@ const SituationReportPresenter = {
           bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
         }
       } else {
-        // Full day: suggest returning in the afternoon window prior to sunset
-        const returnCandidates = daySlots.filter(s => (s.dt - bestStart.dt) >= 6 * 3600 && s.dt <= day.sunsetRaw);
+        // Full day: suggest returning in the afternoon window prior to sunset.
+        // If Today, we relax the 6-hour minimum if sunset is approaching.
+        const minGap = startIdx === 0 ? Math.min(6 * 3600, (day.sunsetRaw - bestStart.dt) * 0.7) : 6 * 3600;
+        const returnCandidates = daySlots.filter(s => (s.dt - bestStart.dt) >= minGap && s.dt <= day.sunsetRaw);
         if (returnCandidates.length > 0) {
           bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
         }
