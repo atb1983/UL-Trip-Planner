@@ -22,6 +22,27 @@ const SituationReportPresenter = {
       hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
     });
     
+    // Tactical Window Analysis for Recommendations
+    const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity);
+    if (rec.start) {
+      const isSignificantlyLater = Math.abs(rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
+      if (isSignificantlyLater || startIdx > 0) {
+        const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        const t = Math.round(rec.start.temp);
+        const w = rec.start.wind;
+        const r = rec.start.rain;
+        let factors = [];
+        if (r < 15) factors.push("dry conditions");
+        if (w < 15) factors.push("low wind");
+        if (t >= 12 && t <= 26) factors.push("optimal temperatures");
+        const reason = factors.length > 0 ? `This slot was selected for its <b>${factors.join(', ')}</b>.` : "This window provides the best balance of atmospheric conditions.";
+        adviceList.push({
+          text: `Tactical suggestion: Consider starting at <b>${startTime}</b>. ${reason}`,
+          type: 'tip', title: '🚀 RECOMMENDED START', color: THEME.PALETTE.BLUE_MAIN, severity: 0, isForecast: false
+        });
+      }
+    }
+
     const tips = this._prepareTips(adviceList);
     const sectionsConfig = this._prepareSectionsConfig(adviceList.filter(a => a.type !== 'tip').length, tips.length, logicOverridden);
 
@@ -838,11 +859,14 @@ const SituationReportPresenter = {
     });
     console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
 
-    // 2. Recommended Tactical Slots (Only for future trips starting tomorrow or later)
-    if (startIdx > 0) {
-      const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity);
-      
-      if (rec.start) {
+    // 2. Recommended Tactical Slots (Now enabled for Today as well)
+    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity);
+
+    if (rec.start) {
+      // Only add REC. START if it's significantly better or later than NOW/current START
+      const isSignificantlyLater = Math.abs(rec.start.dt - (check.dt || 0)) > 2700; // > 45 mins
+
+      if (isSignificantlyLater || startIdx > 0) {
         const startSev = WeatherProcessingService.getWeatherSeverity(rec.start, isHighIntensity);
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         weatherCols.push({
@@ -858,8 +882,13 @@ const SituationReportPresenter = {
           severity: startSev.severity, hazard: ""
         });
       }
+    }
 
-      if (rec.return) {
+    if (rec.return) {
+      // Check if this rec return is already represented by a RETURN slot (for quick missions) or daily MAX/MIN
+      const isDupe = weatherCols.some(col => Math.abs((col.dt || 0) - rec.return.dt) < 1800);
+
+      if (!isDupe) {
         const retSev = WeatherProcessingService.getWeatherSeverity(rec.return, isHighIntensity);
         const retTime = new Date(rec.return.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         
@@ -1066,11 +1095,10 @@ const SituationReportPresenter = {
     const day = weatherObj.days[startIdx];
     if (!day) return { start: null, return: null };
 
-    // Filter mission slots belonging strictly to this calendar day
-    const daySlots = (weatherObj.missionSlots || []).filter(s => {
-      const sDate = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
-      return sDate === day.dateLabel;
-    });
+    const nowTs = Math.floor(Date.now() / 1000);
+
+    // Use the full hourly forecast for that day to find the best window
+    const daySlots = (day.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
 
     if (daySlots.length === 0) return { start: null, return: null };
 
@@ -1085,11 +1113,15 @@ const SituationReportPresenter = {
       return score;
     };
 
-    // Find Recommended Start: Best window between sunrise and noon
-    const startCandidates = daySlots.filter(s => s.dt >= day.sunriseRaw && new Date(s.dt * 1000).getHours() <= 12);
+    // Find Recommended Start: Best window between sunrise (or now) and late afternoon
+    const earliestAllowed = startIdx === 0 ? nowTs : day.sunriseRaw;
+
+    // Candidates for start: post-sunrise (or post-now) and usually early.
+    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && new Date(s.dt * 1000).getHours() <= 16);
+
     const bestStart = (startCandidates.length > 0) 
       ? startCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev)
-      : daySlots.find(s => s.dt >= day.sunriseRaw); // Fallback to earliest post-sunrise slot
+      : (startIdx > 0 ? daySlots.find(s => s.dt >= day.sunriseRaw) : null); // Fallback for future starts
 
     let bestReturn = null;
     if (bestStart) {
