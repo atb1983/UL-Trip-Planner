@@ -214,11 +214,15 @@ const SessionService = {
       delete safeParams.clientPackedState;
       delete safeParams.clientAnswers;
 
+      // Anchor the draft to an absolute date for future intelligence
+      if (!safeParams.originalToday) {
+        safeParams.originalToday = MissionWindowService.getTodayString();
+      }
+
       // Update recent locations
       if (params.cityInput && params.cityInput.trim()) {
           let recentLocations = this.getRecentLocations();
           const newLocationName = params.cityInput.trim();
-
           // Remove if already exists to move it to the top
           recentLocations = recentLocations.filter(loc => loc.name.toLowerCase() !== newLocationName.toLowerCase());
       
@@ -517,7 +521,33 @@ function getLastMissionState() {
   
   // Recover last used mission parameters if available on the server
   const savedParams = props.getProperty('LAST_MISSION_PARAMS');
-  const lastParams = savedParams ? JSON.parse(savedParams) : null;
+  let lastParams = savedParams ? JSON.parse(savedParams) : null;
+  let notification = null;
+
+  // Intelligence: Re-anchor the draft to the current clock
+  if (lastParams && lastParams.originalToday) {
+    const originalIdx = lastParams.startDate;
+    const reanchoredIdx = MissionWindowService.reanchorStart(lastParams.startDate, lastParams.originalToday);
+
+    if (reanchoredIdx === null) {
+      console.log("> [SESSION] Past trip detected. Wiping stale draft.");
+      props.deleteProperty('LAST_MISSION_PARAMS');
+      lastParams = null; 
+    } else {
+      if (reanchoredIdx !== originalIdx) {
+        const shift = parseInt(originalIdx) - parseInt(reanchoredIdx);
+        const dayWord = shift === 1 ? 'day' : 'days';
+        const newLabel = MissionWindowService.START_DATE_OPTIONS[parseInt(reanchoredIdx)]?.label || "Today";
+
+        notification = {
+          type: 'info',
+          message: `Your draft has been updated: Start day is now <b>${newLabel}</b>.`,
+          reason: `We've shifted your trip forward by ${shift} ${dayWord} to match the current date.`
+        };
+      }
+      lastParams.startDate = reanchoredIdx;
+    }
+  }
 
   // Attempt to recover the last calculated result from the server cache.
   // This is essential for server-side dialogs (Astro/Lunar) to access location data.
@@ -575,7 +605,8 @@ function getLastMissionState() {
     result: lastResult, 
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt(),
-    inspirationHtml: inspirationHtml
+    inspirationHtml: inspirationHtml,
+    notification: notification
   };
 }
 
