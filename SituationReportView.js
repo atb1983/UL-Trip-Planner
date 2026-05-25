@@ -540,10 +540,12 @@ const SituationReportView = {
         </div>`;
 
       html += `
-        <div class="weather-briefing-col has-tooltip dashboard-card-animate ${isNow ? 'is-now' : ''}" 
-             onclick="globalToggleCustomTooltip(event, this)"
+        <div class="weather-briefing-col has-tooltip dashboard-card-animate ${isNow ? 'is-now' : ''}"
+             onclick="if(window.globalToggleCustomTooltip) globalToggleCustomTooltip(event, this)"
+             onmouseenter="this.classList.add('hover-active')"
+             onmouseleave="this.classList.remove('hover-active', 'active')"
              style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-          <div class="custom-tooltip" style="width: 180px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%;">${tooltipHtml}</div>
+          <div class="custom-tooltip" style="width: 190px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 115%; background: #0b1021; border: 1px solid rgba(255,255,255,0.25); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipHtml}</div>
           ${hazardBadge}
           <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
           <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
@@ -569,9 +571,15 @@ const SituationReportView = {
       .weather-briefing-col {
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
       }
+      .weather-briefing-col.active, .weather-briefing-col.hover-active {
+        z-index: 1000 !important;
+      }
+      .weather-briefing-col.active .custom-tooltip, .weather-briefing-col.hover-active .custom-tooltip {
+        opacity: 1 !important; visibility: visible !important; transform: translateY(0) !important;
+      }
       .weather-briefing-col:hover { 
         transform: scale(1.05);
-        z-index: 100 !important; 
+        z-index: 1000 !important; 
         background: rgba(255,255,255,0.1) !important;
         border-color: rgba(255,255,255,0.2) !important;
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
@@ -1510,7 +1518,7 @@ const SituationReportView = {
            data-sr="${day.sunrise}" data-ss="${day.sunset}" data-srr="${day.sunriseRaw}" data-ssr="${day.sunsetRaw}" class="${fSum.alertClass} ${fSum.animationClass}"
            style="display: flex; align-items: center; padding: 12px 10px; font-size: 16px; position: relative; transition: all 0.2s ease; cursor: pointer; ${rowStyle}">
         ${day.badgeLabel ? `<div style="position: absolute; top: -10px; left: 12px; background: #2ecc71; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 4px; z-index: 5; letter-spacing: 1px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${day.badgeLabel}</div>` : ''}
-        <div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 110%;">${tooltipContentHtml}</div>
+        <div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 115%; background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipContentHtml}</div>
         <div style="flex: 0 0 50px;"><b>${day.weekday}</b></div>
         <div style="flex: 0 0 70px; color: #bbb; font-size: 14px;">${day.dateLabel}</div>
         <div style="flex: 0 0 45px; text-align: right; position: relative;">
@@ -1584,7 +1592,7 @@ const SituationReportView = {
         .forecast-row:hover, .forecast-row.active { 
           background: rgba(255,255,255,0.08) !important; 
           transform: translateX(4px);
-          z-index: 100;
+          z-index: 1000 !important;
           box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
         .forecast-row.is-now:hover, .forecast-row.is-now.active { 
