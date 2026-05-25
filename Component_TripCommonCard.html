@@ -23,22 +23,39 @@ function globalGenerateMissionCardHtml(r, options = {}) {
     actionButtonsHtml = "" 
   } = options;
 
-  const scoreColor = r.briefing?.score?.color || 'rgba(255,255,255,0.2)';
+  const s = window.globalTripStateResolver.resolve(r, options);
   const titleText = (title && title.trim()) ? title.toUpperCase() : "ACTIVE MISSION";
-  const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-  const isLocked = isDashboard || !!r.deployedAt || (window.isMissionLocked === true);
-  const isCritical = r.briefing?.severityColor === 'severe';
-  const criticalClass = isCritical ? 'mission-card-critical-glow' : '';
-  const mockBadge = isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
-  
-  const status = r.briefing?.missionStatus || { isLive: true, label: 'ACTIVE' };
-  const statusColor = status.isLive ? '#2ecc71' : '#3498db';
-  const statusIcon = status.isLive ? '🛰️' : '⏳';
-  const isUpcoming = !status.isLive;
+  const criticalClass = s.isCritical ? 'mission-card-critical-glow' : '';
+  const mockBadge = s.isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
+
+  // Status Pill Customization: Resolve labels and thermal/interactive glows
+  let pillText = s.status.label;
+  let pillIcon = s.status.isLive ? '🛰️' : '⏳';
+  let pillColor = s.status.isLive ? '#2ecc71' : '#3498db';
+  let pillGlow = "0 4px 12px rgba(0,0,0,0.4)";
+
+  if (s.isFinished) {
+    pillText = "COMPLETED";
+    pillIcon = "📁";
+    pillColor = "#95a5a6"; // Muted grey for archived ops
+    pillGlow = "0 4px 12px rgba(0,0,0,0.2)";
+  } else if (s.isLockedState) {
+    if (s.startIdx === 0) {
+      pillText = "STARTED";
+      pillIcon = "📡";
+      pillColor = "#2ecc71"; // Emerald Green for active ops
+      pillGlow = "0 0 15px rgba(46, 204, 113, 0.6)";
+    } else {
+      pillText = "COMMITTED";
+      pillIcon = "🔒";
+      pillColor = "#3498db"; // Sapphire Blue for scheduled ops
+      pillGlow = "0 0 15px rgba(52, 152, 219, 0.6)";
+    }
+  }
 
   const shuffleBtn = !isDashboard ? `<button onclick="event.stopPropagation(); window.globalShuffleAdventurePhoto(${isDashboard})" class="shuffle-bg-btn shuffle-btn-card has-tooltip" style="position: static !important; margin: 0; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 2px 6px; font-size: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; height: 18px;">🎲<div class="custom-tooltip" style="width: 150px;">New Background</div></button>` : '';
 
-  const pillLabel = status.isLive ? `<span class="mission-status-pill pulse-live" style="background: ${statusColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">${statusIcon} ${status.label}</span>` : '';
+  const pillLabel = (s.status.isLive || s.isLockedState || s.isFinished) ? `<span class="mission-status-pill ${(s.status.isLive && !s.isFinished) ? 'pulse-live' : ''}" style="background: ${pillColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: ${pillGlow};">${pillIcon} ${pillText}</span>` : '';
 
   const statusPill = (pillLabel || shuffleBtn) ? `
     <div class="status-group-wrapper" style="position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 10;">
@@ -49,34 +66,34 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const deleteBtn = (isDashboard && !isSetupStep1) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
   
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
-  const countdownHtml = (isDashboard || isUpcoming) ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">${status.isLive ? '⌛' : '📅'} ${displayTime}<div class="custom-tooltip" style="width: 200px;">${status.isLive ? 'Remaining daylight or nightlight.' : 'Time remaining until trip starts.'}</div></div>` : '';
+  const countdownHtml = (isDashboard || s.isUpcoming) ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">${s.status.isLive ? '⌛' : '📅'} ${displayTime}<div class="custom-tooltip" style="width: 200px;">${s.status.isLive ? 'Remaining daylight or nightlight.' : 'Time remaining until trip starts.'}</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
   `).join('') : '';
 
   return `
-    <div class="active-mission-bg ${isMock ? 'is-sim' : ''} ${criticalClass}" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.92)), url('${photoUrl}'); --mission-accent: ${scoreColor};">
-      <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${r.briefing?.activityIcon || '🥾'}</div>
+    <div class="active-mission-bg ${s.isMock ? 'is-sim' : ''} ${criticalClass}" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.92)), url('${photoUrl}'); --mission-accent: ${s.scoreColor};">
+      <div style="position: absolute; right: -10px; top: -5px; font-size: 200px; opacity: 0.3; transform: rotate(-15deg); pointer-events: none; z-index: 1;">${s.activityIcon}</div>
       ${statusPill}
       <div class="mission-card-content-wrapper">
         <div class="mission-card-text-group">
           <h3 id="${isDashboard ? 'active-mission-title' : 'journal-header-title'}" 
-              ${isLocked ? '' : `onclick="globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')"`} 
-              class="mission-card-title ${isLocked ? '' : 'has-tooltip'}"
-              style="cursor: ${isLocked ? 'default' : 'pointer'};">
+              ${s.isLocked ? '' : `onclick="globalOpenTitleEditor(event, '${titleText.replace(/'/g, "\\'")}')"`} 
+              class="mission-card-title ${s.isLocked ? '' : 'has-tooltip'}"
+              style="cursor: ${s.isLocked ? 'default' : 'pointer'};">
             ${titleText}${mockBadge}
-            ${isLocked ? '' : '<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div>'}
+            ${s.isLocked ? '' : '<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div>'}
           </h3>
-          ${_renderCardLocation(r, isDashboard, isLocked)}
-          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${_renderCardMeta(r, isMock, isLocked)}</div>
+          ${_renderCardLocation(r, isDashboard, s.isLocked)}
+          <div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${_renderCardMeta(r, s.isMock, s.isLocked)}</div>
           <a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="globalToggleCustomTooltip(event, this)"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>
-          ${_renderCardSpecs(r, isLocked)}
+          ${_renderCardSpecs(r, s.isLocked)}
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">${actionButtonsHtml}${countdownHtml}${deleteBtn}</div>
       </div>
       <div class="mission-card-footer-row">
-        ${_renderCardStatsBar(r, isDashboard, isLocked)}
+        ${_renderCardStatsBar(r, isDashboard, s.isLocked)}
         ${_renderCardWeather(r)}
       </div>
       <input type="hidden" class="card-photo-url-hidden" value="${photoUrl}">
@@ -102,7 +119,7 @@ function _renderEditable(value, handler, id = "", tooltip = "Tap to edit", isLoc
  * Sub-Renderer: Location Section
  */
 function _renderCardLocation(r, isDashboard, isLocked = false) {
-  const location = r.weather?.location || r.cityInput || "Location Unknown";
+  const s = window.globalTripStateResolver.resolve(r, { isDashboard });
   const locDetails = r.briefing?.locationDetails;
   let fullLocationTooltip = locDetails ? `<b>${locDetails.name}</b><br>` : `Geocoded location for this trip.`;
   
@@ -115,7 +132,7 @@ function _renderCardLocation(r, isDashboard, isLocked = false) {
 
   return `
     <div id="${isDashboard ? 'active-mission-location' : ''}" class="mission-card-location has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        📍 ${location}${isLocked ? '' : '<span class="edit-pencil">✏️</span>'}
+        📍 ${s.location}${isLocked ? '' : '<span class="edit-pencil">✏️</span>'}
       <div class="location-tooltip">
         ${fullLocationTooltip}
         ${isLocked ? '' : `
@@ -133,15 +150,23 @@ function _renderCardLocation(r, isDashboard, isLocked = false) {
 function _renderCardMeta(r, isMock, isLocked = false) {
   const date = r.timestamp ? new Date(r.timestamp) : new Date();
   const season = window.globalGetSeasonFromMonth(isNaN(date.getMonth()) ? new Date().getMonth() : date.getMonth());
-  const updateInfo = r.briefing?.updateInfo || "";
+  const startIdx = parseInt(r.startDate || 0);
+  let updateInfo = r.briefing?.updateInfo || "";
   const statusParts = [];
 
-  if (r.deployedAt) statusParts.push({ text: `🗓️ Deployed: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
-  else statusParts.push({ 
+  if (r.deployedAt) {
+    const prefix = (startIdx === 0) ? "📡 Started" : "🔒 Committed";
+    statusParts.push({ text: `${prefix}: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
+  } else if (updateInfo) {
+    const timestamp = updateInfo.includes(': ') ? updateInfo.split(': ')[1] : updateInfo;
+    const prefix = (startIdx === 0) ? "📡 Logged" : "📝 Created";
+    statusParts.push({ text: `${prefix}: ${timestamp}`, tip: 'Last telemetry sync.' });
+  }
+
+  statusParts.push({ 
     text: _renderEditable(isMock ? 'Simulation' : (r.briefing?.modeLabel || 'Live'), 'globalEditMissionSource(event)', '', 'Source mode', isMock || isLocked), 
     tip: 'Forecast source mode.' 
   });
-  if (updateInfo) statusParts.push({ text: updateInfo, tip: 'Last telemetry sync.' });
 
   return statusParts.map(p => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
 }
@@ -179,10 +204,9 @@ function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
  * Sub-Renderer: Stats Bar (Weight, Intensity, Score)
  */
 function _renderCardStatsBar(r, isDashboard, isLocked = false) {
+  const s = window.globalTripStateResolver.resolve(r, { isDashboard });
   const weight = r.weight || "0.00";
-  const score = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
-  const activityLabel = r.activity || 'Adventure';
-  const scoreColor = (typeof score === 'number' && score < 60) ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.SUCCESS;
+  const scoreColor = (typeof s.scoreValue === 'number' && s.scoreValue < 60) ? THEME.SEMANTIC.CRITICAL : THEME.SEMANTIC.SUCCESS;
 
   // Integrated General Hazards Badge (Overlaying the Score Item)
   const gSum = r.briefing?.generalSummary;
@@ -204,14 +228,14 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false) {
       </div>
       <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <small class="mission-card-stat-label">ACTIVITY</small>
-        <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" ${isLocked ? '' : 'onclick="globalOpenActivityQuickEditor(event)"'} style="cursor: ${isLocked ? 'default' : 'pointer'};">${r.briefing?.intensityIndicator || ''} ${activityLabel}</b>
+        <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" ${isLocked ? '' : 'onclick="globalOpenActivityQuickEditor(event)"'} style="cursor: ${isLocked ? 'default' : 'pointer'};">${s.intensityIndicator} ${s.activity}</b>
         <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
       </div>
       <div style="position: relative;">
         ${hazardBadge}
         <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">SAFETY SCORE</small>
-          <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof score === 'number' && score < 60) ? '⚠️' : '🛡️'} ${score}</b>
+          <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof s.scoreValue === 'number' && s.scoreValue < 60) ? '⚠️' : '🛡️'} ${s.scoreValue}</b>
           <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
         </div>
       </div>
