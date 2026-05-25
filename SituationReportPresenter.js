@@ -1093,16 +1093,24 @@ const SituationReportPresenter = {
     let bestReturn = null, returnExplanation = null;
     if (bestStart) {
       let bounds = null;
+      let returnDay = day;
+      let returnSlots = daySlots;
+
+      // For multi-day missions, target the concluding day for return recommendations
+      if (durationType === MissionWindowService.TYPES.OVERNIGHT) {
+        returnDay = weatherObj.days[startIdx + 1] || day;
+        returnSlots = (returnDay.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
+      }
 
       if (durationType === MissionWindowService.TYPES.QUICK) {
         bounds = MissionWindowService.getQuickTripReturnBounds(bestStart.dt);
       } else {
-        // For Day and other extended trips, suggest a return relative to the start day's sunset
-        bounds = MissionWindowService.getDayReturnBounds(bestStart.dt, day.sunsetRaw);
+        // Suggest a return window relative to sunset on the concluding day of the mission
+        bounds = MissionWindowService.getDayReturnBounds(bestStart.dt, returnDay.sunsetRaw);
       }
 
-      if (bounds) {
-        const returnCandidates = daySlots.filter(s => s.dt >= bounds.min && s.dt <= bounds.max);
+      if (bounds && returnSlots.length > 0) {
+        const returnCandidates = returnSlots.filter(s => s.dt >= bounds.min && s.dt <= bounds.max);
         const returnCandidatesWithScores = returnCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
         if (returnCandidatesWithScores.length > 0) {
           const bestRetObj = returnCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev);
