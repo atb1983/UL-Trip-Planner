@@ -527,7 +527,7 @@ const SituationReportView = {
           <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
           <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
           <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">
-            ${this.renderWeatherIconWithOverlay(c.icon, c.isNight, isAdaptive ? '34px' : '26px')}
+            ${globalRenderWeatherIconForPlan(c.condition, c.isNight, isAdaptive ? '34px' : '26px', tVal, 'tooltip-bottom')}
           </div>
           <div style="height: ${isAdaptive ? '32px' : '26px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">
             ${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}
@@ -552,10 +552,7 @@ const SituationReportView = {
         z-index: 9000 !important;
         backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
         opacity: 1 !important;
-      }
-      .weather-briefing-col.active .custom-tooltip, .weather-briefing-col:hover .custom-tooltip, .weather-briefing-col.hover-active .custom-tooltip {
-        opacity: 1 !important; visibility: visible !important; transform: translateX(-50%) translateY(0) !important;
-      }
+      }      
       .weather-briefing-col:hover { 
         transform: scale(1.05);
         background: rgba(255,255,255,0.1) !important;
