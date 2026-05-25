@@ -26,10 +26,12 @@ const SituationReportPresenter = {
     const tzOffset = weatherObj.tzOffset || 0;
     const rec = this._findRecommendedSlots(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
     if (rec.start) {
-      const isSignificantlyLater = (rec.start.dt - (weather.check.dt || 0)) > 2700; // > 45 mins
-      if (isSignificantlyLater) {
+      const isSignificantlyLater = (rec.start.dt - (weather.check.dt || 0)) > 1800; // > 30 mins
+      const isCurrentIdeal = startIdx === 0 && !isSignificantlyLater && rec.startExplanation !== "Standard mission start window.";
+
+      if (isSignificantlyLater || isCurrentIdeal) {
+        const reason = isCurrentIdeal ? `Current conditions are optimal. ${rec.startExplanation}` : rec.startExplanation;
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        const reason = rec.startExplanation;
         adviceList.push({
           text: `Tactical suggestion: Consider starting at <b>${startTime}</b>. ${reason}`,
           type: 'tip', title: '🚀 RECOMMENDED START', color: THEME.PALETTE.BLUE_MAIN, severity: 0, isForecast: false
@@ -899,15 +901,24 @@ const SituationReportPresenter = {
       : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
-    if (startIdx === 0) { // Only add the "NOW" column for today's missions
-      cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime));
+
+    if (startIdx === 0) {
+      // Check if "NOW" is the recommended start to add tactical badge info directly
+      const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
+      const isIdeal = rec.start && Math.abs(rec.start.dt - check.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+      
+      const badge = isIdeal ? "🚀 BEST START" : null;
+      const explanation = isIdeal ? rec.startExplanation : null;
+      
+      cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime, badge, explanation));
     }
   },
 
   _addTacticalSlots(cols, weatherObj, rec, checkDt, isHighIntensity, alertsWithSlots) {
     if (rec.start) {
-      const isSignificantlyLater = (rec.start.dt - (checkDt || 0)) > 2700;
-      if (isSignificantlyLater) {
+      const isSignificantlyLater = (rec.start.dt - (checkDt || 0)) > 1800;
+      const isDupe = cols.some(col => Math.abs((col.dt || 0) - rec.start.dt) < 1800);
+      if (isSignificantlyLater && !isDupe) {
         const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || weatherObj.days[0];
         const recStartDate = new Date(rec.start.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
         cols.push(this._createBriefingColumn("REC. START", recStartDate, rec.start, false, dayAtStart, alertsWithSlots, isHighIntensity, null, "🚀 BEST START", rec.startExplanation));
@@ -928,7 +939,8 @@ const SituationReportPresenter = {
   _addMissionContextSlots(cols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, checkDt) {
     if (durationHours <= 6) {
       const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
-      if (lastSlot && lastSlot.dt !== checkDt) {
+      const isDupe = lastSlot && cols.some(col => Math.abs((col.dt || 0) - lastSlot.dt) < 1800);
+      if (lastSlot && lastSlot.dt !== checkDt && !isDupe) {
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
         cols.push(this._createBriefingColumn("RETURN", dateLabels[0]?.date || "??", lastSlot, isReturnNight, sDay, alertsWithSlots, isHighIntensity));
@@ -938,8 +950,12 @@ const SituationReportPresenter = {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
         if (!day) return;
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
-        cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime));
-        cols.push(this._createBriefingColumn(`${dayName} MIN`, dLabel.date, day.cold, true, day, alertsWithSlots, isHighIntensity, day.coldTime));
+        if (!cols.some(c => Math.abs((c.dt || 0) - day.peak.dt) < 1800)) {
+          cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime));
+        }
+        if (!cols.some(c => Math.abs((c.dt || 0) - day.cold.dt) < 1800)) {
+          cols.push(this._createBriefingColumn(`${dayName} MIN`, dLabel.date, day.cold, true, day, alertsWithSlots, isHighIntensity, day.coldTime));
+        }
       });
     }
   },
