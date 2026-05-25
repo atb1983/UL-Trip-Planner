@@ -77,7 +77,7 @@ class MissionPlanner {
     const maxUvi = filteredSlots.reduce((max, s) => Math.max(max, parseFloat(s.uvi || 0)), 0);
     const minFeel = filteredSlots.length > 0 ? Math.min(...filteredSlots.map(s => parseInt(s.feel))) : targetTemp;
 
-    const nutrition = NutritionService.calculate({ searchAct: actLower, duration: durationHours, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing });
+    const nutrition = NutritionService.calculate({ searchAct: actLower, missionWindow: missionWindow, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing });
 
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
