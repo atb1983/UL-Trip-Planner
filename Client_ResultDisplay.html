@@ -381,22 +381,13 @@ function globalUpdateWeatherCard(r) {
   const snapshotIcon = document.getElementById('weather-snapshot-icon');
   const snapshotTemp = document.getElementById('weather-snapshot-temp');
   const snapshotSev = document.getElementById('weather-snapshot-severity');
-  const snapshotContainer = document.getElementById('weather-snapshot-container');
-  const snapshotTooltipIn = document.getElementById('weather-snapshot-tooltip-injection');
+
 
   if (r.briefing?.forecastSummary) {
     const fSum = r.briefing.forecastSummary;
     if (snapshotSev) {
       snapshotSev.innerHTML = fSum.snapshotHtml;
       snapshotSev.className = `vis-alert-pulse ${fSum.animationClass}`;
-    }
-    // Tooltip management is now delegated to the unified globalRenderWeatherIcon component inside snapshotIcon
-    if (snapshotContainer) {
-      snapshotContainer.classList.remove('has-tooltip');
-      snapshotContainer.style.cursor = 'default';
-    }
-    if (snapshotTooltipIn) {
-      snapshotTooltipIn.innerHTML = "";
     }
   }
 
