@@ -68,7 +68,7 @@ const SituationReportPresenter = {
 
     // 6. Report Assembly
     const report = this._assembleReport({
-      context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, inspirationLoc
+      context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, inspirationLoc, rec
     });
 
     // Intermediate Data Cleanup: Prune raw weather data blocks before returning to save payload size.
@@ -149,7 +149,7 @@ const SituationReportPresenter = {
     return logistics;
   },
 
-  _assembleReport({ context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText }) {
+  _assembleReport({ context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, rec }) {
     const { totalList, result, nutrition, isNewTrip, deployedAt, answers, ulTarget, weatherObj, score, startDate, weatherRefreshedOnUnlock } = context;
     const { activeEvents, primaryAstroEventSummary, primaryEvent, skyTimelineHtml } = astro;
     const { maxWeatherSeverity, filteredSlots, maxRain, isHighIntensity, maxWeatherColor, hazardsByDate } = weather;
@@ -258,7 +258,7 @@ const SituationReportPresenter = {
       );
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, startIdx, context.missionWindow, context.forecastAlerts);
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, startIdx, context.missionWindow, context.forecastAlerts, rec);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj, startIdx);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
@@ -841,21 +841,20 @@ const SituationReportPresenter = {
   /**
    * Dynamically constructs the horizontal weather briefing columns.
    */
-  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, forecastAlerts) {
+  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, forecastAlerts, rec) {
     console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
     const alertsWithSlots = [...(forecastAlerts || [])];
     alertsWithSlots.slots = weatherObj.missionSlots || [];
 
-    // 1. Add Entry Column (NOW if starting today, START if starting in the future)
-    this._addEntryColumn(weatherCols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots);
+    // 1. Add Entry Column (NOW if starting today, START if starting in the future) with integrated tactical badge
+    this._addEntryColumn(weatherCols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots, rec);
 
-    // 2. Add Recommended Tactical Slots (Now enabled for Today as well)
-    const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
+    // 2. Add Mission Context (Quick vs Standard) - Now merged with tactical badge logic
+    this._addMissionContextSlots(weatherCols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, check.dt, rec);
+
+    // 3. Add Recommended Tactical Slots (Only if not already handled by NOW/START or Context slots)
     this._addTacticalSlots(weatherCols, weatherObj, rec, check.dt, isHighIntensity, alertsWithSlots);
-
-    // 3. Add Mission Context (Quick vs Standard)
-    this._addMissionContextSlots(weatherCols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, check.dt);
 
     console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
     
@@ -894,7 +893,7 @@ const SituationReportPresenter = {
     };
   },
 
-  _addEntryColumn(cols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots) {
+  _addEntryColumn(cols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots, rec) {
     const entryLabel = startIdx === 0 ? "NOW" : "START";
     const entryTime = startIdx === 0 
       ? weatherObj.lastUpdated 
@@ -902,16 +901,14 @@ const SituationReportPresenter = {
 
     const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
 
-    if (startIdx === 0) {
-      // Check if "NOW" is the recommended start to add tactical badge info directly
-      const rec = this._findRecommendedSlots(weatherObj, startIdx, missionWindow.type, isHighIntensity, weatherObj.tzOffset || 0);
-      const isIdeal = rec.start && Math.abs(rec.start.dt - check.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
-      
-      const badge = isIdeal ? "🚀 BEST START" : null;
-      const explanation = isIdeal ? rec.startExplanation : null;
-      
-      cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime, badge, explanation));
-    }
+    // Check if this entry slot matches recommended start/return to add badge
+    const isIdealStart = rec.start && Math.abs(rec.start.dt - check.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+    const isIdealReturn = rec.return && Math.abs(rec.return.dt - check.dt) < 1800;
+
+    const badge = isIdealStart ? "🚀 BEST START" : (isIdealReturn ? "🏁 BEST FINISH" : null);
+    const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
+
+    cols.push(this._createBriefingColumn(entryLabel, dateLabels[0]?.date || "??", check, isCurrentlyNight, dayForEntry, alertsWithSlots, isHighIntensity, entryTime, badge, explanation));
   },
 
   _addTacticalSlots(cols, weatherObj, rec, checkDt, isHighIntensity, alertsWithSlots) {
@@ -936,25 +933,44 @@ const SituationReportPresenter = {
     }
   },
 
-  _addMissionContextSlots(cols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, checkDt) {
+  _addMissionContextSlots(cols, weatherObj, durationHours, startIdx, dateLabels, isHighIntensity, alertsWithSlots, checkDt, rec) {
     if (durationHours <= 6) {
       const lastSlot = weatherObj.missionSlots[weatherObj.missionSlots.length - 1];
       const isDupe = lastSlot && cols.some(col => Math.abs((col.dt || 0) - lastSlot.dt) < 1800);
       if (lastSlot && lastSlot.dt !== checkDt && !isDupe) {
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
-        cols.push(this._createBriefingColumn("RETURN", dateLabels[0]?.date || "??", lastSlot, isReturnNight, sDay, alertsWithSlots, isHighIntensity));
+
+        // Merge tactical badge
+        const isIdealStart = rec.start && Math.abs(rec.start.dt - lastSlot.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+        const isIdealReturn = rec.return && Math.abs(rec.return.dt - lastSlot.dt) < 1800;
+        const badge = isIdealStart ? "🚀 BEST START" : (isIdealReturn ? "🏁 BEST FINISH" : null);
+        const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
+
+        cols.push(this._createBriefingColumn("RETURN", dateLabels[0]?.date || "??", lastSlot, isReturnNight, sDay, alertsWithSlots, isHighIntensity, null, badge, explanation));
       }
     } else {
       dateLabels.forEach(dLabel => {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
         if (!day) return;
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
+        
         if (!cols.some(c => Math.abs((c.dt || 0) - day.peak.dt) < 1800)) {
-          cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime));
+          // MAX Slot - check for badge merge
+          const isIdealStart = rec.start && Math.abs(rec.start.dt - day.peak.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+          const isIdealReturn = rec.return && Math.abs(rec.return.dt - day.peak.dt) < 1800;
+          const badge = isIdealStart ? "🚀 BEST START" : (isIdealReturn ? "🏁 BEST FINISH" : null);
+          const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
+          cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime, badge, explanation));
         }
+        
         if (!cols.some(c => Math.abs((c.dt || 0) - day.cold.dt) < 1800)) {
-          cols.push(this._createBriefingColumn(`${dayName} MIN`, dLabel.date, day.cold, true, day, alertsWithSlots, isHighIntensity, day.coldTime));
+          // MIN Slot - check for badge merge
+          const isIdealStart = rec.start && Math.abs(rec.start.dt - day.cold.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+          const isIdealReturn = rec.return && Math.abs(rec.return.dt - day.cold.dt) < 1800;
+          const badge = isIdealStart ? "🚀 BEST START" : (isIdealReturn ? "🏁 BEST FINISH" : null);
+          const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
+          cols.push(this._createBriefingColumn(`${dayName} MIN`, dLabel.date, day.cold, true, day, alertsWithSlots, isHighIntensity, day.coldTime, badge, explanation));
         }
       });
     }
