@@ -242,8 +242,8 @@ const MissionWindowService = {
    */
   getDayReturnBounds(startDt, sunsetDt) {
     return {
-      min: Math.max(startDt + 3600, sunsetDt - (1 * 3600)), // At least 1h after start, up to 1h before sunset
-      max: sunsetDt - (1 * 3600) // At least 1h before sunset
+      min: Math.max(startDt + 3600, sunsetDt - (3 * 3600)), // Suggest returning in the 3h to 1h window before sunset
+      max: sunsetDt - (1 * 3600) 
     };
   },
 
