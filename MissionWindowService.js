@@ -3,6 +3,15 @@
  * and durations based on selected start dates and trip types.
  */
 const MissionWindowService = {
+  TYPES: {
+    QUICK: 'quick',
+    DAY: 'day',
+    OVERNIGHT: 'overnight'
+  },
+
+  // Tactical boundaries for mission start recommendations
+  RECOMMENDED_START_CUTOFF_HOUR: 16, // 4 PM local time
+
   START_DATE_OPTIONS: [
     { value: '0', label: 'Today', icon: '🗓️' },
     { value: '1', label: 'Tomorrow', icon: '⏭️' },
@@ -33,7 +42,7 @@ const MissionWindowService = {
     const label = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
     let durationLabel = label.toUpperCase();
     
-    if (idx !== 0 && durationType === 'quick') durationLabel = "QUICK TRIP";
+    if (idx !== 0 && durationType === this.TYPES.QUICK) durationLabel = "QUICK TRIP";
     
     return {
       type: durationType,
@@ -78,7 +87,7 @@ const MissionWindowService = {
    */
   getDurationHours(startIdx, durationType) {
     const idx = parseInt(startIdx) || 0;
-    if (durationType === 'quick') {
+    if (durationType === this.TYPES.QUICK) {
       return 4; // Standard 4-hour window for quick trips
     }
 
@@ -91,19 +100,19 @@ const MissionWindowService = {
       endOfToday.setHours(23, 59, 59, 999);
       const endOfTodayTs = Math.floor(endOfToday.getTime() / 1000);
       
-      if (durationType === 'day') {
+      if (durationType === this.TYPES.DAY) {
         // "Rest of day": From this moment until midnight
         return Math.max(1, Math.ceil((endOfTodayTs - nowTs) / 3600));
       }
-      if (durationType === 'overnight') {
+      if (durationType === this.TYPES.OVERNIGHT) {
         // "Overnight" (Now + remainder of today + all of tomorrow)
         return Math.ceil(((endOfTodayTs + 86400) - nowTs) / 3600);
       }
     } else {
       // Logic for "Tomorrow" / "Day After": "Now" is ignored.
       // Durations are fixed blocks starting from 00:00.
-      if (durationType === 'day') return 24; // "Full day" (00:00 to 23:59)
-      if (durationType === 'overnight') return 48; // "Overnight" (2 full days)
+      if (durationType === this.TYPES.DAY) return 24; // "Full day" (00:00 to 23:59)
+      if (durationType === this.TYPES.OVERNIGHT) return 48; // "Overnight" (2 full days)
     }
 
     return 4; // Fallback
@@ -124,8 +133,8 @@ const MissionWindowService = {
 
     // Determine the logical days to analyze based on mission duration.
     let dayLimit = 1;
-    if (missionWindow.type === 'overnight') dayLimit = 2;
-    else if (missionWindow.type === 'manual' || !['quick', 'day'].includes(missionWindow.type)) dayLimit = 3;
+    if (missionWindow.type === this.TYPES.OVERNIGHT) dayLimit = 2;
+    else if (missionWindow.type === 'manual' || ![this.TYPES.QUICK, this.TYPES.DAY].includes(missionWindow.type)) dayLimit = 3;
 
     // Filter to only include days that are actually part of the mission window
     const activeMissionDays = weatherDays.slice(missionWindow.startIdx, missionWindow.startIdx + dayLimit);
@@ -178,8 +187,8 @@ const MissionWindowService = {
     if (idx > 0) return this.DURATION_OPTIONS;
 
     return this.DURATION_OPTIONS.filter(option => {
-      if (option.value === 'day') return currentHour < 20; 
-      if (option.value === 'overnight') return currentHour < 22;
+      if (option.value === this.TYPES.DAY) return currentHour < 20; 
+      if (option.value === this.TYPES.OVERNIGHT) return currentHour < 22;
       return true;
     });
   },
@@ -205,6 +214,37 @@ const MissionWindowService = {
     
     if (diffDays < 0) return null; // Trip has passed
     return Math.min(diffDays, 2).toString();
+  },
+
+  /**
+   * Resolves the absolute earliest a mission recommendation can start.
+   * For Today, it respects the current clock; for future, it anchors to sunrise.
+   */
+  getEarliestRecommendationStart(startIdx, dayData, weatherDt) {
+    const anchorNow = Math.floor(Date.now() / 1000);
+    return (startIdx === 0) ? Math.max(weatherDt || 0, anchorNow) : dayData.sunriseRaw;
+  },
+
+  /**
+   * Returns the timestamp bounds for a quick trip return suggestion.
+   * Target duration: 1 to 3 hours.
+   */
+  getQuickTripReturnBounds(startDt) {
+    return {
+      min: startDt + (1 * 3600),
+      max: startDt + (3 * 3600)
+    };
+  },
+
+  /**
+   * Returns the timestamp bounds for a day trip return suggestion.
+   * Suggests returning a few hours (1) before sunset.
+   */
+  getDayReturnBounds(startDt, sunsetDt) {
+    return {
+      min: Math.max(startDt + 3600, sunsetDt - (1 * 3600)), // At least 1h after start, up to 1h before sunset
+      max: sunsetDt - (1 * 3600) // At least 1h before sunset
+    };
   },
 
   getTodayString() {
