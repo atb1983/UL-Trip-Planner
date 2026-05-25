@@ -1080,12 +1080,10 @@ const SituationReportPresenter = {
     };
 
     // Find Recommended Start: Best window between sunrise (or now) and late afternoon
-    const anchorNow = Math.floor(Date.now() / 1000);
-    // Ensure the floor is the actual clock time to prevent recommending past slots from a cached weather object
-    const earliestAllowed = (startIdx === 0) ? Math.max(weatherObj.dt || 0, anchorNow) : day.sunriseRaw;
+    const earliestAllowed = MissionWindowService.getEarliestRecommendationStart(startIdx, day, weatherObj.dt);
 
     // Candidates for start: post-sunrise (or post-now) and generally before evening
-    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= 16);
+    const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= MissionWindowService.RECOMMENDED_START_CUTOFF_HOUR);
     
     const bestStart = (startCandidates.length > 0) 
       ? startCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev)
@@ -1093,18 +1091,17 @@ const SituationReportPresenter = {
 
     let bestReturn = null;
     if (bestStart) {
-      if (durationType === 'quick') {
-        // Quick trip: target a 3-5 hour duration window
-        const targetEnd = bestStart.dt + (4 * 3600);
-        const returnCandidates = daySlots.filter(s => s.dt >= targetEnd && s.dt <= targetEnd + (3 * 3600));
-        if (returnCandidates.length > 0) {
-          bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
-        }
+      let bounds = null;
+
+      if (durationType === MissionWindowService.TYPES.QUICK) {
+        bounds = MissionWindowService.getQuickTripReturnBounds(bestStart.dt);
       } else {
-        // Full day: suggest returning in the afternoon window prior to sunset.
-        // If Today, we relax the 6-hour minimum if sunset is approaching.
-        const minGap = startIdx === 0 ? Math.min(6 * 3600, (day.sunsetRaw - bestStart.dt) * 0.7) : 6 * 3600;
-        const returnCandidates = daySlots.filter(s => (s.dt - bestStart.dt) >= minGap && s.dt <= day.sunsetRaw);
+        // For Day and other extended trips, suggest a return relative to the start day's sunset
+        bounds = MissionWindowService.getDayReturnBounds(bestStart.dt, day.sunsetRaw);
+      }
+
+      if (bounds) {
+        const returnCandidates = daySlots.filter(s => s.dt >= bounds.min && s.dt <= bounds.max);
         if (returnCandidates.length > 0) {
           bestReturn = returnCandidates.reduce((prev, curr) => scoreSlot(curr) > scoreSlot(prev) ? curr : prev);
         }
