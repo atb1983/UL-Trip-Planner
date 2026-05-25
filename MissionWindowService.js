@@ -3,9 +3,21 @@
  * and durations based on selected start dates and trip types.
  */
 const MissionWindowService = {
+  START_DATE_OPTIONS: [
+    { value: '0', label: 'Today', icon: '🗓️' },
+    { value: '1', label: 'Tomorrow', icon: '⏭️' },
+    { value: '2', label: 'Day After', icon: '📅' }
+  ],
+
+  DURATION_OPTIONS: [
+    { value: 'quick', label: 'Quick', sub: '1-3 hours', icon: '⚡' },
+    { value: 'day', label: 'Full Day', sub: 'Single Sun', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+    { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
+  ],
+
   /**
    * Creates a centralized mission window object.
-   * @param {number|string} startIdx - 0 (Now), 1 (Tomorrow), 2 (Day After).
+   * @param {number|string} startIdx - Index for START_DATE_OPTIONS.
    * @param {string} durationType - 'quick', 'day', 'overnight'.
    * @returns {Object} The mission window configuration.
    */
@@ -14,24 +26,19 @@ const MissionWindowService = {
     const startTs = this.getStartTime(idx);
     const durationHours = this.getDurationHours(idx, durationType);
     
-    const labels = ["TODAY", "TOMORROW", "DAY AFTER"];
+    const startOpt = this.START_DATE_OPTIONS[idx] || { label: "FUTURE" };
+    const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
 
-    // Determine the descriptive duration label based on the start context
-    let durationLabel = "";
-    if (idx === 0) {
-      if (durationType === 'quick') durationLabel = "QUICK";
-      else if (durationType === 'day') durationLabel = "REST OF THE DAY";
-      else if (durationType === 'overnight') durationLabel = "OVERNIGHT";
-    } else {
-      if (durationType === 'quick') durationLabel = "QUICK TRIP";
-      else if (durationType === 'day') durationLabel = "FULL DAY";
-      else if (durationType === 'overnight') durationLabel = "OVERNIGHT";
-    }
+    // Determine the descriptive duration label using contextual metadata
+    const label = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
+    let durationLabel = label.toUpperCase();
+    
+    if (idx !== 0 && durationType === 'quick') durationLabel = "QUICK TRIP";
     
     return {
       type: durationType,
       startIdx: idx,
-      label: labels[idx] || "FUTURE",
+      label: startOpt.label.toUpperCase(),
       durationLabel: durationLabel,
       start: startTs,
       durationHours: durationHours,
@@ -150,5 +157,37 @@ const MissionWindowService = {
     }
 
     return { nightMinsByDay, visibilityDetail, isNightMission, nightMinutes };
+  }
+};
+
+  /**
+   * Returns a filtered list of duration options based on the selected start date and current time.
+   * This prevents showing impractical options like "Full Day" if starting very late today.
+   * @param {number|string} startIdx - The selected start date index (0 for Today, 1 for Tomorrow, etc.).
+   * @returns {Array<Object>} An array of available duration options.
+   */
+  getAvailableDurationOptions(startIdx) {
+    const idx = parseInt(startIdx) || 0;
+    const now = new Date();
+    const currentHour = now.getHours();
+
+    // If starting on a future day, all options are generally available as they start at midnight.
+    if (idx > 0) {
+      return this.DURATION_OPTIONS;
+    }
+
+    // Logic for "Today" (idx === 0)
+    return this.DURATION_OPTIONS.filter(option => {
+      switch (option.value) {
+        case 'quick':
+          return true; // Quick trips are always possible.
+        case 'day':
+          return currentHour < 20; // "Full Day" (Rest of Day) is viable if before 8 PM.
+        case 'overnight':
+          return currentHour < 22; // "Overnight" is viable if before 10 PM.
+        default:
+          return true; // Include any other custom durations by default.
+      }
+    });
   }
 };
