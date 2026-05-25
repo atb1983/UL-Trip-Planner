@@ -183,6 +183,18 @@ const WeatherProcessingService = {
     };
   },
 
+  /**
+   * Resolves the most representative weather slot for a given day index.
+   * For Today (0), it uses the current weather.
+   * For Future days, it uses the daily peak (typically the high temp).
+   */
+  getRepresentativeSlot(weatherObj, startIdx) {
+    if (!weatherObj) return null;
+    const idx = parseInt(startIdx) || 0;
+    if (idx === 0) return weatherObj.current || (weatherObj.days?.[0]?.start);
+    return weatherObj.days?.[idx]?.peak || null;
+  },
+
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain), hum = parseInt(slot.humidity || 0);

@@ -222,10 +222,10 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false) {
  * Sub-Renderer: Weather Section
  */
 function _renderCardWeather(r) {
-  if (!r.weather?.current) return '';
-  const cur = r.weather.current;
-  const isNight = window.globalIsNight ? window.globalIsNight(r.weather) : false;
-  const tempVal = Math.round(cur.temp);
+  const rep = r.briefing?.representativeWeather;
+  if (!rep) return '';
+
+  const tempVal = Math.round(rep.temp);
   const tempStyle = window.globalColorUtils.getWeatherMetricStyle('temp', tempVal, r.thresholds, r.theme.PALETTE);
   const tempColor = tempStyle.color;
   const tempWeight = tempStyle.fontWeight;
@@ -239,7 +239,7 @@ function _renderCardWeather(r) {
         ${window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '42px', '', 'tooltip-right')}
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
-        <span style="font-size: 24px; color: ${tempColor}; font-weight: ${tempWeight};">${tempVal}° ${cur.condition}</span>
+        <span style="font-size: 24px; color: ${tempColor}; font-weight: ${tempWeight};">${tempVal}° ${rep.condition}</span>
         ${r.weather.moonPhase !== undefined ? `
           <div style="display: flex; justify-content: flex-end;">
             <span class="has-tooltip" onclick="globalOpenLunarForecast(event, this, '${(r.weather?.location || r.cityInput || "").replace(/'/g, "\\'")}')" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; cursor: pointer;">

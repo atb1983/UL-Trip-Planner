@@ -227,13 +227,16 @@ function _updateBasicUI(r) { // Global function
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
     globalRenderChecklist(r.essentialsList, r.gearCategories); // No change here
   const updateInfoEl = document.getElementById('out-update-info');
+  const startIdx = parseInt(r.startDate) || 0;
+
   if (window.isMissionLocked && r.deployedAt) {
     updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
   } else {
     updateInfoEl.innerHTML = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
   }
  
-  // Swap legacy briefing with enhanced shared component
+  const repTemp = r.briefing?.representativeWeather?.temp;
+
   const briefingContainer = document.getElementById('out-briefing');
   const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { 
@@ -247,7 +250,7 @@ function _updateBasicUI(r) { // Global function
     const outHead = document.getElementById('out-head');
     if (outHead) {
       const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
-      const tempText = (hasW && w.current) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(w.current.temp)}°C</span>` : '';
+      const tempText = (repTemp !== undefined) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(repTemp)}°C</span>` : '';
 
       // Check for Simulation Mode via the briefing metadata
       const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
@@ -391,10 +394,8 @@ function globalUpdateWeatherCard(r) {
     }
   }
 
-  if (snapshotIcon && r.briefing?.currentWeather) {
-    snapshotIcon.innerHTML = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '36px', '', 'tooltip-right');
-  }
-  if (snapshotTemp && r.briefing?.currentWeather) snapshotTemp.innerText = Math.round(r.briefing.currentWeather.temp) + '°C';
+  // Snapshot: Synchronize minimized card header with representative conditions
+  window.globalUpdateWeatherSnapshot(r, 'weather-snapshot-temp', 'weather-snapshot-icon');
 
   // Thematic Background
   const imgUrl = globalGetWeatherBackground(w.current?.condition);
