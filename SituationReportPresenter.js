@@ -1047,7 +1047,7 @@ const SituationReportPresenter = {
 
     // Use the full hourly forecast for that day to find the best window
     const daySlots = (day.hourly || []).map(h => ({ ...h.slot, dt: h.dt }));
-    if (daySlots.length === 0) return { start: null, return: null };
+    if (daySlots.length === 0 && startIdx !== 0) return { start: null, return: null };
 
     const scoreSlot = (s) => {
       let score = 100;
@@ -1089,7 +1089,7 @@ const SituationReportPresenter = {
       ? startCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev)
       : null;
 
-    const bestStart = bestStartObj?.slot || (startIdx > 0 ? daySlots.find(s => s.dt >= day.sunriseRaw) : null);
+    const bestStart = bestStartObj?.slot || (startIdx === 0 ? weatherObj.current : (daySlots.find(s => s.dt >= day.sunriseRaw) || null));
     const startExplanation = bestStartObj?.explanation || "Standard mission start window.";
 
     let bestReturn = null, returnExplanation = null;
