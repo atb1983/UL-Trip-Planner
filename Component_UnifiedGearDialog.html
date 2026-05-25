@@ -53,8 +53,9 @@ const UNIFIED_SUBCATEGORY_MAP = {
   ]
 };
 
-let _unifiedState = { // Changed to let, as it's internal state
+window._unifiedState = {
   mode: 'create', // 'view', 'edit', 'create'
+  currentStep: 1,
   sourceEl: null,
   data: {
     id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
@@ -75,6 +76,7 @@ function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = 
   // 1. Initialize State
   window._unifiedState = {
     mode: mode, // 'view', 'edit', 'create'
+    currentStep: mode === 'create' ? 1 : 3, // Skip to details for editing
     sourceEl: (source instanceof HTMLElement) ? source : null,
     data: {
       id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
