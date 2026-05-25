@@ -450,7 +450,7 @@ const AdviceModules = {
       const isSpain = country === "ES" || (ctx.cityInput || "").toLowerCase().includes("spain");
 
       if (isSpain) {
-        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA", THEME.SEMANTIC.CRITICAL, 2, false);
+        ctx.add("Wild camping is strictly forbidden in Spanish National Parks (Picos de Europa, Sierra Nevada, Ordesa, Doñana). Respect regional laws to avoid heavy fines.", "warning", "🚫 PROHIBITED AREA", THEME.SEMANTIC.WARNING, 1, false);
       }
       ctx.add("Discreet camping: Arrive at dusk, depart at dawn. Ensure you blend into the surroundings and stay away from skyline views. Leave no trace.", "tip", "🥷 DISCREET CAMPING", THEME.SEMANTIC.INFO);
       ctx.add("Pack out all waste, including food scraps and toilet paper. Bury human waste at least 6 inches deep and 200 feet from water sources.", "tip", "♻️ LEAVE NO TRACE", THEME.SEMANTIC.INFO);
@@ -465,7 +465,7 @@ const AdviceModules = {
       if (ctx.isNight) {
         ctx.add("Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", "tip", "🔦 LIGHT AWARENESS", THEME.SEMANTIC.INFO);
         ctx.add("Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", "tip", "⛺ SITE DISCRETION", THEME.SEMANTIC.INFO);
-        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES", THEME.SEMANTIC.CRITICAL, 2, false);
+        ctx.add("Strictly no fires. Use a small gas stove for cooking or cold soak to maintain a low impact.", "warning", "🚫 NO FIRES", THEME.SEMANTIC.WARNING, 1, false);
         pool.push({ text: "Light awareness: Use red-light mode on your headlamp to preserve night vision and keep your presence low-profile.", type: "tip", title: "🔦 LIGHT AWARENESS", color: THEME.SEMANTIC.INFO });
         pool.push({ text: "Avoid setting up near rural tracks; these are often used by farmers or rangers in the very early morning hours.", type: "tip", title: "⛺ SITE DISCRETION", color: THEME.SEMANTIC.INFO });
       }

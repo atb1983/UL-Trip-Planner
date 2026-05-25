@@ -157,37 +157,49 @@ const MissionWindowService = {
     }
 
     return { nightMinsByDay, visibilityDetail, isNightMission, nightMinutes };
-  }
-};
+  },
 
   /**
    * Returns a filtered list of duration options based on the selected start date and current time.
-   * This prevents showing impractical options like "Full Day" if starting very late today.
-   * @param {number|string} startIdx - The selected start date index (0 for Today, 1 for Tomorrow, etc.).
-   * @returns {Array<Object>} An array of available duration options.
    */
   getAvailableDurationOptions(startIdx) {
     const idx = parseInt(startIdx) || 0;
     const now = new Date();
     const currentHour = now.getHours();
 
-    // If starting on a future day, all options are generally available as they start at midnight.
-    if (idx > 0) {
-      return this.DURATION_OPTIONS;
-    }
+    if (idx > 0) return this.DURATION_OPTIONS;
 
-    // Logic for "Today" (idx === 0)
     return this.DURATION_OPTIONS.filter(option => {
-      switch (option.value) {
-        case 'quick':
-          return true; // Quick trips are always possible.
-        case 'day':
-          return currentHour < 20; // "Full Day" (Rest of Day) is viable if before 8 PM.
-        case 'overnight':
-          return currentHour < 22; // "Overnight" is viable if before 10 PM.
-        default:
-          return true; // Include any other custom durations by default.
-      }
+      if (option.value === 'day') return currentHour < 20; 
+      if (option.value === 'overnight') return currentHour < 22;
+      return true;
     });
-  }
+  },
+
+  /**
+   * Recalculates a saved relative index based on how much time has passed since the draft was saved.
+   * @returns {string|null} The new index ('0', '1', '2') or null if the trip is now in the past.
+   */
+  reanchorStart(savedIdx, savedTodayStr) {
+    if (!savedTodayStr) return savedIdx;
+    
+    const idx = parseInt(savedIdx) || 0;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    
+    const [y, m, d] = savedTodayStr.split('-').map(Number);
+    const savedToday = new Date(y, m - 1, d, 0, 0, 0, 0);
+    
+    const targetDate = new Date(savedToday);
+    targetDate.setDate(targetDate.getDate() + idx);
+    
+    const diffDays = Math.round((targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 0) return null; // Trip has passed
+    return Math.min(diffDays, 2).toString();
+  },
+
+  getTodayString() {
+    return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    }
 };
