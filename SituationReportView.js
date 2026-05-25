@@ -141,10 +141,15 @@ const SituationReportView = {
    * Optionally appends the "Time Window" status banner if daylightRemaining is provided.
    * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
    */
-  renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", extraClasses = "") {
+  renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", extraClasses = "", tooltipHtml = "") {
     const emoji = globalGetWeatherEmoji(condition, false, temp);
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown, extraClasses);
     
+    if (tooltipHtml) {
+      // Wrap in tooltip container with specific positioning for the briefing grid
+      iconHtml = `<div class="has-tooltip" style="position: relative; display: inline-flex;">${iconHtml}<div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 125%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipHtml}</div></div>`;
+    }
+
     if (daylightRemaining) {
       return iconHtml + this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
     }
@@ -539,20 +544,25 @@ const SituationReportView = {
     const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
     const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
     const tacticalBadge = c.badge ? `<div style="position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: ${accent}; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 5px; white-space: nowrap; z-index: 20; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2);">${c.badge}</div>` : "";
-    const tooltipContentHtml = globalWeatherTooltip(c.dayContext, c.forecastSummary);
+
+    let tooltipContentHtml = globalWeatherTooltip(c.dayContext, c.forecastSummary);
+    if (c.recExplanation) {
+      tooltipContentHtml = `<div style="margin-bottom: 10px; padding: 8px; background: rgba(52, 152, 219, 0.15); border-radius: 8px; border-left: 3px solid ${accent}; font-size: 11px; line-height: 1.4;">` +
+                           `<div style="font-weight: 900; color: ${accent}; font-size: 9px; text-transform: uppercase; margin-bottom: 4px;">🎯 Tactical Insight</div>` +
+                           `${c.recExplanation}</div>` + tooltipContentHtml;
+    }
 
     return `
-      <div class="weather-briefing-col dashboard-card-animate has-tooltip ${isNow ? 'is-now' : ''}"
+      <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}"
            onmouseenter="this.classList.add('hover-active')"
            onmouseleave="this.classList.remove('hover-active')"
            style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-        <div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipContentHtml}</div>
         ${hazardBadge}
         ${tacticalBadge}
         <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
         <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
-        <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">
-          ${globalRenderWeatherIconForPlan(c.condition, c.isNight, isAdaptive ? '34px' : '26px', tVal, 'tooltip-bottom')}
+        <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; position: relative;">
+          ${globalRenderWeatherIconForPlan(c.condition, c.isNight, isAdaptive ? '34px' : '26px', tVal, '', false, '', tooltipContentHtml)}
         </div>
         <div style="height: ${isAdaptive ? '32px' : '26px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">
           ${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}
