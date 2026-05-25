@@ -473,7 +473,6 @@ const SituationReportView = {
    * Renders a dynamic weather grid for the briefing card.
    */
   renderWeatherBriefingGrid(cols) {
-    // No change here
     if (!cols || cols.length === 0) return "";
 
     const isAdaptive = cols.length <= 3;
@@ -490,64 +489,82 @@ const SituationReportView = {
 
     let lastDate = null;
     cols.forEach((c, i) => {
-      const isNow = c.label === "NOW" || c.label === "START";
-
-      // Granular Metric Parsing and Styling
-      const tVal = parseInt(c.temp.match(/-?\d+/)?.[0] || 0);
-      const fVal = parseInt(c.feel.match(/-?\d+/)?.[0] || 0);
-      const wVal = parseInt(c.wind.match(/-?\d+/)?.[0] || 0);
-      const rVal = parseInt(c.rain.match(/-?\d+/)?.[0] || 0);
-      const hVal = parseInt(c.hum.match(/-?\d+/)?.[0] || 0);
-
-      // Day Boundary Logic: Add a distinct separator when the date changes between columns
       const isNewDay = lastDate && c.date !== lastDate;
       lastDate = c.date;
-
-      const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px; margin-left: 12px;' : (i < cols.length - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
-      const opacity = isNow ? '1' : '0.85';
-      
-      // Color Grading based on column context
-      let colBg = 'rgba(0,0,0,0.2)'; // Default to a slightly opaque dark background
-      if (isNow) colBg = `${THEME.PALETTE.GREEN}33`; // Increased alpha
-      else if (c.label.includes("MAX")) colBg = `${THEME.PALETTE.GOLD}22`; // Increased alpha
-      else if (c.label.includes("REC.")) colBg = `${THEME.PALETTE.BLUE_MAIN}22`; // Distinct color for recommendations
-      else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = `${THEME.PALETTE.PURPLE_SOFT}22`; // Increased alpha
-
-      const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("REC.") ? THEME.PALETTE.BLUE_MAIN : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color)));
-      const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
-      const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
-      const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
-      
-      const tooltipContentHtml = globalWeatherTooltip(c.dayContext, c.forecastSummary);
-
-      html += `
-        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${isNow ? 'is-now' : ''}"
-             onmouseenter="this.classList.add('hover-active')"
-             onmouseleave="this.classList.remove('hover-active')"
-             style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-          <div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipContentHtml}</div>
-          ${hazardBadge}
-          <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
-          <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
-          <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">
-            ${globalRenderWeatherIconForPlan(c.condition, c.isNight, isAdaptive ? '34px' : '26px', tVal, 'tooltip-bottom')}
-          </div>
-          <div style="height: ${isAdaptive ? '32px' : '26px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">
-            ${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}
-          </div>
-          <div style="height: 18px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
-            ${this.renderWeatherMetric(fVal, 'feel', { label: 'Feels ', suffix: '°C', extraStyle: 'font-size: 11px; opacity: 0.6; font-style: italic;', iconStyle: 'font-size: 8px;' })}
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
-            <div>${this.renderWeatherMetric(wVal, 'wind', { label: '💨 ', suffix: 'km/h' })}</div>
-            <div>${this.renderWeatherMetric(rVal, 'rain', { label: '🌧️ ', suffix: '%' })}</div>
-            <div>${this.renderWeatherMetric(hVal, 'hum', { label: '💧 ', suffix: '%' })}</div>
-          </div>          
-        </div>`;
+      html += this._renderBriefingColumn(c, i, cols.length, isAdaptive, isNewDay);
     });
 
     html += `</div></div>`;
-    html += `<style>
+    html += this._getBriefingGridStyles();
+    html += this._getWeatherBriefingDragScript();
+    return html;
+  },
+
+  /**
+   * Helper to determine the theme (colors/accents) for a briefing column based on context.
+   */
+  _getBriefingColumnTheme(c, isNow) {
+    let colBg = 'rgba(0,0,0,0.2)';
+    if (isNow) colBg = `${THEME.PALETTE.GREEN}33`;
+    else if (c.label.includes("MAX")) colBg = `${THEME.PALETTE.GOLD}22`;
+    else if (c.label.includes("REC.")) colBg = `${THEME.PALETTE.BLUE_MAIN}22`;
+    else if (c.label.includes("MIN") || c.label.includes("RETURN")) colBg = `${THEME.PALETTE.PURPLE_SOFT}22`;
+
+    const accent = isNow ? THEME.PALETTE.GREEN : (c.label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : (c.label.includes("REC.") ? THEME.PALETTE.BLUE_MAIN : (c.label.includes("MIN") ? THEME.PALETTE.PURPLE_SOFT : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color)));
+
+    return { colBg, accent };
+  },
+
+  /**
+   * Renders an individual column for the weather briefing grid.
+   */
+  _renderBriefingColumn(c, i, total, isAdaptive, isNewDay) {
+    const isNow = c.label === "NOW" || c.label === "START";
+    const { colBg, accent } = this._getBriefingColumnTheme(c, isNow);
+    
+    const tVal = parseInt(c.temp.match(/-?\d+/)?.[0] || 0);
+    const fVal = parseInt(c.feel.match(/-?\d+/)?.[0] || 0);
+    const wVal = parseInt(c.wind.match(/-?\d+/)?.[0] || 0);
+    const rVal = parseInt(c.rain.match(/-?\d+/)?.[0] || 0);
+    const hVal = parseInt(c.hum.match(/-?\d+/)?.[0] || 0);
+
+    const borderStyle = isNewDay ? 'border-left: 2px solid rgba(52, 152, 219, 0.3); padding-left: 12px; margin-left: 12px;' : (i < total - 1 ? 'border-right: 1px solid rgba(255,255,255,0.08);' : '');
+    const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
+    const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
+    const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
+    const tooltipContentHtml = globalWeatherTooltip(c.dayContext, c.forecastSummary);
+
+    return `
+      <div class="weather-briefing-col dashboard-card-animate has-tooltip ${isNow ? 'is-now' : ''}"
+           onmouseenter="this.classList.add('hover-active')"
+           onmouseleave="this.classList.remove('hover-active')"
+           style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+        <div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipContentHtml}</div>
+        ${hazardBadge}
+        <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
+        <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
+        <div style="height: ${isAdaptive ? '44px' : '36px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 4px;">
+          ${globalRenderWeatherIconForPlan(c.condition, c.isNight, isAdaptive ? '34px' : '26px', tVal, 'tooltip-bottom')}
+        </div>
+        <div style="height: ${isAdaptive ? '32px' : '26px'}; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">
+          ${this.renderWeatherMetric(tVal, 'temp', { suffix: '°C', extraStyle: `font-size: ${isAdaptive ? '23px' : '19px'}; font-weight: 800;`, iconStyle: 'font-size: 10px;' })}
+        </div>
+        <div style="height: 18px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+          ${this.renderWeatherMetric(fVal, 'feel', { label: 'Feels ', suffix: '°C', extraStyle: 'font-size: 11px; opacity: 0.6; font-style: italic;', iconStyle: 'font-size: 8px;' })}
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11px; opacity: 0.4; font-family: monospace; line-height: 1.2;">
+          <div>${this.renderWeatherMetric(wVal, 'wind', { label: '💨 ', suffix: 'km/h' })}</div>
+          <div>${this.renderWeatherMetric(rVal, 'rain', { label: '🌧️ ', suffix: '%' })}</div>
+          <div>${this.renderWeatherMetric(hVal, 'hum', { label: '💧 ', suffix: '%' })}</div>
+        </div>          
+      </div>`;
+  },
+
+  /**
+   * Returns the CSS styles specifically for the briefing grid.
+   */
+  _getBriefingGridStyles() {
+    return `<style>
       .weather-briefing-col {
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
       }
@@ -575,9 +592,6 @@ const SituationReportView = {
         border-color: rgba(255, 255, 255, 0.3) !important;
       }
     </style>`;
-    
-    html += this._getWeatherBriefingDragScript(); // Inject the drag-to-scroll script
-    return html;
   },
 
   /**
