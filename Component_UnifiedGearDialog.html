@@ -660,14 +660,23 @@ if (!window._unifiedDialogListenerAttached) {
   .unified-editor-container { animation: tabFadeIn 0.4s ease-out; }
   
   .editor-card-preview {
-    background: rgba(255,255,255,0.04);
+    /* Existing styles */
+    /* background: rgba(255,255,255,0.04); */
     padding: 20px;
     border-radius: 16px;
     box-shadow: 0 15px 50px rgba(0,0,0,0.7);
-    border: 1px solid rgba(255,255,255,0.12);
+    /* border: 1px solid rgba(255,255,255,0.12); */
     position: relative;
     overflow: hidden;
-    background-image: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+    /* background-image: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 100%); */
+
+    /* Wireframe Theme */
+    background: linear-gradient(180deg, rgba(10,10,10,0.95) 0%, rgba(0,0,0,0.98) 100%);
+    border: 1px solid var(--accent); /* Emphasize border with accent color */
+    box-shadow: 0 0 20px rgba(52, 152, 219, 0.3); /* Subtle glow */
+    background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHZpZXdCb3g9IjAgMCAyMCAyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiM0NDQ0NDQiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMjAgMTAuOTk5NzY2N0wxMCAyMEwwIDEwLjk5OTc2NjcgTDEwIDAgWiIvPjwvZz48L2c+PC9zdmc+'); /* Subtle grid pattern */
+    background-size: 20px 20px;
+    background-repeat: repeat;
     transition: border-top-color 0.4s ease, background 0.4s ease;
   }
 
@@ -675,21 +684,32 @@ if (!window._unifiedDialogListenerAttached) {
     width: 100%; 
     font-size: 18px; font-weight: 800; color: #fff !important;
     text-transform: uppercase; letter-spacing: 1px;
-    padding: 10px 12px; outline: none;
-    background-color: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    padding: 10px 12px; outline: none; /* Existing styles */
+    /* background-color: rgba(255, 255, 255, 0.05) !important; */
+    /* border: 1px solid rgba(255, 255, 255, 0.1) !important; */
     border-radius: 8px;
     transition: all 0.3s ease;
     margin-bottom: 5px;
+
+    /* Wireframe Theme */
+    background-color: rgba(0,0,0,0.4) !important;
+    border: 1px solid rgba(52, 152, 219, 0.3) !important;
+    box-shadow: inset 0 0 5px rgba(52, 152, 219, 0.1);
+    font-family: 'Consolas', monospace; /* Techy font */
+    text-transform: none; /* Allow normal casing for names */
+    letter-spacing: 0; /* Normal letter spacing */
   }
   .card-input-name:focus {
-    background-color: rgba(255, 255, 255, 0.1) !important;
+    /* Existing styles */
+    /* background-color: rgba(255, 255, 255, 0.1) !important; */
+    /* border-color: var(--accent) !important; */
+    /* box-shadow: 0 0 15px rgba(52, 152, 219, 0.2); */
+
+    /* Wireframe Theme */
     border-color: var(--accent) !important;
-    box-shadow: 0 0 15px rgba(52, 152, 219, 0.2);
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(52, 152, 219, 0.2);
   }
   .card-input-name::placeholder { color: rgba(255, 255, 255, 0.2); }
-
-
   .card-input-nickname {
     width: 100%; background: transparent; border: none;
     font-size: 13px; color: var(--accent); font-weight: 700;
