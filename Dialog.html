@@ -168,6 +168,42 @@
 
   <script>
     /**
+     * Centralized orchestration for the getGearData RPC.
+     * Pulls all user state from local storage via the globalPreferenceManager
+     * to ensure the server-side processing has a complete context (overrides, settings, checklist).
+     */
+    function globalRefreshMissionData(forceRefresh = false) {
+      const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
+      
+      // Gather client-side state from local storage to adhere to "Source of Truth" policy
+      const overrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {});
+      const settings = { 
+        ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0) 
+      };
+      const packedState = globalPreferenceManager.get(globalPreferenceManager.KEYS.GEAR_CHECKLIST, {});
+      const briefingOrder = []; // Reserved for future UI sequence preferences
+      const answers = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+
+      if (typeof window.showLoader === 'function') window.showLoader();
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (typeof window.globalHandleMissionResult === 'function') window.globalHandleMissionResult(res);
+        })
+        .withFailureHandler(err => {
+          if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
+          else alert("Trip Refresh Failed: " + err.message);
+        })
+        .getGearData(
+          p.activity, p.manualTemp, p.cityInput, p.lat, p.lon, 
+          p.weatherMode, p.sleepMode, p.duration, p.dogComing, 
+          p.userWeight, p.dogWeight, forceRefresh, p.startDate, 
+          p.mockScenario, 
+          overrides, settings, packedState, briefingOrder, answers
+        );
+    }
+
+    /**
      * Global handler for downloading the Trip Summary as a PDF.
      * This function triggers server-side generation of a comprehensive printable report.
      * The "Export Trip" button in Client_ResultDisplay.html should call this function.
@@ -187,9 +223,9 @@
 
       // Inject latest journal draft for PDF inclusion
       const cleanResult = JSON.parse(JSON.stringify(result));
-      const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+      const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
       cleanResult.journal = draft;
-      cleanResult.photoUrl = draft.photoUrl || localStorage.getItem('active_mission_photo_url');
+      cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
 
       google.script.run
         .withSuccessHandler(base64 => {

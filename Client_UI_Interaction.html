@@ -808,14 +808,13 @@ window.globalToggleFavoriteMarker = globalToggleFavoriteMarker;
 /**
  * Persists a location name to the client-side history in localStorage.
  */
-function globalSaveToLocationHistory(name) {
+function globalSaveToLocationHistory(name, lat = null, lon = null) {
   if (!name) return;
   try {
-    let history = JSON.parse(localStorage.getItem('location_history') || '[]');
-    // Remove if exists to move to top, then limit to 5 entries
-    history = history.filter(loc => loc.toLowerCase() !== name.toLowerCase());
-    history.unshift(name);
-    localStorage.setItem('location_history', JSON.stringify(history.slice(0, 5)));
+    let history = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOCATION_HISTORY, []);
+    history = history.filter(loc => (typeof loc === 'string' ? loc : loc.name).toLowerCase() !== name.toLowerCase());
+    history.unshift({ name, lat, lon });
+    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOCATION_HISTORY, history.slice(0, 5));
   } catch (e) { console.warn("Failed to save location history:", e); }
 }
 window.globalSaveToLocationHistory = globalSaveToLocationHistory;

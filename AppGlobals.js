@@ -276,21 +276,9 @@ const SessionService = {
     return "PLAN_" + signature.map(byte => (byte < 0 ? byte + 256 : byte).toString(16).padStart(2, '0')).join('');
   },
 
-  setLocked(isLocked) {
-    const props = PropertiesService.getUserProperties();
-    props.setProperty('IS_TRIP_LOCKED', isLocked ? 'true' : 'false');
-    
-    if (isLocked) {
-      // If locking (committing), set the trip start timestamp if it's missing
-      if (!props.getProperty('TRIP_STARTED_AT')) {
-        const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
-        props.setProperty('TRIP_STARTED_AT', now);
-      }
-    } else {
-      // If trip is unlocked, clear the start timestamp as it's no longer "active"
-      props.deleteProperty('TRIP_STARTED_AT');
-    }
-  },
+  setLocked(isLocked) { /* State managed client-side in globalPreferenceManager */ },
+  getLocked() { return false; },
+  getDeployedAt() { return ''; },
 
   getLocked() {
     return PropertiesService.getUserProperties().getProperty('IS_TRIP_LOCKED') === 'true';
@@ -345,19 +333,7 @@ const PackingService = {
 function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
   try {
     console.log(`> [RPC] Trip Planning: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
-    
-    const props = PropertiesService.getUserProperties();
-    const isLocked = SessionService.getLocked();
-    let forceDueToUnlock = false;
-
-    // Detect if we just unlocked and the data is older than 30 minutes
-    if (!isLocked && props.getProperty('WAS_LOCKED_BEFORE') === 'true' && !forceRefresh) {
-       const lastTs = parseInt(props.getProperty('LAST_RESULT_TS') || '0');
-       if (Date.now() - lastTs > 1800000) { // 30 mins
-         forceDueToUnlock = true;
-       }
-       props.deleteProperty('WAS_LOCKED_BEFORE');
-    }
+    const forceDueToUnlock = false; // Logic moved to client process()
     
     if (forceRefresh) {
       console.log("> [RPC] Force refresh requested. Clearing Trip Lock...");
