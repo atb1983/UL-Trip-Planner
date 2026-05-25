@@ -494,18 +494,18 @@ const SituationReportPresenter = {
 
   _prepareInteractiveGrid(order) {
     const config = {
-      'weather': { html: `<div id="weather-card-placeholder"></div>`, icon: '🌤️' },
-      'insights': { html: `<div id="insight-card-placeholder"></div>`, icon: '🛡️' },
-      'trends': { html: `<div id="environmental-trends-card-placeholder"></div>`, icon: '📈' },
-      'pitch-assistant': { html: `<div id="pitch-assistant-card-placeholder"></div>`, icon: '🏕️' },
-      'sky': { html: `<div id="sky-timeline-card-placeholder"></div>`, icon: '🌌' },
-      'tips': { html: `<div id="advice-tips-card-placeholder"></div>`, icon: '💡' },
-      'inspiration': { html: `<div id="inspiration-card-placeholder"></div>`, icon: '🚀' }
+      'weather': { id: 'weather-card-placeholder', icon: '🌤️' },
+      'insights': { id: 'insight-card-placeholder', icon: '🛡️' },
+      'trends': { id: 'environmental-trends-card-placeholder', icon: '📈' },
+      'pitch-assistant': { id: 'pitch-assistant-card-placeholder', icon: '🏕️' },
+      'sky': { id: 'sky-timeline-card-placeholder', icon: '🌌' },
+      'tips': { id: 'advice-tips-card-placeholder', icon: '💡' },
+      'inspiration': { id: 'inspiration-card-placeholder', icon: '🚀' }
     };
     const sections = [], gridIcons = [];
     order.forEach(key => {
       if (!config[key]) return;
-      sections.push(config[key].html);
+      sections.push(SituationReportView.renderBriefingSkeleton(config[key].id));
       gridIcons.push(config[key].icon);
     });
     return { sections, gridIcons };

@@ -76,7 +76,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   if (category) mainItemTooltipContent += `<br>Category: ${category}`;
   if (isRecommended) mainItemTooltipContent += `<br>🛡️ ${recommendedTooltipText}`;
   if (tempRange) mainItemTooltipContent += `<br>Temp Range: ${tempRange}`;
-  if (imgUrl) mainItemTooltipContent += `<br><img src="${imgUrl}" style="max-width:100px; max-height:100px; margin-top:5px; border-radius:4px;">`;
+  if (imgUrl) mainItemTooltipContent += `<br><img src="${imgUrl}" style="max-width:100px; max-height:100px; margin-top:5px; border-radius:4px;" loading="lazy">`;
 
   // Tooltip for the pack icon
   const packIconActionText = isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item');

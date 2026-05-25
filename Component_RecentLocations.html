@@ -29,8 +29,10 @@ function globalRenderRecentLocationsComponent(containerId) {
   `;
   container.classList.remove('hidden');
 
-
-  google.script.run
+  // Performance: Defer history hydration to free up the thread for immediate input field display.
+  setTimeout(() => {
+    if (container.classList.contains('hidden')) return;
+    google.script.run
     .withSuccessHandler(enrichedLocations => {
       if (enrichedLocations && enrichedLocations.length > 0) {
         // Filter out the current input value to hide it from the "Recent" list if it's already "in use"
@@ -82,6 +84,7 @@ function globalRenderRecentLocationsComponent(containerId) {
       }
     })
     .getEnrichedRecentLocations(coords.lat, coords.lon);
+  }, 350);
 }
 
 /**
