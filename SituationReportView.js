@@ -747,7 +747,9 @@ const SituationReportView = {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
-    const current = weatherObj.current;
+    const startIdx = missionWindow?.startIdx || 0;
+    const rep = WeatherProcessingService.getRepresentativeSlot(weatherObj, startIdx) || weatherObj.current;
+
     const now = Math.floor(Date.now() / 1000);
     const isNightNow = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
     
@@ -777,10 +779,10 @@ const SituationReportView = {
     const currentContext = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px;">
         <div style="display: flex; align-items: center; gap: 12px;">
-          ${globalRenderWeatherIconForPlan(current.condition, isNightNow, '36px', current.temp, '', isCountdown)}
+          ${globalRenderWeatherIconForPlan(rep.condition, (startIdx === 0 ? isNightNow : false), '36px', rep.temp, '', isCountdown)}
           <div style="line-height: 1.1;">
-            <div style="font-size: 20px; font-weight: 900;">${this.renderWeatherMetric(Math.round(current.temp), 'temp', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
-            <div style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
+            <div style="font-size: 20px; font-weight: 900;">${this.renderWeatherMetric(Math.round(rep.temp), 'temp', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
+            <div style="font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(rep.temp, 'temp')}">${rep.condition}</div>
           </div>
         </div>
         <div style="text-align: right;">
