@@ -217,36 +217,9 @@ const ErrorHandler = {
 const SessionService = {
   MAX_RECENT_LOCATIONS: 5, // Define a constant for max recent locations
 
-  saveParams(params) { 
-    if (!params) return;
-    try {
-      const props = PropertiesService.getUserProperties();
-      // Prune heavy properties to stay within PropertiesService limits
-      const safeParams = { ...params };
-      delete safeParams.clientOverrides;
-      delete safeParams.clientPackedState;
-      delete safeParams.clientAnswers;
-
-      // Anchor the draft to an absolute date for future intelligence
-      if (!safeParams.originalToday) {
-        safeParams.originalToday = MissionWindowService.getTodayString();
-      }
-
-      // Update recent locations
-      if (params.cityInput && params.cityInput.trim()) {
-          let recentLocations = this.getRecentLocations();
-          const newLocationName = params.cityInput.trim();
-          // Remove if already exists to move it to the top
-          recentLocations = recentLocations.filter(loc => loc.name.toLowerCase() !== newLocationName.toLowerCase());
-      
-             // Try to include coordinates if available in params (often passed from client state)
-          recentLocations.unshift({ name: newLocationName, lastUsed: Date.now(), lat: params.lat, lon: params.lon });
-          recentLocations = recentLocations.slice(0, this.MAX_RECENT_LOCATIONS); // Keep only the latest N
-
-          props.setProperty('RECENT_LOCATIONS', JSON.stringify(recentLocations));
-      }
-      props.setProperty('LAST_MISSION_PARAMS', JSON.stringify(safeParams));
-    } catch (e) { console.warn("Session save failed:", e.message); }
+  saveParams(params) {
+    // Server-side persistence disabled. 
+    // Params are managed via client-side globalPreferenceManager.
   },
   
   /**
@@ -293,18 +266,8 @@ const SessionService = {
    * Retrieves the list of recently used locations.
    */
   getRecentLocations() {
-    const props = PropertiesService.getUserProperties();
-    const stored = props.getProperty('RECENT_LOCATIONS');
-    try {
-        return stored ? JSON.parse(stored) : [];
-    } catch (e) {
-        console.error("Error parsing RECENT_LOCATIONS:", e.message);
-        return [];
-    }
+    return []; // Handled client-side via globalPreferenceManager.KEYS.LOCATION_HISTORY
   },
-  /**
-   * Internal helper to create a unique fingerprint for a specific mission setup.
-   */
   _generateCacheKey(p) {
     const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
     const rawKey = `${p.activity}_${p.cityInput}_${p.weatherMode}_${p.sleepMode}_${p.duration}_${p.startDate}_${p.mockScenario}_${syncTs}`;
@@ -347,30 +310,12 @@ const SessionService = {
 
 const PackingService = {
   getPackedMap() {
-    const stored = PropertiesService.getUserProperties().getProperty('PACKED_ITEMS');
-    if (!stored) return {};
-    let parsed;
-    try { parsed = JSON.parse(stored); } catch (e) { return {}; }
-    
-    if (Array.isArray(parsed)) {
-      // Migration: Convert legacy array to map for O(1) performance
-      const map = {};
-      parsed.forEach(item => { if (item) map[item] = true; });
-      return map;
-    }
-    return parsed || {};
+    return {}; // Packed state is passed from client in params.clientPackedState
   },
   setPackedMap(map) {
-    PropertiesService.getUserProperties().setProperty('PACKED_ITEMS', JSON.stringify(map));
+    // No-op: client manages packed state
   },
-  getPackedItems() {
-    return Object.keys(this.getPackedMap());
-  },
-  setPackedItems(items) {
-    const map = {};
-    items.forEach(item => { if (item) map[item] = true; });
-    this.setPackedMap(map);
-  },
+  getPackedItems() { return []; },
   /**
    * Sanity Check: Removes items from the packed list that no longer exist 
    */
@@ -432,8 +377,6 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
         return cachedResult;
       }
     }
-
-    SessionService.saveParams(params);
 
     // Mark as new trip so the planner and presenter can trigger initialization logic
     params.isNewTrip = true;
@@ -884,13 +827,8 @@ function confirmAndClearAllCaches() {
  * Saves a map of item keywords/names to specific weights (kg).
  * @param {Object} overrides - e.g. { "Socks": 0.045, "Hardshell": 0.520 }
  */
-function saveWeightOverrides(overrides) {
-  PropertiesService.getUserProperties().setProperty('GEAR_WEIGHT_OVERRIDES', JSON.stringify(overrides));
-}
+function saveWeightOverrides(overrides) { /* Managed Client-side */ }
 
-/**
- * Retrieves the user's custom weight overrides.
- */
 function getWeightOverrides() {
   const stored = PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES');
   return stored ? JSON.parse(stored) : {};
@@ -910,22 +848,12 @@ function updateSingleWeightOverride(name, weight, isConsumable, isWorn, category
   const overrides = getWeightOverrides();
   // Clean name to remove icons for consistent mapping in User Properties
   const cleanKey = name.replace(APP_CONSTANTS.REGEX.EMOJI, '').trim();
-  overrides[cleanKey] = { weight, isConsumable, isWorn, category };
-  saveWeightOverrides(overrides);
+  // update logic removed, client sends full overrides object in RPC
 }
 
 /**
- * Global App Settings (e.g. UL Target)
- */
-function saveUserSettings(settings) {
-  PropertiesService.getUserProperties().setProperty('USER_APP_SETTINGS', JSON.stringify(settings));
-}
-
-function getUserSettings() {
-  const stored = PropertiesService.getUserProperties().getProperty('USER_APP_SETTINGS');
-  const defaults = { ulTarget: APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT };
-  return stored ? JSON.parse(stored) : defaults;
-}
+function saveUserSettings(settings) { /* Managed Client-side */ }
+function getUserSettings() { return { ulTarget: 5.0 }; }
 
 /**
  * Combined save function to reduce RPC round-trips.
