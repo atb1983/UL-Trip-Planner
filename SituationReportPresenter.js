@@ -828,6 +828,8 @@ const SituationReportPresenter = {
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
       time: entryTime ? "@" + entryTime : "",
+      dt: check.dt,
+      condition: check.condition,
       icon: globalGetWeatherEmoji(check.condition, false, check.temp),
       isNight: isCurrentlyNight,
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
@@ -846,6 +848,8 @@ const SituationReportPresenter = {
         weatherCols.push({
           label: "REC. START", date: dateLabels[0]?.date || "??",
           time: "@" + startTime,
+          dt: rec.start.dt,
+          condition: rec.start.condition,
           icon: globalGetWeatherEmoji(rec.start.condition, false, rec.start.temp),
           isNight: false,
           temp: Math.round(parseFloat(rec.start.temp || 0)) + "°C",
@@ -866,6 +870,8 @@ const SituationReportPresenter = {
         weatherCols.push({
           label: "REC. RETURN", date: dateLabels[0]?.date || "??",
           time: "@" + retTime,
+          dt: rec.return.dt,
+          condition: rec.return.condition,
           icon: globalGetWeatherEmoji(rec.return.condition, false, rec.return.temp),
           isNight: isRetNight,
           temp: Math.round(parseFloat(rec.return.temp || 0)) + "°C",
@@ -894,6 +900,8 @@ const SituationReportPresenter = {
         const returnCol = {
           label: "RETURN", date: dateLabels[0]?.date || "??",
           time: "@" + returnTime,
+          dt: lastSlot.dt,
+          condition: lastSlot.condition,
           icon: globalGetWeatherEmoji(lastSlot.condition, false, lastSlot.temp),
           isNight: isReturnNight,
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
@@ -920,6 +928,8 @@ const SituationReportPresenter = {
         const maxCol = {
           label: `${dayName} MAX`, date: dLabel.date,
           time: "@" + day.peakTime,
+          dt: day.peak.dt,
+          condition: day.peak.condition,
           icon: globalGetWeatherEmoji(day.peak.condition, false, day.peak.temp),
           isNight: false,
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
@@ -938,6 +948,8 @@ const SituationReportPresenter = {
         const minCol = {
           label: `${dayName} MIN`, date: dLabel.date,
           time: "@" + day.coldTime,
+          dt: day.cold.dt,
+          condition: day.cold.condition,
           icon: globalGetWeatherEmoji(day.cold.condition, false, day.cold.temp),
           isNight: true,
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
@@ -949,6 +961,7 @@ const SituationReportPresenter = {
       });
     }
     console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
+    weatherCols.sort((a, b) => (a.dt || 0) - (b.dt || 0));
     return SituationReportView.renderWeatherBriefingGrid(weatherCols);
   },
 
