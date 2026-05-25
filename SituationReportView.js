@@ -141,9 +141,9 @@ const SituationReportView = {
    * Optionally appends the "Time Window" status banner if daylightRemaining is provided.
    * Optionally wraps the icon in a tooltip container if tooltipHtml is provided.
    */
-  renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
+  renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", extraClasses = "") {
     const emoji = globalGetWeatherEmoji(condition, false, temp);
-    let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown, tooltipHtml, extraClasses);
+    let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown, extraClasses);
     
     if (daylightRemaining) {
       return iconHtml + this.renderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
@@ -154,7 +154,7 @@ const SituationReportView = {
   /**
    * Shared component to render a weather icon with an optional night moon or countdown overlay.
    * **/
-  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false, tooltipHtml = "", extraClasses = "") {
+  renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false, extraClasses = "") {
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
     const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
     
@@ -165,16 +165,10 @@ const SituationReportView = {
       overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${moonGlow} pointer-events: none; z-index: 1;">🌙</span>`;
     }
 
-    const hasTooltip = !!tooltipHtml;
-    const tooltipClass = hasTooltip ? 'has-tooltip' : '';
-    const clickHandler = hasTooltip ? 'onclick="globalToggleCustomTooltip(event, this)"' : '';
-    const tooltipDiv = hasTooltip ? `<div class="custom-tooltip">${tooltipHtml}</div>` : '';
-
     return `
-      <div class="${extraClasses} ${tooltipClass}" ${clickHandler} style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
+      <div class="${extraClasses}" style="font-size: ${size}; position: relative; display: inline-flex; justify-content: center; align-items: center; line-height: 1; ${extraStyles}">
         ${icon}
         ${overlay}
-        ${tooltipDiv}
       </div>`;
   },
 
@@ -524,29 +518,11 @@ const SituationReportView = {
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
 
-      const tooltipHtml = `
-        <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 10px;">
-          <span>${c.label}</span>
-          <span style="opacity: 0.6; font-size: 9px;">${c.date} ${c.time}</span>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
-          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.HOT}88);">🌡️</span> Temp: <b>${c.temp}</b></div>
-          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.BLUE_SKY}88);">✨</span> Feel: <b>${c.feel.replace('Feels ', '')}</b></div>
-          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.WIND.MOD}88);">💨</span> Wind: <b>${c.wind}</b></div>
-          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.RAIN.LOW}88);">🌧️</span> Rain: <b>${c.rain}</b></div>
-          <div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.PURPLE_SOFT}88);">💧</span> Humid: <b>${c.hum}</b></div>
-          <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); margin-top: 4px; padding-top: 4px; display: flex; align-items: center; gap: 4px;">
-             <span style="font-size: 1.2em; filter: drop-shadow(0 0 3px rgba(255,255,255,0.2));">${c.icon}</span> Cond: <b>${c.condition || 'N/A'}</b>
-          </div>
-        </div>`;
-
       html += `
-        <div class="weather-briefing-col has-tooltip dashboard-card-animate ${isNow ? 'is-now' : ''}"
-             onclick="if(window.globalToggleCustomTooltip) globalToggleCustomTooltip(event, this)"
+        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}"
              onmouseenter="this.classList.add('hover-active')"
-             onmouseleave="this.classList.remove('hover-active', 'active')"
+             onmouseleave="this.classList.remove('hover-active')"
              style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-          <div class="custom-tooltip" style="width: 190px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 115%; background: #0b1021 !important; border: 1px solid rgba(255,255,255,0.3) !important; padding: 12px; border-radius: 12px; z-index: 3000 !important; box-shadow: 0 10px 40px rgba(0,0,0,0.9) !important; backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(10px); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);">${tooltipHtml}</div>
           ${hazardBadge}
           <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
           <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
@@ -572,15 +548,16 @@ const SituationReportView = {
       .weather-briefing-col {
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
       }
-      .weather-briefing-col.active, .weather-briefing-col.hover-active {
-        z-index: 1000 !important;
+      .weather-briefing-col.active, .weather-briefing-col:hover {
+        z-index: 9000 !important;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+        opacity: 1 !important;
       }
-      .weather-briefing-col.active .custom-tooltip, .weather-briefing-col.hover-active .custom-tooltip {
-        opacity: 1 !important; visibility: visible !important; transform: translateY(0) !important;
+      .weather-briefing-col.active .custom-tooltip, .weather-briefing-col:hover .custom-tooltip, .weather-briefing-col.hover-active .custom-tooltip {
+        opacity: 1 !important; visibility: visible !important; transform: translateX(-50%) translateY(0) !important;
       }
       .weather-briefing-col:hover { 
         transform: scale(1.05);
-        z-index: 1000 !important; 
         background: rgba(255,255,255,0.1) !important;
         border-color: rgba(255,255,255,0.2) !important;
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
@@ -679,7 +656,6 @@ const SituationReportView = {
   },
 
   renderInsightContent(current, nextChangeText, isNight, daylightRemaining = "", isCountdown = false, warningCount = 0, warningTitles = [], score = {}, forecastSummary = {}, missionTimeRange = "") {
-    const tooltip = forecastSummary?.tooltipSection || "";
     const pulseClass = forecastSummary?.animationClass || "";
     const hasHazard = nextChangeText.includes('style="color:');
 
@@ -709,7 +685,7 @@ const SituationReportView = {
 
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: 12px;">
-            ${globalRenderWeatherIconForPlan(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, tooltip, pulseClass)}
+            ${globalRenderWeatherIconForPlan(current.condition, isNight, '42px', current.temp, 'filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));', isCountdown, pulseClass)}
             <div>
               <div style="font-size: 22px; font-weight: 900; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
               <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
@@ -1488,8 +1464,8 @@ const SituationReportView = {
 
       const fSum = day.forecastSummary || {};
 
-      // Generate icon and tooltip content server-side to avoid ReferenceError: window is not defined
-      const iconHtml = globalRenderWeatherIconForPlan(condition, isNow && isNight, '24px', day.peak.temp, '', false, "", fSum.animationClass || "");
+      // Generate icon content server-side
+      const iconHtml = globalRenderWeatherIconForPlan(condition, isNow && isNight, '24px', day.peak.temp, '', false, fSum.animationClass || "");
       const tooltipContentHtml = globalWeatherTooltip(day, fSum);
 
       let conditionStyle = this._getWeatherMetricStyle(highVal, 'temp');
@@ -1512,7 +1488,6 @@ const SituationReportView = {
       return ` 
       <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
            data-date="${day.dateLabel}" 
-           onclick="if(window.globalToggleCustomTooltip) window.globalToggleCustomTooltip(event, this); if(window.globalUpdateBriefingAstronomy) window.globalUpdateBriefingAstronomy(this);"
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
            onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
            onmouseleave="this.classList.remove('active'); this.closest('.forecast-list').classList.remove('active');"
