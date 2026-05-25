@@ -272,7 +272,7 @@ const SituationReportPresenter = {
       );
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.missionWindow);
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.missionWindow, context.forecastAlerts);
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
@@ -855,9 +855,13 @@ const SituationReportPresenter = {
   /**
    * Dynamically constructs the horizontal weather briefing columns.
    */
-  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow) {
+  _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, forecastAlerts) {
     console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
+    
+    // Prepare alerts context for tooltips
+    const alertsWithSlots = [...(forecastAlerts || [])];
+    alertsWithSlots.slots = weatherObj.missionSlots || [];
     
     // 1. Entry Column (NOW if starting today, START if starting in the future)
     const entryLabel = startIdx === 0 ? "NOW" : "START";
@@ -865,6 +869,9 @@ const SituationReportPresenter = {
     const entryTime = startIdx === 0 
       ? weatherObj.lastUpdated 
       : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+    const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
+    const fSumEntry = WarningService.summarizeDayHazards(dayForEntry, alertsWithSlots, isHighIntensity);
 
     weatherCols.push({
       label: entryLabel, date: dateLabels[0]?.date || "??",
@@ -876,7 +883,9 @@ const SituationReportPresenter = {
       isNight: isCurrentlyNight,
       temp: Math.round(parseFloat(check.temp || 0)) + "°C",
       feel: "Feels " + (check.feel || (Math.round(check.temp) + "°C")),
-      wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%"
+      wind: (check.wind || 0) + " km/h", windDeg: check.windDeg || 0, rain: (check.rain || 0) + "%", hum: (check.humidity || 0) + "%",
+      dayContext: dayForEntry,
+      forecastSummary: fSumEntry
     });
     console.log(`> [PRESENTER] Added NOW column: ${weatherCols[0].temp} (${weatherCols[0].icon})`);
 
@@ -889,6 +898,10 @@ const SituationReportPresenter = {
 
       if (isSignificantlyLater || startIdx > 0) {
         const startSev = WeatherProcessingService.getWeatherSeverity(rec.start, isHighIntensity);
+
+        const dayAtStart = weatherObj.days.find(d => Math.abs(d.dt - rec.start.dt) < 43200) || dayForEntry;
+        const fSumStart = WarningService.summarizeDayHazards(dayAtStart, alertsWithSlots, isHighIntensity);
+
         const startTime = new Date(rec.start.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         weatherCols.push({
           label: "REC. START", date: dateLabels[0]?.date || "??",
@@ -900,6 +913,8 @@ const SituationReportPresenter = {
           temp: Math.round(parseFloat(rec.start.temp || 0)) + "°C",
           feel: "Feels " + (rec.start.feel || (Math.round(rec.start.temp) + "°C")),
           wind: (rec.start.wind || 0) + " km/h", windDeg: rec.start.windDeg || 0, rain: (rec.start.rain || 0) + "%", hum: (rec.start.humidity || 0) + "%",
+          dayContext: dayAtStart,
+          forecastSummary: fSumStart,
           severity: startSev.severity, hazard: ""
         });
       }
@@ -915,6 +930,8 @@ const SituationReportPresenter = {
         
         // Calculate isNight for the return slot based on its specific timestamp
         const dayAtRet = weatherObj.days.find(d => Math.abs(d.dt - rec.return.dt) < 43200) || weatherObj.days[startIdx];
+        const fSumRet = WarningService.summarizeDayHazards(dayAtRet, alertsWithSlots, isHighIntensity);
+
         const isRetNight = rec.return.dt < (dayAtRet?.sunriseRaw || 0) || rec.return.dt > (dayAtRet?.sunsetRaw || 0);
 
         weatherCols.push({
@@ -927,6 +944,8 @@ const SituationReportPresenter = {
           temp: Math.round(parseFloat(rec.return.temp || 0)) + "°C",
           feel: "Feels " + (rec.return.feel || (Math.round(rec.return.temp) + "°C")),
           wind: (rec.return.wind || 0) + " km/h", windDeg: rec.return.windDeg || 0, rain: (rec.return.rain || 0) + "%", hum: (rec.return.humidity || 0) + "%",
+          dayContext: dayAtRet,
+          forecastSummary: fSumRet,
           severity: retSev.severity, hazard: ""
         });
       }
@@ -945,6 +964,7 @@ const SituationReportPresenter = {
 
         const returnTime = new Date(lastSlot.dt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
+        const fSumRet = WarningService.summarizeDayHazards(sDay, alertsWithSlots, isHighIntensity);
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
 
         const returnCol = {
@@ -957,6 +977,8 @@ const SituationReportPresenter = {
           temp: Math.round(parseFloat(lastSlot.temp || 0)) + "°C",
           feel: "Feels " + (lastSlot.feel || (Math.round(lastSlot.temp) + "°C")),
           wind: (lastSlot.wind || 0) + " km/h", windDeg: lastSlot.windDeg || 0, rain: (lastSlot.rain || 0) + "%", hum: (lastSlot.humidity || 0) + "%",
+          dayContext: sDay,
+          forecastSummary: fSumRet,
           severity: retSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(returnCol);
@@ -970,6 +992,8 @@ const SituationReportPresenter = {
         // Use "TODAY" for the first day's MIN/MAX to avoid "NOW MIN/MAX" confusion
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
         const pSev = WeatherProcessingService.getWeatherSeverity(day.peak, isHighIntensity);
+
+        const fSum = WarningService.summarizeDayHazards(day, alertsWithSlots, isHighIntensity);
 
         if (day.peak.condition && day.peak.condition.toLowerCase().includes('rain') && pSev.rainIntensityLabel && pSev.rainIntensityLabel !== "None") {
           day.peak.condition = `${pSev.rainIntensityLabel} Rain`;
@@ -985,6 +1009,8 @@ const SituationReportPresenter = {
           temp: Math.round(parseFloat(day.peak?.temp || 0)) + "°C",
           feel: "Feels " + day.peak.feel,
           wind: day.peak.wind + " km/h", windDeg: day.peak.windDeg || 0, rain: day.peak.rain + "%", hum: day.peak.humidity + "%",
+          dayContext: day,
+          forecastSummary: fSum,
           severity: pSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(maxCol);
@@ -1005,6 +1031,8 @@ const SituationReportPresenter = {
           temp: Math.round(parseFloat(day.cold?.temp || 0)) + "°C",
           feel: "Feels " + day.cold.feel,
           wind: day.cold.wind + " km/h", windDeg: day.cold.windDeg || 0, rain: day.cold.rain + "%", hum: day.cold.humidity + "%",
+          dayContext: day,
+          forecastSummary: fSum,
           severity: cSev.severity, hazard: "" // Removed hazard from briefing grid
         };
         weatherCols.push(minCol);
