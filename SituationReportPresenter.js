@@ -256,8 +256,8 @@ const SituationReportPresenter = {
       );
 
     // Prepare Dynamic Weather Briefing (Horizontal Grid)
-    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, (parseInt(context.startDate) || 0), context.missionWindow, context.forecastAlerts);
-    const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj);
+    const weatherBriefingHtml = this._prepareWeatherBriefingGrid(weatherObj, context.durationHours, weather.check, nightContext.isCurrentlyNight, ui.dateLabels, weather.isHighIntensity, startIdx, context.missionWindow, context.forecastAlerts);
+    const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj, startIdx);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
     

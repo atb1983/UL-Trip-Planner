@@ -388,24 +388,25 @@ const SituationReportView = {
   /**
    * Renders the astronomical solar ribbon for the weather card.
    * **/
-  renderSolarRibbon(w) {
-    // No change here
-    if (!w || w.sunriseRaw === undefined) return "";
+  renderSolarRibbon(w, startIdx) {
+    const missionDay = w.days[startIdx];
+    if (!missionDay || missionDay.sunriseRaw === undefined) return "";
+
     const now = Math.floor(Date.now() / 1000);
-    const isDay = now >= w.sunriseRaw && now < w.sunsetRaw;
-    const total = w.sunsetRaw - w.sunriseRaw;
-    const elapsed = Math.max(0, now - w.sunriseRaw);
+    const isDay = now >= missionDay.sunriseRaw && now < missionDay.sunsetRaw;
+    const total = missionDay.sunsetRaw - missionDay.sunriseRaw;
+    const elapsed = Math.max(0, now - missionDay.sunriseRaw);
     const pct = Math.min(100, Math.round((elapsed / total) * 100));
     
     let remainingText = "0h 0m";
-    if (now < w.sunriseRaw) {
-      const diff = w.sunsetRaw - w.sunriseRaw;
+    if (now < missionDay.sunriseRaw) {
+      const diff = missionDay.sunsetRaw - missionDay.sunriseRaw;
       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     } else if (isDay) {
-      const diff = w.sunsetRaw - now;
+      const diff = missionDay.sunsetRaw - now;
       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
-    } else if (now > w.sunsetRaw) {
-      const nextSunrise = w.sunriseRaw + 86400;
+    } else if (now > missionDay.sunsetRaw) {
+      const nextSunrise = missionDay.sunriseRaw + 86400;
       const diff = nextSunrise - now;
       remainingText = `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     }
@@ -415,9 +416,9 @@ const SituationReportView = {
     return `
       <div id="briefing-solar-ribbon" class="solar-ribbon dashboard-card-animate" style="padding: 0 4px; position: relative; z-index: 1;">
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: ${TYPOGRAPHY.FONT_SIZES.XS}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; color: #aaa; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px;">
-          <span class="solar-label">${now < w.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Evening')} Remaining: <b style="color: ${isDay || now < w.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
+          <span class="solar-label">${now < missionDay.sunriseRaw ? '☀️ Total Daylight' : (isDay ? '☀️ Daylight' : '🌙 Evening')} Remaining: <b style="color: ${isDay || now < missionDay.sunriseRaw ? sunColor : '#a29bfe'}; margin-left: 4px;">${remainingText}</b></span>
           <span class="solar-times" style="color: ${sunColor}; font-weight: 800; font-size: 11px; margin-left: auto;">
-             🌄 ${w.sunrise} &nbsp;&nbsp; 🌇 ${w.sunset}
+             🌄 ${missionDay.sunrise} &nbsp;&nbsp; 🌇 ${missionDay.sunset}
           </span>
         </div>
         <div style="height: 6px; background: ${THEME.SEMANTIC.BORDER_LIGHT}; border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.03);">
