@@ -226,18 +226,19 @@ function _updateBasicUI(r) { // Global function
 
   const hasW = !!r.weather, w = r.weather; // Use 'w' for weather object
     globalRenderChecklist(r.essentialsList, r.gearCategories); // No change here
-  const updateInfoEl = document.getElementById('out-update-info');
-  const startIdx = parseInt(r.startDate) || 0;
+    const s = window.globalTripStateResolver.resolve(r);
 
-  if (window.isMissionLocked && r.deployedAt) {
-    updateInfoEl.innerHTML = `Committed: ${r.deployedAt}`;
+  const updateInfoEl = document.getElementById('out-update-info');
+
+  let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+  const timestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
+
+  if (s.isLockedState) {
+    const prefix = (s.startIdx === 0) ? "📡 STARTED" : "🔒 COMMITTED";
+    updateInfoEl.innerHTML = `${prefix}: ${r.deployedAt || timestamp}`;
   } else {
-    let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
-    // If the mission starts tomorrow or later, change "STARTED:" to "CREATED:" for accuracy.
-    if (startIdx > 0 && infoText.includes("STARTED:")) {
-      infoText = infoText.replace("STARTED:", "CREATED:");
-    }
-    updateInfoEl.innerHTML = infoText;
+    const prefix = (s.startIdx === 0) ? "📡 LOGGED" : "📝 CREATED";
+    updateInfoEl.innerHTML = `${prefix}: ${timestamp}`;
   }
  
   const repTemp = r.briefing?.representativeWeather?.temp;

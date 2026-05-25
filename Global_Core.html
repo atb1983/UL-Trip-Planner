@@ -365,6 +365,43 @@ function globalGetMoonEmoji(p) {
 }
 window.globalGetMoonEmoji = globalGetMoonEmoji;
 
+/**
+ * Centralized State Resolver: Unifies trip logic (Mock, Finished, Locked, etc.)
+ * into a single source of truth for the entire UI.
+ */
+window.globalTripStateResolver = {
+  resolve(r, options = {}) {
+    if (!r) return null;
+
+    const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+    const isFinished = !!options.isPastLog || (window.isMissionCompleted === true);
+    const isDashboard = !!options.isDashboard;
+    // Locked state for editing (Drafts on Dashboard are still editable)
+    const isLocked = isDashboard || !!r.deployedAt || (window.isMissionLocked === true) || isFinished;
+    
+    const isCritical = r.briefing?.severityColor === 'severe';
+    const startIdx = parseInt(r.startDate || 0);
+    const status = r.briefing?.missionStatus || { isLive: true, label: 'ACTIVE' };
+    const isLockedState = !isFinished && (!!r.deployedAt || (window.isMissionLocked === true));
+
+    // Trip Data Context
+    const location = r.weather?.location || r.cityInput || "Location Unknown";
+    const activity = r.activity || "Adventure";
+    const intensityIndicator = r.briefing?.intensityIndicator || "";
+    const scoreValue = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
+    const scoreColor = r.briefing?.score?.color || 'rgba(255,255,255,0.2)';
+    const activityIcon = r.briefing?.activityIcon || '🥾';
+    const timestamp = r.timestamp || Date.now();
+
+    return {
+      isMock, isFinished, isLocked, isCritical, startIdx, status, isLockedState,
+      location, activity, intensityIndicator, scoreValue, scoreColor, activityIcon,
+      timestamp,
+      isUpcoming: !status.isLive && !isFinished && !isLockedState
+    };
+  }
+};
+
 // Environment Utilities for consistent naming and calculations
 window.EnvironmentUtils = {
   /**
