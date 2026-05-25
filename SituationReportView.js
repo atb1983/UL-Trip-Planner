@@ -517,12 +517,15 @@ const SituationReportView = {
       const nowBorder = isNow ? 'border: 1px solid rgba(46, 204, 113, 0.5); box-shadow: 0 0 15px rgba(46, 204, 113, 0.2);' : '';
       const sevIcon = c.severity === 2 ? '🚨' : '⚠️';
       const hazardBadge = c.severity > 0 ? `<div class="vis-alert-pulse" style="position: absolute; top: 4px; right: 4px; font-size: 10px; z-index: 10;">${sevIcon}</div>` : "";
+      
+      const tooltipContentHtml = globalWeatherTooltip(c.dayContext, c.forecastSummary);
 
       html += `
-        <div class="weather-briefing-col dashboard-card-animate ${isNow ? 'is-now' : ''}"
+        <div class="weather-briefing-col dashboard-card-animate has-tooltip ${isNow ? 'is-now' : ''}"
              onmouseenter="this.classList.add('hover-active')"
              onmouseleave="this.classList.remove('hover-active')"
              style="flex: 0 0 105px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; padding: ${isAdaptive ? '18px 10px' : '12px 8px'}; ${borderStyle} ${nowBorder} background: ${colBg}; border-radius: 12px; opacity: ${isNow ? '1' : '0.95'}; transition: all 0.3s ease; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+          <div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 105%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipContentHtml}</div>
           ${hazardBadge}
           <div style="height: 15px; font-size: 11px; font-weight: 900; color: ${accent}; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; justify-content: center; margin-bottom: 2px;">${c.label}</div>
           <div style="height: 16px; font-size: 10px; opacity: 0.4; display: flex; align-items: center; justify-content: center; margin-bottom: 6px;">${c.time || ''}</div>
