@@ -1137,8 +1137,9 @@ const SituationReportPresenter = {
     };
 
     const getLocalHour = (dt) => {
-      // Correctly calculate local hour using timezone offset
-      return Math.floor(((dt + tzOffset) % 86400) / 3600);
+      // Use UTC methods adjusted by offset to get accurate local destination hour
+      const d = new Date((dt + tzOffset) * 1000);
+      return d.getUTCHours();
     };
 
     // Find Recommended Start: Best window between sunrise (or now) and late afternoon
