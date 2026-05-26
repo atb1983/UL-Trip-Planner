@@ -19,8 +19,14 @@
   <label style="margin-top: 25px;">Adventure Team ⚖️</label>
   <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
     <div id="dog-opts" class="option-grid" style="flex: 1; margin: 0; grid-template-columns: 1fr;">
-      <div class="option-opt active" id="dog-no-btn" onclick="globalSetDogComing(false)"><span id="solo-btn-icon">👤</span> Solo</div> 
-      <div class="option-opt hidden" id="dog-yes-btn" onclick="globalSetDogComing(true)"><span id="team-btn-icon">👥</span> Team</div>
+      <div class="option-opt active has-tooltip" id="dog-no-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(false)">
+        <span id="solo-btn-icon">👤</span> Solo
+        <div class="custom-tooltip" id="solo-btn-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
+      </div> 
+      <div class="option-opt hidden has-tooltip" id="dog-yes-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(true)">
+        <span id="team-btn-icon">👥</span> Team
+        <div class="custom-tooltip" id="team-btn-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
+      </div>
     </div>
     <button onclick="globalOpenCrewQuickEditor(event)" class="icon-action-btn" style="width: 50px; height: 50px; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; font-size: 20px;" title="Team Configuration">⚙️</button>
   </div>
