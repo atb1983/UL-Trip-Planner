@@ -468,9 +468,11 @@ window.globalConfirmStartFreshTrip = function() {
   localStorage.removeItem('lastApiResult');
   lastApiResult = null;
   
-  // Clear persistent journal section states for fresh trip
-  Object.keys(localStorage).forEach(key => {
-    if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+  // Clear persistent journal section states for a fresh trip more efficiently.
+  // JOURNAL_SECTIONS_CONFIG is defined in Client_Journal.html and accessible here.
+  JOURNAL_SECTIONS_CONFIG.forEach(section => {
+    localStorage.removeItem(`journal-section-${section.id}-collapsed`);
+    // If there were other journal-section-related keys, they would be added here.
   });
 
   // Silent background cleanup - suppress timeout errors for user convenience
