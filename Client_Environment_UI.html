@@ -1,0 +1,80 @@
+<script>
+/**
+ * Client_Environment_UI.html
+ * Interactions for Weather Forecasts, Sky Timeline, and Trends.
+ */
+
+function globalJumpToForecastTable(dateLabel) {
+  globalSwitchMainTab('briefing');
+  const weatherCard = document.getElementById('weather-card-id');
+  if (weatherCard) {
+    weatherCard.open = true;
+    setTimeout(() => {
+      const row = document.querySelector(`.forecast-row[data-date="${dateLabel}"]`);
+      if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('active-jump-highlight');
+        setTimeout(() => row.classList.remove('active-jump-highlight'), 4000);
+      }
+    }, 150);
+  }
+}
+window.globalJumpToForecastTime = globalJumpToForecastTable;
+
+function globalOpenLunarForecast(event, el, location) {
+  if (event) event.stopPropagation();
+  globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
+  google.script.run.withSuccessHandler(html => {
+    if (html) globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
+  }).showLunarPhaseDialog(location);
+}
+window.globalOpenLunarForecast = globalOpenLunarForecast;
+
+function globalToggleSkyTimelineFullScreen() {
+  const overlay = document.getElementById('sky-timeline-fullscreen-overlay');
+  const body = document.getElementById('fullscreen-sky-timeline-body');
+  const content = document.getElementById('sky-timeline-content-injection');
+  if (!overlay || !body || !content) return;
+
+  const isOpening = overlay.classList.contains('hidden');
+  if (isOpening) {
+    body.appendChild(content);
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.getElementById('sky-timeline-card-id').querySelector('.details-content').appendChild(content);
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+}
+window.globalToggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
+
+function globalToggleTrendsFullScreen() {
+  const overlay = document.getElementById('trends-fullscreen-overlay');
+  const body = document.getElementById('fullscreen-trends-body');
+  const content = document.getElementById('trends-content-injection');
+  if (!overlay || !body || !content) return;
+
+  const isOpening = overlay.classList.contains('hidden');
+  if (isOpening) {
+    body.appendChild(content);
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.getElementById('trends-card-id').querySelector('.details-content').appendChild(content);
+    overlay.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+}
+window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
+
+function globalSwitchTrendTab(btn, type) {
+  const widget = btn.closest('.trends-widget');
+  widget.querySelectorAll('.trend-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  widget.querySelectorAll('.trend-pane').forEach(p => p.style.display = 'none');
+  const target = widget.querySelector('#trend-tab-' + type);
+  if (target) target.style.display = 'block';
+}
+window.globalSwitchTrendTab = globalSwitchTrendTab;
+</script>

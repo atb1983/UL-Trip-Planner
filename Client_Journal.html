@@ -1822,7 +1822,7 @@ window.globalLoadLogEntry = globalLoadLogEntry;
 function globalDeleteTripLog(index, event) {
   if (event) event.stopPropagation();
   window._pendingDeleteIndex = index; // Fix: Store index globally for confirm dialog
-  showConfirmDialog(
+  globalShowConfirmDialog(
     "DELETE TRIP LOG?",
     "This action cannot be undone. Are you sure you want to delete this trip log?",
     "YES, DELETE",
