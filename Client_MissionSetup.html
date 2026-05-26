@@ -501,20 +501,31 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     localStorage.removeItem('show_dashboard_on_load');
 
     isProcessing = true;
-    document.getElementById('setup-view').classList.add('hidden');
-    document.getElementById('result-view').classList.add('hidden');
+    const setupView = document.getElementById('setup-view');
+    const resultView = document.getElementById('result-view');
+    
+    // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
+    if (typeof window.globalStowSitRepCards === 'function') {
+      window.globalStowSitRepCards();
+    }
+
+    // Immediate transition to shell
+    setupView.classList.add('hidden');
+    resultView.classList.remove('hidden');
+    
+    // Locally draw skeletons while RPC is in flight
+    if (typeof window.globalDrawSkeletonShell === 'function') {
+      window.globalDrawSkeletonShell();
+    }
+
     const loader = document.getElementById('loader');
-      loader.classList.remove('loader-fade-out');
-      loader.classList.remove('hidden');
-      updateLoaderTip();
-      const loaderMessage = document.getElementById('loader-message');
-      const loaderSubMessage = document.getElementById('loader-sub-message');
-      const weatherMode = document.getElementById('logic-in').value;
-      
-      if (loaderMessage) loaderMessage.innerText = "Loading Trip...";
-      if (loaderSubMessage) {
-        loaderSubMessage.innerText = (weatherMode === 'mock') ? "Simulating weather and astronomical events..." : "Fetching live weather and celestial data...";
-      }
+    // Loader becomes a non-intrusive progress overlay
+    loader.classList.remove('loader-fade-out');
+    loader.classList.remove('hidden');
+    
+    updateLoaderTip();
+    const loaderMessage = document.getElementById('loader-message');
+    if (loaderMessage) loaderMessage.innerText = "Beaming Telemetry...";
 
       const progressBar = document.getElementById('main-loader-progress');
       if (progressBar) {

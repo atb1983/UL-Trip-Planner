@@ -369,6 +369,7 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
     result.isNewTrip = true;
 
     // Store timestamp for staleness check
+    const props = PropertiesService.getUserProperties();
     props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
     // Add forecastSummary, daySummary, and daylightRemaining to weather object as requested
@@ -828,7 +829,7 @@ function updateSingleWeightOverride(name, weight, isConsumable, isWorn, category
 }
 
 /**
-function saveUserSettings(settings) { /* Managed Client-side */ }
+function saveUserSettings(settings) { /* Managed Client-side */ 
 function getUserSettings() { return { ulTarget: 5.0 }; }
 
 /**
@@ -1665,7 +1666,7 @@ function reverseGeocode(latOrInfo, lon = null, query = null) {
 
     return { success: true, name: result || "Unknown Location", lat, lon: effectiveLon };
   } catch (e) { 
-    return { success: false, error: e.message }; 
+    return { success: false, error: e.message };
   }
 }
 

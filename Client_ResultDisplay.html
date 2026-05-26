@@ -220,15 +220,29 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 };
 window.globalDraw = globalDraw;
 
+/**
+ * Safe Stow: Moves hydrated SIT-REP cards from the active grid back to hidden storage.
+ * This prevents them from being destroyed when the results grid is cleared for skeletons.
+ */
+function globalStowSitRepCards() {
+  const grid = document.getElementById('out-briefing-grid');
+  const hiddenContainer = document.getElementById('hidden-component-container');
+  if (!grid || !hiddenContainer) return;
+  
+  // Target only the actual component elements by class
+  const cards = grid.querySelectorAll('.sit-rep-details');
+  cards.forEach(card => hiddenContainer.appendChild(card));
+  if (cards.length > 0) console.log(`> [UI] SIT-REP cards safely stowed (${cards.length})`);
+}
+window.globalStowSitRepCards = globalStowSitRepCards;
+
 function _updateBasicUI(r) { // Global function
   if (!r) return;
   
   // Step 1: Cleanup - move existing cards back to storage before re-rendering grid placeholders
+  globalStowSitRepCards();
   const grid = document.getElementById('out-briefing-grid');
-  const hiddenContainer = document.getElementById('hidden-component-container');
-  if (grid && hiddenContainer) {
-    Array.from(grid.children).forEach(child => hiddenContainer.appendChild(child));
-  }
+  if (grid) grid.innerHTML = ""; // Purge orphaned wrappers/skeletons
 
   // Step 2: Render Above-the-Fold components immediately
   const hasW = !!r.weather, w = r.weather;
@@ -354,7 +368,10 @@ function globalUpdateWeatherCard(r) {
 
   const weatherCardElement = document.getElementById('weather-card-id');
   if (!weatherCardElement) {
-    console.error("> [CLIENT] globalUpdateWeatherCard: #weather-card-id not found in DOM.");
+    const storage = document.getElementById('hidden-component-container');
+    const inStorage = storage ? !!storage.querySelector('#weather-card-id') : 'No Storage';
+    console.error(`> [CLIENT] globalUpdateWeatherCard: #weather-card-id not found in active grid. ` + 
+                  `[In Storage: ${inStorage}] [Grid Exists: ${!!document.getElementById('out-briefing-grid')}]`);
     return;
   }
 
