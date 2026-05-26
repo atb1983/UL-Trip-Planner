@@ -600,4 +600,53 @@ function globalRenderLocationComponentHtml(locationInfo, options = {}) {
 }
 window.globalRenderLocationComponentHtml = globalRenderLocationComponentHtml;
 
+/**
+ * Renders the detailed HTML for the adventure team tooltip.
+ * This component is shared across various mission cards (e.g., Trip Profile, Journal).
+ * @param {Array<Object>} explorers - List of human explorers.
+ * @param {Array<Object>} partners - List of pet partners.
+ * @param {boolean} dogComing - Whether pets are included in the trip.
+ * @param {boolean} isLocked - Whether the mission is locked (prevents editing).
+ * @returns {string} HTML string for the crew tooltip.
+ */
+function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
+  let crewTooltipHtml = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px; display: flex; justify-content: space-between;">` +
+        `<span>ADVENTURE TEAM</span>` +
+        `<span>${explorers.length + (dogComing ? partners.length : 0)} members</span>` +
+      `</div>`;
+
+  explorers.forEach(e => {
+    const avatarUrl = e.imgUrl || 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
+    crewTooltipHtml += `
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
+        <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink:0;"></div>
+        <div style="flex: 1; font-size: 11px; min-width: 0;">
+          <div style="font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${e.icon} ${e.name.toUpperCase()}</div>
+          <div style="opacity: 0.6; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;">BIOMETRICS: ${e.weight}kg</div>
+        </div>
+      </div>`;
+  });
+
+  if (dogComing && partners.length > 0) {
+    partners.forEach(p => {
+      const avatarUrl = p.imgUrl || 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=100&h=100&fit=crop';
+      crewTooltipHtml += `
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
+          <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(155, 89, 182, 0.4); flex-shrink:0;"></div>
+          <div style="flex: 1; font-size: 11px; min-width: 0;">
+            <div style="font-weight: 900; color: #a29bfe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.icon} ${p.name.toUpperCase()}</div>
+            <div style="opacity: 0.6; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;">PARTNER: ${p.weight}kg</div>
+          </div>
+        </div>`;
+    });
+  }
+
+  if (!isLocked) {
+    crewTooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 9px; color: var(--accent); font-weight: 900; text-align: center; letter-spacing: 1px;">TAP TO ADJUST TEAM</div>`;
+  }
+
+  return crewTooltipHtml;
+}
+window.globalRenderCrewTooltipHtml = globalRenderCrewTooltipHtml;
+
 </script>

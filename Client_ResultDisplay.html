@@ -257,7 +257,7 @@ function _updateBasicUI(r) { // Global function
     const prefix = (s.startIdx === 0) ? "📡 STARTED" : "🔒 COMMITTED";
     updateInfoEl.innerHTML = `${prefix}: ${r.deployedAt || timestamp}`;
   } else {
-    const prefix = (s.startIdx === 0) ? "📡 LOGGED" : "📝 CREATED";
+    const prefix = (s.startIdx === 0) ? " DRAFT" : "📝 CREATED";
     updateInfoEl.innerHTML = `${prefix}: ${timestamp}`;
   }
  

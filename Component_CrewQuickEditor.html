@@ -20,18 +20,8 @@ function globalOpenCrewQuickEditor(event) {
   window._activeEditIdx = -1; // Start in Preview mode (no active selection)
   window._draggedIdx = undefined;
 
-  // Initialize internal state from existing inputs or defaults
-  const savedExplorersRaw = localStorage.getItem('crew_explorers_list');
-  let savedExplorers = savedExplorersRaw ? JSON.parse(savedExplorersRaw) : null;
-  if (!savedExplorers) {
-    savedExplorers = [{ name: 'Explorer 1', weight: parseFloat(document.getElementById('user-weight-in')?.value || 75), icon: '👤', id: 'explorer_0' }];
-  } 
-  window._crewExplorers = savedExplorers;
-  
-  // Initialize partners list
-  const savedPartnersRaw = localStorage.getItem('crew_partners_list');
-  let savedPartners = savedPartnersRaw ? JSON.parse(savedPartnersRaw) : [];
-  window._crewPartners = savedPartners;
+  window._crewExplorers = globalRosterService.getExplorers();
+  window._crewPartners = globalRosterService.getPartners();
 
   modalTitle.innerText = "👥 ADVENTURE TEAM";
   window._renderCrewModalContent();
@@ -620,18 +610,11 @@ window._removePartnerModal = function(idx) {
 };
 
 function globalSaveCrewQuickEditor() {
-  // Aggregate explorer weights for the planning engine
-  const totalUserWeight = window._crewExplorers.reduce((acc, exp) => acc + exp.weight, 0);
-  const totalPartnerWeight = window._crewPartners.reduce((acc, p) => acc + p.weight, 0);
-
-  const uIn = document.getElementById('user-weight-in');
-  const dIn = document.getElementById('dog-weight-in');
-  if (uIn) uIn.value = totalUserWeight;
-  if (dIn) dIn.value = totalPartnerWeight;
-
-  // Persist the roster list for next time
-  localStorage.setItem('crew_explorers_list', JSON.stringify(window._crewExplorers));
-  localStorage.setItem('crew_partners_list', JSON.stringify(window._crewPartners));
+  globalRosterService.save(window._crewExplorers, window._crewPartners);
+  
+  const totals = globalRosterService.getTotals();
+  if (document.getElementById('user-weight-in')) document.getElementById('user-weight-in').value = totals.userWeight;
+  if (document.getElementById('dog-weight-in')) document.getElementById('dog-weight-in').value = totals.partnerWeight;
 
   // Reset modal size to default
   const mc = document.querySelector('#webapp-modal-overlay .modal-content');
