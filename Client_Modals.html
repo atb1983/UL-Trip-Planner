@@ -30,7 +30,12 @@ function globalHandleMenuAction(action) {
       globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
       google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
       break;
-    case 'bucketList': globalOpenBucketListModal(); break;
+    case 'bucketList': 
+      globalShowModalLoading("📂 BUCKET LIST", "Retrieving saved locations...");
+      google.script.run.withSuccessHandler(html => { 
+        if (html) globalShowWebAppModal(html, "📂 BUCKET LIST"); 
+      }).globalOpenBucketListModal(); 
+      break;
     case 'logicManager': globalOpenGearConfigurationDirect(); break;
     case 'reset': globalClearCache(); break;
   }
