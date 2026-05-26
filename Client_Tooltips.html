@@ -1,0 +1,115 @@
+<script>
+/**
+ * Client_Tooltips.html
+ * Specialized engine for the floating and inline technical tooltips.
+ */
+
+let activeFloatingTooltip = null;
+
+/**
+ * Shows a dynamically positioned tooltip, appended to document.body.
+ * This bypasses z-index and overflow issues of parent containers.
+ */
+function globalShowFloatingTooltip(targetElement, tooltipHtml, baseTooltipClass) {
+  globalHideFloatingTooltip();
+
+  const rect = targetElement.getBoundingClientRect();
+  const scrollX = window.scrollX || window.pageXOffset;
+  const scrollY = window.scrollY || window.pageYOffset;
+
+  const floatingTooltip = document.createElement('div');
+  floatingTooltip.className = `${baseTooltipClass} floating-tooltip`;
+  floatingTooltip.innerHTML = tooltipHtml;
+
+  document.body.appendChild(floatingTooltip);
+  const tooltipRect = floatingTooltip.getBoundingClientRect();
+
+  let top, left;
+  const offset = 10;
+
+  let preferredVertical = targetElement.classList.contains('tooltip-bottom') ? 'bottom' : 'top';
+  let initialTop;
+
+  if (preferredVertical === 'bottom') {
+    initialTop = rect.bottom + scrollY + offset;
+  } else {
+    initialTop = rect.top + scrollY - tooltipRect.height - offset;
+  }
+
+  if (initialTop < scrollY) {
+    top = rect.bottom + scrollY + offset;
+  } else if (initialTop + tooltipRect.height > window.innerHeight + scrollY) {
+    top = rect.top + scrollY - tooltipRect.height - offset;
+  } else {
+    top = initialTop;
+  }
+
+  let preferredHorizontal = 'center';
+  if (targetElement.classList.contains('tooltip-left')) preferredHorizontal = 'left';
+  else if (targetElement.classList.contains('tooltip-right')) preferredHorizontal = 'right';
+
+  if (preferredHorizontal === 'left') left = rect.left + scrollX;
+  else if (preferredHorizontal === 'right') left = rect.right + scrollX - tooltipRect.width;
+  else left = rect.left + scrollX + (rect.width / 2) - (tooltipRect.width / 2);
+
+  const padding = 5;
+  if (left < scrollX) left = scrollX + padding;
+  if (left + tooltipRect.width > window.innerWidth + scrollX) left = window.innerWidth + scrollX - tooltipRect.width - padding;
+
+  floatingTooltip.style.top = `${top}px`;
+  floatingTooltip.style.left = `${left}px`;
+  floatingTooltip.style.position = 'absolute';
+  floatingTooltip.style.zIndex = '99999';
+  floatingTooltip.classList.add('visible');
+
+  activeFloatingTooltip = floatingTooltip;
+}
+window.globalShowFloatingTooltip = globalShowFloatingTooltip;
+
+function globalHideFloatingTooltip() {
+  if (activeFloatingTooltip) {
+    activeFloatingTooltip.classList.remove('visible');
+    const el = activeFloatingTooltip;
+    setTimeout(() => {
+      if (el && el.parentNode) document.body.removeChild(el);
+    }, 200);
+    activeFloatingTooltip = null;
+  }
+}
+window.globalHideFloatingTooltip = globalHideFloatingTooltip;
+
+function globalToggleCustomTooltip(event, el) {
+  if (event) event.stopPropagation();
+  
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
+    if (activeEl !== el) activeEl.classList.remove('tooltip-open');
+  });
+
+  const tooltipContentEl = el.querySelector('.custom-tooltip') || el.querySelector('.score-tooltip') || el.querySelector('.location-tooltip');
+  if (!tooltipContentEl) return;
+
+  let baseClass = 'custom-tooltip';
+  if (tooltipContentEl.classList.contains('score-tooltip')) baseClass = 'score-tooltip';
+  else if (tooltipContentEl.classList.contains('location-tooltip')) baseClass = 'location-tooltip';
+
+  if (el.classList.contains('tooltip-open')) {
+    el.classList.remove('tooltip-open');
+    globalHideFloatingTooltip();
+  } else {
+    globalHideFloatingTooltip();
+    el.classList.add('tooltip-open');
+    globalShowFloatingTooltip(el, tooltipContentEl.innerHTML, baseClass);
+  }
+}
+window.globalToggleCustomTooltip = globalToggleCustomTooltip;
+
+function globalCloseAllTooltips() {
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
+  globalHideFloatingTooltip();
+}
+window.globalCloseAllTooltips = globalCloseAllTooltips;
+
+document.addEventListener('click', (event) => {
+  if (activeFloatingTooltip && !event.target.closest('.has-tooltip') && !event.target.closest('.mission-score-badge') && !event.target.closest('.floating-tooltip')) globalCloseAllTooltips();
+});
+</script>

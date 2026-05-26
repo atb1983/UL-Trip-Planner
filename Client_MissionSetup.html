@@ -375,7 +375,7 @@ window.globalResumeActiveTrip = function() {
 
 window.globalDeleteActiveTrip = function(event) {
   if (event) event.stopPropagation();
-  showConfirmDialog(
+  globalShowConfirmDialog(
     "DELETE ACTIVE TRIP?",
     "This will permanently remove the current draft or locked mission. This action cannot be undone. Proceed?",
     "YES, DELETE",
@@ -428,7 +428,7 @@ window.globalStartFreshTrip = function() {
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
   if (lastApiResult && !window.isMissionCompleted) {
-    showConfirmDialog(
+    globalShowConfirmDialog(
       "START NEW ADVENTURE?",
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
       "YES, START NEW",

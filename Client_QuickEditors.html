@@ -1,0 +1,98 @@
+<script>
+/**
+ * Client_QuickEditors.html
+ * Inline editing logic for mission parameters from the briefing card.
+ */
+
+function globalOpenTitleEditor(event, currentTitle) {
+  if (event) event.stopPropagation();
+  globalShowWebAppModal(`
+    <div style="padding: 20px;">
+      <div class="log-textarea-group">
+        <label style="font-size: 10px;">MISSION TITLE</label>
+        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:4px; height:44px;">
+      </div>
+      <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px;">SAVE TITLE</button>
+    </div>
+  `, "✏️ EDIT MISSION TITLE", false);
+}
+window.globalOpenTitleEditor = globalOpenTitleEditor;
+
+function globalSaveMissionTitle() {
+  const newTitle = document.getElementById('edit-mission-title-input').value.trim();
+  if (!newTitle) return;
+  const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+  draft.title = newTitle;
+  globalPreferenceManager.set(globalPreferenceManager.KEYS.JOURNAL_DRAFT, draft);
+  globalUpdateActiveMissionHeaderTitle(newTitle);
+  globalCloseWebAppModal();
+}
+window.globalSaveMissionTitle = globalSaveMissionTitle;
+
+function globalUpdateActiveMissionHeaderTitle(val) {
+  document.querySelectorAll('#active-mission-title, #journal-header-title').forEach(el => {
+    const badge = el.querySelector('.mock-badge')?.outerHTML || '';
+    el.innerHTML = val + badge + '<span class="edit-pencil">✏️</span>';
+  });
+}
+window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
+
+function globalOpenLocationQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const cur = lastApiResult?.weather?.location || "";
+  globalShowWebAppModal(`
+    <div style="padding: 20px;">
+      <div id="quick-loc-slot" style="display: flex; margin-bottom: 15px;">
+        ${globalGetLocationInputHtml({ prefix: 'quick-loc', value: cur, height: '48px' })}
+      </div>
+      <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">APPLY CHANGES</button>
+    </div>
+  `, "📍 EDIT LOCATION", false);
+  globalInitLocationComponent('quick-loc');
+}
+window.globalOpenLocationQuickEditor = globalOpenLocationQuickEditor;
+
+function globalSaveLocationQuickEditor() {
+  const input = document.getElementById('quick-loc-in');
+  if (!input.value) return;
+  const mainIn = document.getElementById('loc-in');
+  if (mainIn) {
+    mainIn.value = input.value;
+    mainIn.dataset.lat = input.dataset.lat;
+    mainIn.dataset.lon = input.dataset.lon;
+    mainIn.dataset.validated = input.dataset.validated;
+  }
+  globalCloseWebAppModal();
+  window.process(true);
+}
+window.globalSaveLocationQuickEditor = globalSaveLocationQuickEditor;
+
+function globalOpenWindowQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const curIdx = lastApiResult?.startDate || "0";
+  const curDur = lastApiResult?.duration || "day";
+  globalShowWebAppModal(`
+    <div style="padding: 20px;">
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">START DATE</label>
+      <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px;">
+        <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span>🗓️</span>TODAY</div>
+        <div class="option-opt ${curIdx==='1'?'active':''}" onclick="globalSetMissionWindow('1',null)"><span>⏭️</span>TMORROW</div>
+        <div class="option-opt ${curIdx==='2'?'active':''}" onclick="globalSetMissionWindow('2',null)"><span>📅</span>+2 DAYS</div>
+      </div>
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">DURATION</label>
+      <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
+        <div class="option-opt ${curDur==='quick'?'active':''}" onclick="globalSetMissionWindow(null,'quick')"><span>⚡</span>QUICK</div>
+        <div class="option-opt ${curDur==='day'?'active':''}" onclick="globalSetMissionWindow(null,'day')"><span>☀️</span>DAY</div>
+        <div class="option-opt ${curDur==='overnight'?'active':''}" onclick="globalSetMissionWindow(null,'overnight')"><span>⛺</span>NIGHT</div>
+      </div>
+    </div>`, "🗓️ TIME WINDOW", false);
+}
+window.globalOpenWindowQuickEditor = globalOpenWindowQuickEditor;
+
+function globalSetMissionWindow(idx, dur) {
+  if (idx !== null) globalSetStartDate(idx);
+  if (dur !== null) globalSetDuration(dur);
+  globalCloseWebAppModal();
+  window.process(true);
+}
+</script>

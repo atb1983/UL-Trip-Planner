@@ -1,0 +1,115 @@
+<script>
+/**
+ * Client_Modals.html
+ * Generic modal engine, menu handling, and interactive overlays.
+ */
+
+function globalToggleGlobalMenu(event) {
+  if (event) event.stopPropagation();
+  const overlay = document.getElementById('global-menu-overlay');
+  if (overlay) {
+    const isOpening = overlay.classList.contains('hidden');
+    overlay.classList.toggle('hidden');
+    if (isOpening) {
+      window.updateStorageUsageIndicator();
+      window.globalRefreshExcelStatus();
+    }
+  }
+}
+window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+
+function globalHandleMenuAction(action) {
+  globalToggleGlobalMenu();
+  switch (action) {
+    case 'packwizard': globalOpenGearSheet(); break;
+    case 'astro': 
+      globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
+      google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
+      break;
+    case 'lunar':
+      globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
+      google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
+      break;
+    case 'bucketList': globalOpenBucketListModal(); break;
+    case 'logicManager': globalOpenGearConfigurationDirect(); break;
+    case 'reset': globalClearCache(); break;
+  }
+}
+window.globalHandleMenuAction = globalHandleMenuAction;
+
+function globalShowWebAppModal(content, title, useIframe = true) {
+  const titleEl = document.getElementById('modal-title');
+  const bodyEl = document.getElementById('modal-body');
+  const overlayEl = document.getElementById('webapp-modal-overlay');
+
+  if (!titleEl || !bodyEl || !overlayEl) return;
+  titleEl.innerText = title || "System Dialog";
+
+  if (useIframe) {
+    const escaped = content.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    bodyEl.innerHTML = `<iframe srcdoc="${escaped}" style="border:none; width:100%; height:650px;"></iframe>`;
+  } else {
+    bodyEl.innerHTML = content;
+  }
+  overlayEl.classList.remove('hidden');
+}
+window.globalShowWebAppModal = globalShowWebAppModal;
+
+function globalCloseWebAppModal(needsRefresh = false) {
+  document.getElementById('webapp-modal-overlay').classList.add('hidden');
+  document.getElementById('modal-body').innerHTML = '';
+  
+  const step0 = document.getElementById('step-0');
+  if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
+    window.globalRefreshDashboardExtras();
+  }
+
+  if (needsRefresh) window.process(true);
+}
+window.globalCloseWebAppModal = globalCloseWebAppModal;
+
+function globalShowModalLoading(titleText, messageText = "Loading...") {
+  document.getElementById('modal-title').innerText = titleText;
+  document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalShowModalLoading = globalShowModalLoading;
+
+function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = title;
+  modalBody.innerHTML = `
+    <div style="text-align:center; padding: 30px 20px;">
+      <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
+      <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+      <div style="display: flex; gap: 15px;">
+        <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalShowConfirmDialog = globalShowConfirmDialog;
+
+function globalShowCalendarAuthModal(authUrl, message) {
+  const authHtml = `
+    <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
+      <div style="font-size: 70px; margin-bottom: 30px;">🗓️</div>
+      <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
+      <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
+      <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+        <a href="${authUrl}" target="_blank" onclick="globalCloseWebAppModal()"
+           style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
+          GRANT ACCESS & SYNC →
+        </a>
+        <button onclick="globalCloseWebAppModal()" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
+      </div>
+    </div>`;
+  globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
+}
+window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+</script>

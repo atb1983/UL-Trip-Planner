@@ -1,0 +1,167 @@
+<script>
+/**
+ * Client_Navigation.html
+ * Tab management, setup wizard transitions, and basic parameter setters.
+ */
+
+function globalSwitchMainTab(tabId) {
+  const previousTab = localStorage.getItem('last_active_tab');
+
+  if (!window.isMissionLocked && (tabId === 'summary' || tabId === 'journal' || tabId === 'completed')) {
+    globalShowToast("🔒 Complete gear checklist to proceed.");
+    return;
+  }
+  if (window.isMissionLocked && !window.isMissionCompleted && tabId === 'completed') {
+    globalShowToast("🔒 Complete trip journal to proceed.");
+    return;
+  }
+  if (window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal')) {
+    globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
+    return;
+  }
+  if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
+    globalShowToast("🔒 Trip is started and locked.");
+    return;
+  }
+
+  localStorage.setItem('last_active_tab', tabId);
+  if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
+
+  globalCloseAllTooltips();
+
+  document.querySelectorAll('.result-tab-content').forEach(content => {
+    const isMatch = content.id === `view-${tabId}-tab`;
+    content.classList.toggle('hidden', !isMatch);
+    if (isMatch) {
+       if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
+       if (tabId === 'completed' && !window.globalCompletedTabConfettiFired) {
+         globalCreateConfetti(); setTimeout(globalCreateConfetti, 400); window.globalCompletedTabConfettiFired = true;
+       }
+    }
+  });
+
+  // Sync Mission Stepper and Bottom Nav
+  _syncStepperUI(tabId);
+  _syncBottomNavUI(tabId);
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.globalSwitchMainTab = globalSwitchMainTab;
+
+function _syncStepperUI(tabId) {
+  const steps = ['briefing', 'gear', 'summary', 'journal', 'completed'];
+  const currentIdx = steps.indexOf(tabId);
+  steps.forEach((step, idx) => {
+    const el = document.getElementById('mstep-' + step);
+    if (!el) return;
+    el.classList.remove('active', 'completed', 'disabled', 'locked-tab');
+    
+    const isLocked = (!window.isMissionLocked && idx > 1) || (window.isMissionLocked && idx < 2 && !window.isMissionCompleted);
+    if (isLocked) el.classList.add('disabled', 'locked-tab');
+    
+    if (idx < currentIdx || (window.isMissionLocked && idx < 2)) el.classList.add('completed');
+    else if (idx === currentIdx) el.classList.add('active');
+    
+    const line = document.getElementById('mline-' + idx);
+    if (line) line.classList.toggle('active', idx < currentIdx);
+  });
+}
+
+function _syncBottomNavUI(tabId) {
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    const onClick = btn.getAttribute('onclick') || "";
+    btn.classList.toggle('active', onClick.includes(`'${tabId}'`));
+  });
+}
+
+function globalReturnToDashboard() {
+  globalCloseAllTooltips();
+  if (lastApiResult) {
+    localStorage.setItem('show_dashboard_on_load', 'true');
+    updateActiveMissionSummaryCard(lastApiResult);
+  }
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  globalChangeStep(0);
+  window.scrollTo(0, 0);
+}
+window.globalReturnToDashboard = globalReturnToDashboard;
+
+function globalBackToWizard(targetStep) {
+  window.isProcessing = false;
+  if (!window.isMissionLocked) {
+    localStorage.removeItem('lastApiResult');
+    lastApiResult = null;
+    localStorage.removeItem('gear_checklist_state');
+  }
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('setup-view').classList.remove('hidden');
+  globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked ? 0 : 1));
+}
+window.globalBackToWizard = globalBackToWizard;
+
+function globalChangeStep(stepNumber) {
+  document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
+  const target = document.getElementById('step-' + stepNumber);
+  if (target) target.classList.remove('hidden');
+  
+  const setupHeader = document.getElementById('setup-header');
+  if (setupHeader) setupHeader.classList.toggle('hidden', stepNumber === 0);
+
+  if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
+  if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
+}
+window.globalChangeStep = globalChangeStep;
+
+/**
+ * Basic Parameter Setters
+ */
+function _updateSelection(containerSelector, val, inputId) {
+  document.querySelectorAll(`${containerSelector} .option-opt, ${containerSelector} .duration-opt`).forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+  });
+  const input = document.getElementById(inputId);
+  if (input) input.value = val;
+}
+
+function globalSetActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
+window.globalSetActivity = globalSetActivity;
+
+function globalSetStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
+window.globalSetStartDate = globalSetStartDate;
+
+function globalSetDuration(val) { _updateSelection('#duration-opts', val, 'duration-in'); }
+window.globalSetDuration = globalSetDuration;
+
+function globalSetSleepMode(val, triggerRefresh = false) {
+  _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
+  localStorage.setItem('preferred_sleep_mode', val);
+  if (triggerRefresh) window.process(false, true, 'gear');
+}
+window.globalSetSleepMode = globalSetSleepMode;
+
+function globalSetMockScenario(val) { _updateSelection('#mock-scenario-opts', val, 'mock-scenario-in'); }
+window.globalSetMockScenario = globalSetMockScenario;
+
+function globalSetForecastSource(val) {
+  _updateSelection('#forecast-opts', val, 'logic-in');
+  const isMock = val === 'mock';
+  document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
+  document.getElementById('location-setup-group').classList.toggle('hidden', isMock);
+  if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+}
+window.globalSetForecastSource = globalSetForecastSource;
+
+/**
+ * Sets the dogComing status and updates related UI.
+ * @param {boolean} val - True if a dog is coming, false otherwise.
+ */
+function globalSetDogComing(val) {
+  const dogComingCheckbox = document.getElementById('dog-coming');
+  if (dogComingCheckbox) dogComingCheckbox.checked = val;
+  const dogWeightInputGroup = document.getElementById('dog-weight-in')?.closest('.log-textarea-group');
+  if (dogWeightInputGroup) dogWeightInputGroup.classList.toggle('hidden', !val);
+}
+window.globalSetDogComing = globalSetDogComing;
+window.globalSetForecastSource = globalSetForecastSource;
+</script>

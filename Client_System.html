@@ -1,0 +1,117 @@
+<script>
+/**
+ * Client_System.html
+ * Application lifecycle, error handling, storage, and external syncs.
+ */
+
+function globalHandleGlobalError(err) {
+  isProcessing = false;
+  const loader = document.getElementById('loader');
+  if (loader) loader.classList.add('hidden');
+  globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+}
+window.globalHandleGlobalError = globalHandleGlobalError;
+
+function globalShowErrorOverlay(r) {
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  document.getElementById('error-overlay').classList.remove('hidden');
+  document.getElementById('loader').classList.add('hidden');
+}
+window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+function globalShowToast(message, type = 'info', duration = 3500) {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    document.body.appendChild(toast);
+  }
+  toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : '')));
+  toast.innerHTML = `🚀 ${message}`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+window.globalShowToast = globalShowToast;
+
+function globalExecuteFullReset() {
+  document.getElementById('loader').classList.remove('hidden');
+  localStorage.clear();
+  sessionStorage.clear();
+  google.script.run.withSuccessHandler(() => location.reload(true)).clearAllCaches();
+}
+window.globalExecuteFullReset = globalExecuteFullReset;
+
+function globalStartPlanning() {
+  if (typeof window.process === 'function') window.process(true);
+}
+window.globalStartPlanning = globalStartPlanning;
+
+function globalAddTripToCalendar() {
+  if (!lastApiResult) return;
+  const r = lastApiResult;
+  const dateStr = r.weather?.days?.[parseInt(r.startDate)||0]?.dateISO || new Date().toISOString();
+  const metadata = {
+    type: 'trip',
+    description: `Activity: ${r.activity}\nSafety Score: ${r.briefing?.score?.value}/100\nPack: ${r.weight}kg`,
+    location: r.weather?.location || r.cityInput
+  };
+  globalExecuteCalendarAdd(null, `Trip: ${r.activity}`, dateStr, metadata);
+}
+window.globalAddTripToCalendar = globalAddTripToCalendar;
+
+function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
+  const dStart = new Date(dateStr);
+  const dEnd = new Date(dStart.getTime() + 3600000);
+  const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+  const params = [
+    `text=${encodeURIComponent(name)}`,
+    `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
+    `details=${encodeURIComponent(metadata.description || "")}`,
+    `location=${encodeURIComponent(metadata.location || "")}`
+  ];
+  window.open(`${baseUrl}&${params.join('&')}`, '_blank');
+}
+window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
+
+function _formatDateForCalendar(date) {
+  return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+}
+
+function globalUpdateActiveMissionBadgeVisibility() {
+  const badge = document.getElementById('active-mission-badge');
+  if (!badge) return;
+  const step0 = document.getElementById('step-0');
+  badge.classList.toggle('hidden', !(window.isMissionLocked && step0 && !step0.classList.contains('hidden')));
+}
+window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
+
+function globalDisplayMissionCompletedStatus() {
+  const statusEl = document.getElementById('mission-completed-status');
+  if (!statusEl) return;
+  if (localStorage.getItem('mission_just_completed') === 'true') {
+    statusEl.innerHTML = `<div style="background: rgba(46, 204, 113, 0.1); border: 1px solid #2ecc71; padding: 10px; color: #2ecc71; font-weight: bold;">✅ Mission Logged!</div>`;
+    statusEl.classList.remove('hidden');
+    localStorage.removeItem('mission_just_completed');
+  } else {
+    statusEl.classList.add('hidden');
+  }
+}
+window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
+
+function globalCreateConfetti() {
+  const container = document.getElementById('confetti-container');
+  if (!container) return;
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f'][Math.floor(Math.random() * 3)];
+    container.appendChild(piece);
+    setTimeout(() => piece.remove(), 4000);
+  }
+}
+window.globalCreateConfetti = globalCreateConfetti;
+</script>
