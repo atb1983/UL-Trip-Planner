@@ -35,6 +35,7 @@ This document serves as the standard for development on the UL Trip Planner proj
 - **PropertiesService vs. LocalStorage**:
   - Use `localStorage` for UI state, tab preferences, and checklist checked states.
   - Use `PropertiesService` only for critical server-side settings or security tokens. This minimizes slow server-side calls and respects storage quotas.
+  - **UserProperties Policy**: Usage of `PropertiesService.getUserProperties()` is strictly prohibited. All user-specific data must be stored in the browser.
 
 ## 5. UI & UX Standards
 
