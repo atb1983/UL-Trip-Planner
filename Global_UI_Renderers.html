@@ -611,8 +611,8 @@ window.globalRenderLocationComponentHtml = globalRenderLocationComponentHtml;
  */
 function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
   let crewTooltipHtml = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px; display: flex; justify-content: space-between;">` +
-        `<span>ADVENTURE TEAM</span>` +
-        `<span>${explorers.length + (dogComing ? partners.length : 0)} members</span>` +
+        `<span style="font-size: 10px; letter-spacing: 1px;">ADVENTURE TEAM</span>` +
+        `<span style="font-size: 10px; letter-spacing: 1px;">${explorers.length + (dogComing ? partners.length : 0)} members</span>` +
       `</div>`;
 
   explorers.forEach(e => {
@@ -620,9 +620,9 @@ function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
     crewTooltipHtml += `
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
         <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink:0;"></div>
-        <div style="flex: 1; font-size: 11px; min-width: 0;">
-          <div style="font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${e.icon} ${e.name.toUpperCase()}</div>
-          <div style="opacity: 0.6; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;">BIOMETRICS: ${e.weight}kg</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${e.icon} ${e.name.toUpperCase()}</div>
+          <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">BIOMETRICS: ${e.weight}kg</div>
         </div>
       </div>`;
   });
@@ -633,16 +633,12 @@ function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
       crewTooltipHtml += `
         <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
           <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(155, 89, 182, 0.4); flex-shrink:0;"></div>
-          <div style="flex: 1; font-size: 11px; min-width: 0;">
-            <div style="font-weight: 900; color: #a29bfe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.icon} ${p.name.toUpperCase()}</div>
-            <div style="opacity: 0.6; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;">PARTNER: ${p.weight}kg</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 900; color: #a29bfe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${p.icon} ${p.name.toUpperCase()}</div>
+            <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">PARTNER: ${p.weight}kg</div>
           </div>
         </div>`;
     });
-  }
-
-  if (!isLocked) {
-    crewTooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 9px; color: var(--accent); font-weight: 900; text-align: center; letter-spacing: 1px;">TAP TO ADJUST TEAM</div>`;
   }
 
   return crewTooltipHtml;

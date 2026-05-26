@@ -168,7 +168,6 @@ function globalSetDogComing(val) {
   const dogComingCheckbox = document.getElementById('dog-coming');
   if (dogComingCheckbox) dogComingCheckbox.checked = val;
 
-  // Update Solo/Team toggle UI
   const dogNoBtn = document.getElementById('dog-no-btn');
   const dogYesBtn = document.getElementById('dog-yes-btn');
   const dogOpts = document.getElementById('dog-opts');
@@ -219,6 +218,16 @@ function globalSetDogComing(val) {
     // Sync visual active state based on selection
     dogNoBtn.classList.toggle('active', !val);
     dogYesBtn.classList.toggle('active', val);
+  }
+
+  // Synchronize Button Tooltips with Current Roster
+  const soloTooltip = document.getElementById('solo-btn-tooltip');
+  const teamTooltip = document.getElementById('team-btn-tooltip');
+  if (soloTooltip && window.globalRenderCrewTooltipHtml) {
+    soloTooltip.innerHTML = window.globalRenderCrewTooltipHtml(explorers, partners, false, false);
+  }
+  if (teamTooltip && window.globalRenderCrewTooltipHtml) {
+    teamTooltip.innerHTML = window.globalRenderCrewTooltipHtml(explorers, partners, true, false);
   }
 }
 window.globalSetDogComing = globalSetDogComing;
