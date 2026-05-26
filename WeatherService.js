@@ -622,15 +622,7 @@ const WeatherInteractor = {
   },
 
   reverseGeocode(lat, lon) {
-    // Prevent server calls during manual/mock testing
-    const props = PropertiesService.getUserProperties();
-    const saved = props.getProperty('LAST_MISSION_PARAMS');
-    if (saved) {
-      try {
-        const params = JSON.parse(saved);
-        if (params.weatherMode === 'mock' || params.weatherMode === 'manual') return "Mock City, MC";
-      } catch (e) {}
-    }
+    // Policy: User context is provided via RPC params, not server properties.
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   }
 };

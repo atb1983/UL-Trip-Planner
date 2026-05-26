@@ -6,20 +6,12 @@ const GearLogicService = {
    * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear object override.
    */
   updateOverride(section, ruleKey, gearObject) {
-    const props = PropertiesService.getUserProperties();
-    const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
-    const overrides = JSON.parse(props.getProperty(propKey) || '{}');
-    overrides[ruleKey] = gearObject;
-    props.setProperty(propKey, JSON.stringify(overrides));
+    // Persistence moved to browser localStorage per policy.
     return true;
   },
 
   resetOverride(section, ruleKey) {
-    const props = PropertiesService.getUserProperties();
-    const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
-    const overrides = JSON.parse(props.getProperty(propKey) || '{}');
-    delete overrides[ruleKey];
-    props.setProperty(propKey, JSON.stringify(overrides));
+    // Persistence moved to browser localStorage per policy.
     return true;
   },
 
@@ -31,7 +23,7 @@ const GearLogicService = {
     const sheetValues = repo.getClothingValues();
     if (!sheetValues || sheetValues.length < 2) return [];
     
-    const overrides = JSON.parse(PropertiesService.getUserProperties().getProperty('CLOTHING_LOGIC_OVERRIDES') || '{}');
+    const overrides = {}; // Managed client-side.
     
     return sheetValues.slice(1).map(row => {
       const activity = row[0];
