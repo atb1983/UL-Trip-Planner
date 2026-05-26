@@ -124,7 +124,15 @@ function _updateSelection(containerSelector, val, inputId) {
   if (input) input.value = val;
 }
 
-function globalSetActivity(val) { _updateSelection('#activity-opts', val, 'act-in'); }
+function globalSetActivity(val) { 
+  _updateSelection('#activity-opts', val, 'act-in'); 
+  
+  // Reactive Refresh: Sync the Step 2 Mission Card immediately if it exists
+  if (lastApiResult) {
+    lastApiResult.activity = val;
+    if (typeof globalRenderSetupStep2MissionCard === 'function') globalRenderSetupStep2MissionCard();
+  }
+}
 window.globalSetActivity = globalSetActivity;
 
 function globalSetStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
@@ -159,8 +167,59 @@ window.globalSetForecastSource = globalSetForecastSource;
 function globalSetDogComing(val) {
   const dogComingCheckbox = document.getElementById('dog-coming');
   if (dogComingCheckbox) dogComingCheckbox.checked = val;
-  const dogWeightInputGroup = document.getElementById('dog-weight-in')?.closest('.log-textarea-group');
-  if (dogWeightInputGroup) dogWeightInputGroup.classList.toggle('hidden', !val);
+
+  // Update Solo/Team toggle UI
+  const dogNoBtn = document.getElementById('dog-no-btn');
+  const dogYesBtn = document.getElementById('dog-yes-btn');
+  const dogOpts = document.getElementById('dog-opts');
+  const soloIconEl = document.getElementById('solo-btn-icon');
+  const teamIconEl = document.getElementById('team-btn-icon');
+
+  // Logic: The "Team" button should only be visible if there are actually pets in the team roster.
+  const explorers = JSON.parse(localStorage.getItem('crew_explorers_list') || '[]');
+  const partners = JSON.parse(localStorage.getItem('crew_partners_list') || '[]');
+  const hasPartners = partners.length > 0;
+
+  // Update Solo/Team Icons dynamically based on Roster
+  if (soloIconEl && explorers.length > 0) {
+    const humanIcons = explorers.map(e => e.icon || '👤').join('');
+    soloIconEl.innerText = humanIcons;
+    
+    // Refresh labels to match count (Text node after the icon span)
+    if (dogNoBtn) {
+      const soloLabel = dogNoBtn.querySelector('span').nextSibling;
+      if (soloLabel) soloLabel.textContent = explorers.length > 1 ? ' Group' : ' Solo';
+    }
+  }
+
+  if (teamIconEl && hasPartners) {
+    // Show representative human + all partners
+    const leadIcon = explorers.length > 0 ? (explorers[0].icon || '👤') : '👤';
+    const partnerIcons = partners.map(p => p.icon || '🐾').join('');
+    teamIconEl.innerText = leadIcon + partnerIcons;
+  }
+
+  // Reactive Refresh: Update parameters and mission card draft
+  if (lastApiResult) {
+    lastApiResult.dogComing = val;
+    
+    // Sync weights so the card reflects the combined crew weight
+    const totalUserW = explorers.reduce((acc, exp) => acc + (exp.weight || 0), 0);
+    const totalPartnerW = partners.reduce((acc, p) => acc + (p.weight || 0), 0);
+    lastApiResult.userWeight = totalUserW;
+    lastApiResult.dogWeight = totalPartnerW;
+    
+    if (typeof globalRenderSetupStep2MissionCard === 'function') globalRenderSetupStep2MissionCard();
+  }
+
+  if (dogNoBtn && dogYesBtn && dogOpts) {
+    dogYesBtn.classList.toggle('hidden', !hasPartners);
+    dogOpts.style.gridTemplateColumns = hasPartners ? '1fr 1fr' : '1fr';
+
+    // Sync visual active state based on selection
+    dogNoBtn.classList.toggle('active', !val);
+    dogYesBtn.classList.toggle('active', val);
+  }
 }
 window.globalSetDogComing = globalSetDogComing;
 window.globalSetForecastSource = globalSetForecastSource;
