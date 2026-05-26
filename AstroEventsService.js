@@ -22,7 +22,6 @@ const AstroEventsService = {
     const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
     console.log(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
     const cache = CacheService.getScriptCache();
-    const props = PropertiesService.getUserProperties();
 
     // Differentiate cache by mode and location to prevent "sticky" mock data
     const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');

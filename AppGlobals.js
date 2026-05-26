@@ -277,21 +277,10 @@ const SessionService = {
   },
 
   setLocked(isLocked) { /* State managed client-side in globalPreferenceManager */ },
-  getLocked() { return false; },
-  getDeployedAt() { return ''; },
-
-  getLocked() {
-    return PropertiesService.getUserProperties().getProperty('IS_TRIP_LOCKED') === 'true';
-  },
-  getDeployedAt() {
-    return PropertiesService.getUserProperties().getProperty('TRIP_STARTED_AT') || '';
-  },
+  getLocked() { return false; }, // Managed client-side
+  getDeployedAt() { return ''; }, // Managed client-side
 
   clear() {
-    const props = PropertiesService.getUserProperties();
-    props.deleteProperty('IS_TRIP_LOCKED');
-    props.deleteProperty('TRIP_STARTED_AT');
-    props.deleteProperty('PACKED_ITEMS');
     clearLastResult();
   }
 };
@@ -367,10 +356,6 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
 
     // Mark this as a new trip since no cached result was found.
     result.isNewTrip = true;
-
-    // Store timestamp for staleness check
-    const props = PropertiesService.getUserProperties();
-    props.setProperty('LAST_RESULT_TS', Date.now().toString());
 
     // Add forecastSummary, daySummary, and daylightRemaining to weather object as requested
     if (result.weather && result.briefing) {
@@ -450,11 +435,8 @@ function runPackingSanityCheck() {
 }
 
 function getLastMissionState() {
-  const props = PropertiesService.getUserProperties();
-  
-  // Recover last used mission parameters if available on the server
-  const savedParams = props.getProperty('LAST_MISSION_PARAMS');
-  let lastParams = savedParams ? JSON.parse(savedParams) : null;
+  // Mission parameters are managed via client-side globalPreferenceManager.
+  let lastParams = null;
   let notification = null;
 
   // Intelligence: Re-anchor the draft to the current clock
@@ -464,7 +446,6 @@ function getLastMissionState() {
 
     if (reanchoredIdx === null) {
       console.log("> [SESSION] Past trip detected. Wiping stale draft.");
-      props.deleteProperty('LAST_MISSION_PARAMS');
       lastParams = null; 
     } else {
       if (reanchoredIdx !== originalIdx) {
@@ -554,10 +535,7 @@ function globalRenderInspirationCard(choice) {
  * Updates the mission lock state and flags potential staleness on unlock.
  */
 function setMissionLockState(isLocked) {
-  const currentLock = SessionService.getLocked();
-  if (currentLock && !isLocked) {
-    PropertiesService.getUserProperties().setProperty('WAS_LOCKED_BEFORE', 'true');
-  }
+  // Lock state is now managed client-side.
   SessionService.setLocked(isLocked);
   return true;
 }
@@ -565,9 +543,7 @@ function setMissionLockState(isLocked) {
 function clearTripState() { SessionService.clear(); }
 
 function clearLastResult() { 
-  const props = PropertiesService.getUserProperties();
-  // The full result object is no longer stored in PropertiesService.
-  // Only parameters and lock state are managed server-side.
+  // No-op: Results are managed via client-side cache and local preference manager.
 } 
 
 /**
@@ -687,11 +663,7 @@ function setSyncTimestamp() {
  */
 function getStorageUsage() {
   try {
-    const props = PropertiesService.getUserProperties().getProperties();
-    let bytes = 0;
-    for (const key in props) {
-      bytes += key.length + String(props[key]).length;
-    }
+    let bytes = 0; // User properties are no longer used.
     // Total quota for UserProperties is generally 500KB.
     const totalQuota = APP_CONSTANTS.SYSTEM_QUOTA_BYTES; 
     const percent = Math.min(100, (bytes / totalQuota) * 100).toFixed(1);
@@ -721,10 +693,6 @@ function clearAllCaches() {
     } catch (cacheError) {
       console.warn("> [SYSTEM] Failed to clear User Cache:", cacheError.message);
     }
-
-    // Clear all USER properties (gear overrides, settings, saved locations/FAVORITE_PLACES)
-    PropertiesService.getUserProperties().deleteAllProperties();
-    console.log("> [SYSTEM] All User Properties and Saved Locations wiped.");
 
     // Clear SCRIPT properties selectively (preserve API keys)
     const scriptProps = PropertiesService.getScriptProperties();
@@ -807,15 +775,15 @@ function confirmAndClearAllCaches() {
 function saveWeightOverrides(overrides) { /* Managed Client-side */ }
 
 function getWeightOverrides() {
-  const stored = PropertiesService.getUserProperties().getProperty('GEAR_WEIGHT_OVERRIDES');
-  return stored ? JSON.parse(stored) : {};
+  // Weight overrides are managed client-side and passed via RPC.
+  return {};
 }
 
 /**
  * Deletes all custom weight overrides.
  */
 function resetWeightOverrides() {
-  PropertiesService.getUserProperties().deleteProperty('GEAR_WEIGHT_OVERRIDES');
+  // Managed Client-side.
 }
 
 /**
@@ -907,20 +875,12 @@ function saveCustomItemToLibrary(item) {
  * Maps {Activity}_{TempBucket}_{Loadout} to a specific gear string.
  */
 function updateGearOverride(section, ruleKey, gearObject) {
-  const props = PropertiesService.getUserProperties();
-  const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
-  const overrides = JSON.parse(props.getProperty(propKey) || '{}');
-  overrides[ruleKey] = gearObject; // Store the entire gear object
-  props.setProperty(propKey, JSON.stringify(overrides));
+  // Persistence moved to browser localStorage per policy.
   return true;
 }
 
 function resetGearOverride(section, ruleKey) {
-  const props = PropertiesService.getUserProperties();
-  const propKey = `${section.toUpperCase()}_LOGIC_OVERRIDES`;
-  const overrides = JSON.parse(props.getProperty(propKey) || '{}');
-  delete overrides[ruleKey];
-  props.setProperty(propKey, JSON.stringify(overrides));
+  // Persistence moved to browser localStorage per policy.
 }
 
 /**
@@ -1197,19 +1157,10 @@ function migrateToMongoDB() {
 function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
   console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`); // New log for entry confirmation
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
-
-  const props = PropertiesService.getUserProperties();
-  const stored = props.getProperty('FAVORITE_PLACES');
-    console.log(`> [BUCKET] Raw storage retrieval length: ${stored ? stored.length : 0} chars.`);
-
+  
+  // Per UserProperties Policy, favorites must be stored in the browser. 
+  // The server now acts as a stateless processor.
    let favorites = [];
-  try {
-    favorites = stored ? JSON.parse(stored) : [];
-    if (!Array.isArray(favorites)) {
-      console.warn("> [BUCKET] Data retrieved is not an array. Resetting to empty.");
-      favorites = [];
-    }
-  } catch (e) { favorites = []; }
   
     // Enrich with distance if user location is known
   if (lat !== null && lon !== null) {
@@ -1485,14 +1436,7 @@ function getMockNearbySpots(lat, lon) {
  */
 function toggleFavoriteMarker(name, isFav) {
   let places = getFavoritePlaces(null, null);
-  const target = name.trim().toLowerCase();
-  const idx = places.findIndex(p => p.name && p.name.trim().toLowerCase() === target);
-  
-  if (idx > -1) {
-    places[idx].isFavorite = isFav;
-    PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
-    return true;
-  }
+  // logic removed for server-side persistence
   return false;
 }
 
@@ -1549,36 +1493,12 @@ function getEnrichedRecentLocations(userLat = null, userLon = null) {
 
 function saveFavoritePlace(place) {
   console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
-  // Force retrieval of only saved items by passing nulls to bypass discovery merging
-  let places = getFavoritePlaces(null, null);
-  console.log(`> [BUCKET] Existing persistent records before save: ${places.length}`);
-  if (!Array.isArray(places)) places = [];
-    const target = place.name.trim().toLowerCase();
-
-  const existing = places.findIndex(p => p.name && p.name.trim().toLowerCase() === target);
-  if (existing > -1) {
-      console.log(`> [BUCKET] Updating existing record at index ${existing}.`);
-    places[existing] = place;
-  } else { 
-    console.log(`> [BUCKET] Adding new unique record.`);
-    places.push(place);
-  }
-
-  console.log(`> [BUCKET] Writing to PropertiesService: ${place.name} (${place.lat}, ${place.lon})`);
-  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));  
-  console.log(`> [BUCKET] Save complete. New list size: ${places.length}`);
+  // No-op: Persistence is handled in the browser.
   return true;
 }
 
 function updateFavoriteNote(name, note) {
-  const places = getFavoritePlaces(null, null); // Skip distance calculations for data update
-  const target = name.trim().toLowerCase();
-  const idx = places.findIndex(p => p.name.trim().toLowerCase() === target);
-  if (idx > -1) {
-    places[idx].note = note;
-    PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(places));
-    return true;
-  }
+  // No-op: Persistence is handled in the browser.
   return false;
 }
 
@@ -1671,12 +1591,7 @@ function reverseGeocode(latOrInfo, lon = null, query = null) {
 }
 
 function deleteFavoritePlace(name) {
-  let places = getFavoritePlaces(null, null);
-  if (!Array.isArray(places)) return true;
-
-  const target = name.trim().toLowerCase();
-  const filtered = places.filter(p => p.name && p.name.trim().toLowerCase() !== target);
-  PropertiesService.getUserProperties().setProperty('FAVORITE_PLACES', JSON.stringify(filtered));
+  // No-op: Persistence is handled in the browser.
   return true;
 }
 
@@ -1685,13 +1600,7 @@ function deleteFavoritePlace(name) {
  */
 function deleteRecentLocation(name) {
   try {
-    const props = PropertiesService.getUserProperties();
-    let recentLocations = SessionService.getRecentLocations();
-    const target = (name || "").trim().toLowerCase();
-    
-    const filtered = recentLocations.filter(loc => (loc.name || "").trim().toLowerCase() !== target);
-    props.setProperty('RECENT_LOCATIONS', JSON.stringify(filtered));
-    return { success: true };
+    return { success: true }; // No-op: Managed browser-side.
   } catch (e) {
     return ErrorHandler.format(e);
   }
@@ -1765,7 +1674,7 @@ function globalEnrichLocationMetadata(queryOrInfo) {
 }
 
 function resetFavoritesToDefault() {
-  PropertiesService.getUserProperties().deleteProperty('FAVORITE_PLACES');
+  // Managed browser-side.
   return getFavoritePlaces();
 }
 
@@ -1835,23 +1744,7 @@ function showBucketListDialog(isSelectionDisabled = false) {
 function saveMultipleFavoritePlaces(newPlaces) {
   if (!Array.isArray(newPlaces) || newPlaces.length === 0) return false;
   console.log(`> [PLACES] Batch saving ${newPlaces.length} trip spots.`);
-  
-  const props = PropertiesService.getUserProperties();
-  const stored = props.getProperty('FAVORITE_PLACES');
-  let favorites = [];
-  try {
-    favorites = stored ? JSON.parse(stored) : [];
-    if (!Array.isArray(favorites)) favorites = [];
-  } catch (e) { favorites = []; }
-
-  newPlaces.forEach(place => {
-    const target = (place.name || "").trim().toLowerCase();
-    if (!target) return;
-    const exists = favorites.some(f => (f.name || "").trim().toLowerCase() === target);
-    if (!exists) favorites.push({ ...place, isFavorite: false, note: '' });
-  });
-
-  props.setProperty('FAVORITE_PLACES', JSON.stringify(favorites));
+  // No-op: Managed browser-side.
   return true;
 }
 
