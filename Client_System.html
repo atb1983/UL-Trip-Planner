@@ -4,6 +4,22 @@
  * Application lifecycle, error handling, storage, and external syncs.
  */
 
+function globalOpenGearSheet() {
+  google.script.run
+    .withSuccessHandler(url => {
+      if (url) window.open(url, '_blank');
+      else globalShowToast("Could not open gear sheet.", "error");
+    })
+    .withFailureHandler(globalHandleGlobalError)
+    .getSheetUrl();
+}
+window.globalOpenGearSheet = globalOpenGearSheet;
+
+function globalClearCache() {
+  globalExecuteFullReset();
+}
+window.globalClearCache = globalClearCache;
+
 function globalHandleGlobalError(err) {
   isProcessing = false;
   const loader = document.getElementById('loader');
