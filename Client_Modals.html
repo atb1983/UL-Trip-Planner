@@ -30,17 +30,31 @@ function globalHandleMenuAction(action) {
       globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
       google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
       break;
-    case 'bucketList': 
-      globalShowModalLoading("📂 BUCKET LIST", "Retrieving saved locations...");
-      google.script.run.withSuccessHandler(html => { 
-        if (html) globalShowWebAppModal(html, "📂 BUCKET LIST"); 
-      }).globalOpenBucketListModal(); 
-      break;
+    case 'bucketList': globalOpenBucketListModal(); break;
     case 'logicManager': globalOpenGearConfigurationDirect(); break;
     case 'reset': globalClearCache(); break;
   }
 }
 window.globalHandleMenuAction = globalHandleMenuAction;
+
+function globalOpenBucketListModal() {
+  globalShowModalLoading("📂 BUCKET LIST", "Retrieving saved locations...");
+  google.script.run.withSuccessHandler(html => { 
+    if (html) globalShowWebAppModal(html, "📂 BUCKET LIST"); 
+  }).globalOpenBucketListModal(); 
+}
+window.globalOpenBucketListModal = globalOpenBucketListModal;
+
+function globalOpenGearConfigurationDirect() {
+  globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
+  // Small delay ensures the modal DOM is rendered before triggering the content loader
+  setTimeout(() => {
+    if (typeof loadGearLogicManager === 'function') {
+      loadGearLogicManager();
+    }
+  }, 50);
+}
+window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
 function globalShowWebAppModal(content, title, useIframe = true) {
   const titleEl = document.getElementById('modal-title');

@@ -1797,6 +1797,15 @@ function globalFilterTripLogs(val) {
 }
 window.globalFilterTripLogs = globalFilterTripLogs;
 
+function globalShowPastLogs() {
+  const overlay = document.getElementById('trip-logs-overlay');
+  if (overlay) {
+    overlay.classList.remove('hidden');
+    globalRenderTripLogs();
+  }
+}
+window.globalShowPastLogs = globalShowPastLogs;
+
 /**
  * Loads and displays the full details of a selected trip log entry.
  */

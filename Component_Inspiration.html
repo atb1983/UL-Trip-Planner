@@ -379,7 +379,7 @@
         
         selectionPool.push({
           badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
-          icon: act.i, time: '2', activity: act.v,
+          icon: act.icon, time: '2', activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
           text: `<span class="insp-highlight-act">${act.label}</span>: A <span class="insp-highlight-val">${randomDist}km</span> session (${globalEstimateTravelTime(randomDist, act.speed)}) near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>`,
           place: randPlace,
@@ -395,7 +395,7 @@
         badge: '💡 ULTRALIGHT WISDOM',
         icon: '🚀',
         title: 'Technical Insight',
-        text: `&lt;span class="insp-highlight-act"&gt;Mission Tip:&lt;/span&gt; Smartwater bottles are the gold standard for ultralight hydration.`,
+        text: `<span class="insp-highlight-act">Mission Tip:</span> Smartwater bottles are the gold standard for ultralight hydration.`,
         img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
         place: { name: userLocName, distAway: 0 },
         activity: 'Planning 📋',
