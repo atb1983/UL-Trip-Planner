@@ -12,6 +12,16 @@
   <?!= include('Tab_Journal'); ?>
   <?!= include('Tab_Completed'); ?>
 
+  <!-- Hidden Component Storage (Shared across SIT-REP tabs) -->
+  <div id="hidden-component-container" class="hidden">
+    <?!= include('Component_InsightCard'); ?>
+    <?!= include('Component_WeatherCard'); ?>
+    <?!= include('Component_Trends'); ?>
+    <?!= include('Component_PitchAssistantCard'); ?>
+    <?!= include('Component_SkyTimelineCard'); ?>
+    <?!= include('Component_AdviceTipsCard'); ?>
+  </div>
+
   <!-- Backdrop for mobile slide-in panel -->
   <div id="trip-notes-backdrop" onclick="globalSwitchMainTab('briefing')"></div>
 </div>
