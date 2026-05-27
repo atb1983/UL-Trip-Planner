@@ -87,6 +87,8 @@ function _syncStepperUI(tabId) {
     if (idx < currentIdx || (window.isMissionLocked && idx < 2)) el.classList.add('completed');
     else if (idx === currentIdx) el.classList.add('active');
     
+    const isCompleted = el.classList.contains('completed');
+
     const line = document.getElementById('mline-' + idx);
     if (line) line.classList.toggle('active', idx < currentIdx);
 
@@ -94,6 +96,12 @@ function _syncStepperUI(tabId) {
     if (label) {
       const base = label.getAttribute('data-base-label');
       label.innerText = isLocked ? base + ' 🔒' : base;
+    }
+
+    const circle = el.querySelector('.step-circle');
+    const stepIcon = el.getAttribute('data-icon');
+    if (circle && stepIcon) {
+      circle.innerHTML = isCompleted ? '✅' : stepIcon;
     }
   });
 }
