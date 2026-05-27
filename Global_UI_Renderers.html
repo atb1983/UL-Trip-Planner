@@ -610,36 +610,41 @@ window.globalRenderLocationComponentHtml = globalRenderLocationComponentHtml;
  * @returns {string} HTML string for the crew tooltip.
  */
 function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
+  const activeCount = explorers.filter(e => e.isActive !== false).length + (dogComing ? partners.filter(p => p.isActive !== false).length : 0);
+
   let crewTooltipHtml = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px; display: flex; justify-content: space-between;">` +
-        `<span style="font-size: 10px; letter-spacing: 1px;">ADVENTURE TEAM</span>` +
-        `<span style="font-size: 10px; letter-spacing: 1px;">${explorers.length + (dogComing ? partners.length : 0)} members</span>` +
+        `<span style="font-size: 10px; letter-spacing: 1px; color: var(--accent);">ADVENTURE TEAM</span>` +
+        `<span style="font-size: 10px; letter-spacing: 1px; opacity: 0.5;">${activeCount} ACTIVE</span>` +
       `</div>`;
 
-  explorers.forEach(e => {
-    const avatarUrl = e.imgUrl || 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
-    crewTooltipHtml += `
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
-        <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink:0;"></div>
-        <div style="flex: 1; min-width: 0;">
-          <div style="font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${e.icon} ${e.name.toUpperCase()}</div>
-          <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">BIOMETRICS: ${e.weight}kg</div>
+  const renderItem = (m, type) => {
+    const isPartner = type === 'PARTNER';
+    const isActive = m.isActive !== false;
+    const avatarUrl = m.imgUrl || (isPartner ? 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=100&h=100&fit=crop' : 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop');
+    const color = isPartner ? '#a29bfe' : '#fff';
+    const border = isPartner ? 'rgba(155, 89, 182, 0.4)' : 'rgba(255,255,255,0.2)';
+    const statusColor = isActive ? '#2ecc71' : '#555';
+    const grayscale = isActive ? '0' : '1';
+    const opacity = isActive ? '1' : '0.4';
+    
+    return `
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left; opacity: ${opacity}; filter: grayscale(${grayscale});">
+        <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid ${border}; flex-shrink:0; position: relative;">
+           <div style="position: absolute; bottom: 0; right: 0; width: 8px; height: 8px; border-radius: 50%; background: ${statusColor}; border: 1px solid #000;"></div>
+        </div>
+        <div style="flex: 1; min-width: 0; line-height: 1.1;">
+          <div style="font-weight: 900; color: ${color}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${m.icon} ${m.name.toUpperCase()}</div>
+          <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">${isPartner ? 'PARTNER' : 'BIOMETRICS'}: ${m.weight}kg &bull; ${isActive ? '🟢' : '⚪'}</div>
         </div>
       </div>`;
-  });
+  };
 
+  explorers.forEach(e => { crewTooltipHtml += renderItem(e, 'BIOMETRICS'); });
   if (dogComing && partners.length > 0) {
-    partners.forEach(p => {
-      const avatarUrl = p.imgUrl || 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=100&h=100&fit=crop';
-      crewTooltipHtml += `
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
-          <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid rgba(155, 89, 182, 0.4); flex-shrink:0;"></div>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 900; color: #a29bfe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${p.icon} ${p.name.toUpperCase()}</div>
-            <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">PARTNER: ${p.weight}kg</div>
-          </div>
-        </div>`;
-    });
+    partners.forEach(p => { crewTooltipHtml += renderItem(p, 'PARTNER'); });
   }
+
+  if (!isLocked) crewTooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 9px; color: var(--accent); font-weight: 900; text-align: center; letter-spacing: 1px;">TAP TO ADJUST TEAM</div>`;
 
   return crewTooltipHtml;
 }
