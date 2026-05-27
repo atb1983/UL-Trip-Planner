@@ -425,7 +425,7 @@ const JournalService = {
               </div>
             </div>
 
-            ${(missionResult.envTrendsContentHtml || hourlyData.length > 0) ? `
+            ${(r.envTrendsContentHtml || hourlyData.length > 0) ? `
               <div style="margin-top: 15px;">
                 <div style="font-size: 8px; font-weight: bold; color: #777; text-transform: uppercase; margin-bottom: 8px;">Environmental Trends</div>
                 ${r.envTrendsContentHtml || SituationReportView.renderEnvironmentalTrendsContent(
@@ -443,7 +443,7 @@ const JournalService = {
                 ${astroEvents.slice(0, 1).map(ev => {
                   const dObj = new Date(ev.date);
                   const iso = dObj.toISOString();
-                  const skyUrl = missionResult.weather?.coord ? `https://theskylive.com/planetarium?lat=${missionResult.weather.coord.lat}&lon=${missionResult.weather.coord.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
+                  const skyUrl = r.weather?.coord ? `https://theskylive.com/planetarium?lat=${r.weather.coord.lat}&lon=${r.weather.coord.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
                   return ` 
                   <div class="gear-row">
                     <div class="gear-cell" style="width: 80px; font-size: 8px;">${new Date(ev.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
@@ -460,7 +460,7 @@ const JournalService = {
           <div class="section">
             <div class="section-title">5-Day Forecast</div>
             <div class="gear-grid">
-              ${(missionResult.weather?.days || []).map(day => `
+              ${(r.weather?.days || []).map(day => `
                 <div class="gear-row">
                   <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
                   <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
@@ -478,17 +478,17 @@ const JournalService = {
               <div class="grid-row"> 
                 <div class="grid-cell">
                   <div class="label">Adventure Setup</div>
-                  <div class="val" style="margin-top: 4px;"><b>${missionResult.gearLogistics?.gearRange || 'Standard'} Setup</b> prepared for ${missionResult.gearLogistics?.minTemp || '--'}° feel${missionResult.gearLogistics?.sleepTxt || ''}.</div>
+                  <div class="val" style="margin-top: 4px;"><b>${r.gearLogistics?.gearRange || 'Standard'} Setup</b> prepared for ${r.gearLogistics?.minTemp || '--'}° feel${r.gearLogistics?.sleepTxt || ''}.</div>
                 </div>
                 <div class="grid-cell">
                   <div class="label">Advice</div>
-                  <div class="val" style="margin-top: 4px;">${missionResult.gearLogistics?.advice || 'Standard planning.'}</div>
+                  <div class="val" style="margin-top: 4px;">${r.gearLogistics?.advice || 'Standard planning.'}</div>
                 </div>
               </div>
               <div class="grid-row"> 
                 <div class="grid-cell">
                   <div class="label">Energy Needs</div>
-                  <div class="val" style="margin-top: 4px;">${missionResult.nutritionMeta?.totalWater?.toFixed(1)}L Hydration &bull; ${missionResult.nutritionMeta?.totalCals?.toLocaleString()} kcal Requirement</div>
+                  <div class="val" style="margin-top: 4px;">${r.nutritionMeta?.totalWater?.toFixed(1)}L Hydration &bull; ${r.nutritionMeta?.totalCals?.toLocaleString()} kcal Requirement</div>
                 </div>
                 <div class="grid-cell">
                   <div class="label">Usage Rates</div>
@@ -514,14 +514,14 @@ const JournalService = {
             </div>
           </div>
 
-          ${(missionResult.advice && missionResult.advice.length > 0) || missionResult.gearLogistics?.advice ? `
+          ${(r.advice && r.advice.length > 0) || r.gearLogistics?.advice ? `
           <div class="section">
             ${(() => {
-              const totalTips = (missionResult.gearLogistics?.advice ? 1 : 0) + (missionResult.advice?.length || 0);
+              const totalTips = (r.gearLogistics?.advice ? 1 : 0) + (r.advice?.length || 0);
               return `<div class="section-title">Trip Planning & Tips (${totalTips} Tip${totalTips === 1 ? '' : 's'})</div>`;
             })()}
-            ${missionResult.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Advice</b><div style="font-size: 9px;">${missionResult.gearLogistics.advice}</div></div>` : ''}
-            ${(missionResult.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
+            ${r.gearLogistics?.advice ? `<div class="advice-card" style="border-left-color: #3498db; margin-bottom: 10px;"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">Planning Advice</b><div style="font-size: 9px;">${r.gearLogistics.advice}</div></div>` : ''}
+            ${(r.advice || []).map(a => `<div class="advice-card"><b style="font-size: 8px; text-transform: uppercase; color: #777; display: block; margin-bottom: 3px;">${a.title}</b><div style="font-size: 9px;">${a.text}</div></div>`).join('')}
           </div>` : ''}
 
           <div class="section">
