@@ -158,7 +158,12 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       const tripStartInfoEl = document.getElementById('trip-start-info');
       if (tripStartInfoEl) {
         const startDay = r.briefing?.startDay?.name || "Today";
-        tripStartInfoEl.innerHTML = `Your mission begins <b style="color: #fff;">${startDay}</b>. You can review and <span style="color: var(--accent); font-weight: 800;">EXPORT</span> your technical plan <a href="#" onclick="downloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">📝 HERE</a> or see a <a href="#" onclick="globalOpenPackedGearOverview('packed'); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">PACKED OVERVIEW</a>.`;
+        const s = window.globalTripStateResolver.resolve(r);
+        const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
+        const countdownIcon = s.status.isLive ? '⌛' : '📅';
+        const countdownText = (s.status.isLive || s.isUpcoming) ? `<span style="font-weight: 800; color: var(--accent); margin-left: 8px;">${countdownIcon} ${displayTime}</span>` : '';
+
+        tripStartInfoEl.innerHTML = `Your mission begins <b style="color: #fff;">${startDay}</b>${countdownText}. You can review and <span style="color: var(--accent); font-weight: 800;">EXPORT</span> your technical plan <a href="#" onclick="globalDownloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">📝 HERE</a> or see a <a href="#" onclick="globalOpenPackedGearOverview('packed'); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">PACKED OVERVIEW</a>.`;
       }
 
       const journalInstructionEl = document.getElementById('journal-instruction');

@@ -1023,14 +1023,9 @@ function getSyncedGearNames() {
 }
 
 /**
- * RPC to export the mission report as a PDF.
- * @param {Object} missionResult - The mission result data including journalTechNotes.
- * @returns {string} Base64 encoded PDF data.
- */
-/**
- * Export mission result to PDF format
+ * RPC to export the full mission result to PDF format.
  * @param {Object} missionResult - The mission result data to be exported
- * @returns {Promise} A promise that resolves with the exported PDF data
+ * @returns {string} Base64 encoded PDF data.
  */
 function exportMissionPdf(missionResult) {
   return JournalService.exportPdf(missionResult);
