@@ -210,18 +210,57 @@ const SituationReportView = {
   /**
    * Renders a "Trip Ready" indicator card for the Gear tab.
    * **/
-  renderTripReadyIndicator(isComplete, bgImg = "") {
+  renderTripReadyIndicator(isComplete, bgImg = "", statusText = "") {
     // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
+    
+    // Celebration Logic: Dynamically loads and triggers a confetti burst when the mission is completed/packed.
+    const confettiScript = isComplete ? `
+      <script>
+        (function() {
+          const fireCelebration = () => {
+            if (window.confetti) {
+              confetti({
+                particleCount: 150, spread: 70, origin: { y: 0.7 }, zIndex: 10000,
+                colors: ['#2ecc71', '#3498db', '#f1c40f', '#e67e22', '#ffffff']
+              });
+            }
+          };
+          if (!window.confetti) {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js';
+            s.onload = fireCelebration;
+            document.head.appendChild(s);
+          } else {
+            setTimeout(fireCelebration, 400);
+          }
+        })();
+      </script>` : '';
+
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
     const bgStyle = bgImg ? `background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}99, ${THEME.PALETTE.BLACK_DEEP}CC), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, ${THEME.PALETTE.GREEN}26, ${THEME.SEMANTIC.BG_GLASS.replace('0.25', '0.4')});`;
     return `
       <div id="ready-trip-summary-card" class="card ${hiddenClass} dashboard-card-animate" 
-           style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid ${nutritionColor}; 
+           style="position: relative; text-align: left; padding: 30px 25px; border-top: 4px solid ${nutritionColor}; 
                   margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 12px; ${bgStyle}">
-        <div style="font-size: 48px; margin-bottom: 12px; position: relative; z-index: 1;">🚀</div>
-        <h3 style="color: ${nutritionColor}; margin-bottom: 8px; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">ADVENTURE READY</h3>
-        <p style="color: #eee; font-size: 15px; margin: 0; opacity: 0.9; position: relative; z-index: 1;">All your gear is ready. Have an amazing trip!</p>
+        <div style="font-size: 32px; margin-bottom: 12px; position: relative; z-index: 1;">✨</div>
+        <h3 style="color: ${nutritionColor}; margin-bottom: 15px; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">CONGRATULATIONS!</h3>
+        
+        <ul style="list-style: none; padding: 0; margin: 0; color: #eee; font-size: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1; opacity: 0.95;">
+          <li style="display: flex; align-items: flex-start; gap: 10px;">
+            <span style="opacity: 0.5;">•</span>
+            <span>${statusText || 'Your mission is prepared and ready for deployment.'} 📅</span>
+          </li>
+          <li style="display: flex; align-items: flex-start; gap: 10px;">
+            <span style="opacity: 0.5;">•</span>
+            <span>Review and <b>EXPORT</b> your technical plan 📝 <b>HERE</b>.</span>
+          </li>
+          <li style="display: flex; align-items: flex-start; gap: 10px;">
+            <span style="opacity: 0.5;">•</span>
+            <span>Or see a <b>PACKED OVERVIEW</b> in the loadout below.</span>
+          </li>
+        </ul>
+        ${confettiScript}
       </div>
     `;
   },
