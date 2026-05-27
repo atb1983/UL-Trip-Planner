@@ -76,9 +76,7 @@ function showSyncDialog() {
  * @param {boolean} isSelectionDisabled - If true, hides/disables the 'Select' button.
  */
 function showBucketListDialog(isSelectionDisabled = false) {
-  const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
-  template.isSelectionDisabled = isSelectionDisabled;
-  return template.evaluate().getContent();
+  return SavedLocationsPresenter.getDialogConfig(isSelectionDisabled).html;
 }
 
 function showBucketListManagementDialog() {
