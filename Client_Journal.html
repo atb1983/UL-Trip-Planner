@@ -376,10 +376,15 @@ window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 function globalShareAdventure(event) {
   if (!lastApiResult) return globalShowToast("No mission data available.");
 
-  const btn = event ? event.target : null;
+  const btn = (event && event.currentTarget) || (event && event.target) || null;
   if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
 
   const originalText = btn ? btn.innerText : '📲 SOCIAL CARD';
+
+  if (typeof globalShowModalLoading === 'function') {
+    globalShowModalLoading("📲 SOCIAL GENERATOR", "Baking your adventure card...");
+  }
+
   if (btn) {
     btn.innerText = "⏳ CREATING CARD...";
     btn.disabled = true;
