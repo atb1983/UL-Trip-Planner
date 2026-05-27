@@ -631,20 +631,19 @@ function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left; opacity: ${opacity}; filter: grayscale(${grayscale});">
         <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid ${border}; flex-shrink:0; position: relative;">
            <div style="position: absolute; bottom: 0; right: 0; width: 8px; height: 8px; border-radius: 50%; background: ${statusColor}; border: 1px solid #000;"></div>
+           <div style="position: absolute; bottom: -2px; left: -2px; background: #111; border-radius: 50%; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; font-size: 9px; border: 1px solid rgba(255,255,255,0.2); z-index: 5;">${m.icon}</div>
         </div>
         <div style="flex: 1; min-width: 0; line-height: 1.1;">
-          <div style="font-weight: 900; color: ${color}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${m.icon} ${m.name.toUpperCase()}</div>
+          <div style="font-weight: 900; color: ${color}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-family: 'Consolas', monospace;">${m.name.toUpperCase()}</div>
           <div style="opacity: 0.6; font-size: 8px; font-weight: 700; letter-spacing: 0.8px;">${isPartner ? 'PARTNER' : 'BIOMETRICS'}: ${m.weight}kg &bull; ${isActive ? '🟢' : '⚪'}</div>
         </div>
       </div>`;
   };
 
-  explorers.forEach(e => { crewTooltipHtml += renderItem(e, 'BIOMETRICS'); });
+  explorers.forEach(e => { crewTooltipHtml += renderItem(e, 'HUMAN'); });
   if (dogComing && partners.length > 0) {
     partners.forEach(p => { crewTooltipHtml += renderItem(p, 'PARTNER'); });
   }
-
-  if (!isLocked) crewTooltipHtml += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 9px; color: var(--accent); font-weight: 900; text-align: center; letter-spacing: 1px;">TAP TO ADJUST TEAM</div>`;
 
   return crewTooltipHtml;
 }

@@ -116,4 +116,26 @@ function globalSetMissionWindow(idx, dur) {
   globalCloseWebAppModal();
   window.process(true);
 }
+
+/**
+ * Inline editor for toggling between Solo and Team modes.
+ */
+function globalOpenSoloTeamQuickEditor(event) {
+  if (event) event.stopPropagation();
+  const isDog = lastApiResult?.dogComing;
+  globalShowWebAppModal(`
+    <div style="padding: 20px;">
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">ADVENTURE MODE</label>
+      <div class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+        <div class="option-opt ${!isDog ? 'active' : ''}" onclick="globalSetSoloTeam(false)"><span>👤</span>SOLO</div>
+        <div class="option-opt ${isDog ? 'active' : ''}" onclick="globalSetSoloTeam(true)"><span>👥</span>TEAM</div>
+      </div>
+    </div>`, "👥 TEAM MODE", false);
+}
+
+function globalSetSoloTeam(val) {
+  globalSetDogComing(val);
+  globalCloseWebAppModal();
+  window.process(true);
+}
 </script>

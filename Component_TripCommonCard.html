@@ -178,25 +178,32 @@ function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
   if (!r.briefing) return '';
   const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
 
-  // Resolve Roster from Storage for visual consistency and tooltip detail
-  const explorers = window.globalRosterService.getExplorers();
-  const partners = window.globalRosterService.getPartners();
-  const humanIcons = window.globalRosterService.renderHumanIcons();
+  // Resolve Roster from Storage for visual consistency and dynamic icon representation
+  const service = window.globalRosterService;
+  const explorers = service.getExplorers();
+  const partners = service.getPartners();
+  const humanIcons = service.renderHumanIcons();
+  const partnerIcons = service.getActivePartners().map(p => p.icon || '🐾').join('');
   
   const crewTooltipHtml = globalRenderCrewTooltipHtml(explorers, partners, r.briefing?.group?.dogComing, isLocked);
+
+  let weightDisplay = `${r.briefing.group?.userWeight}kg`;
+  if (r.briefing?.group?.dogComing) {
+    weightDisplay += ` + ${partnerIcons || '🐾'} ${r.briefing.group?.dogWeight}kg`;
+  }
 
   return `
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span>
-        ${_renderEditable(r.briefing.startDay?.name || 'Today', 'globalOpenWindowQuickEditor(event)', '', 'Mission start', isLocked)}
+        ${_renderEditable(r.briefing.startDay?.name || 'Today', 'globalOpenSoloTeamQuickEditor(event)', '', 'Mission start', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">🕒</span>
-        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', 'Trip duration', isLocked)}
+        ${_renderEditable(durationLabel, 'globalOpenSoloTeamQuickEditor(event)', '', 'Trip duration', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        ${humanIcons} ${_renderEditable(`${r.briefing.group?.userWeight}kg${r.briefing.group?.dogComing ? ` + ${localStorage.getItem('crew_partner_icon') || '🐾'} ${r.briefing.group?.dogWeight}kg` : ""}`, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights', isLocked)}
+        ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights', isLocked)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
     </div>`;
@@ -265,7 +272,7 @@ function _renderCardWeather(r) {
 
   return `
     <div class="mission-card-weather-summary" style="position: relative;">
-      <div style="position: relative; display: flex; align-items: center; justify-content: center;">
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
         ${badgesHtml ? `<div class="weather-overlays-container" style="position: relative; top: -24px; right: -12px; display: flex; gap: 4px; z-index: 20;">${badgesHtml}</div>` : ''}
         ${window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '42px', '', 'tooltip-right')}
       </div>
