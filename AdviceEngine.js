@@ -27,7 +27,7 @@ const WarningService = {
 
     const ctx = { ...(p.check || {}), ...p, durationHours, add };
 
-    Object.values(PetAdviceModules).forEach(module => {
+    Object.values(AdviceModules).forEach(module => {
       try { module.check(ctx); } catch (e) { console.error(`Warning Module Error: ${e.message}`); }
     });
 
