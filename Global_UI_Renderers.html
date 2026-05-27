@@ -39,14 +39,38 @@ function globalSyncDeploymentUI(r) {
   if (headerUpdateInfoEl) {
     const s = window.globalTripStateResolver.resolve(r);
     let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
-    const fallbackTimestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
     
-    const prefix = s.isLockedState ? ((s.startIdx === 0) ? "📡 STARTED" : "🔒 COMMITTED") : ((s.startIdx === 0) ? " DRAFT" : "📝 CREATED");
-    headerUpdateInfoEl.innerHTML = `${prefix}: ${deployedAt || fallbackTimestamp}`;
+    let icon = '';
+    let label = '';
+    let timestamp = '';
+
+    if (s.isFinished) { // COMPLETED and archived
+      icon = '🏆';
+      label = 'COMPLETED';
+      timestamp = deployedAt || (r.timestamp ? new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+    } else if (s.isLockedState) { // COMMITTED or STARTED
+      if (s.startIdx === 0) { // STARTED (today)
+        icon = '📡';
+        label = 'STARTED';
+      } else { // COMMITTED (future)
+        icon = '🔒';
+        label = 'COMMITTED';
+      }
+      timestamp = deployedAt;
+    } else { // DRAFT
+      icon = '📝';
+      label = 'CREATED';
+      // Extract timestamp from updateInfo, or use r.timestamp as fallback
+      timestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
+      if (!timestamp && r.timestamp) {
+          timestamp = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      }
+    }
+
+    headerUpdateInfoEl.innerHTML = `${icon} ${label}: ${timestamp || '--'}`;
   }
 }
 window.globalSyncDeploymentUI = globalSyncDeploymentUI;
-
 /**
  * Global UI Component: Renders an icon selector.
  */
