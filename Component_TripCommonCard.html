@@ -9,7 +9,8 @@
  * Core Renderer: Pulls from mission data and localStorage to draw the card.
  */
 function globalGenerateMissionCardHtml(r, options = {}) {
-  if (!r) return '';
+  // Suppress rendering if no data exists or if we are in the initial setup wizard step
+  if (!r || options.isSetupStep1) return '';
   
   // Thematic Fallback: Match background with current weather if no specific photo provided
   const weatherBg = window.globalGetWeatherBackground ? window.globalGetWeatherBackground(r.weather?.current?.condition) : "";
