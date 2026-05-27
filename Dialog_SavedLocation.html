@@ -498,6 +498,15 @@
           return s;
         },
 
+        _loadFromStorage() {
+          const data = localStorage.getItem('saved_favorite_places');
+          return data ? JSON.parse(data) : [];
+        },
+
+        _saveToStorage(items) {
+          localStorage.setItem('saved_favorite_places', JSON.stringify(items));
+        },
+
         globalSwitchTab(tabId) {
           this.state.activeTab = tabId;
           const isSaved = tabId === 'saved';
@@ -603,15 +612,14 @@
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
 
-          // Show global loading overlay immediately until initial data is fetched
-          document.getElementById('loading-overlay').classList.remove('hidden');
+          // 1. Load from Local Storage (Primary source per UserProperties Policy)
+          this.state.items = this._loadFromStorage();
           
           if (!isUpdate) {
             this.renderSkeletons('placesGrid');
           }
-          if (!this.server) return this.showError("System Link Failure: Context lost.");
 
-          // 1. Reference Point Component Injection & Initialization
+          // 2. Reference Point Component Injection & Initialization
           const locSlot = document.getElementById('main-loc-input-slot');
 
           if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
@@ -623,13 +631,12 @@
                 this.globalShowTabs();
              });
              
-             // Restoration: Sync from the global Adventure Base (Storage)
-             // This ensures one source of truth across the mission setup and location management.
              const restored = globalRestoreLocationFromStorage('modalRef');
 
              if (restored) {
                this.state.coords = restored.coords;
                this.globalShowTabs();
+               this.globalRender(); // Re-render with calculated distances
              }
 
              const input = document.getElementById('modalRef-in');
@@ -639,26 +646,16 @@
              }
           }
 
-          // Fast Load Stage: Fetch saved favorites immediately
-          this.server.withSuccessHandler(places => {
-            this.state.items = Array.isArray(places) ? places : [];
+          // 3. Initial Render
+          this.globalRender(newItemName);
 
-            this.globalRender(newItemName);
-
-            // Auto-reveal if we entered the dialog with a pre-validated location
-            const modalRefInput = document.getElementById('modalRef-in');
-            if (modalRefInput && modalRefInput.dataset.validated === 'true') {
-              this.globalShowTabs();
-            }
-            document.getElementById('loading-overlay').classList.add('hidden'); // Hide on success
-          }).withFailureHandler(err => {
-            this.showError(err.message);
-            document.getElementById('loading-overlay').classList.add('hidden'); // Hide on failure
-          })
-            .getFavoritePlaces(
-              this.state.coords ? this.state.coords.lat : null, 
-              this.state.coords ? this.state.coords.lon : null, 
-              this.state.sortBy);
+          // Auto-reveal if we entered the dialog with a pre-validated location
+          const modalRefInput = document.getElementById('modalRef-in');
+          if (modalRefInput && modalRefInput.dataset.validated === 'true') {
+            this.globalShowTabs();
+          }
+          
+          document.getElementById('loading-overlay').classList.add('hidden');
         },
 
         /**
@@ -953,6 +950,8 @@ const distHtml = (dVal !== null)
           this.server.withSuccessHandler(() => {
             this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
             this.globalCloseDiscoveryPicker();
+            this.state.items = [...selected, ...this.state.items];
+            this._saveToStorage(this.state.items);
             this.globalSwitchTab('saved'); // Return to saved collection
             this.globalInit(); // Refresh the list
           }).withFailureHandler(err => {
@@ -1181,6 +1180,7 @@ const distHtml = (dVal !== null)
             
             // Optimistic rendering: push to state and render without a server round-trip
             this.state.items.unshift(res.place);
+            this._saveToStorage(this.state.items);
             this.globalRender(res.name);
             
             btn.disabled = false;
@@ -1236,6 +1236,7 @@ const distHtml = (dVal !== null)
               // Update local state without re-fetching everything
               const item = this.state.items.find(i => i.name === name);
               if (item) item.isFavorite = isFav;
+              this._saveToStorage(this.state.items);
               
               // Re-sort and re-render for immediate visual feedback
               this.globalSortItems();
@@ -1260,6 +1261,7 @@ const distHtml = (dVal !== null)
           // Update local state immediately
           const item = this.state.items.find(i => i.name === name);
           if (item) item.note = note;
+          this._saveToStorage(this.state.items);
           
           // If notes are collapsed, expand them briefly to show sync indicator
           const notesEl = wrapper?.querySelector('.place-notes');
@@ -1312,6 +1314,7 @@ const distHtml = (dVal !== null)
           this.server.withSuccessHandler(() => {
             setTimeout(() => {
               this.state.items = this.state.items.filter(i => i.name !== name);
+              this._saveToStorage(this.state.items);
               this.globalRender();
               this.globalShowToast(`🗑️ Removed: ${name}`);
             }, 400); // Wait for slide-out transition

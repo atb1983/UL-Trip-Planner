@@ -711,17 +711,14 @@ function globalRefreshDashboardExtras() {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
-  // Always update Saved Favourites Badge regardless of mission state
-  google.script.run
-    .withSuccessHandler(places => {
-      const savedBadge = document.getElementById('saved-locations-count-badge');
-      if (savedBadge) {
-        const count = (places && Array.isArray(places)) ? places.length : 0;
-        savedBadge.innerText = count;
-        savedBadge.style.display = count > 0 ? 'block' : 'none';
-      }
-    })
-    .getFavoritePlaces();
+  // Update Saved Favourites Badge from Local Storage (Source of Truth)
+  const savedBadge = document.getElementById('saved-locations-count-badge');
+  if (savedBadge) {
+    const savedPlaces = JSON.parse(localStorage.getItem('saved_favorite_places') || '[]');
+    const count = savedPlaces.length;
+    savedBadge.innerText = count;
+    savedBadge.style.display = count > 0 ? 'block' : 'none';
+  }
 
   // Show management grid only when idle.
   const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
