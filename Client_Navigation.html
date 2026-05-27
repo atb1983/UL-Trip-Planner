@@ -121,6 +121,12 @@ function globalReturnToDashboard() {
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
   globalChangeStep(0);
+
+  // Trigger inspiration generation if returning to an idle dashboard (e.g., after completion)
+  if (typeof window.globalGenerateInspiration === 'function') {
+    window.globalGenerateInspiration(!!lastApiResult && !window.isMissionCompleted);
+  }
+
   window.scrollTo(0, 0);
 }
 window.globalReturnToDashboard = globalReturnToDashboard;
