@@ -251,12 +251,15 @@ function globalUpdateProgressBar(skipCelebration = false) {
     if (isPacked) {
       packedCount++;
     } else {
-      // Populate the list of items remaining for the Quick Review modal
-      const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').trim() || name;
+      // Populate the list of items remaining for the Quick Review modal with icons and tooltips
+      const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').replace(/🎒/g, '').replace(/👕/g, '').replace(/🍶/g, '').trim() || name;
+      const icon = el.getAttribute('data-icon') || '📦';
+      const category = el.getAttribute('data-category') || 'Gear';
       const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
-      leftItems.push(`<div style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size:14px; color:#eee;">${displayText}</span>
+      leftItems.push(`<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
+                        <span style="font-size:14px; color:#eee;">${icon} ${displayText}</span>
                         <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
+                        <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${category.toUpperCase()} item &bull; Requires verification.</div>
                       </div>`);
     }
 
@@ -423,4 +426,60 @@ function globalInitializePackAllIcons() {
   // The Mission Control Dashboard's Pack All button is handled by globalUpdateProgressBar
 }
 window.globalInitializePackAllIcons = globalInitializePackAllIcons;
+
+/**
+ * Opens a modal showing all items remaining to be packed.
+ */
+function globalOpenPackedGearOverview() {
+  const stats = globalUpdateProgressBar(true);
+  if (!stats) return;
+
+  const leftCount = stats.counts.totalPackable - stats.counts.packed;
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+
+  if (!modalTitle || !modalBody) return;
+
+  modalTitle.innerText = "🔍 MISSION READINESS CHECK";
+  
+  let content = `
+    <div style="padding: 20px;">
+      <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
+        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
+          ${leftCount === 0 ? '✅' : '🎒'}
+          <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${leftCount === 0 ? 'ALL VERIFIED: Logic checks passed for this mission.' : 'PENDING: Some items require packing verification.'}</div>
+        </div>
+        <div style="font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Status</div>
+        <div style="font-size: 22px; font-weight: 900; color: #fff;">${leftCount === 0 ? 'ALL SYSTEMS READY' : leftCount + ' ITEMS REMAINING'}</div>
+        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
+          Total Packed Weight: <b>${stats.weights.packed.toFixed(2)}kg</b>
+          <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in the loadout.</div>
+        </div>
+      </div>
+  `;
+
+  if (leftCount > 0) {
+    content += `
+      <div style="font-size: 10px; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; padding-left: 5px;">Unpacked Checklist</div>
+      <div style="max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+        ${stats.leftItems.join('')}
+      </div>
+    `;
+  } else {
+    content += `
+      <div style="padding: 40px 20px; text-align: center; color: #2ecc71; font-weight: 800; font-size: 14px;">
+        Everything is verified and ready for deployment.
+      </div>
+    `;
+  }
+
+  content += `
+      <button onclick="globalCloseWebAppModal()" style="margin-top: 25px; height: 50px; border-radius: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #fff;"><span>✕</span> CLOSE REVIEW</button>
+    </div>
+  `;
+
+  modalBody.innerHTML = content;
+  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+}
+window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
 </script>
