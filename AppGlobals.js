@@ -121,7 +121,7 @@ const InputValidator = {
     const parsedDogWeight = parseFloat(dogWeight);
     if (dogComing) {
       if (isNaN(parsedDogWeight) || parsedDogWeight < DOG.MIN || parsedDogWeight > DOG.MAX) {
-        throw new Error(`Please select a dog weight between ${DOG.MIN}kg and ${DOG.MAX}kg.`);
+        throw new Error(`Please select a partner weight between ${DOG.MIN}kg and ${DOG.MAX}kg.`);
       }
     }
     return { ...params, cityInput: trimmedLoc, lat: effectiveLat, lon: effectiveLon };

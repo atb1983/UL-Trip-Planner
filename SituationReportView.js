@@ -1750,17 +1750,6 @@ const SituationReportView = {
 
     let html = `<div style="display: flex; flex-direction: column; gap: 10px;">`;
 
-    html += `<div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-               <div style="font-size: 9px; font-weight: 900; color: ${nutColor}; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px;">💧 HYDRATION VOLUME</div>
-               <div style="font-size: 14px; font-weight: 800; color: #fff;">${m.totalWater.toFixed(1)}L <small style="opacity:0.5; font-weight: 400; font-size: 11px;">@ ${m.hWaterRate.toFixed(2)}L/hr active</small></div>
-               ${dogComing && m.totalDogWater > 0 ? `<div style="font-size: 12px; opacity:0.7; margin-top:4px;">🐾 Pet: <b>${m.totalDogWater.toFixed(1)}L</b> <small style="opacity:0.6;">(${m.dWaterRate.toFixed(2)}L/hr)</small></div>` : ''}
-             </div>`;
-
-    html += `<div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-               <div style="font-size: 9px; font-weight: 900; color: ${energyColor}; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px;">🍎 ENERGY TARGET</div>
-               <div style="font-size: 14px; font-weight: 800; color: #fff;">${m.totalCals.toLocaleString()} kcal <small style="opacity:0.5; font-weight: 400; font-size: 11px;">@ ${m.hCalsRate} kcal/hr</small></div>
-               ${dogComing && m.totalDogCals > 0 ? `<div style="font-size: 12px; opacity:0.7; margin-top:4px;">🐾 Pet: <b>${m.totalDogCals.toLocaleString()} kcal</b> <small style="opacity:0.6;">(${m.dCalsRate} kcal/hr)</small></div>` : ''}
-             </div>`;
 
     if (adviceList.length > 0) {
       html += `<div style="margin-top: 4px;">`;
