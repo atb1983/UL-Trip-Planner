@@ -278,7 +278,8 @@ const SituationReportPresenter = {
 
     const basePackWeight = totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
-    const nutritionOverviewHtml = SituationReportView.renderNutritionOverview(nutrition, context.dogComing);
+    const nutritionAdvice = adviceList.filter(a => a.type === 'nutrition');
+    const nutritionOverviewHtml = SituationReportView.renderNutritionOverview(nutrition, context.dogComing, nutritionAdvice);
 
     // 3. Prepare Interactive Grid
     const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];

@@ -95,7 +95,7 @@ const ServiceRegistry = {
  */
 const InputValidator = {
   validateMissionParams(params) {
-    const { cityInput, lat, lon, weatherMode, userWeight, dogWeight, dogComing } = params;
+    const { cityInput, lat, lon, weatherMode, userWeight, dogWeight, dogComing, userCount, petCount } = params;
     
     const isObject = (typeof cityInput === 'object' && cityInput !== null);
     const locName = isObject ? cityInput.name : cityInput;
@@ -124,7 +124,17 @@ const InputValidator = {
         throw new Error(`Please select a partner weight between ${DOG.MIN}kg and ${DOG.MAX}kg.`);
       }
     }
-    return { ...params, cityInput: trimmedLoc, lat: effectiveLat, lon: effectiveLon };
+
+    // Member & Pet Count Validation
+    const parsedUserCount = parseInt(userCount) || 1;
+    if (parsedUserCount < 1 || parsedUserCount > 10) throw new Error("Group size must be between 1 and 10.");
+
+    let parsedPetCount = parseInt(petCount) || 0;
+    if (dogComing && parsedPetCount < 1) parsedPetCount = 1; // Default to 1 if pet participation is toggled
+    if (!dogComing) parsedPetCount = 0;
+    if (parsedPetCount > 5) throw new Error("Nutrition planning is limited to a maximum of 5 pets.");
+
+    return { ...params, cityInput: trimmedLoc, lat: effectiveLat, lon: effectiveLon, userCount: parsedUserCount, petCount: parsedPetCount };
   }
 };
 
@@ -319,7 +329,7 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}) {
+function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}, userCount = 1, petCount = 0) {
   try {
     console.log(`> [RPC] Trip Planning: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
     const forceDueToUnlock = false; // Logic moved to client process()
@@ -329,8 +339,7 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
       SessionService.setLocked(false);
     }
 
-
-    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers };
+    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers, userCount, petCount };
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
