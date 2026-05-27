@@ -284,7 +284,7 @@ function globalUpdateJournalWizardUI() {
   if (btnSkip) btnSkip.classList.toggle('v-hidden', isLast);
   if (btnNext) {
     if (isLast) {
-      btnNext.innerHTML = '🏁 FINISH & ARCHIVE';
+      btnNext.innerHTML = '🏁 Complete & Save';
       btnNext.className = 'btn-wizard primary archive-mode';
     } else {
       btnNext.innerHTML = 'NEXT STEP &rarr;';
@@ -1508,12 +1508,12 @@ window.globalDownloadTripReport = globalDownloadTripReport;
 function globalSaveCurrentTripLog(event) {
   if (!lastApiResult) return alert("No trip data to save.");
 
-  const btn = (event && event.target) || document.getElementById('btn-finish-adventure');
-  const originalText = btn ? btn.innerText : '🏁 FINISH ADVENTURE';
+  const btn = (event && event.target) || document.getElementById('btn-journal-next');
+  const originalText = btn ? btn.innerText : '🏁 Complete & Save';
   
   if (btn) {
     btn.disabled = true;
-    btn.innerText = "⏳ LOGGING ADVENTURE...";
+    btn.innerText = "⏳ Saving Adventure...";
     btn.style.opacity = "0.7";
   }
 
