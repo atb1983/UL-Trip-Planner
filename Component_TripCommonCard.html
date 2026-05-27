@@ -196,11 +196,11 @@ function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span>
-        ${_renderEditable(r.briefing.startDay?.name || 'Today', 'globalOpenSoloTeamQuickEditor(event)', '', 'Mission start', isLocked)}
+        ${_renderEditable(r.briefing.startDay?.name || 'Today', 'globalOpenWindowQuickEditor(event)', '', 'Mission start', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">🕒</span>
-        ${_renderEditable(durationLabel, 'globalOpenSoloTeamQuickEditor(event)', '', 'Trip duration', isLocked)}
+        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', 'Trip duration', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked)}
