@@ -258,6 +258,7 @@ window.addEventListener('load', function() {
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
+              if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
               globalUpdateActiveMissionBadgeVisibility();
               globalUpdateDashboardDynamicGreeting();
             } else {
@@ -284,6 +285,7 @@ window.addEventListener('load', function() {
               if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
+              if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
           globalInitializeDashboardStickyState();
               globalUpdateActiveMissionBadgeVisibility();
               globalUpdateDashboardDynamicGreeting();
@@ -304,6 +306,9 @@ window.addEventListener('load', function() {
         }
         if (locIn && typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
       }
+
+      // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
+      if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
     }) // No change here
     .withFailureHandler(globalHandleGlobalError)
     .getLastMissionState();
@@ -488,6 +493,7 @@ window.globalConfirmStartFreshTrip = function() {
   globalDisplayMissionCompletedStatus(); // Clear status on fresh trip
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   globalUpdateActiveMissionBadgeVisibility();
+  if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Reset history counter
 };
 window.globalCompletedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
