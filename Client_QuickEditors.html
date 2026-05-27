@@ -8,31 +8,52 @@ function globalOpenTitleEditor(event, currentTitle) {
   if (event) event.stopPropagation();
   globalShowWebAppModal(`
     <div style="padding: 20px;">
-      <div class="log-textarea-group">
-        <label style="font-size: 10px;">MISSION TITLE</label>
-        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:4px; height:44px;">
+      <div class="log-textarea-group" style="margin-bottom: 5px;">
+        <label style="font-size: 10px; display: flex; align-items: center; gap: 6px;">🆔 MISSION TITLE</label>
+        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:8px; height:44px;" maxlength="50"
+               oninput="if(window.globalUpdateCharCounter) window.globalUpdateCharCounter('edit-mission-title-input', 50)">
+        <span id="edit-mission-title-input-counter" class="char-counter" style="position: static; display: block; text-align: right; margin-top: 4px;">0/50</span>
       </div>
-      <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px;">SAVE TITLE</button>
+      <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px; font-weight: 800; border-radius: 12px;">✅ SAVE</button>
     </div>
   `, "✏️ EDIT MISSION TITLE", false);
+  // Initialize counter with a small delay for modal injection
+  setTimeout(() => { if(window.globalUpdateCharCounter) window.globalUpdateCharCounter('edit-mission-title-input', 50); }, 50);
 }
 window.globalOpenTitleEditor = globalOpenTitleEditor;
 
 function globalSaveMissionTitle() {
   const newTitle = document.getElementById('edit-mission-title-input').value.trim();
-  if (!newTitle) return;
+  if (!newTitle) return globalShowToast("Mission title cannot be empty.", "error");
+
   const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
   draft.title = newTitle;
   globalPreferenceManager.set(globalPreferenceManager.KEYS.JOURNAL_DRAFT, draft);
+
+  // Synchronize the Journal input field if it's currently rendered
+  const journalTitleInput = document.getElementById('journal-title');
+  if (journalTitleInput) {
+    journalTitleInput.value = newTitle;
+    if (window.globalUpdateCharCounter) window.globalUpdateCharCounter('journal-title', 50);
+  }
+
   globalUpdateActiveMissionHeaderTitle(newTitle);
+  
+  // Refresh mission visuals if active
+  if (window.globalUpdateJournalSectionVisuals) window.globalUpdateJournalSectionVisuals();
+  if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
+
   globalCloseWebAppModal();
+  globalShowToast("Mission title updated!");
 }
 window.globalSaveMissionTitle = globalSaveMissionTitle;
 
 function globalUpdateActiveMissionHeaderTitle(val) {
   document.querySelectorAll('#active-mission-title, #journal-header-title').forEach(el => {
     const badge = el.querySelector('.mock-badge')?.outerHTML || '';
-    el.innerHTML = val + badge + '<span class="edit-pencil">✏️</span>';
+    const pencil = '<span class="edit-pencil">✏️</span>';
+    const tooltip = el.querySelector('.custom-tooltip')?.outerHTML || '';
+    el.innerHTML = val + badge + pencil + tooltip;
   });
 }
 window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
@@ -45,7 +66,7 @@ function globalOpenLocationQuickEditor(event) {
       <div id="quick-loc-slot" style="display: flex; margin-bottom: 15px;">
         ${globalGetLocationInputHtml({ prefix: 'quick-loc', value: cur, height: '48px' })}
       </div>
-      <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">APPLY CHANGES</button>
+      <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">✅ APPLY</button>
     </div>
   `, "📍 EDIT LOCATION", false);
   globalInitLocationComponent('quick-loc');

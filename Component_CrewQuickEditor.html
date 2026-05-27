@@ -95,7 +95,7 @@ window._renderCrewModalContent = function() {
             </div>
             <div class="card-label" id="mini-card-label-${idx}">${exp.name}</div>
             <div class="card-weight" id="mini-card-weight-${idx}">${exp.weight}kg</div>
-            <div class="status-pill-mini ${exp.isActive !== false ? 'active' : ''}">${exp.isActive !== false ? 'IN TRIP' : 'STAYING'}</div>
+            <div class="status-pill-mini ${exp.isActive !== false ? 'active' : ''}">${exp.isActive !== false ? '🟢 ACTIVE' : '⚪ AWAY'}</div>
             ${idx > 0 ? `<div class="card-remove" onclick="event.stopPropagation(); window._removeExplorerModal(${idx})">×</div>` : ''}
           </div>
         `).join('')}
@@ -115,7 +115,7 @@ window._renderCrewModalContent = function() {
             </div>
             <div class="card-label" id="mini-card-label-p-${idx}">${p.name}</div>
             <div class="card-weight" id="mini-card-weight-p-${idx}">${p.weight}kg</div>
-            <div class="status-pill-mini ${p.isActive !== false ? 'active' : ''}">${p.isActive !== false ? 'IN TRIP' : 'STAYING'}</div>
+            <div class="status-pill-mini ${p.isActive !== false ? 'active' : ''}">${p.isActive !== false ? '🟢 ACTIVE' : '⚪ AWAY'}</div>
             <div class="card-remove" onclick="event.stopPropagation(); window._removePartnerModal(${idx})">×</div>
           </div>
         `).join('')}
@@ -173,7 +173,7 @@ window._renderCrewModalContent = function() {
 
         <div class="panel-body" id="member-property-panel-body">
            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; animation-delay: 0.05s; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
-            <label class="tray-label" style="margin:0;">⚙️ Participation Status</label>
+            <label class="tray-label" style="margin:0;">⚙️ STATUS</label>
             <div class="status-pill-mini ${activeMember.isActive !== false ? 'active' : ''}" 
                  onclick="window._toggleMemberActive(event, '${isPartner ? 'partner' : 'explorer'}', ${isPartner ? activeIdx.split('_')[1] : activeIdx})"
                  style="margin: 0; cursor: pointer; font-size: 10px; padding: 6px 12px; border: 1px solid rgba(255,255,255,0.05);">
@@ -183,7 +183,7 @@ window._renderCrewModalContent = function() {
 
           ${!isPartner && activeIdx !== 0 ? `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; animation-delay: 0.08s; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
-              <label class="tray-label" style="margin:0;">👑 Lead Assignment</label>
+              <label class="tray-label" style="margin:0;">👑 ROLE</label>
               <div class="status-pill-mini" onclick="window._promoteToLead(event, ${activeIdx})"
                    style="margin: 0; cursor: pointer; font-size: 10px; padding: 6px 12px; border: 1px solid rgba(255,255,255,0.05); background: rgba(241, 196, 15, 0.1); color: #f1c40f;">
                 👑 PROMOTE
@@ -192,7 +192,7 @@ window._renderCrewModalContent = function() {
           ` : ''}
 
            <div class="tray-input-group" style="animation-delay: 0.1s;">
-            <label class="tray-label" style="margin-bottom: 12px;">🆔 Identity</label>
+            <label class="tray-label" style="margin-bottom: 12px;">🆔 IDENTITY</label>
             <div style="display: flex; gap: 12px; align-items: flex-start;">
               <input type="text" id="edit-member-name" class="log-textarea modern-input" 
                      value="${activeMember.name}" 
@@ -225,7 +225,7 @@ window._renderCrewModalContent = function() {
 
           <div class="tray-input-group" style="margin-top: 25px; animation-delay: 0.3s;">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
-              <label class="tray-label" style="margin:0;">⚖️ Biometric Mass</label>
+              <label class="tray-label" style="margin:0;">⚖️ WEIGHT</label>
               <div class="weight-readout">
                 <span id="active-weight-num" style="font-size: 24px;">${activeMember.weight}</span><small style="font-size: 10px;">kg</small>
               </div>
