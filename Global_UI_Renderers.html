@@ -27,47 +27,67 @@ window.globalRenderRating = globalRenderRating;
 function globalSyncDeploymentUI(r) {
   if (!r) return;
   
-  // Logic: Prefer object property, fall back to persistent storage to survive refreshes
-  const deployedAt = r.deployedAt || localStorage.getItem('mission_deployed_at');
-  const summaryTimestampEl = document.getElementById('deployed-at-time');
+  const deployedTimestampWrapperEl = document.getElementById('deployed-timestamp-wrapper');
   const headerUpdateInfoEl = document.getElementById('out-update-info');
   
-  if (summaryTimestampEl) {
-    summaryTimestampEl.innerText = deployedAt || "--";
+  const s = window.globalTripStateResolver.resolve(r);
+  const daylightInfo = r.briefing?.currentWeather?.daylightRemaining || '';
+  const deployedAt = r.deployedAt || localStorage.getItem('mission_deployed_at');
+  let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+
+  let summaryIcon = '';
+  let summaryLabel = '';
+  let summaryTimestamp = '';
+
+  let headerIcon = '';
+  let headerLabel = '';
+  let headerTimestamp = '';
+
+  if (s.isFinished) { // COMPLETED and archived
+    summaryIcon = '🏆';
+    summaryLabel = 'COMPLETED';
+    summaryTimestamp = deployedAt || (r.timestamp ? new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+
+    headerIcon = '🏆';
+    headerLabel = 'COMPLETED';
+    headerTimestamp = summaryTimestamp;
+  } else if (s.isLockedState) { // COMMITTED or STARTED
+    if (s.startIdx === 0) { // STARTED (today)
+      summaryIcon = '⌛'; // Use hourglass for active mission countdown
+      summaryLabel = 'DAYLIGHT';
+      summaryTimestamp = daylightInfo.replace('DAYLIGHT REMAINING: ', '').replace('NIGHTLIGHT REMAINING: ', '');
+
+      headerIcon = '📡';
+      headerLabel = 'STARTED';
+      headerTimestamp = deployedAt;
+    } else { // COMMITTED (future)
+      summaryIcon = '📅'; // Use calendar for future mission countdown
+      summaryLabel = 'STARTS IN';
+      summaryTimestamp = daylightInfo.replace('Starts in ', '');
+
+      headerIcon = '🔒';
+      headerLabel = 'COMMITTED';
+      headerTimestamp = deployedAt;
+    }
+  } else { // DRAFT
+    summaryIcon = '📝';
+    summaryLabel = 'CREATED';
+    summaryTimestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
+    if (!summaryTimestamp && r.timestamp) {
+        summaryTimestamp = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    headerIcon = '📝';
+    headerLabel = 'CREATED';
+    headerTimestamp = summaryTimestamp;
+  }
+
+  if (deployedTimestampWrapperEl) {
+    deployedTimestampWrapperEl.innerHTML = `<span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">${summaryIcon} ${summaryLabel}:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">${summaryTimestamp || '--'}</span>`;
   }
 
   if (headerUpdateInfoEl) {
-    const s = window.globalTripStateResolver.resolve(r);
-    let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
-    
-    let icon = '';
-    let label = '';
-    let timestamp = '';
-
-    if (s.isFinished) { // COMPLETED and archived
-      icon = '🏆';
-      label = 'COMPLETED';
-      timestamp = deployedAt || (r.timestamp ? new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
-    } else if (s.isLockedState) { // COMMITTED or STARTED
-      if (s.startIdx === 0) { // STARTED (today)
-        icon = '📡';
-        label = 'STARTED';
-      } else { // COMMITTED (future)
-        icon = '🔒';
-        label = 'COMMITTED';
-      }
-      timestamp = deployedAt;
-    } else { // DRAFT
-      icon = '📝';
-      label = 'CREATED';
-      // Extract timestamp from updateInfo, or use r.timestamp as fallback
-      timestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
-      if (!timestamp && r.timestamp) {
-          timestamp = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      }
-    }
-
-    headerUpdateInfoEl.innerHTML = `${icon} ${label}: ${timestamp || '--'}`;
+    headerUpdateInfoEl.innerHTML = `${headerIcon} ${headerLabel}: ${headerTimestamp || '--'}`;
   }
 }
 window.globalSyncDeploymentUI = globalSyncDeploymentUI;
