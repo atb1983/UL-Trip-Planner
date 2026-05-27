@@ -20,6 +20,34 @@ function globalRenderRating(id, label, icon, currentVal) { return `
 window.globalRenderRating = globalRenderRating;
 
 /**
+ * Shared Deployment UI Synchronizer.
+ * Centralizes the logic for updating timestamps across the Header and Summary tab.
+ * Serving as the single source of truth for mission activation status.
+ */
+function globalSyncDeploymentUI(r) {
+  if (!r) return;
+  
+  // Logic: Prefer object property, fall back to persistent storage to survive refreshes
+  const deployedAt = r.deployedAt || localStorage.getItem('mission_deployed_at');
+  const summaryTimestampEl = document.getElementById('deployed-at-time');
+  const headerUpdateInfoEl = document.getElementById('out-update-info');
+  
+  if (summaryTimestampEl) {
+    summaryTimestampEl.innerText = deployedAt || "--";
+  }
+
+  if (headerUpdateInfoEl) {
+    const s = window.globalTripStateResolver.resolve(r);
+    let infoText = (r.briefing && r.briefing.updateInfo) ? r.briefing.updateInfo : "";
+    const fallbackTimestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
+    
+    const prefix = s.isLockedState ? ((s.startIdx === 0) ? "📡 STARTED" : "🔒 COMMITTED") : ((s.startIdx === 0) ? " DRAFT" : "📝 CREATED");
+    headerUpdateInfoEl.innerHTML = `${prefix}: ${deployedAt || fallbackTimestamp}`;
+  }
+}
+window.globalSyncDeploymentUI = globalSyncDeploymentUI;
+
+/**
  * Global UI Component: Renders an icon selector.
  */
 function globalRenderIconSelector(id, label, options, currentVal) { return `
