@@ -203,7 +203,7 @@ function _renderCardSpecs(r, isLocked = false, isSetupStep1 = false) {
         ${_renderEditable(durationLabel, 'globalOpenSoloTeamQuickEditor(event)', '', 'Trip duration', isLocked)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenCrewQuickEditor(event)', '', 'Crew weights', isLocked)}
+        ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
     </div>`;
