@@ -317,64 +317,6 @@ function globalShuffleAdventurePhoto(isDashboard = true) {
   globalShowToast("Photo shuffled! 📸");
 }
 window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
-
-/**
- * State Actions: Title Editing
- */
-function globalOpenTitleEditor(event, currentTitle) {
-  if (event) event.stopPropagation();
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
-
-  modalTitle.innerText = "✏️ EDIT MISSION TITLE";
-  modalBody.innerHTML = `
-    <div style="padding: 20px;">
-      <div class="log-textarea-group" style="margin-bottom: 15px;">
-        <label style="font-size: 10px;">MISSION TITLE</label>
-        <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:4px; height:44px;">
-      </div>
-      <button onclick="window.globalSaveMissionTitle()" class="btn-cust-submit" style="background: var(--accent); color: #fff; margin-top: 15px; height: 50px; font-weight: 800; font-size: 15px; letter-spacing: 1px; border-radius: 12px;">SAVE TITLE</button>
-    </div>
-  `;
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-}
-window.globalOpenTitleEditor = globalOpenTitleEditor;
-
-function globalSaveMissionTitle() {
-  const newTitle = document.getElementById('edit-mission-title-input').value.trim();
-  if (!newTitle) return alert("Mission title cannot be empty.");
-
-  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  draft.title = newTitle;
-  localStorage.setItem('journal_draft', JSON.stringify(draft));
-
-  // Synchronize the Journal input field if it's currently rendered
-  const journalTitleInput = document.getElementById('journal-title');
-  if (journalTitleInput) {
-    journalTitleInput.value = newTitle;
-    if (window.globalUpdateCharCounter) window.globalUpdateCharCounter('journal-title', 50);
-  }
-
-  window.globalUpdateActiveMissionHeaderTitle(newTitle);
-  
-  if (window.globalUpdateJournalSectionVisuals) window.globalUpdateJournalSectionVisuals();
-  if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
-  globalCloseWebAppModal();
-  globalShowToast("Mission title updated!");
-}
-window.globalSaveMissionTitle = globalSaveMissionTitle;
-
-function globalUpdateActiveMissionHeaderTitle(val) {
-  document.querySelectorAll('#active-mission-title, #journal-header-title').forEach(el => {
-    // Efficiently update text while preserving structured components (badges, pencils, and tooltips)
-    const badge = el.querySelector('.mock-badge')?.outerHTML || '';
-    const pencil = '<span class="edit-pencil">✏️</span>';
-    const tooltip = el.querySelector('.custom-tooltip')?.outerHTML || '';
-    el.innerHTML = val + badge + pencil + tooltip;
-  });
-}
-window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTitle;
 </script>
 
 <style>
