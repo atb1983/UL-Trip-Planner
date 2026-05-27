@@ -464,7 +464,7 @@ const JournalService = {
                 <div class="gear-row">
                   <div class="gear-cell" style="width: 40px;"><b>${day.weekday}</b></div>
                   <div class="gear-cell" style="width: 60px; color: #777;">${day.dateLabel}</div>
-                  <div class="gear-cell" style="width: 30px; text-align: center;">${SituationReportView.getWeatherEmoji(day.peak.condition)}</div>
+                  <div class="gear-cell" style="width: 30px; text-align: center;">${globalGetWeatherEmoji(day.peak.condition, false, day.peak.temp)}</div>
                   <div class="gear-cell" style="width: 100px;"><b>${day.peak.temp}° / ${day.cold.temp}°C</b></div>
                   <div class="gear-cell" style="opacity: 0.8;">${day.peak.condition} (Wind: ${day.peak.wind}km/h | Pop: ${day.peak.rain}%)</div>
                 </div>
