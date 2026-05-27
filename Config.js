@@ -208,6 +208,10 @@ const APP_CONSTANTS = {
     PACK_WEIGHT_LIMIT: 7.5, // kg - Threshold for the weight warning color
     UL_TARGET_WEIGHT: 5.0  // kg - The target "Ultralight" goal
   },
+  NUTRITION: {
+    KCAL_PER_KG: 4000,
+    ELECTROLYTE_UNIT_WEIGHT: 0.005 // kg
+  },
   HYDRATION_RATES: {
     aerobic:  { hWR: 12, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output) - Reduced hWR
     standard: { hWR: 9,  dWR: 14, hCR: 7.5, dCR: 9.5 }, // Hike

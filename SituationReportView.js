@@ -1690,6 +1690,12 @@ const SituationReportView = {
 
   renderNutritionSummary(nutrition, weight, ulTarget, breakdown = null) {
     const mute = APP_CONSTANTS.COLORS.TEXT_MUTE;
+    const userCount = nutrition?.userCount || 1;
+    const petCount = nutrition?.petCount || 0;
+
+    const perLabel = userCount > 1 ? " <small style='opacity:0.6;'>(per person)</small>" : "";
+    const groupLabel = userCount > 1 ? " <small style='opacity:0.6;'>(group total)</small>" : "";
+
     let distributionBar = "";
     if (breakdown && breakdown.total > 0) {
       const basePct = (breakdown.base / breakdown.total) * 100;
@@ -1717,17 +1723,19 @@ const SituationReportView = {
           </div>
           <div style="display: table-cell; width: 50%; padding: 5px; border-bottom: 1px solid #f0f0f0;">
             <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Planning Essentials</div>
-            <div style="color: #333;">${nutrition?.totalWater?.toFixed(1)}L Water &bull; ${nutrition?.totalCals?.toLocaleString()} kcal</div>
+            <div style="color: #333;">${nutrition?.totalWater?.toFixed(1)}L Water &bull; ${nutrition?.totalCals?.toLocaleString()} kcal${groupLabel}</div>
           </div>
         </div>
         <div style="display: table-row;">
           <div style="display: table-cell; width: 50%; padding: 5px;">
             <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Usage Rates</div>
-            <div style="color: #333;">${nutrition?.hWaterRate?.toFixed(2)}L/hr (Active)</div>
+            <div style="color: #333;">${nutrition?.hWaterRate?.toFixed(2)}L/hr${perLabel}</div>
+            ${petCount > 0 ? `<div style="color: #333; font-size: 9px; opacity: 0.7;">${nutrition?.dWaterRate?.toFixed(2)}L/hr (per pet)</div>` : ''}
           </div>
           <div style="display: table-cell; width: 50%; padding: 5px;">
             <div style="font-weight: bold; color: ${mute}; font-size: 8px; text-transform: uppercase;">Energy Burn</div>
-            <div style="color: #333;">${nutrition?.hCalsRate} kcal/hr (Active)</div>
+            <div style="color: #333;">${nutrition?.hCalsRate} kcal/hr${perLabel}</div>
+            ${petCount > 0 ? `<div style="color: #333; font-size: 9px; opacity: 0.7;">${nutrition?.dCalsRate} kcal/hr (per pet)</div>` : ''}
           </div>
         </div>
       </div>

@@ -10,7 +10,7 @@ class MissionPlanner {
   plan(params, forceRefresh) {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
-    const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder } = params;
+    const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, userCount, petCount } = params;
     const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed
 
     // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
@@ -77,7 +77,7 @@ class MissionPlanner {
     const maxUvi = filteredSlots.reduce((max, s) => Math.max(max, parseFloat(s.uvi || 0)), 0);
     const minFeel = filteredSlots.length > 0 ? Math.min(...filteredSlots.map(s => parseInt(s.feel))) : targetTemp;
 
-    const nutrition = NutritionService.calculate({ searchAct: actLower, missionWindow: missionWindow, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing });
+    const nutrition = NutritionService.calculate({ searchAct: actLower, missionWindow: missionWindow, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing, userCount, petCount });
 
     const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
 
@@ -98,6 +98,8 @@ class MissionPlanner {
       activity: activity,
       dogComing: dogComing,
       userWeight: userWeight,
+      userCount: userCount,
+      petCount: petCount,
       dogWeight: dogWeight,
       sleepMode: sleepMode,
       gearRange: gearRange,
