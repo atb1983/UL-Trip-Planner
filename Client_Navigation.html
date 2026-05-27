@@ -231,5 +231,73 @@ function globalSetDogComing(val) {
   }
 }
 window.globalSetDogComing = globalSetDogComing;
+
+/**
+ * Mission Control: Deployment Logic
+ */
+function globalEnterMissionReadyMode() {
+  const stats = window.globalUpdateProgressBar ? window.globalUpdateProgressBar(true) : { counts: { totalPackable: 0, packed: 0 } };
+  const leftCount = stats.counts.totalPackable - stats.counts.packed;
+  
+  if (leftCount > 0) {
+    globalShowConfirmDialog(
+      "ITEMS REMAINING",
+      `There are still ${leftCount} items unverified in your loadout. Do you want to proceed and lock this mission anyway?`,
+      "YES, START",
+      "STAY & PACK",
+      "globalExecuteMissionReady"
+    );
+  } else {
+    globalExecuteMissionReady();
+  }
+}
+window.globalEnterMissionReadyMode = globalEnterMissionReadyMode;
+
+function globalExecuteMissionReady() {
+  window.isMissionLocked = true;
+  localStorage.setItem('is_mission_locked', 'true');
+  
+  const now = new Date();
+  const timestamp = now.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  localStorage.setItem('mission_deployed_at', timestamp);
+  
+  if (window.lastApiResult) window.lastApiResult.deployedAt = timestamp;
+  
+  if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
+  
+  setTimeout(() => {
+    globalSwitchMainTab('summary');
+    if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
+  }, 500);
+
+  google.script.run.withFailureHandler(()=>{}).setMissionLockState(true);
+}
+window.globalExecuteMissionReady = globalExecuteMissionReady;
+
+function globalExitMissionReadyMode() {
+  globalShowConfirmDialog(
+    "UNLOCK MISSION?",
+    "This will unlock your gear checklist and allow modifications. The mission start timestamp will be cleared. Proceed?",
+    "YES, UNLOCK",
+    "KEEP LOCKED",
+    "globalExecuteMissionUnlock",
+    "🔓",
+    "#3498db"
+  );
+}
+window.globalExitMissionReadyMode = globalExitMissionReadyMode;
+
+function globalExecuteMissionUnlock() {
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  localStorage.removeItem('mission_deployed_at');
+  if (window.lastApiResult) delete window.lastApiResult.deployedAt;
+
+  globalSwitchMainTab('gear');
+  if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
+  google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  if (window.globalShowToast) globalShowToast("Mission Unlocked");
+}
+window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;
 window.globalSetForecastSource = globalSetForecastSource;
 </script>
