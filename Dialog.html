@@ -215,12 +215,12 @@
      * This function triggers server-side generation of a comprehensive printable report.
      * The "Export Trip" button in Client_ResultDisplay.html should call this function.
      */
-    function downloadTripSummary() {
+    function globalDownloadTripSummary() {
       const result = typeof lastApiResult !== 'undefined' ? lastApiResult : null;
       if (!result) return alert("No trip plan available to download. Please generate a plan first.");
 
       // Determine triggering button to show visual loading state
-      const btn = (typeof event !== 'undefined' && event?.target) || document.querySelector('button[onclick="downloadTripSummary()"]');
+      const btn = (typeof event !== 'undefined' && event?.target) || document.querySelector('button[onclick="globalDownloadTripSummary()"]');
       const originalText = btn ? btn.innerText : "📝 EXPORT TRIP";
       
       if (btn) {
@@ -260,6 +260,7 @@
         })
         .exportMissionPdf(cleanResult);
     }
+    window.globalDownloadTripSummary = globalDownloadTripSummary;
   </script>
 </body>
 </html>

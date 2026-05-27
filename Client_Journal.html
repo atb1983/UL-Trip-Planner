@@ -1600,6 +1600,9 @@ function globalSaveCurrentTripLog(event) {
   window.isMissionCompleted = true;
   localStorage.setItem('is_mission_completed', 'true');
 
+  // Update status in header (id="out-update-info") to reflect COMPLETED state immediately
+  if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(lastApiResult);
+
   // PERSISTENCE: Save current tab so we open the "Done" view (Tab 5) automatically next time.
   localStorage.setItem('last_active_tab', 'completed');
   // google.script.run.clearMissionState(); // Server-side data preserved per request
