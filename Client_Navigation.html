@@ -32,10 +32,33 @@ function globalSwitchMainTab(tabId) {
   document.querySelectorAll('.result-tab-content').forEach(content => {
     const isMatch = content.id === `view-${tabId}-tab`;
     content.classList.toggle('hidden', !isMatch);
+
+    // Manage the festive glow effect on the completion card
+    if (content.id === 'view-completed-tab') {
+      const card = content.querySelector('.card');
+      if (card) card.classList.toggle('festive-card-glow', isMatch);
+
+      const trophy = document.getElementById('done-trophy-emoji');
+      if (trophy) {
+        trophy.classList.remove('bounce-trophy');
+        if (isMatch) {
+          void trophy.offsetWidth; // Force reflow to restart animation upon entry
+          trophy.classList.add('bounce-trophy');
+        }
+      }
+    }
+
     if (isMatch) {
        if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
-       if (tabId === 'completed' && !window.globalCompletedTabConfettiFired) {
-         globalCreateConfetti(); setTimeout(globalCreateConfetti, 400); window.globalCompletedTabConfettiFired = true;
+       if (tabId === 'completed') {
+         // Small success celebration on every entry to the Done tab
+         if (typeof window.globalCreateConfetti === 'function') {
+           window.globalCreateConfetti();
+           if (!window.globalCompletedTabConfettiFired) {
+             setTimeout(() => window.globalCreateConfetti(), 450); // Double burst for first-time completion
+             window.globalCompletedTabConfettiFired = true;
+           }
+         }
        }
     }
   });

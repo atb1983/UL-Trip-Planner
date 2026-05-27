@@ -2715,4 +2715,24 @@ body {
       background: linear-gradient(90deg, rgba(241, 196, 15, 0.06), transparent) !important;
       border-left: 4px solid var(--sun) !important;
     }
+
+    /* Festive Completion Effects */
+    @keyframes festive-pulse {
+      0% { box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 rgba(46, 204, 113, 0); }
+      50% { box-shadow: 0 15px 50px rgba(46, 204, 113, 0.3), inset 0 0 60px rgba(46, 204, 113, 0.15); }
+      100% { box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 rgba(46, 204, 113, 0); }
+    }
+    .festive-card-glow {
+      animation: festive-pulse 4s infinite ease-in-out !important;
+    }
+
+    /* Trophy Bounce Effect */
+    @keyframes trophy-bounce {
+      0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-35px); }
+      60% { transform: translateY(-18px); }
+    }
+    .bounce-trophy {
+      animation: trophy-bounce 1s cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+    }
 </style>
