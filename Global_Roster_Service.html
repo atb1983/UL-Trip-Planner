@@ -9,16 +9,30 @@ const globalRosterService = {
    */
   getExplorers() {
     const raw = localStorage.getItem('crew_explorers_list');
-    if (raw) return JSON.parse(raw);
+    if (raw) return JSON.parse(raw).map(e => ({...e, isActive: e.isActive !== false}));
     // Default fallback if never configured
-    return [{ name: 'Explorer 1', weight: 75, icon: '👤', id: 'explorer_0' }];
+    return [{ name: 'Explorer 1', weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
   },
 
   /**
    * Retrieves the current list of pet partners.
    */
   getPartners() {
-    return JSON.parse(localStorage.getItem('crew_partners_list') || '[]');
+    return JSON.parse(localStorage.getItem('crew_partners_list') || '[]').map(p => ({...p, isActive: p.isActive !== false}));
+  },
+
+  /**
+   * Returns only explorers who are currently marked as active.
+   */
+  getActiveExplorers() {
+    return this.getExplorers().filter(e => e.isActive !== false);
+  },
+
+  /**
+   * Returns only partners who are currently marked as active.
+   */
+  getActivePartners() {
+    return this.getPartners().filter(p => p.isActive !== false);
   },
 
   /**
@@ -33,15 +47,16 @@ const globalRosterService = {
    * Returns combined icon string for all human explorers.
    */
   renderHumanIcons() {
-    return this.getExplorers().map(e => e.icon || '👤').join('');
+    return this.getActiveExplorers().map(e => e.icon || '👤').join('');
   },
 
   /**
    * Returns lead human + all partner icons.
    */
   renderTeamIcons() {
-    const lead = this.getExplorers()[0]?.icon || '👤';
-    const partners = this.getPartners().map(p => p.icon || '🐾').join('');
+    const activeHumans = this.getActiveExplorers();
+    const lead = activeHumans.length > 0 ? activeHumans[0].icon : '👤';
+    const partners = this.getActivePartners().map(p => p.icon || '🐾').join('');
     return lead + partners;
   },
 
@@ -54,8 +69,8 @@ const globalRosterService = {
    */
   getTotals() {
     return {
-      userWeight: this.getExplorers().reduce((acc, e) => acc + (parseFloat(e.weight) || 0), 0),
-      partnerWeight: this.getPartners().reduce((acc, p) => acc + (parseFloat(p.weight) || 0), 0)
+      userWeight: this.getActiveExplorers().reduce((acc, e) => acc + (parseFloat(e.weight) || 0), 0),
+      partnerWeight: this.getActivePartners().reduce((acc, p) => acc + (parseFloat(p.weight) || 0), 0)
     };
   },
 
@@ -65,29 +80,8 @@ const globalRosterService = {
   renderTooltip(dogComing, isLocked) {
     const explorers = this.getExplorers();
     const partners = this.getPartners();
-    
-    let html = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 10px; display: flex; justify-content: space-between;">` +
-               `<span>ADVENTURE TEAM</span>` +
-               `<span>${explorers.length + (dogComing ? partners.length : 0)} members</span>` +
-             `</div>`;
-
-    const renderItem = (m, type) => {
-      const avatar = m.imgUrl || (type === 'PARTNER' ? 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=100' : 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100');
-      const color = type === 'PARTNER' ? '#a29bfe' : '#fff';
-      return `<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left;">
-        <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatar}'); background-size: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink:0;"></div>
-        <div style="flex: 1; font-size: 11px; min-width: 0;">
-          <div style="font-weight: 900; color: ${color}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${m.icon} ${m.name.toUpperCase()}</div>
-          <div style="opacity: 0.6; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;">${type}: ${m.weight}kg</div>
-        </div>
-      </div>`;
-    };
-
-    explorers.forEach(e => html += renderItem(e, 'BIOMETRICS'));
-    if (dogComing) partners.forEach(p => html += renderItem(p, 'PARTNER'));
-
-    if (!isLocked) html += `<div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 9px; color: var(--accent); font-weight: 900; text-align: center; letter-spacing: 1px;">TAP TO ADJUST TEAM</div>`;
-    return html;
+    return window.globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked);
   }
 };
+window.globalRosterService = globalRosterService;
 </script>

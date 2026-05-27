@@ -173,29 +173,25 @@ function globalSetDogComing(val) {
   const dogOpts = document.getElementById('dog-opts');
   const soloIconEl = document.getElementById('solo-btn-icon');
   const teamIconEl = document.getElementById('team-btn-icon');
+  const service = window.globalRosterService;
 
   // Logic: The "Team" button should only be visible if there are actually pets in the team roster.
-  const explorers = JSON.parse(localStorage.getItem('crew_explorers_list') || '[]');
-  const partners = JSON.parse(localStorage.getItem('crew_partners_list') || '[]');
-  const hasPartners = partners.length > 0;
+  const activeExplorers = service.getActiveExplorers();
+  const hasPartners = service.getActivePartners().length > 0;
 
   // Update Solo/Team Icons dynamically based on Roster
-  if (soloIconEl && explorers.length > 0) {
-    const humanIcons = explorers.map(e => e.icon || '👤').join('');
-    soloIconEl.innerText = humanIcons;
+  if (soloIconEl) {
+    soloIconEl.innerText = service.renderHumanIcons();
     
     // Refresh labels to match count (Text node after the icon span)
     if (dogNoBtn) {
       const soloLabel = dogNoBtn.querySelector('span').nextSibling;
-      if (soloLabel) soloLabel.textContent = explorers.length > 1 ? ' Group' : ' Solo';
+      if (soloLabel) soloLabel.textContent = activeExplorers.length > 1 ? ' Group' : ' Solo';
     }
   }
 
   if (teamIconEl && hasPartners) {
-    // Show representative human + all partners
-    const leadIcon = explorers.length > 0 ? (explorers[0].icon || '👤') : '👤';
-    const partnerIcons = partners.map(p => p.icon || '🐾').join('');
-    teamIconEl.innerText = leadIcon + partnerIcons;
+    teamIconEl.innerText = service.renderTeamIcons();
   }
 
   // Reactive Refresh: Update parameters and mission card draft
@@ -203,8 +199,9 @@ function globalSetDogComing(val) {
     lastApiResult.dogComing = val;
     
     // Sync weights so the card reflects the combined crew weight
-    const totalUserW = explorers.reduce((acc, exp) => acc + (exp.weight || 0), 0);
-    const totalPartnerW = partners.reduce((acc, p) => acc + (p.weight || 0), 0);
+    const totals = service.getTotals();
+    const totalUserW = totals.userWeight;
+    const totalPartnerW = totals.partnerWeight;
     lastApiResult.userWeight = totalUserW;
     lastApiResult.dogWeight = totalPartnerW;
     
@@ -223,6 +220,9 @@ function globalSetDogComing(val) {
   // Synchronize Button Tooltips with Current Roster
   const soloTooltip = document.getElementById('solo-btn-tooltip');
   const teamTooltip = document.getElementById('team-btn-tooltip');
+  const explorers = service.getExplorers();
+  const partners = service.getPartners();
+
   if (soloTooltip && window.globalRenderCrewTooltipHtml) {
     soloTooltip.innerHTML = window.globalRenderCrewTooltipHtml(explorers, partners, false, false);
   }
