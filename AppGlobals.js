@@ -1736,9 +1736,7 @@ function searchUnsplash(query) {
  * Serves the Bucket List management dialog.
  */
 function globalOpenBucketListModal(isSelectionDisabled = false) {
-  const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
-  template.isSelectionDisabled = isSelectionDisabled;
-  return template.evaluate().getContent();
+  return SavedLocationsPresenter.getDialogConfig(isSelectionDisabled).html;
 }
 
 /**
