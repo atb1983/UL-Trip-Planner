@@ -163,7 +163,10 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
         const countdownIcon = s.status.isLive ? '⌛' : '📅';
         const countdownText = (s.status.isLive || s.isUpcoming) ? `<span style="font-weight: 800; color: var(--accent); margin-left: 8px;">${countdownIcon} ${displayTime}</span>` : '';
 
-        tripStartInfoEl.innerHTML = `Your mission begins <b style="color: #fff;">${startDay}</b>${countdownText}. You can review and <span style="color: var(--accent); font-weight: 800;">EXPORT</span> your technical plan <a href="#" onclick="globalDownloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">📝 HERE</a> or see a <a href="#" onclick="globalOpenPackedGearOverview('packed'); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">PACKED OVERVIEW</a>.`;
+        tripStartInfoEl.innerHTML = `Your mission begins <b style="color: #fff;">${startDay}</b>${countdownText}.<br>` +
+                                    `You can review and <span style="color: var(--accent); font-weight: 800;">EXPORT</span> your technical plan <a href="#" onclick="globalDownloadTripSummary(); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">📝 HERE</a>.<br>` +
+                                    `Or see a <a href="#" onclick="globalOpenPackedGearOverview('packed'); return false;" style="color: var(--accent); text-decoration: underline; font-weight: 800;">PACKED OVERVIEW</a>.`;
+
       }
 
       const journalInstructionEl = document.getElementById('journal-instruction');
