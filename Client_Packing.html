@@ -232,6 +232,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   let packedCount = 0;
   let wornCount = 0, carryCount = 0, consCount = 0;
   const leftItemsGrouped = {};
+  const packedItemsGrouped = {};
 
   // Use a Set to de-duplicate items that might appear in both Briefing and Category sections
   const processedNormNames = new Set();
@@ -247,23 +248,25 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const isCons = el.getAttribute('data-cons') === 'true';
     const isPacked = savedState[name] === true;
 
+    const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').replace(/🎒/g, '').replace(/👕/g, '').replace(/🍶/g, '').trim() || name;
+    const icon = el.getAttribute('data-icon') || '📦';
+    const category = el.getAttribute('data-category') || 'Gear';
+    const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
+
+    const itemHtml = `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
+                      <span style="font-size:14px; color:#eee;">${icon} ${displayText}</span>
+                      <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
+                      <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${category.toUpperCase()} item &bull; ${isPacked ? 'Verified' : 'Requires verification'}.</div>
+                    </div>`;
+
     totalCount++;
     if (isPacked) {
       packedCount++;
+      if (!packedItemsGrouped[category]) packedItemsGrouped[category] = [];
+      packedItemsGrouped[category].push(itemHtml);
     } else {
-      // Populate the list of items remaining for the Quick Review modal with icons and tooltips
-      const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').replace(/🎒/g, '').replace(/👕/g, '').replace(/🍶/g, '').trim() || name;
-      const icon = el.getAttribute('data-icon') || '📦';
-      const category = el.getAttribute('data-category') || 'Gear';
-      const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
-
       if (!leftItemsGrouped[category]) leftItemsGrouped[category] = [];
-
-      leftItemsGrouped[category].push(`<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
-                        <span style="font-size:14px; color:#eee;">${icon} ${displayText}</span>
-                        <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
-                        <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${category.toUpperCase()} item &bull; Requires verification.</div>
-                      </div>`);
+      leftItemsGrouped[category].push(itemHtml);
     }
 
     if (isWorn) { totalWornWeight += weight; wornCount++; }
@@ -393,7 +396,8 @@ function globalUpdateProgressBar(skipCelebration = false) {
     weights: { base: baseWeight, packed: totalVerifiedSkinOut, worn: wornWeight },
     counts: { totalPackable: totalCount, packed: packedCount },
     readiness: { percent: percentPacked },
-    leftItems: leftItemsGrouped // Now returning items grouped by category
+    leftItems: leftItemsGrouped,
+    packedItems: packedItemsGrouped
   };
 }
 window.globalUpdateProgressBar = globalUpdateProgressBar;
@@ -433,27 +437,30 @@ window.globalInitializePackAllIcons = globalInitializePackAllIcons;
 /**
  * Opens a modal showing all items remaining to be packed.
  */
-function globalOpenPackedGearOverview() {
+function globalOpenPackedGearOverview(mode = 'remaining') {
   const stats = globalUpdateProgressBar(true);
   if (!stats) return;
 
-  const leftCount = stats.counts.totalPackable - stats.counts.packed;
+  const isPackedMode = mode === 'packed';
+  const displayItemsGrouped = isPackedMode ? stats.packedItems : stats.leftItems;
+  const itemCount = isPackedMode ? stats.counts.packed : (stats.counts.totalPackable - stats.counts.packed);
+
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
 
   if (!modalTitle || !modalBody) return;
 
-  modalTitle.innerText = "🔍 GEAR CHECKLIST";
+  modalTitle.innerText = isPackedMode ? "🔍 VERIFIED GEAR" : "🔍 GEAR CHECKLIST";
   
   let content = `
     <div style="padding: 20px;">
       <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
-          ${leftCount === 0 ? '✅' : '🎒'}
-          <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${leftCount === 0 ? 'GEAR READY: All checks passed for this adventure.' : 'PENDING: Some items require packing verification.'}</div>
+          ${isPackedMode ? '✅' : (itemCount === 0 ? '✅' : '🎒')}
+          <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${isPackedMode ? 'VERIFIED: Items ready in your pack.' : (itemCount === 0 ? 'GEAR READY: All checks passed for this adventure.' : 'PENDING: Some items require packing verification.')}</div>
         </div>
         <div style="font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Status</div>
-        <div style="font-size: 22px; font-weight: 900; color: #fff;">${leftCount === 0 ? 'TRIP READY' : leftCount + ' ITEMS REMAINING'}</div>
+        <div style="font-size: 22px; font-weight: 900; color: #fff;">${isPackedMode ? itemCount + ' ITEMS VERIFIED' : (itemCount === 0 ? 'TRIP READY' : itemCount + ' ITEMS REMAINING')}</div>
         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
           Total Packed Weight: <b>${stats.weights.packed.toFixed(2)}kg</b>
           <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in your pack.</div>
@@ -461,7 +468,7 @@ function globalOpenPackedGearOverview() {
       </div>
   `;
 
-  if (leftCount > 0) {
+  if (itemCount > 0) {
     const categoryMeta = {
       'Clothing': { i: '🧥', l: 'CLOTHING' },
       'Pet Gear': { i: '🐾', l: 'PET GEAR' },
@@ -481,11 +488,11 @@ function globalOpenPackedGearOverview() {
 
     content += `<div style="max-height: 450px; overflow-y: auto; padding-right: 5px; margin-top: 10px;">`;
     
-    // Extract and sort unique categories found in the remaining items
-    const categories = Object.keys(stats.leftItems).sort();
+    // Extract and sort unique categories found in the target items
+    const categories = Object.keys(displayItemsGrouped).sort();
     
     categories.forEach(cat => {
-      const items = stats.leftItems[cat];
+      const items = displayItemsGrouped[cat];
       if (!items || items.length === 0) return;
       
       const meta = categoryMeta[cat] || { i: '📦', l: cat.toUpperCase() };
@@ -504,7 +511,7 @@ function globalOpenPackedGearOverview() {
   } else {
     content += `
       <div style="padding: 40px 20px; text-align: center; color: #2ecc71; font-weight: 800; font-size: 14px;">
-        Everything is verified and ready for your adventure.
+        ${isPackedMode ? 'No items have been verified yet.' : 'Everything is verified and ready for your adventure.'}
       </div>
     `;
   }
