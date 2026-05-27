@@ -83,10 +83,17 @@ function _syncBottomNavUI(tabId) {
 }
 
 function globalReturnToDashboard() {
+  window.isProcessing = false;
   globalCloseAllTooltips();
+
+  // Sync dashboard metrics (like the History counter) when returning
+  if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+
+  // Always sync summary card to reflect current mission state (will hide if trip was completed)
+  if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(lastApiResult);
+
   if (lastApiResult) {
     localStorage.setItem('show_dashboard_on_load', 'true');
-    updateActiveMissionSummaryCard(lastApiResult);
   }
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
