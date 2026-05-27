@@ -295,7 +295,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   if (legendEl) {
     legendEl.style.color = statusColor;
     legendEl.innerHTML = `● STATUS: ${statusText} (${baseWeight.toFixed(2)}kg)` + 
-                         `<div class="custom-tooltip" style="width: 180px;"><b>Mission Status:</b> Your loadout is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
+                         `<div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Your gear is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
   }
 
   const baseWeightSpan = document.getElementById('ft-base-weight');
@@ -308,7 +308,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const currentWeightSpan = document.getElementById('ft-current-weight');
   if (currentWeightSpan) {
     currentWeightSpan.innerText = `${totalVerifiedSkinOut.toFixed(2)}kg`;
-    if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; // Reset Total Pack color
+    if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; 
   }
 
   updateEl('gear-progress-pct', percentPacked + '%');
@@ -450,13 +450,13 @@ function globalOpenPackedGearOverview() {
       <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
           ${leftCount === 0 ? '✅' : '🎒'}
-          <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${leftCount === 0 ? 'ALL VERIFIED: Logic checks passed for this mission.' : 'PENDING: Some items require packing verification.'}</div>
+          <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${leftCount === 0 ? 'GEAR READY: All checks passed for this adventure.' : 'PENDING: Some items require packing verification.'}</div>
         </div>
         <div style="font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Status</div>
-        <div style="font-size: 22px; font-weight: 900; color: #fff;">${leftCount === 0 ? 'ALL SYSTEMS READY' : leftCount + ' ITEMS REMAINING'}</div>
+        <div style="font-size: 22px; font-weight: 900; color: #fff;">${leftCount === 0 ? 'TRIP READY' : leftCount + ' ITEMS REMAINING'}</div>
         <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
           Total Packed Weight: <b>${stats.weights.packed.toFixed(2)}kg</b>
-          <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in the loadout.</div>
+          <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in your pack.</div>
         </div>
       </div>
   `;
@@ -504,13 +504,13 @@ function globalOpenPackedGearOverview() {
   } else {
     content += `
       <div style="padding: 40px 20px; text-align: center; color: #2ecc71; font-weight: 800; font-size: 14px;">
-        Everything is verified and ready for deployment.
+        Everything is verified and ready for your adventure.
       </div>
     `;
   }
 
   content += `
-      <button onclick="globalCloseWebAppModal()" style="margin-top: 25px; height: 50px; border-radius: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #fff;"><span>✕</span> CLOSE REVIEW</button>
+      <button onclick="globalCloseWebAppModal()" style="margin-top: 25px; height: 50px; border-radius: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #fff;"><span>✕</span> CLOSE OVERVIEW</button>
     </div>
   `;
 
