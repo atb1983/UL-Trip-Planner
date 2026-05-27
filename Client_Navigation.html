@@ -263,6 +263,10 @@ function globalExecuteMissionReady() {
   
   if (window.lastApiResult) window.lastApiResult.deployedAt = timestamp;
   
+  // Immediate UI Sync for the Summary Tab
+  const deployedAtEl = document.getElementById('deployed-at-time');
+  if (deployedAtEl) deployedAtEl.innerText = timestamp;
+
   if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
   
   setTimeout(() => {
@@ -292,6 +296,10 @@ function globalExecuteMissionUnlock() {
   localStorage.removeItem('is_mission_locked');
   localStorage.removeItem('mission_deployed_at');
   if (window.lastApiResult) delete window.lastApiResult.deployedAt;
+
+  // Reset the UI readout
+  const deployedAtEl = document.getElementById('deployed-at-time');
+  if (deployedAtEl) deployedAtEl.innerText = "--";
 
   globalSwitchMainTab('gear');
   if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
