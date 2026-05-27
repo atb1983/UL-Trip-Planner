@@ -38,9 +38,9 @@ function globalHandleMenuAction(action) {
 window.globalHandleMenuAction = globalHandleMenuAction;
 
 function globalOpenBucketListModal() {
-  globalShowModalLoading("📂 BUCKET LIST", "Retrieving saved locations...");
+  globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
   google.script.run.withSuccessHandler(html => { 
-    if (html) globalShowWebAppModal(html, "📂 BUCKET LIST"); 
+    if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST"); 
   }).globalOpenBucketListModal(); 
 }
 window.globalOpenBucketListModal = globalOpenBucketListModal;
