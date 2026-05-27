@@ -27,7 +27,7 @@ const WarningService = {
 
     const ctx = { ...(p.check || {}), ...p, durationHours, add };
 
-    Object.values(AdviceModules).forEach(module => {
+    Object.values(PetAdviceModules).forEach(module => {
       try { module.check(ctx); } catch (e) { console.error(`Warning Module Error: ${e.message}`); }
     });
 
@@ -271,12 +271,12 @@ const AdviceModules = {
       });
     }
   },
-  DogAdvice: {
+  PetAdvice: {
     check(ctx) {
       if (!ctx.dogComing) return;
-      // Use maximum temperature for dog heat risk assessment
+      // Use maximum temperature for pet heat risk assessment
       const t = ctx.maxTemp || ctx.temp || 0;
-      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test'.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
+      if (t > 30) ctx.add("Asphalt is likely >45°C. Do the '7-second hand test' for paws.", "dog", "🐾 PAW SAFETY", THEME.PALETTE.ORANGE, 1, true);
       if (t >= 32) {
         ctx.add("Pets are highly susceptible to heatstroke as they rely on panting to cool down. Limit output and prioritize water and deep shade.", "dog", "🐾 PET HEAT RISK", THEME.SEMANTIC.CRITICAL, 2, true);
       }

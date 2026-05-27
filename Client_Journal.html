@@ -425,7 +425,7 @@ function globalInitializeJournalDraft(r) {
   const tags = [`#${activityName.toLowerCase().replace(/[^a-z0-9]/g, '')}`, `#${r.duration}`];
 
   // 1. Crew & Loadout context
-  if (r.dogComing) tags.push('#canine');
+  if (r.dogComing) tags.push('#pet');
   else tags.push('#solo');
   if (r.sleepMode === 'ultralight') tags.push('#ultralight');
 
@@ -1919,7 +1919,7 @@ function _renderLogDetailsHtml(logEntry, index) {
 
   const categoryConfigs = [
     { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-    { id: 'dog', label: '🐶 Canine Gear', color: '#9b59b6' },
+    { id: 'dog', label: '🐶 Pet Gear', color: '#9b59b6' },
     { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
     { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
     { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
@@ -2005,7 +2005,7 @@ function _renderLogDetailsHtml(logEntry, index) {
           </div>` : ''}
           ${r.dogComing ? `
           <div>
-            <h4 style="color: #9b59b6; margin-top: 0;">🐶 Canine Companion</h4>
+            <h4 style="color: #9b59b6; margin-top: 0;">🐾 Team Partner</h4>
             <p><strong>Dog Behavior:</strong> ${fmtVal(j.dogBehaviorRating)}</p>
             <p><strong>Health & Energy:</strong> ${fmtVal(j.dogHealthRating)}</p>
           </div>` : ''}

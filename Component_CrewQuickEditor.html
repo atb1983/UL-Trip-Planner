@@ -10,7 +10,6 @@
 window._EXPLORER_IMAGES = [
   'https://images.unsplash.com/photo-1551632811-561732d1e306?w=300&h=300&fit=crop', // Hiker Original
   'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&h=300&fit=crop', // Male portrait
-  'https://images.unsplash.com/photo-1534528736684-fd7dfef75253?w=300&h=300&fit=crop', // Female portrait
   'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&h=300&fit=crop', // Male portrait
   'https://images.unsplash.com/photo-1530648672449-81f6c723e2f1?w=300&h=300&fit=crop', // Hiker 2
   'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300&h=300&fit=crop', // Woman portrait
@@ -22,7 +21,7 @@ window._DOG_IMAGES = [
   'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=300&h=300&fit=crop', // Golden
   'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop', // Small dog
   'https://images.unsplash.com/photo-1517849845537-4d257902454a?w=300&h=300&fit=crop', // Frenchie
-  'https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=300&h=300&fit=crop'  // Husky
+  'https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=300&h=300&fit=crop',  // Husky
 ];
 
 /**
@@ -157,7 +156,7 @@ window._renderCrewModalContent = function() {
       <div class="member-property-panel">
         <div class="panel-header" style="border-left-color: ${isPartner ? '#9b59b6' : 'var(--accent)'};">
           <div style="display:flex; flex-direction:column;">
-            <span class="panel-subtitle">${isPartner ? 'CANINE METRICS' : 'EXPLORER SPECS'} ${activeMember.isActive === false ? '(INACTIVE)' : ''}</span>
+            <span class="panel-subtitle">${isPartner ? 'PET METRICS' : 'EXPLORER SPECS'} ${activeMember.isActive === false ? '(INACTIVE)' : ''}</span>
             <span class="panel-title" id="active-member-panel-title">${activeMember.name.toUpperCase()}</span>
           </div>
           <div style="display: flex; align-items: center; gap: 15px;">
@@ -648,7 +647,7 @@ window._removeExplorerModal = function(idx) {
 
 window._addPartnerModal = function() {
   if (window._crewPartners.length >= 3) return window.globalShowToast("Max 3 pets supported", "info");
-  const icons = ['🐕', '🐾', '🦊', '🐱', '🦄', '🦖'];
+  const icons = ['🐾', '🐱', '🦜', '🐕', '🦊', '🦄', '🦖']; // More generic animal icons
   const randomIcon = icons[Math.floor(Math.random() * icons.length)];
   const randomImg = window._DOG_IMAGES[Math.floor(Math.random() * window._DOG_IMAGES.length)];
   window._crewPartners.push({ name: `Partner ${window._crewPartners.length + 1}`, weight: 15, icon: randomIcon, imgUrl: randomImg });
