@@ -15,7 +15,7 @@ function globalSwitchMainTab(tabId) {
     globalShowToast("🔒 Complete trip journal to proceed.");
     return;
   }
-  if (window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal')) {
+  if (window.isMissionCompleted && tabId !== 'completed') {
     globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
     return;
   }
@@ -56,7 +56,9 @@ function _syncStepperUI(tabId) {
     if (!el) return;
     el.classList.remove('active', 'completed', 'disabled', 'locked-tab');
     
-    const isLocked = (!window.isMissionLocked && !window.isMissionCompleted && idx > 1) || (window.isMissionLocked && idx < 2 && !window.isMissionCompleted);
+    const isLocked = (!window.isMissionLocked && !window.isMissionCompleted && idx > 1) || 
+                     (window.isMissionLocked && idx < 2 && !window.isMissionCompleted) ||
+                     (window.isMissionCompleted && idx < 4);
     if (isLocked) el.classList.add('disabled', 'locked-tab');
     
     if (idx < currentIdx || (window.isMissionLocked && idx < 2)) el.classList.add('completed');
@@ -102,7 +104,7 @@ function globalBackToWizard(targetStep) {
   }
   document.getElementById('result-view').classList.add('hidden');
   document.getElementById('setup-view').classList.remove('hidden');
-  globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked ? 0 : 1));
+  globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
 }
 window.globalBackToWizard = globalBackToWizard;
 
