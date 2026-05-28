@@ -848,11 +848,10 @@ const SituationReportPresenter = {
         const sDay = weatherObj.days.find(d => Math.abs(d.dt - lastSlot.dt) < 43200) || weatherObj.days[startIdx];
         const isReturnNight = lastSlot.dt < sDay.sunriseRaw || lastSlot.dt > sDay.sunsetRaw;
 
-        // Merge tactical badge
-        const isIdealStart = rec.start && Math.abs(rec.start.dt - lastSlot.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
+        // Merge tactical badge: A 'RETURN' slot should only display completion indicators, never start suggestions.
         const isIdealReturn = rec.return && Math.abs(rec.return.dt - lastSlot.dt) < 1800;
-        const badge = isIdealStart ? "🚀 BEST START" : (isIdealReturn ? "🏁 BEST FINISH" : null);
-        const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
+        const badge = isIdealReturn ? "🏁 BEST FINISH" : null;
+        const explanation = isIdealReturn ? rec.returnExplanation : null;
 
         cols.push(this._createBriefingColumn("RETURN", dateLabels[0]?.date || "??", lastSlot, isReturnNight, sDay, alertsWithSlots, isHighIntensity, null, badge, explanation));
       }
