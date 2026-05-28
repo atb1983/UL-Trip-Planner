@@ -74,7 +74,10 @@ function globalSyncDeploymentUI(r) {
     summaryLabel = 'CREATED';
     summaryTimestamp = infoText.includes(': ') ? infoText.split(': ')[1] : infoText;
     if (!summaryTimestamp && r.timestamp) {
-        summaryTimestamp = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const d = new Date(r.timestamp);
+        const dateStr = d.toLocaleDateString('en-GB');
+        const timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        summaryTimestamp = `${dateStr} ${timeStr}`;
     }
 
     headerIcon = '📝';
