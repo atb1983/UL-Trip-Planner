@@ -157,12 +157,13 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
   const statusParts = [];
 
   if (r.deployedAt) {
-    const prefix = (startIdx === 0) ? "📡 Started" : "🔒 Committed";
-    statusParts.push({ text: `${prefix}: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
-  } else if (updateInfo) {
-    const timestamp = updateInfo.includes(': ') ? updateInfo.split(': ')[1] : updateInfo;
-    const prefix = (startIdx === 0) ? "📡 Logged" : "📝 Created";
-    statusParts.push({ text: `${prefix}: ${timestamp}`, tip: 'Last telemetry sync.' });
+    const icon = (startIdx === 0) ? "📡" : "🔒";
+    statusParts.push({ text: `${icon} ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
+  } else if (r.timestamp) {
+    const icon = (startIdx === 0) ? "📡" : "📝";
+    const d = new Date(r.timestamp);
+    const ts = d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    statusParts.push({ text: `${icon} ${ts}`, tip: 'Last telemetry sync.' });
   }
 
   statusParts.push({ 

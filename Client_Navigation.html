@@ -315,7 +315,9 @@ function globalExecuteMissionReady() {
   localStorage.setItem('is_mission_locked', 'true');
   
   const now = new Date();
-  const timestamp = now.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const datePart = now.toLocaleDateString('en-GB');
+  const timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const timestamp = `${datePart} ${timePart}`;
   localStorage.setItem('mission_deployed_at', timestamp);
   
   if (window.lastApiResult) window.lastApiResult.deployedAt = timestamp;
