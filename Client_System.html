@@ -120,13 +120,22 @@ window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus
 function globalCreateConfetti() {
   const container = document.getElementById('confetti-container');
   if (!container) return;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 50; i++) {
     const piece = document.createElement('div');
     piece.className = 'confetti-piece';
     piece.style.left = Math.random() * 100 + 'vw';
     piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f'][Math.floor(Math.random() * 3)];
+    
+    // Fix: Missing duration/delay for the CSS animation to be visible
+    const duration = 2.5 + Math.random() * 2;
+    piece.style.animationDuration = duration + 's';
+    piece.style.animationDelay = (Math.random() * 1.5) + 's';
+    const size = 6 + Math.random() * 8;
+    piece.style.width = size + 'px';
+    piece.style.height = size + 'px';
+    
     container.appendChild(piece);
-    setTimeout(() => piece.remove(), 4000);
+    setTimeout(() => piece.remove(), 6000);
   }
 }
 window.globalCreateConfetti = globalCreateConfetti;

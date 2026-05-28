@@ -55,13 +55,10 @@ function globalSwitchMainTab(tabId) {
     if (isMatch) {
        if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
        if (tabId === 'completed') {
-         // Small success celebration on every entry to the Done tab
-         if (typeof window.globalCreateConfetti === 'function') {
-           window.globalCreateConfetti();
-           if (!window.globalCompletedTabConfettiFired) {
-             setTimeout(() => window.globalCreateConfetti(), 450); // Double burst for first-time completion
-             window.globalCompletedTabConfettiFired = true;
-           }
+         // High-impact celebration on entry to the Done tab
+         if (window.globalFireCompletionSequence) {
+           window.globalFireCompletionSequence();
+           window.globalCompletedTabConfettiFired = true;
          }
        }
     }
