@@ -1613,10 +1613,7 @@ function globalSaveCurrentTripLog(event) {
   // google.script.run.clearMissionState(); // Server-side data preserved per request
 
   // Launch initial celebration sequence! 🥳
-  if (typeof window.globalCreateConfetti === 'function') {
-    window.globalCreateConfetti();
-    setTimeout(() => window.globalCreateConfetti(), 600);
-  }
+  if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
 
   if (typeof window.globalShowToast === 'function') {
     localStorage.setItem('mission_just_completed', 'true');
