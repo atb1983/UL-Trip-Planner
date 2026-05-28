@@ -24,6 +24,10 @@ function globalSwitchMainTab(tabId) {
     return;
   }
 
+  if (tabId === 'gear' && previousTab === 'briefing') {
+    window.globalGoToGearMessage();    
+  }
+
   localStorage.setItem('last_active_tab', tabId);
   if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
 
