@@ -1425,88 +1425,12 @@ window.globalUpdateJournalPhotoPreview = function() {
 window.globalUpdateJournalPhotoPreview = globalUpdateJournalPhotoPreview;
 
 /**
- * Exports only the journal report as a PDF.
- */
-function globalDownloadJournalOnlyPdf(event) {
-  if (!lastApiResult) return alert("No adventure data to export.");
-  const btn = event.target;
-  if (btn.disabled || btn.innerText.includes("⏳")) return;
-
-  const originalText = btn.innerText;
-  btn.innerText = "⏳ GENERATING PDF...";
-  btn.disabled = true;
-
-  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
-  cleanResult.journal = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
-        console.error("PDF Generation Error:", base64);
-        alert("PDF Export failed: " + base64.error);
-        btn.innerText = originalText;
-        btn.disabled = false;
-        return;
-      }
-
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
-      const link = document.createElement('a');
-      link.href = url;
-      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
-      const title = cleanResult.journal.title || (lastApiResult.weather?.location || "Adventure");
-      link.download = `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`;
-      link.click();
-
-      btn.innerText = originalText;
-      btn.disabled = false;
-    })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
-    .exportJournalOnlyPdf(cleanResult);
-}
-window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
-
-/**
  * Export Trip to PDF (Re-added for Journal context)
  */
 function globalDownloadTripReport(event) {
-  if (!lastApiResult) return alert("No adventure data to export.");
-  const btn = event.target;
-  if (btn.disabled || btn.innerText.includes("⏳")) return;
-
-  const originalText = btn.innerText;
-  btn.innerText = "⏳ GENERATING PDF...";
-  btn.disabled = true;
-
-  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
-  if (cleanResult.weather && cleanResult.weather.days) delete cleanResult.weather.days; 
-  
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
-        console.error("PDF Generation Error:", base64);
-        alert("PDF Export failed: " + base64.error);
-        btn.innerText = originalText;
-        btn.disabled = false;
-        return;
-      }
-
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `Trip_Report_${(lastApiResult.weather?.location || "Adventure").replace(/\s+/g, '_')}.pdf`;
-      link.click();
-
-      btn.innerText = originalText;
-      btn.disabled = false;
-    })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
-    .exportMissionPdf(cleanResult);
+  if (window.globalDownloadTripSummary) {
+    window.globalDownloadTripSummary(event);
+  }
 }
 window.globalDownloadTripReport = globalDownloadTripReport;
 
@@ -1869,85 +1793,14 @@ function globalConfirmDeleteTripLog() {
 window.globalConfirmDeleteTripLog = globalConfirmDeleteTripLog;
 
 /**
- * Downloads the PDF report for a specific log entry from the history.
- */
-function globalDownloadHistoryLogPdf(index, event) {
-  if (event) event.stopPropagation();
-  const logs = journalRepo.getAll();
-  const logEntry = logs[index];
-  if (!logEntry) {
-    showToast("Log entry not found for PDF export.");
-    return;
-  }
-
-  const btn = event.currentTarget;
-  const originalHtml = btn.innerHTML;
-  btn.innerHTML = '⏳';
-  btn.disabled = true;
-
-  // Pass the entire logEntry directly, as JournalService.exportJournalOnlyPdf expects it as the missionResult
-  const missionResultForPdf = logEntry;
-
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
-        alert("PDF Export failed: " + base64.error);
-      } else {
-        _downloadPdfFromBase64(base64, `Journal_Report_${(logEntry.title || logEntry.missionParams.locationLabel).replace(/\s+/g, '_')}.pdf`);
-      } 
-      btn.innerHTML = originalHtml;
-      btn.disabled = false;
-    })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerHTML = originalHtml; btn.disabled = false; }) // No change here
-    .exportJournalOnlyPdf(missionResultForPdf);
-}
-window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
-
-/**
  * Renders the full details of a log entry into HTML, similar to the PDF structure.
  */
 function _renderLogDetailsHtml(logEntry, index) {
   const r = logEntry.missionParams; // Mission parameters
   const j = logEntry; // Journal data is the logEntry itself
 
-  const date = new Date(r.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const date = new Date(r.timestamp || Date.now()).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const fmtVal = (val) => val ? val.charAt(0).toUpperCase() + val.slice(1) : 'N/A'; // No change here
-
-  // Group items by category for the checklist to match Gear Tab organization
-  const checklistItems = j.totalList || [];
-  const grouped = {};
-  checklistItems.forEach(item => {
-    const cat = item.categoryType || 'other';
-    if (!grouped[cat]) grouped[cat] = []; // No change here
-    grouped[cat].push(item);
-  });
-
-  const categoryConfigs = [
-    { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
-    { id: 'dog', label: '🐶 Pet Gear', color: '#9b59b6' },
-    { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-    { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
-    { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
-    { id: 'base', label: '⚙️ Base Gear', color: '#3498db' }, // No change here
-    { id: 'other', label: '📦 Other', color: '#95a5a6' }
-  ];
-
-  const checklistHtml = categoryConfigs.map(cat => {
-    const items = grouped[cat.id] || [];
-    if (items.length === 0) return "";
-    return `
-      <div style="margin-bottom: 18px;"> <!-- No change here -->
-        <div style="color: ${cat.color}; font-weight: 900; font-size: 10px; border-bottom: 1px solid ${cat.color}33; margin-bottom: 8px; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 1px;">${cat.label}</div>
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          ${items.map(item => `
-            <div style="background: rgba(255,255,255,0.02); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; border-left: 3px solid ${cat.color};">
-              <span style="font-size: 13px; color: #fff;">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')} ${item.name}</span>
-              <span style="font-family: monospace; font-size: 11px; opacity: 0.4;">${item.weight.toFixed(3)}kg</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>`;
-  }).join('');
 
     return `
       <div style="padding: 20px; background: #1a1a1a; color: #eee; font-size: 14px; line-height: 1.6;">
@@ -2032,7 +1885,7 @@ function _renderLogDetailsHtml(logEntry, index) {
         </div>` : ''}
       <div style="margin-top: 20px;">
         <h3 style="color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px;">📦 Equipment Checklist</h3>
-        ${checklistHtml}
+        ${window.globalRenderDetailedChecklist(j.totalList || [])}
       </div>
       <div style="margin-top: 30px; text-align: center; font-size: 10px; opacity: 0.5;">
         Trip Planner &bull; Logged on ${date}
@@ -2045,7 +1898,6 @@ function _renderLogDetailsHtml(logEntry, index) {
     </div>
   `;
 };
-
 
 /**
  * Global UI Rendering Helpers

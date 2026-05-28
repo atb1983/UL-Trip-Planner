@@ -171,6 +171,7 @@
   <?!= include('Client_Packing'); ?>
   <?!= include('Client_Journal'); ?>
   <?!= include('Client_ResultDisplay'); ?>
+  <?!= include('Global_PDF_Utils'); ?>
   <?!= include('Client_MissionSetup'); ?>
 
   <script>
@@ -210,57 +211,6 @@
         );
     }
 
-    /**
-     * Global handler for downloading the Trip Summary as a PDF.
-     * This function triggers server-side generation of a comprehensive printable report.
-     * The "Export Trip" button in Client_ResultDisplay.html should call this function.
-     */
-    function globalDownloadTripSummary() {
-      const result = typeof lastApiResult !== 'undefined' ? lastApiResult : null;
-      if (!result) return alert("No trip plan available to download. Please generate a plan first.");
-
-      // Determine triggering button to show visual loading state
-      const btn = (typeof event !== 'undefined' && event?.target) || document.querySelector('button[onclick="globalDownloadTripSummary()"]');
-      const originalText = btn ? btn.innerText : "📝 EXPORT TRIP";
-      
-      if (btn) {
-        btn.innerText = "⏳ GENERATING PDF...";
-        btn.disabled = true;
-      }
-
-      // Inject latest journal draft for PDF inclusion
-      const cleanResult = JSON.parse(JSON.stringify(result));
-      const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
-      cleanResult.journal = draft;
-      cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
-
-      google.script.run
-        .withSuccessHandler(base64 => {
-          if (typeof base64 === 'object' && base64.error) {
-            alert("PDF Export failed: " + base64.error);
-            if (btn) { btn.innerText = originalText; btn.disabled = false; }
-            return;
-          }
-
-          const byteCharacters = atob(base64);
-          const byteNumbers = new Array(byteCharacters.length);
-          for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
-          const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
-          const link = document.createElement('a');
-          link.href = url;
-          const dateStr = new Date(result.timestamp || Date.now()).toISOString().split('T')[0];
-          const actName = (result.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
-          link.download = `Trip_Report_${actName}_${dateStr}.pdf`;
-          link.click();
-          if (btn) { btn.innerText = originalText; btn.disabled = false; }
-        })
-        .withFailureHandler(err => {
-          alert("PDF Export failed: " + err.message);
-          if (btn) { btn.innerText = originalText; btn.disabled = false; }
-        })
-        .exportMissionPdf(cleanResult);
-    }
-    window.globalDownloadTripSummary = globalDownloadTripSummary;
   </script>
 </body>
 </html>

@@ -1049,7 +1049,7 @@ function getSyncedGearNames() {
  * @returns {string} Base64 encoded PDF data.
  */
 function exportMissionPdf(missionResult) {
-  return JournalService.exportPdf(missionResult);
+  return PdfService.exportPdf(missionResult);
 }
 
 /**
@@ -1093,7 +1093,7 @@ function generateSocialShareHtml(journalData, missionData) {
  * @returns {string} Base64 encoded PDF data.
  */
 function exportJournalOnlyPdf(missionResult) {
-  return JournalService.exportJournalPdf(missionResult);
+  return PdfService.exportPdf(missionResult);
 }
 /**
  * Retrieves all stored trip logs.
