@@ -167,6 +167,49 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
 window.globalRenderClientPackableItem = globalRenderClientPackableItem;
 
 /**
+ * Global UI Component: Renders a detailed gear checklist grouped by category.
+ * Used in History views, Log Details, and PDF previews for a technical breakdown.
+ */
+function globalRenderDetailedChecklist(items) {
+  if (!items || items.length === 0) return "";
+  
+  const grouped = {};
+  items.forEach(item => {
+    const cat = item.categoryType || 'other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(item);
+  });
+
+  const categoryConfigs = [
+    { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
+    { id: 'dog', label: '🐶 Pet Gear', color: '#9b59b6' },
+    { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
+    { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
+    { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
+    { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
+    { id: 'other', label: '📦 Other', color: '#95a5a6' }
+  ];
+
+  return categoryConfigs.map(cat => {
+    const sectionItems = grouped[cat.id] || [];
+    if (sectionItems.length === 0) return "";
+    return `
+      <div style="margin-bottom: 18px;">
+        <div style="color: ${cat.color}; font-weight: 900; font-size: 10px; border-bottom: 1px solid ${cat.color}33; margin-bottom: 8px; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 1px;">${cat.label}</div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          ${sectionItems.map(item => `
+            <div style="background: rgba(255,255,255,0.02); padding: 8px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; border-left: 3px solid ${cat.color};">
+              <span style="font-size: 13px; color: #fff;">${item.isWorn ? '👕' : (item.isConsumable ? '🍶' : '🎒')} ${item.name}</span>
+              <span style="font-family: monospace; font-size: 11px; opacity: 0.4;">${item.weight.toFixed(3)}kg</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+window.globalRenderDetailedChecklist = globalRenderDetailedChecklist;
+
+/**
  * Shared component to render a weather icon with an optional night moon or countdown stopwatch overlay.
  * Client-side parity with SituationReportView.gs
  */

@@ -1,0 +1,149 @@
+<script>
+/**
+ * Global_PDF_Utils.html
+ * Centralized utilities for PDF generation and downloading.
+ */
+
+/**
+ * Helper to trigger a browser download for a PDF file from a Base64 string.
+ * Centralizes blob creation and anchor link execution for technical consistency.
+ */
+function _downloadPdfFromBase64(base64, fileName) {
+  const byteCharacters = atob(base64);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const url = URL.createObjectURL(new Blob([new Uint8Array(byteNumbers)], {type: 'application/pdf'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 100);
+}
+window._downloadPdfFromBase64 = _downloadPdfFromBase64;
+
+/**
+ * Exports only the journal report as a PDF.
+ */
+function globalDownloadJournalOnlyPdf(event) {
+  if (!lastApiResult) return alert("No adventure data to export.");
+  const btn = event.target;
+  if (btn.disabled || btn.innerText.includes("⏳")) return;
+
+  const originalText = btn.innerText;
+  btn.innerText = "⏳ GENERATING PDF...";
+  btn.disabled = true;
+
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  cleanResult.journal = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+  
+  google.script.run
+    .withSuccessHandler(base64 => {
+      if (typeof base64 === 'object' && base64.error) {
+        console.error("PDF Generation Error:", base64);
+        alert("PDF Export failed: " + base64.error);
+        btn.innerText = originalText;
+        btn.disabled = false;
+        return;
+      }
+
+      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
+      const title = cleanResult.journal.title || (lastApiResult.weather?.location || "Adventure");
+      _downloadPdfFromBase64(base64, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
+      btn.innerText = originalText;
+      btn.disabled = false;
+    })
+    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
+    .exportJournalOnlyPdf(cleanResult);
+}
+window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
+
+/**
+ * Global handler for downloading the Trip Summary as a PDF.
+ * Refactored to use shared Base64 download utility and unified preference management.
+ */
+function globalDownloadTripSummary(event) {
+  if (!lastApiResult) return alert("No trip plan available to download. Please generate a plan first.");
+
+  const btn = (event && event.target) || document.querySelector('button[onclick*="globalDownloadTripSummary"]');
+  if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
+
+  const originalText = btn ? btn.innerText : "📝 EXPORT TRIP";
+  if (btn) {
+    btn.innerText = "⏳ GENERATING PDF...";
+    btn.disabled = true;
+  }
+
+  // Inject latest journal draft for PDF inclusion
+  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+  cleanResult.journal = draft;
+  cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
+
+  google.script.run
+    .withSuccessHandler(base64 => {
+      if (typeof base64 === 'object' && base64.error) {
+        console.error("PDF Generation Error:", base64);
+        alert("PDF Export failed: " + base64.error);
+        if (btn) { btn.innerText = originalText; btn.disabled = false; }
+        return;
+      }
+
+      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
+      const actName = (lastApiResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
+      _downloadPdfFromBase64(base64, `Trip_Report_${actName}_${dateStr}.pdf`);
+      if (btn) { btn.innerText = originalText; btn.disabled = false; }
+    })
+    .withFailureHandler(err => {
+      alert("PDF Export failed: " + (err.message || err));
+      if (btn) { btn.innerText = originalText; btn.disabled = false; }
+    })
+    .exportMissionPdf(cleanResult);
+}
+window.globalDownloadTripSummary = globalDownloadTripSummary;
+
+/**
+ * Downloads the PDF report for a specific log entry from the history.
+ * Consolidated into the global PDF utility class for technical consistency.
+ * Handles both icon buttons and text buttons gracefully.
+ */
+function globalDownloadHistoryLogPdf(index, event) {
+  if (event) event.stopPropagation();
+  const logs = window.journalRepo ? window.journalRepo.getAll() : [];
+  const logEntry = logs[index];
+  if (!logEntry) return;
+
+  const btn = (event && event.currentTarget) || (event && event.target);
+  if (btn && (btn.disabled || btn.innerHTML.includes("⏳"))) return;
+
+  const originalContent = btn ? btn.innerHTML : "📝";
+  const isSmallIcon = btn && btn.classList.contains('history-btn-icon');
+  
+  if (btn) {
+    btn.innerText = isSmallIcon ? "⏳" : "⏳ GENERATING PDF...";
+    btn.disabled = true;
+  }
+
+  google.script.run
+    .withSuccessHandler(base64 => {
+      if (typeof base64 === 'object' && base64.error) {
+        console.error("PDF Generation Error:", base64);
+        alert("PDF Export failed: " + base64.error);
+      } else {
+        const fileName = `Journal_Report_${(logEntry.title || logEntry.missionParams?.locationLabel || "Adventure").replace(/\s+/g, '_')}.pdf`;
+        _downloadPdfFromBase64(base64, fileName);
+      }
+      if (btn) {
+        btn.innerHTML = originalContent;
+        btn.disabled = false;
+      }
+    })
+    .withFailureHandler(err => {
+      alert("PDF Export failed: " + (err.message || err));
+      if (btn) { btn.innerHTML = originalContent; btn.disabled = false; }
+    })
+    .exportJournalOnlyPdf(logEntry);
+}
+window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
+</script>
