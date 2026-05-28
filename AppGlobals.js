@@ -393,6 +393,25 @@ function getAstroEventsData(location = null, mode = null, forceRefresh = false) 
 }
 
 /**
+ * RPC to fetch all configuration metadata required for the Mission Setup UI.
+ * Consolidates start dates and context-aware durations in one trip.
+ */
+function getMissionSetupMetadata(startIdx = "0") {
+  return {
+    startDates: MissionWindowService.START_DATE_OPTIONS,
+    durations: MissionWindowService.getAvailableDurationOptions(startIdx)
+  };
+}
+
+/**
+ * RPC to fetch available duration options based on start date.
+ * Ensures UI labels ("Rest of Day" vs "Full Day") stay in sync.
+ */
+function getAvailableDurationOptions(startIdx) {
+  return MissionWindowService.getAvailableDurationOptions(startIdx);
+}
+
+/**
  * RPC to fetch lunar phase data for the UI.
  */
 function getLunarForecastData(location = null, mode = null) {
@@ -529,7 +548,9 @@ function getLastMissionState() {
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt(),
     inspirationHtml: inspirationHtml,
-    notification: notification
+    notification: notification,
+    // Metadata to drive the Step 3 UI
+    startDateOptions: MissionWindowService.START_DATE_OPTIONS
   };
 }
 
