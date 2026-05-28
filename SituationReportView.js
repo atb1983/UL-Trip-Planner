@@ -214,28 +214,22 @@ const SituationReportView = {
     // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
     
-    // Celebration Logic: Dynamically loads and triggers a confetti burst when the mission is completed/packed.
+    // Celebration Logic: Uses a dummy image onload trigger to bypass innerHTML script execution restrictions.
     const confettiScript = isComplete ? `
-      <script>
-        (function() {
-          const fireCelebration = () => {
-            if (window.confetti) {
-              confetti({
-                particleCount: 150, spread: 70, origin: { y: 0.7 }, zIndex: 10000,
-                colors: ['#2ecc71', '#3498db', '#f1c40f', '#e67e22', '#ffffff']
-              });
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" 
+           style="display:none;" 
+           onload="(function() {
+          const fire = () => {
+            if (window.confetti) { confetti({ particleCount: 180, spread: 80, origin: { y: 0.7 }, zIndex: 10000, colors: ['#2ecc71', '#3498db', '#f1c40f', '#e67e22', '#ffffff'] }); }
+            else {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js';
+              s.onload = () => confetti({ particleCount: 180, spread: 80, origin: { y: 0.7 }, zIndex: 10000 });
+              document.head.appendChild(s);
             }
           };
-          if (!window.confetti) {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js';
-            s.onload = fireCelebration;
-            document.head.appendChild(s);
-          } else {
-            setTimeout(fireCelebration, 400);
-          }
-        })();
-      </script>` : '';
+          setTimeout(fire, 400);
+        })()">` : '';
 
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
     const bgStyle = bgImg ? `background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}99, ${THEME.PALETTE.BLACK_DEEP}CC), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, ${THEME.PALETTE.GREEN}26, ${THEME.SEMANTIC.BG_GLASS.replace('0.25', '0.4')});`;
