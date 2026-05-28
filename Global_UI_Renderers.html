@@ -395,9 +395,15 @@ function globalRenderDurationOptions() {
   // Draw immediately with local labels
   render(localOptions);
 
+  // Add loading state before RPC
+  optsContainer.classList.add('loading-duration-options');
+  optsContainer.style.pointerEvents = 'none'; // Disable clicks
+
   // 2. Tactical Sync: Consult the server to filter options based on current time (e.g. hide 'day' if it's 11 PM)
   google.script.run
     .withSuccessHandler(function(serverOptions) {
+      optsContainer.classList.remove('loading-duration-options');
+      optsContainer.style.pointerEvents = 'auto'; // Re-enable clicks
       if (!serverOptions || !Array.isArray(serverOptions)) return;
       
       // Re-render with server-filtered options
@@ -407,6 +413,11 @@ function globalRenderDurationOptions() {
       if (!serverOptions.some(o => o.value === currentValue) && serverOptions.length > 0) {
         globalSetDuration(serverOptions[0].value);
       }
+    })
+    .withFailureHandler(function(error) {
+      optsContainer.classList.remove('loading-duration-options');
+      optsContainer.style.pointerEvents = 'auto'; // Re-enable clicks
+      console.error("Failed to fetch duration options:", error);
     })
     .getAvailableDurationOptions(startIdxStr);
 }

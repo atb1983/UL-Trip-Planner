@@ -64,6 +64,11 @@ const APP_CONSTANTS = {
     DOG: { MIN: 1, MAX: 70, STEP: 0.5 }
   },
   DURATION_MAP: { 'quick': 4, 'day': 14, 'overnight': 32 },
+  DURATION_SUB_DESCRIPTIONS: {
+    QUICK: '2-4 hours',
+    DAY: 'Single day',
+    OVERNIGHT: '2 Days / 1 Night'
+  },
   INTENSITY_MAP: { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 },
   SYSTEM_QUOTA_BYTES: 512000,
   AVG_ITEM_WEIGHT: 0.380, // kg

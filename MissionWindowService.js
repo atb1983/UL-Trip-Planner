@@ -19,9 +19,9 @@ const MissionWindowService = {
   ],
 
   DURATION_OPTIONS: [
-    { value: 'quick', label: 'Quick', sub: '1-3 hours', icon: '⚡' },
-    { value: 'day', label: 'Full Day', sub: 'Single Sun', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
-    { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
+    { value: 'quick', label: 'Quick', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.QUICK, icon: '⚡' },
+    { value: 'day', label: 'Full Day', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.DAY, todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+    { value: 'overnight', label: 'Overnight', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.OVERNIGHT, icon: '⛺' }
   ],
 
   /**
