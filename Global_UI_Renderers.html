@@ -359,23 +359,56 @@ function globalRenderDurationOptions() {
   const selectContainer = document.getElementById('duration-in');
   const startDateIn = document.getElementById('start-date-in');
   if (!optsContainer || !selectContainer) return;
-  
-  const isToday = startDateIn ? startDateIn.value === '0' : true;
-  const options = window.MISSION_DURATION_OPTIONS || [];
-  const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '');
-  
-  optsContainer.innerHTML = options.map(opt => `
-    <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}" 
-         data-value="${opt.value}" 
-         onclick="globalSetDuration('${opt.value}')">
-      <span>${opt.icon}</span>${(isToday && opt.todayLabel) ? opt.todayLabel : opt.label}
-      ${(isToday && opt.todaySub) ? `<small>${opt.todaySub}</small>` : (opt.sub ? `<small>${opt.sub}</small>` : '')}
-    </div>
-  `).join(''); // No change here
 
-  selectContainer.innerHTML = options.map(opt => `
-    <option value="${opt.value}">${opt.value}</option>
-  `).join('');
+  const startIdxStr = startDateIn ? startDateIn.value : '0';
+  const isToday = (startIdxStr === '0');
+  const currentValue = selectContainer.value || 'day';
+
+  // 1. Snappy UI: Perform an immediate local render so labels change instantly
+  // We use the global constant MISSION_DURATION_OPTIONS for the initial pass.
+  const localOptions = (window.MISSION_DURATION_OPTIONS || []).map(opt => ({
+    ...opt,
+    label: (isToday && opt.todayLabel) ? opt.todayLabel : opt.label,
+    sub: (isToday && opt.todaySub) ? opt.todaySub : opt.sub
+  }));
+
+  const render = (options) => {
+    optsContainer.innerHTML = options.map(opt => `
+      <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}" 
+           data-value="${opt.value}" 
+           onclick="globalSetDuration('${opt.value}')">
+        <span>${opt.icon}</span>${opt.label}
+        ${opt.sub ? `<small>${opt.sub}</small>` : ''}
+      </div>
+    `).join('');
+
+    selectContainer.innerHTML = options.map(opt => `
+      <option value="${opt.value}" ${opt.value === currentValue ? 'selected' : ''}>${opt.value}</option>
+    `).join('');
+    
+    // Ensure the hidden select stays in sync with the captured currentValue
+    if (options.some(o => o.value === currentValue)) {
+       selectContainer.value = currentValue;
+    }
+  };
+
+  // Draw immediately with local labels
+  render(localOptions);
+
+  // 2. Tactical Sync: Consult the server to filter options based on current time (e.g. hide 'day' if it's 11 PM)
+  google.script.run
+    .withSuccessHandler(function(serverOptions) {
+      if (!serverOptions || !Array.isArray(serverOptions)) return;
+      
+      // Re-render with server-filtered options
+      render(serverOptions);
+
+      // Safety: If current selection was filtered out by server (too late in the day), reset to first available
+      if (!serverOptions.some(o => o.value === currentValue) && serverOptions.length > 0) {
+        globalSetDuration(serverOptions[0].value);
+      }
+    })
+    .getAvailableDurationOptions(startIdxStr);
 }
 window.globalRenderDurationOptions = globalRenderDurationOptions;
 

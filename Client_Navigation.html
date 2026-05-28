@@ -187,7 +187,11 @@ function globalSetActivity(val) {
 }
 window.globalSetActivity = globalSetActivity;
 
-function globalSetStartDate(val) { _updateSelection('#start-date-opts', val, 'start-date-in'); }
+function globalSetStartDate(val) { 
+  _updateSelection('#start-date-opts', val, 'start-date-in'); 
+  if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
+}
+
 window.globalSetStartDate = globalSetStartDate;
 
 function globalSetDuration(val) { _updateSelection('#duration-opts', val, 'duration-in'); }

@@ -181,12 +181,21 @@ const MissionWindowService = {
    */
   getAvailableDurationOptions(startIdx) {
     const idx = parseInt(startIdx) || 0;
+    const isToday = (idx === 0);
+
+    // Resolve context-aware labels so the UI correctly displays "Full Day" for future trips 
+    // while maintaining "Rest of Day" for missions starting immediately.
+    const options = this.DURATION_OPTIONS.map(opt => ({
+      ...opt,
+      label: (isToday && opt.todayLabel) ? opt.todayLabel : opt.label,
+      sub: (isToday && opt.todaySub) ? opt.todaySub : opt.sub
+    }));
+
+    if (!isToday) return options;
+
     const now = new Date();
     const currentHour = now.getHours();
-
-    if (idx > 0) return this.DURATION_OPTIONS;
-
-    return this.DURATION_OPTIONS.filter(option => {
+    return options.filter(option => {
       if (option.value === this.TYPES.DAY) return currentHour < 20; 
       if (option.value === this.TYPES.OVERNIGHT) return currentHour < 22;
       return true;
