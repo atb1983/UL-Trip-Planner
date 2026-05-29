@@ -498,6 +498,22 @@ function globalUpdateCustomWindow(movedHandle) {
   const startDate = new Date((nowTs + (startOff * 3600)) * 1000);
   const endDate = new Date((nowTs + (endOff * 3600)) * 1000);
   
+  // 3.5. Dynamic Icon Selection Logic
+  const getDynamicIcon = (date, dayIcon) => {
+    const h = date.getHours();
+    if (h >= 7 && h < 19) return dayIcon; // 07:00 - 18:59 (Day)
+    if (h >= 5 && h < 7) return '🌅';      // 05:00 - 06:59 (Sunrise)
+    if (h >= 19 && h < 22) return '🌇';     // 19:00 - 21:59 (Sunset)
+    return '🌙';                          // Night
+  };
+
+  const startIcon = getDynamicIcon(startDate, '🚀');
+  const endIcon = getIconEnd = getDynamicIcon(endDate, '🏁');
+
+  // Dynamic Glow Styles (Active vs Idle)
+  const activeGlow = 'filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 5px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.3);';
+  const idleGlow = 'filter: drop-shadow(0 0 2px #fff); transform: translate(-50%, -50%);';
+
   const startLabelEl = document.getElementById('custom-start-label');
   if (startLabelEl) {
   const h = startDate.getHours();
@@ -520,23 +536,37 @@ function globalUpdateCustomWindow(movedHandle) {
     // Generate background sky stops for the next 72 hours
     const currentH = new Date().getHours();
     const stops = [];
-    // Optimized loop for cleaner gradient code
     for(let i=0; i<=48; i++) {
       const segH = (currentH + (i/48 * totalRange)) % 24;
-      let color = '#3498db'; // Daytime
-      if (segH < 5 || segH > 22) color = '#050510'; // Deep Night
-      else if (segH >= 5 && segH < 7) color = '#e67e22'; // Dawn
-      else if (segH >= 19 && segH <= 22) color = '#c0392b'; // Dusk
+      let color;
+      if (segH < 5 || segH > 21) {
+        color = '#1a1a2e'; // Dark Blue Night
+      } else if (segH >= 5 && segH < 8) {
+        color = '#f39c12'; // Dawn (Gold/Orange)
+      } else if (segH >= 18 && segH <= 21) {
+        color = '#f39c12'; // Dusk (Gold/Orange)
+      } else {
+        color = '#74b9ff'; // Lighter Day Blue
+      }
       stops.push(`${color} ${i * (100/48)}%`);
     }
     const skyGradient = `linear-gradient(to right, ${stops.join(', ')})`;
     viz.style.background = skyGradient;
 
-    viz.innerHTML = `
-      <div style="position:absolute; top:0; left:${startPct}%; width:${durPct}%; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none; overflow:visible;">
-        <span style="position:absolute; left:0; top:50%; transform:translate(-50%, -50%); font-size:18px; filter:drop-shadow(0 0 5px #000); line-height:1; display:inline-block;">🚀</span>
-        <span style="position:absolute; right:0; top:50%; transform:translate(50%, -50%); font-size:18px; filter:drop-shadow(0 0 5px #000); line-height:1; display:inline-block;">🏁</span>
-      </div>
+    // 5. Generate Overlays
+    let markersHtml = '';
+    for (let h = 12; h < totalRange; h += 12) {
+      const pct = (h / totalRange) * 100;
+      const isDayMarker = h % 24 === 0;
+      const opacity = isDayMarker ? 0.35 : 0.15;
+      markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:rgba(255,255,255,${opacity}); z-index:1;"></div>`;
+    }
+
+    viz.innerHTML = markersHtml + `
+      <div style="position:absolute; top:0; left:${startPct}%; width:${durPct}%; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
+      <!-- Thumb Icons: Using z-index 50 to appear on top of handles -->
+      <span style="position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}">${startIcon}</span>
+      <span style="position:absolute; left:${startPct + durPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'end' ? activeGlow : idleGlow}">${endIcon}</span>
     `;
   }
 }
@@ -622,9 +652,9 @@ function globalRenderStartDateOptions() {
     </div>
 
     <div class="dual-range-container" style="position: relative; height: 40px; margin: 20px 0 40px 0; padding: 0 12px;">
-      <div id="custom-timeline-viz" style="position: absolute; top: 6px; left: 12px; right: 12px; height: 28px; border-radius: 14px; background: #000; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 0 10px rgba(0,0,0,0.5); box-sizing: border-box;"></div>
-      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('start')" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')">
-      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('end')" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')">
+      <div id="custom-timeline-viz" style="position: absolute; top: 6px; left: 26px; right: 26px; height: 28px; border-radius: 14px; background: #000; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 0 10px rgba(0,0,0,0.5); box-sizing: border-box;"></div>
+      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('start')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')">
+      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('end')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')">
       
       <div style="position:absolute; bottom:-25px; left:12px; font-size:7px; opacity:0.4; font-weight:900;">NOW</div>
       <div style="position:absolute; bottom:-25px; left:33.3%; font-size:7px; opacity:0.4; font-weight:900;">+24H</div>
