@@ -109,16 +109,6 @@ window.addEventListener('load', function() {
   updateLoaderTip();
   const tipCycle = setInterval(updateLoaderTip, 4000);
 
-  // Inject a subtle emergency reset button for when results aren't shown
-  const resetBtn = document.createElement('div');
-  resetBtn.id = 'app-mini-reset-btn';
-  resetBtn.innerHTML = 'RESET';
-  resetBtn.style = 'position: fixed; bottom: 8px; right: 8px; font-size: 9px; opacity: 0.2; cursor: pointer; color: #fff; z-index: 10000; font-weight: 800; letter-spacing: 1px; border: 1px solid rgba(255,255,255,0.2); padding: 2px 5px; border-radius: 4px; transition: opacity 0.2s;';
-  resetBtn.onmouseover = function() { this.style.opacity = '0.8'; };
-  resetBtn.onmouseout = function() { this.style.opacity = '0.2'; };
-  resetBtn.onclick = function() { if (typeof globalClearCache === 'function') globalClearCache(); };
-  document.body.appendChild(resetBtn);
-
   // 1.5 Instant-Resume Logic: Render cached state while synchronizing
   window.isMissionLocked = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_LOCKED) === true;
   window.isMissionCompleted = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_COMPLETED) === true;
