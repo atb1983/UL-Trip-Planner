@@ -8,22 +8,20 @@ const NutritionService = {
 
     let activeHrs, restHrs;
 
-    // SINGLE SOURCE OF TRUTH: Dynamically calculate phase hours based on the mission window
-    if (missionType === 'quick') {
+    // DYNAMIC DURATION LOGIC: Thresholds ensure custom slider values scale correctly
+    if (durationHours <= 6) {
+      // Quick Window: Minimal rest, mostly active
       activeHrs = Math.max(1, durationHours - 1); // e.g., 4h total -> 3h active
       restHrs = 0;
-    } else if (missionType === 'day') {
-      // Cap activity at 10 hours, even for 24h blocks, but allow it to be lower for "Rest of Day" starts
+    } else if (durationHours < 18) {
+      // Day Window: Capped at 10h activity, rest is residual
       activeHrs = Math.min(durationHours, 10);
       restHrs = Math.max(0, durationHours - activeHrs);
-    } else if (missionType === 'overnight') {
-      // Scalable Overnight Logic: Distributed based on 24h segments to handle 32h vs 48h windows
+    } else {
+      // Multi-Day/Overnight: Scalable distribution based on standard 24h segments
       const dayScale = durationHours / 24;
       activeHrs = APP_CONSTANTS.HUMAN.ACTIVE_HRS_OVERNIGHT * dayScale;
       restHrs = APP_CONSTANTS.HUMAN.REST_HRS_OVERNIGHT * dayScale;
-    } else {
-      activeHrs = 3;
-      restHrs = 0;
     }
 
     let intensityType = searchAct.includes("run") || searchAct.includes("cycl") ? "aerobic" : (searchAct.includes("hike") ? "standard" : "low");

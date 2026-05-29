@@ -329,7 +329,7 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}, userCount = 1, petCount = 0) {
+function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}, userCount = 1, petCount = 0, customStartTs = null, customDurationHours = null) {
   try {
     console.log(`> [RPC] Trip Planning: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
     const forceDueToUnlock = false; // Logic moved to client process()
@@ -339,7 +339,7 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
       SessionService.setLocked(false);
     }
 
-    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers, userCount, petCount };
+    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers, userCount, petCount, customStartTs, customDurationHours };
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);

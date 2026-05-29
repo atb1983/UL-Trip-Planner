@@ -30,24 +30,40 @@ const MissionWindowService = {
    * @param {string} durationType - 'quick', 'day', 'overnight'.
    * @returns {Object} The mission window configuration.
    */
-  create(startIdx, durationType) {
+  create(startIdx, durationType, customStartTs = null, customDurationHours = null) {
     const idx = parseInt(startIdx) || 0;
-    const startTs = this.getStartTime(idx);
-    const durationHours = this.getDurationHours(idx, durationType);
-    
-    const startOpt = this.START_DATE_OPTIONS[idx] || { label: "FUTURE" };
-    const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
 
-    // Determine the descriptive duration label using contextual metadata
-    const label = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
-    let durationLabel = label.toUpperCase();
-    
-    if (idx !== 0 && durationType === this.TYPES.QUICK) durationLabel = "QUICK TRIP";
-    
+    // 1. Resolve Start Timestamp
+    const startTs = (customStartTs !== null) ? customStartTs : this.getStartTime(idx);
+
+    // 2. Resolve Duration Hours
+    const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(idx, durationType);
+
+    // 3. Resolve Display Labels
+    let label;
+    if (customStartTs !== null) {
+      const d = new Date(customStartTs * 1000);
+      label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + 
+              " @ " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    } else {
+      const startOpt = this.START_DATE_OPTIONS[idx] || { label: "FUTURE" };
+      label = startOpt.label.toUpperCase();
+    }
+
+    let durationLabel;
+    if (customDurationHours !== null) {
+      durationLabel = `${customDurationHours}h WINDOW`.toUpperCase();
+    } else {
+      const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
+      const text = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
+      durationLabel = text.toUpperCase();
+      if (idx !== 0 && durationType === this.TYPES.QUICK) durationLabel = "QUICK TRIP";
+    }
+
     return {
       type: durationType,
       startIdx: idx,
-      label: startOpt.label.toUpperCase(),
+      label: label,
       durationLabel: durationLabel,
       start: startTs,
       durationHours: durationHours,
@@ -131,10 +147,9 @@ const MissionWindowService = {
       return { nightMinsByDay, visibilityDetail: "Data unavailable", isNightMission: false, nightMinutes: 0 };
     }
 
-    // Determine the logical days to analyze based on mission duration.
-    let dayLimit = 1;
-    if (missionWindow.type === this.TYPES.OVERNIGHT) dayLimit = 2;
-    else if (missionWindow.type === 'manual' || ![this.TYPES.QUICK, this.TYPES.DAY].includes(missionWindow.type)) dayLimit = 3;
+    // Determine the logical day span to analyze based on the actual duration
+    const durationHours = missionWindow.durationHours;
+    const dayLimit = Math.min(5, Math.ceil(durationHours / 24) + 1);
 
     // Filter to only include days that are actually part of the mission window
     const activeMissionDays = weatherDays.slice(missionWindow.startIdx, missionWindow.startIdx + dayLimit);
