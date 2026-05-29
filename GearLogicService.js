@@ -83,7 +83,14 @@ const GearLogicService = {
               }
               
               if (cleanName && !alternatives.has(cleanName)) {
-                alternatives.set(cleanName, { name: cleanName, category: gearCategoryKey, tempRange: tempRange, icon: typeIcon });
+                // Look up estimated weight to allow for comparative tuning in the UI
+                const planner = ServiceRegistry.getMissionPlanner({});
+                const est = planner._getEstimatedWeight(cleanName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, {});
+                
+                alternatives.set(cleanName, { 
+                  name: cleanName, category: gearCategoryKey, tempRange: tempRange, icon: typeIcon,
+                  weight: est.weight
+                });
               }
             });
           }
