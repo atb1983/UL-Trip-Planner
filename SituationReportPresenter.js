@@ -156,17 +156,18 @@ const SituationReportPresenter = {
     const adviceHtml = this._renderAdviceGroups(adviceList, tips);
     const lastUpdateTs = weatherObj.dt || 0;
     const isStale = (Math.floor(Date.now() / 1000) - lastUpdateTs) > 1800; // Stale if older than 30 mins
-    const updateInfo = (isStale || context.weatherRefreshedOnUnlock)
-      ? (context.weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || ""))
+    const updateInfo = (isStale || weatherRefreshedOnUnlock)
+      ? (weatherRefreshedOnUnlock ? `🔄 Forecast Refreshed • ${weatherObj.lastUpdated || ""}` : (weatherObj.lastUpdated || ""))
       : "";
 
     // Centralized Pulse Badge Generation: Merges Forecast and General alerts into a single UI representation
     const alertTitles = [...(context.forecastSummary?.titles || [])];
     const forecastCount = alertTitles.length;
+    const isDeployed = !!deployedAt;
 
     const snapshots = {
       insights: maxWeatherSeverity === 2 ? `🚨 ${forecastCount}` : (maxWeatherSeverity === 1 ? `⚠️ ${forecastCount}` : "STABLE"),
-      health: `SCORE: ${score.value}/100`,
+      health: isDeployed ? "LIVE" : `SCORE: ${score.value}/100`,
       camping: isMuddy ? "⚠️ MUDDY" : "STABLE",
       sky: activeEvents.length > 0 ? `✨ ${activeEvents.length}` : "",
       tips: warningCount > 0 ? `⚠️ ${warningCount}` : (tipCount > 0 ? `💡 ${tipCount}` : "STABLE")
@@ -273,8 +274,8 @@ const SituationReportPresenter = {
 
     const totalItemsCount = totalList.length;
     const packedItemsCount = totalList.filter(item => item.isWorn || packedMap[item.name]).length;
-    const isMissionPacked = totalItemsCount > 0 && packedItemsCount === totalItemsCount;
-    const packingProgressPercent = totalItemsCount > 0 ? Math.round((packedItemsCount / totalItemsCount) * 100) : 0;
+    const isMissionPacked = (totalItemsCount > 0 && packedItemsCount === totalItemsCount) || isDeployed;
+    const packingProgressPercent = isDeployed ? 100 : (totalItemsCount > 0 ? Math.round((packedItemsCount / totalItemsCount) * 100) : 0);
 
     const basePackWeight = totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (i.weight || 0), 0).toFixed(2);
     const nutritionSummaryHtml = SituationReportView.renderNutritionSummary(nutrition, basePackWeight, context.ulTarget || 5.0, weightBreakdown);
@@ -314,7 +315,8 @@ const SituationReportPresenter = {
           } : null,
           warningCount: adviceList.filter(a => a.type !== 'tip').length
         },
-        representativeWeather: {
+        representativeWeather: { // This line is unchanged, but included for context in the diff.
+
           temp: representativeSlot.temp,
           condition: representativeSlot.condition,
           isNight: (startIdx === 0) ? nightContext.isCurrentlyNight : false
@@ -345,11 +347,14 @@ const SituationReportPresenter = {
           maxForecastAlertSeverity: context.maxForecastAlertSeverity,
           generalAlerts: context.generalAlerts, // Corrected from intel to context
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
-          forecastSummary: context.forecastSummary,
+          forecastSummary: context.forecastSummary, // This line is unchanged, but included for context in the diff.
+          showPlanningTools: true, // Explicitly enable planning tools on the dashboard
+          isPlanAvailable: true, // Signal to client that a valid plan exists for download
           daySummary: context.forecastSummary.hasHazard ? (context.forecastSummary.hazardList || "").replace(/\n/g, '<br>') : 'Stable atmospheric conditions predicted for the mission window.',
           generalSummary: context.generalSummary,
           pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml, alertTooltipHtml: alertTooltip }
       },
+      isPlanAvailable: true, // Root flag for client-side download guards
       sectionsHtml: sectionsHtml,
       gearLogistics: gearLogistics,
       snapshots,
