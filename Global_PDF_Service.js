@@ -1,8 +1,8 @@
 /**
- * PdfService: Centralized server-side logic for rendering printable PDF reports.
+ * Global_PDF_Service: Centralized server-side logic for rendering printable PDF reports.
  * Consolidates technical documentation generation for missions and journals.
  */
-const PdfService = {
+const Global_PDF_Service = {
   /**
    * Generates a high-density, printable PDF report.
    * Dynamically adapts between a "Mission Plan" and an "Adventure Journal" based on data presence.
