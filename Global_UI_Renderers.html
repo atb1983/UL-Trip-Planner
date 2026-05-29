@@ -409,14 +409,19 @@ function globalRenderDurationOptions() {
   const startIdxStr = startDateIn ? startDateIn.value : '0';
   const isToday = (startIdxStr === '0');
   const currentValue = selectContainer.value || 'day';
+  const currentHour = new Date().getHours();
 
-  // 1. Snappy UI: Perform an immediate local render so labels change instantly
-  // We use the global constant MISSION_DURATION_OPTIONS for the initial pass.
-  const localOptions = (window.MISSION_DURATION_OPTIONS || []).map(opt => ({
+  // 1. Resolve context-aware labels and filter options locally to eliminate RPC delay
+  const availableOptions = (window.MISSION_DURATION_OPTIONS || []).map(opt => ({
     ...opt,
     label: (isToday && opt.todayLabel) ? opt.todayLabel : opt.label,
     sub: (isToday && opt.todaySub) ? opt.todaySub : opt.sub
-  }));
+  })).filter(opt => {
+    if (!isToday) return true;
+    if (opt.value === 'day') return currentHour < 20; 
+    if (opt.value === 'overnight') return currentHour < 22;
+    return true;
+  });
 
   const render = (options) => {
     optsContainer.innerHTML = options.map(opt => `
@@ -438,34 +443,13 @@ function globalRenderDurationOptions() {
     }
   };
 
-  // Draw immediately with local labels
-  render(localOptions);
+  // 2. Render UI immediately
+  render(availableOptions);
 
-  // Add loading state before RPC
-  optsContainer.classList.add('loading-duration-options');
-  optsContainer.style.pointerEvents = 'none'; // Disable clicks
-
-  // 2. Tactical Sync: Consult the server to filter options based on current time (e.g. hide 'day' if it's 11 PM)
-  google.script.run
-    .withSuccessHandler(function(serverOptions) {
-      optsContainer.classList.remove('loading-duration-options');
-      optsContainer.style.pointerEvents = 'auto'; // Re-enable clicks
-      if (!serverOptions || !Array.isArray(serverOptions)) return;
-      
-      // Re-render with server-filtered options
-      render(serverOptions);
-
-      // Safety: If current selection was filtered out by server (too late in the day), reset to first available
-      if (!serverOptions.some(o => o.value === currentValue) && serverOptions.length > 0) {
-        globalSetDuration(serverOptions[0].value);
-      }
-    })
-    .withFailureHandler(function(error) {
-      optsContainer.classList.remove('loading-duration-options');
-      optsContainer.style.pointerEvents = 'auto'; // Re-enable clicks
-      console.error("Failed to fetch duration options:", error);
-    })
-    .getAvailableDurationOptions(startIdxStr);
+  // 3. Safety Check: If the previous duration is now invalid (e.g. switching to 'Today' late at night)
+  if (!availableOptions.some(o => o.value === currentValue) && availableOptions.length > 0) {
+    globalSetDuration(availableOptions[0].value);
+  }
 }
 window.globalRenderDurationOptions = globalRenderDurationOptions;
 
