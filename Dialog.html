@@ -207,9 +207,41 @@
           p.weatherMode, p.sleepMode, p.duration, p.dogComing, 
           p.userWeight, p.dogWeight, forceRefresh, p.startDate, 
           p.mockScenario, 
-          overrides, settings, packedState, briefingOrder, answers
+          overrides, settings, packedState, briefingOrder, answers,
+          p.userCount || 1, p.petCount || 0, p.customStartTs || null, p.customDurationHours || null
         );
     }
+
+    /**
+     * Refreshes the display status of the Excel fallback file.
+     * Linked to the 'excel-status-display' span in the System Options menu.
+     */
+    function globalRefreshExcelStatus() {
+      const displayEl = document.getElementById('excel-status-display');
+      if (displayEl) {
+        displayEl.innerHTML = '<span style="opacity: 0.5;">Checking Sync...</span>';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(status) {
+          if (!displayEl) return;
+          if (status.exists) {
+            displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
+          } else if (status.error) {
+            displayEl.innerHTML = `⚠️ ${status.error}`;
+          } else {
+            displayEl.innerHTML = "❌ Fallback file not found";
+          }
+        })
+        .withFailureHandler(function(err) {
+          console.error("Excel Status RPC Failed:", err);
+          if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
+        })
+        .getExcelSyncStatus();
+    }
+
+    // Explicitly attach to window per project guidelines
+    window.globalRefreshExcelStatus = globalRefreshExcelStatus;
 
   </script>
 </body>
