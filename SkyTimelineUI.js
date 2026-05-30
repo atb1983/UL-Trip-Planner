@@ -4,11 +4,23 @@
  */ 
 const SkyTimelineUI = {
   render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, durationHours = 24, location = "", isMock = false, missionWindow = null) {
-    const handlers = this._getGlobalHandlersScript();
-    if (!hourly || hourly.length === 0) return handlers;
-
     const now = Math.floor(Date.now() / 1000);
-    const date = new Date(hourly[0].dt * 1000);
+    
+    // Anchor the timeline to the mission start (00:00 for future trips) 
+    const startDt = MissionWindowService.getAnchorTimestamp(missionWindow, hourly?.[0]?.dt || now);
+
+    // Fallback: If hourly telemetry is missing, generate basic time slots based on the mission window
+    let processedHourly = hourly || [];
+    if (processedHourly.length === 0) {
+      for (let i = 0; i <= durationHours; i++) {
+        processedHourly.push({
+          dt: startDt + (i * 3600),
+          slot: { condition: "Clear", temp: 15, feel: 15, wind: 5, rain: 0, clouds: 0, humidity: 50, uvi: 0 }
+        });
+      }
+    }
+
+    const date = new Date(processedHourly[0].dt * 1000);
     
     // Calculate Day of Year for Seasonal Solar Declination
     const startOfYear = new Date(date.getFullYear(), 0, 0);
@@ -32,9 +44,6 @@ const SkyTimelineUI = {
     const sunriseC = THEME.ATMOSPHERE.SUNRISE;
     const dayC = THEME.ATMOSPHERE.DAY;
     const sunsetC = THEME.ATMOSPHERE.SUNSET;
-
-    // Anchor the timeline to the mission's logical start (00:00 for future trips) instead of the first data point
-    const startDt = MissionWindowService.getAnchorTimestamp(missionWindow, hourly[0]?.dt);
 
     // Generate 24-hour Track Gradient
     const stops = [];
@@ -68,7 +77,7 @@ const SkyTimelineUI = {
     const missionHours = [];
     for (let i = 0; i < durationHours; i++) {
       const targetDt = startDt + (i * 3600);
-      const closest = hourly.reduce((prev, curr) => 
+      const closest = processedHourly.reduce((prev, curr) => 
         Math.abs(curr.dt - targetDt) < Math.abs(prev.dt - targetDt) ? curr : prev
       );
       
@@ -335,6 +344,8 @@ const SkyTimelineUI = {
       nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents, missionWindow);
     });
     
+    const handlers = this._getGlobalHandlersScript();
+    
     // Return only the content to be injected into the component's details-content div
     return skyStyles + `
         <div class="sky-info-content-wrapper">
@@ -409,7 +420,7 @@ const SkyTimelineUI = {
     const isCloudy = (slot.clouds || 0) > 50;
     const isCloudyOrPartly = isCloudy || isPartlyCloudy;
     const isHumid = parseFloat(slot.humidity || 0) >= 85;
-    const isHot = (slot.temp || 0) >= 35; // Align with T.THERMAL_CRITICAL_HIGH (35)
+    const isHot = (slot.temp || 0) >= 35;
     const isCold = (slot.temp || 0) <= 5;
 
     // 1. Calculate Star Opacity
@@ -470,7 +481,7 @@ const SkyTimelineUI = {
     if (isCold) icon = "❄️";
     
     if (isNight && !isRainy && !isStormy && !isFoggy) {
-      const moon = EnvironmentUtils.getMoonEmoji(moonPhase);
+      const moon = this._getMoonEmoji(moonPhase);
       if (isCloudy || isPartlyCloudy) {
         const moonOpacity = isPartlyCloudy ? 0.6 : 0.25;
         icon = `<span style="position:relative; display:inline-flex; align-items:center; justify-content:center;">` +
@@ -510,6 +521,17 @@ const SkyTimelineUI = {
         ${isHumid ? '<div class="humidity-drop">💧</div>' : ''}
         <div class="time">${h.time}</div>
       </div>`;
+  },
+
+  _getMoonEmoji(p) {
+    if (p <= 0.06 || p >= 0.94) return '🌑';
+    if (p < 0.2) return '🌒';
+    if (p < 0.35) return '🌓';
+    if (p < 0.44) return '🌔';
+    if (p <= 0.56) return '🌕';
+    if (p < 0.7) return '🌖';
+    if (p < 0.85) return '🌗';
+    return '🌘';
   },
 
   _formatTime(dt) {
@@ -723,82 +745,7 @@ const SkyTimelineUI = {
     `;
   },
 
-  _getGlobalHandlersScript() {
-    return `
-    <script>
-      (function() {
-        function globalExecuteCalendarAdd(el, name, date, metadata) {
-          if (el.classList.contains('loading')) return;
-          el.classList.add('loading');
-          el.style.opacity = '0.5';
-
-          let description = "";
-          if (metadata) {
-            if (metadata.type === 'neo') {
-              description = "Near Earth Object Discovery\\n";
-              if (metadata.zhr) description += "Estimated Diameter: " + metadata.zhr + "m\\n";
-              if (metadata.dist) description += "Miss Distance: " + metadata.dist.toLocaleString() + " km\\n";
-            } else if (metadata.type === 'meteor') {
-              description = "Meteor Shower Peak\\nIntensity (ZHR): ~" + (metadata.zhr || 20) + " per hour\\n";
-            }
-            if (metadata.link) description += "Details: " + metadata.link;
-          }
-
-          google.script.run
-            .withSuccessHandler(function(res) {
-              el.classList.remove('loading');
-              el.style.opacity = '1';
-              if (res && res.success) {
-                el.innerHTML = '✅';
-                el.title = "Added to " + (res.calendarName || "Calendar");
-                el.onclick = null;
-              } else if (res && res.authorizationRequired) {
-                window.open(res.authorizationUrl, '_blank');
-              }
-            })
-            .withFailureHandler(function(err) {
-              el.classList.remove('loading');
-              el.style.opacity = '1';
-              console.error("Calendar Sync Error:", err);
-            })
-            .addAstroEventToCalendar(name, date, description);
-        }
-        window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
-        
-        if (!window.globalToggleCustomTooltip) {
-          window.globalToggleCustomTooltip = (e, el) => el.classList.toggle('active');
-        }
-
-        /**
-         * Handles modal launching with a loading state and proper global function calls.
-         */
-        function globalHandleAstroModal(el, type, loc) {
-          if (el.classList.contains('header-loading')) return;
-          
-          const originalHtml = el.innerHTML;
-          el.classList.add('header-loading');
-          el.innerHTML = '<span class="modal-loading-icon">⏳</span> Loading...';
-          
-          const runner = (type === 'astro') 
-            ? google.script.run.showAstroEventsDialog() 
-            : google.script.run.showLunarPhaseDialog(loc);
-
-          runner.withSuccessHandler(html => {
-            el.classList.remove('header-loading');
-            el.innerHTML = originalHtml;
-            if (html && typeof window.globalShowWebAppModal === 'function') {
-              window.globalShowWebAppModal(html, type === 'astro' ? '🔭 CELESTIAL OUTLOOK' : '🌙 LUNAR PHASE FORECAST');
-            }
-          }).withFailureHandler(err => {
-            el.classList.remove('header-loading');
-            el.innerHTML = originalHtml;
-            console.error("Failed to load sky modal:", err);
-          });
-        }
-        window.globalHandleAstroModal = globalHandleAstroModal;
-      })();
-    </script>`;
-  },
+  _getGlobalHandlersScript() { return ""; }, // Logic moved to Client_Environment_UI.html
 
   _getDragScript() {
     return `
