@@ -503,6 +503,7 @@ const SituationReportView = {
     return `<style>
       .weather-briefing-col {
         box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        transform: translateZ(0); /* Force hardware acceleration to prevent flickering artifacts */
       }
       .weather-briefing-col.active, .weather-briefing-col:hover {
         z-index: 9000 !important;
