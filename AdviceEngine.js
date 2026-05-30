@@ -281,6 +281,50 @@ const AdviceModules = {
       }
     }
   },
+  DogRunningAdvice: {
+    check(ctx) {
+      if (!ctx.dogComing || !(ctx.activity || "").toLowerCase().includes("run")) return;
+      
+      const slots = ctx.weatherObj?.missionSlots || [];
+      const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
+      const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
+      
+      const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
+
+      if (f < 16) {
+        ctx.add("Ideal RealFeel conditions for a run.", "dog", "🐾 PERFECT", THEME.PALETTE.GREEN, 0, true);
+      } else if (f < 20) {
+        ctx.add(`Completely fine, but pay close attention.${humAlert} Bring water and slow the pace slightly.`, "dog", "🐾 MODERATE CAUTION", THEME.PALETTE.ORANGE, 1, true);
+      } else if (f < 24) {
+        const msg = h >= 70 ? "HUMIDITY WARNING: Panting is ineffective at this level." : "This is the absolute ceiling.";
+        ctx.add(`${msg} Drop the intensity, stick strictly to shade/grass, and keep it short.`, "dog", "🐾 HIGH RISK", THEME.SEMANTIC.CRITICAL, 2, true);
+      } else {
+        ctx.add(`Dangerously high RealFeel (${f}°C). Do not run. Swap the run for a calm, shady walk, or do indoor mental games instead.`, "dog", "🐾 DANGER ZONE", THEME.SEMANTIC.CRITICAL, 2, true);
+      }
+    }
+  },
+  DogCyclingAdvice: {
+    check(ctx) {
+      if (!ctx.dogComing || !(ctx.activity || "").toLowerCase().includes("cycl")) return;
+
+      const slots = ctx.weatherObj?.missionSlots || [];
+      const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
+      const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
+      
+      const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
+
+      if (f < 16) {
+        ctx.add("Ideal RealFeel conditions for cycling with your dog.", "dog", "🐾 PERFECT", THEME.PALETTE.GREEN, 0, true);
+      } else if (f < 20) {
+        ctx.add(`Completely fine for cycling, but pay close attention.${humAlert} Bring water and slow the pace slightly.`, "dog", "🐾 MODERATE CAUTION", THEME.PALETTE.ORANGE, 1, true);
+      } else if (f < 24) {
+        const msg = h >= 70 ? "HUMIDITY WARNING: High heatstroke risk due to ineffective panting." : "This is the absolute ceiling for cycling.";
+        ctx.add(`${msg} Drop the intensity, stick strictly to shade/grass, and keep it short.`, "dog", "🐾 HIGH RISK", THEME.SEMANTIC.CRITICAL, 2, true);
+      } else {
+        ctx.add(`Dangerously high RealFeel (${f}°C). Do not cycle. Swap the ride for a calm, shady walk, or do indoor mental games instead.`, "dog", "🐾 DANGER ZONE", THEME.SEMANTIC.CRITICAL, 2, true);
+      }
+    }
+  },
   SafetyAdvice: {
     check(ctx) {
       if (ctx.durationHours <= 6 && ctx.isNight) ctx.add("Trip starting after dark. Verify GPS tracks.", "warning", "🔦 NIGHT NAVIGATION", THEME.SEMANTIC.WARNING, 1, false);
