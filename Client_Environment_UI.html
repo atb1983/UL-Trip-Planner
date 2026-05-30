@@ -68,6 +68,101 @@ function globalToggleTrendsFullScreen() {
 }
 window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
 
+/**
+ * Handles modal launching with a loading state.
+ */
+function globalHandleAstroModal(el, type, loc) {
+  if (el.classList.contains('header-loading')) return;
+  const originalHtml = el.innerHTML;
+  el.classList.add('header-loading');
+  el.innerHTML = '<span class="modal-loading-icon">⏳</span> Loading...';
+
+  const successHandler = html => {
+    el.classList.remove('header-loading');
+    el.innerHTML = originalHtml;
+    if (html && typeof window.globalShowWebAppModal === 'function') {
+      window.globalShowWebAppModal(html, type === 'astro' ? '🔭 CELESTIAL OUTLOOK' : '🌙 LUNAR PHASE FORECAST');
+    }
+  };
+
+  const failureHandler = err => {
+    el.classList.remove('header-loading');
+    el.innerHTML = originalHtml;
+    console.error("Failed to load sky modal:", err);
+  };
+
+  if (type === 'astro') {
+    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showAstroEventsDialog();
+  } else {
+    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showLunarPhaseDialog(loc);
+  }
+}
+window.globalHandleAstroModal = globalHandleAstroModal;
+
+/**
+ * Drag and Scroll Initialization for Sky Track
+ */
+function globalInitSkyTimelineDrag() {
+  const tracks = document.querySelectorAll('.sky-track');
+  tracks.forEach(track => {
+    // Auto-scroll to current hour marker
+    const nowNode = track.querySelector('.is-now');
+    if (nowNode && track.dataset.scrolled !== "true") {
+      track.dataset.scrolled = "true";
+      setTimeout(() => {
+        const center = track.offsetWidth / 2;
+        const nodeLeft = nowNode.offsetLeft;
+        const nodeWidth = nowNode.offsetWidth;
+        track.scrollTo({
+          left: nodeLeft - center + (nodeWidth / 2),
+          behavior: 'smooth'
+        });
+      }, 150);
+    }
+
+    if (!track || track.dataset.dragActive === "true") return;
+    track.dataset.dragActive = "true";
+    let isDown = false, startX, scrollLeft, rafId;
+
+    track.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      isDown = true;
+      track.classList.add('dragging');
+      track.setPointerCapture(e.pointerId);
+      startX = e.clientX;
+      scrollLeft = track.scrollLeft;
+    });
+
+    const stop = (e) => { 
+      if (!isDown) return; 
+      isDown = false; 
+      track.classList.remove('dragging'); 
+      if (e.pointerId) track.releasePointerCapture(e.pointerId);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+    track.addEventListener('pointerup', stop);
+    track.addEventListener('pointercancel', stop);
+
+    track.addEventListener('pointermove', (e) => {
+      if (!isDown || e.pointerType !== 'mouse') return;
+      e.preventDefault();
+      const x = e.clientX;
+      const walk = (x - startX) * 1.6;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        track.scrollLeft = scrollLeft - walk;
+      });
+    });
+  });
+}
+window.globalInitSkyTimelineDrag = globalInitSkyTimelineDrag;
+
+// Attach observer to handle lazy-loaded or injected tracks
+if (!window._skyTimelineObserverAttached) {
+  window._skyTimelineObserverAttached = true;
+  new MutationObserver(globalInitSkyTimelineDrag).observe(document.body, { childList: true, subtree: true });
+}
+
 function globalSwitchTrendTab(btn, type) {
   const widget = btn.closest('.trends-widget');
   widget.querySelectorAll('.trend-btn').forEach(b => b.classList.remove('active'));
