@@ -725,11 +725,11 @@ const SituationReportPresenter = {
     }));
   },
 
-  _generateGraphs(hourlyData) {
+  _generateGraphs(hourlyData, missionWindow) {
     return {
-      temperatureGraphHtml: VisualizationService.generateTemperatureGraphSvg(hourlyData),
-      rainGraphHtml: VisualizationService.generateRainGraphSvg(hourlyData),
-      windGraphHtml: VisualizationService.generateWindGraphSvg(hourlyData)
+      temperatureGraphHtml: VisualizationService.generateTemperatureGraphSvg(hourlyData, missionWindow),
+      rainGraphHtml: VisualizationService.generateRainGraphSvg(hourlyData, missionWindow),
+      windGraphHtml: VisualizationService.generateWindGraphSvg(hourlyData, missionWindow)
     };
   },
 

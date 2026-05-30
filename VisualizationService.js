@@ -189,6 +189,7 @@ const VisualizationService = {
         const y = height - padding - (h.slot.rain / 100) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.rain)}%</text>`;
       }
+      return '';
     }).join('');
 
     const rainLabels = [0, 50, 100];
@@ -290,6 +291,7 @@ const VisualizationService = {
         const y = height - padding - (h.slot.wind / maxWind) * (height - 2 * padding);
         return `<text x="${x}" y="${y - 5}" font-size="8" fill="#fff" text-anchor="middle">${Math.round(h.slot.wind)}</text>`;
       }
+      return '';
     }).join('');
 
     const windLabels = [0, Math.round(maxWind / 2), Math.round(maxWind * 0.8)];

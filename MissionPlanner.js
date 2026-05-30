@@ -23,7 +23,7 @@ class MissionPlanner {
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
 
     // Pass numeric duration to the weather service
-    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, missionWindow, manualTemp, mockScenario);
+    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
 
     const astroService = ServiceRegistry.getAstroEventsService();
     const astroData = astroService.fetchEvents({ name: cityInput || weather.location, lat, lon }, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };
