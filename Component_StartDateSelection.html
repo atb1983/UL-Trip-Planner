@@ -1,0 +1,224 @@
+<script>
+/**
+ * Component_StartDateSelection.html
+ * Handles the rendering and logic for start date selection, including the custom window fine-tuner.
+ */
+
+function globalToggleCustomWindow() {
+  globalSetStartDate('custom');
+  document.getElementById('custom-window-panel').style.display = 'block';
+  globalUpdateCustomWindow();
+}
+window.globalToggleCustomWindow = globalToggleCustomWindow;
+
+function globalUpdateCustomWindow(movedHandle) {
+  const startSlider = document.getElementById('custom-start-slider');
+  const endSlider = document.getElementById('custom-end-slider');
+  const viz = document.getElementById('custom-timeline-viz');
+  if (!startSlider || !endSlider) return;
+
+  let startOff = parseInt(startSlider.value);
+  let endOff = parseInt(endSlider.value);
+
+  // Pro-level Collision Logic: Push handles to maintain a minimum 1h mission window
+  if (startOff >= endOff) {
+    if (movedHandle === 'start') {
+      endSlider.value = endOff = Math.min(72, startOff + 1);
+    } else {
+      startSlider.value = startOff = Math.max(0, endOff - 1);
+    }
+  }
+
+  const dur = Math.max(1, endOff - startOff);
+  
+  // Sync to Global State for RPC use
+  window.customStartOffset = startOff;
+  window.customDurationHours = dur;
+  const nowTs = Math.floor(Date.now() / 1000);
+  window.customStartTs = nowTs + (startOff * 3600);
+
+  // Update UI Readouts
+  const durValEl = document.getElementById('custom-dur-val');
+  if (durValEl) durValEl.innerText = dur + 'h';
+  
+  const startDate = new Date((nowTs + (startOff * 3600)) * 1000);
+  const endDate = new Date((nowTs + (endOff * 3600)) * 1000);
+  
+  // 3.5. Dynamic Icon Selection Logic
+  const getDynamicIcon = (date, dayIcon) => {
+    const h = date.getHours();
+    if (h >= 7 && h < 19) return dayIcon; // 07:00 - 18:59 (Day)
+    if (h >= 5 && h < 7) return '🌅';      // 05:00 - 06:59 (Sunrise)
+    if (h >= 19 && h < 22) return '🌇';     // 19:00 - 21:59 (Sunset)
+    return '🌙';                          // Night
+  };
+
+  const startIcon = getDynamicIcon(startDate, '🚀');
+  const endIcon = getIconEnd = getDynamicIcon(endDate, '🏁');
+
+  // Dynamic Glow Styles (Active vs Idle)
+  const activeGlow = 'filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 5px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.3);';
+  const idleGlow = 'filter: drop-shadow(0 0 2px #fff); transform: translate(-50%, -50%);';
+
+  const startLabelEl = document.getElementById('custom-start-label');
+  if (startLabelEl) {
+  const h = startDate.getHours();
+  const icon = (h >= 6 && h <= 20) ? '☀️' : '🌙';
+    startLabelEl.innerHTML = `<span style="font-size:14px; margin-right:6px;">${icon}</span>` + 
+      startDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  const endLabelEl = document.getElementById('custom-dur-label');
+  if (endLabelEl) {
+    endLabelEl.innerText = endDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // 4. Update Visual Timeline & Color Gradings
+  if (viz) {
+    const totalRange = 72; // Total hours shown in viz
+    const startPct = (startOff / totalRange) * 100;
+    const durPct = (dur / totalRange) * 100;
+    
+    // Generate background sky stops for the next 72 hours
+    const currentH = new Date().getHours();
+    const stops = [];
+    for(let i=0; i<=48; i++) {
+      const segH = (currentH + (i/48 * totalRange)) % 24;
+      let color;
+      if (segH < 5 || segH > 21) {
+        color = '#1a1a2e'; // Dark Blue Night
+      } else if (segH >= 5 && segH < 8) {
+        color = '#f39c12'; // Dawn (Gold/Orange)
+      } else if (segH >= 18 && segH <= 21) {
+        color = '#f39c12'; // Dusk (Gold/Orange)
+      } else {
+        color = '#74b9ff'; // Lighter Day Blue
+      }
+      stops.push(`${color} ${i * (100/48)}%`);
+    }
+    const skyGradient = `linear-gradient(to right, ${stops.join(', ')})`;
+    viz.style.background = skyGradient;
+
+    // 5. Generate Overlays
+    let markersHtml = '';
+    for (let h = 12; h < totalRange; h += 12) {
+      const pct = (h / totalRange) * 100;
+      const isDayMarker = h % 24 === 0;
+      const opacity = isDayMarker ? 0.35 : 0.15;
+      markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:rgba(255,255,255,${opacity}); z-index:1;"></div>`;
+    }
+
+    viz.innerHTML = markersHtml + `
+      <div style="position:absolute; top:0; left:${startPct}%; width:${durPct}%; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
+      <!-- Thumb Icons: Using z-index 50 to appear on top of handles -->
+      <span style="position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}">${startIcon}</span>
+      <span style="position:absolute; left:${startPct + durPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'end' ? activeGlow : idleGlow}">${endIcon}</span>
+    `;
+  }
+}
+window.globalUpdateCustomWindow = globalUpdateCustomWindow;
+
+function globalFocusSlider(handle) {
+  const s = document.getElementById('custom-start-slider');
+  const e = document.getElementById('custom-end-slider');
+  if (!s || !e) return;
+
+  s.style.zIndex = (handle === 'start') ? "30" : "20";
+  e.style.zIndex = (handle === 'end') ? "30" : "20";
+}
+window.globalFocusSlider = globalFocusSlider;
+
+function globalRenderStartDateOptions() {
+  const optsContainer = document.getElementById('start-date-opts');
+  const selectContainer = document.getElementById('start-date-in');
+  if (!optsContainer || !selectContainer) return;
+
+  const options = window.MISSION_START_DATE_OPTIONS || [];
+  const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
+
+  optsContainer.innerHTML = options.map(opt => `
+    <div class="option-opt ${opt.value === currentValue ? 'active' : ''}" 
+         data-value="${opt.value}" 
+         onclick="globalSetStartDate('${opt.value}')">
+      <span>${opt.icon}</span>${opt.label}
+    </div>
+  `).join('') + `
+    <div class="option-opt ${currentValue === 'custom' ? 'active' : ''}" 
+         data-value="custom"
+         onclick="globalToggleCustomWindow()">
+      <span>🖌️</span>Manual
+      <small>Fine-Tune</small>
+    </div>
+  `;
+
+  selectContainer.innerHTML = options.map(opt => `
+    <option value="${opt.value}">${opt.value}</option>
+  `).join('');
+
+  // Ensure Manual option exists in hidden select
+  if (!selectContainer.querySelector('option[value="custom"]')) {
+    selectContainer.innerHTML += '<option value="custom">custom</option>';
+  }
+  selectContainer.value = currentValue;
+
+  // Inject/Update the Slider Panel
+  let panel = document.getElementById('custom-window-panel');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'custom-window-panel';
+    panel.style.cssText = 'display:none; grid-column: 1 / -1; margin-top:15px; background: linear-gradient(180deg, rgba(20,20,20,0.4) 0%, rgba(10,10,10,0.8) 100%); padding:20px; border-radius:16px; border:1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 40px rgba(0,0,0,0.5); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);';
+    optsContainer.appendChild(panel);
+  }
+  
+  panel.innerHTML = `
+    <div style="margin-bottom: 25px; text-align: center;">
+       <div style="font-size: 10px; font-weight: 900; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px;">🛰️ Mission Window Configuration</div>
+       <div style="display: flex; justify-content: center; gap: 20px; background: rgba(0,0,0,0.3); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+          <div style="text-align: left;">
+             <small style="display:block; font-size:8px; opacity:0.5; margin-bottom:2px;">DEPLOY</small>
+             <div id="custom-start-label" style="font-weight: 800; font-size: 12px; color: #fff;">--</div>
+          </div>
+          <div style="width: 1px; background: rgba(255,255,255,0.1);"></div>
+          <div style="text-align: center;">
+             <small style="display:block; font-size:8px; opacity:0.5; margin-bottom:2px;">DURATION</small>
+             <div id="custom-dur-val" style="font-weight: 900; font-size: 14px; color: #2ecc71;">--</div>
+          </div>
+          <div style="width: 1px; background: rgba(255,255,255,0.1);"></div>
+          <div style="text-align: right;">
+             <small style="display:block; font-size:8px; opacity:0.5; margin-bottom:2px;">EXTRACT</small>
+             <div id="custom-dur-label" style="font-weight: 800; font-size: 12px; color: #fff;">--</div>
+          </div>
+       </div>
+    </div>
+    <div class="dual-range-container" style="position: relative; height: 40px; margin: 20px 0 40px 0; padding: 0 12px;">
+      <div id="custom-timeline-viz" style="position: absolute; top: 6px; left: 26px; right: 26px; height: 28px; border-radius: 14px; background: #000; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 0 10px rgba(0,0,0,0.5); box-sizing: border-box;"></div>
+      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('start')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')">
+      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('end')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')">
+      <div style="position:absolute; bottom:-25px; left:12px; font-size:7px; opacity:0.4; font-weight:900;">NOW</div>
+      <div style="position:absolute; bottom:-25px; left:33.3%; font-size:7px; opacity:0.4; font-weight:900;">+24H</div>
+      <div style="position:absolute; bottom:-25px; left:66.6%; font-size:7px; opacity:0.4; font-weight:900;">+48H</div>
+      <div style="position:absolute; bottom:-25px; right:0; font-size:7px; opacity:0.4; font-weight:900;">+72H</div>
+    </div>
+  `;
+
+  if (currentValue === 'custom') {
+    panel.style.display = 'block';
+    globalUpdateCustomWindow();
+  } else {
+    panel.style.display = 'none';
+  }
+}
+window.globalRenderStartDateOptions = globalRenderStartDateOptions;
+</script>
+
+<style>
+  .dual-handle-slider { -webkit-appearance:none; appearance:none; height:24px; position:absolute; top:8px; background:transparent; pointer-events:none; outline:none; margin:0; padding:0; cursor: default; box-sizing: border-box; }
+  .dual-handle-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; border-radius:50%; background:#fff; cursor:pointer; pointer-events:auto; border:4px solid var(--accent, #3498db); box-shadow:0 2px 10px rgba(0,0,0,0.6); position:relative; transition: transform 0.15s ease, border-color 0.2s; }
+  .dual-handle-slider::-webkit-slider-thumb:hover { transform: scale(1.1); box-shadow: 0 0 15px var(--accent, #3498db); }
+  .dual-handle-slider::-moz-range-thumb { width:28px; height:28px; border-radius:50%; background:#fff; cursor:pointer; border:4px solid var(--accent, #3498db); box-shadow:0 2px 10px rgba(0,0,0,0.6); pointer-events:auto; }
+  #custom-start-slider { z-index: 30; }
+  #custom-end-slider { z-index: 20; }
+  #custom-end-slider::-webkit-slider-thumb { border-color: #2ecc71; } 
+  #custom-end-slider::-moz-range-thumb { border-color: #2ecc71; }
+  #custom-end-slider::-webkit-slider-thumb:hover { box-shadow: 0 0 15px #2ecc71; }
+</style>
