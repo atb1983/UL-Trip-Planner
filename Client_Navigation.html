@@ -154,6 +154,18 @@ function globalBackToWizard(targetStep) {
 window.globalBackToWizard = globalBackToWizard;
 
 function globalChangeStep(stepNumber) {
+  // Validation Guard: Ensure location is verified before moving from Step 1 to Step 2
+  if (stepNumber === 2) {
+    const forecastMode = document.getElementById('logic-in')?.value;
+    const locInput = document.getElementById('loc-in');
+    const isVerified = locInput && locInput.dataset.validated === 'true';
+
+    if (forecastMode === 'live' && !isVerified) {
+      if (window.globalShowToast) window.globalShowToast("📍 Please enter and verify a valid location to proceed.", "error");
+      return;
+    }
+  }
+
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   const target = document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
