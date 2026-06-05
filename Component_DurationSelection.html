@@ -47,10 +47,11 @@ function globalRenderDurationOptions() {
   };
 
   render(availableOptions);
+
+  const durationLabel = document.getElementById('duration-label');
   const isCustomStartDate = (startDateIn && startDateIn.value === 'custom');
-  startDateIn.style.display = isCustomStartDate ? 'none' : 'block';
-  selectContainer.style.display = isCustomStartDate ? 'none' : 'block';
   optsContainer.style.display = isCustomStartDate ? 'none' : 'grid';
+  if (durationLabel) durationLabel.style.display = isCustomStartDate ? 'none' : 'block';
 
   if (!availableOptions.some(o => o.value === currentValue) && availableOptions.length > 0) {
     globalSetDuration(availableOptions[0].value);
