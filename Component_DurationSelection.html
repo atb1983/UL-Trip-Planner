@@ -48,6 +48,8 @@ function globalRenderDurationOptions() {
 
   render(availableOptions);
   const isCustomStartDate = (startDateIn && startDateIn.value === 'custom');
+  startDateIn.style.display = isCustomStartDate ? 'none' : 'block';
+  selectContainer.style.display = isCustomStartDate ? 'none' : 'block';
   optsContainer.style.display = isCustomStartDate ? 'none' : 'grid';
 
   if (!availableOptions.some(o => o.value === currentValue) && availableOptions.length > 0) {
