@@ -26,10 +26,13 @@ function globalResetCustomWindow() {
 }
 window.globalResetCustomWindow = globalResetCustomWindow;
 
-function globalUpdateCustomWindow(movedHandle) {
-  const startSlider = document.getElementById('custom-start-slider');
-  const endSlider = document.getElementById('custom-end-slider');
-  const viz = document.getElementById('custom-timeline-viz');
+function globalUpdateCustomWindow(movedHandle, triggerEl) {
+  // Scoped Selection: Prefer elements within the modal if active, else fallback to document
+  const root = (triggerEl ? triggerEl.closest('#modal-body') : null) || document.getElementById('modal-body') || document;
+
+  const startSlider = root.querySelector('#custom-start-slider');
+  const endSlider = root.querySelector('#custom-end-slider');
+  const viz = root.querySelector('#custom-timeline-viz');
   if (!startSlider || !endSlider) return;
 
   let startOff = parseInt(startSlider.value);
@@ -52,8 +55,14 @@ function globalUpdateCustomWindow(movedHandle) {
   const nowTs = Math.floor(Date.now() / 1000);
   window.customStartTs = nowTs + (startOff * 3600);
 
+  // Sync numeric inputs within the same scope
+  const startInput = root.querySelector('#custom-start-offset-in');
+  const durInput = root.querySelector('#custom-duration-hours-in');
+  if (startInput) startInput.value = startOff;
+  if (durInput) durInput.value = dur;
+
   // Update UI Readouts
-  const durValEl = document.getElementById('custom-dur-val');
+  const durValEl = root.querySelector('#custom-dur-val');
   if (durValEl) durValEl.innerText = dur + 'h';
   
   const startDate = new Date((nowTs + (startOff * 3600)) * 1000);
@@ -76,14 +85,14 @@ function globalUpdateCustomWindow(movedHandle) {
   const activeGlow = 'filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 5px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.3);';
   const idleGlow = 'filter: drop-shadow(0 0 2px #fff); transform: translate(-50%, -50%);';
 
-  const startLabelEl = document.getElementById('custom-start-label');
+  const startLabelEl = root.querySelector('#custom-start-label');
   if (startLabelEl) {
     const h = startDate.getHours();
     const icon = (h >= 6 && h <= 20) ? '☀️' : '🌙';
     startLabelEl.innerHTML = `<span style="font-size:14px; margin-right:6px;">${icon}</span>` + startDateFormatted;
   }
 
-  const endLabelEl = document.getElementById('custom-dur-label');
+  const endLabelEl = root.querySelector('#custom-dur-label');
   if (endLabelEl) {
     endLabelEl.innerText = endDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
@@ -97,8 +106,8 @@ function globalUpdateCustomWindow(movedHandle) {
     // Generate background sky stops for the next 72 hours
     const currentH = new Date().getHours();
     const stops = [];
-    for(let i=0; i<=48; i++) {
-      const segH = (currentH + (i/48 * totalRange)) % 24;
+    for(let i=0; i<=24; i++) {
+      const segH = (currentH + (i/24 * totalRange)) % 24;
       let color;
       if (segH < 5 || segH > 21) {
         color = '#1a1a2e'; // Dark Blue Night
@@ -109,13 +118,13 @@ function globalUpdateCustomWindow(movedHandle) {
       } else {
         color = '#74b9ff'; // Lighter Day Blue
       }
-      stops.push(`${color} ${i * (100/48)}%`);
+      stops.push(`${color} ${i * (100/24)}%`);
     }
     const skyGradient = `linear-gradient(to right, ${stops.join(', ')})`;
     viz.style.background = skyGradient;
 
     // 5. Generate Overlays
-    const radarHtml = movedHandle ? '<div class="radar-scan"></div>' : '';
+    const radarHtml = movedHandle && movedHandle !== 'none' ? '<div class="radar-scan"></div>' : '';
     let markersHtml = '';
     for (let h = 12; h < totalRange; h += 12) {
       const pct = (h / totalRange) * 100;
@@ -208,14 +217,34 @@ function globalRenderStartDateOptions() {
     </div>
     <div class="dual-range-container" style="position: relative; height: 44px; margin: 20px 0 45px 0; padding: 0 12px;">
       <div id="custom-timeline-viz" style="position: absolute; top: 6px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: 1px solid rgba(255,255,255,0.12); box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box;"></div>
-      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('start')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')">
-      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('end')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')">
+      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('start')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')" aria-label="Trip Start Offset in Hours">
+      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px);" oninput="globalUpdateCustomWindow('end')" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')" aria-label="Trip End Offset in Hours">
       <div style="position:absolute; bottom:-28px; left:12px; font-size:8px; opacity:0.5; font-weight:900; letter-spacing: 0.5px;">NOW</div>
       <div style="position:absolute; bottom:-28px; left:33.3%; font-size:8px; opacity:0.5; font-weight:900; letter-spacing: 0.5px;">+24H</div>
       <div style="position:absolute; bottom:-28px; left:66.6%; font-size:8px; opacity:0.5; font-weight:900; letter-spacing: 0.5px;">+48H</div>
       <div style="position:absolute; bottom:-28px; right:0; font-size:8px; opacity:0.5; font-weight:900; letter-spacing: 0.5px;">+72H</div>
     </div>
-    <div style="text-align: right; margin-top: 10px;"><small onclick="globalResetCustomWindow()" style="cursor:pointer; color:var(--accent); font-size:9px; font-weight:800; text-transform:uppercase; opacity:0.6; transition: opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.6'">↺ Reset Window</small></div>
+    <div style="text-align: center; margin-top: 15px;">
+      <p style="font-size: 10px; color: #888; margin-bottom: 10px;">Drag handles or use numeric inputs for fine-tuning.</p>
+      <div style="display: flex; justify-content: center; gap: 15px; margin-bottom: 20px;">
+        <div style="display: flex; flex-direction: column; align-items: center;">
+          <label for="custom-start-offset-in" style="font-size: 9px; opacity: 0.6; margin-bottom: 5px;">START OFFSET (H)</label>
+          <input type="number" id="custom-start-offset-in" min="0" max="71" value="${window.customStartOffset || 0}"
+                 oninput="const root = this.closest('#modal-body') || document; const s = root.querySelector('#custom-start-slider'); if(s) s.value = this.value; globalUpdateCustomWindow('start', this)"
+                 style="width: 70px; padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #fff; text-align: center;">
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center;">
+          <label for="custom-duration-hours-in" style="font-size: 9px; opacity: 0.6; margin-bottom: 5px;">DURATION (H)</label>
+          <input type="number" id="custom-duration-hours-in" min="1" max="72" value="${window.customDurationHours || 4}"
+                 oninput="const root = this.closest('#modal-body') || document; const s = root.querySelector('#custom-start-slider'); const e = root.querySelector('#custom-end-slider'); if(s && e) e.value = parseInt(s.value) + parseInt(this.value); globalUpdateCustomWindow('end', this)"
+                 style="width: 70px; padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #fff; text-align: center;">
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; gap: 10px;">
+        <button onclick="globalResetCustomWindow()" class="btn-secondary" style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #eee; font-weight: 800; border-radius: 10px;">↺ Reset Window</button>
+        <button onclick="globalApplyCustomWindow()" class="btn-primary" style="flex: 2; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px;">✅ Apply Window</button>
+      </div>
+    </div>
   `;
 
   if (currentValue === 'custom') {
@@ -226,6 +255,13 @@ function globalRenderStartDateOptions() {
   }
 }
 window.globalRenderStartDateOptions = globalRenderStartDateOptions;
+
+// New function to apply the custom window and trigger planning
+function globalApplyCustomWindow() {
+  globalCloseWebAppModal();
+  window.process(true); // Force refresh with new custom window parameters
+}
+window.globalApplyCustomWindow = globalApplyCustomWindow;
 </script>
 
 <style>
