@@ -192,6 +192,42 @@ function _updateSelection(containerSelector, val, inputId) {
   if (input) input.value = val;
 }
 
+/**
+ * Programmatic renderer for Activity selection options with technical tooltips.
+ * Explains intensity-based impacts on nutrition and safety calculations.
+ */
+function globalRenderActivityOptions() {
+  const container = document.getElementById('activity-opts');
+  const input = document.getElementById('act-in');
+  if (!container || !input) return;
+
+  const currentValue = input.value || 'Hiking 🏔️';
+  
+  const options = [
+    { value: 'Walk 🚶', icon: '🚶', label: 'Walk', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.' },
+    { value: 'Hiking 🏔️', icon: '🏔️', label: 'Hike', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.' },
+    { value: 'Running 🏃', icon: '🏃', label: 'Run', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' },
+    { value: 'Cycling 🚴', icon: '🚴', label: 'Cycle', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' }
+  ];
+
+  container.innerHTML = options.map(opt => `
+    <div class="option-opt has-tooltip ${opt.value === currentValue ? 'active' : ''}" 
+         data-value="${opt.value}" 
+         onclick="globalSetActivity('${opt.value.replace(/'/g, "\\'")}'); globalToggleCustomTooltip(event, this)">
+      <span>${opt.icon}</span>${opt.label}
+      <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;">
+        ${opt.tooltip}
+      </div>
+    </div>
+  `).join('');
+
+  // Responsive grid layout adjustment
+  container.style.display = 'grid';
+  container.style.gridTemplateColumns = (window.innerWidth > 400) ? 'repeat(4, 1fr)' : 'repeat(2, 1fr)';
+  container.style.gap = '8px';
+}
+window.globalRenderActivityOptions = globalRenderActivityOptions;
+
 function globalSetActivity(val) { 
   _updateSelection('#activity-opts', val, 'act-in'); 
   

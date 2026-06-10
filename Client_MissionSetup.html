@@ -145,6 +145,7 @@ window.addEventListener('load', function() {
       // Render Data-Driven Setup Components (Step 3)
       if (typeof globalRenderStartDateOptions === 'function') globalRenderStartDateOptions();
       if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
+      if (typeof globalRenderActivityOptions === 'function') globalRenderActivityOptions();
 
       // Render standardized Location Component for Setup Step 1
       const locSlot = document.getElementById('main-loc-input-slot');
