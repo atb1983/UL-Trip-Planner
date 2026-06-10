@@ -56,6 +56,7 @@ function globalRenderDurationOptions() {
   if (!availableOptions.some(o => o.value === currentValue) && availableOptions.length > 0) {
     globalSetDuration(availableOptions[0].value);
   }
+  if (typeof _updateStartDateSummary === 'function') _updateStartDateSummary();
 }
 window.globalRenderDurationOptions = globalRenderDurationOptions;
 </script>

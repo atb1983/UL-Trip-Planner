@@ -242,6 +242,7 @@ window.globalSetActivity = globalSetActivity;
 function globalSetStartDate(val) { 
   _updateSelection('#start-date-opts', val, 'start-date-in'); 
   if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
+  if (typeof _updateStartDateSummary === 'function') _updateStartDateSummary();
 }
 
 window.globalSetStartDate = globalSetStartDate;
