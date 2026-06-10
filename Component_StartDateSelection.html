@@ -57,6 +57,7 @@ function globalUpdateCustomWindow(movedHandle) {
   if (durValEl) durValEl.innerText = dur + 'h';
   
   const startDate = new Date((nowTs + (startOff * 3600)) * 1000);
+  const startDateFormatted = startDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const endDate = new Date((nowTs + (endOff * 3600)) * 1000);
   
   // 3.5. Dynamic Icon Selection Logic
@@ -77,10 +78,9 @@ function globalUpdateCustomWindow(movedHandle) {
 
   const startLabelEl = document.getElementById('custom-start-label');
   if (startLabelEl) {
-  const h = startDate.getHours();
-  const icon = (h >= 6 && h <= 20) ? '☀️' : '🌙';
-    startLabelEl.innerHTML = `<span style="font-size:14px; margin-right:6px;">${icon}</span>` + 
-      startDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const h = startDate.getHours();
+    const icon = (h >= 6 && h <= 20) ? '☀️' : '🌙';
+    startLabelEl.innerHTML = `<span style="font-size:14px; margin-right:6px;">${icon}</span>` + startDateFormatted;
   }
 
   const endLabelEl = document.getElementById('custom-dur-label');
