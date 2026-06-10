@@ -166,6 +166,9 @@ function globalChangeStep(stepNumber) {
     }
   }
 
+  // Ensure all tooltips are cleared before transitioning setup steps
+  if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
+
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   const target = document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
@@ -298,6 +301,9 @@ function globalSetDogComing(val) {
   if (teamTooltip && window.globalRenderCrewTooltipHtml) {
     teamTooltip.innerHTML = window.globalRenderCrewTooltipHtml(explorers, partners, true, false);
   }
+
+  // Safety: Prevent auto-triggering tooltips during state synchronization
+  if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
 }
 window.globalSetDogComing = globalSetDogComing;
 
