@@ -82,8 +82,8 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
   const endIcon = getDynamicIcon(endDate, '🏁');
 
   // Dynamic Glow Styles (Active vs Idle)
-  const activeGlow = 'filter: drop-shadow(0 0 8px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.1);';
-  const idleGlow = 'filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); transform: translate(-50%, -50%); opacity: 0.9;';
+  const activeGlow = 'background: rgba(255,255,255,0.2); border: 1.5px solid var(--accent); box-shadow: 0 0 15px var(--accent); transform: translate(-50%, -50%) scale(1.15); filter: brightness(1.2);';
+  const idleGlow = 'background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); transform: translate(-50%, -50%); opacity: 0.9;';
 
   const startLabelEl = root.querySelector('#custom-start-label');
   if (startLabelEl) {
@@ -107,6 +107,7 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
     const weather = lastApiResult?.weather;
     const days = weather?.days || [];
     const stops = [];
+    const maskStops = [];
 
     for (let i = 0; i <= 72; i++) {
       const targetTs = nowTs + (i * 3600);
@@ -128,6 +129,7 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
         else color = SKY_PALETTE.DAY;
       }
       stops.push(`${color} ${(i / 72 * 100).toFixed(2)}%`);
+      maskStops.push(`${(color === SKY_PALETTE.NIGHT || color === SKY_PALETTE.NIGHT_STATIC) ? 'black' : 'transparent'} ${(i / 72 * 100).toFixed(2)}%`);
     }
 
     // 5. Generate Overlays
@@ -137,40 +139,46 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
       const targetDate = new Date((nowTs + h * 3600) * 1000);
       if (targetDate.getHours() === 0) {
         // Midnight Line (Day Change)
-        const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+        const dayLabel = targetDate.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' }).toUpperCase();
         markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:${SKY_PALETTE.MIDNIGHT_LINE}; z-index:2;">` +
-                       `<span style="position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:7px; color:rgba(255,255,255,0.4); font-weight:900; white-space:nowrap;">${dayName} NEW DAY</span></div>`;
+                       `<span style="position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:7px; color:rgba(255,255,255,0.4); font-weight:900; white-space:nowrap;">${dayLabel}</span></div>`;
       }
     }
 
     // Performance: Only update dynamic styles if structure exists
     if (!viz.querySelector('#viz-highlight')) {
       viz.innerHTML = markersHtml + `
+        <div id="viz-stars" class="viz-stars-layer"></div>
         <div id="viz-highlight" style="position:absolute; top:0; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
-        <span id="viz-handle-start" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
-        <span id="viz-handle-end" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
+        <span id="viz-handle-start" style="position:absolute; top:50%; font-size:14px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: all 0.2s ease;"></span>
+        <span id="viz-handle-end" style="position:absolute; top:50%; font-size:14px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: all 0.2s ease;"></span>
         <span id="viz-delta-label" style="position:absolute; top:-20px; font-size:9px; font-weight:900; color:var(--sky-extract); white-space:nowrap; pointer-events:none; text-shadow:0 0 5px rgba(0,0,0,0.5);"></span>
       `;
     }
 
-    // Update Atmosphere & Stars (Radial gradient creates the shimmer depth)
+    // Update Atmosphere & Stars (Layered for independent animation)
     const stars = `radial-gradient(1px 1px at 25% 35%, #fff 50%, transparent 100%), radial-gradient(1px 1px at 60% 65%, #fff 50%, transparent 100%), radial-gradient(1.5px 1.5px at 85% 20%, #fff 50%, transparent 100%)`;
-    viz.style.backgroundImage = `${stars}, linear-gradient(to right, ${stops.join(', ')})`;
-    viz.style.backgroundSize = `200px 100%, 100% 100%`;
+    const starsLayer = viz.querySelector('#viz-stars');
+    if (starsLayer) {
+      starsLayer.style.backgroundImage = stars;
+      starsLayer.style.backgroundSize = '200px 100%';
+      const mask = `linear-gradient(to right, ${maskStops.join(', ')})`;
+      starsLayer.style.webkitMaskImage = mask;
+      starsLayer.style.maskImage = mask;
+    }
+    viz.style.backgroundImage = `linear-gradient(to right, ${stops.join(', ')})`;
 
     const highlight = viz.querySelector('#viz-highlight');
     highlight.style.left = startPct + '%';
     highlight.style.width = durPct + '%';
 
     const hStart = viz.querySelector('#viz-handle-start');
-    hStart.style.left = startPct + '%';
     hStart.innerHTML = startIcon;
-    hStart.style.cssText = `position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; ${movedHandle === 'start' ? activeGlow : idleGlow}`;
+    hStart.style.cssText = `position:absolute; left:${startPct}%; top:50%; font-size:14px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: all 0.2s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}`;
 
     const hEnd = viz.querySelector('#viz-handle-end');
-    hEnd.style.left = (startPct + durPct) + '%';
     hEnd.innerHTML = endIcon;
-    hEnd.style.cssText = `position:absolute; left:${(startPct + durPct)}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; ${movedHandle === 'end' ? activeGlow : idleGlow}`;
+    hEnd.style.cssText = `position:absolute; left:${(startPct + durPct)}%; top:50%; font-size:14px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: all 0.2s ease; ${movedHandle === 'end' ? activeGlow : idleGlow}`;
 
     const delta = viz.querySelector('#viz-delta-label');
     delta.style.left = (startPct + durPct) + '%';
@@ -315,5 +323,17 @@ window.globalApplyCustomWindow = globalApplyCustomWindow;
   @keyframes radar-sweep {
     0% { left: -100px; }
     100% { left: 100%; }
+  }
+
+  .viz-stars-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    animation: viz-stars-twinkle 4s infinite ease-in-out;
+  }
+  @keyframes viz-stars-twinkle {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
   }
 </style>
