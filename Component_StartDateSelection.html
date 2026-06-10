@@ -103,22 +103,33 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
     const startPct = (startOff / totalRange) * 100;
     const durPct = (dur / totalRange) * 100;
     
-    // Generate background sky stops for the next 72 hours
-    const currentH = new Date().getHours();
+    // 4.5. Generate dynamic background based on actual solar telemetry if available
+    const weather = lastApiResult?.weather;
+    const days = weather?.days || [];
     const stops = [];
-    for(let i=0; i<=24; i++) {
-      const segH = (currentH + (i/24 * totalRange)) % 24;
+
+    for (let i = 0; i <= 24; i++) {
+      const offsetHours = (i / 24) * totalRange;
+      const targetTs = nowTs + (offsetHours * 3600);
+      const targetDate = new Date(targetTs * 1000);
+      const segH = targetDate.getHours();
+
+      // Attempt to find actual solar data for this specific timestamp from mission results
+      const dayData = days.find(d => Math.abs(d.dt - targetTs) < 43200);
+      
       let color;
-      if (segH < 5 || segH > 21) {
-        color = '#1a1a2e'; // Dark Blue Night
-      } else if (segH >= 5 && segH < 8) {
-        color = '#f39c12'; // Dawn (Gold/Orange)
-      } else if (segH >= 18 && segH <= 21) {
-        color = '#f39c12'; // Dusk (Gold/Orange)
+      if (dayData && dayData.sunriseRaw && dayData.sunsetRaw) {
+        const twilight = 3600; // 1 hour transition buffer
+        if (targetTs >= dayData.sunriseRaw + twilight && targetTs <= dayData.sunsetRaw - twilight) color = '#74b9ff'; // Day
+        else if (Math.abs(targetTs - dayData.sunriseRaw) <= twilight || Math.abs(targetTs - dayData.sunsetRaw) <= twilight) color = '#f39c12'; // Twilight
+        else color = '#1a1a2e'; // Night
       } else {
-        color = '#74b9ff'; // Lighter Day Blue
+        // Fallback to static model if no mission telemetry exists yet (e.g. initial setup)
+        if (segH < 5 || segH > 21) color = '#1a1a2e';
+        else if ((segH >= 5 && segH < 8) || (segH >= 18 && segH <= 21)) color = '#f39c12';
+        else color = '#74b9ff';
       }
-      stops.push(`${color} ${i * (100/24)}%`);
+      stops.push(`${color} ${(i / 24 * 100).toFixed(1)}%`);
     }
     const skyGradient = `linear-gradient(to right, ${stops.join(', ')})`;
     viz.style.background = skyGradient;
