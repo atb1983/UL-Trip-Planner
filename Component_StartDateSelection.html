@@ -103,14 +103,13 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
     const startPct = (startOff / totalRange) * 100;
     const durPct = (dur / totalRange) * 100;
     
-    // 4.5. Generate dynamic background based on actual solar telemetry if available
+    // 4.5. High-Resolution Atmospheric Gradient (73 stops for 72 hours)
     const weather = lastApiResult?.weather;
     const days = weather?.days || [];
     const stops = [];
 
-    for (let i = 0; i <= 24; i++) {
-      const offsetHours = (i / 24) * totalRange;
-      const targetTs = nowTs + (offsetHours * 3600);
+    for (let i = 0; i <= 72; i++) {
+      const targetTs = nowTs + (i * 3600);
       const targetDate = new Date(targetTs * 1000);
       const segH = targetDate.getHours();
 
@@ -124,15 +123,12 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
         else if (Math.abs(targetTs - dayData.sunriseRaw) <= twilight || Math.abs(targetTs - dayData.sunsetRaw) <= twilight) color = SKY_PALETTE.TWILIGHT;
         else color = SKY_PALETTE.NIGHT;
       } else {
-        // Fallback to static model if no mission telemetry exists yet (e.g. initial setup)
         if (segH < 5 || segH > 21) color = SKY_PALETTE.NIGHT_STATIC;
         else if ((segH >= 5 && segH < 8) || (segH >= 18 && segH <= 21)) color = SKY_PALETTE.TWILIGHT;
         else color = SKY_PALETTE.DAY;
       }
-      stops.push(`${color} ${(i / 24 * 100).toFixed(1)}%`);
+      stops.push(`${color} ${(i / 72 * 100).toFixed(2)}%`);
     }
-    const skyGradient = `linear-gradient(to right, ${stops.join(', ')})`;
-    viz.style.background = skyGradient;
 
     // 5. Generate Overlays
     let markersHtml = '';
@@ -147,12 +143,39 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
       }
     }
 
-    viz.innerHTML = markersHtml + `
-      <div style="position:absolute; top:0; left:${startPct}%; width:${durPct}%; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
-      <!-- Thumb Icons: Using z-index 50 to appear on top of handles -->
-      <span style="position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}">${startIcon}</span>
-      <span style="position:absolute; left:${startPct + durPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'end' ? activeGlow : idleGlow}">${endIcon}</span>
-    `;
+    // Performance: Only update dynamic styles if structure exists
+    if (!viz.querySelector('#viz-highlight')) {
+      viz.innerHTML = markersHtml + `
+        <div id="viz-highlight" style="position:absolute; top:0; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
+        <span id="viz-handle-start" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
+        <span id="viz-handle-end" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
+        <span id="viz-delta-label" style="position:absolute; top:-20px; font-size:9px; font-weight:900; color:var(--sky-extract); white-space:nowrap; pointer-events:none; text-shadow:0 0 5px rgba(0,0,0,0.5);"></span>
+      `;
+    }
+
+    // Update Atmosphere & Stars (Radial gradient creates the shimmer depth)
+    const stars = `radial-gradient(1px 1px at 25% 35%, #fff 50%, transparent 100%), radial-gradient(1px 1px at 60% 65%, #fff 50%, transparent 100%), radial-gradient(1.5px 1.5px at 85% 20%, #fff 50%, transparent 100%)`;
+    viz.style.backgroundImage = `${stars}, linear-gradient(to right, ${stops.join(', ')})`;
+    viz.style.backgroundSize = `200px 100%, 100% 100%`;
+
+    const highlight = viz.querySelector('#viz-highlight');
+    highlight.style.left = startPct + '%';
+    highlight.style.width = durPct + '%';
+
+    const hStart = viz.querySelector('#viz-handle-start');
+    hStart.style.left = startPct + '%';
+    hStart.innerHTML = startIcon;
+    hStart.style.cssText = `position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; ${movedHandle === 'start' ? activeGlow : idleGlow}`;
+
+    const hEnd = viz.querySelector('#viz-handle-end');
+    hEnd.style.left = (startPct + durPct) + '%';
+    hEnd.innerHTML = endIcon;
+    hEnd.style.cssText = `position:absolute; left:${(startPct + durPct)}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; ${movedHandle === 'end' ? activeGlow : idleGlow}`;
+
+    const delta = viz.querySelector('#viz-delta-label');
+    delta.style.left = (startPct + durPct) + '%';
+    delta.style.transform = 'translateX(-50%)';
+    delta.innerText = `+${dur}H`;
   }
 }
 window.globalUpdateCustomWindow = globalUpdateCustomWindow;
