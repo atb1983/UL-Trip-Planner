@@ -82,8 +82,8 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
   const endIcon = getDynamicIcon(endDate, '🏁');
 
   // Dynamic Glow Styles (Active vs Idle)
-  const activeGlow = 'filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 5px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.3);';
-  const idleGlow = 'filter: drop-shadow(0 0 2px #fff); transform: translate(-50%, -50%);';
+  const activeGlow = 'filter: drop-shadow(0 0 8px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.1);';
+  const idleGlow = 'filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); transform: translate(-50%, -50%); opacity: 0.9;';
 
   const startLabelEl = root.querySelector('#custom-start-label');
   if (startLabelEl) {
@@ -119,15 +119,15 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
       
       let color;
       if (dayData && dayData.sunriseRaw && dayData.sunsetRaw) {
-        const twilight = 3600; // 1 hour transition buffer
-        if (targetTs >= dayData.sunriseRaw + twilight && targetTs <= dayData.sunsetRaw - twilight) color = '#74b9ff'; // Day
-        else if (Math.abs(targetTs - dayData.sunriseRaw) <= twilight || Math.abs(targetTs - dayData.sunsetRaw) <= twilight) color = '#f39c12'; // Twilight
-        else color = '#1a1a2e'; // Night
+        const twilight = 4500; // 1.25 hour transition buffer
+        if (targetTs >= dayData.sunriseRaw + twilight && targetTs <= dayData.sunsetRaw - twilight) color = '#3498db'; // Technical Blue
+        else if (Math.abs(targetTs - dayData.sunriseRaw) <= twilight || Math.abs(targetTs - dayData.sunsetRaw) <= twilight) color = '#e67e22'; // Warm Twilight
+        else color = '#0b1021'; // Deep Space Indigo
       } else {
         // Fallback to static model if no mission telemetry exists yet (e.g. initial setup)
-        if (segH < 5 || segH > 21) color = '#1a1a2e';
-        else if ((segH >= 5 && segH < 8) || (segH >= 18 && segH <= 21)) color = '#f39c12';
-        else color = '#74b9ff';
+        if (segH < 5 || segH > 21) color = '#0b1021';
+        else if ((segH >= 5 && segH < 8) || (segH >= 18 && segH <= 21)) color = '#e67e22';
+        else color = '#3498db';
       }
       stops.push(`${color} ${(i / 24 * 100).toFixed(1)}%`);
     }
@@ -135,7 +135,6 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
     viz.style.background = skyGradient;
 
     // 5. Generate Overlays
-    const radarHtml = movedHandle && movedHandle !== 'none' ? '<div class="radar-scan"></div>' : '';
     let markersHtml = '';
     for (let h = 12; h < totalRange; h += 12) {
       const pct = (h / totalRange) * 100;
@@ -144,7 +143,7 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
       markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:rgba(255,255,255,${opacity}); z-index:1;"></div>`;
     }
 
-    viz.innerHTML = markersHtml + radarHtml + `
+    viz.innerHTML = markersHtml + `
       <div style="position:absolute; top:0; left:${startPct}%; width:${durPct}%; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
       <!-- Thumb Icons: Using z-index 50 to appear on top of handles -->
       <span style="position:absolute; left:${startPct}%; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.15s ease, filter 0.2s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}">${startIcon}</span>
