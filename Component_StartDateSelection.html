@@ -141,8 +141,9 @@ function globalUpdateCustomWindow(movedHandle, triggerEl) {
       const targetDate = new Date((nowTs + h * 3600) * 1000);
       if (targetDate.getHours() === 0) {
         // Midnight Line (Day Change)
+        const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
         markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:rgba(255,255,255,0.5); z-index:2;">` +
-                       `<span style="position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:7px; color:rgba(255,255,255,0.4); font-weight:900; white-space:nowrap;">NEW DAY</span></div>`;
+                       `<span style="position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:7px; color:rgba(255,255,255,0.4); font-weight:900; white-space:nowrap;">${dayName} NEW DAY</span></div>`;
       } else if (h % 12 === 0) {
         // Standard 12h Scale Markers
         markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:rgba(255,255,255,0.15); z-index:1;"></div>`;
