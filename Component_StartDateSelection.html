@@ -6,8 +6,14 @@
 
 function globalToggleCustomWindow() {
   globalSetStartDate('custom');
-  document.getElementById('custom-window-panel').style.display = 'block';
-  globalUpdateCustomWindow();
+  // Capture the existing template content
+  const tunerHtml = document.getElementById('custom-window-panel').innerHTML;
+  
+  // Display in the standard Web App Modal
+  globalShowWebAppModal(`<div style="padding: 20px;">${tunerHtml}</div>`, "🛰️ MISSION WINDOW", false);
+  
+  // Defer initialization to ensure modal DOM is ready for the sliders
+  setTimeout(() => globalUpdateCustomWindow(), 50);
 }
 window.globalToggleCustomWindow = globalToggleCustomWindow;
 
