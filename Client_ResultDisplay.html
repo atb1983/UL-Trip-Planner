@@ -350,7 +350,6 @@ window.globalHydrateBriefingGrid = globalHydrateBriefingGrid;
  */
 function globalUpdateWeatherCard(r) {
   console.log("> [CLIENT] globalUpdateWeatherCard called.");
-  console.log("> [CLIENT] Received report object (r):", r);
 
   if (!r || !r.weather) {
     console.warn("> [CLIENT] globalUpdateWeatherCard: Missing 'r' or 'r.weather' object. Cannot update weather card.");

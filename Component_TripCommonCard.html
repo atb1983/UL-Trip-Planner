@@ -179,7 +179,15 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
  */
 function _renderCardSpecs(r, isLocked = false, isFinished = false, isSetupStep1 = false) {
   if (!r.briefing) return '';
-  const durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+
+  // Resolve Start Window and Duration labels
+  // Priority: Use custom labels from server if the mission is in 'custom' mode
+  const isCustom = r.startDate === 'custom';
+  const startName = (isCustom && r.label) ? r.label : (r.briefing.startDay?.name || 'Today');
+  const startIcon = isCustom ? '⚙️' : (r.briefing.startDay?.icon || '🗓️');
+  
+  let durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+  if (isCustom && r.durationLabel) durationLabel = r.durationLabel;
 
   // Resolve Roster from Storage for visual consistency and dynamic icon representation
   const service = window.globalRosterService;
@@ -198,12 +206,12 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isSetupStep1 
   return `
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        <span class="mission-card-spec-icon">${r.briefing.startDay?.icon || '🗓️'}</span>
-        ${_renderEditable(r.briefing.startDay?.name || 'Today', 'globalOpenWindowQuickEditor(event)', '', 'Mission start', isLocked, isFinished)}
+        <span class="mission-card-spec-icon">${startIcon}</span>
+        ${_renderEditable(startName, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Manual mission start' : 'Mission start', isLocked, isFinished)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">🕒</span>
-        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', 'Trip duration', isLocked, isFinished)}
+        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Manual mission window' : 'Trip duration', isLocked, isFinished)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}

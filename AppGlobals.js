@@ -280,7 +280,7 @@ const SessionService = {
   },
   _generateCacheKey(p) {
     const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
-    const rawKey = `${p.activity}_${p.cityInput}_${p.weatherMode}_${p.sleepMode}_${p.duration}_${p.startDate}_${p.mockScenario}_${syncTs}`;
+    const rawKey = `${p.activity}_${p.cityInput}_${p.weatherMode}_${p.sleepMode}_${p.duration}_${p.startDate}_${p.mockScenario}_${p.customStartTs || 0}_${p.customDurationHours || 0}_${syncTs}`;
     // Generate a deterministic MD5 hash to ensure key length < 250 characters
     const signature = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, rawKey);
     return "PLAN_" + signature.map(byte => (byte < 0 ? byte + 256 : byte).toString(16).padStart(2, '0')).join('');
@@ -329,9 +329,15 @@ const PackingService = {
 /**
  * Main RPC bridge called from Dialog.html
  */
-function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, weatherMode = 'live', sleepMode = "none", duration, dogComing, userWeight, dogWeight, forceRefresh = false, startDate = "0", mockScenario = "clear", clientOverrides = {}, clientSettings = {}, clientPackedState = {}, clientBriefingOrder = [], clientAnswers = {}, userCount = 1, petCount = 0, customStartTs = null, customDurationHours = null) {
+function getGearData(params) {
   try {
-    console.log(`> [RPC] Trip Planning: Loc="${cityInput}", Act="${activity}", Mode="${weatherMode}", Duration="${duration}"`);
+    const forceRefresh = params.forceRefresh || false;
+
+    if (params.customStartTs || params.customDurationHours) {
+      console.log(`> [RPC] Custom Window Detected: StartTs=${params.customStartTs}, Duration=${params.customDurationHours}h.`);
+    }
+
+    console.log(`> [RPC] Trip Planning: Loc="${params.cityInput}", Act="${params.activity}", Mode="${params.weatherMode}", Duration="${params.duration}"`);
     const forceDueToUnlock = false; // Logic moved to client process()
     
     if (forceRefresh) {
@@ -339,7 +345,8 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
       SessionService.setLocked(false);
     }
 
-    let params = { activity, manualTemp, cityInput, lat, lon, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, weatherMode, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, answers: clientAnswers, userCount, petCount, customStartTs, customDurationHours };
+    // Map client-side field names to internal MissionPlanner keys
+    if (params.clientAnswers && !params.answers) params.answers = params.clientAnswers;
 
     // Perform validation and normalization
     params = InputValidator.validateMissionParams(params);
@@ -356,7 +363,7 @@ function getGearData(activity, manualTemp, cityInput, lat = null, lon = null, we
     params.isNewTrip = true;
 
     // Use client-provided settings and overrides
-    const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), clientSettings);
+    const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), params.clientSettings);
     const result = planner.plan(params, forceRefresh || forceDueToUnlock);
     
     if (forceDueToUnlock) {

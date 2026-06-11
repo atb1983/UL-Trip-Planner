@@ -550,11 +550,14 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     }
   }
 
-  const activity = document.getElementById('act-in').value;
-  const location = document.getElementById('loc-in').value.trim();
-  const userWeight = parseFloat(document.getElementById('user-weight-in').value) || 0;
-  const dogComing = document.getElementById('dog-coming').checked;
-  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value) || 0;
+  const activity = document.getElementById('act-in').value; // No change here
+  const location = document.getElementById('loc-in').value.trim(); // No change here
+  // Ensure userWeight and dogWeight are always valid numbers within expected ranges, falling back to defaults if invalid.
+  const userWeight = parseFloat(document.getElementById('user-weight-in').value);
+  const finalUserWeight = (isNaN(userWeight) || userWeight < WEIGHT_SETTINGS.USER.MIN || userWeight > WEIGHT_SETTINGS.USER.MAX) ? APP_MISSION_DEFAULTS.USER_WEIGHT : userWeight;
+  const dogComing = document.getElementById('dog-coming').checked; // No change here
+  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value);
+  const finalDogWeight = (isNaN(dogWeight) || dogWeight < WEIGHT_SETTINGS.DOG.MIN || dogWeight > WEIGHT_SETTINGS.DOG.MAX) ? APP_MISSION_DEFAULTS.DOG_WEIGHT : dogWeight;
   const duration = document.getElementById('duration-in').value;
   const sleepMode = document.getElementById('sleep-mode-in').value || SLEEP_MODE_COMFORT;
   const weatherMode = document.getElementById('logic-in').value;
@@ -594,11 +597,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         if (callback) callback(); })
       .withFailureHandler(err => {
         if (progressInterval) clearInterval(progressInterval);
-        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err); // No change here
+        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
       })
-      .getGearData(activity, "gt18", location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, forceRefresh, startDate, mockScenario, overrides, settings, clientPackedState, clientBriefingOrder, answers, 1, dogComing ? 1 : 0, customStartTs, customDurationHours);
+      .getGearData({ activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours });
   } catch (e) {
-    console.error("> [PROCESS] Critical error during RPC initiation:", e); // No change here
+    console.error("> [PROCESS] Critical error during RPC initiation:", e);
     globalHandleGlobalError(e);
   }
 };

@@ -67,5 +67,18 @@ function runMissionWindowTests() {
     tester.assert(MissionWindowService.create(2, 'day').label === "DAY AFTER", "Index 2 label matches");
   });
 
+  tester.group("MissionWindowService - Custom Start/Duration", () => {
+    const customStart = Math.floor(Date.now() / 1000) + (3 * 3600); // 3 hours from now
+    const customDuration = 6; // 6 hours
+
+    const customWin = MissionWindowService.create(0, 'day', customStart, customDuration); // Pass 0, 'day' as fallback, but custom values should take precedence
+
+    tester.assert(customWin.start === customStart, "Custom window start time should match customStartTs");
+    tester.assert(customWin.durationHours === customDuration, "Custom window duration should match customDurationHours");
+    tester.assert(customWin.label.includes(new Date(customStart * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })), "Custom window label should reflect custom start time");
+    tester.assert(customWin.durationLabel === "6H WINDOW", "Custom window duration label should reflect custom duration");
+    tester.assert(customWin.end === customStart + (customDuration * 3600), "Custom window end calculation is correct");
+  });
+
   tester.report();
 }
