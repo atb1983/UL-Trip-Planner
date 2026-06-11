@@ -15,6 +15,10 @@ class MissionPlanner {
 
     // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
     const missionWindow = MissionWindowService.create(startIdx, duration, params.customStartTs, params.customDurationHours);
+    if (params.customStartTs || params.customDurationHours) {
+      console.log(`> [PLANNER] Mission window initialized with custom values. Start: ${new Date(missionWindow.start * 1000).toLocaleString()}, Duration: ${missionWindow.durationHours}h`);
+    }
+
     const durationHours = missionWindow.durationHours;
     
     const userOverrides = clientOverrides; // Use client-provided overrides
@@ -114,7 +118,9 @@ class MissionPlanner {
       answers: params.answers || {}, // Pass current UI answers for completion status
       logicOverridden: logicOverridden,
       isNewTrip: params.isNewTrip || false,
-      briefingOrder: clientBriefingOrder
+      briefingOrder: clientBriefingOrder,
+      customStartTs: params.customStartTs,
+      customDurationHours: params.customDurationHours
     };
 
     // Centralized Warning Analysis & Scoring

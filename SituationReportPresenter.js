@@ -6,10 +6,15 @@ const SituationReportPresenter = {
     const { weatherObj, durationHours, weatherMode, activity, dogComing, startDate, cityInput, totalList, result, logicOverridden, score } = context;
     const startIdx = parseInt(startDate) || 0;
 
-    // 1. Data Orchestration
+    // 1. Data Orchestration (missionWindow already contains customStartTs and customDurationHours if set)
     const astro = AstroEvaluator.prepare(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
     const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, context.missionWindow);
     const ui = this._prepareUIHelper(weatherObj, startIdx, context);
+
+    if (context.missionWindow && (context.customStartTs || context.customDurationHours)) {
+      console.log(`> [PRESENTER] Preparing report for Custom Window: ${context.missionWindow.label} (${context.missionWindow.durationHours}h)`);
+      console.log(`> [PRESENTER] Custom Window Details: Label='${context.missionWindow.label}', DurationLabel='${context.missionWindow.durationLabel}', Start=${context.missionWindow.start}, End=${context.missionWindow.end}`);
+    }
 
     // 2. Night and Visibility Analysis
     const nightContext = this._getNightContext(weatherObj, weather.check, startIdx, durationHours, cityInput, context.missionWindow);
@@ -56,10 +61,24 @@ const SituationReportPresenter = {
     const gearLogistics = LogisticsEvaluator.prepare(weather, context);
     this._synchronizeExtraItems(totalList, result);
 
-    // 5. Environmental Projections
-    const daylightInfo = (startIdx === 0) 
-      ? this._calculateDaylightRemaining(weatherObj, startIdx, nightContext.isCurrentlyNight, weatherObj?.days?.[startIdx]?.sunsetRaw || weatherObj?.sunsetRaw || 0, nightContext.missionStartTime) 
-      : this._calculateArrivalCountdown(context.missionWindow.start);
+    // 5. Environmental Projections (Adjusted for custom window)
+    const missionStartTimestamp = context.missionWindow.start;
+    const missionEndTimestamp = context.missionWindow.end;
+    const now = Math.floor(Date.now() / 1000);
+
+    let daylightInfo;
+    if (missionStartTimestamp > now) {
+      // Mission starts in the future, calculate countdown to start
+      daylightInfo = this._calculateArrivalCountdown(missionStartTimestamp);
+    } else if (missionEndTimestamp > now) {
+      // Mission is ongoing, calculate remaining duration of the custom window
+      const remainingMissionDuration = missionEndTimestamp - now;
+      const remainingHours = Math.floor(remainingMissionDuration / 3600);
+      const remainingMinutes = Math.floor((remainingMissionDuration % 3600) / 60);
+      daylightInfo = `REMAINING: ${remainingHours}h ${remainingMinutes}m`;
+    } else {
+      daylightInfo = "Mission Concluded";
+    }
 
     const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice, context.missionWindow);
 
@@ -403,9 +422,19 @@ const SituationReportPresenter = {
   },
 
   _getDayLabelInfo(startIdx) {
-    const label = (startIdx === 0) ? "TODAY" : getTripDayLabel(startIdx).name;
-    const icon = (startIdx === 0) ? "🗓️" : getTripDayLabel(startIdx).icon;
-    return { name: label, icon: icon, color: getTripDayLabel(startIdx).color };
+    if (startIdx === '0') {
+      return { name: "TODAY", icon: "🗓️", color: THEME.PALETTE.GRAY_DIM };
+    } else if (startIdx === 'custom') {
+      const missionStart = new Date(this.missionWindow.start * 1000);
+      return { 
+        name: missionStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), 
+        icon: "⚙️", 
+        color: THEME.PALETTE.GRAY_DIM 
+      };
+    } else {
+      const opt = MissionWindowService.START_DATE_OPTIONS[parseInt(startIdx)] || { label: "FUTURE", icon: "🗓️" };
+      return { icon: opt.icon, name: opt.label, color: THEME.PALETTE.GRAY_DIM };
+    }
   },
 
   _getIntensityIndicator(activity) {
@@ -597,15 +626,15 @@ const SituationReportPresenter = {
     return { ...nightContext, isCurrentlyNight, missionStartTime, locationDetails, destTime };
   },
 
-  _prepareSectionsConfig(warningCount, tipCount, logicOverridden) {
-    return [
+  _prepareSectionsConfig(warningCount, tipCount, logicOverridden) { // No change here
+    return [ // No change here
       { id: 'intel', title: 'Safety Alerts', count: warningCount },
       { id: 'tips', title: 'Pro Tips', count: tipCount },
       { id: 'logic', title: 'Gear Planning', active: logicOverridden }
     ];
   },
 
-  _prepareDateLabels(weatherObj, startIdx, duration, d1Info) {
+  _prepareDateLabels(weatherObj, startIdx, duration, d1Info) { // No change here
     const labels = [];
 
     // Determine the logical day limit based on mission duration.
@@ -635,8 +664,18 @@ const SituationReportPresenter = {
     return labels;
   },
 
-  _getTripArrivalText(weatherObj, startIdx) {
-    return startIdx === 0 ? "IN PROGRESS" : `Upcoming Adventure`;
+  _getTripArrivalText(weatherObj, startDate, missionWindow) {
+    if (missionWindow && missionWindow.label && missionWindow.label.includes('@')) { // Custom window detected
+      const now = Math.floor(Date.now() / 1000);
+      if (missionWindow.start > now) { // Check against missionWindow.start (timestamp)
+        return `CUSTOM UPCOMING`;
+      } else {
+        return `CUSTOM IN PROGRESS`;
+      }
+    } else if (startDate === '0') {
+      return "IN PROGRESS";
+    }
+    return `Upcoming Adventure`;
   },
 
   _calculateArrivalCountdown(startTs) {

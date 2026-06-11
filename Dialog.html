@@ -9,6 +9,7 @@
   <script>
     // Single Source of Truth: Injected from Config.gs
     const APP_CONFIG = <?!= JSON.stringify(APP_CONSTANTS.SCORE_THRESHOLDS) ?>;
+    const APP_MISSION_DEFAULTS = <?!= JSON.stringify(APP_CONSTANTS.MISSION_DEFAULTS) ?>;
     const THEME = <?!= JSON.stringify(THEME) ?>;
     const APP_URLS = <?!= JSON.stringify(APP_URLS) ?>;
     const WEIGHT_SETTINGS = <?!= JSON.stringify(APP_CONSTANTS.WEIGHT_SLIDER_SETTINGS) ?>;
@@ -185,14 +186,22 @@
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
       
-      // Gather client-side state from local storage to adhere to "Source of Truth" policy
-      const overrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {});
-      const settings = { 
-        ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0) 
+      // Consolidate parameters into a single object to avoid positional argument bugs
+      const rpcParams = {
+        ...p,
+        forceRefresh: forceRefresh,
+        clientOverrides: globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {}),
+        clientSettings: { 
+          ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0) 
+        },
+        clientPackedState: globalPreferenceManager.get(globalPreferenceManager.KEYS.GEAR_CHECKLIST, {}),
+        clientBriefingOrder: [], // Reserved for future UI sequence preferences
+        clientAnswers: globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {}),
+        userCount: p.userCount || 1,
+        petCount: p.petCount || 0,
+        customStartTs: p.customStartTs || null,
+        customDurationHours: p.customDurationHours || null
       };
-      const packedState = globalPreferenceManager.get(globalPreferenceManager.KEYS.GEAR_CHECKLIST, {});
-      const briefingOrder = []; // Reserved for future UI sequence preferences
-      const answers = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
 
       if (typeof window.showLoader === 'function') window.showLoader();
 
@@ -204,14 +213,7 @@
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
           else alert("Trip Refresh Failed: " + err.message);
         })
-        .getGearData(
-          p.activity, p.manualTemp, p.cityInput, p.lat, p.lon, 
-          p.weatherMode, p.sleepMode, p.duration, p.dogComing, 
-          p.userWeight, p.dogWeight, forceRefresh, p.startDate, 
-          p.mockScenario, 
-          overrides, settings, packedState, briefingOrder, answers,
-          p.userCount || 1, p.petCount || 0, p.customStartTs || null, p.customDurationHours || null
-        );
+        .getGearData(rpcParams);
     }
 
     /**

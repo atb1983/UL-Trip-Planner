@@ -204,6 +204,16 @@ function globalRenderStartDateOptions() {
   const options = window.MISSION_START_DATE_OPTIONS || [];
   const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
 
+  // Determine custom window summary
+  let customSummary = 'Fine-Tune';
+  let customIcon = '🖌️';
+  if (window.customStartOffset !== undefined && window.customDurationHours !== undefined) {
+    const startOffset = window.customStartOffset;
+    const duration = window.customDurationHours;
+    customSummary = `Starts +${startOffset}h, for ${duration}h`;
+    customIcon = '⚙️'; // Change icon to indicate it's configured
+  }
+
   optsContainer.innerHTML = options.map(opt => `
     <div class="option-opt ${opt.value === currentValue ? 'active' : ''}" 
          data-value="${opt.value}" 
@@ -214,8 +224,8 @@ function globalRenderStartDateOptions() {
     <div class="option-opt ${currentValue === 'custom' ? 'active' : ''}" 
          data-value="custom"
          onclick="globalToggleCustomWindow()">
-      <span>🖌️</span>Manual
-      <small>Fine-Tune</small>
+      <span>${customIcon}</span>Manual
+      <small>${customSummary}</small>
     </div>
   `;
 
@@ -273,7 +283,7 @@ function globalRenderStartDateOptions() {
   
       <div style="display: flex; justify-content: space-between; gap: 10px;">
         <button onclick="globalResetCustomWindow()" class="btn-secondary" style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #eee; font-weight: 800; border-radius: 10px;">↺ Reset Window</button>
-        <button onclick="globalApplyCustomWindow()" class="btn-primary" style="flex: 2; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px;">✅ Apply Window</button>
+        <button onclick="globalApplyCustomWindow()" class="btn-primary" style="flex: 2; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px;">✅ Apply</button>
       </div>
     </div>
   `;

@@ -220,6 +220,7 @@ window._renderCrewModalContent = function() {
                <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 15)">MEDIUM <small>15KG</small></button>
                <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 30)">LARGE <small>30KG</small></button>
             </div>
+            <div id="weight-error-message" style="font-size: 10px; color: #ff7675; margin-top: 8px; text-align: center; display: none;"></div>
           ` : ''}
 
           <div class="tray-input-group" style="margin-top: 25px; animation-delay: 0.3s;">
@@ -229,7 +230,7 @@ window._renderCrewModalContent = function() {
                 <span id="active-weight-num" style="font-size: 24px;">${activeMember.weight}</span><small style="font-size: 10px;">kg</small>
               </div>
             </div>
-            <input type="range" class="log-slider modern-slider" 
+            <input type="range" id="active-member-weight-slider" class="log-slider modern-slider" 
                    min="${isPartner ? WEIGHT_SETTINGS.DOG.MIN : WEIGHT_SETTINGS.USER.MIN}" 
                    max="${isPartner ? WEIGHT_SETTINGS.DOG.MAX : WEIGHT_SETTINGS.USER.MAX}" 
                    step="${isPartner ? WEIGHT_SETTINGS.DOG.STEP : WEIGHT_SETTINGS.USER.STEP}" 
