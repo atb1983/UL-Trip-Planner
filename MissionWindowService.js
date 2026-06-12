@@ -31,6 +31,8 @@ const MissionWindowService = {
    * @returns {Object} The mission window configuration.
    */
   create(startIdx, durationType, customStartTs = null, customDurationHours = null) {
+    console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
+    
     const idx = parseInt(startIdx) || 0;
 
     // 1. Resolve Start Timestamp
@@ -38,6 +40,8 @@ const MissionWindowService = {
 
     // 2. Resolve Duration Hours
     const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(idx, durationType);
+
+    console.log(`> [WINDOW_SERVICE] Resolved parameters: startTs=${startTs} (${new Date(startTs * 1000).toLocaleString()}), durationHours=${durationHours}`);
 
     // 3. Resolve Display Labels
     let label;
@@ -102,6 +106,7 @@ const MissionWindowService = {
    * 'Future' rules: Quick (4h), Full day (24h), Overnight (48h).
    */
   getDurationHours(startIdx, durationType) {
+    console.log(`> [WINDOW_SERVICE] getDurationHours() request: startIdx=${startIdx}, type=${durationType}`);
     const idx = parseInt(startIdx) || 0;
     if (durationType === this.TYPES.QUICK) {
       return 4; // Standard 4-hour window for quick trips
