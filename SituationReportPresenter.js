@@ -3,13 +3,13 @@
  */
 const SituationReportPresenter = {
   prepare(context) { // Line 5
-    const { weatherObj, durationHours, weatherMode, activity, dogComing, startDate, cityInput, totalList, result, logicOverridden, score } = context;
-    const startIdx = parseInt(startDate) || 0;
+    const { weatherObj, durationHours, weatherMode, activity, dogComing, cityInput, totalList, result, logicOverridden, score, missionWindow } = context;
+    const startIdx = missionWindow.startIdx; // Numerical index for meteorological data lookups
 
     // 1. Data Orchestration (missionWindow already contains customStartTs and customDurationHours if set)
-    const astro = AstroEvaluator.prepare(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), context.missionWindow);
-    const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, context.missionWindow);
-    const ui = this._prepareUIHelper(weatherObj, startIdx, context);
+    const astro = AstroEvaluator.prepare(weatherObj, startIdx, durationHours, (weatherMode === 'mock'), missionWindow);
+    const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow);
+    const ui = this._prepareUIHelper(weatherObj, missionWindow.rawStart, context);
 
     if (context.missionWindow && (context.customStartTs || context.customDurationHours)) {
       console.log(`> [PRESENTER] Preparing report for Custom Window: ${context.missionWindow.label} (${context.missionWindow.durationHours}h)`);
@@ -21,7 +21,7 @@ const SituationReportPresenter = {
     const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
 
     // 3. Advice and Section Logic
-    const adviceList = getTripAdvice({ 
+    const adviceList = getTripAdvice({
       check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours, 
       isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp, 
       hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
@@ -101,7 +101,7 @@ const SituationReportPresenter = {
   /* --- High-Level Orchestrators --- */
 
   _prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow) {
-    const slots = weatherObj.missionSlots || [];
+    const slots = (weatherObj && weatherObj.missionSlots) ? weatherObj.missionSlots : [];
     // Align the primary weather check with the first filtered slot of the mission window
     const check = (slots.length > 0) ? slots[0] : this._getWeatherCheckSlot(weatherObj, startIdx);
 
@@ -129,10 +129,10 @@ const SituationReportPresenter = {
     return { check, pitchingCheck, isHighIntensity, ...hazards };
   },
 
-  _prepareUIHelper(weatherObj, startIdx, context) {
-    const firstDay = this._getDayLabelInfo(startIdx);
-    const dateLabels = this._prepareDateLabels(weatherObj, startIdx, context.missionWindow.type, firstDay);
-    const tripArrivalText = this._getTripArrivalText(weatherObj, startIdx);
+  _prepareUIHelper(weatherObj, startIdxRaw, context) {
+    const firstDay = this._getDayLabelInfo(startIdxRaw, context.missionWindow);
+    const dateLabels = this._prepareDateLabels(weatherObj, context.missionWindow.startIdx, context.missionWindow.type, firstDay);
+    const tripArrivalText = this._getTripArrivalText(weatherObj, startIdxRaw, context.missionWindow);
     const intensityIndicator = this._getIntensityIndicator(context.activity);
     return { dateLabels, tripArrivalText, intensityIndicator, firstDay };
   },
@@ -148,7 +148,7 @@ const SituationReportPresenter = {
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = tips.length;
-
+    
     const representativeSlot = WeatherProcessingService.getRepresentativeSlot(weatherObj, startIdx) || weather.check;
 
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
@@ -309,7 +309,7 @@ const SituationReportPresenter = {
     const severityClass = this._getSeverityClass(maxWeatherColor, maxWeatherSeverity, context.weatherMode === 'mock');
     const actEmoji = (context.activity.toLowerCase().includes('run') ? "🏃" : (context.activity.toLowerCase().includes('cycl') ? "🚴" : (context.activity.toLowerCase().includes('hike') ? "⛰️" : "🥾")));
 
-    return {
+    return { // No change here
       briefing: { 
         score: score, 
         modeLabel: context.weatherMode === 'mock' ? "Simulation" : "Live Outlook", 
@@ -340,7 +340,7 @@ const SituationReportPresenter = {
           condition: representativeSlot.condition,
           isNight: (startIdx === 0) ? nightContext.isCurrentlyNight : false
         },
-        weatherBriefingHtml: weatherBriefingHtml,
+        weatherBriefingHtml: weatherBriefingHtml, // No change here
         solarRibbonHtml: solarRibbonHtml,
         moonEmoji: EnvironmentUtils.getMoonEmoji(weatherObj.moonPhase),
         isOvernight: context.duration === 'overnight',
@@ -349,9 +349,9 @@ const SituationReportPresenter = {
           destTime: nightContext.destTime
         },
         missionStatus: {
-          isLive: startIdx === 0,
-          label: startIdx === 0 ? "ACTIVE" : "UPCOMING",
-          startTs: context.missionWindow.start
+          isLive: context.missionWindow.start <= (Math.floor(Date.now() / 1000) + 300), // Within 5 mins of now or past
+          label: context.missionWindow.start <= (Math.floor(Date.now() / 1000) + 300) ? "ACTIVE" : "UPCOMING",
+          startTs: context.missionWindow.start // No change here
         },
         sections,
         sectionIcons: gridIcons,
@@ -421,18 +421,18 @@ const SituationReportPresenter = {
     return tips.slice(0, 5);
   },
 
-  _getDayLabelInfo(startIdx) {
-    if (startIdx === '0') {
-      return { name: "TODAY", icon: "🗓️", color: THEME.PALETTE.GRAY_DIM };
-    } else if (startIdx === 'custom') {
-      const missionStart = new Date(this.missionWindow.start * 1000);
+  _getDayLabelInfo(startIdxRaw, missionWindow = null) {
+    if (missionWindow?.isCustom) {
+      const missionStart = new Date((missionWindow?.start || Math.floor(Date.now() / 1000)) * 1000);
       return { 
         name: missionStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), 
         icon: "⚙️", 
         color: THEME.PALETTE.GRAY_DIM 
       };
-    } else {
-      const opt = MissionWindowService.START_DATE_OPTIONS[parseInt(startIdx)] || { label: "FUTURE", icon: "🗓️" };
+    } else if (startIdxRaw === '0' || startIdxRaw === 0) {
+      return { name: "TODAY", icon: "🗓️", color: THEME.PALETTE.GRAY_DIM };
+    } else { // No change here
+      const opt = MissionWindowService.START_DATE_OPTIONS[parseInt(startIdxRaw)] || { label: "FUTURE", icon: "🗓️" };
       return { icon: opt.icon, name: opt.label, color: THEME.PALETTE.GRAY_DIM };
     }
   },
@@ -664,7 +664,7 @@ const SituationReportPresenter = {
     return labels;
   },
 
-  _getTripArrivalText(weatherObj, startDate, missionWindow) {
+  _getTripArrivalText(weatherObj, startIdxRaw, missionWindow) {
     if (missionWindow && missionWindow.label && missionWindow.label.includes('@')) { // Custom window detected
       const now = Math.floor(Date.now() / 1000);
       if (missionWindow.start > now) { // Check against missionWindow.start (timestamp)
@@ -672,7 +672,7 @@ const SituationReportPresenter = {
       } else {
         return `CUSTOM IN PROGRESS`;
       }
-    } else if (startDate === '0') {
+    } else if (startIdxRaw === '0') {
       return "IN PROGRESS";
     }
     return `Upcoming Adventure`;

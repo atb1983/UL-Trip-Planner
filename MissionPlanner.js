@@ -11,10 +11,12 @@ class MissionPlanner {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
     const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, userCount, petCount } = params;
-    const startIdx = parseInt(startDate) || 0; // Ensure startDate is parsed
 
     // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
-    const missionWindow = MissionWindowService.create(startIdx, duration, params.customStartTs, params.customDurationHours);
+    console.log(`> [PLANNER] Handover to WindowService: startDate=${startDate}, duration=${duration}, customStart=${params.customStartTs}`);
+    const missionWindow = MissionWindowService.create(startDate, duration, params.customStartTs, params.customDurationHours);
+    
+    const startIdx = missionWindow.startIdx; // Retrieve the numerical index resolved by the service
     if (params.customStartTs || params.customDurationHours) {
       console.log(`> [PLANNER] Mission window initialized with custom values. Start: ${new Date(missionWindow.start * 1000).toLocaleString()}, Duration: ${missionWindow.durationHours}h`);
     }
@@ -27,7 +29,7 @@ class MissionPlanner {
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
 
     // Pass numeric duration to the weather service
-    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario);
+    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
 
     const astroService = ServiceRegistry.getAstroEventsService();
     const astroData = astroService.fetchEvents({ name: cityInput || weather.location, lat, lon }, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };

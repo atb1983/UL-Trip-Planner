@@ -31,22 +31,25 @@ const MissionWindowService = {
    * @returns {Object} The mission window configuration.
    */
   create(startIdx, durationType, customStartTs = null, customDurationHours = null) {
+    // Determine if this is a manual override window
+    const isCustom = startIdx === 'custom' || customStartTs !== null || customDurationHours !== null;
+
     console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
     
-    const idx = parseInt(startIdx) || 0;
+    const idx = (startIdx === 'custom') ? 0 : (parseInt(startIdx) || 0);
 
     // 1. Resolve Start Timestamp
     const startTs = (customStartTs !== null) ? customStartTs : this.getStartTime(idx);
 
     // 2. Resolve Duration Hours
-    const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(idx, durationType);
+    const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(startIdx, durationType);
 
     console.log(`> [WINDOW_SERVICE] Resolved parameters: startTs=${startTs} (${new Date(startTs * 1000).toLocaleString()}), durationHours=${durationHours}`);
 
     // 3. Resolve Display Labels
     let label;
-    if (customStartTs !== null) {
-      const d = new Date(customStartTs * 1000);
+    if (customStartTs !== null || startIdx === 'custom') {
+      const d = new Date(startTs * 1000);
       label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + 
               " @ " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     } else {
@@ -55,8 +58,13 @@ const MissionWindowService = {
     }
 
     let durationLabel;
-    if (customDurationHours !== null) {
-      durationLabel = `${customDurationHours}h WINDOW`.toUpperCase();
+    if (isCustom) { // Use the isCustom flag for consistency
+      if (customDurationHours !== null && customDurationHours !== undefined) {
+        durationLabel = `${customDurationHours}h WINDOW`.toUpperCase();
+      } else {
+        // Fallback for when 'custom' is selected but hours aren't explicitly set yet
+        durationLabel = "MANUAL WINDOW";
+      }
     } else {
       const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
       const text = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
@@ -65,13 +73,15 @@ const MissionWindowService = {
     }
 
     return {
-      type: durationType,
-      startIdx: idx,
+      type: isCustom ? 'custom' : durationType, // Set type to 'custom' if it's a custom window
+      startIdx: idx, // Numerical index for meteorological data lookups
+      rawStart: startIdx, // Original input identifier ('0', 'custom', etc.)
       label: label,
       durationLabel: durationLabel,
       start: startTs,
       durationHours: durationHours,
-      end: startTs + (durationHours * 3600)
+      end: startTs + (durationHours * 3600),
+      isCustom: isCustom
     };
   },
 
@@ -92,6 +102,7 @@ const MissionWindowService = {
    */
   getStartTime(startIdx) {
     const idx = parseInt(startIdx) || 0;
+    console.log(`> [WINDOW_SERVICE] Calculating start time for idx=${idx}`);
     const now = new Date();
     if (idx === 0) return Math.floor(now.getTime() / 1000);
 

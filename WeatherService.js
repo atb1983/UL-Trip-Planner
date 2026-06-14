@@ -321,7 +321,7 @@ const WeatherInteractor = {
     return this._providers[type];
   },
 
-  getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear") {
+  getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear", missionWindow = null) {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
     
@@ -449,7 +449,7 @@ const WeatherInteractor = {
     const slots = [];
     
     // Add current slot if starting now
-    if (startIdx === 0) slots.push(data.current);
+    if (startIdx === 0 && data.current.dt >= startTime && data.current.dt <= endTime) slots.push(data.current);
 
     data.days.forEach(day => {
       const dayEnd = day.dt + 86400;
