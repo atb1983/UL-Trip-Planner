@@ -9,8 +9,8 @@ const AstroEvaluator = {
       date: (ev.date instanceof Date) ? ev.date : new Date(ev.date)
     }));
 
-    const startTime = (startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000);
-    const endTime = startTime + (durationHours * 3600000);
+    const startTime = (missionWindow && missionWindow.start) ? (missionWindow.start * 1000) : ((startIdx === 0) ? (weatherObj.dt * 1000) : (day.dt * 1000));
+    const endTime = (missionWindow && missionWindow.end) ? (missionWindow.end * 1000) : (startTime + (durationHours * 3600000));
 
     // Find all events occurring within the mission's precise temporal window
     const activeEvents = events.filter(ev => {

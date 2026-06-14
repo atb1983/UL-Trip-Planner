@@ -43,6 +43,15 @@ window.globalApplyWeatherStyles = globalApplyWeatherStyles;
 function globalDraw(r, targetTab = 'briefing') { // Global function
   console.log(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
   
+  // Enhanced Client-Side Debug Logs for Mission Window
+  if (r && r.missionWindow) {
+    console.group('%c📡 CLIENT: MISSION TELEMETRY RECEIVED', 'color: #3498db; font-weight: bold; font-size: 10px;');
+    console.log(`Start Date: %c${new Date(r.missionWindow.start * 1000).toLocaleString()}`, 'color: #fff; font-weight: bold;');
+    console.log(`Duration:   %c${r.missionWindow.durationHours} hours`, 'color: #fff; font-weight: bold;');
+    console.log(`Is Custom:  %c${r.missionWindow.isCustom}`, r.missionWindow.isCustom ? 'color: #f1c40f; font-weight: bold;' : 'color: #eee;');
+    console.groupEnd();
+  }
+
   try {
     if (!r) {
       const loc = document.getElementById('loc-in')?.value || 'Unknown';
