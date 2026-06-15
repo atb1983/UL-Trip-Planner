@@ -142,11 +142,6 @@ window.addEventListener('load', function() {
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
 
-      // Render Data-Driven Setup Components (Step 3)
-      if (typeof globalRenderStartDateOptions === 'function') globalRenderStartDateOptions();
-      if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
-      if (typeof globalRenderActivityOptions === 'function') globalRenderActivityOptions();
-
       // Render standardized Location Component for Setup Step 1
       const locSlot = document.getElementById('main-loc-input-slot');
       if (locSlot && typeof globalGetLocationInputHtml === 'function') {
@@ -200,6 +195,26 @@ window.addEventListener('load', function() {
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
         globalUpdateDashboardDynamicGreeting();
       } else {
+        // 1. Restore Mission Result and Custom Window State FIRST
+        // This ensures the renderers have the data they need before they execute.
+        const localResultStr = localStorage.getItem('lastApiResult');
+        const localResult = localResultStr ? JSON.parse(localResultStr) : null;
+        const r = localResult || state.result;
+
+        if (r && r.missionWindow && r.missionWindow.isCustom) {
+          window.customStartTs = r.missionWindow.start;
+          window.customDurationHours = r.missionWindow.durationHours;
+          // Calculate offset handle for the sliders relative to the current clock
+          const nowTs = Math.floor(Date.now() / 1000);
+          window.customStartOffset = Math.max(0, Math.floor((window.customStartTs - nowTs) / 3600));
+          console.log(`> [SYSTEM] Restored Manual Window: ${window.customDurationHours}h (Offset: ${window.customStartOffset}h)`);
+        }
+
+        // 2. Render Step 3 components AFTER data is restored
+        if (typeof globalRenderStartDateOptions === 'function') globalRenderStartDateOptions();
+        if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
+        if (typeof globalRenderActivityOptions === 'function') globalRenderActivityOptions();
+
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
         const p = localParams || state.params;
@@ -223,11 +238,7 @@ window.addEventListener('load', function() {
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
         }
         
-        const localResultStr = localStorage.getItem('lastApiResult');
-        const localResult = localResultStr ? JSON.parse(localResultStr) : null;
-
-        if (localResult || state.result) {
-          const r = localResult || state.result;
+        if (r) {
           const ageMs = Date.now() - (r.timestamp || 0);
           lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
           

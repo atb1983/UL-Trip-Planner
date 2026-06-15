@@ -36,10 +36,20 @@ const MissionWindowService = {
 
     console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
     
-    const idx = (startIdx === 'custom') ? 0 : (parseInt(startIdx) || 0);
+    let idx = (startIdx === 'custom') ? 0 : (parseInt(startIdx) || 0);
 
     // 1. Resolve Start Timestamp
     const startTs = (customStartTs !== null) ? customStartTs : this.getStartTime(idx);
+
+    // 1.5. For custom windows, resolve the correct logical index for day-mapping 
+    // based on the difference between the target time and current day.
+    if (isCustom && customStartTs !== null) {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const target = new Date(startTs * 1000);
+      target.setHours(0, 0, 0, 0);
+      idx = Math.max(0, Math.min(Math.round((target.getTime() - now.getTime()) / 86400000), 4));
+    }
 
     // 2. Resolve Duration Hours
     const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(startIdx, durationType);
@@ -238,7 +248,7 @@ const MissionWindowService = {
    * @returns {string|null} The new index ('0', '1', '2') or null if the trip is now in the past.
    */
   reanchorStart(savedIdx, savedTodayStr) {
-    if (!savedTodayStr) return savedIdx;
+    if (!savedTodayStr || savedIdx === 'custom') return savedIdx;
     
     const idx = parseInt(savedIdx) || 0;
     const now = new Date();
