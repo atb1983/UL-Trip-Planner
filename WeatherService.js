@@ -331,7 +331,7 @@ const WeatherInteractor = {
     const lat = isObj ? (locationInfo.lat ?? null) : null;
     const lon = isObj ? (locationInfo.lon ?? null) : null;
 
-    console.log("> [WeATHER] Requested for:", { name, lat, lon, weatherMode, duration, startIdx, manualTemp, mockScenario });
+    console.log("> [WeATHER] Requested for:", { name, lat, lon, weatherMode, duration, startIdx, isCustom: missionWindow?.isCustom, manualTemp, mockScenario });
     let data;
     if (weatherMode === 'manual') {
       const manualBaseTemp = MANUAL_TEMP_BUCKETS[this.normalizeManualTempValue(manualTemp)].temp;

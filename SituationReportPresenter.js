@@ -138,7 +138,7 @@ const SituationReportPresenter = {
   },
 
   _assembleReport({ context, astro, weather, ui, nightContext, adviceList, tips, sectionsConfig, gearLogistics, isLowVisibility, daylightInfo, nextChangeText, rec }) {
-    const { totalList, result, nutrition, isNewTrip, deployedAt, answers, ulTarget, weatherObj, score, startDate, weatherRefreshedOnUnlock } = context;
+    const { totalList, result, nutrition, isNewTrip, deployedAt, answers, ulTarget, weatherObj, score, startDate, weatherRefreshedOnUnlock, customStartTs, customDurationHours } = context;
     const { activeEvents, primaryAstroEventSummary, primaryEvent, skyTimelineHtml } = astro;
     const { maxWeatherSeverity, filteredSlots, maxRain, isHighIntensity, maxWeatherColor, hazardsByDate } = weather;
     const { dateLabels, tripArrivalText, intensityIndicator, firstDay } = ui;
@@ -312,10 +312,11 @@ const SituationReportPresenter = {
     return { // No change here
       briefing: { 
         score: score, 
-        modeLabel: context.weatherMode === 'mock' ? "Simulation" : "Live Outlook", 
+        modeLabel: context.missionWindow?.isCustom ? "Manual Profile" : (context.weatherMode === 'mock' ? "Simulation" : "Live Outlook"), 
         location: context.weatherMode === 'mock' ? "🧪 Mock City" : (context.cityInput || weatherObj.location), 
         updateInfo, 
         lastUpdatedRaw: weatherObj.lastUpdatedRaw,
+        displayStartDate: new Date(context.missionWindow.start * 1000).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''),
         coords: coords,
         severityColor: severityClass,
         activityIcon: actEmoji,
@@ -361,6 +362,8 @@ const SituationReportPresenter = {
         sectionsConfig,
         deployedAt,
         missionTitle: answers?.journal?.title || null, // Pass journal title from client answers
+        customStartTs: customStartTs,
+        customDurationHours: customDurationHours,
           locationDetails: nightContext.locationDetails, // NEW: Add detailed location info
           maxGeneralAlertSeverity: context.maxGeneralAlertSeverity,
           maxForecastAlertSeverity: context.maxForecastAlertSeverity,

@@ -215,15 +215,6 @@ function globalRenderStartDateOptions() {
     const duration = window.customDurationHours;
     customSummary = `${dateStr} (${duration}h)`;
     customIcon = '⚙️'; // Change icon to indicate it's configured
-
-    if (currentValue === 'custom') {
-      const startStr = d.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const endD = new Date((window.customStartTs + (duration * 3600)) * 1000);
-      const endStr = endD.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      customLabelHtml = `<div style="margin-top: 15px; text-align: center; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px dashed rgba(255,255,255,0.1); animation: tabFadeIn 0.4s ease-out;">` +
-                        `<div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; opacity: 0.8;">MANUAL WINDOW PROFILE</div>` +
-                        `<div style="font-size: 13px; color: #fff; font-weight: 800; font-family: 'Consolas', monospace;">${startStr} &rarr; ${endStr} (${duration}h)</div></div>`;
-    }
   }
 
   optsContainer.innerHTML = options.map(opt => `
@@ -250,15 +241,6 @@ function globalRenderStartDateOptions() {
     selectContainer.innerHTML += '<option value="custom">custom</option>';
   }
   selectContainer.value = currentValue;
-
-  // Handle custom label placement (below the grid, outside of it)
-  let summaryEl = document.getElementById('start-date-custom-summary');
-  if (!summaryEl) {
-    summaryEl = document.createElement('div');
-    summaryEl.id = 'start-date-custom-summary';
-    optsContainer.parentNode.insertBefore(summaryEl, optsContainer.nextSibling);
-  }
-  summaryEl.innerHTML = customLabelHtml;
 }
 window.globalRenderStartDateOptions = globalRenderStartDateOptions;
 
