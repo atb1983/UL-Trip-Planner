@@ -23,12 +23,12 @@
   <label style="margin-top: 25px;">Adventure Team ⚖️</label>
   <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
     <div id="dog-opts" class="option-grid" style="flex: 1; margin: 0; grid-template-columns: 1fr;">
-      <div class="option-opt active has-tooltip" id="dog-no-btn" globalSetDogComing(false)">
+      <div class="option-opt active has-tooltip" id="dog-no-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(false)">
         <span id="solo-btn-icon">👤</span> Solo
         <div class="custom-tooltip" id="solo-btn-tooltip"
           style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
       </div>
-      <div class="option-opt hidden has-tooltip" id="dog-yes-btn" globalSetDogComing(true)">
+      <div class="option-opt hidden has-tooltip" id="dog-yes-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(true)">
         <span id="team-btn-icon">👥</span> Team
         <div class="custom-tooltip" id="team-btn-tooltip"
           style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
