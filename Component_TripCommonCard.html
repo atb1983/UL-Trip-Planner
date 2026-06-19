@@ -158,18 +158,21 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
 
   if (r.deployedAt) {
     const icon = (startIdx === 0) ? "📡" : "🔒";
-    statusParts.push({ text: `${icon} ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
+    statusParts.push({ text: `${icon} Deployed: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
   } else if (r.timestamp) {
     const icon = (startIdx === 0) ? "📡" : "📝";
     const d = new Date(r.timestamp);
     const ts = d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    statusParts.push({ text: `${icon} ${ts}`, tip: 'Last telemetry sync.' });
+    statusParts.push({ text: `${icon} Forecast Sync: ${ts}`, tip: 'Last telemetry sync.' });
   }
 
-  statusParts.push({ 
-    text: _renderEditable(isMock ? 'Simulation' : (r.briefing?.modeLabel || 'Live'), 'globalEditMissionSource(event)', '', 'Source mode', isMock || isLocked, isFinished), 
-    tip: 'Forecast source mode.' 
-  });
+  const modeLabel = isMock ? 'Simulation' : (r.briefing?.modeLabel || 'Live');
+  if (modeLabel !== 'Live Outlook' && modeLabel !== 'Live') {
+    statusParts.push({ 
+      text: _renderEditable(modeLabel, 'globalEditMissionSource(event)', '', 'Source mode', isMock || isLocked, isFinished), 
+      tip: 'Forecast source mode.' 
+    });
+  }
 
   return statusParts.map(p => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
 }
