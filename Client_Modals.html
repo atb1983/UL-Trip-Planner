@@ -47,6 +47,13 @@ window.globalOpenBucketListModal = globalOpenBucketListModal;
 
 function globalOpenGearConfigurationDirect() {
   globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
+
+  // Apply full-screen styles to the modal
+  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+  const mb = document.getElementById('modal-body');
+  if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
+  if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+
   // Small delay ensures the modal DOM is rendered before triggering the content loader
   setTimeout(() => {
     if (typeof loadGearLogicManager === 'function') {
@@ -77,6 +84,12 @@ window.globalShowWebAppModal = globalShowWebAppModal;
 function globalCloseWebAppModal(needsRefresh = false) {
   document.getElementById('webapp-modal-overlay').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
+
+  // Reset any full-screen style overrides
+  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+  const mb = document.getElementById('modal-body');
+  if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
+  if (mb) { mb.style.maxHeight = ''; }
   
   const step0 = document.getElementById('step-0');
   if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
