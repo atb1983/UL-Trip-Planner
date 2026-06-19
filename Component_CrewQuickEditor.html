@@ -216,9 +216,15 @@ window._renderCrewModalContent = function() {
 
           ${isPartner ? `
             <div style="display: flex; gap: 8px; margin-top: 15px; animation-delay: 0.2s;">
-               <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 5)">SMALL <small>5KG</small></button> <!-- No change here -->
-               <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 15)">MEDIUM <small>15KG</small></button>
-               <button class="quick-size-btn" onclick="window._updateActiveMemberData('weight', 30)">LARGE <small>30KG</small></button>
+               <button class="quick-size-btn size-small ${activeMember.weight === 5 ? 'active' : ''}" data-weight="5" onclick="window._updateActiveMemberData('weight', 5)">
+                 <span>🐶</span>SMALL <small>5KG</small>
+               </button>
+               <button class="quick-size-btn size-medium ${activeMember.weight === 15 ? 'active' : ''}" data-weight="15" onclick="window._updateActiveMemberData('weight', 15)">
+                 <span>🐕</span>MEDIUM <small>15KG</small>
+               </button>
+               <button class="quick-size-btn size-large ${activeMember.weight === 30 ? 'active' : ''}" data-weight="30" onclick="window._updateActiveMemberData('weight', 30)">
+                 <span>🦮</span>LARGE <small>30KG</small>
+               </button>
             </div>
             <div id="weight-error-message" style="font-size: 10px; color: #ff7675; margin-top: 8px; text-align: center; display: none;"></div>
           ` : ''}
@@ -461,6 +467,89 @@ window._renderCrewModalContent = function() {
       .crew-modal-btn { height: 55px; border-radius: 14px; font-weight: 900; text-transform: uppercase; cursor: pointer; transition: 0.3s; }
       .crew-modal-btn.primary { flex: 2; background: var(--accent); color: #fff; border: none; box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4); }
       .crew-modal-btn.secondary { flex: 1; background: rgba(255,255,255,0.05); color: #888; border: 1px solid rgba(255,255,255,0.1); }
+
+      /* Quick Size Button Styles with Color Grading */
+      .quick-size-btn {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 6px;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        outline: none;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        gap: 3px;
+      }
+      .quick-size-btn span {
+        font-size: 16px;
+        transition: transform 0.2s ease;
+      }
+      .quick-size-btn:hover span {
+        transform: scale(1.15);
+      }
+      .quick-size-btn small {
+        font-size: 8px;
+        opacity: 0.7;
+        font-weight: 900;
+        font-family: 'Consolas', monospace;
+      }
+      
+      .quick-size-btn.size-small {
+        background: rgba(46, 204, 113, 0.05);
+        border: 1px solid rgba(46, 204, 113, 0.15);
+        color: #2ecc71;
+      }
+      .quick-size-btn.size-small:hover {
+        background: rgba(46, 204, 113, 0.12);
+        border-color: rgba(46, 204, 113, 0.4);
+        transform: translateY(-1px);
+      }
+      .quick-size-btn.size-small.active {
+        background: rgba(46, 204, 113, 0.25);
+        border-color: #2ecc71;
+        color: #fff;
+        box-shadow: 0 0 12px rgba(46, 204, 113, 0.35);
+      }
+      
+      .quick-size-btn.size-medium {
+        background: rgba(243, 156, 18, 0.05);
+        border: 1px solid rgba(243, 156, 18, 0.15);
+        color: #f39c12;
+      }
+      .quick-size-btn.size-medium:hover {
+        background: rgba(243, 156, 18, 0.12);
+        border-color: rgba(243, 156, 18, 0.4);
+        transform: translateY(-1px);
+      }
+      .quick-size-btn.size-medium.active {
+        background: rgba(243, 156, 18, 0.25);
+        border-color: #f39c12;
+        color: #fff;
+        box-shadow: 0 0 12px rgba(243, 156, 18, 0.35);
+      }
+      
+      .quick-size-btn.size-large {
+        background: rgba(231, 76, 60, 0.05);
+        border: 1px solid rgba(231, 76, 60, 0.15);
+        color: #ff7675;
+      }
+      .quick-size-btn.size-large:hover {
+        background: rgba(231, 76, 60, 0.12);
+        border-color: rgba(231, 76, 60, 0.4);
+        transform: translateY(-1px);
+      }
+      .quick-size-btn.size-large.active {
+        background: rgba(231, 76, 60, 0.25);
+        border-color: #e74c3c;
+        color: #fff;
+        box-shadow: 0 0 12px rgba(231, 76, 60, 0.35);
+      }
     </style>
 
     <style>
@@ -555,14 +644,25 @@ window._updateActiveMemberData = function(property, value) {
   if (!member) return;
 
   if (property === 'weight') {
-    member.weight = parseFloat(value);
+    const numericVal = parseFloat(value);
+    member.weight = numericVal;
     const miniWeight = document.getElementById(`mini-card-weight-${idSuffix}`);
-    if (miniWeight) miniWeight.innerText = value + 'kg';
+    if (miniWeight) miniWeight.innerText = numericVal + 'kg';
     const sumWeight = document.getElementById(`summary-weight-${idSuffix}`);
-    if (sumWeight) sumWeight.innerText = value + 'kg';
+    if (sumWeight) sumWeight.innerText = numericVal + 'kg';
     
     const readout = document.getElementById('active-weight-num');
-    if (readout) readout.innerText = value;
+    if (readout) readout.innerText = numericVal;
+
+    // Update active weight slider
+    const slider = document.getElementById('active-member-weight-slider');
+    if (slider) slider.value = numericVal;
+
+    // Update active quick-size button classes
+    document.querySelectorAll('.quick-size-btn').forEach(btn => {
+      const btnWeight = parseFloat(btn.getAttribute('data-weight'));
+      btn.classList.toggle('active', btnWeight === numericVal);
+    });
   }
   else if (property === 'name') {
     member.name = value;
