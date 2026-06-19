@@ -36,7 +36,7 @@ const MissionWindowService = {
 
     console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
     
-    let idx = (startIdx === 'custom') ? 0 : (parseInt(startIdx) || 0);
+    let idx = (startIdx === 'custom' || startIdx === null) ? 0 : (parseInt(startIdx) || 0);
 
     // 1. Resolve Start Timestamp
     const startTs = (customStartTs !== null) ? customStartTs : this.getStartTime(idx);
@@ -70,10 +70,10 @@ const MissionWindowService = {
     let durationLabel;
     if (isCustom) { // Use the isCustom flag for consistency
       if (customDurationHours !== null && customDurationHours !== undefined) {
-        durationLabel = `${customDurationHours}h WINDOW`.toUpperCase();
+        durationLabel = `${customDurationHours}H MANUAL WINDOW PROFILE`.toUpperCase();
       } else {
         // Fallback for when 'custom' is selected but hours aren't explicitly set yet
-        durationLabel = "MANUAL WINDOW";
+        durationLabel = "MANUAL WINDOW PROFILE";
       }
     } else {
       const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
@@ -111,7 +111,7 @@ const MissionWindowService = {
    * @returns {number} Unix timestamp.
    */
   getStartTime(startIdx) {
-    const idx = parseInt(startIdx) || 0;
+    const idx = (startIdx === 'custom' || startIdx === null) ? 0 : (parseInt(startIdx) || 0);
     console.log(`> [WINDOW_SERVICE] Calculating start time for idx=${idx}`);
     const now = new Date();
     if (idx === 0) return Math.floor(now.getTime() / 1000);
@@ -248,7 +248,7 @@ const MissionWindowService = {
    * @returns {string|null} The new index ('0', '1', '2') or null if the trip is now in the past.
    */
   reanchorStart(savedIdx, savedTodayStr) {
-    if (!savedTodayStr || savedIdx === 'custom') return savedIdx;
+    if (!savedTodayStr || savedIdx === 'custom' || savedIdx === null) return savedIdx;
     
     const idx = parseInt(savedIdx) || 0;
     const now = new Date();

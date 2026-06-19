@@ -202,19 +202,12 @@ function globalRenderStartDateOptions() {
   if (!optsContainer || !selectContainer) return;
 
   const options = window.MISSION_START_DATE_OPTIONS || [];
-  const currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
+  let currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
 
-  // Determine custom window summary
-  let customSummary = 'Fine-Tune';
-  let customIcon = '🖌️';
-  let customLabelHtml = '';
-
-  if (window.customStartTs !== undefined && window.customDurationHours !== undefined) {
-    const d = new Date(window.customStartTs * 1000);
-    const dateStr = d.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    const duration = window.customDurationHours;
-    customSummary = `${dateStr} (${duration}h)`;
-    customIcon = '⚙️'; // Change icon to indicate it's configured
+  // Fallback to standard start date if the current value is set to 'custom' (since Manual is hidden)
+  if (currentValue === 'custom') {
+    currentValue = '0';
+    selectContainer.value = '0';
   }
 
   optsContainer.innerHTML = options.map(opt => `
@@ -223,23 +216,12 @@ function globalRenderStartDateOptions() {
          onclick="globalSetStartDate('${opt.value}')">
       <span>${opt.icon}</span>${opt.label}
     </div>
-  `).join('') + `
-    <div class="option-opt ${currentValue === 'custom' ? 'active' : ''}" 
-         data-value="custom"
-         onclick="globalToggleCustomWindow()">
-      <span>${customIcon}</span>Manual
-      <small>${customSummary}</small>
-    </div>
-  `;
+  `).join('');
 
   selectContainer.innerHTML = options.map(opt => `
     <option value="${opt.value}">${opt.value}</option>
   `).join('');
 
-  // Ensure Manual option exists in hidden select
-  if (!selectContainer.querySelector('option[value="custom"]')) {
-    selectContainer.innerHTML += '<option value="custom">custom</option>';
-  }
   selectContainer.value = currentValue;
 }
 window.globalRenderStartDateOptions = globalRenderStartDateOptions;

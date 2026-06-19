@@ -94,6 +94,43 @@ function globalSyncDeploymentUI(r) {
   }
 }
 window.globalSyncDeploymentUI = globalSyncDeploymentUI;
+
+/**
+ * Updates the Manual Window Profile summary block.
+ * Encapsulates tactical logic for displaying custom mission windows.
+ */
+function globalUpdateManualWindowSummary() {
+  const startDateEl = document.getElementById('start-date-select');
+  const summaryEl = document.getElementById('start-date-summary');
+  const optsContainer = document.getElementById('duration-options-container');
+  const durationLabel = document.getElementById('duration-label');
+
+  const isCustom = (startDateEl && startDateEl.value === 'custom');
+
+  // Toggle visibility of standard duration options vs custom summary
+  if (optsContainer) optsContainer.style.display = isCustom ? 'none' : 'grid';
+  if (durationLabel) durationLabel.style.display = isCustom ? 'none' : 'block';
+
+  if (isCustom && window.customStartTs && window.customDurationHours) {
+    const d = new Date(window.customStartTs * 1000);
+    const duration = window.customDurationHours;
+    const startStr = d.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const endD = new Date((window.customStartTs + (duration * 3600)) * 1000);
+    const endStr = endD.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    
+    if (summaryEl) {
+      summaryEl.innerHTML = `<div style="width: 100%;"><div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; opacity: 0.8;">MANUAL WINDOW PROFILE</div>` +
+                        `<div style="font-size: 13px; color: #fff; font-weight: 800; font-family: 'Consolas', monospace;">${startStr} &rarr; ${endStr} (${duration}h)</div></div>`;
+      summaryEl.classList.remove('hidden');
+    }
+  } else if (summaryEl) {
+    // Reset and hide if not custom
+    summaryEl.classList.add('hidden');
+    summaryEl.innerHTML = '';
+  }
+}
+window.globalUpdateManualWindowSummary = globalUpdateManualWindowSummary;
+
 /**
  * Global UI Component: Renders an icon selector.
  */

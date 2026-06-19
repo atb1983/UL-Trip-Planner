@@ -471,7 +471,7 @@ function runPackingSanityCheck() {
 
 function getLastMissionState() {
   // Mission parameters are managed via client-side globalPreferenceManager.
-  let lastParams = null;
+  let lastParams = null; // This will be populated if the client passes state or if we implement server-side drafts.
   let notification = null;
 
   // Intelligence: Re-anchor the draft to the current clock
@@ -482,7 +482,7 @@ function getLastMissionState() {
     if (reanchoredIdx === null) {
       console.log("> [SESSION] Past trip detected. Wiping stale draft.");
       lastParams = null; 
-    } else {
+    } else if (lastParams.startDate !== 'custom') {
       if (reanchoredIdx !== originalIdx) {
         const shift = parseInt(originalIdx) - parseInt(reanchoredIdx);
         const dayWord = shift === 1 ? 'day' : 'days';
@@ -495,6 +495,8 @@ function getLastMissionState() {
         };
       }
       lastParams.startDate = reanchoredIdx;
+    } else {
+      console.log("> [SESSION] Manual window detected. Skipping chronological re-anchoring.");
     }
   }
 
@@ -525,6 +527,8 @@ function getLastMissionState() {
     userWeight: APP_CONSTANTS.MISSION_DEFAULTS.USER_WEIGHT,
     dogWeight: APP_CONSTANTS.MISSION_DEFAULTS.DOG_WEIGHT,
     startDate: "0",
+    customStartTs: null,
+    customDurationHours: null,
     mockScenario: "clear"
   };
 
