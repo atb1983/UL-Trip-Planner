@@ -98,7 +98,14 @@ function loadGearLogicManager() {
     return;
   }
 
-  container.innerHTML = '<div class="spinner"></div> Loading logic rules...';
+  container.innerHTML = `
+    <div class="modal-loader-container" style="padding: 100px 0;">
+      <div class="spinner-ring" style="border-top-color: var(--accent);"></div>
+      <p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">
+        🤖 Loading Gear Logic Rules...
+      </p>
+    </div>
+  `;
   const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
   google.script.run
     .withSuccessHandler(html => {
@@ -246,5 +253,20 @@ window.globalFilterLogicTable = function(val) {
 
 window.globalHighlightFilterColumn = function(dropdown) {
   // Obsolete helper - dropdown filters are in the toolbar now
+};
+
+window.globalToggleModifiedFilter = function() {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  const checkbox = doc.getElementById('modified-only-toggle');
+  const btn = doc.getElementById('modified-toggle-btn');
+  if (checkbox && btn) {
+    checkbox.checked = !checkbox.checked;
+    btn.classList.toggle('active', checkbox.checked);
+    checkbox.dispatchEvent(new Event('change'));
+  }
 };
 </script>
