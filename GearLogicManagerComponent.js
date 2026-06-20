@@ -121,15 +121,15 @@ const GearLogicManagerComponent = {
         const icon = getGearIcon(t, catKey);
         return `<span style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed;">${icon} ${t.trim()}</span>`;
       }).join('<br>');
-      
+
       return isModified
         ? `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="display:flex; flex-direction:column; gap:0; cursor:pointer;" title="Click to tune layer">` +
-          `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
-          `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">${parts}</span>` +
-          `</div>`
+        `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
+        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">${parts}</span>` +
+        `</div>`
         : `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="cursor:pointer;" title="Click to tune layer">` +
-          `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${parts}</span>` +
-          `</div>`;
+        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${parts}</span>` +
+        `</div>`;
     };
 
     const rows = rules.map((r, idx) => {
@@ -218,12 +218,12 @@ const GearLogicManagerComponent = {
               ${uniqueModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
             </select>
             
-            <div class="glm-divider-vertical"></div>
-            
-            <input type="checkbox" id="modified-only-toggle" style="display:none;" onchange="window.globalFilterLogicTable(document.getElementById('logic-search').value)">
-            <button type="button" class="glm-filter-btn" id="modified-toggle-btn" onclick="window.globalToggleModifiedFilter()" title="Show only rules with custom overrides">
+            <!-- Overrides Only Toggle integrated with filters -->
+            <button type="button" class="glm-select-filter glm-filter-btn" id="modified-toggle-btn" onclick="window.globalToggleModifiedFilter()" title="Show only rules with custom overrides">
               🛠️ Overrides Only
             </button>
+            <input type="checkbox" id="modified-only-toggle" style="display:none;" onchange="window.globalFilterLogicTable(document.getElementById('logic-search').value)">
+    
           </div>
         </div>
       </div>
@@ -379,12 +379,11 @@ const GearLogicManagerComponent = {
         }
         .glm-filter-btn {
   height: var(--control-height) !important;
-  line-height: normal !important;
   box-sizing: border-box !important;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: #bbb;
-  padding: 0 14px !important;
+  padding: 0 30px 0 12px !important;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
