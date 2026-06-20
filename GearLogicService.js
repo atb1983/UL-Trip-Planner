@@ -18,19 +18,52 @@ const GearLogicService = {
   /**
    * Compiles the full logic table (Sheet Data + User Overrides).
    */
-  getClothingLogicData() {
+  getClothingLogicData(clientOverrides = {}) {
     const repo = ServiceRegistry.getGearRepository();
     const sheetValues = repo.getClothingValues();
     if (!sheetValues || sheetValues.length < 2) return [];
     
-    const overrides = {}; // Managed client-side.
+    const overrides = clientOverrides || {};
+    const headers = sheetValues[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
     
+    const idx = {
+      act: findIdx(["activity"]),
+      temp: findIdx(["temp", "min expected"]),
+      loadout: findIdx(["loadout", "mode", "system"]),
+      active: findIdx(["active"]),
+      static: findIdx(["static", "carry"]),
+      shell: findIdx(["shell"]),
+      bottom: findIdx(["bottom"]),
+      socks: findIdx(["socks"]),
+      shoes: findIdx(["shoes"]),
+      gloves: findIdx(["gloves"]),
+      acc: findIdx(["accessories"]),
+      dog: findIdx(["dog"])
+    };
+
     return sheetValues.slice(1).map(row => {
-      const activity = row[0];
-      const temp = row[1];
-      const loadout = row[2] || SLEEP_MODE_COMFORT;
+      const activity = idx.act !== -1 ? row[idx.act] : (row[0] || "");
+      const temp = idx.temp !== -1 ? row[idx.temp] : (row[1] || "");
+      const loadout = idx.loadout !== -1 ? (row[idx.loadout] || SLEEP_MODE_COMFORT) : (row[2] || SLEEP_MODE_COMFORT);
       const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
-      return { activity, temp, loadout, key, gear: row[3], override: overrides[key] || null };
+      
+      return {
+        activity,
+        temp,
+        loadout,
+        key,
+        active: idx.active !== -1 ? row[idx.active] : (row[3] || "-"),
+        static: idx.static !== -1 ? row[idx.static] : (row[4] || "-"),
+        shell: idx.shell !== -1 ? row[idx.shell] : (row[5] || "-"),
+        bottom: idx.bottom !== -1 ? row[idx.bottom] : (row[6] || "-"),
+        socks: idx.socks !== -1 ? row[idx.socks] : (row[7] || "-"),
+        shoes: idx.shoes !== -1 ? row[idx.shoes] : (row[8] || "-"),
+        gloves: idx.gloves !== -1 ? row[idx.gloves] : (row[9] || "-"),
+        accessories: idx.acc !== -1 ? row[idx.acc] : (row[10] || "-"),
+        dog: idx.dog !== -1 ? row[idx.dog] : (row[11] || "-"),
+        override: overrides[key] || null
+      };
     });
   },
 
@@ -107,8 +140,8 @@ const GearLogicService = {
   /**
    * Generates the Logic Manager HTML.
    */
-  getLogicManagerHtml() {
-    const rules = this.getClothingLogicData();
+  getLogicManagerHtml(clientOverrides) {
+    const rules = this.getClothingLogicData(clientOverrides);
     return GearLogicManagerComponent.render(rules);
   }
 };

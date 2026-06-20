@@ -169,6 +169,11 @@
        }
     }
 
+    // Save logic overrides to local storage
+    const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+    logicOverrides[currentLogicKey] = cleanedClothingState;
+    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
     google.script.run
       .withSuccessHandler(() => {
         // Invalidate logic cache so the Manager table updates next time it's opened

@@ -42,8 +42,9 @@ const GearDB = {
  */
 window.preFetchGearLogicData = async function() {
   console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
+  const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
   // Cache the rendered Logic Manager table
-  google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml();
+  google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml(clientOverrides);
   
   // Cache the full Master Gear list for the Tuner search
   google.script.run.withSuccessHandler(items => { window.cachedMasterGearList = items; }).getAllGearItems();
@@ -98,12 +99,13 @@ function loadGearLogicManager() {
   }
 
   container.innerHTML = '<div class="spinner"></div> Loading logic rules...';
+  const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
   google.script.run
     .withSuccessHandler(html => {
       cachedLogicHtml = html;
       container.innerHTML = html;
     }) // No change here
-    .getGearLogicHtml();
+    .getGearLogicHtml(clientOverrides);
 }
 
 window.invalidateLogicCache = function() {
@@ -112,6 +114,10 @@ window.invalidateLogicCache = function() {
 
 function resetLogicRule(key) {
   if (confirm("Reset this specific logic rule to spreadsheet defaults?")) {
+    const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+    delete logicOverrides[key];
+    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
     google.script.run
       .withSuccessHandler(() => {
         loadGearLogicManager();
@@ -125,35 +131,40 @@ function resetLogicRule(key) {
  * Placeholder for editLogicRule - will open the same modal for editing existing rules.
  */
 function editLogicRule(key) {
-  // Find the rule in the current logic data
+  editLogicRuleWithLayer(key, 'active');
+}
+
+function editLogicRuleWithLayer(key, layerKey) {
+  const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
   google.script.run
     .withSuccessHandler(rules => {
       const rule = rules.find(r => r.key === key);
       if (rule) {
-        // The 'gear' property in the rule contains the full clothing object if it's an override
-        // or a string if it's from the sheet. We need to parse it into an object.
         let currentClothingObject = {};
         if (rule.override) {
           currentClothingObject = rule.override;
         } else {
-          // If it's a sheet rule, we need to reconstruct the clothing object from the string
-          // This is a simplification; ideally, the sheet would store structured data.
-          // For now, we'll assume the 'gear' string is the value for the 'active' layer.
-          // A more robust solution would involve fetching the full sheet row and parsing all layers.
-          currentClothingObject = { active: rule.gear }; // Default to active layer for sheet data
+          currentClothingObject = {
+            active: rule.active || "-",
+            static: rule.static || "-",
+            shell: rule.shell || "-",
+            bottom: rule.bottom || "-",
+            socks: rule.socks || "-",
+            shoes: rule.shoes || "-",
+            gloves: rule.gloves || "-",
+            accessories: rule.accessories || "-",
+            dogActive: rule.dog || "-"
+          };
         }
         
-        // We need to determine the specific logicType being edited.
-        // For simplicity, when editing from the manager, we'll assume the 'active' layer
-        // is the primary one being displayed and edited.
-        // A more advanced UI would allow editing all layers.
-        const logicTypeToEdit = 'active'; // Default to 'active' for manager edits
-        window.openLogicTunerModal(rule.key, logicTypeToEdit, currentClothingObject[logicTypeToEdit] || rule.gear, currentClothingObject);
+        const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
+        window.openLogicTunerModal(rule.key, layerKey, currentValue, currentClothingObject);
       } else { // No change here
         globalShowToast("Rule not found for editing.");
       }
     })
     .withFailureHandler(globalHandleGlobalError)
-    .getClothingLogicData();
+    .getClothingLogicData(clientOverrides);
 }
+window.editLogicRuleWithLayer = editLogicRuleWithLayer;
 </script>
