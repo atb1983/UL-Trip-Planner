@@ -470,8 +470,8 @@ const GearLogicManagerComponent = {
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
 
         /* ── Action buttons ── */
-        .action-group { display:flex; gap:3px; justify-content:flex-end; align-items:center; height: var(--control-height); }
-.btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height: var(--control-height); height: var(--control-height); }
+        .action-group { display:flex; gap:3px; justify-content:flex-end; align-items:center; height:auto; }
+.btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height:1; height:auto; }
         .btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height:1; }
         .btn-icon-sm:hover { transform:scale(1.2); }
         .btn-reset-sm { background:${safetyColor}; color:#fff; border:none; font-size:9px; font-weight:900; padding:2px 6px; border-radius:4px; cursor:pointer; transition:filter 0.15s; line-height:1.2; }
