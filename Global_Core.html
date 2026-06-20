@@ -549,6 +549,20 @@ window.updateStorageUsageIndicator = updateStorageUsageIndicator; // Expose glob
  * Global function to copy text to clipboard.
  */
 function globalCopyToClipboard(text, msg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        if (msg) globalShowToast(msg);
+      })
+      .catch(err => {
+        console.warn("Modern clipboard write failed, using fallback:", err);
+        fallbackCopyToClipboard(text, msg);
+      });
+  } else {
+    fallbackCopyToClipboard(text, msg);
+  }
+}
+function fallbackCopyToClipboard(text, msg) {
   const textArea = document.createElement("textarea");
   textArea.value = text;
   document.body.appendChild(textArea);

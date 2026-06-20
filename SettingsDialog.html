@@ -130,6 +130,14 @@
       
       const server = window.parent.google ? window.parent.google.script.run : google.script.run;
 
+      // Propagate parent window logic tuning functions to this iframe window context
+      if (window.parent) {
+        window.globalCopyLogicRule = window.parent.globalCopyLogicRule;
+        window.globalEditLogicRule = window.parent.globalEditLogicRule;
+        window.globalResetLogicRule = window.parent.globalResetLogicRule;
+        window.globalFilterLogicTable = window.parent.globalFilterLogicTable;
+      }
+
       // Trigger Logic Manager load if the parent function exists
       window.onload = function() {
         if (window.parent && typeof window.parent.loadGearLogicManager === 'function') window.parent.loadGearLogicManager();
