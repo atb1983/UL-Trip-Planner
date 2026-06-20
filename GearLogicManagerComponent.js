@@ -31,32 +31,32 @@ const GearLogicManagerComponent = {
           n = nums[0];
         }
       }
-      
-      if (n < 0)   return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe', icon: '🥶' }; // Freezing
-      if (n < 5)   return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '❄️' };  // Cold
-      if (n < 9)   return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c', icon: '🌬️' };  // Cool
-      if (n < 13)  return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🌱' };  // Mild
-      if (n < 16)  return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '⛅' };  // Warmish
-      if (n < 20)  return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '☀️' };  // Warm
+
+      if (n < 0) return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe', icon: '🥶' }; // Freezing
+      if (n < 5) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '❄️' };  // Cold
+      if (n < 9) return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c', icon: '🌬️' };  // Cool
+      if (n < 13) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🌱' };  // Mild
+      if (n < 16) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '⛅' };  // Warmish
+      if (n < 20) return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '☀️' };  // Warm
       return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🔥' };                 // Hot
     };
 
     const getActivityStyles = (activity) => {
       const a = activity.toLowerCase();
-      if (a.includes('walk'))   return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
-      if (a.includes('hik'))    return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
-      if (a.includes('run'))    return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
+      if (a.includes('walk')) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
+      if (a.includes('hik')) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
+      if (a.includes('run')) return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
       if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '🚴' };
-      if (a.includes('trek'))   return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
-      if (a.includes('camp'))   return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
-      if (a.includes('climb'))  return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
+      if (a.includes('trek')) return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
+      if (a.includes('camp')) return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
+      if (a.includes('climb')) return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
       return { bg: 'rgba(255, 255, 255, 0.05)', border: 'rgba(255, 255, 255, 0.15)', text: '#eee', icon: '🌲' };
     };
 
     const getGearIcon = (val, catKey) => {
       const v = (val || "").toLowerCase();
       const c = (catKey || "").toLowerCase();
-      
+
       // More specific items first
       if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
       if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun hoodie") || v.includes("sun shirt")) return "☀️";
@@ -115,19 +115,19 @@ const GearLogicManagerComponent = {
       const isModified = !!overriddenVal && overriddenVal !== defaultVal;
       const activeVal = overriddenVal || defaultVal;
       const displayVal = activeVal || "-";
-      
+
       const typeIcon = getGearIcon(displayVal, catKey);
 
-      return isModified 
+      return isModified
         ? `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="display:flex; flex-direction:column; gap:0; cursor:pointer;" title="Click to tune layer">` +
-             `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
-             `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">` +
-               `${typeIcon} ${displayVal}` +
-             `</span>` +
-           `</div>`
+        `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
+        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">` +
+        `${typeIcon} ${displayVal}` +
+        `</span>` +
+        `</div>`
         : `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="cursor:pointer;" title="Click to tune layer">` +
-             `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${typeIcon} ${displayVal}</span>` +
-           `</div>`;
+        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${typeIcon} ${displayVal}</span>` +
+        `</div>`;
     };
 
     const rows = rules.map((r, idx) => {
@@ -136,16 +136,16 @@ const GearLogicManagerComponent = {
       const actStyles = getActivityStyles(r.activity);
       const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
       const cleanActivity = r.activity.replace(emojiRegex, '').trim();
-      
+
       let rowBg = 'transparent';
       const a = r.activity.toLowerCase();
-      if (a.includes('walk'))        rowBg = 'rgba(52, 152, 219, 0.03)';
-      else if (a.includes('hik'))    rowBg = 'rgba(46, 204, 113, 0.03)';
-      else if (a.includes('run'))    rowBg = 'rgba(231, 76, 60, 0.03)';
+      if (a.includes('walk')) rowBg = 'rgba(52, 152, 219, 0.03)';
+      else if (a.includes('hik')) rowBg = 'rgba(46, 204, 113, 0.03)';
+      else if (a.includes('run')) rowBg = 'rgba(231, 76, 60, 0.03)';
       else if (a.includes('bike') || a.includes('cycl')) rowBg = 'rgba(241, 196, 15, 0.02)';
-      else if (a.includes('trek'))   rowBg = 'rgba(155, 89, 182, 0.03)';
-      else if (a.includes('camp'))   rowBg = 'rgba(230, 126, 34, 0.025)';
-      else if (a.includes('climb'))  rowBg = 'rgba(127, 140, 141, 0.025)';
+      else if (a.includes('trek')) rowBg = 'rgba(155, 89, 182, 0.03)';
+      else if (a.includes('camp')) rowBg = 'rgba(230, 126, 34, 0.025)';
+      else if (a.includes('climb')) rowBg = 'rgba(127, 140, 141, 0.025)';
       else rowBg = idx % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent';
 
       if (isModified) {
@@ -184,7 +184,7 @@ const GearLogicManagerComponent = {
     }).join('');
 
     return `
-      <div class="glm-toolbar">
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"><div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
           <div class="glm-search-wrap">
@@ -196,22 +196,22 @@ const GearLogicManagerComponent = {
           <div class="glm-stats-wrap">
             <span class="glm-stat-total">${rules.length} rules</span>
             <span class="glm-stat-dot">·</span>
-            <span class="glm-stat-custom" style="color:${strategyColor}">${modifiedCount} custom</span>
+            <span class="glm-stat-custom" style="color:${strategyColor}">${modifiedCount} custom</span><div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
           </div>
         </div>
         
         <!-- Bottom Row: Filters and Toggle -->
         <div class="glm-toolbar-row glm-bottom-row">
           <div class="glm-filter-group">
-            <select class="glm-select-filter" id="filter-activity" onchange="window.globalFilterLogicTable()">
+            <select class="glm-select-filter" id="filter-activity" title="Filter by activity" onchange="window.globalFilterLogicTable()">
               <option value="">🏷️ All Activities</option>
               ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
             </select>
-            <select class="glm-select-filter" id="filter-temp" onchange="window.globalFilterLogicTable()">
+            <select class="glm-select-filter" id="filter-temp" title="Filter by temperature" onchange="window.globalFilterLogicTable()">
               <option value="">🌡️ All Temperatures</option>
               ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
             </select>
-            <select class="glm-select-filter" id="filter-mode" onchange="window.globalFilterLogicTable()">
+            <select class="glm-select-filter" id="filter-mode" title="Filter by mode" onchange="window.globalFilterLogicTable()">
               <option value="">📦 All Modes</option>
               ${uniqueModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
             </select>
@@ -248,6 +248,13 @@ const GearLogicManagerComponent = {
         </table>
       </div>
       <style>
+:root {
+  --control-height: 36px;
+  --font-family: 'Inter', sans-serif;
+  --color-primary: ${baseColor};
+  --color-secondary: ${strategyColor};
+  --color-accent: ${logisticsColor};
+}
         /* ── GLM Toolbar ── */
         .glm-toolbar {
           display: flex;
@@ -325,24 +332,25 @@ const GearLogicManagerComponent = {
           flex-wrap: nowrap;
         }
         .glm-select-filter {
-          display: flex !important;
-          align-items: center !important;
-          justify-content: space-between;
-          width: auto !important;
-          min-width: 140px;
-          height: 36px !important;
-          box-sizing: border-box !important;
-          background: rgba(0, 0, 0, 0.15);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          color: #eee;
-          padding: 0 30px 0 12px !important;
-          border-radius: 8px;
-          font-size: 12px;
-          outline: none;
-          cursor: pointer;
-          font-weight: 600;
-          transition: all 0.2s;
-        }
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between;
+  width: auto !important;
+  min-width: 140px;
+  height: var(--control-height) !important;
+  box-sizing: border-box !important;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #eee;
+  padding: 0 30px 0 12px !important;
+  border-radius: 8px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+  font-family: var(--font-family);
+}
         .glm-select-filter:hover {
           background: rgba(255, 255, 255, 0.05);
           border-color: rgba(255, 255, 255, 0.2);
@@ -363,35 +371,59 @@ const GearLogicManagerComponent = {
           align-self: center;
         }
         .glm-filter-btn {
-          height: 36px !important;
-          line-height: normal !important;
-          box-sizing: border-box !important;
-          background: rgba(255, 255, 255, 0.04);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          color: #bbb;
-          padding: 0 14px !important;
-          border-radius: 8px;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          gap: 6px;
-          transition: all 0.2s;
-          outline: none;
-        }
+  height: var(--control-height) !important;
+  line-height: normal !important;
+  box-sizing: border-box !important;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #bbb;
+  padding: 0 14px !important;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  transition: all 0.2s;
+  outline: none;
+  font-family: var(--font-family);
+}
         .glm-filter-btn:hover {
-          background: rgba(255, 255, 255, 0.08);
-          color: #fff;
-          border-color: rgba(255, 255, 255, 0.2);
-        }
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.glm-filter-btn:focus,
+.glm-select-filter:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-color: var(--color-primary);
+  background: rgba(255,255,255,0.10);
+}
         .glm-filter-btn.active {
-          background: rgba(230, 126, 34, 0.15); /* Match strategyColor (orange) */
-          color: #ff9f43;
-          border-color: rgba(230, 126, 34, 0.4);
-          box-shadow: 0 0 8px rgba(230, 126, 34, 0.15);
-        }
+  background: rgba(230, 126, 34, 0.15); /* Match strategyColor (orange) */
+  color: #ff9f43;
+  border-color: rgba(230, 126, 34, 0.4);
+  box-shadow: 0 0 8px rgba(230, 126, 34, 0.15);
+}
+
+/* Loading spinner */
+#glm-loading-spinner {
+  border: 2px solid rgba(255,255,255,0.2);
+  border-top: 2px solid var(--color-primary);
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  animation: spin 0.8s linear infinite;
+  margin-left: 8px;
+}
+.hidden { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Empty state visibility when no rows */
+.no-results #logic-empty-state { display: table-row !important; }
 
         /* ── Table ── */
         .logic-manager-container { border:1px solid rgba(255,255,255,0.06); border-radius:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -459,8 +491,34 @@ const GearLogicManagerComponent = {
         }
       </style>
       <script>
-        // Methods moved to parent Component_LogicTuner.html to guarantee browser execution when DOM is injected dynamically
-      </script>
+  // Toast utility
+  function showToast(message, duration = 2000) {
+    const toast = document.createElement('div');
+    toast.textContent = message;
+    toast.style.position = 'fixed';
+    toast.style.bottom = '20px';
+    toast.style.right = '20px';
+    toast.style.background = 'rgba(0,0,0,0.7)';
+    toast.style.color = '#fff';
+    toast.style.padding = '8px 12px';
+    toast.style.borderRadius = '6px';
+    toast.style.zIndex = 9999;
+    toast.style.fontFamily = 'var(--font-family)';
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.remove(); }, duration);
+  }
+
+  // Override copy button to show feedback
+  const originalCopy = window.globalCopyLogicRule;
+  window.globalCopyLogicRule = function(key) {
+    if (typeof originalCopy === 'function') { originalCopy(key); }
+    showToast('Rule copied to clipboard');
+  };
+
+  // Show loading spinner during initial render (will be hidden later by code)
+  const spinner = document.getElementById('glm-loading-spinner');
+  if (spinner) { spinner.classList.remove('hidden'); }
+</script>
     `;
   }
 };
