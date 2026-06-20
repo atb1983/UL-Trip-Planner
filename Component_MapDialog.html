@@ -1,0 +1,139 @@
+<!-- Component_MapDialog.html -->
+<script>
+  // Dynamically load external libraries if not already present
+  function _loadCSS(href) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`link[href="${href}"]`)) return resolve();
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = () => resolve();
+      link.onerror = () => reject(new Error('Failed to load CSS: ' + href));
+      document.head.appendChild(link);
+    });
+  }
+  function _loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Failed to load script: ' + src));
+      document.body.appendChild(script);
+    });
+  }
+  // Global state for the map dialog
+  window._mapDialogState = {
+    api: 'openstreetmap', // Only OpenStreetMap supported
+    mapObj: null,
+    gpxLayer: null
+  };
+  // Open the dialog
+  function globalOpenMapDialog(event, source, api = 'openstreetmap') {
+    if (event) event.stopPropagation();
+    window._mapDialogState.api = api;
+    const overlay = document.getElementById('map-dialog-overlay');
+    if (!overlay) return console.error('Map dialog overlay not found');
+    document.getElementById('map-dialog-title').innerText = api === 'google' ? 'Google Map' : 'OpenStreetMap';
+    overlay.classList.remove('hidden');
+    _initMap();
+  }
+  // Close the dialog
+  function _closeMapDialog() {
+    const overlay = document.getElementById('map-dialog-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    // Clean up map instances
+    if (window._mapDialogState.mapObj) {
+      window._mapDialogState.mapObj.remove();
+      window._mapDialogState.mapObj = null;
+    }
+    if (window._mapDialogState.gpxLayer) {
+      window._mapDialogState.gpxLayer.remove();
+      window._mapDialogState.gpxLayer = null;
+    }
+    if (window._mapDialogState.googleMap) {
+      // Google map cleanup is handled automatically when hidden
+      window._mapDialogState.googleMap = null;
+    }
+  }
+  // Initialize map based on selected API
+  async function _initMap() {
+    const api = window._mapDialogState.api;
+    const container = document.getElementById('map-dialog-container');
+    container.innerHTML = '';
+    if (api === 'openstreetmap') {
+      await _loadCSS('https://unpkg.com/leaflet/dist/leaflet.css');
+      await _loadScript('https://unpkg.com/leaflet/dist/leaflet.js');
+      await _loadScript('https://unpkg.com/leaflet-gpx@1.5.1/leaflet-gpx.js');
+      const map = L.map(container).setView([0, 0], 2);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      window._mapDialogState.mapObj = map;
+    } else if (api === 'google') {
+      const apiKey = 'YOUR_GOOGLE_MAPS_API_KEY'; // Replace or provide via UI
+      await _loadScript(`https://maps.googleapis.com/maps/api/js?key=${apiKey}`);
+      const map = new google.maps.Map(container, {
+        center: { lat: 0, lng: 0 },
+        zoom: 2,
+        mapTypeId: 'terrain'
+      });
+      window._mapDialogState.googleMap = map;
+    }
+  }
+  // GPX loader for OSM (Leaflet)
+  function _handleGPXUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const gpxText = e.target.result;
+      if (window._mapDialogState.gpxLayer) {
+        window._mapDialogState.mapObj.removeLayer(window._mapDialogState.gpxLayer);
+      }
+      const gpx = new L.GPX(gpxText, { async: true })
+        .on('loaded', function(e) {
+          window._mapDialogState.mapObj.fitBounds(e.target.getBounds());
+        })
+        .addTo(window._mapDialogState.mapObj);
+      window._mapDialogState.gpxLayer = gpx;
+    };
+    reader.readAsText(file);
+  }
+  // API selector handler
+  function _changeMapAPI(select) {
+    window._mapDialogState.api = select.value;
+    _initMap();
+  }
+  // Close on overlay click
+  document.addEventListener('click', function(e) {
+    if (e.target.id === 'map-dialog-overlay') _closeMapDialog();
+  });
+  // Expose globally
+  window.globalOpenMapDialog = globalOpenMapDialog;
+  window._closeMapDialog = _closeMapDialog;
+  window._handleGPXUpload = _handleGPXUpload;
+  window._changeMapAPI = _changeMapAPI;
+</script>
+
+<div id="map-dialog-overlay" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; z-index:10000;">
+  <div style="background:linear-gradient(180deg, rgba(15,15,15,0.96) 0%, rgba(0,0,0,1) 100%); border-radius:16px; width:90%; max-width:800px; max-height:90vh; overflow:hidden; box-shadow:0 0 30px rgba(0,0,0,0.6);">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.1);">
+      <h2 id="map-dialog-title" style="margin:0; color:#fff; font-family:'Inter',sans-serif;">Map Dialog</h2>
+      <button onclick="_closeMapDialog()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <div style="padding:12px 20px; display:flex; gap:12px; align-items:center;">
+      <label style="color:#fff; font-size:14px;">API:
+        <select onchange="_changeMapAPI(this)" style="margin-left:4px; padding:4px; border-radius:4px;">
+          <option value="openstreetmap" selected>OpenStreetMap</option>
+          <option value="google">Google Maps</option>
+        </select>
+      </label>
+      <label style="color:#fff; font-size:14px; margin-left:auto;">
+        Load GPX:
+        <input type="file" accept=".gpx" onchange="_handleGPXUpload(event)" style="margin-left:4px;" />
+      </label>
+    </div>
+    <div id="map-dialog-container" style="height:60vh; width:100%;"></div>
+  </div>
+</div>

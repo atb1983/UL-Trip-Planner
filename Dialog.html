@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <meta charset="UTF-8">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏔️</text></svg>">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏔️</text></svg>">
   <?!= include('Styles'); ?>
 </head>
+
 <body>
   <script>
     // Single Source of Truth: Injected from Config.gs
@@ -32,7 +35,8 @@
   <?!= include('Component_TripCommonCard'); ?>
   <?!= include('Component_CalendarAuth'); ?>
 
-  <div id="loadout-mini-loader" class="mini-spinner hidden" style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
+  <div id="loadout-mini-loader" class="mini-spinner hidden"
+    style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
   <div id="result-view" class="hidden">
     <?!= include('Trip_MainView'); ?>
     <?!= include('Component_Footer'); ?>
@@ -47,6 +51,7 @@
   <?!= include('Global_UI_Renderers'); ?>
   <?!= include('Global_Journal_Utils'); ?>
   <?!= include('Global_Animation_Effects'); ?>
+<?!= include('Component_MapDialog'); ?>
 
   <div id="global-menu-overlay" class="modal-overlay hidden" onclick="globalToggleGlobalMenu()">
     <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
@@ -55,26 +60,30 @@
         <span class="modal-close" onclick="globalToggleGlobalMenu()">&times;</span>
       </div>
       <div class="menu-list">
-        <button class="menu-item" onclick="globalHandleMenuAction('packwizard')"><span class="menu-icon">🔗</span> Open PackWizard</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial Outlook</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('packwizard')"><span class="menu-icon">🔗</span> Open
+          PackWizard</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial
+          Outlook</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
+          Forecast</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
+          Locations</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
+          Gear Configuration</button>
+        <button class="menu-item" onclick="globalOpenMapDialog(event, null, 'openstreetmap')"><span
+            class="menu-icon">🗺️</span> Open Map</button>
         <div class="menu-divider"></div>
-        <div id="storage-usage-container" style="padding: 10px 16px; font-size: 10px; background: rgba(255,255,255,0.02); border-radius: 8px; margin: 4px 0;">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-             <span style="color: #888; font-weight: 800; letter-spacing: 0.5px;">STORAGE QUOTA</span>
-             <span id="storage-pct" style="color: var(--accent); font-weight: 900;">0%</span>
-          </div>
-          <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden;">
-             <div id="storage-bar" style="height: 100%; width: 0%; background: var(--accent); transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);"></div>
-          </div>
-        </div>
-        <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
+
+        <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
+          Factory Reset</button>
       </div>
-      <div style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
-        Build: <?!= APP_VERSION ?> | Sync: <?!= getLastUpdatedTimestamp() ?><br>
-        <span id="excel-status-display" style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
+      <div
+        style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
+        Build:
+        <?!= APP_VERSION ?> |
+        <?!= getLastUpdatedTimestamp() ?><br>
+        <span id="excel-status-display"
+          style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
       </div>
     </div>
   </div>
@@ -104,7 +113,7 @@
     </div>
   </div>
 
-    <!-- Full-Screen Trends Overlay -->
+  <!-- Full-Screen Trends Overlay -->
   <div id="trends-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -185,7 +194,7 @@
      */
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
-      
+
       // Consolidate parameters into a single object to avoid positional argument bugs
       const rpcParams = {
         ...p,
@@ -194,8 +203,8 @@
           ...globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {}),
           ...globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {})
         },
-        clientSettings: { 
-          ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0) 
+        clientSettings: {
+          ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0)
         },
         clientPackedState: globalPreferenceManager.get(globalPreferenceManager.KEYS.GEAR_CHECKLIST, {}),
         clientBriefingOrder: [], // Reserved for future UI sequence preferences
@@ -230,7 +239,7 @@
       }
 
       google.script.run
-        .withSuccessHandler(function(status) {
+        .withSuccessHandler(function (status) {
           if (!displayEl) return;
           if (status.exists) {
             displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
@@ -240,7 +249,7 @@
             displayEl.innerHTML = "❌ Fallback file not found";
           }
         })
-        .withFailureHandler(function(err) {
+        .withFailureHandler(function (err) {
           console.error("Excel Status RPC Failed:", err);
           if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
         })
@@ -252,4 +261,5 @@
 
   </script>
 </body>
+
 </html>
