@@ -120,7 +120,7 @@ const GearLogicManagerComponent = {
       const parts = tokens.map(t => {
         const icon = getGearIcon(t, catKey);
         return `<span style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed;">${icon} ${t.trim()}</span>`;
-      }).join(' ');
+      }).join('<br>');
       
       return isModified
         ? `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="display:flex; flex-direction:column; gap:0; cursor:pointer;" title="Click to tune layer">` +
@@ -433,7 +433,7 @@ const GearLogicManagerComponent = {
 .no-results #logic-empty-state { display: table-row !important; }
 
         /* ── Table ── */
-        .logic-manager-container { border:1px solid rgba(255,255,255,0.06); border-radius:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.logic-manager-container { background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,0.06); border-radius:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:12px; }
         .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; }
         .logic-table thead tr { background:rgba(255,255,255,0.04); }
         .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
