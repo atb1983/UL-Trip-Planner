@@ -927,8 +927,8 @@ function resetGearOverride(section, ruleKey) {
 /**
  * RPC for Settings: Compiles the full logic table (Sheet + Overrides)
  */
-function getClothingLogicData() {
-  return GearLogicService.getClothingLogicData();
+function getClothingLogicData(clientOverrides) {
+  return GearLogicService.getClothingLogicData(clientOverrides);
 }
 
 /**
@@ -1004,9 +1004,9 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 /**
  * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
  */
-function getGearLogicHtml() {
+function getGearLogicHtml(clientOverrides) {
   try {
-    const rules = getClothingLogicData();
+    const rules = getClothingLogicData(clientOverrides);
     return GearLogicManagerComponent.render(rules);
   } catch (e) {
     console.error("Logic Manager HTML Gen Error:", e);

@@ -52,7 +52,7 @@ class MissionPlanner {
     const searchTmp = gearRange.replace(/\s+/g, '').toLowerCase();
     const overrideKey = `${activity}_${gearRange}_${sleepMode}`.toLowerCase().replace(/\s+/g, '');
 
-    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode, overrideKey);
+    const clothRes = this.repo.fetchClothingGear(actLower, searchTmp, sleepMode, overrideKey, userOverrides);
     Object.assign(result.clothing, clothRes.clothing); // Use assign to preserve default keys
     result.dog.active = clothRes.dogActive;
     const hasClothingOverride = !!clothRes.isOverride;
@@ -60,7 +60,7 @@ class MissionPlanner {
     let hasSleepOverride = false;
     // Sleep logic is now threshold-based instead of string-based
     if (durationHours >= 18) {
-      const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp, overrideKey);
+      const sleepRes = this.repo.fetchSleepGear(sleepMode, searchTmp, overrideKey, userOverrides);
       Object.assign(result.sleep, sleepRes.sleep);
       result.dog.sleep = sleepRes.dogSleep;
       hasSleepOverride = !!sleepRes.isOverride;

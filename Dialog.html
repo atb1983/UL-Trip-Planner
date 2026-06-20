@@ -190,7 +190,10 @@
       const rpcParams = {
         ...p,
         forceRefresh: forceRefresh,
-        clientOverrides: globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {}),
+        clientOverrides: {
+          ...globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {}),
+          ...globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {})
+        },
         clientSettings: { 
           ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0) 
         },
