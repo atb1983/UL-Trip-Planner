@@ -116,18 +116,20 @@ const GearLogicManagerComponent = {
       const activeVal = overriddenVal || defaultVal;
       const displayVal = activeVal || "-";
 
-      const typeIcon = getGearIcon(displayVal, catKey);
-
+      const tokens = displayVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
+      const parts = tokens.map(t => {
+        const icon = getGearIcon(t, catKey);
+        return `<span style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed;">${icon} ${t.trim()}</span>`;
+      }).join(' ');
+      
       return isModified
         ? `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="display:flex; flex-direction:column; gap:0; cursor:pointer;" title="Click to tune layer">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
-        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">` +
-        `${typeIcon} ${displayVal}` +
-        `</span>` +
-        `</div>`
+          `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
+          `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">${parts}</span>` +
+          `</div>`
         : `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="cursor:pointer;" title="Click to tune layer">` +
-        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${typeIcon} ${displayVal}</span>` +
-        `</div>`;
+          `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${parts}</span>` +
+          `</div>`;
     };
 
     const rows = rules.map((r, idx) => {
