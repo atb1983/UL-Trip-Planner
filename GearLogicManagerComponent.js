@@ -326,11 +326,16 @@ const GearLogicManagerComponent = {
           opacity: 0.4;
         }
         .glm-filter-group {
-          display: flex;
-          gap: 8px;
-          align-items: center !important;
-          flex-wrap: nowrap;
-        }
+  display: flex;
+  gap: 8px;
+  align-items: center !important;
+  flex-wrap: nowrap;
+}
+.glm-filter-group > * {
+  height: var(--control-height);
+  display: flex;
+  align-items: center;
+}
         .glm-select-filter {
   display: flex !important;
   align-items: center !important;
@@ -430,6 +435,11 @@ const GearLogicManagerComponent = {
         .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; }
         .logic-table thead tr { background:rgba(255,255,255,0.04); }
         .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
+  height: var(--control-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
         .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.025); vertical-align:middle; white-space:nowrap; }
 
         /* Column widths */
@@ -458,7 +468,8 @@ const GearLogicManagerComponent = {
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
 
         /* ── Action buttons ── */
-        .action-group { display:flex; gap:3px; justify-content:flex-end; align-items:center; }
+        .action-group { display:flex; gap:3px; justify-content:flex-end; align-items:center; height: var(--control-height); }
+.btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height: var(--control-height); height: var(--control-height); }
         .btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height:1; }
         .btn-icon-sm:hover { transform:scale(1.2); }
         .btn-reset-sm { background:${safetyColor}; color:#fff; border:none; font-size:9px; font-weight:900; padding:2px 6px; border-radius:4px; cursor:pointer; transition:filter 0.15s; line-height:1.2; }
