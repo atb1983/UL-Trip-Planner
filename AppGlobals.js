@@ -12,7 +12,7 @@ const CommonUtils = {
    */
   debounce(func, wait) {
     let timeout;
-    return function(...args) {
+    return function (...args) {
       clearTimeout(timeout);
       timeout = setTimeout(() => {
         func.apply(this, args);
@@ -26,9 +26,9 @@ const CommonUtils = {
   normalizeGearName(s) {
     if (!s) return "";
     return s.toString()
-      .replace(APP_CONSTANTS.REGEX.HTML, '') 
-      .replace(APP_CONSTANTS.REGEX.EMOJI, '') 
-      .replace(APP_CONSTANTS.REGEX.GEAR_MODIFIERS, '') 
+      .replace(APP_CONSTANTS.REGEX.HTML, '')
+      .replace(APP_CONSTANTS.REGEX.EMOJI, '')
+      .replace(APP_CONSTANTS.REGEX.GEAR_MODIFIERS, '')
       .replace(/\s+/g, ' ') // Collapse extra whitespace
       .trim()
       .toLowerCase();
@@ -46,10 +46,10 @@ const CommonUtils = {
     const R = 6371; // km
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-              Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
   },
 
@@ -96,7 +96,7 @@ const ServiceRegistry = {
 const InputValidator = {
   validateMissionParams(params) {
     const { cityInput, lat, lon, weatherMode, userWeight, dogWeight, dogComing, userCount, petCount } = params;
-    
+
     const isObject = (typeof cityInput === 'object' && cityInput !== null);
     const locName = isObject ? cityInput.name : cityInput;
     const effectiveLat = isObject ? (cityInput.lat ?? lat) : lat;
@@ -173,16 +173,16 @@ function globalWeatherTooltip(day, forecastSummary) {
     const feel = day.peak?.feel || "--";
 
     detailedTooltip = `<div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; margin-bottom: 8px; display: flex; justify-content: space-between;">` +
-        `<span>${day.weekday} ${day.dateLabel}</span>` +
-        `<span>${dayCondition}</span>` +
+      `<span>${day.weekday} ${day.dateLabel}</span>` +
+      `<span>${dayCondition}</span>` +
       `</div>` +
       `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.HOT}88);">🌡️</span> High: <b>${highVal}°C</b></div>` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.COLD}88);">🧊</span> Low: <b>${lowVal}°C</b></div>` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.WIND.MOD}88);">💨</span> Wind: <b>${windVal}km/h</b></div>` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.RAIN.LOW}88);">🌧️</span> Rain: <b>${rainVal}%</b></div>` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.PURPLE_SOFT}88);">💧</span> Humid: <b>${humVal}%</b></div>` +
-        `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.BLUE_SKY}88);">✨</span> Feel: <b>${feel}</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.HOT}88);">🌡️</span> High: <b>${highVal}°C</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.TEMP.COLD}88);">🧊</span> Low: <b>${lowVal}°C</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.WIND.MOD}88);">💨</span> Wind: <b>${windVal}km/h</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.VISUALIZATION.RAIN.LOW}88);">🌧️</span> Rain: <b>${rainVal}%</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.PURPLE_SOFT}88);">💧</span> Humid: <b>${humVal}%</b></div>` +
+      `<div style="display: flex; align-items: center; gap: 4px;"><span style="filter: drop-shadow(0 0 2px ${THEME.PALETTE.BLUE_SKY}88);">✨</span> Feel: <b>${feel}</b></div>` +
       `</div>`;
   }
   return detailedTooltip + (forecastSummary?.tooltipSection || "");
@@ -216,11 +216,11 @@ const ErrorHandler = {
     let fileName = (e.fileName || (match && match[1]) || "macros").toString();
     const lineNumber = e.lineNumber || (match ? match[2] : "Unknown");
     if (fileName && !fileName.includes('.')) fileName += ".gs";
-    return { 
+    return {
       error: e.message || e.toString(),
       stack: stack, fileName: fileName, lineNumber: lineNumber,
       snippet: "// Source lookup unavailable in refactored build."
-    }; 
+    };
   }
 };
 
@@ -231,7 +231,7 @@ const SessionService = {
     // Server-side persistence disabled. 
     // Params are managed via client-side globalPreferenceManager.
   },
-  
+
   /**
    * Persists the planned mission result to the user's high-speed cache.
    * Includes the gear sync timestamp in the key to ensure data integrity.
@@ -241,7 +241,7 @@ const SessionService = {
       const cache = CacheService.getUserCache();
       const key = this._generateCacheKey(params);
       const data = JSON.stringify(result);
-      
+
       // CacheService limit is 100KB per entry.
       if (data.length < 100000) {
         cache.put(key, data, 21600); // Cache for 6 hours
@@ -311,10 +311,10 @@ const PackingService = {
       const repo = ServiceRegistry.getGearRepository();
       const libraryNames = repo.getSyncedGearNames();
       const baseNames = (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.BASE_GEAR) ? APP_CONSTANTS.BASE_GEAR.map(g => g.name) : [];
-      
+
       const validNormNames = [...libraryNames, ...baseNames].map(n => CommonUtils.normalizeGearName(n));
       const packed = this.getPackedItems();
-      
+
       const cleaned = packed.filter(itemName => {
         const norm = CommonUtils.normalizeGearName(itemName);
         return validNormNames.includes(norm) || APP_CONSTANTS.DYNAMIC_GEAR_KEYWORDS.some(k => norm.includes(k));
@@ -339,7 +339,7 @@ function getGearData(params) {
 
     console.log(`> [RPC] Trip Planning: Loc="${params.cityInput}", Act="${params.activity}", Mode="${params.weatherMode}", Duration="${params.duration}"`);
     const forceDueToUnlock = false; // Logic moved to client process()
-    
+
     if (forceRefresh) {
       console.log("> [RPC] Force refresh requested. Clearing Trip Lock...");
       SessionService.setLocked(false);
@@ -365,7 +365,7 @@ function getGearData(params) {
     // Use client-provided settings and overrides
     const planner = new MissionPlanner(ServiceRegistry.getGearRepository(), params.clientSettings);
     const result = planner.plan(params, forceRefresh || forceDueToUnlock);
-    
+
     if (forceDueToUnlock) {
       result.weatherRefreshedOnUnlock = true;
     }
@@ -383,11 +383,11 @@ function getGearData(params) {
       const w = result.weather;
       result.weather.isNight = (w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0));
     }
-    
+
     // Store in cache for future rapid access
     SessionService.saveResult(params, result);
     return result;
-  } catch(e) {
+  } catch (e) {
     return ErrorHandler.format(e);
   }
 }
@@ -481,7 +481,7 @@ function getLastMissionState() {
 
     if (reanchoredIdx === null) {
       console.log("> [SESSION] Past trip detected. Wiping stale draft.");
-      lastParams = null; 
+      lastParams = null;
     } else if (lastParams.startDate !== 'custom') {
       if (reanchoredIdx !== originalIdx) {
         const shift = parseInt(originalIdx) - parseInt(reanchoredIdx);
@@ -511,7 +511,7 @@ function getLastMissionState() {
   // to ensure the UI can correctly highlight a valid option after a reset.
   let defaultActivity = APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY;
   try {
-     const syncedNames = getSyncedGearNames();
+    const syncedNames = getSyncedGearNames();
     if (syncedNames.length > 0) defaultActivity = syncedNames[0];
   } catch (e) { console.warn("Default activity resolution failed:", e.message); }
 
@@ -549,13 +549,13 @@ function getLastMissionState() {
       };
       inspirationHtml = SituationReportView.renderInspirationCard(choice);
     }
-  } catch (e) { 
-    console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message); 
+  } catch (e) {
+    console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message);
   }
 
   return {
     params: lastParams || defaults,
-    result: lastResult, 
+    result: lastResult,
     isLocked: SessionService.getLocked(),
     deployedAt: SessionService.getDeployedAt(),
     inspirationHtml: inspirationHtml,
@@ -583,9 +583,9 @@ function setMissionLockState(isLocked) {
 
 function clearTripState() { SessionService.clear(); }
 
-function clearLastResult() { 
+function clearLastResult() {
   // No-op: Results are managed via client-side cache and local preference manager.
-} 
+}
 
 /**
  * Clears session state and re-opens the main gear dialog.
@@ -659,7 +659,7 @@ function importFromExcelFallback() {
   try {
     const files = DriveApp.getFilesByName("UL Hiking System.xlsx");
     if (!files.hasNext()) throw new Error("Excel file 'UL Hiking System.xlsx' not found in Drive.");
-    
+
     const excelFile = files.next();
     // Convert Excel to Google Sheets (Temporary)
     const blob = excelFile.getBlob();
@@ -667,23 +667,23 @@ function importFromExcelFallback() {
       title: "[TEMP] Excel Import",
       mimeType: MimeType.GOOGLE_SHEETS
     };
-    
+
     // This uses the Drive API to convert the file
     const tempFile = Drive.Files.insert(resource, blob);
     const tempSs = SpreadsheetApp.openById(tempFile.id);
-    
+
     // Sync logic similar to PackWizard import
     const clothingData = tempSs.getSheetByName(CONFIG.SHEETS.CLOTHING).getDataRange().getValues(); // Uses new CONFIG.SHEETS
     const sleepData = tempSs.getSheetByName(CONFIG.SHEETS.SLEEP).getDataRange().getValues();     // Uses new CONFIG.SHEETS
-    
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    ss.getSheetByName(CONFIG.SHEETS.CLOTHING).clear().getRange(1,1,clothingData.length, clothingData[0].length).setValues(clothingData);
-    ss.getSheetByName(CONFIG.SHEETS.SLEEP).clear().getRange(1,1,sleepData.length, sleepData[0].length).setValues(sleepData);
-    
+    ss.getSheetByName(CONFIG.SHEETS.CLOTHING).clear().getRange(1, 1, clothingData.length, clothingData[0].length).setValues(clothingData);
+    ss.getSheetByName(CONFIG.SHEETS.SLEEP).clear().getRange(1, 1, sleepData.length, sleepData[0].length).setValues(sleepData);
+
     // Cleanup
     Drive.Files.remove(tempFile.id);
     setSyncTimestamp();
-    
+
     return { success: true, message: "Successfully synced from Excel fallback." };
   } catch (e) {
     return ErrorHandler.format(e);
@@ -706,7 +706,7 @@ function getStorageUsage() {
   try {
     let bytes = 0; // User properties are no longer used.
     // Total quota for UserProperties is generally 500KB.
-    const totalQuota = APP_CONSTANTS.SYSTEM_QUOTA_BYTES; 
+    const totalQuota = APP_CONSTANTS.SYSTEM_QUOTA_BYTES;
     const percent = Math.min(100, (bytes / totalQuota) * 100).toFixed(1);
     return { bytes, percent, totalQuota };
   } catch (e) {
@@ -740,7 +740,7 @@ function clearAllCaches() {
     const keys = scriptProps.getKeys();
 
     keys.forEach(key => {
-      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY")  { // preserve important keys
+      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY") { // preserve important keys
         scriptProps.deleteProperty(key);
       }
     });
@@ -787,18 +787,18 @@ function clearSoftCaches() {
 function confirmAndClearAllCaches() {
   const ui = SpreadsheetApp.getUi();
   const usage = getStorageUsage();
-  
+
   // Format bytes for display
-  const sizeStr = usage.bytes > 1024 
-    ? (usage.bytes / 1024).toFixed(2) + " KB" 
+  const sizeStr = usage.bytes > 1024
+    ? (usage.bytes / 1024).toFixed(2) + " KB"
     : usage.bytes + " bytes";
-    
+
   const msg = `This will clear all temporary mission data, cached weather, and system flags.\n\n` +
-              `Current User Storage Usage: ${sizeStr} (${usage.percent}% of quota)\n\n` +
-              `Do you want to proceed with the factory reset?`;
-              
+    `Current User Storage Usage: ${sizeStr} (${usage.percent}% of quota)\n\n` +
+    `Do you want to proceed with the factory reset?`;
+
   const response = ui.alert('🧹 Confirm Factory Reset', msg, ui.ButtonSet.YES_NO);
-  
+
   if (response === ui.Button.YES) {
     const result = clearAllCaches();
     if (result.success) {
@@ -838,7 +838,7 @@ function updateSingleWeightOverride(name, weight, isConsumable, isWorn, category
 }
 
 /**
-function saveUserSettings(settings) { /* Managed Client-side */ 
+function saveUserSettings(settings) { /* Managed Client-side */
 function getUserSettings() { return { ulTarget: 5.0 }; }
 
 /**
@@ -871,7 +871,7 @@ function getAllGearItems() {
 function getGearLibraryFull() {
   try {
     const repo = ServiceRegistry.getGearRepository();
-    const masterGear = repo.getMasterGearValues(); 
+    const masterGear = repo.getMasterGearValues();
     if (!masterGear || masterGear.length < 2) return [];
 
     return masterGear.slice(1).map(row => ({
@@ -902,7 +902,7 @@ function saveCustomItemToLibrary(item) {
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(["Item Name", "Display Name", "Weight", "Category", "Consumable", "Worn", "Icon", "Description", "Temp Range", "Image URL"]);
     }
-    
+
     sheet.appendRow([item.name, item.displayName || '', item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
     return true;
   } catch (e) {
@@ -985,7 +985,7 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
               typeIcon = '🛌'; // Sleep item
             }
             // Consumable icon is not directly determined here, but can be added if needed.
-            
+
             if (cleanName && !alternatives.has(cleanName)) { // Only add if not already present
               alternatives.set(cleanName, { name: cleanName, category: gearCategoryKey, tempRange: tempRange, icon: typeIcon });
             }
@@ -1142,11 +1142,11 @@ function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRef
  */
 function confirmAndMigrateToMongo() {
   const ui = SpreadsheetApp.getUi();
-  const response = ui.alert('🚀 Confirm Database Migration', 
+  const response = ui.alert('🚀 Confirm Database Migration',
     'This will push all current data from "Clothing & Activities", "Sleep System", and "Master Gear" to MongoDB.\n\n' +
-    'Ensure your Node.js server and ngrok tunnel are active.\n\nProceed?', 
+    'Ensure your Node.js server and ngrok tunnel are active.\n\nProceed?',
     ui.ButtonSet.YES_NO);
-    
+
   if (response === ui.Button.YES) {
     const report = migrateToMongoDB();
     ui.alert('Migration Results', report, ui.ButtonSet.OK);
@@ -1193,12 +1193,12 @@ function migrateToMongoDB() {
 function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
   console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`); // New log for entry confirmation
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
-  
+
   // Per UserProperties Policy, favorites must be stored in the browser. 
   // The server now acts as a stateless processor.
-   let favorites = [];
-  
-    // Enrich with distance if user location is known
+  let favorites = [];
+
+  // Enrich with distance if user location is known
   if (lat !== null && lon !== null) {
     favorites.forEach(f => {
       if (f.lat && f.lon) f.distance = CommonUtils.calculateDistance(lat, lon, f.lat, f.lon);
@@ -1217,7 +1217,7 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, categ
   const timestamp = new Date().toLocaleTimeString();
   console.log(`> [NEARBY-SERVER] Discovery Scan Initiated @ ${timestamp}`);
   console.log(`> [NEARBY-SERVER] Params -> Lat: ${lat}, Lon: ${lon}, Radius: ${radius}m, Category: ${category}`);
-  
+
   try {
     if (forceMock === true || forceMock === "true") {
       return getMockNearbySpots(lat, lon);
@@ -1245,9 +1245,9 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, categ
 function fetchOSMNearby(lat, lon, radius, category = 'all') {
   console.log(`> [NEARBY-SERVER] Helper: fetchOSMNearby starting (Radius: ${radius}m)...`);
   try {
-    const effectiveRadius = Math.min(radius, 200000); 
+    const effectiveRadius = Math.min(radius, 200000);
     const geoFilter = `(around:${effectiveRadius},${lat},${lon})`;
-    
+
     let categoryQuery = '';
     if (category === 'nature') {
       categoryQuery = `node${geoFilter}["natural"~"peak|viewpoint|water|volcano"];way${geoFilter}["natural"~"peak|viewpoint|water|volcano"];`;
@@ -1262,7 +1262,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
 
     // Overpass QL: Filtered by area and category
     const query = `[out:json][timeout:30];(${categoryQuery});out center;`;
-    
+
     const url = "https://overpass-api.de/api/interpreter";
     const options = {
       method: "post",
@@ -1290,7 +1290,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
       const name = tags.name || tags.description || "Unnamed Highlight";
       const latVal = e.lat || (e.center ? e.center.lat : null);
       const lonVal = e.lon || (e.center ? e.center.lon : null);
-      
+
       if (!latVal || !lonVal || !tags.name) return null;
 
       // Category Mapping
@@ -1308,7 +1308,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
         name: name,
         lat: parseFloat(latVal),
         lon: parseFloat(lonVal),
-        img: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80", 
+        img: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
         details: `Discovered via OpenStreetMap. Type: ${mainCategory}.`,
         wiki: tags.wikipedia ? `https://en.wikipedia.org/wiki/${tags.wikipedia.replace('en:', '')}` : `https://www.openstreetmap.org/${e.type}/${e.id}`,
         isLocal: true,
@@ -1336,11 +1336,11 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
 function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
   console.log(`> [NEARBY-SERVER] Helper: fetchGooglePlacesNearby starting...`);
   try {
-    const effectiveRadius = Math.min(maxRadius, 50000); 
+    const effectiveRadius = Math.min(maxRadius, 50000);
     // Encode pipes for UrlFetchApp compatibility
     const types = encodeURIComponent("tourist_attraction|park|natural_feature");
     const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lon}&radius=${effectiveRadius}&type=${types}&key=${apiKey}`;
-    
+
     console.log(`> [NEARBY-SERVER] Dispatching Google Places Request (Radius: ${effectiveRadius}m)`);
     const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
     if (response.getResponseCode() !== 200) {
@@ -1367,7 +1367,7 @@ function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
       if (distKm < minRadius / 1000) return null;
 
       const photoRef = p.photos && p.photos.length > 0 ? p.photos[0].photo_reference : null;
-      const imgUrl = photoRef 
+      const imgUrl = photoRef
         ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=600&photoreference=${photoRef}&key=${apiKey}`
         : "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
 
@@ -1382,9 +1382,9 @@ function fetchGooglePlacesNearby(lat, lon, maxRadius, minRadius, apiKey) {
         priority: p.rating ? Math.round(p.rating * 2) : 0
       };
     });
-  } catch (e) { 
+  } catch (e) {
     console.error(`> [NEARBY-SERVER] Google Places Helper Failed: ${e.message}`);
-    return []; 
+    return [];
   }
 }
 
@@ -1396,7 +1396,7 @@ function fetchWikipediaNearby(lat, lon, radius) {
   // Wikipedia geosearch is strictly capped at 10,000m.
   const effectiveRadius = Math.min(radius, 10000);
   const coordStr = `${Number(lat).toFixed(6)}%7C${Number(lon).toFixed(6)}`;
-  
+
   try {
     const geoUrl = `https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${coordStr}&gsradius=${effectiveRadius}&gslimit=40&format=json`;
     console.log(`> [NEARBY-SERVER] Dispatching Wikipedia Geosearch (Radius: ${effectiveRadius}m)`);
@@ -1405,7 +1405,7 @@ function fetchWikipediaNearby(lat, lon, radius) {
       console.warn(`> [NEARBY-SERVER] Wiki Geo Error: ${geoRes.getResponseCode()}`);
       return [];
     }
-    
+
     const geoData = JSON.parse(geoRes.getContentText());
     const results = geoData.query?.geosearch || [];
     if (results.length === 0) {
@@ -1424,7 +1424,7 @@ function fetchWikipediaNearby(lat, lon, radius) {
 
     return results.map(r => {
       const page = pages[r.pageid] || {};
-      
+
       return {
         name: r.title,
         lat: parseFloat(r.lat),
@@ -1437,9 +1437,9 @@ function fetchWikipediaNearby(lat, lon, radius) {
         category: "Tourist"
       };
     }).filter(i => !!i);
-  } catch (e) { 
+  } catch (e) {
     console.error(`> [NEARBY-SERVER] Wikipedia Helper Failed: ${e.message}`);
-    return []; 
+    return [];
   }
 }
 
@@ -1449,7 +1449,7 @@ function fetchWikipediaNearby(lat, lon, radius) {
 function getMockNearbySpots(lat, lon) {
   return [
     {
-      name: "Mystic Hollow Trail (MOCK)", 
+      name: "Mystic Hollow Trail (MOCK)",
       lat: parseFloat(lat) + 0.015, lon: parseFloat(lon) - 0.02,
       img: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80",
       details: "A legendary mock trail through dense fog and ancient pines.",
@@ -1484,17 +1484,17 @@ function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
   try {
     const locationInfo = (typeof queryOrInfo === 'object' && queryOrInfo !== null) ? queryOrInfo : { name: queryOrInfo, lat, lon };
     console.log(`> [PLACES] Fast-track save initiated for: ${locationInfo.name || 'Unknown'}`);
-    
+
     const validation = validateLocation(locationInfo);
     if (!validation.success) return validation;
 
     const meta = globalEnrichLocationMetadata(validation.name);
     const place = {
-      name: validation.name, 
-      lat: validation.lat, 
+      name: validation.name,
+      lat: validation.lat,
       lon: validation.lon,
-      img: meta.img, 
-      details: meta.details, 
+      img: meta.img,
+      details: meta.details,
       wiki: meta.wiki,
       voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(validation.name)}`
     };
@@ -1512,7 +1512,7 @@ function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
 function getEnrichedRecentLocations(userLat = null, userLon = null) {
   const recents = SessionService.getRecentLocations();
   // Strictly enforce the limit for UI consistency
-  return recents.slice(0, SessionService.MAX_RECENT_LOCATIONS).map(loc => { 
+  return recents.slice(0, SessionService.MAX_RECENT_LOCATIONS).map(loc => {
     let distance = null;
     if (userLat !== null && userLon !== null && loc.lat && loc.lon) {
       distance = CommonUtils.calculateDistance(userLat, userLon, loc.lat, loc.lon);
@@ -1557,31 +1557,31 @@ function validateLocation(queryOrInfo) {
       if (latIn !== null && lonIn !== null) return reverseGeocode(latIn, lonIn);
       throw new Error("Location name is too short.");
     }
-    
+
     // Correct Forward Geocoding: We need name, lat, and lon for a query string.
     const apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
     if (!apiKey) throw new Error("System configuration error: API Key missing.");
 
     // Detect Coordinate Pair
     const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
-    
+
     if (coordMatch) {
       const lat = parseFloat(coordMatch[1]);
       const lon = parseFloat(coordMatch[2]);
-      
+
       // Try to resolve a friendly name for these coordinates
       try {
         const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${apiKey}`;
         const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
         const data = JSON.parse(res.getContentText());
-        
+
         if (res.getResponseCode() === 200 && data && data.length > 0) {
           const loc = data[0];
           const officialName = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
           return { success: true, name: officialName, lat, lon };
         }
       } catch (e) { console.warn("Reverse geocode during validation failed:", e.message); }
-      
+
       return { success: true, name: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, lat, lon };
     }
 
@@ -1597,9 +1597,9 @@ function validateLocation(queryOrInfo) {
 
     const loc = data[0];
     const officialName = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
-    
+
     console.log(`> [BUCKET] Geocode Resolved: "${officialName}" at ${loc.lat}, ${loc.lon}`);
-    
+
     return { success: true, name: officialName, lat: loc.lat, lon: loc.lon };
   } catch (e) {
     console.error(`> [BUCKET] Validation failed for "${query}": ${e.message}`);
@@ -1621,7 +1621,7 @@ function reverseGeocode(latOrInfo, lon = null, query = null) {
     const effectiveLon = isObject ? latOrInfo.lon : lon;
 
     return { success: true, name: result || "Unknown Location", lat, lon: effectiveLon };
-  } catch (e) { 
+  } catch (e) {
     return { success: false, error: e.message };
   }
 }
@@ -1653,7 +1653,7 @@ function globalEnrichLocationMetadata(queryOrInfo) {
   if (!name) return out;
 
   const cleanName = name.split(',')[0].trim(); // "Madrid, ES" -> "Madrid"
-  
+
   try {
     // 1. Primary: DuckDuckGo (Fast, wide coverage)
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanName)}&format=json&no_html=1&skip_disambig=1`;
@@ -1681,7 +1681,7 @@ function globalEnrichLocationMetadata(queryOrInfo) {
         }
       }
     }
-    
+
     // 3. Fallback: Wikipedia Extract (General knowledge)
     if (!out.details) {
       const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(cleanName)}&format=json&exchars=140&origin=*`;
@@ -1699,12 +1699,12 @@ function globalEnrichLocationMetadata(queryOrInfo) {
 
     // 4. Image Logic: Try Wikipedia Page Image if DDG failed
     if (!out.img) out.img = getWikipediaPageImage(cleanName);
-    
+
     // 5. Final Visual Fallback: Premium Nature Image if nothing else found
     if (!out.img) out.img = "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
-    
+
     if (!out.details) out.details = "Regional destination identified for exploration.";
-    
+
     return out;
   } catch (e) { return out; }
 }
@@ -1726,10 +1726,10 @@ function getWikipediaPageImage(queryOrInfo) {
     const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name)}&limit=1&namespace=0&format=json`;
     const searchRes = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
     if (searchRes.getResponseCode() !== 200) return "";
-    
+
     const searchData = JSON.parse(searchRes.getContentText());
     if (!searchData[1] || searchData[1].length === 0) return "";
-    
+
     const bestTitle = searchData[1][0];
 
     // 2. Fetch the primary thumbnail for the discovered title.
@@ -1789,7 +1789,7 @@ function getSavedLocationsHtml(lat = null, lon = null, isSelectionDisabled = fal
   try {
     const places = getFavoritePlaces(lat, lon);
     if (!places.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🌟 Your bucket list is empty. Add locations to start planning!</div>`;
-    
+
     return places.map(p => SituationReportView.renderLocationCard(p, false, isSelectionDisabled)).join('');
   } catch (e) { return `<div style="color:#ff7675;">Failed to load saved locations.</div>`; }
 }
@@ -1801,7 +1801,7 @@ function getNearbyDiscoveryHtml(lat, lon, radius = 10000) {
   try {
     const spots = fetchNearbyLocations(lat, lon, false, radius);
     if (!spots.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🛰️ No landmarks discovered in this sector. Try increasing the radius.</div>`;
-    
+
     return spots.map(s => SituationReportView.renderLocationCard(s, true, false)).join('');
   } catch (e) { return `<div style="color:#ff7675;">Discovery engine offline.</div>`; }
 }
