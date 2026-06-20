@@ -34,6 +34,60 @@
     syncVisibility(); // Initial check
   })();
 </script>
+<script>
+// LiveEditor – simplified toolbar (no drag & drop)
+(function() {
+  document.addEventListener('DOMContentLoaded', initLiveEditor);
+  function initLiveEditor() {
+    const liveEls = document.querySelectorAll('[data-live-edit="true"]');
+    liveEls.forEach(el => {
+      if (getComputedStyle(el).position === 'static' || !getComputedStyle(el).position) {
+        el.style.position = 'relative';
+      }
+      if (!el.querySelector('.live-toolbar')) {
+        const toolbar = document.createElement('div');
+        toolbar.className = 'live-toolbar';
+        toolbar.innerHTML = `
+          <button class="toolbar-btn" title="Add" onclick="liveAdd(this)">➕</button>
+          <button class="toolbar-btn" title="Edit" onclick="liveEdit(this)">✏️</button>
+          <button class="toolbar-btn" title="Delete" onclick="liveDelete(this)">🗑️</button>
+        `;
+        el.appendChild(toolbar);
+      }
+    });
+  }
+  window.liveAdd = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    const type = prompt('Enter element type (e.g., div, p, img)');
+    if (!type) return;
+    const newEl = document.createElement(type);
+    if (type.toLowerCase() === 'img') {
+      const src = prompt('Image URL:');
+      if (src) newEl.src = src;
+      newEl.alt = 'New Image';
+    } else {
+      newEl.textContent = 'New ' + type;
+    }
+    newEl.classList.add('editable');
+    container.appendChild(newEl);
+  };
+  window.liveEdit = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    container.querySelectorAll('.editable').forEach(el => {
+      el.setAttribute('contenteditable', 'true');
+      if (!document.activeElement || document.activeElement === document.body) {
+        el.focus();
+      }
+    });
+  };
+  window.liveDelete = function(btn) {
+    if (confirm('Delete this block?')) {
+      const target = btn.closest('[data-live-edit="true"]');
+      if (target) target.remove();
+    }
+  };
+})();
+</script>
 
 <style>
   #out-location-name {
