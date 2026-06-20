@@ -321,18 +321,20 @@ const GearLogicManagerComponent = {
         .glm-filter-group {
           display: flex;
           gap: 8px;
-          align-items: center;
+          align-items: center !important;
           flex-wrap: nowrap;
         }
         .glm-select-filter {
           display: inline-block !important;
           width: auto !important;
           min-width: 140px;
-          height: 36px;
+          height: 36px !important;
+          line-height: 34px !important;
+          box-sizing: border-box !important;
           background: rgba(0, 0, 0, 0.15);
           border: 1px solid rgba(255, 255, 255, 0.08);
           color: #eee;
-          padding: 0 12px;
+          padding: 0 30px 0 12px !important;
           border-radius: 8px;
           font-size: 12px;
           outline: none;
@@ -357,19 +359,23 @@ const GearLogicManagerComponent = {
           height: 20px;
           background: rgba(255, 255, 255, 0.08);
           margin: 0 4px;
+          align-self: center;
         }
         .glm-filter-btn {
-          height: 36px;
+          height: 36px !important;
+          line-height: 34px !important;
+          box-sizing: border-box !important;
           background: rgba(255, 255, 255, 0.04);
           border: 1px solid rgba(255, 255, 255, 0.08);
           color: #bbb;
-          padding: 0 14px;
+          padding: 0 14px !important;
           border-radius: 8px;
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
-          display: inline-flex;
-          align-items: center;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
           gap: 6px;
           transition: all 0.2s;
           outline: none;
