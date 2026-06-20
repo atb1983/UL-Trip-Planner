@@ -41,19 +41,16 @@ const GearLogicManagerComponent = {
       return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🔥' };                 // Hot
     };
 
-    const getActivityIcon = (activity) => {
+    const getActivityStyles = (activity) => {
       const a = activity.toLowerCase();
-      if (a.includes('hik'))    return '🥾';
-      if (a.includes('trek'))   return '🏔️';
-      if (a.includes('camp'))   return '⛺';
-      if (a.includes('climb'))  return '🧗';
-      if (a.includes('ski'))    return '⛷️';
-      if (a.includes('run'))    return '🏃';
-      if (a.includes('bike') || a.includes('cycl')) return '🚴';
-      if (a.includes('kayak') || a.includes('paddle')) return '🛶';
-      if (a.includes('fish'))   return '🎣';
-      if (a.includes('snow'))   return '🏂';
-      return '🌲';
+      if (a.includes('walk'))   return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
+      if (a.includes('hik'))    return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
+      if (a.includes('run'))    return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
+      if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '🚴' };
+      if (a.includes('trek'))   return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
+      if (a.includes('camp'))   return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
+      if (a.includes('climb'))  return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
+      return { bg: 'rgba(255, 255, 255, 0.05)', border: 'rgba(255, 255, 255, 0.15)', text: '#eee', icon: '🌲' };
     };
 
     const getGearIcon = (val, catKey) => {
@@ -136,8 +133,24 @@ const GearLogicManagerComponent = {
     const rows = rules.map((r, idx) => {
       const isModified = !!r.override;
       const tStyles = getTempStyles(r.temp);
-      const actIcon = getActivityIcon(r.activity);
-      const zebra = idx % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent';
+      const actStyles = getActivityStyles(r.activity);
+      const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+      const cleanActivity = r.activity.replace(emojiRegex, '').trim();
+      
+      let rowBg = 'transparent';
+      const a = r.activity.toLowerCase();
+      if (a.includes('walk'))        rowBg = 'rgba(52, 152, 219, 0.03)';
+      else if (a.includes('hik'))    rowBg = 'rgba(46, 204, 113, 0.03)';
+      else if (a.includes('run'))    rowBg = 'rgba(231, 76, 60, 0.03)';
+      else if (a.includes('bike') || a.includes('cycl')) rowBg = 'rgba(241, 196, 15, 0.02)';
+      else if (a.includes('trek'))   rowBg = 'rgba(155, 89, 182, 0.03)';
+      else if (a.includes('camp'))   rowBg = 'rgba(230, 126, 34, 0.025)';
+      else if (a.includes('climb'))  rowBg = 'rgba(127, 140, 141, 0.025)';
+      else rowBg = idx % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent';
+
+      if (isModified) {
+        rowBg = 'rgba(52, 152, 219, 0.09)'; // Highlight modified rows a bit more strongly
+      }
 
       return `
         <tr class="logic-row ${isModified ? 'row-modified' : ''}" 
@@ -148,8 +161,8 @@ const GearLogicManagerComponent = {
             data-temp="${r.temp.toLowerCase()}"
             data-loadout="${r.loadout.toLowerCase()}"
             data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
-            style="background:${isModified ? `${logisticsColor}08` : zebra};">
-          <td class="col-activity"><span class="act-icon">${actIcon}</span> <b style="color:#eee; font-size:12px;">${r.activity}</b></td>
+            style="background:${rowBg};">
+          <td class="col-activity"><span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span></td>
           <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
           <td class="col-active">${renderCell(r, 'active')}</td>
           <td class="col-static">${renderCell(r, 'static')}</td>
@@ -172,35 +185,43 @@ const GearLogicManagerComponent = {
 
     return `
       <div class="glm-toolbar">
-        <div class="glm-search-wrap">
-          <span class="glm-search-icon">🔍</span>
-          <input type="text" id="logic-search" placeholder="Search rules…" 
-                 class="glm-search-input"
-                 onkeyup="window.globalFilterLogicTable(this.value)">
-        </div>
-        <div class="glm-filter-group">
-          <select class="glm-select-filter" id="filter-activity" onchange="window.globalFilterLogicTable()">
-            <option value="">🏷️ All Activities</option>
-            ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
-          </select>
-          <select class="glm-select-filter" id="filter-temp" onchange="window.globalFilterLogicTable()">
-            <option value="">🌡️ All Temperatures</option>
-            ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
-          </select>
-          <select class="glm-select-filter" id="filter-mode" onchange="window.globalFilterLogicTable()">
-            <option value="">📦 All Modes</option>
-            ${uniqueModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
-          </select>
-        </div>
-        <div class="glm-controls">
-          <label class="glm-toggle">
-            <input type="checkbox" id="modified-only-toggle" onchange="window.globalFilterLogicTable(document.getElementById('logic-search').value)">
-            <span class="glm-toggle-label">Modified</span>
-          </label>
-          <div class="glm-stats">
+        <!-- Top Row: Search and Stats -->
+        <div class="glm-toolbar-row glm-top-row">
+          <div class="glm-search-wrap">
+            <span class="glm-search-icon">🔍</span>
+            <input type="text" id="logic-search" placeholder="Search rules…" 
+                   class="glm-search-input"
+                   onkeyup="window.globalFilterLogicTable(this.value)">
+          </div>
+          <div class="glm-stats-wrap">
             <span class="glm-stat-total">${rules.length} rules</span>
             <span class="glm-stat-dot">·</span>
             <span class="glm-stat-custom" style="color:${strategyColor}">${modifiedCount} custom</span>
+          </div>
+        </div>
+        
+        <!-- Bottom Row: Filters and Toggle -->
+        <div class="glm-toolbar-row glm-bottom-row">
+          <div class="glm-filter-group">
+            <select class="glm-select-filter" id="filter-activity" onchange="window.globalFilterLogicTable()">
+              <option value="">🏷️ All Activities</option>
+              ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
+            </select>
+            <select class="glm-select-filter" id="filter-temp" onchange="window.globalFilterLogicTable()">
+              <option value="">🌡️ All Temperatures</option>
+              ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
+            </select>
+            <select class="glm-select-filter" id="filter-mode" onchange="window.globalFilterLogicTable()">
+              <option value="">📦 All Modes</option>
+              ${uniqueModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
+            </select>
+            
+            <div class="glm-divider-vertical"></div>
+            
+            <input type="checkbox" id="modified-only-toggle" style="display:none;" onchange="window.globalFilterLogicTable(document.getElementById('logic-search').value)">
+            <button type="button" class="glm-filter-btn" id="modified-toggle-btn" onclick="window.globalToggleModifiedFilter()" title="Show only rules with custom overrides">
+              🛠️ Overrides Only
+            </button>
           </div>
         </div>
       </div>
@@ -228,23 +249,142 @@ const GearLogicManagerComponent = {
       </div>
       <style>
         /* ── GLM Toolbar ── */
-        .glm-toolbar { display:flex; gap:10px; margin-bottom:12px; align-items:center; flex-wrap:wrap; }
-        .glm-search-wrap { position:relative; flex:1; min-width:150px; }
-        .glm-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; opacity:0.4; }
-        .glm-search-input { width:100%; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#fff; padding:8px 10px 8px 30px; border-radius:8px; font-size:12px; outline:none; transition:border-color 0.2s; }
-        .glm-search-input:focus { border-color:${baseColor}; }
-        
-        .glm-filter-group { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-        .glm-select-filter { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#fff; padding:8px 12px; border-radius:8px; font-size:11px; outline:none; cursor:pointer; font-weight:700; transition:border-color 0.2s, background 0.2s; }
-        .glm-select-filter:hover { background:rgba(255,255,255,0.07); border-color:rgba(255,255,255,0.2); }
-        .glm-select-filter:focus { border-color:${baseColor}; }
-        .glm-select-filter option { background:#1a1a1a; color:#eee; }
-
-        .glm-controls { display:flex; align-items:center; gap:12px; margin-left:auto; }
-        .glm-toggle { display:flex; align-items:center; gap:5px; cursor:pointer; }
-        .glm-toggle-label { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; opacity:0.55; }
-        .glm-stats { font-size:10px; font-weight:700; opacity:0.6; white-space:nowrap; }
-        .glm-stat-dot { margin:0 2px; }
+        .glm-toolbar {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          margin-bottom: 16px;
+          background: rgba(255, 255, 255, 0.02);
+          border: 1px solid rgba(255, 255, 255, 0.05);
+          border-radius: 12px;
+          padding: 12px;
+        }
+        .glm-toolbar-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          width: 100%;
+        }
+        .glm-top-row {
+          border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+          padding-bottom: 10px;
+        }
+        .glm-bottom-row {
+          flex-wrap: wrap;
+        }
+        .glm-search-wrap {
+          position: relative;
+          flex: 1;
+        }
+        .glm-search-icon {
+          position: absolute;
+          left: 12px;
+          top: 50%;
+          transform: translateY(-50%);
+          font-size: 14px;
+          opacity: 0.5;
+        }
+        .glm-search-input {
+          width: 100%;
+          height: 38px;
+          background: rgba(0, 0, 0, 0.2);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #fff;
+          padding: 8px 12px 8px 36px;
+          border-radius: 8px;
+          font-size: 13px;
+          outline: none;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .glm-search-input:focus {
+          border-color: ${baseColor};
+          box-shadow: 0 0 0 2px ${baseColor}20;
+          background: rgba(0, 0, 0, 0.3);
+        }
+        .glm-stats-wrap {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 11px;
+          font-weight: 700;
+          opacity: 0.8;
+          background: rgba(255, 255, 255, 0.03);
+          padding: 6px 12px;
+          border-radius: 20px;
+          border: 1px solid rgba(255, 255, 255, 0.05);
+          white-space: nowrap;
+        }
+        .glm-stat-dot {
+          opacity: 0.4;
+        }
+        .glm-filter-group {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          flex-wrap: nowrap;
+        }
+        .glm-select-filter {
+          display: inline-block !important;
+          width: auto !important;
+          min-width: 140px;
+          height: 36px;
+          background: rgba(0, 0, 0, 0.15);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          color: #eee;
+          padding: 0 12px;
+          border-radius: 8px;
+          font-size: 12px;
+          outline: none;
+          cursor: pointer;
+          font-weight: 600;
+          transition: all 0.2s;
+        }
+        .glm-select-filter:hover {
+          background: rgba(255, 255, 255, 0.05);
+          border-color: rgba(255, 255, 255, 0.2);
+        }
+        .glm-select-filter:focus {
+          border-color: ${baseColor};
+          box-shadow: 0 0 0 2px ${baseColor}20;
+        }
+        .glm-select-filter option {
+          background: #1e1e1e;
+          color: #eee;
+        }
+        .glm-divider-vertical {
+          width: 1px;
+          height: 20px;
+          background: rgba(255, 255, 255, 0.08);
+          margin: 0 4px;
+        }
+        .glm-filter-btn {
+          height: 36px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          color: #bbb;
+          padding: 0 14px;
+          border-radius: 8px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          transition: all 0.2s;
+          outline: none;
+        }
+        .glm-filter-btn:hover {
+          background: rgba(255, 255, 255, 0.08);
+          color: #fff;
+          border-color: rgba(255, 255, 255, 0.2);
+        }
+        .glm-filter-btn.active {
+          background: rgba(230, 126, 34, 0.15); /* Match strategyColor (orange) */
+          color: #ff9f43;
+          border-color: rgba(230, 126, 34, 0.4);
+          box-shadow: 0 0 8px rgba(230, 126, 34, 0.15);
+        }
 
         /* ── Table ── */
         .logic-manager-container { border:1px solid rgba(255,255,255,0.06); border-radius:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -275,6 +415,7 @@ const GearLogicManagerComponent = {
 
         /* ── Badges ── */
         .act-icon { font-size:13px; vertical-align:middle; }
+        .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:10px; white-space:nowrap; }
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
 
         /* ── Action buttons ── */
