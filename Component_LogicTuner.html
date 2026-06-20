@@ -167,4 +167,84 @@ function editLogicRuleWithLayer(key, layerKey) {
     .getClothingLogicData(clientOverrides);
 }
 window.editLogicRuleWithLayer = editLogicRuleWithLayer;
+
+window.globalEditLogicRule = function(key, layerKey) {
+  editLogicRuleWithLayer(key, layerKey);
+};
+
+window.globalResetLogicRule = function(key) {
+  resetLogicRule(key);
+};
+
+window.globalCopyLogicRule = function(key) {
+  // Retrieve row matching target key from DOM by ID
+  let row = document.getElementById(`logic-row-${key}`);
+  if (!row) {
+    // If not found directly, try finding within active iframe
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      row = iframe.contentDocument.getElementById(`logic-row-${key}`);
+    }
+  }
+  let copyText = key;
+  if (row) {
+    const active = row.querySelector('.col-active span:last-child')?.innerText || '-';
+    const staticVal = row.querySelector('.col-static span:last-child')?.innerText || '-';
+    const shell = row.querySelector('.col-shell span:last-child')?.innerText || '-';
+    const bottom = row.querySelector('.col-bottom span:last-child')?.innerText || '-';
+    const socks = row.querySelector('.col-socks span:last-child')?.innerText || '-';
+    const shoes = row.querySelector('.col-shoes span:last-child')?.innerText || '-';
+    const gloves = row.querySelector('.col-gloves span:last-child')?.innerText || '-';
+    const acc = row.querySelector('.col-acc span:last-child')?.innerText || '-';
+    const dog = row.querySelector('.col-dog span:last-child')?.innerText || '-';
+    copyText = `Rule context: ${key.toUpperCase()}\n------------------------\n🏃 Active Layer: ${active}\n⛺ Carry Layer:  ${staticVal}\n🛡️ Shell:        ${shell}\n👖 Bottoms:      ${bottom}\n🧦 Socks:        ${socks}\n👟 Shoes:        ${shoes}\n🧤 Gloves:       ${gloves}\n🎒 Accessories:  ${acc}\n🐕 Dog Gear:     ${dog}`;
+  }
+  
+  const copyFn = window.globalCopyToClipboard || (window.parent && window.parent.globalCopyToClipboard);
+  if (copyFn) {
+    copyFn(copyText, "📋 Rule details copied to clipboard!");
+  } else {
+    const textArea = document.createElement("textarea");
+    textArea.value = copyText;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (window.globalShowToast) window.globalShowToast("📋 Rule details copied to clipboard!");
+  }
+};
+
+window.globalFilterLogicTable = function(val) {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  const searchInput = doc.getElementById('logic-search');
+  const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
+  const modifiedOnly = doc.getElementById('modified-only-toggle')?.checked;
+  const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
+  const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
+  const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
+  
+  const rows = doc.querySelectorAll('.logic-row');
+  let visibleCount = 0;
+  rows.forEach(row => {
+    const text = row.getAttribute('data-search') || '';
+    const matchSearch = !query || text.includes(query);
+    const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+    const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
+    const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
+    const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
+    const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode;
+    row.style.display = isVisible ? '' : 'none';
+    if (isVisible) visibleCount++;
+  });
+  const emptyState = doc.getElementById('logic-empty-state');
+  if (emptyState) emptyState.style.display = visibleCount === 0 ? '' : 'none';
+};
+
+window.globalHighlightFilterColumn = function(dropdown) {
+  // Obsolete helper - dropdown filters are in the toolbar now
+};
 </script>
