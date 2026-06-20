@@ -16,29 +16,14 @@ const GearLogicManagerComponent = {
     const thermalColor = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
     const envColor = APP_CONSTANTS.GEAR_CATEGORIES['environment'].color;
 
+    // Shared temperature styling – map label to value then use global helper
+    function getTempValueFromLabel(label) {
+      const match = window.UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
+      return match ? match.val : 'any';
+    }
     const getTempStyles = (temp) => {
-      const matches = temp.match(/-?\d+/g);
-      let n = 10; // default
-      if (matches) {
-        const nums = matches.map(Number);
-        if (nums.length === 2) {
-          n = (nums[0] + nums[1]) / 2; // use average of range
-        } else if (temp.includes('<')) {
-          n = nums[0] - 1; // below value
-        } else if (temp.includes('>')) {
-          n = nums[0] + 1; // above value
-        } else {
-          n = nums[0];
-        }
-      }
-
-      if (n < 0) return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe', icon: '🥶' }; // Freezing
-      if (n < 5) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '❄️' };  // Cold
-      if (n < 9) return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c', icon: '🌬️' };  // Cool
-      if (n < 13) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🌱' };  // Mild
-      if (n < 16) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '⛅' };  // Warmish
-      if (n < 20) return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '☀️' };  // Warm
-      return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🔥' };                 // Hot
+      const val = getTempValueFromLabel(temp);
+      return window.getTempStyles(val);
     };
 
     const getActivityStyles = (activity) => {
