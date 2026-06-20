@@ -1,155 +1,155 @@
 <script>
-/**
- * Component_UnifiedGearDialog.html
- * Encapsulates the multi-step wizard for adding and editing trip-specific gear items.
- */
+  /**
+   * Component_UnifiedGearDialog.html
+   * Encapsulates the multi-step wizard for adding and editing trip-specific gear items.
+   */
 
-// Global Technical Maps for classification
-const UNIFIED_SECTION_MAP = {
-  'clothing':  { i:'👕', l:'CLOTHING' }, 
-  'dog':       { i:'🐾', l:'PET GEAR' }, 
-  'sleep':     { i:'🛌', l:'SLEEP' }, 
-  'nutrition': { i:'🍎', l:'NUTRITION' }, 
-  'essentials':{ i:'📦', l:'ESSENTIALS' }
-};
+  // Global Technical Maps for classification
+  const UNIFIED_SECTION_MAP = {
+    'clothing': { i: '👕', l: 'CLOTHING' },
+    'dog': { i: '🐾', l: 'PET GEAR' },
+    'sleep': { i: '🛌', l: 'SLEEP' },
+    'nutrition': { i: '🍎', l: 'NUTRITION' },
+    'essentials': { i: '📦', l: 'ESSENTIALS' }
+  };
 
-// Added icons to temperature ranges
-const UNIFIED_TEMP_RANGES = [
-  { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
-  { val: 'gt18', label: '>18º', i: '🔥' },
-  { val: 'range15_18', label: '15–18°C', i: '☀️' },
-  { val: 'range12_15', label: '12–15°C', i: '🍃' },
-  { val: 'range8_12', label: '8–12°C', i: '🌤️' },
-  { val: 'range5_8', label: '5–8°C', i: '🥶' },
-  { val: 'range2_5', label: '2–5°C', i: '❄️' },
-  { val: 'range0_2', label: '0–2°C', i: '🧊' },
-  { val: 'lt0', label: '<0°C', i: '🏔️' }
-];
+  // Added icons to temperature ranges
+  const UNIFIED_TEMP_RANGES = [
+    { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
+    { val: 'gt18', label: '>18º', i: '🔥' },
+    { val: 'range15_18', label: '15–18°C', i: '☀️' },
+    { val: 'range12_15', label: '12–15°C', i: '🍃' },
+    { val: 'range8_12', label: '8–12°C', i: '🌤️' },
+    { val: 'range5_8', label: '5–8°C', i: '🥶' },
+    { val: 'range2_5', label: '2–5°C', i: '❄️' },
+    { val: 'range0_2', label: '0–2°C', i: '🧊' },
+    { val: 'lt0', label: '<0°C', i: '🏔️' }
+  ];
 
-const UNIFIED_SUBCATEGORY_MAP = {
-  'clothing': [
-    { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
-    { id: 'static', i: '🧥', l: 'STATIC' }, { id: 'bottom', i: '👖', l: 'BOTTOM' },
-    { id: 'socks', i: '🧦', l: 'SOCKS' }, { id: 'shoes', i: '👟', l: 'SHOES' },
-    { id: 'gloves', i: '🧤', l: 'GLOVES' }, { id: 'accessories', i: '👓', l: 'ACCESSORIES' },
-    { id: 'extra', i: '➕', l: 'EXTRA' }
-  ],
-  'dog': [
-    { id: 'active', i: '🐾', l: 'ACTIVE' }, { id: 'sleep', i: '💤', l: 'STATIC' },
-    { id: 'extra', i: '➕', l: 'EXTRA' }
-  ],
-  'sleep': [
-    { id: 'tent', i: '⛺', l: 'SHELTER' }, { id: 'pad', i: '📏', l: 'PAD' },
-    { id: 'bag', i: '🛌', l: 'BAG' }, { id: 'base', i: '👕', l: 'BASE' },
-    { id: 'acc', i: '🧣', l: 'ACCESSORIES' }
-  ],
-  'nutrition': [
-    { id: 'water', i: '💧', l: 'WATER' }, { id: 'food', i: '🍎', l: 'FOOD' },
-    { id: 'electrolytes', i: '⚡', l: 'ELECTRO' }
-  ],
-  'essentials': [
-    { id: 'base', i: '⚙️', l: 'BASE GEAR' }, { id: 'safety', i: '🩹', l: 'SAFETY' },
-    { id: 'other', i: '📦', l: 'OTHER' }
-  ]
-};
+  const UNIFIED_SUBCATEGORY_MAP = {
+    'clothing': [
+      { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
+      { id: 'static', i: '🧥', l: 'STATIC' }, { id: 'bottom', i: '👖', l: 'BOTTOM' },
+      { id: 'socks', i: '🧦', l: 'SOCKS' }, { id: 'shoes', i: '👟', l: 'SHOES' },
+      { id: 'gloves', i: '🧤', l: 'GLOVES' }, { id: 'accessories', i: '👓', l: 'ACCESSORIES' },
+      { id: 'extra', i: '➕', l: 'EXTRA' }
+    ],
+    'dog': [
+      { id: 'active', i: '🐾', l: 'ACTIVE' }, { id: 'sleep', i: '💤', l: 'STATIC' },
+      { id: 'extra', i: '➕', l: 'EXTRA' }
+    ],
+    'sleep': [
+      { id: 'tent', i: '⛺', l: 'SHELTER' }, { id: 'pad', i: '📏', l: 'PAD' },
+      { id: 'bag', i: '🛌', l: 'BAG' }, { id: 'base', i: '👕', l: 'BASE' },
+      { id: 'acc', i: '🧣', l: 'ACCESSORIES' }
+    ],
+    'nutrition': [
+      { id: 'water', i: '💧', l: 'WATER' }, { id: 'food', i: '🍎', l: 'FOOD' },
+      { id: 'electrolytes', i: '⚡', l: 'ELECTRO' }
+    ],
+    'essentials': [
+      { id: 'base', i: '⚙️', l: 'BASE GEAR' }, { id: 'safety', i: '🩹', l: 'SAFETY' },
+      { id: 'other', i: '📦', l: 'OTHER' }
+    ]
+  };
 
-window._unifiedState = {
-  mode: 'create', // 'view', 'edit', 'create'
-  currentStep: 1,
-  sourceEl: null,
-  data: {
-    id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
-    brand: '', 
-    temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
-    section: 'essentials',
-    isUL: false,
-    unit: 'kg', // 'kg' or 'g'
-    isRec: false, logicKey: '', logicType: '', logicSection: '',
-    selectedTempRange: 'any' // Initialize selected temp range
-  },
-  activeAutocompleteItem: -1
-};
-
-function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = null) {
-  if (event) event.stopPropagation();
-  
-  // 1. Initialize State
   window._unifiedState = {
-    mode: mode, // 'view', 'edit', 'create'
-    currentStep: mode === 'create' ? 1 : 3, // Skip to details for editing
-    sourceEl: (source instanceof HTMLElement) ? source : null,
+    mode: 'create', // 'view', 'edit', 'create'
+    currentStep: 1,
+    sourceEl: null,
     data: {
       id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
       brand: '',
       temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
-      section: sectionKey || 'essentials',
+      section: 'essentials',
       isUL: false,
-      unit: 'kg',
-      isRec: false, logicKey: '', logicType: '', logicSection: sectionKey,
+      unit: 'kg', // 'kg' or 'g'
+      isRec: false, logicKey: '', logicType: '', logicSection: '',
       selectedTempRange: 'any' // Initialize selected temp range
     },
     activeAutocompleteItem: -1
   };
 
-  // 2. Hydrate Data
-  if (window._unifiedState.sourceEl) {
-    const el = window._unifiedState.sourceEl;
-    const d = window._unifiedState.data;
-    d.name = el.getAttribute('data-name') || '';
-    d.displayName = el.getAttribute('data-display-name') || '';
-    d.weight = parseFloat(el.getAttribute('data-weight') || 0);
-    d.category = el.getAttribute('data-category') || 'Other';
-    d.type = el.getAttribute('data-worn') === 'true' ? 'worn' : (el.getAttribute('data-cons') === 'true' ? 'cons' : 'carry');
-    d.isRec = el.getAttribute('data-rec') === 'true';
-    d.imgUrl = el.getAttribute('data-img') || '';
-    d.icon = el.getAttribute('data-icon') || '📦';
-    d.desc = el.getAttribute('data-desc') || '';
-    d.isUL = el.getAttribute('data-ul') === 'true';
-    d.temp = el.getAttribute('data-temp') || '';
-    d.id = el.getAttribute('data-custom-id') || '';
-    d.selectedTempRange = el.getAttribute('data-temp') || 'any'; // Initialize selected temp range
-    d.brand = el.getAttribute('data-brand') || '';
-    d.logicKey = el.getAttribute('data-logic-key') || '';
-    d.logicType = el.getAttribute('data-logic-type') || '';
-    d.logicSection = el.getAttribute('data-section') || '';
-    // If editing an existing item, try to find its saved section
-    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-    const saved = items.find(i => (d.id && i.id === d.id) || i.name === d.name);
-    if (saved?.section) d.section = saved.section;
+  function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = null) {
+    if (event) event.stopPropagation();
 
-  } else if (mode === 'edit' && source?.id) {
-    const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-    const item = items.find(i => i.id === source.id);
-    if (item) {
-      window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'), section: item.section || 'essentials' };
+    // 1. Initialize State
+    window._unifiedState = {
+      mode: mode, // 'view', 'edit', 'create'
+      currentStep: mode === 'create' ? 1 : 3, // Skip to details for editing
+      sourceEl: (source instanceof HTMLElement) ? source : null,
+      data: {
+        id: '', name: '', displayName: '', weight: 0, category: 'Other', type: 'carry',
+        brand: '',
+        temp: '', imgUrl: '', desc: '', sync: false, icon: '📦',
+        section: sectionKey || 'essentials',
+        isUL: false,
+        unit: 'kg',
+        isRec: false, logicKey: '', logicType: '', logicSection: sectionKey,
+        selectedTempRange: 'any' // Initialize selected temp range
+      },
+      activeAutocompleteItem: -1
+    };
+
+    // 2. Hydrate Data
+    if (window._unifiedState.sourceEl) {
+      const el = window._unifiedState.sourceEl;
+      const d = window._unifiedState.data;
+      d.name = el.getAttribute('data-name') || '';
+      d.displayName = el.getAttribute('data-display-name') || '';
+      d.weight = parseFloat(el.getAttribute('data-weight') || 0);
+      d.category = el.getAttribute('data-category') || 'Other';
+      d.type = el.getAttribute('data-worn') === 'true' ? 'worn' : (el.getAttribute('data-cons') === 'true' ? 'cons' : 'carry');
+      d.isRec = el.getAttribute('data-rec') === 'true';
+      d.imgUrl = el.getAttribute('data-img') || '';
+      d.icon = el.getAttribute('data-icon') || '📦';
+      d.desc = el.getAttribute('data-desc') || '';
+      d.isUL = el.getAttribute('data-ul') === 'true';
+      d.temp = el.getAttribute('data-temp') || '';
+      d.id = el.getAttribute('data-custom-id') || '';
+      d.selectedTempRange = el.getAttribute('data-temp') || 'any'; // Initialize selected temp range
+      d.brand = el.getAttribute('data-brand') || '';
+      d.logicKey = el.getAttribute('data-logic-key') || '';
+      d.logicType = el.getAttribute('data-logic-type') || '';
+      d.logicSection = el.getAttribute('data-section') || '';
+      // If editing an existing item, try to find its saved section
+      const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+      const saved = items.find(i => (d.id && i.id === d.id) || i.name === d.name);
+      if (saved?.section) d.section = saved.section;
+
+    } else if (mode === 'edit' && source?.id) {
+      const items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+      const item = items.find(i => i.id === source.id);
+      if (item) {
+        window._unifiedState.data = { ...window._unifiedState.data, ...item, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'), section: item.section || 'essentials' };
+      }
     }
-  }
 
-  if (mode === 'create') {
-    window._unifiedState.data.logicSection = sectionKey;
-    if (['clothing', 'dog'].includes(sectionKey)) window._unifiedState.data.type = 'worn';
-    else if (sectionKey === 'sleep') window._unifiedState.data.type = 'carry';
-    else if (sectionKey === 'nutrition') window._unifiedState.data.type = 'cons';
-  }
+    if (mode === 'create') {
+      window._unifiedState.data.logicSection = sectionKey;
+      if (['clothing', 'dog'].includes(sectionKey)) window._unifiedState.data.type = 'worn';
+      else if (sectionKey === 'sleep') window._unifiedState.data.type = 'carry';
+      else if (sectionKey === 'nutrition') window._unifiedState.data.type = 'cons';
+    }
 
-  window._renderUnifiedDialog();
-};
+    window._renderUnifiedDialog();
+  };
 
-window._renderUnifiedDialog = function() {
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  const s = window._unifiedState;
-  const d = s.data;
-  
-  // 0. Library Match Indicator
-  const isKnownMatch = window.cachedRichGearLibrary?.some(i => i.name.toLowerCase() === d.name.toLowerCase());
-  const matchIcon = isKnownMatch ? '<span style="color:#2ecc71; margin-left:8px;" title="Matches Library Entry">💎</span>' : '';
+  window._renderUnifiedDialog = function () {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    const s = window._unifiedState;
+    const d = s.data;
 
-  // 1. Mission Alignment Logic: Identify if gear matches the CURRENT trip forecast
-  let isTempAligned = false;
-  const tripTemp = lastApiResult?.tempUsed;
-  if (tripTemp !== undefined) {
-    const rangeMatch = UNIFIED_TEMP_RANGES.find(r => {
+    // 0. Library Match Indicator
+    const isKnownMatch = window.cachedRichGearLibrary?.some(i => i.name.toLowerCase() === d.name.toLowerCase());
+    const matchIcon = isKnownMatch ? '<span style="color:#2ecc71; margin-left:8px;" title="Matches Library Entry">💎</span>' : '';
+
+    // 1. Mission Alignment Logic: Identify if gear matches the CURRENT trip forecast
+    let isTempAligned = false;
+    const tripTemp = lastApiResult?.tempUsed;
+    if (tripTemp !== undefined) {
+      const rangeMatch = UNIFIED_TEMP_RANGES.find(r => {
         if (r.val === 'any') return false;
         if (r.val === 'gt18' && tripTemp > 18) return true;
         if (r.val === 'range15_18' && tripTemp >= 15 && tripTemp <= 18) return true;
@@ -160,37 +160,37 @@ window._renderUnifiedDialog = function() {
         if (r.val === 'range0_2' && tripTemp >= 0 && tripTemp < 2) return true;
         if (r.val === 'lt0' && tripTemp < 0) return true;
         return false;
-    });
-    if (rangeMatch && d.selectedTempRange === rangeMatch.val) isTempAligned = true;
-    if (d.selectedTempRange === 'any') isTempAligned = true;
-  }
-  
-  // 2. Benchmarking: Impact on Total Pack
-  const totalPackW = parseFloat(lastApiResult?.weight || 0);
-  const impactPct = (totalPackW > 0 && d.weight > 0) ? ((d.weight / totalPackW) * 100).toFixed(1) : 0;
-  const impactColor = impactPct > 15 ? '#ff7675' : (impactPct > 5 ? '#f1c40f' : '#2ecc71');
+      });
+      if (rangeMatch && d.selectedTempRange === rangeMatch.val) isTempAligned = true;
+      if (d.selectedTempRange === 'any') isTempAligned = true;
+    }
 
-  const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
+    // 2. Benchmarking: Impact on Total Pack
+    const totalPackW = parseFloat(lastApiResult?.weight || 0);
+    const impactPct = (totalPackW > 0 && d.weight > 0) ? ((d.weight / totalPackW) * 100).toFixed(1) : 0;
+    const impactColor = impactPct > 15 ? '#ff7675' : (impactPct > 5 ? '#f1c40f' : '#2ecc71');
 
-  modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
+    const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
 
-  const sectionToCatMap = { 'clothing': 'clothing', 'dog': 'dog', 'sleep': 'sleep', 'nutrition': 'nutrition', 'essentials': 'base' };
-  const targetCat = sectionToCatMap[d.section] || 'other';
-  const accentColor = (typeof lastApiResult !== 'undefined' && lastApiResult?.gearCategories?.[targetCat]) ? 
-                      lastApiResult.gearCategories[targetCat].color : 
-                      (targetCat === 'base' ? '#3498db' : (targetCat === 'clothing' ? '#e67e22' : '#95a5a6'));
+    modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
-  const displayImg = d.imgUrl || 'https://images.unsplash.com/photo-1512418490979-92798ccc1380?auto=format&fit=crop&w=300&q=60';
+    const sectionToCatMap = { 'clothing': 'clothing', 'dog': 'dog', 'sleep': 'sleep', 'nutrition': 'nutrition', 'essentials': 'base' };
+    const targetCat = sectionToCatMap[d.section] || 'other';
+    const accentColor = (typeof lastApiResult !== 'undefined' && lastApiResult?.gearCategories?.[targetCat]) ?
+      lastApiResult.gearCategories[targetCat].color :
+      (targetCat === 'base' ? '#3498db' : (targetCat === 'clothing' ? '#e67e22' : '#95a5a6'));
 
-  const sectionMap = UNIFIED_SECTION_MAP;
-  const currentSec = sectionMap[d.section] || sectionMap['essentials'];
-  const subMap = UNIFIED_SUBCATEGORY_MAP[d.section] || [];
-  const currentSub = subMap.find(sub => sub.id === d.logicType) || subMap[0] || { i: '⚙️', l: 'TYPE' };
+    const displayImg = d.imgUrl || 'https://images.unsplash.com/photo-1512418490979-92798ccc1380?auto=format&fit=crop&w=300&q=60';
 
-  const logIcon = d.type === 'carry' ? '🎒' : (d.type === 'worn' ? '👕' : '🍶');
-  const logLabel = d.type === 'carry' ? 'PACKED' : (d.type === 'worn' ? 'WORN' : 'CONSUME');
+    const sectionMap = UNIFIED_SECTION_MAP;
+    const currentSec = sectionMap[d.section] || sectionMap['essentials'];
+    const subMap = UNIFIED_SUBCATEGORY_MAP[d.section] || [];
+    const currentSub = subMap.find(sub => sub.id === d.logicType) || subMap[0] || { i: '⚙️', l: 'TYPE' };
 
-  let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
+    const logIcon = d.type === 'carry' ? '🎒' : (d.type === 'worn' ? '👕' : '🍶');
+    const logLabel = d.type === 'carry' ? 'PACKED' : (d.type === 'worn' ? 'WORN' : 'CONSUME');
+
+    let html = `<div class="unified-editor-container" style="padding: 10px 15px;">
 
     <div class="editor-card-preview" style="border-top: 5px solid ${accentColor}; border-radius: 20px; background: linear-gradient(180deg, rgba(30,30,30,0.9) 0%, rgba(10,10,10,1) 100%);">
        
@@ -351,94 +351,94 @@ window._renderUnifiedDialog = function() {
     </div>
   </div>`;
 
-  modalBody.innerHTML = html;
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-}
-window._renderUnifiedDialog = _renderUnifiedDialog;
-
-function _promptForImageUrl() {
-  const d = window._unifiedState.data;
-  const newUrl = prompt("Enter Technical Image URL (HTTPS required):", d.imgUrl);
-  if (newUrl !== null) {
-    d.imgUrl = newUrl.trim();
-    window._renderUnifiedDialog();
+    modalBody.innerHTML = html;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
   }
-}
-window._promptForImageUrl = _promptForImageUrl;
+  window._renderUnifiedDialog = _renderUnifiedDialog;
 
-function _syncDataFromInputs() {
-  const d = window._unifiedState.data;
-  d.name = document.getElementById('unified-name')?.value || d.name;
-  d.displayName = document.getElementById('unified-display-name')?.value || '';
-  d.desc = document.getElementById('unified-desc')?.value || d.desc;
-  d.selectedTempRange = document.getElementById('unified-temp-range')?.value || 'any'; // Capture selected temp range
-  d.sync = document.getElementById('unified-sync')?.checked || false;
-}
-
-function _submitUnifiedItem(keepOpen = false) { // Internal helper
-  _syncDataFromInputs();
-  const d = window._unifiedState.data;
-  if (!d.name.trim()) return alert("Item Name is required.");
-
-  const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-  const newItem = { 
-    id: d.id || 'custom_' + Date.now(), 
-    name: d.name, displayName: d.displayName, weight: d.weight, 
-    brand: d.brand,
-    isWorn: d.type === 'worn',
-    isConsumable: d.type === 'cons', category: d.category, 
-    logicType: d.logicType,
-    isUL: d.isUL,
-    imgUrl: d.imgUrl, desc: d.desc, icon: d.icon, unit: d.unit,
-    section: d.section || 'essentials'
-  };
-  if (['clothing', 'dog', 'sleep'].includes(d.section)) newItem.tempRange = d.selectedTempRange; // Only save tempRange if relevant
-
-  if (d.id) {
-    const idx = customItems.findIndex(i => i.id === d.id);
-    if (idx > -1) customItems[idx] = newItem;
-  } else { customItems.push(newItem); }
-
-  localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
-  if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
-
-  if (!keepOpen) closeWebAppModal();
-  window.process(false, true, localStorage.getItem('last_active_tab') || 'gear');
-  showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
-}
-window._submitUnifiedItem = _submitUnifiedItem; // Expose if needed, but typically not with '_' prefix.
-
-function _deleteUnifiedItem(id, name) { // Internal helper
-  if (!confirm(`Remove "${name}" from this trip?`)) return;
-  let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
-  items = items.filter(i => i.id !== id);
-  localStorage.setItem('custom_gear_items', JSON.stringify(items));
-  
-  globalCloseWebAppModal();
-  window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
-  globalShowToast(`Removed ${name}`);
-}
-window._deleteUnifiedItem = _deleteUnifiedItem; // Expose if needed, but typically not with '_' prefix.
-
-function _handleUnifiedNameInput(val) { // Internal helper
-  const dropdown = document.getElementById('unified-autocomplete');
-  if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
-    if (dropdown) dropdown.classList.add('hidden');
-    return;
+  function _promptForImageUrl() {
+    const d = window._unifiedState.data;
+    const newUrl = prompt("Enter Technical Image URL (HTTPS required):", d.imgUrl);
+    if (newUrl !== null) {
+      d.imgUrl = newUrl.trim();
+      window._renderUnifiedDialog();
+    }
   }
-  const query = val.toLowerCase();
-  window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => _isFuzzyMatch(query, i.name));
+  window._promptForImageUrl = _promptForImageUrl;
 
-  // Check if an exact match is already present in the input field
-  const currentNameInput = document.getElementById('unified-name');
-  const isExactMatchInInput = currentNameInput && currentNameInput.value.toLowerCase() === query;
-
-  if (window._currentUnifiedMatches.length === 0 || isExactMatchInInput) {
-    if (dropdown) dropdown.classList.add('hidden');
-    return;
+  function _syncDataFromInputs() {
+    const d = window._unifiedState.data;
+    d.name = document.getElementById('unified-name')?.value || d.name;
+    d.displayName = document.getElementById('unified-display-name')?.value || '';
+    d.desc = document.getElementById('unified-desc')?.value || d.desc;
+    d.selectedTempRange = document.getElementById('unified-temp-range')?.value || 'any'; // Capture selected temp range
+    d.sync = document.getElementById('unified-sync')?.checked || false;
   }
 
-  const itemsHtml = window._currentUnifiedMatches.map((m, idx) => `
+  function _submitUnifiedItem(keepOpen = false) { // Internal helper
+    _syncDataFromInputs();
+    const d = window._unifiedState.data;
+    if (!d.name.trim()) return alert("Item Name is required.");
+
+    const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    const newItem = {
+      id: d.id || 'custom_' + Date.now(),
+      name: d.name, displayName: d.displayName, weight: d.weight,
+      brand: d.brand,
+      isWorn: d.type === 'worn',
+      isConsumable: d.type === 'cons', category: d.category,
+      logicType: d.logicType,
+      isUL: d.isUL,
+      imgUrl: d.imgUrl, desc: d.desc, icon: d.icon, unit: d.unit,
+      section: d.section || 'essentials'
+    };
+    if (['clothing', 'dog', 'sleep'].includes(d.section)) newItem.tempRange = d.selectedTempRange; // Only save tempRange if relevant
+
+    if (d.id) {
+      const idx = customItems.findIndex(i => i.id === d.id);
+      if (idx > -1) customItems[idx] = newItem;
+    } else { customItems.push(newItem); }
+
+    localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
+    if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
+
+    if (!keepOpen) closeWebAppModal();
+    window.process(false, true, localStorage.getItem('last_active_tab') || 'gear');
+    showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
+  }
+  window._submitUnifiedItem = _submitUnifiedItem; // Expose if needed, but typically not with '_' prefix.
+
+  function _deleteUnifiedItem(id, name) { // Internal helper
+    if (!confirm(`Remove "${name}" from this trip?`)) return;
+    let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
+    items = items.filter(i => i.id !== id);
+    localStorage.setItem('custom_gear_items', JSON.stringify(items));
+
+    globalCloseWebAppModal();
+    window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+    globalShowToast(`Removed ${name}`);
+  }
+  window._deleteUnifiedItem = _deleteUnifiedItem; // Expose if needed, but typically not with '_' prefix.
+
+  function _handleUnifiedNameInput(val) { // Internal helper
+    const dropdown = document.getElementById('unified-autocomplete');
+    if (!val || val.length < 2 || !window.cachedRichGearLibrary) {
+      if (dropdown) dropdown.classList.add('hidden');
+      return;
+    }
+    const query = val.toLowerCase();
+    window._currentUnifiedMatches = window.cachedRichGearLibrary.filter(i => _isFuzzyMatch(query, i.name));
+
+    // Check if an exact match is already present in the input field
+    const currentNameInput = document.getElementById('unified-name');
+    const isExactMatchInInput = currentNameInput && currentNameInput.value.toLowerCase() === query;
+
+    if (window._currentUnifiedMatches.length === 0 || isExactMatchInInput) {
+      if (dropdown) dropdown.classList.add('hidden');
+      return;
+    }
+
+    const itemsHtml = window._currentUnifiedMatches.map((m, idx) => `
     <div class="autocomplete-item" data-idx="${idx}" onclick="window._selectUnifiedLibraryItem(${idx})">
       <span style="font-size:18px;">${m.icon}</span>
       <div style="display:flex; flex-direction:column; gap:2px; flex:1;">
@@ -448,7 +448,7 @@ function _handleUnifiedNameInput(val) { // Internal helper
       <span class="item-meta">${m.weight.toFixed(3)}kg</span>
     </div>`).join('');
 
-  dropdown.innerHTML = `
+    dropdown.innerHTML = `
     <div class="autocomplete-header">[ SYSTEM QUERY: "${val.toUpperCase()}" ]</div>
     <div class="autocomplete-scroll-area">${itemsHtml}</div>
     <div class="autocomplete-footer">
@@ -457,234 +457,244 @@ function _handleUnifiedNameInput(val) { // Internal helper
       <span style="color: var(--accent);">MATCHES: ${window._currentUnifiedMatches.length}</span>
     </div>
   `;
-    
-  dropdown.classList.remove('hidden');
-  // Reset active item on new input
-  window._unifiedState.activeAutocompleteItem = -1;
-}
-window._handleUnifiedNameInput = _handleUnifiedNameInput;
 
-function _selectUnifiedLibraryItem(idx) {
-  const item = window._currentUnifiedMatches[idx];
-  if (!item) return;
-
-  const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
-  const emojiMatch = item.name.match(emojiRegex);
-  const cleanName = item.name.replace(emojiRegex, '').trim();
-  const detectedIcon = (emojiMatch && emojiMatch.length > 0) ? emojiMatch[emojiMatch.length - 1] : (item.icon || '📦');
-
-  window._unifiedState.data = {
-    ...window._unifiedState.data,
-    name: cleanName,
-    displayName: item.displayName || '',
-    weight: item.weight,
-    icon: detectedIcon,
-    category: item.category, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'),
-    imgUrl: item.imgUrl || '', desc: item.desc || '', temp: item.tempRange || '', selectedTempRange: item.tempRange || 'any'
-  };
-  window._renderUnifiedDialog();
-  document.getElementById('unified-autocomplete').classList.add('hidden'); // Hide dropdown after selection
-}
-window._selectUnifiedLibraryItem = _selectUnifiedLibraryItem;
-
-// Fuzzy matching utility
-function _isFuzzyMatch(query, targetName) {
-  const q = query.toLowerCase().trim();
-  const t = targetName.toLowerCase().trim();
-
-  if (q.length === 0 || t.length === 0) return false;
-
-  // 1. Direct substring match (e.g., "sock" in "merino socks")
-  if (t.includes(q)) return true;
-
-  // 2. All words in query are present in target (e.g., "merino sock" in "merino wool socks")
-  const queryWords = q.split(/\s+/).filter(word => word.length > 0);
-  if (queryWords.length > 0 && queryWords.every(word => t.includes(word))) {
-    return true;
-  }
-
-  // 3. Simple character-by-character comparison with a small tolerance for mismatches
-  // This helps with minor typos like "soks" vs "socks"
-  if (Math.abs(q.length - t.length) <= 2) { // Allow up to 2 character difference in length
-    let mismatches = 0;
-    for (let i = 0; i < Math.min(q.length, t.length); i++) {
-      if (q[i] !== t[i]) {
-        mismatches++;
-      }
-    }
-    if (mismatches <= 1) return true; // Allow up to 1 mismatch for short strings
-  }
-
-  return false;
-}
-
-function _handleAutocompleteKeydown(event) {
-  const dropdown = document.getElementById('unified-autocomplete');
-  if (dropdown.classList.contains('hidden')) return;
-
-  const items = Array.from(dropdown.querySelectorAll('.autocomplete-item'));
-  if (items.length === 0) return;
-
-  if (event.key === 'ArrowDown') {
-    event.preventDefault();
-    window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem + 1) % items.length;
-    _highlightAutocompleteItem(items);
-  } else if (event.key === 'ArrowUp') {
-    event.preventDefault();
-    window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem - 1 + items.length) % items.length;
-    _highlightAutocompleteItem(items);
-  } else if (event.key === 'Enter') {
-    event.preventDefault();
-    if (window._unifiedState.activeAutocompleteItem > -1) {
-      items[window._unifiedState.activeAutocompleteItem].click();
-    } else {
-      // If no item is highlighted, but Enter is pressed, treat it as manual input
-      dropdown.classList.add('hidden');
-    }
-  } else if (event.key === 'Escape') {
-    event.preventDefault();
-    dropdown.classList.add('hidden');
+    dropdown.classList.remove('hidden');
+    // Reset active item on new input
     window._unifiedState.activeAutocompleteItem = -1;
   }
-}
+  window._handleUnifiedNameInput = _handleUnifiedNameInput;
 
-function _highlightAutocompleteItem(items) {
-  items.forEach((item, idx) => {
-    item.classList.toggle('active', idx === window._unifiedState.activeAutocompleteItem);
-    if (idx === window._unifiedState.activeAutocompleteItem) {
-      item.scrollIntoView({ block: 'nearest' });
+  function _selectUnifiedLibraryItem(idx) {
+    const item = window._currentUnifiedMatches[idx];
+    if (!item) return;
+
+    const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+    const emojiMatch = item.name.match(emojiRegex);
+    const cleanName = item.name.replace(emojiRegex, '').trim();
+    const detectedIcon = (emojiMatch && emojiMatch.length > 0) ? emojiMatch[emojiMatch.length - 1] : (item.icon || '📦');
+
+    window._unifiedState.data = {
+      ...window._unifiedState.data,
+      name: cleanName,
+      displayName: item.displayName || '',
+      weight: item.weight,
+      icon: detectedIcon,
+      category: item.category, type: item.isWorn ? 'worn' : (item.isConsumable ? 'cons' : 'carry'),
+      imgUrl: item.imgUrl || '', desc: item.desc || '', temp: item.tempRange || '', selectedTempRange: item.tempRange || 'any'
+    };
+    window._renderUnifiedDialog();
+    document.getElementById('unified-autocomplete').classList.add('hidden'); // Hide dropdown after selection
+  }
+  window._selectUnifiedLibraryItem = _selectUnifiedLibraryItem;
+
+  // Fuzzy matching utility
+  function _isFuzzyMatch(query, targetName) {
+    const q = query.toLowerCase().trim();
+    const t = targetName.toLowerCase().trim();
+
+    if (q.length === 0 || t.length === 0) return false;
+
+    // 1. Direct substring match (e.g., "sock" in "merino socks")
+    if (t.includes(q)) return true;
+
+    // 2. All words in query are present in target (e.g., "merino sock" in "merino wool socks")
+    const queryWords = q.split(/\s+/).filter(word => word.length > 0);
+    if (queryWords.length > 0 && queryWords.every(word => t.includes(word))) {
+      return true;
     }
-  });
-}
 
-// Function to check and display image load status
-function _checkImageLoadStatus() {
-  const d = window._unifiedState.data;
-  const badge = document.getElementById('image-status-badge');
-  if (!badge) return;
+    // 3. Simple character-by-character comparison with a small tolerance for mismatches
+    // This helps with minor typos like "soks" vs "socks"
+    if (Math.abs(q.length - t.length) <= 2) { // Allow up to 2 character difference in length
+      let mismatches = 0;
+      for (let i = 0; i < Math.min(q.length, t.length); i++) {
+        if (q[i] !== t[i]) {
+          mismatches++;
+        }
+      }
+      if (mismatches <= 1) return true; // Allow up to 1 mismatch for short strings
+    }
 
-  badge.classList.add('hidden'); // Hide by default
-  badge.classList.remove('valid', 'broken'); // Clear previous states
-
-  if (!d.imgUrl || d.imgUrl.trim() === "") {
-    return; // No URL, no badge
+    return false;
   }
 
-  // Basic URL format validation
-  if (!window.globalIsValidUrl(d.imgUrl)) {
-    badge.innerHTML = '🚫 INVALID URL';
-    badge.classList.add('broken');
-    badge.classList.remove('hidden');
-    return;
+  function _handleAutocompleteKeydown(event) {
+    const dropdown = document.getElementById('unified-autocomplete');
+    if (dropdown.classList.contains('hidden')) return;
+
+    const items = Array.from(dropdown.querySelectorAll('.autocomplete-item'));
+    if (items.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem + 1) % items.length;
+      _highlightAutocompleteItem(items);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      window._unifiedState.activeAutocompleteItem = (window._unifiedState.activeAutocompleteItem - 1 + items.length) % items.length;
+      _highlightAutocompleteItem(items);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (window._unifiedState.activeAutocompleteItem > -1) {
+        items[window._unifiedState.activeAutocompleteItem].click();
+      } else {
+        // If no item is highlighted, but Enter is pressed, treat it as manual input
+        dropdown.classList.add('hidden');
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      dropdown.classList.add('hidden');
+      window._unifiedState.activeAutocompleteItem = -1;
+    }
   }
 
-  const img = new Image();
-  img.onload = () => {
-    badge.innerHTML = '✅ VALID';
-    badge.classList.add('valid');
-    badge.classList.remove('hidden');
-  };
-  img.onerror = () => {
-    badge.innerHTML = '❌ BROKEN';
-    badge.classList.add('broken');
-    badge.classList.remove('hidden');
-  };
-  img.src = d.imgUrl;
-}
-
-function _handleSectionAutoCategory(val) { // Internal helper
-  const s = window._unifiedState;
-  const mapping = {
-    'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing', sub: 'active' },
-    'dog': { cat: 'Clothing', icon: '🐶', type: 'worn', section: 'dog', sub: 'active' },
-    'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep', sub: 'tent' },
-    'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition', sub: 'water' },
-    'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials', sub: 'base' }
-  };
-
-  if (mapping[val]) {
-    s.data.category = mapping[val].cat;
-    s.data.icon = mapping[val].icon;
-    s.data.type = mapping[val].type;
-    s.data.section = mapping[val].section;
-    s.data.logicType = mapping[val].sub;
-    s.data.selectedTempRange = 'any'; // Reset temp range to default when section changes
+  function _highlightAutocompleteItem(items) {
+    items.forEach((item, idx) => {
+      item.classList.toggle('active', idx === window._unifiedState.activeAutocompleteItem);
+      if (idx === window._unifiedState.activeAutocompleteItem) {
+        item.scrollIntoView({ block: 'nearest' });
+      }
+    });
   }
-  window._renderUnifiedDialog();
-};
 
-// New function to handle temperature range selection
-function _handleTempRangeSelection(val, icon, label) {
-  const s = window._unifiedState;
-  s.data.selectedTempRange = val;
-  s.data.temp = val; // Keep temp in sync with selectedTempRange
-  
-  // Re-render to update the mission alignment glow
-  window._renderUnifiedDialog();
-}
-window._handleTempRangeSelection = _handleTempRangeSelection;
+  // Function to check and display image load status
+  function _checkImageLoadStatus() {
+    const d = window._unifiedState.data;
+    const badge = document.getElementById('image-status-badge');
+    if (!badge) return;
 
-window._closeAllUnifiedGrids = function() {
-  const selectors = ['.cat-picker-grid', '.icon-picker-grid', '.weight-slider-floating', '.autocomplete-dropdown'];
-  selectors.forEach(sel => {
-    document.querySelectorAll(sel).forEach(el => el.classList.add('hidden'));
-  });
-};
+    badge.classList.add('hidden'); // Hide by default
+    badge.classList.remove('valid', 'broken'); // Clear previous states
 
-window._toggleUnifiedGrid = function(event, id) {
-  if (event) event.stopPropagation();
-  const el = document.getElementById(id);
-  if (!el) return;
-  const isHidden = el.classList.contains('hidden');
-  window._closeAllUnifiedGrids();
-  if (isHidden) el.classList.remove('hidden');
-};
+    if (!d.imgUrl || d.imgUrl.trim() === "") {
+      return; // No URL, no badge
+    }
 
-if (!window._unifiedDialogListenerAttached) {
-  document.addEventListener('click', function(e) {
-    if (!e.target.closest('.metadata-badge') && 
-        !e.target.closest('.cat-picker-grid') && 
-        !e.target.closest('.editable-icon-trigger') && 
+    // Basic URL format validation
+    if (!window.globalIsValidUrl(d.imgUrl)) {
+      badge.innerHTML = '🚫 INVALID URL';
+      badge.classList.add('broken');
+      badge.classList.remove('hidden');
+      return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      badge.innerHTML = '✅ VALID';
+      badge.classList.add('valid');
+      badge.classList.remove('hidden');
+    };
+    img.onerror = () => {
+      badge.innerHTML = '❌ BROKEN';
+      badge.classList.add('broken');
+      badge.classList.remove('hidden');
+    };
+    img.src = d.imgUrl;
+  }
+
+  function _handleSectionAutoCategory(val) { // Internal helper
+    const s = window._unifiedState;
+    const mapping = {
+      'clothing': { cat: 'Clothing', icon: '🧥', type: 'worn', section: 'clothing', sub: 'active' },
+      'dog': { cat: 'Clothing', icon: '🐶', type: 'worn', section: 'dog', sub: 'active' },
+      'sleep': { cat: 'Sleep', icon: '🛌', type: 'carry', section: 'sleep', sub: 'tent' },
+      'nutrition': { cat: 'Nutrition', icon: '🍎', type: 'cons', section: 'nutrition', sub: 'water' },
+      'essentials': { cat: 'Base Gear', icon: '📦', type: 'carry', section: 'essentials', sub: 'base' }
+    };
+
+    if (mapping[val]) {
+      s.data.category = mapping[val].cat;
+      s.data.icon = mapping[val].icon;
+      s.data.type = mapping[val].type;
+      s.data.section = mapping[val].section;
+      s.data.logicType = mapping[val].sub;
+      s.data.selectedTempRange = 'any'; // Reset temp range to default when section changes
+    }
+    window._renderUnifiedDialog();
+  };
+
+  // New function to handle temperature range selection
+  function _handleTempRangeSelection(val, icon, label) {
+    const s = window._unifiedState;
+    s.data.selectedTempRange = val;
+    s.data.temp = val; // Keep temp in sync with selectedTempRange
+
+    // Re-render to update the mission alignment glow
+    window._renderUnifiedDialog();
+  }
+  window._handleTempRangeSelection = _handleTempRangeSelection;
+
+  window._closeAllUnifiedGrids = function () {
+    const selectors = ['.cat-picker-grid', '.icon-picker-grid', '.weight-slider-floating', '.autocomplete-dropdown'];
+    selectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => el.classList.add('hidden'));
+    });
+  };
+
+  window._toggleUnifiedGrid = function (event, id) {
+    if (event) event.stopPropagation();
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isHidden = el.classList.contains('hidden');
+    window._closeAllUnifiedGrids();
+    if (isHidden) el.classList.remove('hidden');
+  };
+
+  if (!window._unifiedDialogListenerAttached) {
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.metadata-badge') &&
+        !e.target.closest('.cat-picker-grid') &&
+        !e.target.closest('.editable-icon-trigger') &&
         !e.target.closest('.icon-picker-grid') &&
-        !e.target.closest('.weight-trigger') && 
+        !e.target.closest('.weight-trigger') &&
         !e.target.closest('.weight-slider-floating')) {
-      window._closeAllUnifiedGrids();
-    }
-  });
-  window._unifiedDialogListenerAttached = true;
-}
+        window._closeAllUnifiedGrids();
+      }
+    });
+    window._unifiedDialogListenerAttached = true;
+  }
 
 </script>
 
 <style>
-  .unified-editor-container { animation: tabFadeIn 0.4s ease-out; }
-  
+  .unified-editor-container {
+    animation: tabFadeIn 0.4s ease-out;
+  }
+
   .editor-card-preview {
     /* Existing styles */
     /* background: rgba(255,255,255,0.04); */
     padding: 20px;
     border-radius: 16px;
-    box-shadow: 0 15px 50px rgba(0,0,0,0.7);
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.7);
     /* border: 1px solid rgba(255,255,255,0.12); */
     position: relative;
     overflow: hidden;
     /* background-image: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 100%); */
 
     /* Wireframe Theme */
-    background: linear-gradient(180deg, rgba(10,10,10,0.95) 0%, rgba(0,0,0,0.98) 100%);
-    border: 1px solid var(--accent); /* Emphasize border with accent color */
-    box-shadow: 0 0 20px rgba(52, 152, 219, 0.3); /* Subtle glow */
-    background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHZpZXdCb3g9IjAgMCAyMCAyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiM0NDQ0NDQiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMjAgMTAuOTk5NzY2N0wxMCAyMEwwIDEwLjk5OTc2NjcgTDEwIDAgWiIvPjwvZz48L2c+PC9zdmc+'); /* Subtle grid pattern */
+    background: linear-gradient(180deg, rgba(10, 10, 10, 0.95) 0%, rgba(0, 0, 0, 0.98) 100%);
+    border: 1px solid var(--accent);
+    /* Emphasize border with accent color */
+    box-shadow: 0 0 20px rgba(52, 152, 219, 0.3);
+    /* Subtle glow */
+    background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHZpZXdCb3g9IjAgMCAyMCAyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiM0NDQ0NDQiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMjAgMTAuOTk5NzY2N0wxMCAyMEwwIDEwLjk5OTc2NjcgTDEwIDAgWiIvPjwvZz48L2c+PC9zdmc+');
+    /* Subtle grid pattern */
     background-size: 20px 20px;
     background-repeat: repeat;
     transition: border-top-color 0.4s ease, background 0.4s ease;
   }
 
   .card-input-name {
-    width: 100%; 
-    font-size: 18px; font-weight: 800; color: #fff !important;
-    text-transform: uppercase; letter-spacing: 1px;
-    padding: 10px 12px; outline: none; /* Existing styles */
+    width: 100%;
+    font-size: 18px;
+    font-weight: 800;
+    color: #fff !important;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 10px 12px;
+    outline: none;
+    /* Existing styles */
     /* background-color: rgba(255, 255, 255, 0.05) !important; */
     /* border: 1px solid rgba(255, 255, 255, 0.1) !important; */
     border-radius: 8px;
@@ -692,13 +702,17 @@ if (!window._unifiedDialogListenerAttached) {
     margin-bottom: 5px;
 
     /* Wireframe Theme */
-    background-color: rgba(0,0,0,0.4) !important;
+    background-color: rgba(0, 0, 0, 0.4) !important;
     border: 1px solid rgba(52, 152, 219, 0.3) !important;
     box-shadow: inset 0 0 5px rgba(52, 152, 219, 0.1);
-    font-family: 'Consolas', monospace; /* Techy font */
-    text-transform: none; /* Allow normal casing for names */
-    letter-spacing: 0; /* Normal letter spacing */
+    font-family: 'Consolas', monospace;
+    /* Techy font */
+    text-transform: none;
+    /* Allow normal casing for names */
+    letter-spacing: 0;
+    /* Normal letter spacing */
   }
+
   .card-input-name:focus {
     /* Existing styles */
     /* background-color: rgba(255, 255, 255, 0.1) !important; */
@@ -709,25 +723,56 @@ if (!window._unifiedDialogListenerAttached) {
     border-color: var(--accent) !important;
     box-shadow: 0 0 15px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(52, 152, 219, 0.2);
   }
-  .card-input-name::placeholder { color: rgba(255, 255, 255, 0.2); }
+
+  .card-input-name::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+  }
+
   .card-input-nickname {
-    width: 100%; background: transparent; border: none;
-    font-size: 13px; color: var(--accent); font-weight: 700;
-    margin-top: 2px; outline: none; border-bottom: 1px solid transparent;
+    width: 100%;
+    background: transparent;
+    border: none;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-top: 2px;
+    outline: none;
+    border-bottom: 1px solid transparent;
     transition: border-color 0.2s;
   }
-  .card-input-nickname:focus { border-bottom-color: rgba(52, 152, 219, 0.2); }
-  .card-input-nickname::placeholder { color: rgba(52, 152, 219, 0.3); font-weight: normal; }
 
-  .card-input-name:focus { border-color: rgba(255,255,255,0.2); }
-  .card-input-name::placeholder { color: #333; }
+  .card-input-nickname:focus {
+    border-bottom-color: rgba(52, 152, 219, 0.2);
+  }
+
+  .card-input-nickname::placeholder {
+    color: rgba(52, 152, 219, 0.3);
+    font-weight: normal;
+  }
+
+  .card-input-name:focus {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .card-input-name::placeholder {
+    color: #333;
+  }
 
   .card-input-desc {
-    width: 100%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
-    font-size: 12px; color: #aaa; font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-    padding: 10px; outline: none; resize: none; line-height: 1.4; border-radius: 8px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 12px;
+    color: #aaa;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    padding: 10px;
+    outline: none;
+    resize: none;
+    line-height: 1.4;
+    border-radius: 8px;
     transition: border-color 0.3s ease, box-shadow 0.3s ease;
   }
+
   .card-input-desc:focus {
     border-color: rgba(52, 152, 219, 0.4);
     box-shadow: 0 0 10px rgba(52, 152, 219, 0.1);
@@ -735,162 +780,404 @@ if (!window._unifiedDialogListenerAttached) {
   }
 
   .editable-icon-trigger {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: rgba(255,255,255,0.05);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 24px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
-    transition: all 0.2s; position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.2s;
+    position: relative;
   }
-  .editable-icon-trigger:hover { background: rgba(255,255,255,0.1); transform: scale(1.05); }
+
+  .editable-icon-trigger:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: scale(1.05);
+  }
 
   .icon-picker-grid {
-    position: absolute; top: 110%; left: 0; width: 220px;
-    background: #1a1a1a; border: 1px solid #444; border-radius: 12px;
-    padding: 10px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
-    z-index: 1000; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    position: absolute;
+    top: 110%;
+    left: 0;
+    width: 220px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    z-index: 1000;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
   }
-  .icon-picker-grid span { cursor: pointer; font-size: 20px; text-align: center; padding: 5px; border-radius: 6px; transition: background 0.2s; }
-  .icon-picker-grid span:hover { background: rgba(255,255,255,0.1); }
+
+  .icon-picker-grid span {
+    cursor: pointer;
+    font-size: 20px;
+    text-align: center;
+    padding: 5px;
+    border-radius: 6px;
+    transition: background 0.2s;
+  }
+
+  .icon-picker-grid span:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
 
   .tappable-image-view {
-    width: 60px; height: 60px; border-radius: 12px;
-    background-size: cover; background-position: center;
-    border: 1px solid rgba(255,255,255,0.1);
-    cursor: pointer; position: relative; overflow: hidden;
-    transition: all 0.2s; flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    background-size: cover;
+    background-position: center;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+    flex-shrink: 0;
   }
+
   .image-action-overlay {
-    position: absolute; inset: 0; background: rgba(0,0,0,0.5);
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    opacity: 0; transition: opacity 0.2s; border-radius: 12px;
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    border-radius: 12px;
   }
+
   .image-action-overlay span {
-    width: 24px; height: 24px; background: rgba(255,255,255,0.15);
-    border: 1px solid rgba(255,255,255,0.2); border-radius: 5px;
-    display: flex; align-items: center;
-    justify-content: center; font-size: 11px; cursor: pointer; transition: all 0.2s;
+    width: 24px;
+    height: 24px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
   }
-  .image-action-overlay span:hover { background: var(--accent); color: #fff; transform: scale(1.1); }
-  .tappable-image-view:hover .image-action-overlay { opacity: 1; }
-  .tappable-image-view:hover { transform: scale(1.05); border-color: var(--accent); }
+
+  .image-action-overlay span:hover {
+    background: var(--accent);
+    color: #fff;
+    transform: scale(1.1);
+  }
+
+  .tappable-image-view:hover .image-action-overlay {
+    opacity: 1;
+  }
+
+  .tappable-image-view:hover {
+    transform: scale(1.05);
+    border-color: var(--accent);
+  }
 
   .metadata-badge {
-    padding: 5px 12px; border-radius: 8px; font-size: 9px; font-weight: 800; 
-    cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); color: rgba(255,255,255,0.7);
-    background: rgba(255,255,255,0.06); display: flex; align-items: center;
-    border: 1px solid rgba(255,255,255,0.15); text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    color: rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
   }
-  .metadata-badge:hover { background: rgba(255,255,255,0.12); color: #fff; transform: translateY(-1px); border-color: rgba(255,255,255,0.3); }
-  .metadata-badge.ul-active { color: #f1c40f; border-color: rgba(241, 196, 15, 0.4); background: rgba(241, 196, 15, 0.1); }
-  .metadata-badge.sync-active { color: #2ecc71; border-color: rgba(46, 204, 113, 0.4); background: rgba(46, 204, 113, 0.1); }
-  .metadata-badge.aligned-active { border-color: rgba(46, 204, 113, 0.5); background: rgba(46, 204, 113, 0.15); box-shadow: 0 0 12px rgba(46, 204, 113, 0.25); color: #2ecc71; }
-  .unit-toggle .active { background: var(--accent) !important; color: #fff; }
+
+  .metadata-badge:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    transform: translateY(-1px);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .metadata-badge.ul-active {
+    color: #f1c40f;
+    border-color: rgba(241, 196, 15, 0.4);
+    background: rgba(241, 196, 15, 0.1);
+  }
+
+  .metadata-badge.sync-active {
+    color: #2ecc71;
+    border-color: rgba(46, 204, 113, 0.4);
+    background: rgba(46, 204, 113, 0.1);
+  }
+
+  .metadata-badge.aligned-active {
+    border-color: rgba(46, 204, 113, 0.5);
+    background: rgba(46, 204, 113, 0.15);
+    box-shadow: 0 0 12px rgba(46, 204, 113, 0.25);
+    color: #2ecc71;
+  }
+
+  .unit-toggle .active {
+    background: var(--accent) !important;
+    color: #fff;
+  }
 
   .cat-picker-grid {
-    position: absolute; top: 110%; left: 0; width: 160px;
-    background: #1a1a1a; border: 1px solid #444; border-radius: 8px;
-    padding: 5px; z-index: 1000; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    position: absolute;
+    top: 110%;
+    left: 0;
+    width: 160px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 5px;
+    z-index: 1000;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
   }
-  .cat-picker-grid div { padding: 8px 12px; font-size: 11px; cursor: pointer; color: #ccc; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
-  .cat-picker-grid div:hover { background: rgba(255,255,255,0.05); color: #fff; }
-  .cat-picker-grid div span { font-size: 16px; opacity: 0.7; }
 
-  .weight-slider-ux { position: relative; }
-  .weight-trigger {
-    background: rgba(0,0,0,0.5); padding: 8px 16px; border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.15); cursor: pointer;
-    display: flex; align-items: baseline; gap: 4px; transition: all 0.2s;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+  .cat-picker-grid div {
+    padding: 8px 12px;
+    font-size: 11px;
+    cursor: pointer;
+    color: #ccc;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  .weight-trigger:hover { background: rgba(52, 152, 219, 0.15); border-color: var(--accent); transform: scale(1.02); }
-  .weight-trigger span { font-family: 'monospace'; font-size: 22px; font-weight: 900; color: var(--accent); letter-spacing: -1px; }
-  .weight-trigger small { font-size: 10px; font-weight: 900; color: #666; letter-spacing: 1px; }
+
+  .cat-picker-grid div:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+  }
+
+  .cat-picker-grid div span {
+    font-size: 16px;
+    opacity: 0.7;
+  }
+
+  .weight-slider-ux {
+    position: relative;
+  }
+
+  .weight-trigger {
+    background: rgba(0, 0, 0, 0.5);
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    cursor: pointer;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    transition: all 0.2s;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  .weight-trigger:hover {
+    background: rgba(52, 152, 219, 0.15);
+    border-color: var(--accent);
+    transform: scale(1.02);
+  }
+
+  .weight-trigger span {
+    font-family: 'monospace';
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: -1px;
+  }
+
+  .weight-trigger small {
+    font-size: 10px;
+    font-weight: 900;
+    color: #666;
+    letter-spacing: 1px;
+  }
 
   .weight-slider-floating {
-    position: absolute; bottom: 120%; right: 0; width: 180px;
-    background: #111; border: 1px solid #444; border-radius: 12px;
-    padding: 12px; z-index: 1100; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    position: absolute;
+    bottom: 120%;
+    right: 0;
+    width: 180px;
+    background: #111;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 12px;
+    z-index: 1100;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
     animation: tabFadeIn 0.2s ease-out;
   }
+
   .weight-slider-floating input[type="range"] {
-    -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px;
-    background: #333; outline: none; margin: 10px 0;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #333;
+    outline: none;
+    margin: 10px 0;
   }
+
   .weight-slider-floating input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
-    background: var(--accent); cursor: pointer; border: 2px solid #fff;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid #fff;
     box-shadow: 0 0 10px rgba(52, 152, 219, 0.5);
   }
 
   .btn-save-hero {
-    flex: 1; height: 52px; background: #2ecc71; border: none; border-radius: 14px;
-    color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1.5px; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4); transition: all 0.2s ease;
+    flex: 1;
+    height: 52px;
+    background: #2ecc71;
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4);
+    transition: all 0.2s ease;
   }
-  .btn-save-hero:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 8px 25px rgba(46, 204, 113, 0.5); }
+
+  .btn-save-hero:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.1);
+    box-shadow: 0 8px 25px rgba(46, 204, 113, 0.5);
+  }
+
   .btn-delete-icon {
-    width: 50px; background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3);
-    color: #ff7675; border-radius: 12px; cursor: pointer; font-size: 18px;
+    width: 50px;
+    background: rgba(231, 76, 60, 0.1);
+    border: 1px solid rgba(231, 76, 60, 0.3);
+    color: #ff7675;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 18px;
   }
+
   .card-dropdown {
     width: 100%;
     padding: 10px 15px;
     border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.1);
-    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.3);
     color: #eee;
     font-size: 14px;
     margin-top: 5px;
   }
 
   .autocomplete-dropdown {
-    position: absolute; top: calc(100% + 5px); left: 0; right: 0;
-    background: #050505 !important; border: 1px solid var(--accent);
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    background: #050505 !important;
+    border: 1px solid var(--accent);
     border-radius: 4px;
-    z-index: 2000; max-height: 320px;
-    box-shadow: 0 15px 50px rgba(0,0,0,0.9), 0 0 15px rgba(52, 152, 219, 0.2);
+    z-index: 2000;
+    max-height: 320px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.9), 0 0 15px rgba(52, 152, 219, 0.2);
     font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-    display: flex; flex-direction: column;
+    display: flex;
+    flex-direction: column;
   }
+
   .autocomplete-header {
     background: rgba(52, 152, 219, 0.15);
-    padding: 6px 12px; font-size: 9px; font-weight: 900;
-    color: var(--accent); letter-spacing: 1px;
+    padding: 6px 12px;
+    font-size: 9px;
+    font-weight: 900;
+    color: var(--accent);
+    letter-spacing: 1px;
     border-bottom: 1px solid rgba(52, 152, 219, 0.3);
   }
+
   .autocomplete-footer {
-    background: #000; padding: 6px 12px; font-size: 8px; color: #555;
-    border-top: 1px solid #222; display: flex; justify-content: space-between;
+    background: #000;
+    padding: 6px 12px;
+    font-size: 8px;
+    color: #555;
+    border-top: 1px solid #222;
+    display: flex;
+    justify-content: space-between;
     font-weight: 800;
   }
-  .autocomplete-scroll-area { max-height: 240px; overflow-y: auto; }
+
+  .autocomplete-scroll-area {
+    max-height: 240px;
+    overflow-y: auto;
+  }
 
   .autocomplete-item {
-    padding: 10px 12px; border-bottom: 1px solid #111;
-    cursor: pointer; display: flex; align-items: center; gap: 12px;
-    font-size: 13px; transition: all 0.1s ease;
+    padding: 10px 12px;
+    border-bottom: 1px solid #111;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    transition: all 0.1s ease;
     border-left: 3px solid transparent;
   }
-  .autocomplete-item:hover, .autocomplete-item.active { 
-    background: rgba(52, 152, 219, 0.2) !important; 
-    color: #fff !important; 
+
+  .autocomplete-item:hover,
+  .autocomplete-item.active {
+    background: rgba(52, 152, 219, 0.2) !important;
+    color: #fff !important;
     border-left-color: var(--accent);
     padding-left: 9px;
   }
 
-  .item-name-code { font-weight: 700; color: #fff; display: block; }
-  .item-sub-code { font-size: 9px; color: #555; font-weight: normal; }
-  .autocomplete-item.active .item-sub-code { color: rgba(52, 152, 219, 0.8); }
-
-  .autocomplete-item .item-meta { 
-    font-size: 11px; color: #444; margin-left: auto; 
-    font-family: monospace; font-weight: 800;
+  .item-name-code {
+    font-weight: 700;
+    color: #fff;
+    display: block;
   }
-  .autocomplete-item.active .item-meta { color: var(--accent); }
+
+  .item-sub-code {
+    font-size: 9px;
+    color: #555;
+    font-weight: normal;
+  }
+
+  .autocomplete-item.active .item-sub-code {
+    color: rgba(52, 152, 219, 0.8);
+  }
+
+  .autocomplete-item .item-meta {
+    font-size: 11px;
+    color: #444;
+    margin-left: auto;
+    font-family: monospace;
+    font-weight: 800;
+  }
+
+  .autocomplete-item.active .item-meta {
+    color: var(--accent);
+  }
 
   /* Custom Scrollbar for Terminal Look */
-  .autocomplete-scroll-area::-webkit-scrollbar { width: 4px; }
-  .autocomplete-scroll-area::-webkit-scrollbar-thumb { background: #333; }
+  .autocomplete-scroll-area::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .autocomplete-scroll-area::-webkit-scrollbar-thumb {
+    background: #333;
+  }
 
   .image-status-badge {
     position: absolute;
@@ -910,10 +1197,12 @@ if (!window._unifiedDialogListenerAttached) {
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
   }
+
   .image-status-badge.valid {
     background: rgba(46, 204, 113, 0.6);
     border-color: rgba(46, 204, 113, 0.8);
   }
+
   .image-status-badge.broken {
     background: rgba(231, 76, 60, 0.6);
     border-color: rgba(231, 76, 60, 0.8);
