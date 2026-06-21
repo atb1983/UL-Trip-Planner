@@ -108,13 +108,14 @@ function loadGearLogicManager() {
     </div>
   `;
   const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+  const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
   google.script.run
     .withSuccessHandler(html => {
       cachedLogicHtml = html;
       container.innerHTML = html;
       window.globalRestoreAllFilters();
     })
-    .getGearLogicHtml(clientOverrides);
+    .getGearLogicHtml(clientOverrides, currentActivity);
 }
 
 window.invalidateLogicCache = function() {
@@ -122,18 +123,224 @@ window.invalidateLogicCache = function() {
 };
 
 function resetLogicRule(key) {
-  if (confirm("Reset this specific logic rule to spreadsheet defaults?")) {
-    const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    delete logicOverrides[key];
-    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-
-    google.script.run
-      .withSuccessHandler(() => {
-        loadGearLogicManager();
-        globalShowToast("Rule reset to default.");
-      })
-      .resetGearOverride('clothing', key);
+  if (!confirm("Reset this specific logic rule to spreadsheet defaults?")) {
+    return;
   }
+
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+
+  let row = doc.getElementById(`logic-row-${key}`);
+  let isSleep = false;
+  if (!row) {
+    row = doc.getElementById(`sleep-logic-row-${key}`);
+    if (row) isSleep = true;
+  }
+  if (!row) {
+    if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
+    return;
+  }
+
+  const overrideKeyToColClass = isSleep ? {
+    pad: 'pad',
+    tent: 'tent',
+    bag: 'bag',
+    base: 'base',
+    accessories: 'sleep-acc',
+    dog: 'sleep-dog'
+  } : {
+    active: 'active',
+    static: 'static',
+    shell: 'shell',
+    bottom: 'bottom',
+    socks: 'socks',
+    shoes: 'shoes',
+    gloves: 'gloves',
+    accessories: 'acc',
+    dogActive: 'dog'
+  };
+
+  const colKeys = Object.keys(overrideKeyToColClass);
+
+  const getGearIcon = (val, catKey) => {
+    const v = (val || "").toLowerCase();
+    const c = (catKey || "").toLowerCase();
+    if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
+    if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
+    if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
+    if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
+    if (v.includes("vest") || v.includes("gilet")) return "🦺";
+    if (v.includes("gaiters")) return "👣";
+    if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
+    if (v.includes("short")) return "🩳";
+    if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
+    if (v.includes("socks") || v.includes("sock")) return "🧦";
+    if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
+    if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
+    if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
+    if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
+    if (v.includes("umbrella")) return "🌂";
+    if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
+    if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
+    if (v.includes("camera") || v.includes("gopro")) return "📷";
+    if (v.includes("map") || v.includes("compass")) return "🗺️";
+    if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
+    if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
+    if (v.includes("pad") || v.includes("mattress")) return "💤";
+    if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
+    if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
+    if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
+    if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
+    if (v.includes("cable") || v.includes("wire")) return "🔌";
+    if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
+    if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
+    if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
+    if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
+    if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
+
+    if (c.includes("socks")) return "🧦";
+    if (c.includes("shoes")) return "👟";
+    if (c.includes("gloves")) return "🧤";
+    if (c.includes("bottom")) return "👖";
+    if (c.includes("accessories")) return "🧣";
+    if (c.includes("dog")) return "🐕";
+    if (c.includes("shell")) return "🛡️";
+
+    const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
+    return isWorn ? '👕' : '🎒';
+  };
+
+  const getItemText = (el) => {
+    const clone = el.cloneNode(true);
+    const actionIcons = clone.querySelector('.gear-action-icons');
+    if (actionIcons) actionIcons.remove();
+    let text = clone.innerText.trim();
+    text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+    return text;
+  };
+
+  const getCellValueFromDOM = (cEl) => {
+    const items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+    return items.length > 0 ? items.join(' + ') : '-';
+  };
+
+  const getCellDefaultValueFromDOM = (cEl) => {
+    const defaultSpan = cEl.querySelector('span[style*="line-through"]');
+    if (defaultSpan) {
+      return defaultSpan.innerText.trim();
+    }
+    return getCellValueFromDOM(cEl);
+  };
+
+  colKeys.forEach(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cell = row.querySelector(`.col-${cClass}`);
+    if (!cell) return;
+
+    const defaultVal = getCellDefaultValueFromDOM(cell);
+
+    const tokens = defaultVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
+    let parts;
+    if (tokens.length === 0 || defaultVal === '-') {
+      parts = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${k}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>`;
+    } else {
+      parts = tokens.map(t => {
+        const icon = getGearIcon(t, k);
+        const name = t.trim();
+        return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${k}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
+               `${icon} ${name}` +
+               `<span class="gear-action-icons">` +
+                 `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+                 `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${k}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+               `</span>` +
+               `</span>`;
+      }).join('<br>');
+    }
+
+    cell.innerHTML = `<div class="cell-gear-wrap">` +
+                     `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>` +
+                     `</div>`;
+  });
+
+  row.setAttribute('data-modified', 'false');
+  row.classList.remove('row-modified');
+
+  let rowBg = '#0b1021';
+  const a = (row.getAttribute('data-activity') || '').toLowerCase();
+  if (isSleep) {
+    const tbody = row.parentNode;
+    const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+    rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+  } else {
+    if (a.includes('walk')) rowBg = '#0c1626';
+    else if (a.includes('hik')) rowBg = '#091c14';
+    else if (a.includes('run')) rowBg = '#220f12';
+    else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+    else if (a.includes('trek')) rowBg = '#140c1d';
+    else if (a.includes('camp')) rowBg = '#1f1309';
+    else if (a.includes('climb')) rowBg = '#15171a';
+  }
+  row.style.background = rowBg;
+
+  const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
+  if (actionsCell) {
+    actionsCell.innerHTML = '';
+  }
+
+  const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
+  if (activityCell) {
+    const badgeCustomized = activityCell.querySelector('.badge-customized');
+    if (badgeCustomized) {
+      badgeCustomized.remove();
+    }
+  }
+
+  const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
+  const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
+  if (customBadgeLabel) {
+    customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
+  }
+
+  const activityStr = row.getAttribute('data-activity') || '';
+  const tempStr = row.getAttribute('data-temp') || '';
+  const loadoutStr = row.getAttribute('data-loadout') || '';
+  const cellValues = colKeys.map(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    return cEl ? getCellValueFromDOM(cEl) : '';
+  }).join(' ');
+  row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
+
+  const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+  delete logicOverrides[key];
+  globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
+  let rootContainer = document.getElementById('logic-manager-root');
+  if (!rootContainer) {
+    const iframeEl = document.querySelector('#modal-body iframe');
+    if (iframeEl) rootContainer = iframeEl.contentDocument.getElementById('logic-manager-root');
+  }
+  if (rootContainer) {
+    cachedLogicHtml = rootContainer.innerHTML;
+  }
+
+  const spinner = doc.getElementById('glm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  google.script.run
+    .withSuccessHandler(() => {
+      if (spinner) spinner.classList.add('hidden');
+      if (typeof window.process === 'function') window.process(true);
+      if (typeof globalShowToast === 'function') globalShowToast("Rule reset to default.");
+    })
+    .withFailureHandler(err => {
+      if (spinner) spinner.classList.add('hidden');
+      console.error("Reset override error:", err);
+    })
+    .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
 }
 
 /**
@@ -143,15 +350,26 @@ function editLogicRule(key) {
   editLogicRuleWithLayer(key, 'active');
 }
 
-function editLogicRuleWithLayer(key, layerKey) {
+function editLogicRuleWithLayer(key, layerKey, isSleep) {
   const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-  google.script.run
-    .withSuccessHandler(rules => {
-      const rule = rules.find(r => r.key === key);
-      if (rule) {
-        let currentClothingObject = {};
-        if (rule.override) {
-          currentClothingObject = rule.override;
+  const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
+
+  const handleRules = rules => {
+    const rule = rules.find(r => r.key === key);
+    if (rule) {
+      let currentClothingObject = {};
+      if (rule.override) {
+        currentClothingObject = rule.override;
+      } else {
+        if (isSleep) {
+          currentClothingObject = {
+            pad: rule.pad || "-",
+            tent: rule.tent || "-",
+            bag: rule.bag || "-",
+            base: rule.base || "-",
+            accessories: rule.accessories || "-",
+            dog: rule.dog || "-"
+          };
         } else {
           currentClothingObject = {
             active: rule.active || "-",
@@ -165,20 +383,32 @@ function editLogicRuleWithLayer(key, layerKey) {
             dogActive: rule.dog || "-"
           };
         }
-        
-        const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
-        window.openLogicTunerModal(rule.key, layerKey, currentValue, currentClothingObject);
-      } else { // No change here
-        globalShowToast("Rule not found for editing.");
       }
-    })
-    .withFailureHandler(globalHandleGlobalError)
-    .getClothingLogicData(clientOverrides);
+      
+      const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
+      window.openLogicTunerModal(rule.key, layerKey, currentValue, currentClothingObject, undefined, isSleep ? 'sleep' : 'clothing');
+    } else {
+      globalShowToast("Rule not found for editing.");
+    }
+  };
+
+  if (isSleep) {
+    google.script.run
+      .withSuccessHandler(handleRules)
+      .withFailureHandler(globalHandleGlobalError)
+      .getSleepLogicData(clientOverrides, currentActivity);
+  } else {
+    google.script.run
+      .withSuccessHandler(handleRules)
+      .withFailureHandler(globalHandleGlobalError)
+      .getClothingLogicData(clientOverrides);
+  }
 }
 window.editLogicRuleWithLayer = editLogicRuleWithLayer;
 
-window.globalEditLogicRule = function(key, layerKey) {
-  editLogicRuleWithLayer(key, layerKey);
+window.globalEditLogicRule = function(key, layerKey, event) {
+  const isSleep = event && event.currentTarget && event.currentTarget.closest('.sleep-tab-content') !== null;
+  editLogicRuleWithLayer(key, layerKey, isSleep);
 };
 
 window.globalResetLogicRule = function(key) {
@@ -232,106 +462,183 @@ window.globalFilterLogicTable = function(val) {
   const searchInput = doc.getElementById('logic-search');
   const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
   const modifiedOnly = doc.getElementById('modified-only-toggle')?.checked;
-  const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
-  const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
-  const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
-  
-  // Layer filters
-  const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
-  const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
-  const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
-  const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
-  const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
-  const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
-  const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
-  const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
-  const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
 
-  // Sync active-filter classes for styling visual feedback
+  const activeTab = doc.querySelector('.glm-tab-btn.active')?.getAttribute('data-tab') || 'clothing';
+
+  // Toggle tab contents visibility
+  const clothingTabContent = doc.querySelector('.clothing-tab-content');
+  const sleepTabContent = doc.querySelector('.sleep-tab-content');
+  if (clothingTabContent && sleepTabContent) {
+    clothingTabContent.classList.toggle('hidden', activeTab !== 'clothing');
+    sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
+  }
+
   const syncClass = (id, value) => {
     const el = doc.getElementById(id);
     if (el) el.classList.toggle('active-filter', !!value);
   };
-  syncClass('filter-activity', actFilter);
-  syncClass('filter-temp', tempFilter);
-  syncClass('filter-active', activeFilter);
-  syncClass('filter-static', staticFilter);
-  syncClass('filter-shell', shellFilter);
-  syncClass('filter-bottom', bottomFilter);
-  syncClass('filter-socks', socksFilter);
-  syncClass('filter-shoes', shoesFilter);
-  syncClass('filter-gloves', glovesFilter);
-  syncClass('filter-acc', accFilterVal);
-  syncClass('filter-dog', dogFilter);
 
-  // Toggle "Clear Filters" button visibility in the toolbar
-  const hasActiveFilter = !!query || !!modifiedOnly || !!actFilter || !!tempFilter || !!modeFilter ||
-                          !!activeFilter || !!staticFilter || !!shellFilter || !!bottomFilter ||
-                          !!socksFilter || !!shoesFilter || !!glovesFilter || !!accFilterVal || !!dogFilter;
+  let hasActiveFilter = !!query || !!modifiedOnly;
+  let visibleCount = 0;
+  const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
+
+  if (activeTab === 'clothing') {
+    const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
+    const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
+    const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
+    const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
+    const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
+    const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
+    const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
+    const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
+    const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
+    const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
+    const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
+    const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
+
+    syncClass('filter-activity', actFilter);
+    syncClass('filter-temp', tempFilter);
+    syncClass('filter-active', activeFilter);
+    syncClass('filter-static', staticFilter);
+    syncClass('filter-shell', shellFilter);
+    syncClass('filter-bottom', bottomFilter);
+    syncClass('filter-socks', socksFilter);
+    syncClass('filter-shoes', shoesFilter);
+    syncClass('filter-gloves', glovesFilter);
+    syncClass('filter-acc', accFilterVal);
+    syncClass('filter-dog', dogFilter);
+
+    if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
+      hasActiveFilter = true;
+    }
+
+    localStorage.setItem('glm-filter-search', query);
+    localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+    localStorage.setItem('glm-filter-activity', actFilter);
+    localStorage.setItem('glm-filter-temp', tempFilter);
+    localStorage.setItem('glm-filter-mode', modeFilter);
+    localStorage.setItem('glm-filter-active', activeFilter);
+    localStorage.setItem('glm-filter-static', staticFilter);
+    localStorage.setItem('glm-filter-shell', shellFilter);
+    localStorage.setItem('glm-filter-bottom', bottomFilter);
+    localStorage.setItem('glm-filter-socks', socksFilter);
+    localStorage.setItem('glm-filter-shoes', shoesFilter);
+    localStorage.setItem('glm-filter-gloves', glovesFilter);
+    localStorage.setItem('glm-filter-acc', accFilterVal);
+    localStorage.setItem('glm-filter-dog', dogFilter);
+
+    if (activeContainer) {
+      const rows = activeContainer.querySelectorAll('.logic-row');
+      rows.forEach(row => {
+        const text = row.getAttribute('data-search') || '';
+        const matchSearch = !query || text.includes(query);
+        const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+        const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
+        const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
+        const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
+        
+        const cellActive = row.querySelector('.col-active')?.innerText?.toLowerCase() || '';
+        const cellStatic = row.querySelector('.col-static')?.innerText?.toLowerCase() || '';
+        const cellShell = row.querySelector('.col-shell')?.innerText?.toLowerCase() || '';
+        const cellBottom = row.querySelector('.col-bottom')?.innerText?.toLowerCase() || '';
+        const cellSocks = row.querySelector('.col-socks')?.innerText?.toLowerCase() || '';
+        const cellShoes = row.querySelector('.col-shoes')?.innerText?.toLowerCase() || '';
+        const cellGloves = row.querySelector('.col-gloves')?.innerText?.toLowerCase() || '';
+        const cellAcc = row.querySelector('.col-acc')?.innerText?.toLowerCase() || '';
+        const cellDog = row.querySelector('.col-dog')?.innerText?.toLowerCase() || '';
+
+        const matchActive = !activeFilter || cellActive.includes(activeFilter);
+        const matchStatic = !staticFilter || cellStatic.includes(staticFilter);
+        const matchShell = !shellFilter || cellShell.includes(shellFilter);
+        const matchBottom = !bottomFilter || cellBottom.includes(bottomFilter);
+        const matchSocks = !socksFilter || cellSocks.includes(socksFilter);
+        const matchShoes = !shoesFilter || cellShoes.includes(shoesFilter);
+        const matchGloves = !glovesFilter || cellGloves.includes(glovesFilter);
+        const matchAcc = !accFilterVal || cellAcc.includes(accFilterVal);
+        const matchDog = !dogFilter || cellDog.includes(dogFilter);
+
+        const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode &&
+                          matchActive && matchStatic && matchShell && matchBottom &&
+                          matchSocks && matchShoes && matchGloves && matchAcc && matchDog;
+        row.style.display = isVisible ? '' : 'none';
+        if (isVisible) visibleCount++;
+      });
+    }
+  } else if (activeTab === 'sleep') {
+    const sleepModeFilter = (doc.getElementById('filter-sleep-mode')?.value || '').toLowerCase();
+    const sleepTempFilter = (doc.getElementById('filter-sleep-temp')?.value || '').toLowerCase();
+    const padFilter = (doc.getElementById('filter-pad')?.value || '').toLowerCase();
+    const tentFilter = (doc.getElementById('filter-tent')?.value || '').toLowerCase();
+    const bagFilter = (doc.getElementById('filter-bag')?.value || '').toLowerCase();
+    const baseFilter = (doc.getElementById('filter-base')?.value || '').toLowerCase();
+    const sleepAccFilterVal = (doc.getElementById('filter-sleep-acc')?.value || '').toLowerCase();
+    const sleepDogFilter = (doc.getElementById('filter-sleep-dog')?.value || '').toLowerCase();
+
+    syncClass('filter-sleep-mode', sleepModeFilter);
+    syncClass('filter-sleep-temp', sleepTempFilter);
+    syncClass('filter-pad', padFilter);
+    syncClass('filter-tent', tentFilter);
+    syncClass('filter-bag', bagFilter);
+    syncClass('filter-base', baseFilter);
+    syncClass('filter-sleep-acc', sleepAccFilterVal);
+    syncClass('filter-sleep-dog', sleepDogFilter);
+
+    if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
+      hasActiveFilter = true;
+    }
+
+    localStorage.setItem('glm-filter-search', query);
+    localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+    localStorage.setItem('glm-filter-sleep-mode', sleepModeFilter);
+    localStorage.setItem('glm-filter-sleep-temp', sleepTempFilter);
+    localStorage.setItem('glm-filter-pad', padFilter);
+    localStorage.setItem('glm-filter-tent', tentFilter);
+    localStorage.setItem('glm-filter-bag', bagFilter);
+    localStorage.setItem('glm-filter-base', baseFilter);
+    localStorage.setItem('glm-filter-sleep-acc', sleepAccFilterVal);
+    localStorage.setItem('glm-filter-sleep-dog', sleepDogFilter);
+
+    if (activeContainer) {
+      const rows = activeContainer.querySelectorAll('.logic-row');
+      rows.forEach(row => {
+        const text = row.getAttribute('data-search') || '';
+        const matchSearch = !query || text.includes(query);
+        const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+        const matchMode = !sleepModeFilter || row.getAttribute('data-loadout') === sleepModeFilter;
+        const matchTemp = !sleepTempFilter || row.getAttribute('data-temp') === sleepTempFilter;
+
+        const cellPad = row.querySelector('.col-pad')?.innerText?.toLowerCase() || '';
+        const cellTent = row.querySelector('.col-tent')?.innerText?.toLowerCase() || '';
+        const cellBag = row.querySelector('.col-bag')?.innerText?.toLowerCase() || '';
+        const cellBase = row.querySelector('.col-base')?.innerText?.toLowerCase() || '';
+        const cellAcc = row.querySelector('.col-sleep-acc')?.innerText?.toLowerCase() || '';
+        const cellDog = row.querySelector('.col-sleep-dog')?.innerText?.toLowerCase() || '';
+
+        const matchPad = !padFilter || cellPad.includes(padFilter);
+        const matchTent = !tentFilter || cellTent.includes(tentFilter);
+        const matchBag = !bagFilter || cellBag.includes(bagFilter);
+        const matchBase = !baseFilter || cellBase.includes(baseFilter);
+        const matchAcc = !sleepAccFilterVal || cellAcc.includes(sleepAccFilterVal);
+        const matchDog = !sleepDogFilter || cellDog.includes(sleepDogFilter);
+
+        const isVisible = matchSearch && matchMod && matchMode && matchTemp &&
+                          matchPad && matchTent && matchBag && matchBase && matchAcc && matchDog;
+        row.style.display = isVisible ? '' : 'none';
+        if (isVisible) visibleCount++;
+      });
+    }
+  }
+
   const clearBtn = doc.getElementById('glm-clear-filters');
   if (clearBtn) {
     clearBtn.classList.toggle('hidden', !hasActiveFilter);
   }
 
-  // Persist filter states in localStorage
-  localStorage.setItem('glm-filter-search', query);
-  localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-  localStorage.setItem('glm-filter-activity', actFilter);
-  localStorage.setItem('glm-filter-temp', tempFilter);
-  localStorage.setItem('glm-filter-mode', modeFilter);
-  localStorage.setItem('glm-filter-active', activeFilter);
-  localStorage.setItem('glm-filter-static', staticFilter);
-  localStorage.setItem('glm-filter-shell', shellFilter);
-  localStorage.setItem('glm-filter-bottom', bottomFilter);
-  localStorage.setItem('glm-filter-socks', socksFilter);
-  localStorage.setItem('glm-filter-shoes', shoesFilter);
-  localStorage.setItem('glm-filter-gloves', glovesFilter);
-  localStorage.setItem('glm-filter-acc', accFilterVal);
-  localStorage.setItem('glm-filter-dog', dogFilter);
-
-  const rows = doc.querySelectorAll('.logic-row');
-  let visibleCount = 0;
-  rows.forEach(row => {
-    const text = row.getAttribute('data-search') || '';
-    const matchSearch = !query || text.includes(query);
-    const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
-    const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
-    const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
-    const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
-    
-    // Cell matches
-    const cellActive = row.querySelector('.col-active')?.innerText?.toLowerCase() || '';
-    const cellStatic = row.querySelector('.col-static')?.innerText?.toLowerCase() || '';
-    const cellShell = row.querySelector('.col-shell')?.innerText?.toLowerCase() || '';
-    const cellBottom = row.querySelector('.col-bottom')?.innerText?.toLowerCase() || '';
-    const cellSocks = row.querySelector('.col-socks')?.innerText?.toLowerCase() || '';
-    const cellShoes = row.querySelector('.col-shoes')?.innerText?.toLowerCase() || '';
-    const cellGloves = row.querySelector('.col-gloves')?.innerText?.toLowerCase() || '';
-    const cellAcc = row.querySelector('.col-acc')?.innerText?.toLowerCase() || '';
-    const cellDog = row.querySelector('.col-dog')?.innerText?.toLowerCase() || '';
-
-    const matchActive = !activeFilter || cellActive.includes(activeFilter);
-    const matchStatic = !staticFilter || cellStatic.includes(staticFilter);
-    const matchShell = !shellFilter || cellShell.includes(shellFilter);
-    const matchBottom = !bottomFilter || cellBottom.includes(bottomFilter);
-    const matchSocks = !socksFilter || cellSocks.includes(socksFilter);
-    const matchShoes = !shoesFilter || cellShoes.includes(shoesFilter);
-    const matchGloves = !glovesFilter || cellGloves.includes(glovesFilter);
-    const matchAcc = !accFilterVal || cellAcc.includes(accFilterVal);
-    const matchDog = !dogFilter || cellDog.includes(dogFilter);
-
-    const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode &&
-                      matchActive && matchStatic && matchShell && matchBottom &&
-                      matchSocks && matchShoes && matchGloves && matchAcc && matchDog;
-    row.style.display = isVisible ? '' : 'none';
-    if (isVisible) visibleCount++;
-  });
-
-  // Run dynamic search query text highlights inside visible cells
-  highlightSearchQuery(doc, query);
-
-  const emptyState = doc.getElementById('logic-empty-state');
-  if (emptyState) emptyState.style.display = visibleCount === 0 ? '' : 'none';
+  if (activeContainer) {
+    highlightSearchQuery(activeContainer, query);
+    const emptyState = activeContainer.querySelector('.logic-empty-state');
+    if (emptyState) emptyState.style.display = visibleCount === 0 ? '' : 'none';
+  }
 };
 
 window.globalClearAllFilters = function() {
@@ -340,11 +647,15 @@ window.globalClearAllFilters = function() {
   if (iframe && iframe.contentDocument) {
     doc = iframe.contentDocument;
   }
-  const selectors = doc.querySelectorAll('.logic-table th select');
-  selectors.forEach(s => {
-    s.value = '';
-    s.classList.remove('active-filter');
-  });
+  const activeTab = doc.querySelector('.glm-tab-btn.active')?.getAttribute('data-tab') || 'clothing';
+  const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
+  if (activeContainer) {
+    const selectors = activeContainer.querySelectorAll('.logic-table th select');
+    selectors.forEach(s => {
+      s.value = '';
+      s.classList.remove('active-filter');
+    });
+  }
   const searchInput = doc.getElementById('logic-search');
   if (searchInput) searchInput.value = '';
   const modifiedToggle = doc.getElementById('modified-only-toggle');
@@ -403,6 +714,16 @@ window.globalRestoreAllFilters = function() {
   setVal('filter-acc', 'glm-filter-acc');
   setVal('filter-dog', 'glm-filter-dog');
 
+  // Sleep filters
+  setVal('filter-sleep-mode', 'glm-filter-sleep-mode');
+  setVal('filter-sleep-temp', 'glm-filter-sleep-temp');
+  setVal('filter-pad', 'glm-filter-pad');
+  setVal('filter-tent', 'glm-filter-tent');
+  setVal('filter-bag', 'glm-filter-bag');
+  setVal('filter-base', 'glm-filter-base');
+  setVal('filter-sleep-acc', 'glm-filter-sleep-acc');
+  setVal('filter-sleep-dog', 'glm-filter-sleep-dog');
+
   const modifiedToggle = doc.getElementById('modified-only-toggle');
   if (modifiedToggle) {
     const isChecked = localStorage.getItem('glm-filter-modified-only') === 'true';
@@ -418,6 +739,26 @@ window.globalRestoreAllFilters = function() {
     table.style.setProperty('--table-font-size', savedSize + 'px');
   }
 
+  const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
+  window.globalSwitchTab(savedTab);
+};
+
+window.globalSwitchTab = function(tabName) {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+
+  doc.querySelectorAll('.glm-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
+  });
+
+  doc.querySelectorAll('.glm-tab-content').forEach(content => {
+    content.classList.toggle('hidden', !content.classList.contains(tabName + '-tab-content'));
+  });
+
+  localStorage.setItem('glm-active-tab', tabName);
   window.globalFilterLogicTable();
 };
 
@@ -477,6 +818,545 @@ function highlightSearchQuery(doc, query) {
     });
   });
 }
+
+window.globalDeleteGearItemFromRule = function(key, layerKey, itemName, event) {
+  if (event) event.stopPropagation();
+  
+  if (!confirm(`Are you sure you want to remove "${itemName}" from this rule's ${layerKey} layer?`)) {
+    return;
+  }
+
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+
+  let row = doc.getElementById(`logic-row-${key}`);
+  let isSleep = false;
+  if (!row) {
+    row = doc.getElementById(`sleep-logic-row-${key}`);
+    if (row) isSleep = true;
+  }
+  if (!row) {
+    if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
+    return;
+  }
+
+  const overrideKeyToColClass = isSleep ? {
+    pad: 'pad',
+    tent: 'tent',
+    bag: 'bag',
+    base: 'base',
+    accessories: 'sleep-acc',
+    dog: 'sleep-dog'
+  } : {
+    active: 'active',
+    static: 'static',
+    shell: 'shell',
+    bottom: 'bottom',
+    socks: 'socks',
+    shoes: 'shoes',
+    gloves: 'gloves',
+    accessories: 'acc',
+    dogActive: 'dog'
+  };
+
+  const colClass = overrideKeyToColClass[layerKey];
+  const cell = row.querySelector(`.col-${colClass}`);
+  if (!cell) {
+    if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
+    return;
+  }
+
+  const getItemText = (el) => {
+    const clone = el.cloneNode(true);
+    const actionIcons = clone.querySelector('.gear-action-icons');
+    if (actionIcons) actionIcons.remove();
+    let text = clone.innerText.trim();
+    text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+    return text;
+  };
+
+  const getCellValueFromDOM = (cEl) => {
+    const items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+    return items.length > 0 ? items.join(' + ') : '-';
+  };
+
+  const getCellDefaultValueFromDOM = (cEl) => {
+    const defaultSpan = cEl.querySelector('span[style*="line-through"]');
+    if (defaultSpan) {
+      return defaultSpan.innerText.trim();
+    }
+    return getCellValueFromDOM(cEl);
+  };
+
+  const defaultVal = getCellDefaultValueFromDOM(cell);
+  const currentItems = Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+  const updatedItems = currentItems.filter(item => item.toLowerCase() !== itemName.toLowerCase());
+  const updatedStr = updatedItems.length > 0 ? updatedItems.join(' + ') : '-';
+  const cellIsModified = (updatedStr !== defaultVal);
+
+  const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
+
+  let parts;
+  if (updatedItems.length === 0) {
+    parts = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>`;
+  } else {
+    parts = updatedItems.map(t => {
+      const originalEl = Array.from(cell.querySelectorAll('.tuneable-gear-item')).find(el => getItemText(el).toLowerCase() === t.toLowerCase());
+      let icon = '';
+      if (originalEl) {
+        const clone = originalEl.cloneNode(true);
+        const actionIcons = clone.querySelector('.gear-action-icons');
+        if (actionIcons) actionIcons.remove();
+        const text = clone.innerText.trim();
+        const match = text.match(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/);
+        icon = match ? match[1] : '';
+      }
+      if (!icon) {
+        icon = '👕';
+      }
+      const name = t.trim();
+      return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
+             `${icon} ${name}` +
+             `<span class="gear-action-icons">` +
+               `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+               (cellIsModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${key}', '${layerKey}', event)" title="Reset layer to default">↩</span>` : '') +
+               `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+             `</span>` +
+             `</span>`;
+    }).join('<br>');
+  }
+
+  const cellHtml = cellIsModified
+    ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
+      `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+      `</div>`
+    : `<div class="cell-gear-wrap">` +
+      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>` +
+      `</div>`;
+
+  cell.innerHTML = cellHtml;
+
+  let rowIsModified = false;
+  const colKeys = Object.keys(overrideKeyToColClass);
+  colKeys.forEach(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    if (cEl) {
+      const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
+      if (hasLineThrough) {
+        rowIsModified = true;
+      }
+    }
+  });
+
+  row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+  row.classList.toggle('row-modified', rowIsModified);
+
+  let rowBg = '#0b1021';
+  const a = (row.getAttribute('data-activity') || '').toLowerCase();
+  if (rowIsModified) {
+    rowBg = '#162238';
+  } else {
+    if (isSleep) {
+      const tbody = row.parentNode;
+      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+    } else {
+      if (a.includes('walk')) rowBg = '#0c1626';
+      else if (a.includes('hik')) rowBg = '#091c14';
+      else if (a.includes('run')) rowBg = '#220f12';
+      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+      else if (a.includes('trek')) rowBg = '#140c1d';
+      else if (a.includes('camp')) rowBg = '#1f1309';
+      else if (a.includes('climb')) rowBg = '#15171a';
+    }
+  }
+  row.style.background = rowBg;
+
+  const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
+  if (actionsCell) {
+    if (rowIsModified) {
+      actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
+    } else {
+      actionsCell.innerHTML = '';
+    }
+  }
+
+  const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
+  if (activityCell) {
+    const badgeCustomized = activityCell.querySelector('.badge-customized');
+    if (rowIsModified) {
+      if (!badgeCustomized) {
+        const badge = document.createElement('span');
+        badge.className = 'badge-customized';
+        badge.innerHTML = '🛠️ Customized';
+        activityCell.appendChild(badge);
+      }
+    } else {
+      if (badgeCustomized) {
+        badgeCustomized.remove();
+      }
+    }
+  }
+
+  const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
+  const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
+  if (customBadgeLabel) {
+    customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
+  }
+
+  const activityStr = row.getAttribute('data-activity') || '';
+  const tempStr = row.getAttribute('data-temp') || '';
+  const loadoutStr = row.getAttribute('data-loadout') || '';
+  const cellValues = colKeys.map(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    return cEl ? getCellValueFromDOM(cEl) : '';
+  }).join(' ');
+  row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
+
+  const cleanedClothingState = {};
+  colKeys.forEach(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    if (cEl) {
+      cleanedClothingState[k] = getCellValueFromDOM(cEl);
+    } else {
+      cleanedClothingState[k] = '-';
+    }
+  });
+
+  const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+  if (!rowIsModified) {
+    delete logicOverrides[key];
+  } else {
+    logicOverrides[key] = cleanedClothingState;
+  }
+  globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
+  let rootContainer = document.getElementById('logic-manager-root');
+  if (!rootContainer) {
+    const iframeEl = document.querySelector('#modal-body iframe');
+    if (iframeEl) rootContainer = iframeEl.contentDocument.getElementById('logic-manager-root');
+  }
+  if (rootContainer) {
+    cachedLogicHtml = rootContainer.innerHTML;
+  }
+
+  const spinner = doc.getElementById('glm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  if (!rowIsModified) {
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof window.process === 'function') window.process(true);
+        if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        console.error("Reset override error:", err);
+      })
+      .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+  } else {
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof window.process === 'function') window.process(true);
+        if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        console.error("Update override error:", err);
+      })
+      .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+  }
+};
+
+window.globalResetCellFromRule = function(key, layerKey, event) {
+  if (event) event.stopPropagation();
+
+  if (!confirm(`Reset this layer to default?`)) {
+    return;
+  }
+
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+
+  let row = doc.getElementById(`logic-row-${key}`);
+  let isSleep = false;
+  if (!row) {
+    row = doc.getElementById(`sleep-logic-row-${key}`);
+    if (row) isSleep = true;
+  }
+  if (!row) {
+    if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
+    return;
+  }
+
+  const overrideKeyToColClass = isSleep ? {
+    pad: 'pad',
+    tent: 'tent',
+    bag: 'bag',
+    base: 'base',
+    accessories: 'sleep-acc',
+    dog: 'sleep-dog'
+  } : {
+    active: 'active',
+    static: 'static',
+    shell: 'shell',
+    bottom: 'bottom',
+    socks: 'socks',
+    shoes: 'shoes',
+    gloves: 'gloves',
+    accessories: 'acc',
+    dogActive: 'dog'
+  };
+
+  const colClass = overrideKeyToColClass[layerKey];
+  const cell = row.querySelector(`.col-${colClass}`);
+  if (!cell) {
+    if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
+    return;
+  }
+
+  const getGearIcon = (val, catKey) => {
+    const v = (val || "").toLowerCase();
+    const c = (catKey || "").toLowerCase();
+    if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
+    if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
+    if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
+    if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
+    if (v.includes("vest") || v.includes("gilet")) return "🦺";
+    if (v.includes("gaiters")) return "👣";
+    if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
+    if (v.includes("short")) return "🩳";
+    if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
+    if (v.includes("socks") || v.includes("sock")) return "🧦";
+    if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
+    if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
+    if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
+    if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
+    if (v.includes("umbrella")) return "🌂";
+    if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
+    if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
+    if (v.includes("camera") || v.includes("gopro")) return "📷";
+    if (v.includes("map") || v.includes("compass")) return "🗺️";
+    if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
+    if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
+    if (v.includes("pad") || v.includes("mattress")) return "💤";
+    if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
+    if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
+    if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
+    if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
+    if (v.includes("cable") || v.includes("wire")) return "🔌";
+    if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
+    if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
+    if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
+    if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
+    if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
+
+    if (c.includes("socks")) return "🧦";
+    if (c.includes("shoes")) return "👟";
+    if (c.includes("gloves")) return "🧤";
+    if (c.includes("bottom")) return "👖";
+    if (c.includes("accessories")) return "🧣";
+    if (c.includes("dog")) return "🐕";
+    if (c.includes("shell")) return "🛡️";
+
+    const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
+    return isWorn ? '👕' : '🎒';
+  };
+
+  const getItemText = (el) => {
+    const clone = el.cloneNode(true);
+    const actionIcons = clone.querySelector('.gear-action-icons');
+    if (actionIcons) actionIcons.remove();
+    let text = clone.innerText.trim();
+    text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+    return text;
+  };
+
+  const getCellValueFromDOM = (cEl) => {
+    const items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+    return items.length > 0 ? items.join(' + ') : '-';
+  };
+
+  const getCellDefaultValueFromDOM = (cEl) => {
+    const defaultSpan = cEl.querySelector('span[style*="line-through"]');
+    if (defaultSpan) {
+      return defaultSpan.innerText.trim();
+    }
+    return getCellValueFromDOM(cEl);
+  };
+
+  const defaultVal = getCellDefaultValueFromDOM(cell);
+
+  const tokens = defaultVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
+  let parts;
+  if (tokens.length === 0 || defaultVal === '-') {
+    parts = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>`;
+  } else {
+    parts = tokens.map(t => {
+      const icon = getGearIcon(t, layerKey);
+      const name = t.trim();
+      return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
+             `${icon} ${name}` +
+             `<span class="gear-action-icons">` +
+               `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+               `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+             `</span>` +
+             `</span>`;
+    }).join('<br>');
+  }
+
+  cell.innerHTML = `<div class="cell-gear-wrap">` +
+                   `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>` +
+                   `</div>`;
+
+  let rowIsModified = false;
+  const colKeys = Object.keys(overrideKeyToColClass);
+  colKeys.forEach(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    if (cEl) {
+      const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
+      if (hasLineThrough) {
+        rowIsModified = true;
+      }
+    }
+  });
+
+  row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+  row.classList.toggle('row-modified', rowIsModified);
+
+  let rowBg = '#0b1021';
+  const a = (row.getAttribute('data-activity') || '').toLowerCase();
+  if (rowIsModified) {
+    rowBg = '#162238';
+  } else {
+    if (isSleep) {
+      const tbody = row.parentNode;
+      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+    } else {
+      if (a.includes('walk')) rowBg = '#0c1626';
+      else if (a.includes('hik')) rowBg = '#091c14';
+      else if (a.includes('run')) rowBg = '#220f12';
+      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+      else if (a.includes('trek')) rowBg = '#140c1d';
+      else if (a.includes('camp')) rowBg = '#1f1309';
+      else if (a.includes('climb')) rowBg = '#15171a';
+    }
+  }
+  row.style.background = rowBg;
+
+  const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
+  if (actionsCell) {
+    if (rowIsModified) {
+      actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
+    } else {
+      actionsCell.innerHTML = '';
+    }
+  }
+
+  const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
+  if (activityCell) {
+    const badgeCustomized = activityCell.querySelector('.badge-customized');
+    if (rowIsModified) {
+      if (!badgeCustomized) {
+        const badge = document.createElement('span');
+        badge.className = 'badge-customized';
+        badge.innerHTML = '🛠️ Customized';
+        activityCell.appendChild(badge);
+      }
+    } else {
+      if (badgeCustomized) {
+        badgeCustomized.remove();
+      }
+    }
+  }
+
+  const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
+  const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
+  if (customBadgeLabel) {
+    customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
+  }
+
+  const activityStr = row.getAttribute('data-activity') || '';
+  const tempStr = row.getAttribute('data-temp') || '';
+  const loadoutStr = row.getAttribute('data-loadout') || '';
+  const cellValues = colKeys.map(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    return cEl ? getCellValueFromDOM(cEl) : '';
+  }).join(' ');
+  row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
+
+  const cleanedClothingState = {};
+  colKeys.forEach(k => {
+    const cClass = overrideKeyToColClass[k];
+    const cEl = row.querySelector(`.col-${cClass}`);
+    if (cEl) {
+      cleanedClothingState[k] = getCellValueFromDOM(cEl);
+    } else {
+      cleanedClothingState[k] = '-';
+    }
+  });
+
+  const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+  if (!rowIsModified) {
+    delete logicOverrides[key];
+  } else {
+    logicOverrides[key] = cleanedClothingState;
+  }
+  globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
+  let rootContainer = document.getElementById('logic-manager-root');
+  if (!rootContainer) {
+    const iframeEl = document.querySelector('#modal-body iframe');
+    if (iframeEl) rootContainer = iframeEl.contentDocument.getElementById('logic-manager-root');
+  }
+  if (rootContainer) {
+    cachedLogicHtml = rootContainer.innerHTML;
+  }
+
+  const spinner = doc.getElementById('glm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  if (!rowIsModified) {
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof window.process === 'function') window.process(true);
+        if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        console.error("Reset override error:", err);
+      })
+      .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+  } else {
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof window.process === 'function') window.process(true);
+        if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        console.error("Update override error:", err);
+      })
+      .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+  }
+};
 
 window.globalHighlightFilterColumn = function(dropdown) {
   // Obsolete helper - dropdown filters are in the toolbar now

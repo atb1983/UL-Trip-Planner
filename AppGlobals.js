@@ -931,6 +931,10 @@ function getClothingLogicData(clientOverrides) {
   return GearLogicService.getClothingLogicData(clientOverrides);
 }
 
+function getSleepLogicData(clientOverrides, currentActivity) {
+  return GearLogicService.getSleepLogicData(clientOverrides, currentActivity);
+}
+
 /**
  * RPC to fetch alternative gear suggestions for a given activity, section, and gear category.
  * This is used by the client-side logic tuner to provide alternative options.
@@ -1004,10 +1008,11 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 /**
  * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
  */
-function getGearLogicHtml(clientOverrides) {
+function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
   try {
-    const rules = getClothingLogicData(clientOverrides);
-    return GearLogicManagerComponent.render(rules);
+    const clothingRules = getClothingLogicData(clientOverrides);
+    const sleepRules = GearLogicService.getSleepLogicData(clientOverrides, currentActivity);
+    return GearLogicManagerComponent.render(clothingRules, sleepRules);
   } catch (e) {
     console.error("Logic Manager HTML Gen Error:", e);
     return `<div style="padding:20px; color:#ff7675;">Failed to generate logic view.</div>`;
