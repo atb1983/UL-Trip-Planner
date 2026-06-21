@@ -160,17 +160,10 @@ const GearLogicManagerComponent = {
           <td class="col-gloves">${renderCell(r, 'gloves')}</td>
           <td class="col-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
-          <td class="col-actions">
-            <div class="action-group">
-              <button class="btn-icon-sm" onclick="window.globalEditLogicRule('${r.key}', 'active')" title="Tune Logic">⚙️</button>
-              <button class="btn-icon-sm" onclick="window.globalCopyLogicRule('${r.key}')" title="Copy Row Suggestions">📋</button>
-              ${isModified ? `<button class="btn-reset-sm" onclick="window.globalResetLogicRule('${r.key}')">↩</button>` : ''}
-            </div>
-          </td>
         </tr>`;
-    }).join('');
+     }).join('');
 
-    return `
+     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"><div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
@@ -187,30 +180,7 @@ const GearLogicManagerComponent = {
           </div>
         </div>
         
-        <!-- Bottom Row: Filters and Toggle -->
-        <div class="glm-toolbar-row glm-bottom-row">
-          <div class="glm-filter-group">
-            <select class="glm-select-filter" id="filter-activity" title="Filter by activity" onchange="window.globalFilterLogicTable()">
-              <option value="">🏷️ All Activities</option>
-              ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
-            </select>
-            <select class="glm-select-filter" id="filter-temp" title="Filter by temperature" onchange="window.globalFilterLogicTable()">
-              <option value="">🌡️ All Temperatures</option>
-              ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
-            </select>
-            <select class="glm-select-filter" id="filter-mode" title="Filter by mode" onchange="window.globalFilterLogicTable()">
-              <option value="">📦 All Modes</option>
-              ${uniqueModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
-            </select>
-            
-            <!-- Overrides Only Toggle integrated with filters -->
-            <button type="button" class="glm-select-filter glm-filter-btn" id="modified-toggle-btn" onclick="window.globalToggleModifiedFilter()" title="Show only rules with custom overrides">
-              🛠️ Overrides Only
-            </button>
-            <input type="checkbox" id="modified-only-toggle" style="display:none;" onchange="window.globalFilterLogicTable(document.getElementById('logic-search').value)">
-    
-          </div>
-        </div>
+       
       </div>
       <div class="logic-manager-container">
         <table class="logic-table">
@@ -227,11 +197,10 @@ const GearLogicManagerComponent = {
               <th class="col-gloves">Gloves 🧤</th>
               <th class="col-acc">Accessories</th>
               <th class="col-dog">Dog Gear 🐕</th>
-              <th class="col-actions">Act</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
-          <tr id="logic-empty-state" style="display:none;"><td colspan="12" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
+          <tr id="logic-empty-state" style="display:none;"><td colspan="11" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
         </table>
       </div>
       <style>
@@ -268,28 +237,37 @@ const GearLogicManagerComponent = {
           flex-wrap: wrap;
         }
         .glm-search-wrap {
-          position: relative;
-          flex: 1;
+          position: relative !important;
+          flex: 1 !important;
+          height: 38px !important;
+          display: flex !important;
+          align-items: center !important;
         }
         .glm-search-icon {
-          position: absolute;
-          left: 12px;
-          top: 50%;
-          transform: translateY(-50%);
-          font-size: 14px;
-          opacity: 0.5;
+          position: absolute !important;
+          left: 12px !important;
+          top: 0 !important;
+          height: 100% !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          font-size: 14px !important;
+          opacity: 0.5 !important;
+          pointer-events: none;
         }
         .glm-search-input {
-          width: 100%;
-          height: 38px;
-          background: rgba(0, 0, 0, 0.2);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          color: #fff;
-          padding: 8px 12px 8px 36px;
-          border-radius: 8px;
-          font-size: 13px;
-          outline: none;
-          transition: border-color 0.2s, box-shadow 0.2s;
+          width: 100% !important;
+          height: 38px !important;
+          box-sizing: border-box !important;
+          background: rgba(0, 0, 0, 0.2) !important;
+          border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          color: #fff !important;
+          padding: 0 12px 0 36px !important;
+          line-height: normal !important;
+          border-radius: 8px !important;
+          font-size: 13px !important;
+          outline: none !important;
+          transition: border-color 0.2s, box-shadow 0.2s !important;
         }
         .glm-search-input:focus {
           border-color: ${baseColor};
@@ -299,18 +277,22 @@ const GearLogicManagerComponent = {
         .glm-stats-wrap {
           display: flex;
           align-items: center;
+          align-self: center;
           gap: 8px;
           font-size: 11px;
           font-weight: 700;
           opacity: 0.8;
           background: rgba(255, 255, 255, 0.03);
-          padding: 6px 12px;
+          height: 28px;
+          box-sizing: border-box;
+          padding: 0 12px;
           border-radius: 20px;
           border: 1px solid rgba(255, 255, 255, 0.05);
           white-space: nowrap;
         }
         .glm-stat-dot {
           opacity: 0.4;
+          align-self: center;
         }
         .glm-filter-group {
   display: flex;
@@ -421,11 +403,6 @@ const GearLogicManagerComponent = {
         .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; }
         .logic-table thead tr { background:rgba(255,255,255,0.04); }
         .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
-  height: var(--control-height);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
         .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.025); vertical-align:middle; white-space:nowrap; }
 
         /* Column widths */
@@ -440,7 +417,6 @@ const GearLogicManagerComponent = {
         .col-gloves { min-width:130px; }
         .col-acc { min-width:130px; }
         .col-dog { min-width:130px; }
-        .col-actions { width:70px; text-align:right; }
 
         /* ── Rows ── */
         .logic-row { transition:background 0.15s; }
@@ -452,14 +428,6 @@ const GearLogicManagerComponent = {
         .act-icon { font-size:13px; vertical-align:middle; }
         .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:10px; white-space:nowrap; }
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
-
-        /* ── Action buttons ── */
-        .action-group { display:flex; gap:3px; justify-content:flex-end; align-items:center; height:auto; }
-.btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height:1; height:auto; }
-        .btn-icon-sm { background:none; border:none; cursor:pointer; font-size:13px; padding:2px; border-radius:4px; transition:transform 0.15s; line-height:1; }
-        .btn-icon-sm:hover { transform:scale(1.2); }
-        .btn-reset-sm { background:${safetyColor}; color:#fff; border:none; font-size:9px; font-weight:900; padding:2px 6px; border-radius:4px; cursor:pointer; transition:filter 0.15s; line-height:1.2; }
-        .btn-reset-sm:hover { filter:brightness(1.3); }
 
         .tuneable-gear { transition: opacity 0.15s; }
         .tuneable-gear:hover { opacity: 0.8; filter: brightness(1.2); }
@@ -482,9 +450,6 @@ const GearLogicManagerComponent = {
           .col-gloves::before { content: '🧤 Gloves: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-acc::before { content: '🎒 Accessories: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-dog::before { content: '🐕 Dog Gear: '; font-weight:800; opacity:0.5; font-size:9px; }
-          
-          .col-actions { text-align:left !important; margin-top:6px; border-top:1px dashed rgba(255,255,255,0.08) !important; padding-top:8px !important; }
-          .col-actions div { justify-content:flex-start !important; }
         }
       </style>
       <script>
