@@ -1,0 +1,45 @@
+<script>
+  /**
+   * Client-side logic for the All Gear Manager (Master Gear Library).
+   */
+  let cachedAllGearHtml = null;
+
+  function loadAllGearManager() {
+    let container = document.getElementById('all-gear-manager-root');
+    if (!container) {
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe) container = iframe.contentDocument.getElementById('all-gear-manager-root');
+    }
+    if (!container) return;
+
+    if (cachedAllGearHtml) {
+      container.innerHTML = cachedAllGearHtml;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="modal-loader-container" style="padding: 100px 0; text-align: center;">
+        <div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>
+        <p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">
+          🤖 Loading Master Gear Library...
+        </p>
+      </div>
+    `;
+
+    google.script.run
+      .withSuccessHandler(html => {
+        cachedAllGearHtml = html;
+        container.innerHTML = html;
+      })
+      .withFailureHandler(err => {
+        container.innerHTML = `<div style="padding: 20px; color: #ff7675;">Failed to load Master Gear Library: ${err.message}</div>`;
+      })
+      .getAllGearHtml();
+  }
+
+  // Bind to window context per guidelines
+  window.loadAllGearManager = loadAllGearManager;
+  window.invalidateAllGearCache = function() {
+    cachedAllGearHtml = null;
+  };
+</script>

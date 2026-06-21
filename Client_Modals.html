@@ -32,6 +32,7 @@
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
+      case 'allGearManager': globalOpenAllGearManagerDirect(); break;
       case 'map': window.globalOpenMap(); break;
       case 'reset': globalClearCache(); break;
     }
@@ -63,6 +64,27 @@
     }, 50);
   }
   window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+
+  function globalOpenAllGearManagerDirect() {
+    if (typeof window.invalidateAllGearCache === 'function') {
+      window.invalidateAllGearCache();
+    }
+    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 MASTER GEAR LIBRARY", false);
+
+    // Apply full-screen styles to the modal
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
+    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+
+    // Small delay ensures the modal DOM is rendered before triggering the content loader
+    setTimeout(() => {
+      if (typeof loadAllGearManager === 'function') {
+        loadAllGearManager();
+      }
+    }, 50);
+  }
+  window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
 
   function globalShowWebAppModal(content, title, useIframe = true) {
     const titleEl = document.getElementById('modal-title');
