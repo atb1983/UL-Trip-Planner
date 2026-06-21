@@ -1,40 +1,74 @@
 <div id="logic-tuner-modal" class="modal-overlay hidden" style="z-index: 10003;">
-  <div class="modal-content" style="max-width: 500px;">
-    <div class="modal-header">
-      <h3 id="logic-tuner-title">⚙️ Tune Gear Suggestion</h3>
-      <span class="modal-close" onclick="globalCloseLogicTunerModal()">&times;</span>
-    </div>
-    <div class="modal-body" style="padding: 15px;">
-      <p style="font-size: 13px; color: #bbb; margin-bottom: 15px;">
-        Adjust the <b id="tuner-logic-type-display" style="color: var(--accent);"></b> layer for <b id="tuner-context-display" style="color:#eee;"></b>.
-      </p>
+  <div class="ltm-panel">
 
-      <div class="log-textarea-group" style="margin-bottom: 15px;">
-        <label style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Current Suggestion</label>
-        <input type="text" id="tuner-current-item" class="log-textarea" readonly style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1);">
-      </div>
-
-      <div class="log-textarea-group" style="margin-bottom: 15px;">
-        <label style="font-size: 11px; color: #888; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Choose Alternative or Type Custom</label>
-        <input type="text" id="tuner-search-input" class="log-textarea" placeholder="Search for gear or type new item..." oninput="filterGearAlternatives(this.value)">
-      </div>
-
-      <div class="alternatives-container">
-        <div class="table-header">
-          <div class="header-cell"><span>⚙️</span> Item Name</div>
-          <div class="header-cell">Category</div>
-          <div class="header-cell">Range</div>
-        </div>
-        <div id="tuner-alternatives-list" style="max-height: 220px; overflow-y: auto;">
-          <div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading recommendations...</div>
+    <!-- Header -->
+    <div class="ltm-header">
+      <div class="ltm-header-left">
+        <div class="ltm-icon-wrap">⚙️</div>
+        <div>
+          <div class="ltm-title">Tune Gear Suggestion</div>
+          <div class="ltm-subtitle">
+            <span class="ltm-layer-pill" id="tuner-logic-type-display">LAYER</span>
+            <span class="ltm-subtitle-text">for <span id="tuner-context-display">—</span></span>
+          </div>
         </div>
       </div>
-
-      <div class="actions" style="margin-top: 20px; display: flex; gap: 10px;">
-        <button class="btn-cancel" onclick="globalCloseLogicTunerModal()" style="flex: 1; margin: 0; background: #444;">Cancel</button>
-        <button class="btn-save" onclick="saveLogicTunerChanges()" style="flex: 2; margin: 0; background: var(--accent);">Save Override</button>
-      </div>
+      <button class="ltm-close-btn" onclick="globalCloseLogicTunerModal()" title="Close">✕</button>
     </div>
+
+    <!-- Body -->
+    <div class="ltm-body">
+
+      <!-- Current vs New row -->
+      <div class="ltm-compare-row">
+        <div class="ltm-compare-block ltm-compare-current">
+          <div class="ltm-compare-label">📦 Current</div>
+          <div class="ltm-compare-value" id="tuner-current-item">—</div>
+        </div>
+        <div class="ltm-compare-arrow">→</div>
+        <div class="ltm-compare-block ltm-compare-new">
+          <div class="ltm-compare-label">✨ New Override</div>
+          <div class="ltm-compare-value ltm-compare-value-new" id="tuner-new-preview">—</div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="ltm-search-wrap">
+        <span class="ltm-search-icon">🔍</span>
+        <input
+          type="text"
+          id="tuner-search-input"
+          class="ltm-search-input"
+          placeholder="Search gear library or type a custom item…"
+          oninput="filterGearAlternatives(this.value); document.getElementById('tuner-new-preview').textContent = this.value || '—';"
+          autocomplete="off"
+        >
+        <button class="ltm-search-clear hidden" id="ltm-clear-btn" onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden');">✕</button>
+      </div>
+
+      <!-- Alternatives list -->
+      <div class="ltm-list-wrap">
+        <div class="ltm-list-header">
+          <span>Suggested Alternatives</span>
+        </div>
+        <div id="tuner-alternatives-list" class="ltm-list">
+          <div class="ltm-list-loading">
+            <div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>
+            <span>Loading recommendations…</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="ltm-footer">
+      <button class="ltm-btn ltm-btn-cancel" onclick="globalCloseLogicTunerModal()">Cancel</button>
+      <button class="ltm-btn ltm-btn-save" onclick="saveLogicTunerChanges()">
+        <span>💾</span> Save Override
+      </button>
+    </div>
+
   </div>
 </div>
 
@@ -58,15 +92,17 @@
    * Opens the modal immediately in a loading state — no perceived delay on click.
    */
   window.openLogicTunerModalLoading = function(layerKey) {
-    document.getElementById('tuner-logic-type-display').innerText = (layerKey || '...').toUpperCase();
-    document.getElementById('tuner-context-display').innerText = 'Loading...';
-    document.getElementById('tuner-current-item').value = '';
+    document.getElementById('tuner-logic-type-display').textContent = (layerKey || '...').toUpperCase();
+    document.getElementById('tuner-context-display').textContent = 'Loading…';
+    document.getElementById('tuner-current-item').textContent = '—';
+    document.getElementById('tuner-new-preview').textContent = '—';
     document.getElementById('tuner-search-input').value = '';
     document.getElementById('tuner-search-input').disabled = true;
+    document.getElementById('ltm-clear-btn').classList.add('hidden');
     document.getElementById('tuner-alternatives-list').innerHTML =
-      '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 20px;gap:10px;">' +
-        '<div class="spinner-ring" style="width:28px;height:28px;border-width:3px;border-top-color:var(--accent);"></div>' +
-        '<span style="color:#888;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">Loading rule...</span>' +
+      '<div class="ltm-list-loading">' +
+        '<div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>' +
+        '<span>Loading rule…</span>' +
       '</div>';
     document.getElementById('logic-tuner-modal').classList.remove('hidden');
   };
@@ -74,57 +110,60 @@
   window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing") {
     currentLogicKey = logicKey;
     currentLogicType = logicType;
-    currentLogicSection = logicSection; // Store the section
-    currentClothingState = { ...fullClothingObject }; // Clone to avoid direct modification
+    currentLogicSection = logicSection;
+    currentClothingState = { ...fullClothingObject };
 
-    document.getElementById('tuner-logic-type-display').innerText = logicType.toUpperCase();
+    document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const range = gearRange || lastApiResult?.gearRange || "Unknown Range";
-    document.getElementById('tuner-context-display').innerText = `${lastApiResult?.activity || 'Trip'} (${range})`;
-    document.getElementById('tuner-current-item').value = currentItem;
-    document.getElementById('tuner-search-input').value = ''; // Clear search input
+    document.getElementById('tuner-context-display').textContent = `${lastApiResult?.activity || 'Trip'} · ${range}`;
+    document.getElementById('tuner-current-item').textContent = currentItem || '—';
+    document.getElementById('tuner-new-preview').textContent = '—';
+    document.getElementById('tuner-search-input').value = '';
     document.getElementById('tuner-search-input').disabled = false;
-    document.getElementById('tuner-search-input').focus();
+    document.getElementById('ltm-clear-btn').classList.add('hidden');
 
     document.getElementById('logic-tuner-modal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('tuner-search-input').focus(), 80);
     loadGearAlternatives();
   };
 
   window.globalCloseLogicTunerModal = function() {
     document.getElementById('logic-tuner-modal').classList.add('hidden');
-    document.getElementById('tuner-alternatives-list').innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading gear items...</div>';
+    document.getElementById('tuner-alternatives-list').innerHTML =
+      '<div class="ltm-list-loading"><div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div><span>Loading gear items…</span></div>';
   };
 
   function loadGearAlternatives() {
     const listContainer = document.getElementById('tuner-alternatives-list');
-    listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">Loading recommendations...</div>';
+    listContainer.innerHTML =
+      '<div class="ltm-list-loading">' +
+        '<div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>' +
+        '<span>Loading recommendations…</span>' +
+      '</div>';
 
-    // 1. Fetch contextual alternatives first (from Clothing sheet logic)
     if (lastApiResult && lastApiResult.activity && currentLogicType && currentLogicSection) {
       google.script.run
         .withSuccessHandler(alts => {
           displayAlternatives(alts);
-          
-          // 2. Load the rest of the gear library for search fallback
           if (window.cachedMasterGearList) {
             allGearItems = window.cachedMasterGearList;
           } else {
-            google.script.run.withSuccessHandler(items => { 
+            google.script.run.withSuccessHandler(items => {
               window.cachedMasterGearList = items;
               allGearItems = items;
             }).getAllGearItems();
           }
         })
-        .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType); // Call the new generic RPC
+        .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType);
     }
   }
 
   function displayAlternatives(alts) {
     const listContainer = document.getElementById('tuner-alternatives-list');
     if (!alts || alts.length === 0) {
-      listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">No specific matches. Search the library below.</div>';
+      listContainer.innerHTML = '<div class="ltm-list-empty">No specific matches — search the library above or type a custom name.</div>';
       return;
     }
-    
     listContainer.innerHTML = '';
     alts.forEach(alt => {
       const row = createAlternativeRow(alt.name, alt.category, alt.tempRange, alt.icon);
@@ -133,143 +172,429 @@
   }
 
   function filterGearAlternatives(query) {
-    const listContainer = document.getElementById('tuner-alternatives-list');
-    listContainer.innerHTML = '';
-    const lowerQuery = query.toLowerCase();
+    const clearBtn = document.getElementById('ltm-clear-btn');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !query);
 
-    const filtered = allGearItems.filter(item => item.toLowerCase().includes(lowerQuery));
-
-    if (filtered.length === 0) {
-      listContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #888; font-size: 12px;">No matching items found. Type a custom name above.</div>';
+    if (!query) {
+      loadGearAlternatives();
       return;
     }
 
-    filtered.forEach(item => {
-      const itemEl = document.createElement('div');
-      itemEl.className = 'tuner-alternative-item';
-      itemEl.innerText = item;
-      itemEl.onclick = () => selectAlternative(item);
-      listContainer.appendChild(itemEl);
+    const listContainer = document.getElementById('tuner-alternatives-list');
+    const lowerQuery = query.toLowerCase();
+    const filtered = allGearItems.filter(item => item.toLowerCase().includes(lowerQuery));
+
+    listContainer.innerHTML = '';
+    if (filtered.length === 0) {
+      listContainer.innerHTML = `<div class="ltm-list-empty">No matches — "<b>${query}</b>" will be saved as a custom item.</div>`;
+      return;
+    }
+    filtered.slice(0, 40).forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'ltm-row';
+      row.innerHTML = `<span class="ltm-row-name">${item}</span><span class="ltm-row-pick">Select →</span>`;
+      row.onclick = () => selectAlternative(item);
+      listContainer.appendChild(row);
     });
   }
 
   function selectAlternative(item) {
-    document.getElementById('tuner-search-input').value = item;
-    // Optionally, hide the alternatives list after selection
-    document.getElementById('tuner-alternatives-list').innerHTML = '';
+    const input = document.getElementById('tuner-search-input');
+    input.value = item;
+    document.getElementById('tuner-new-preview').textContent = item;
+    document.getElementById('ltm-clear-btn').classList.remove('hidden');
+    // Highlight selected row
+    document.querySelectorAll('.ltm-row').forEach(r => r.classList.remove('ltm-row-selected'));
+    event && event.currentTarget && event.currentTarget.classList.add('ltm-row-selected');
   }
 
   function saveLogicTunerChanges() {
     const selectedItem = document.getElementById('tuner-search-input').value.trim();
-    const currentItem = document.getElementById('tuner-current-item').value.trim();
+    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
 
     if (!selectedItem) {
       globalShowToast("Please select or type a gear item.");
       return;
     }
-
     if (selectedItem === currentItem) {
       globalShowToast("No change detected.");
       globalCloseLogicTunerModal();
       return;
     }
 
-    // Update the specific layer in the cloned clothing state
     currentClothingState[currentLogicType] = selectedItem;
 
-    // Strip HTML/Icons from the values before saving back to logic
     const cleanedClothingState = {};
     for (let key in currentClothingState) {
-       if (typeof currentClothingState[key] === 'string') {
-         cleanedClothingState[key] = currentClothingState[key].replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
-       } else {
-         cleanedClothingState[key] = currentClothingState[key];
-       }
+      if (typeof currentClothingState[key] === 'string') {
+        cleanedClothingState[key] = currentClothingState[key].replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
+      } else {
+        cleanedClothingState[key] = currentClothingState[key];
+      }
     }
 
-    // Save logic overrides to local storage
     const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     logicOverrides[currentLogicKey] = cleanedClothingState;
     globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
 
+    // Save button loading state
+    const saveBtn = document.querySelector('.ltm-btn-save');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<span class="spinner-ring" style="width:14px;height:14px;border-width:2px;border-top-color:#fff;display:inline-block;vertical-align:middle;margin-right:6px;"></span> Saving…'; }
+
     google.script.run
       .withSuccessHandler(() => {
-        // Invalidate logic cache so the Manager table updates next time it's opened
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
-        
-        if (typeof window.process === 'function') window.process(true); // Refresh mission
-        if (typeof globalShowToast === 'function') globalShowToast("Logic updated! Rule saved to your preferences.");
+        if (typeof window.process === 'function') window.process(true);
+        if (typeof globalShowToast === 'function') globalShowToast("✅ Logic updated! Rule saved.");
         globalCloseLogicTunerModal();
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<span>💾</span> Save Override'; }
       })
       .withFailureHandler(err => {
         alert("Failed to update logic: " + err);
         console.error("Logic Tuner Save Error:", err);
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = '<span>💾</span> Save Override'; }
       })
-      .updateGearOverride(currentLogicSection, currentLogicKey, cleanedClothingState); // Call the new generic RPC
+      .updateGearOverride(currentLogicSection, currentLogicKey, cleanedClothingState);
   }
 </script>
 
 <style>
-  #logic-tuner-modal .modal-content {
-    background: #1a1a1a;
-    border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 16px;
-    box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+  /* ── Overlay ── */
+  #logic-tuner-modal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: ltm-fade-in 0.18s ease;
   }
-  #logic-tuner-modal .modal-header {
-    background: #252525;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+  #logic-tuner-modal.hidden { display: none !important; }
+
+  @keyframes ltm-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
-  #logic-tuner-modal .modal-header h3 {
-    color: var(--accent);
-    font-size: 16px;
-    letter-spacing: 0.5px;
+  @keyframes ltm-slide-up {
+    from { opacity: 0; transform: translateY(20px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ── Panel ── */
+  .ltm-panel {
+    width: 100%;
+    max-width: 520px;
+    background: linear-gradient(160deg, #181c2e, #111420);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    overflow: hidden;
+    animation: ltm-slide-up 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  .ltm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px 16px;
+    background: linear-gradient(135deg, rgba(52,152,219,0.12), rgba(155,89,182,0.08));
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    gap: 14px;
+  }
+  .ltm-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .ltm-icon-wrap {
+    font-size: 26px;
+    width: 46px;
+    height: 46px;
+    background: rgba(52,152,219,0.15);
+    border: 1px solid rgba(52,152,219,0.3);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .ltm-title {
+    font-size: 15px;
     font-weight: 800;
+    color: #fff;
+    letter-spacing: 0.3px;
   }
-  .alternatives-container {
+  .ltm-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+  .ltm-layer-pill {
+    background: linear-gradient(135deg, var(--accent), hsl(220,80%,65%));
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    padding: 3px 9px;
+    border-radius: 100px;
+    text-transform: uppercase;
+  }
+  .ltm-subtitle-text {
+    font-size: 12px;
+    color: #888;
+  }
+  .ltm-subtitle-text span {
+    color: #bbb;
+    font-weight: 600;
+  }
+  .ltm-close-btn {
+    background: rgba(255,255,255,0.06);
     border: 1px solid rgba(255,255,255,0.1);
+    color: #888;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .ltm-close-btn:hover {
+    background: rgba(231,76,60,0.2);
+    border-color: rgba(231,76,60,0.4);
+    color: #ff7675;
+  }
+
+  /* ── Body ── */
+  .ltm-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── Compare Row ── */
+  .ltm-compare-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ltm-compare-block {
+    flex: 1;
+    border-radius: 12px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .ltm-compare-current {
+    background: rgba(255,255,255,0.03);
+  }
+  .ltm-compare-new {
+    background: rgba(52,152,219,0.07);
+    border-color: rgba(52,152,219,0.2);
+  }
+  .ltm-compare-label {
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #555;
+    margin-bottom: 5px;
+  }
+  .ltm-compare-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ccc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ltm-compare-value-new {
+    color: var(--accent);
+  }
+  .ltm-compare-arrow {
+    font-size: 18px;
+    color: #444;
+    flex-shrink: 0;
+  }
+
+  /* ── Search ── */
+  .ltm-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .ltm-search-icon {
+    position: absolute;
+    left: 13px;
+    font-size: 14px;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .ltm-search-input {
+    width: 100%;
+    padding: 11px 36px 11px 38px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+    font-family: inherit;
+  }
+  .ltm-search-input:focus {
+    border-color: var(--accent);
+    background: rgba(52,152,219,0.07);
+  }
+  .ltm-search-input::placeholder { color: #555; }
+  .ltm-search-input:disabled { opacity: 0.4; }
+  .ltm-search-clear {
+    position: absolute;
+    right: 10px;
+    background: rgba(255,255,255,0.08);
+    border: none;
+    color: #888;
+    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    transition: all 0.15s;
+  }
+  .ltm-search-clear:hover { background: rgba(255,255,255,0.15); color: #fff; }
+  .ltm-search-clear.hidden { display: none !important; }
+
+  /* ── Alternatives List ── */
+  .ltm-list-wrap {
+    border: 1px solid rgba(255,255,255,0.08);
     border-radius: 12px;
     overflow: hidden;
-    background: #111;
-    margin-top: 12px;
+    background: rgba(0,0,0,0.25);
   }
-  .table-header {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    background: rgba(255,255,255,0.03);
-    padding: 12px 15px;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-  }
-  .header-cell {
+  .ltm-list-header {
+    padding: 9px 14px;
     font-size: 9px;
-    color: #555;
-    text-transform: uppercase;
     font-weight: 900;
+    text-transform: uppercase;
     letter-spacing: 1px;
+    color: #444;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
   }
+  .ltm-list {
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .ltm-list::-webkit-scrollbar { width: 4px; }
+  .ltm-list::-webkit-scrollbar-track { background: transparent; }
+  .ltm-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .ltm-list-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 28px 20px;
+    color: #555;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .ltm-list-empty {
+    padding: 20px 16px;
+    font-size: 12px;
+    color: #555;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .ltm-list-empty b { color: #888; }
+
+  /* Alt rows from createAlternativeRow (existing function) */
   .tuner-alternative-row {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
-    padding: 10px 15px;
-    border-bottom: 1px solid rgba(255,255,255,0.03);
-    transition: all 0.2s ease;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.15s ease;
     cursor: pointer;
   }
   .tuner-alternative-row:last-child { border-bottom: none; }
-  .tuner-alternative-row:hover { background: rgba(255,255,255,0.04); color: var(--accent); }
-  .tuner-alternative-row.selected { background: rgba(52, 152, 219, 0.15); border-left: 4px solid var(--accent); padding-left: 11px; }
+  .tuner-alternative-row:hover { background: rgba(52,152,219,0.08); }
+  .tuner-alternative-row.selected { background: rgba(52,152,219,0.15); border-left: 3px solid var(--accent); padding-left: 11px; }
+  .tuner-alternative-row .cell { font-size: 13px; color: #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tuner-alternative-row .cat,
+  .tuner-alternative-row .range { font-size: 10px; color: #666; text-transform: capitalize; align-self: center; }
 
-  .tuner-alternative-row .cell {
+  /* Search-filtered simple rows */
+  .ltm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    cursor: pointer;
+    transition: background 0.15s ease;
+    gap: 8px;
+  }
+  .ltm-row:last-child { border-bottom: none; }
+  .ltm-row:hover { background: rgba(52,152,219,0.08); }
+  .ltm-row-selected { background: rgba(52,152,219,0.15) !important; border-left: 3px solid var(--accent); padding-left: 11px; }
+  .ltm-row-name { font-size: 13px; color: #ddd; flex: 1; }
+  .ltm-row-pick { font-size: 10px; color: #444; white-space: nowrap; transition: color 0.15s; }
+  .ltm-row:hover .ltm-row-pick { color: var(--accent); }
+
+  /* ── Footer ── */
+  .ltm-footer {
+    display: flex;
+    gap: 10px;
+    padding: 14px 20px 18px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    background: rgba(0,0,0,0.2);
+  }
+  .ltm-btn {
+    flex: 1;
+    padding: 11px 18px;
+    border-radius: 10px;
+    border: none;
     font-size: 13px;
-    color: #eee;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
   }
-  .tuner-alternative-row .cat, .tuner-alternative-row .range {
-    font-size: 10px;
-    color: #777;
-    text-transform: capitalize;
-    align-self: center;
+  .ltm-btn-cancel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #888;
+    flex: 0.6;
   }
+  .ltm-btn-cancel:hover { background: rgba(255,255,255,0.1); color: #ccc; }
+  .ltm-btn-save {
+    background: linear-gradient(135deg, var(--accent), hsl(220,80%,65%));
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(52,152,219,0.35);
+  }
+  .ltm-btn-save:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(52,152,219,0.5); }
+  .ltm-btn-save:active { transform: translateY(0); }
+  .ltm-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
 </style>
