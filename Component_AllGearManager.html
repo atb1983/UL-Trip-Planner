@@ -28,6 +28,21 @@
   };
 
   /**
+   * Syncs parent global functions to the iframe context if running inside a sandbox iframe.
+   */
+  window.globalSyncIframeContext = function (container) {
+    if (!container) return;
+    const targetWindow = (container.ownerDocument.defaultView || window);
+    if (targetWindow !== window) {
+      for (const key in window) {
+        if (key.startsWith('global') && typeof window[key] === 'function') {
+          targetWindow[key] = window[key];
+        }
+      }
+    }
+  };
+
+  /**
    * Loads the Master Gear Library content from the server or cache.
    */
   window.loadAllGearManager = function () {
@@ -40,6 +55,7 @@
 
     if (cachedAllGearHtml) {
       container.innerHTML = cachedAllGearHtml;
+      window.globalSyncIframeContext(container);
       window.globalRestoreGearFilters();
       return;
     }
@@ -57,6 +73,7 @@
       .withSuccessHandler(html => {
         cachedAllGearHtml = html;
         container.innerHTML = html;
+        window.globalSyncIframeContext(container);
         window.globalRestoreGearFilters();
       })
       .withFailureHandler(err => {
