@@ -51,7 +51,6 @@
   <?!= include('Global_UI_Renderers'); ?>
   <?!= include('Global_Journal_Utils'); ?>
   <?!= include('Global_Animation_Effects'); ?>
-<?!= include('Component_MapDialog'); ?>
 
   <div id="global-menu-overlay" class="modal-overlay hidden" onclick="globalToggleGlobalMenu()">
     <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
@@ -70,8 +69,8 @@
           Locations</button>
         <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
           Gear Configuration</button>
-        <button class="menu-item" onclick="globalOpenMapDialog(event, null, 'openstreetmap')"><span
-            class="menu-icon">🗺️</span> Open Map</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('map')"><span class="menu-icon">🗺️</span> Open
+          Map</button>
         <div class="menu-divider"></div>
 
         <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
