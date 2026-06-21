@@ -1912,22 +1912,7 @@
     titleContainer.appendChild(titleText);
     titleContainer.appendChild(badges);
     
-    const closeBtn = document.createElement('button');
-    closeBtn.innerHTML = '&times;';
-    closeBtn.style.background = 'transparent';
-    closeBtn.style.border = 'none';
-    closeBtn.style.color = 'rgba(255,255,255,0.5)';
-    closeBtn.style.fontSize = '24px';
-    closeBtn.style.cursor = 'pointer';
-    closeBtn.style.padding = '0';
-    closeBtn.style.lineHeight = '1';
-    closeBtn.style.flexShrink = '0';
-    closeBtn.onclick = () => { overlay.remove(); };
-    closeBtn.onmouseover = () => { closeBtn.style.color = '#ff7675'; };
-    closeBtn.onmouseout = () => { closeBtn.style.color = 'rgba(255,255,255,0.5)'; };
-    
     header.appendChild(titleContainer);
-    header.appendChild(closeBtn);
     
     const body = document.createElement('div');
     body.style.flex = '1';
@@ -1948,13 +1933,44 @@
     body.appendChild(sceneCol);
     
     const footer = document.createElement('div');
-    footer.style.padding = '10px 20px';
+    footer.style.padding = '12px 20px';
     footer.style.borderTop = '1px solid rgba(255,255,255,0.06)';
     footer.style.background = 'rgba(0,0,0,0.15)';
-    footer.style.color = 'rgba(255,255,255,0.35)';
-    footer.style.fontSize = '10px';
-    footer.style.textAlign = 'center';
-    footer.textContent = '💡 Click any hotspot on the figure to customize its suggested gear.';
+    footer.style.display = 'flex';
+    footer.style.flexDirection = 'column';
+    footer.style.alignItems = 'center';
+    footer.style.gap = '10px';
+
+    const tipText = document.createElement('div');
+    tipText.style.color = 'rgba(255,255,255,0.35)';
+    tipText.style.fontSize = '10px';
+    tipText.style.textAlign = 'center';
+    tipText.textContent = '💡 Click any hotspot on the figure to customize its suggested gear.';
+    
+    const actionCloseBtn = document.createElement('button');
+    actionCloseBtn.textContent = 'Close Preview';
+    actionCloseBtn.style.width = '100%';
+    actionCloseBtn.style.padding = '8px 16px';
+    actionCloseBtn.style.borderRadius = '8px';
+    actionCloseBtn.style.border = '1px solid rgba(255,255,255,0.1)';
+    actionCloseBtn.style.background = 'rgba(255, 255, 255, 0.06)';
+    actionCloseBtn.style.color = '#eee';
+    actionCloseBtn.style.fontSize = '12px';
+    actionCloseBtn.style.fontWeight = '700';
+    actionCloseBtn.style.cursor = 'pointer';
+    actionCloseBtn.style.transition = 'all 0.15s ease';
+    actionCloseBtn.onclick = () => { overlay.remove(); };
+    actionCloseBtn.onmouseover = () => {
+      actionCloseBtn.style.background = 'rgba(255,255,255,0.1)';
+      actionCloseBtn.style.color = '#fff';
+    };
+    actionCloseBtn.onmouseout = () => {
+      actionCloseBtn.style.background = 'rgba(255,255,255,0.06)';
+      actionCloseBtn.style.color = '#eee';
+    };
+    
+    footer.appendChild(tipText);
+    footer.appendChild(actionCloseBtn);
     
     modal.appendChild(header);
     modal.appendChild(body);
