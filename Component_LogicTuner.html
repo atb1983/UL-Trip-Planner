@@ -1405,4 +1405,126 @@
       checkbox.dispatchEvent(new Event('change'));
     }
   };
+
+  window.globalSortLogicTable = function (colClass, event) {
+    if (event) {
+      if (event.target.tagName === 'SELECT' || event.target.closest('.row-action-buttons')) {
+        return;
+      }
+    }
+
+    const th = event ? event.currentTarget : null;
+    if (!th) return;
+    const table = th.closest('table');
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('.logic-row'));
+    if (rows.length === 0) return;
+
+    const prevSortCol = table.getAttribute('data-sort-col');
+    const prevSortDir = table.getAttribute('data-sort-dir');
+
+    let newSortDir = 'asc';
+    if (prevSortCol === colClass) {
+      newSortDir = prevSortDir === 'asc' ? 'desc' : 'asc';
+    }
+
+    table.setAttribute('data-sort-col', colClass);
+    table.setAttribute('data-sort-dir', newSortDir);
+
+    function getTempSortValue(text) {
+      const norm = text.toLowerCase()
+        .replace(/°c|°|º|c/g, '')
+        .replace(/–|-/g, '_')
+        .replace(/\s+/g, '')
+        .trim();
+
+      if (norm.includes('any')) return 999;
+      if (norm.includes('>18') || norm.includes('gt18')) return 18;
+      if (norm.includes('<0') || norm.includes('lt0')) return -1;
+      
+      const match = norm.match(/(-?\d+)[_](\d+)/);
+      if (match) {
+        return parseFloat(match[1]);
+      }
+      const matchSingle = norm.match(/(-?\d+)/);
+      if (matchSingle) {
+        return parseFloat(matchSingle[1]);
+      }
+      return 0;
+    }
+
+    function getRowValue(row, cClass) {
+      if (cClass === 'col-activity') {
+        return row.getAttribute('data-activity') || '';
+      }
+      if (cClass === 'col-sleep-mode') {
+        return row.getAttribute('data-loadout') || '';
+      }
+      if (cClass === 'col-temp' || cClass === 'col-sleep-temp') {
+        return row.getAttribute('data-temp') || '';
+      }
+
+      const cell = row.querySelector('.' + cClass);
+      if (!cell) return '';
+
+      const gearItems = Array.from(cell.querySelectorAll('.tuneable-gear-item'));
+      if (gearItems.length > 0) {
+        return gearItems.map(item => {
+          const clone = item.cloneNode(true);
+          const actionIcons = clone.querySelector('.gear-action-icons');
+          if (actionIcons) actionIcons.remove();
+          return clone.textContent.trim().replace(/^([\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*)/u, '').trim();
+        }).join(' + ');
+      }
+      return cell.textContent.trim();
+    }
+
+    rows.sort((rowA, rowB) => {
+      const valA = getRowValue(rowA, colClass);
+      const valB = getRowValue(rowB, colClass);
+
+      let comparison = 0;
+      if (colClass.includes('temp')) {
+        comparison = getTempSortValue(valA) - getTempSortValue(valB);
+      } else {
+        comparison = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' });
+      }
+
+      return newSortDir === 'asc' ? comparison : -comparison;
+    });
+
+    const isSleepTable = table.querySelector('.col-sleep-mode') !== null;
+    const groupAttr = isSleepTable ? 'data-loadout' : 'data-activity';
+    rows.forEach((row, index) => {
+      const currentGroup = row.getAttribute(groupAttr);
+      const nextRow = rows[index + 1];
+      const nextGroup = nextRow ? nextRow.getAttribute(groupAttr) : null;
+      if (currentGroup !== nextGroup) {
+        row.classList.add('group-end');
+      } else {
+        row.classList.remove('group-end');
+      }
+    });
+
+    const fragment = document.createDocumentFragment();
+    rows.forEach(row => fragment.appendChild(row));
+    tbody.appendChild(fragment);
+
+    const headers = table.querySelectorAll('th');
+    headers.forEach(thCell => {
+      const indicator = thCell.querySelector('.sort-indicator');
+      if (!indicator) return;
+
+      if (thCell.classList.contains(colClass)) {
+        indicator.textContent = newSortDir === 'asc' ? '▲' : '▼';
+        indicator.style.opacity = '1';
+        indicator.style.color = '#f1c40f';
+      } else {
+        indicator.textContent = '⇅';
+        indicator.style.opacity = '0.4';
+        indicator.style.color = '';
+      }
+    });
+  };
 </script>
