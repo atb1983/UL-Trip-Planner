@@ -132,7 +132,7 @@
   window.globalFilterGearTable = function (val) {
     const doc = window.globalGetActiveDocument();
 
-    const searchInput = doc.getElementById('gear-search');
+    const searchInput = doc.getElementById('agm-gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
@@ -239,7 +239,7 @@
   window.globalClearAllGearFilters = function () {
     const doc = window.globalGetActiveDocument();
 
-    const searchInput = doc.getElementById('gear-search');
+    const searchInput = doc.getElementById('agm-gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
@@ -268,7 +268,7 @@
   window.globalRestoreGearFilters = function () {
     const doc = window.globalGetActiveDocument();
 
-    const searchInput = doc.getElementById('gear-search');
+    const searchInput = doc.getElementById('agm-gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
@@ -1150,7 +1150,7 @@
 
   .agm-gear-row {
     transition: all 0.2s ease !important;
-    display: table-row !important; /* Force correct table layout */
+    display: table-row; /* Force correct table layout */
   }
 
   .agm-gear-row:hover td {

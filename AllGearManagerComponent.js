@@ -100,7 +100,7 @@ const Component_AllGearManager = {
         <div class="agm-toolbar-row agm-top-row">
           <div class="agm-search-wrap">
             <span class="agm-search-icon">🔍</span>
-            <input type="text" id="gear-search" placeholder="Search gear name, desc..." 
+            <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..." 
                    class="agm-search-input"
                    onkeyup="window.globalFilterGearTable(this.value)">
           </div>
