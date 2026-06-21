@@ -16,15 +16,38 @@ const GearLogicManagerComponent = {
     const thermalColor = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
     const envColor = APP_CONSTANTS.GEAR_CATEGORIES['environment'].color;
 
-    // Shared temperature styling – map label to value then use global helper
+    function normalizeTempLabel(lbl) {
+      if (!lbl) return '';
+      return lbl.toString()
+        .toLowerCase()
+        .replace(/°c|°|º|c/g, '')
+        .replace(/–|-/g, '_')
+        .replace(/\s+/g, '')
+        .trim();
+    }
+
     function getTempValueFromLabel(label) {
-      const match = UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
+      const normLabel = normalizeTempLabel(label);
+      const match = UNIFIED_TEMP_RANGES.find(tr => {
+        if (normLabel.includes('any')) return tr.val === 'any';
+        if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+        if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+        return normalizeTempLabel(tr.label) === normLabel;
+      });
       return match ? match.val : 'any';
     }
+
     function getTempIconFromLabel(label) {
-      const match = UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
+      const normLabel = normalizeTempLabel(label);
+      const match = UNIFIED_TEMP_RANGES.find(tr => {
+        if (normLabel.includes('any')) return tr.val === 'any';
+        if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+        if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+        return normalizeTempLabel(tr.label) === normLabel;
+      });
       return match ? match.i : '🌡️';
     }
+
     const getStylesForTemp = (temp) => {
       const val = getTempValueFromLabel(temp);
       const styles = getTempStyles(val);
