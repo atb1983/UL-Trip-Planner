@@ -181,7 +181,12 @@ const GearLogicManagerComponent = {
             data-loadout="${r.loadout.toLowerCase()}"
             data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
             style="background:${rowBg};">
-          <td class="col-activity"><span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span></td>
+          <td class="col-activity">
+            <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+              <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
+              ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
+            </div>
+          </td>
           <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
           <td class="col-active">${renderCell(r, 'active')}</td>
           <td class="col-static">${renderCell(r, 'static')}</td>
@@ -199,9 +204,9 @@ const GearLogicManagerComponent = {
             </div>
           </td>
         </tr>`;
-     }).join('');
+    }).join('');
 
-     return `
+    return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"><div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
@@ -212,6 +217,7 @@ const GearLogicManagerComponent = {
                    onkeyup="window.globalFilterLogicTable(this.value)">
           </div>
           <div class="glm-stats-wrap">
+            <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
             <span class="glm-stat-total">${rules.length} rules</span>
             <span class="glm-stat-dot">·</span>
             <span class="glm-stat-custom" style="color:${strategyColor}">${modifiedCount} custom</span><div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
@@ -225,67 +231,67 @@ const GearLogicManagerComponent = {
            <thead>
             <tr>
               <th class="col-activity">
-                <select id="filter-activity" onchange="window.globalFilterLogicTable()">
+                <select id="filter-activity" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🏷️ Activity</option>
                   ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
                 </select>
               </th>
               <th class="col-temp">
-                <select id="filter-temp" onchange="window.globalFilterLogicTable()">
+                <select id="filter-temp" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🌡️ Temp</option>
                   ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
                 </select>
               </th>
               <th class="col-active">
-                <select id="filter-active" onchange="window.globalFilterLogicTable()">
+                <select id="filter-active" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🏃 Active</option>
                   ${uniqueActiveItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'active')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-static">
-                <select id="filter-static" onchange="window.globalFilterLogicTable()">
+                <select id="filter-static" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">⛺ Carry</option>
                   ${uniqueStaticItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'static')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-shell">
-                <select id="filter-shell" onchange="window.globalFilterLogicTable()">
+                <select id="filter-shell" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🛡️ Shell</option>
                   ${uniqueShellItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shell')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-bottom">
-                <select id="filter-bottom" onchange="window.globalFilterLogicTable()">
+                <select id="filter-bottom" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">👖 Bottoms</option>
                   ${uniqueBottomItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bottom')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-socks">
-                <select id="filter-socks" onchange="window.globalFilterLogicTable()">
+                <select id="filter-socks" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🧦 Socks</option>
                   ${uniqueSocksItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'socks')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-shoes">
-                <select id="filter-shoes" onchange="window.globalFilterLogicTable()">
+                <select id="filter-shoes" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">👟 Shoes</option>
                   ${uniqueShoesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shoes')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-gloves">
-                <select id="filter-gloves" onchange="window.globalFilterLogicTable()">
+                <select id="filter-gloves" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🧤 Gloves</option>
                   ${uniqueGlovesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'gloves')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-acc">
-                <select id="filter-acc" onchange="window.globalFilterLogicTable()">
-                  <option value="">🎒 Acc</option>
+                <select id="filter-acc" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
+                  <option value="">🎒 Accesories</option>
                   ${uniqueAccItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
                 </select>
               </th>
               <th class="col-dog">
-                <select id="filter-dog" onchange="window.globalFilterLogicTable()">
+                <select id="filter-dog" onchange="this.classList.toggle('active-filter', this.value !== ''); window.globalFilterLogicTable()">
                   <option value="">🐕 Dog</option>
                   ${uniqueDogItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
                 </select>
@@ -627,9 +633,102 @@ const GearLogicManagerComponent = {
         .act-icon { font-size:13px; vertical-align:middle; }
         .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:10px; white-space:nowrap; }
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
+        .badge-customized {
+          display: inline-block;
+          background: rgba(241, 196, 15, 0.15) !important;
+          border: 1px solid rgba(241, 196, 15, 0.4) !important;
+          color: #f1c40f !important;
+          font-size: 8px !important;
+          font-weight: 800 !important;
+          padding: 1px 4px !important;
+          border-radius: 4px !important;
+          text-transform: uppercase !important;
+          letter-spacing: 0.5px !important;
+          animation: pulse-glow 2s infinite alternate !important;
+          white-space: nowrap !important;
+          margin-top: 2px;
+        }
+        @keyframes pulse-glow {
+          0% { box-shadow: 0 0 2px rgba(241, 196, 15, 0.2); border-color: rgba(241, 196, 15, 0.4); }
+          100% { box-shadow: 0 0 6px rgba(241, 196, 15, 0.5); border-color: rgba(241, 196, 15, 0.8); }
+        }
 
-        .tuneable-gear { transition: opacity 0.15s; }
-        .tuneable-gear:hover { opacity: 0.8; filter: brightness(1.2); }
+        .tuneable-gear {
+          position: relative !important;
+          padding-right: 14px !important;
+          transition: all 0.2s ease !important;
+        }
+        .tuneable-gear:hover {
+          filter: brightness(1.2) !important;
+        }
+        .tuneable-gear::after {
+          content: '⚙️';
+          position: absolute !important;
+          right: 2px !important;
+          top: 50% !important;
+          transform: translateY(-50%) !important;
+          opacity: 0 !important;
+          transition: opacity 0.2s ease !important;
+          font-size: 10px !important;
+          pointer-events: none !important;
+        }
+        .tuneable-gear:hover::after {
+          opacity: 0.7 !important;
+        }
+
+        /* ── Clear Filters & Active Filter select ── */
+        .glm-clear-btn {
+          background: rgba(231, 76, 60, 0.15) !important;
+          border: 1px solid rgba(231, 76, 60, 0.3) !important;
+          color: #ff7675 !important;
+          font-size: 11px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+          padding: 4px 10px !important;
+          border-radius: 20px !important;
+          transition: all 0.2s ease !important;
+          margin-right: 8px !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 4px !important;
+        }
+        .glm-clear-btn:hover {
+          background: rgba(231, 76, 60, 0.25) !important;
+          border-color: rgba(231, 76, 60, 0.5) !important;
+          transform: translateY(-1px);
+        }
+        .glm-clear-btn.hidden {
+          display: none !important;
+        }
+
+        .logic-table th select.active-filter {
+          color: #f1c40f !important;
+          font-weight: 900 !important;
+          background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><polygon points='0,2 8,2 4,6' fill='%23f1c40f'/></svg>") no-repeat right center !important;
+          background-position: calc(100% - 4px) center !important;
+          border-bottom: 1.5px solid rgba(241, 196, 15, 0.6) !important;
+          padding-bottom: 2px !important;
+          text-shadow: 0 0 4px rgba(241, 196, 15, 0.3) !important;
+        }
+
+        /* ── Search Highlight ── */
+        .search-match {
+          background: rgba(241, 196, 15, 0.3) !important;
+          color: #fff !important;
+          border-radius: 2px !important;
+          padding: 0 2px !important;
+          box-shadow: 0 0 4px rgba(241, 196, 15, 0.6) !important;
+          text-shadow: none !important;
+        }
+
+        /* Fade-in rows */
+        .logic-row {
+          animation: fadeInRow 0.25s ease-out forwards !important;
+        }
+        @keyframes fadeInRow {
+          from { opacity: 0; transform: translateY(2px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
 
         /* ── Mobile card layout ── */
         @media (max-width: 800px) {
