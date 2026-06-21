@@ -95,6 +95,7 @@ function loadGearLogicManager() {
   // Use cache if available
   if (cachedLogicHtml) {
     container.innerHTML = cachedLogicHtml;
+    window.globalRestoreAllFilters();
     return;
   }
 
@@ -111,7 +112,8 @@ function loadGearLogicManager() {
     .withSuccessHandler(html => {
       cachedLogicHtml = html;
       container.innerHTML = html;
-    }) // No change here
+      window.globalRestoreAllFilters();
+    })
     .getGearLogicHtml(clientOverrides);
 }
 
@@ -271,6 +273,22 @@ window.globalFilterLogicTable = function(val) {
     clearBtn.classList.toggle('hidden', !hasActiveFilter);
   }
 
+  // Persist filter states in localStorage
+  localStorage.setItem('glm-filter-search', query);
+  localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+  localStorage.setItem('glm-filter-activity', actFilter);
+  localStorage.setItem('glm-filter-temp', tempFilter);
+  localStorage.setItem('glm-filter-mode', modeFilter);
+  localStorage.setItem('glm-filter-active', activeFilter);
+  localStorage.setItem('glm-filter-static', staticFilter);
+  localStorage.setItem('glm-filter-shell', shellFilter);
+  localStorage.setItem('glm-filter-bottom', bottomFilter);
+  localStorage.setItem('glm-filter-socks', socksFilter);
+  localStorage.setItem('glm-filter-shoes', shoesFilter);
+  localStorage.setItem('glm-filter-gloves', glovesFilter);
+  localStorage.setItem('glm-filter-acc', accFilterVal);
+  localStorage.setItem('glm-filter-dog', dogFilter);
+
   const rows = doc.querySelectorAll('.logic-row');
   let visibleCount = 0;
   rows.forEach(row => {
@@ -335,6 +353,71 @@ window.globalClearAllFilters = function() {
     const btn = doc.getElementById('modified-toggle-btn');
     if (btn) btn.classList.remove('active');
   }
+  window.globalFilterLogicTable();
+};
+
+window.globalAdjustTableFont = function(change) {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  const table = doc.querySelector('.logic-table');
+  if (table) {
+    let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '11', 10);
+    currentSize = Math.max(9, Math.min(16, currentSize + change));
+    table.style.setProperty('--table-font-size', currentSize + 'px');
+    localStorage.setItem('glm-table-font-size', currentSize.toString());
+  }
+};
+
+window.globalRestoreAllFilters = function() {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  
+  const setVal = (id, key) => {
+    const el = doc.getElementById(id);
+    if (el) {
+      const val = localStorage.getItem(key);
+      if (val !== null) {
+        el.value = val;
+        el.classList.toggle('active-filter', !!val);
+      }
+    }
+  };
+
+  setVal('logic-search', 'glm-filter-search');
+  setVal('filter-activity', 'glm-filter-activity');
+  setVal('filter-temp', 'glm-filter-temp');
+  setVal('filter-mode', 'glm-filter-mode');
+  setVal('filter-active', 'glm-filter-active');
+  setVal('filter-static', 'glm-filter-static');
+  setVal('filter-shell', 'glm-filter-shell');
+  setVal('filter-bottom', 'glm-filter-bottom');
+  setVal('filter-socks', 'glm-filter-socks');
+  setVal('filter-shoes', 'glm-filter-shoes');
+  setVal('filter-gloves', 'glm-filter-gloves');
+  setVal('filter-acc', 'glm-filter-acc');
+  setVal('filter-dog', 'glm-filter-dog');
+
+  const modifiedToggle = doc.getElementById('modified-only-toggle');
+  if (modifiedToggle) {
+    const isChecked = localStorage.getItem('glm-filter-modified-only') === 'true';
+    modifiedToggle.checked = isChecked;
+    const btn = doc.getElementById('modified-toggle-btn');
+    if (btn) btn.classList.toggle('active', isChecked);
+  }
+
+  // Restore table font size
+  const table = doc.querySelector('.logic-table');
+  if (table) {
+    const savedSize = localStorage.getItem('glm-table-font-size') || '11';
+    table.style.setProperty('--table-font-size', savedSize + 'px');
+  }
+
   window.globalFilterLogicTable();
 };
 
