@@ -225,19 +225,23 @@ const GearLogicManagerComponent = {
         <div class="glm-toolbar-row glm-top-row">
           <div class="glm-search-wrap">
             <span class="glm-search-icon">🔍</span>
-            <input type="text" id="logic-search" placeholder="Search rules…" 
+            <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
                    class="glm-search-input"
                    onkeyup="window.globalFilterLogicTable(this.value)">
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
-            <span class="glm-stat-total">${rules.length} rules</span>
-            <span class="glm-stat-dot">·</span>
-            <span class="glm-stat-custom" style="color:${strategyColor}">${modifiedCount} custom</span><div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
+            <div class="glm-stat-badge total-badge">
+              <span class="badge-dot" style="background:${baseColor};"></span>
+              <span class="badge-label">${rules.length} rules</span>
+            </div>
+            <div class="glm-stat-badge custom-badge">
+              <span class="badge-dot" style="background:${strategyColor};"></span>
+              <span class="badge-label" style="color:${strategyColor};">${modifiedCount} custom</span>
+            </div>
+            <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
           </div>
         </div>
-        
-       
       </div>
       <div class="logic-manager-container">
         <table class="logic-table">
@@ -325,86 +329,114 @@ const GearLogicManagerComponent = {
 }
         /* ── GLM Toolbar ── */
         .glm-toolbar {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          margin-bottom: 16px;
-          background: rgba(255, 255, 255, 0.02);
-          border: 1px solid rgba(255, 255, 255, 0.05);
-          border-radius: 12px;
-          padding: 12px;
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)) !important;
+          border: 1px solid rgba(255, 255, 255, 0.06) !important;
+          border-radius: 14px !important;
+          padding: 12px 16px !important;
+          margin-bottom: 20px !important;
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
+          backdrop-filter: blur(10px) !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 12px !important;
         }
         .glm-toolbar-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          width: 100%;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          gap: 16px !important;
+          width: 100% !important;
         }
         .glm-top-row {
-          border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-          padding-bottom: 10px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+          padding-bottom: 12px !important;
         }
         .glm-bottom-row {
-          flex-wrap: wrap;
+          flex-wrap: wrap !important;
         }
         .glm-search-wrap {
           position: relative !important;
           flex: 1 !important;
-          height: 34px !important;
+          max-width: 400px !important;
+          height: 36px !important;
           display: flex !important;
           align-items: center !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          box-sizing: border-box !important;
         }
         .glm-search-icon {
           position: absolute !important;
           left: 12px !important;
-          top: 0 !important;
-          height: 100% !important;
-          display: flex !important;
+          top: 50% !important;
+          transform: translateY(-50%) !important;
+          font-size: 14px !important;
+          opacity: 0.45 !important;
+          pointer-events: none !important;
+          transition: opacity 0.25s ease !important;
+          display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
-          font-size: 14px !important;
-          opacity: 0.5 !important;
-          pointer-events: none;
+          margin: 0 !important;
+          padding: 0 !important;
+          line-height: 1 !important;
+          z-index: 2 !important;
         }
         .glm-search-input {
           width: 100% !important;
-          height: 34px !important;
+          height: 36px !important;
+          margin: 0 !important;
           box-sizing: border-box !important;
-          background: rgba(0, 0, 0, 0.2) !important;
-          border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          background: rgba(0, 0, 0, 0.25) !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
           color: #fff !important;
-          padding: 0 12px 0 36px !important;
-          line-height: normal !important;
+          padding: 0 16px 0 36px !important;
           border-radius: 8px !important;
           font-size: 13px !important;
+          font-family: var(--font-family) !important;
           outline: none !important;
-          transition: border-color 0.2s, box-shadow 0.2s !important;
+          line-height: 34px !important;
+          vertical-align: middle !important;
+          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+          box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+          z-index: 1 !important;
         }
         .glm-search-input:focus {
-          border-color: ${baseColor};
-          box-shadow: 0 0 0 2px ${baseColor}20;
-          background: rgba(0, 0, 0, 0.3);
+          border-color: ${baseColor} !important;
+          background: rgba(0, 0, 0, 0.35) !important;
+          box-shadow: 0 0 0 3px ${baseColor}20, inset 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+        }
+        .glm-search-input:focus + .glm-search-icon {
+          opacity: 0.85 !important;
+        }
+        .glm-search-input::placeholder {
+          color: rgba(255, 255, 255, 0.3) !important;
         }
         .glm-stats-wrap {
-          display: flex;
-          align-items: center;
-          align-self: center;
-          gap: 8px;
-          font-size: 11px;
-          font-weight: 700;
-          opacity: 0.8;
-          background: rgba(255, 255, 255, 0.03);
-          height: 34px;
-          box-sizing: border-box;
-          padding: 0 12px;
-          border-radius: 20px;
-          border: 1px solid rgba(255, 255, 255, 0.05);
+          display: flex !important;
+          align-items: center !important;
+          gap: 10px !important;
+        }
+        .glm-stat-badge {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 6px !important;
+          background: rgba(255, 255, 255, 0.03) !important;
+          border: 1px solid rgba(255, 255, 255, 0.05) !important;
+          padding: 6px 12px !important;
+          border-radius: 20px !important;
+          height: 36px !important;
+          box-sizing: border-box !important;
+          font-size: 11px !important;
+          font-weight: 700 !important;
+          color: rgba(255, 255, 255, 0.8) !important;
           white-space: nowrap;
         }
-        .glm-stat-dot {
-          opacity: 0.4;
-          align-self: center;
+        .badge-dot {
+          width: 6px !important;
+          height: 6px !important;
+          border-radius: 50% !important;
+          display: inline-block !important;
         }
         .glm-filter-group {
   display: flex;
@@ -496,13 +528,14 @@ const GearLogicManagerComponent = {
 
 /* Loading spinner */
 #glm-loading-spinner {
-  border: 2px solid rgba(255,255,255,0.2);
-  border-top: 2px solid var(--color-primary);
-  border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  animation: spin 0.8s linear infinite;
-  margin-left: 8px;
+  border: 2px solid rgba(255,255,255,0.2) !important;
+  border-top: 2px solid var(--color-primary) !important;
+  border-radius: 50% !important;
+  width: 16px !important;
+  height: 16px !important;
+  animation: spin 0.8s linear infinite !important;
+  margin: 0 0 0 8px !important;
+  align-self: center !important;
 }
 .hidden { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -714,24 +747,34 @@ const GearLogicManagerComponent = {
 
         /* ── Clear Filters & Active Filter select ── */
         .glm-clear-btn {
-          background: rgba(231, 76, 60, 0.15) !important;
-          border: 1px solid rgba(231, 76, 60, 0.3) !important;
+          background: rgba(231, 76, 60, 0.12) !important;
+          border: 1px solid rgba(231, 76, 60, 0.25) !important;
           color: #ff7675 !important;
           font-size: 11px !important;
           font-weight: 700 !important;
+          text-transform: uppercase !important;
+          letter-spacing: 0.5px !important;
           cursor: pointer !important;
-          padding: 4px 10px !important;
+          padding: 0 14px !important;
           border-radius: 20px !important;
-          transition: all 0.2s ease !important;
-          margin-right: 8px !important;
+          height: 36px !important;
           display: inline-flex !important;
           align-items: center !important;
-          gap: 4px !important;
+          gap: 6px !important;
+          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+          box-sizing: border-box !important;
+          box-shadow: 0 2px 8px rgba(231, 76, 60, 0.1) !important;
+          margin-right: 8px !important;
         }
         .glm-clear-btn:hover {
-          background: rgba(231, 76, 60, 0.25) !important;
-          border-color: rgba(231, 76, 60, 0.5) !important;
-          transform: translateY(-1px);
+          background: rgba(231, 76, 60, 0.22) !important;
+          border-color: rgba(231, 76, 60, 0.45) !important;
+          color: #ff7675 !important;
+          transform: translateY(-1px) !important;
+          box-shadow: 0 4px 12px rgba(231, 76, 60, 0.2) !important;
+        }
+        .glm-clear-btn:active {
+          transform: translateY(0) !important;
         }
         .glm-clear-btn.hidden {
           display: none !important;
