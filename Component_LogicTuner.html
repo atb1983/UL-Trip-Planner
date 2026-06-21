@@ -168,53 +168,7 @@
 
     const colKeys = Object.keys(overrideKeyToColClass);
 
-    const getGearIcon = (val, catKey) => {
-      const v = (val || "").toLowerCase();
-      const c = (catKey || "").toLowerCase();
-      if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
-      if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
-      if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
-      if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
-      if (v.includes("vest") || v.includes("gilet")) return "🦺";
-      if (v.includes("gaiters")) return "👣";
-      if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
-      if (v.includes("short")) return "🩳";
-      if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
-      if (v.includes("socks") || v.includes("sock")) return "🧦";
-      if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
-      if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
-      if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
-      if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
-      if (v.includes("umbrella")) return "🌂";
-      if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
-      if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
-      if (v.includes("camera") || v.includes("gopro")) return "📷";
-      if (v.includes("map") || v.includes("compass")) return "🗺️";
-      if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
-      if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
-      if (v.includes("pad") || v.includes("mattress")) return "💤";
-      if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
-      if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
-      if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
-      if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
-      if (v.includes("cable") || v.includes("wire")) return "🔌";
-      if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
-      if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
-      if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
-      if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
-      if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
-
-      if (c.includes("socks")) return "🧦";
-      if (c.includes("shoes")) return "👟";
-      if (c.includes("gloves")) return "🧤";
-      if (c.includes("bottom")) return "👖";
-      if (c.includes("accessories")) return "🧣";
-      if (c.includes("dog")) return "🐕";
-      if (c.includes("shell")) return "🛡️";
-
-      const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
-      return isWorn ? '👕' : '🎒';
-    };
+    const getGearIcon = (val, catKey) => window.globalGetGearIcon(val, catKey);
 
     const getItemText = (el) => {
       const clone = el.cloneNode(true);
@@ -424,6 +378,108 @@
     }
   }
   window.editLogicRuleWithLayer = editLogicRuleWithLayer;
+
+  /**
+   * Called by Component_LogicTunerModal after a successful save.
+   * Directly updates the table row DOM to show the override without needing a full reload.
+   */
+  window.globalUpdateRowFromTuner = function(key, layerKey, newValue, isSleep) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+    let row = doc.getElementById(`logic-row-${key}`);
+    if (!row) {
+      row = doc.getElementById(`sleep-logic-row-${key}`);
+      isSleep = !!row;
+    }
+    if (!row) return;
+
+    const overrideKeyToColClass = isSleep ? {
+      pad: 'pad', tent: 'tent', bag: 'bag', base: 'base',
+      accessories: 'sleep-acc', dog: 'sleep-dog'
+    } : {
+      active: 'active', static: 'static', shell: 'shell', bottom: 'bottom',
+      socks: 'socks', shoes: 'shoes', gloves: 'gloves',
+      accessories: 'acc', dogActive: 'dog'
+    };
+
+    const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
+    const colClass = overrideKeyToColClass[layerKey];
+    const cell = row.querySelector(`.col-${colClass}`);
+    if (!cell) return;
+
+    // Get the "default" value (struck-through original or current text)
+    const getItemText = (el) => {
+      const clone = el.cloneNode(true);
+      const ai = clone.querySelector('.gear-action-icons');
+      if (ai) ai.remove();
+      return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
+    };
+    const defaultSpan = cell.querySelector('span[style*="line-through"]');
+    const defaultVal = defaultSpan
+      ? defaultSpan.innerText.trim()
+      : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
+
+    const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
+    const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
+    const icon = window.globalGetGearIcon ? window.globalGetGearIcon(cleanNew, layerKey) : '👕';
+
+    const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline;text-decoration-color:rgba(255,255,255,0.2);text-decoration-style:dashed;cursor:pointer;display:inline-block;" title="Click to tune layer">` +
+      `${icon} ${cleanNew}` +
+      `<span class="gear-action-icons">` +
+      `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+      (cellIsModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${key}', '${layerKey}', event)" title="Reset layer to default">↩</span>` : '') +
+      `</span></span>`;
+
+    cell.innerHTML = cellIsModified
+      ? `<div class="cell-gear-wrap" style="display:flex;flex-direction:column;gap:2px;">` +
+        `<span style="text-decoration:line-through;opacity:0.35;font-size:calc(var(--table-font-size,11px) - 2px);line-height:1.2;">${defaultVal}</span>` +
+        `<span style="color:${logisticsColor};font-weight:700;font-size:var(--table-font-size,11px);line-height:1.3;">${itemSpan}</span>` +
+        `</div>`
+      : `<div class="cell-gear-wrap"><span style="opacity:0.7;font-weight:500;font-size:var(--table-font-size,11px);">${itemSpan}</span></div>`;
+
+    // Determine if any column is now overridden
+    let rowIsModified = false;
+    Object.values(overrideKeyToColClass).forEach(cc => {
+      const cEl = row.querySelector(`.col-${cc}`);
+      if (cEl && cEl.querySelector('span[style*="line-through"]')) rowIsModified = true;
+    });
+
+    row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+    row.classList.toggle('row-modified', rowIsModified);
+    row.style.background = rowIsModified ? '#162238' : '';
+
+    // Reset button in actions column
+    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
+    if (actionsCell) {
+      actionsCell.innerHTML = rowIsModified
+        ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`
+        : '';
+    }
+
+    // Customized badge on activity cell
+    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
+    if (activityCell) {
+      const existing = activityCell.querySelector('.badge-customized');
+      if (rowIsModified && !existing) {
+        const badge = document.createElement('span');
+        badge.className = 'badge-customized';
+        badge.innerHTML = '🛠️ Customized';
+        activityCell.appendChild(badge);
+      } else if (!rowIsModified && existing) {
+        existing.remove();
+      }
+    }
+
+    // Update custom-badge counter
+    const allModified = doc.querySelectorAll('.logic-row[data-modified="true"]');
+    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
+    if (customBadgeLabel) customBadgeLabel.textContent = `${allModified.length} custom`;
+
+    // Invalidate cache so next open of the manager is fresh
+    cachedLogicHtml = null;
+  };
 
   window.globalEditLogicRule = function (key, layerKey, event) {
     const isSleep = event && event.currentTarget && event.currentTarget.closest('.sleep-tab-content') !== null;
@@ -1146,53 +1202,7 @@
       return;
     }
 
-    const getGearIcon = (val, catKey) => {
-      const v = (val || "").toLowerCase();
-      const c = (catKey || "").toLowerCase();
-      if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
-      if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
-      if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
-      if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
-      if (v.includes("vest") || v.includes("gilet")) return "🦺";
-      if (v.includes("gaiters")) return "👣";
-      if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
-      if (v.includes("short")) return "🩳";
-      if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
-      if (v.includes("socks") || v.includes("sock")) return "🧦";
-      if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
-      if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
-      if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
-      if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
-      if (v.includes("umbrella")) return "🌂";
-      if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
-      if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
-      if (v.includes("camera") || v.includes("gopro")) return "📷";
-      if (v.includes("map") || v.includes("compass")) return "🗺️";
-      if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
-      if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
-      if (v.includes("pad") || v.includes("mattress")) return "💤";
-      if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
-      if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
-      if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
-      if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
-      if (v.includes("cable") || v.includes("wire")) return "🔌";
-      if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
-      if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
-      if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
-      if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
-      if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
-
-      if (c.includes("socks")) return "🧦";
-      if (c.includes("shoes")) return "👟";
-      if (c.includes("gloves")) return "🧤";
-      if (c.includes("bottom")) return "👖";
-      if (c.includes("accessories")) return "🧣";
-      if (c.includes("dog")) return "🐕";
-      if (c.includes("shell")) return "🛡️";
-
-      const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
-      return isWorn ? '👕' : '🎒';
-    };
+    const getGearIcon = (val, catKey) => window.globalGetGearIcon(val, catKey);
 
     const getItemText = (el) => {
       const clone = el.cloneNode(true);

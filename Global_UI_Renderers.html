@@ -5,6 +5,64 @@
  */
 
 /**
+ * Shared: Returns the best-match emoji icon for a given gear item name and optional category key.
+ * This is the single source of truth for gear icons across the entire app.
+ * @param {string} val - The gear item name (e.g. "Rain Jacket", "Trail Runners").
+ * @param {string} catKey - Optional category hint (e.g. "shell", "socks", "dog").
+ * @returns {string} A single emoji character.
+ */
+function globalGetGearIcon(val, catKey) {
+  const v = (val || "").toLowerCase();
+  const c = (catKey || "").toLowerCase();
+  if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
+  if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
+  if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
+  if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
+  if (v.includes("vest") || v.includes("gilet")) return "🦺";
+  if (v.includes("gaiters")) return "👣";
+  if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
+  if (v.includes("short")) return "🩳";
+  if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
+  if (v.includes("socks") || v.includes("sock")) return "🧦";
+  if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
+  if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
+  if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
+  if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
+  if (v.includes("umbrella")) return "🌂";
+  if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
+  if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
+  if (v.includes("camera") || v.includes("gopro")) return "📷";
+  if (v.includes("map") || v.includes("compass")) return "🗺️";
+  if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
+  if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
+  if (v.includes("pad") || v.includes("mattress")) return "💤";
+  if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
+  if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
+  if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
+  if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
+  if (v.includes("cable") || v.includes("wire")) return "🔌";
+  if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
+  if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
+  if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
+  if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
+  if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
+  // Category-based fallbacks
+  if (c.includes("socks")) return "🧦";
+  if (c.includes("shoes")) return "👟";
+  if (c.includes("gloves")) return "🧤";
+  if (c.includes("bottom")) return "👖";
+  if (c.includes("accessories")) return "🧣";
+  if (c.includes("dog")) return "🐕";
+  if (c.includes("shell")) return "🛡️";
+  if (c.includes("tent")) return "⛺";
+  if (c.includes("pad")) return "💤";
+  if (c.includes("bag")) return "🛌";
+  const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
+  return isWorn ? '👕' : '🎒';
+}
+window.globalGetGearIcon = globalGetGearIcon;
+
+/**
  * Global UI Component: Renders a rating selector.
  */
 function globalRenderRating(id, label, icon, currentVal) { return `
