@@ -99,20 +99,46 @@ const Componnent_AllGearManager = {
         <table class="gear-table">
           <thead>
             <tr>
-              <th class="col-gear-img">Img</th>
+              <th class="col-gear-img">
+                <div class="header-cell-content" style="align-items: center; justify-content: center;">
+                  <div>📷 Img</div>
+                  <div style="height: 26px;"></div>
+                </div>
+              </th>
               <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
-                Brand <span class="sort-indicator">⇅</span>
+                <div class="header-cell-content">
+                  <div class="header-title-wrap">🏷️ Brand <span class="sort-indicator">⇅</span></div>
+                  <select id="header-filter-brand" class="header-filter-select" onclick="event.stopPropagation()" onchange="window.globalFilterGearTable()">
+                    <option value="">All</option>
+                  </select>
+                </div>
               </th>
               <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
-                Item Name <span class="sort-indicator">⇅</span>
+                <div class="header-cell-content">
+                  <div class="header-title-wrap">📦 Item Name <span class="sort-indicator">⇅</span></div>
+                  <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                </div>
               </th>
               <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
-                Category <span class="sort-indicator">⇅</span>
+                <div class="header-cell-content">
+                  <div class="header-title-wrap">📂 Category <span class="sort-indicator">⇅</span></div>
+                  <select id="header-filter-category" class="header-filter-select" onclick="event.stopPropagation()" onchange="window.globalFilterGearTable()">
+                    <option value="">All</option>
+                  </select>
+                </div>
               </th>
               <th class="col-gear-weight" onclick="window.globalSortGearTable('col-gear-weight', event)" style="cursor: pointer;">
-                Weight <span class="sort-indicator">⇅</span>
+                <div class="header-cell-content">
+                  <div class="header-title-wrap">⚖️ Weight <span class="sort-indicator">⇅</span></div>
+                  <input type="text" id="header-filter-weight" placeholder="Max wt..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                </div>
               </th>
-              <th class="col-gear-desc">Description</th>
+              <th class="col-gear-desc">
+                <div class="header-cell-content">
+                  <div class="header-title-wrap">📝 Description</div>
+                  <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
