@@ -5,6 +5,7 @@
 
   let cachedAllGearHtml = null;
   let gearSortDirection = {};
+  let currentWeightUnit = localStorage.getItem('agm-weight-unit') || 'g';
 
   /**
    * Returns the active document context (main document or sandbox iframe).
@@ -83,78 +84,6 @@
   };
 
   /**
-   * Dynamically populates the Brand, Item Name, Category, Weight, and Description dropdown filters from unique values in table rows.
-   */
-  window.globalPopulateHeaderFilters = function (doc) {
-    const brandSelect = doc.getElementById('header-filter-brand');
-    const nameSelect = doc.getElementById('header-filter-name');
-    const categorySelect = doc.getElementById('header-filter-category');
-    const weightSelect = doc.getElementById('header-filter-weight');
-    const descSelect = doc.getElementById('header-filter-desc');
-    const priceSelect = doc.getElementById('header-filter-price');
-
-    const selectMap = {
-      brand: { el: brandSelect, values: new Set() },
-      name: { el: nameSelect, values: new Set() },
-      category: { el: categorySelect, values: new Set() },
-      weight: { el: weightSelect, values: new Set() },
-      desc: { el: descSelect, values: new Set() },
-      price: { el: priceSelect, values: new Set() }
-    };
-
-    const currentVals = {};
-    for (const key in selectMap) {
-      const config = selectMap[key];
-      if (config.el) {
-        currentVals[key] = config.el.value;
-        config.el.innerHTML = '<option value="">All</option>';
-      }
-    }
-
-    const rows = doc.querySelectorAll('.agm-gear-row');
-    rows.forEach(row => {
-      const brand = row.querySelector('.badge-brand')?.textContent?.trim() || '';
-      const name = row.querySelector('.gear-item-name-text')?.textContent?.trim() || '';
-      const category = row.querySelector('.badge-category')?.textContent?.trim() || '';
-      const weight = row.querySelector('.badge-weight')?.textContent?.trim() || '';
-      const desc = row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
-      const price = row.querySelector('.badge-price')?.textContent?.trim() || '';
-
-      if (brand && brand !== '-') selectMap.brand.values.add(brand);
-      if (name) selectMap.name.values.add(name);
-      if (category && category !== 'Other') selectMap.category.values.add(category);
-      if (weight && weight !== '-') selectMap.weight.values.add(weight);
-      if (desc && desc !== '-') selectMap.desc.values.add(desc);
-      if (price && price !== '-') selectMap.price.values.add(price);
-    });
-
-    for (const key in selectMap) {
-      const config = selectMap[key];
-      if (!config.el) continue;
-
-      let sortedValues = Array.from(config.values);
-      if (key === 'weight' || key === 'price') {
-        sortedValues.sort((a, b) => {
-          const numA = parseFloat(a.replace(/[^0-9.]/g, '')) || 0;
-          const numB = parseFloat(b.replace(/[^0-9.]/g, '')) || 0;
-          return numA - numB;
-        });
-      } else {
-        sortedValues.sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'}));
-      }
-
-      sortedValues.forEach(val => {
-        const opt = doc.createElement('option');
-        opt.value = val.toLowerCase();
-        opt.textContent = val;
-        config.el.appendChild(opt);
-      });
-
-      config.el.value = currentVals[key];
-    }
-  };
-
-  /**
    * Toggles the visibility of a column's absolute popover filter.
    */
   window.globalToggleHeaderFilterPopover = function (colKey, event) {
@@ -169,6 +98,8 @@
 
     if (isCurrentlyHidden && targetPopover) {
       targetPopover.classList.remove('hidden');
+      const input = targetPopover.querySelector('input');
+      if (input) input.focus();
     }
   };
 
@@ -182,6 +113,20 @@
   };
 
   /**
+   * Binds click outside listener to dismiss popovers
+   */
+  window.globalBindOutsideClickDismiss = function (doc) {
+    if (!doc) return;
+    if (doc._outsideClickBound) return;
+    doc._outsideClickBound = true;
+    doc.addEventListener('click', function (e) {
+      if (!e.target.closest('.header-filter-popover') && !e.target.closest('.header-filter-trigger')) {
+        window.globalCloseAllHeaderPopovers();
+      }
+    });
+  };
+
+  /**
    * Filters the gear library table.
    */
   window.globalFilterGearTable = function (val) {
@@ -191,26 +136,32 @@
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
-    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterWeightMin = doc.getElementById('header-filter-weight-min');
+    const filterWeightMax = doc.getElementById('header-filter-weight-max');
     const filterDesc = doc.getElementById('header-filter-desc');
-    const filterPrice = doc.getElementById('header-filter-price');
+    const filterPriceMin = doc.getElementById('header-filter-price-min');
+    const filterPriceMax = doc.getElementById('header-filter-price-max');
 
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
     const brandVal = (filterBrand?.value || '').toLowerCase();
     const nameVal = (filterName?.value || '').toLowerCase();
     const categoryVal = (filterCategory?.value || '').toLowerCase();
-    const weightVal = (filterWeight?.value || '').toLowerCase();
+    const weightMinVal = parseFloat(filterWeightMin?.value) || null;
+    const weightMaxVal = parseFloat(filterWeightMax?.value) || null;
     const descVal = (filterDesc?.value || '').toLowerCase();
-    const priceVal = (filterPrice?.value || '').toLowerCase();
+    const priceMinVal = parseFloat(filterPriceMin?.value) || null;
+    const priceMaxVal = parseFloat(filterPriceMax?.value) || null;
 
     // Persist filters in localStorage
     localStorage.setItem('agm-filter-search', query);
     localStorage.setItem('agm-filter-brand', brandVal);
     localStorage.setItem('agm-filter-name', nameVal);
     localStorage.setItem('agm-filter-category', categoryVal);
-    localStorage.setItem('agm-filter-weight', weightVal);
+    localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
+    localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
     localStorage.setItem('agm-filter-desc', descVal);
-    localStorage.setItem('agm-filter-price', priceVal);
+    localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
+    localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
 
     // Toggle active state classes on the trigger buttons
     const updateTriggerClass = (id, hasValue) => {
@@ -220,9 +171,9 @@
     updateTriggerClass('trigger-filter-brand', !!brandVal);
     updateTriggerClass('trigger-filter-name', !!nameVal);
     updateTriggerClass('trigger-filter-category', !!categoryVal);
-    updateTriggerClass('trigger-filter-weight', !!weightVal);
+    updateTriggerClass('trigger-filter-weight', weightMinVal !== null || weightMaxVal !== null);
     updateTriggerClass('trigger-filter-desc', !!descVal);
-    updateTriggerClass('trigger-filter-price', !!priceVal);
+    updateTriggerClass('trigger-filter-price', priceMinVal !== null || priceMaxVal !== null);
 
     const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
@@ -233,29 +184,37 @@
       const rowBrand = (row.querySelector('.badge-brand')?.textContent || '').trim().toLowerCase();
       const rowName = (row.querySelector('.gear-item-name-text')?.textContent || '').trim().toLowerCase();
       const rowCategory = (row.querySelector('.badge-category')?.textContent || '').trim().toLowerCase();
-      const rowWeight = (row.querySelector('.badge-weight')?.textContent || '').trim().toLowerCase();
+      const rowWeight = parseFloat(row.getAttribute('data-weight')) || 0;
       const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').trim().toLowerCase();
-      const rowPrice = (row.querySelector('.badge-price')?.textContent || '').trim().toLowerCase();
+      const rowPrice = parseFloat((row.querySelector('.badge-price')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
 
       // Main search filter
       const matchSearch = !query || searchText.includes(query);
 
       // Header column filters
-      const matchBrand = !brandVal || rowBrand === brandVal;
-      const matchName = !nameVal || rowName === nameVal;
-      const matchCategory = !categoryVal || rowCategory === categoryVal;
-      const matchWeight = !weightVal || rowWeight === weightVal;
-      const matchDesc = !descVal || rowDesc === descVal;
-      const matchPrice = !priceVal || rowPrice === priceVal;
+      const matchBrand = !brandVal || rowBrand.includes(brandVal);
+      const matchName = !nameVal || rowName.includes(nameVal);
+      const matchCategory = !categoryVal || rowCategory.includes(categoryVal);
+      const matchWeight = (weightMinVal === null || rowWeight >= weightMinVal) &&
+                          (weightMaxVal === null || rowWeight <= weightMaxVal);
+      const matchDesc = !descVal || rowDesc.includes(descVal);
+      const matchPrice = (priceMinVal === null || rowPrice >= priceMinVal) &&
+                         (priceMaxVal === null || rowPrice <= priceMaxVal);
 
       const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc && matchPrice;
       row.style.display = isVisible ? '' : 'none';
       if (isVisible) visibleCount++;
+
+      // Uncheck checkboxes of hidden rows
+      if (!isVisible) {
+        const cb = row.querySelector('.agm-row-select');
+        if (cb) cb.checked = false;
+      }
     });
 
     const clearBtn = doc.getElementById('agm-clear-filters');
     if (clearBtn) {
-      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || !!weightVal || !!descVal || !!priceVal;
+      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || weightMinVal !== null || weightMaxVal !== null || !!descVal || priceMinVal !== null || priceMaxVal !== null;
       clearBtn.classList.toggle('hidden', !hasActiveFilters);
     }
 
@@ -263,6 +222,9 @@
     if (emptyState) {
       emptyState.style.display = visibleCount === 0 ? '' : 'none';
     }
+
+    // Update bulk actions bar state
+    window.globalUpdateBulkBarState();
 
     // Save container HTML back to cache
     const rootContainer = doc.getElementById('all-gear-manager-root');
@@ -281,17 +243,21 @@
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
-    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterWeightMin = doc.getElementById('header-filter-weight-min');
+    const filterWeightMax = doc.getElementById('header-filter-weight-max');
     const filterDesc = doc.getElementById('header-filter-desc');
-    const filterPrice = doc.getElementById('header-filter-price');
+    const filterPriceMin = doc.getElementById('header-filter-price-min');
+    const filterPriceMax = doc.getElementById('header-filter-price-max');
 
     if (searchInput) searchInput.value = '';
     if (filterBrand) filterBrand.value = '';
     if (filterName) filterName.value = '';
     if (filterCategory) filterCategory.value = '';
-    if (filterWeight) filterWeight.value = '';
+    if (filterWeightMin) filterWeightMin.value = '';
+    if (filterWeightMax) filterWeightMax.value = '';
     if (filterDesc) filterDesc.value = '';
-    if (filterPrice) filterPrice.value = '';
+    if (filterPriceMin) filterPriceMin.value = '';
+    if (filterPriceMax) filterPriceMax.value = '';
 
     window.globalFilterGearTable();
   };
@@ -302,34 +268,45 @@
   window.globalRestoreGearFilters = function () {
     const doc = window.globalGetActiveDocument();
 
-    window.globalPopulateHeaderFilters(doc);
-
     const searchInput = doc.getElementById('gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
     const filterName = doc.getElementById('header-filter-name');
     const filterCategory = doc.getElementById('header-filter-category');
-    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterWeightMin = doc.getElementById('header-filter-weight-min');
+    const filterWeightMax = doc.getElementById('header-filter-weight-max');
     const filterDesc = doc.getElementById('header-filter-desc');
-    const filterPrice = doc.getElementById('header-filter-price');
+    const filterPriceMin = doc.getElementById('header-filter-price-min');
+    const filterPriceMax = doc.getElementById('header-filter-price-max');
 
     const cachedSearch = localStorage.getItem('agm-filter-search') || '';
     const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
     const cachedName = localStorage.getItem('agm-filter-name') || '';
     const cachedCategory = localStorage.getItem('agm-filter-category') || '';
-    const cachedWeight = localStorage.getItem('agm-filter-weight') || '';
+    const cachedWeightMin = localStorage.getItem('agm-filter-weight-min') || '';
+    const cachedWeightMax = localStorage.getItem('agm-filter-weight-max') || '';
     const cachedDesc = localStorage.getItem('agm-filter-desc') || '';
-    const cachedPrice = localStorage.getItem('agm-filter-price') || '';
+    const cachedPriceMin = localStorage.getItem('agm-filter-price-min') || '';
+    const cachedPriceMax = localStorage.getItem('agm-filter-price-max') || '';
 
     if (searchInput) searchInput.value = cachedSearch;
     if (filterBrand) filterBrand.value = cachedBrand;
     if (filterName) filterName.value = cachedName;
     if (filterCategory) filterCategory.value = cachedCategory;
-    if (filterWeight) filterWeight.value = cachedWeight;
+    if (filterWeightMin) filterWeightMin.value = cachedWeightMin;
+    if (filterWeightMax) filterWeightMax.value = cachedWeightMax;
     if (filterDesc) filterDesc.value = cachedDesc;
-    if (filterPrice) filterPrice.value = cachedPrice;
+    if (filterPriceMin) filterPriceMin.value = cachedPriceMin;
+    if (filterPriceMax) filterPriceMax.value = cachedPriceMax;
 
     // Apply restored filters
     window.globalFilterGearTable();
+
+    // Restore weight units
+    const savedUnit = localStorage.getItem('agm-weight-unit') || 'g';
+    window.globalSetWeightUnit(savedUnit);
+
+    // Bind outside clicks
+    window.globalBindOutsideClickDismiss(doc);
   };
 
   /**
@@ -467,7 +444,7 @@
         
         const doc = window.globalGetActiveDocument();
         window.globalFilterGearTable();
-        window.globalPopulateHeaderFilters(doc);
+        window.globalUpdateBulkBarState();
       })
       .withFailureHandler(err => {
         console.error("Failed to delete " + itemName + ": " + err.message);
@@ -481,12 +458,141 @@
   };
 
   /**
+   * Sets weight units and converts the display values.
+   */
+  window.globalSetWeightUnit = function (unit) {
+    currentWeightUnit = unit;
+    localStorage.setItem('agm-weight-unit', unit);
+
+    const doc = window.globalGetActiveDocument();
+    const btnG = doc.getElementById('agm-unit-g');
+    const btnOz = doc.getElementById('agm-unit-oz');
+    if (btnG) btnG.classList.toggle('active-unit', unit === 'g');
+    if (btnOz) btnOz.classList.toggle('active-unit', unit === 'oz');
+
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    rows.forEach(row => {
+      const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+      const badge = row.querySelector('.badge-weight');
+      if (badge) {
+        if (unit === 'oz') {
+          const weightOz = (weightG * 0.035274).toFixed(1);
+          badge.textContent = `${weightOz} oz`;
+        } else {
+          badge.textContent = `${weightG} g`;
+        }
+      }
+    });
+
+    window.invalidateAllGearCache();
+  };
+
+  /**
+   * Toggle select all gear items.
+   */
+  window.globalToggleSelectAllGear = function (headerCheckbox) {
+    const doc = window.globalGetActiveDocument();
+    const checkboxes = doc.querySelectorAll('.agm-row-select');
+    checkboxes.forEach(cb => {
+      const row = cb.closest('.agm-gear-row');
+      if (row && row.style.display !== 'none') {
+        cb.checked = headerCheckbox.checked;
+      }
+    });
+    window.globalUpdateBulkBarState();
+  };
+
+  /**
+   * Toggle row checkbox selection.
+   */
+  window.globalToggleGearRowSelect = function (event) {
+    if (event) event.stopPropagation();
+    window.globalUpdateBulkBarState();
+  };
+
+  /**
+   * Updates state of bulk action bar.
+   */
+  window.globalUpdateBulkBarState = function () {
+    const doc = window.globalGetActiveDocument();
+    const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
+    const bulkBar = doc.getElementById('agm-bulk-bar');
+    const bulkCount = doc.getElementById('agm-bulk-count');
+    const selectAll = doc.getElementById('agm-select-all');
+
+    if (bulkBar) {
+      if (checkboxes.length > 0) {
+        bulkBar.classList.remove('hidden');
+        if (bulkCount) bulkCount.textContent = `${checkboxes.length} item${checkboxes.length > 1 ? 's' : ''} selected`;
+      } else {
+        bulkBar.classList.add('hidden');
+      }
+    }
+
+    if (selectAll) {
+      const visibleCheckboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => {
+        const row = cb.closest('.agm-gear-row');
+        return row && row.style.display !== 'none';
+      });
+      selectAll.checked = visibleCheckboxes.length > 0 && visibleCheckboxes.every(cb => cb.checked);
+    }
+  };
+
+  /**
+   * Executes bulk actions (delete, worn, consumable).
+   */
+  window.globalBulkAction = function (action) {
+    const doc = window.globalGetActiveDocument();
+    const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
+    if (checkboxes.length === 0) return;
+
+    const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
+    if (action === 'delete') {
+      if (!confirm(`Are you sure you want to delete ${itemNames.length} item(s) from the gear library?`)) return;
+    }
+
+    const spinner = doc.getElementById('agm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    const bulkBar = doc.getElementById('agm-bulk-bar');
+    if (bulkBar) bulkBar.style.pointerEvents = 'none';
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        
+        window.invalidateAllGearCache();
+        
+        if (action === 'delete') {
+          checkboxes.forEach(cb => {
+            const row = cb.closest('.agm-gear-row');
+            if (row) row.remove();
+          });
+        } else {
+          window.loadAllGearManager();
+          return;
+        }
+
+        const selectAll = doc.getElementById('agm-select-all');
+        if (selectAll) selectAll.checked = false;
+        window.globalUpdateBulkBarState();
+        window.globalFilterGearTable();
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        alert(`Bulk action failed: ${err.message}`);
+      })
+      .bulkModifyGearLibraryCsvServer(itemNames, action);
+  };
+
+  /**
    * Premium fullscreen or modal image viewer overlay.
    */
   window.globalShowImagePreview = function (url, name, event) {
     if (event) event.stopPropagation();
 
-    // Create dynamic preview overlay in the top-level document
     const topDoc = window.parent?.document || document;
     let overlay = topDoc.getElementById('gear-image-preview-overlay');
     
@@ -544,6 +650,167 @@
         }
       }
     };
+  };
+
+  /**
+   * Premium modal for editing gear item details.
+   */
+  window.globalShowEditGearModal = function (originalName, event) {
+    if (event) event.stopPropagation();
+    
+    const doc = window.globalGetActiveDocument();
+    const row = event.currentTarget.closest('.agm-gear-row');
+    if (!row) return;
+
+    const currentBrand = row.querySelector('.badge-brand')?.textContent?.trim() || '';
+    const currentName = row.querySelector('.gear-item-name-text')?.textContent?.trim() || '';
+    const currentDisplayName = row.querySelector('.gear-display-name')?.textContent?.trim() || '';
+    const currentCategory = row.querySelector('.badge-category')?.textContent?.trim() || '';
+    const currentWeight = parseFloat(row.getAttribute('data-weight')) || 0;
+    const currentPrice = row.querySelector('.badge-price')?.textContent?.trim() || '';
+    const currentDesc = row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
+    const currentImg = row.querySelector('.gear-thumb')?.getAttribute('src') || '';
+    
+    const isWorn = row.querySelector('.btn-worn')?.classList.contains('active-worn') || false;
+    const isCons = row.querySelector('.btn-cons')?.classList.contains('active-cons') || false;
+
+    const topDoc = window.parent?.document || document;
+    let overlay = topDoc.getElementById('gear-edit-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'gear-edit-modal-overlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.backgroundColor = 'rgba(10, 15, 30, 0.8)';
+    overlay.style.zIndex = '99999';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.backdropFilter = 'blur(10px)';
+    overlay.style.transition = 'all 0.3s ease';
+    overlay.style.fontFamily = "'Inter', sans-serif";
+
+    overlay.innerHTML = `
+      <div class="edit-modal-card" style="background: #0f1423; width: 450px; max-width: 90%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); color: #fff; box-sizing: border-box;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #fff;">✏️ Edit Gear Item</h3>
+          <span style="font-size: 20px; cursor: pointer; color: #888;" onclick="document.getElementById('gear-edit-modal-overlay').remove()">&times;</span>
+        </div>
+        
+        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Item Name *</label>
+            <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+          </div>
+          
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Display Name (Optional)</label>
+            <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Brand</label>
+              <input type="text" id="edit-gear-brand" value="${currentBrand.replace(/"/g, '&quot;')}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Category</label>
+              <input type="text" id="edit-gear-category" value="${currentCategory.replace(/"/g, '&quot;')}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Weight (g)</label>
+              <input type="number" step="any" id="edit-gear-weight" value="${currentWeight}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Price</label>
+              <input type="text" id="edit-gear-price" value="${currentPrice.replace(/"/g, '&quot;')}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Image URL</label>
+            <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none;">
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8;">Description</label>
+            <textarea id="edit-gear-desc" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 8px; color: #fff; font-size: 13px; outline: none; height: 60px; resize: none;">${currentDesc}</textarea>
+          </div>
+
+          <div style="display: flex; gap: 16px; margin: 8px 0;">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; user-select: none;">
+              <input type="checkbox" id="edit-gear-worn" ${isWorn ? 'checked' : ''}> Worn 👕
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; user-select: none;">
+              <input type="checkbox" id="edit-gear-cons" ${isCons ? 'checked' : ''}> Consumable 🍶
+            </label>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+            <button type="button" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px;" onclick="document.getElementById('gear-edit-modal-overlay').remove()">Cancel</button>
+            <button type="button" id="edit-gear-save-btn" style="background: #3498db; border: none; color: #fff; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;" onclick="window.globalSaveGearEdit('${originalName.replace(/'/g, "\\'")}')">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    `;
+    
+    topDoc.body.appendChild(overlay);
+  };
+
+  /**
+   * Submits the edit gear form.
+   */
+  window.globalSaveGearEdit = function (originalName) {
+    const topDoc = window.parent?.document || document;
+    const saveBtn = topDoc.getElementById('edit-gear-save-btn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+    }
+
+    const updatedItem = {
+      name: topDoc.getElementById('edit-gear-name')?.value || '',
+      displayName: topDoc.getElementById('edit-gear-display')?.value || '',
+      brand: topDoc.getElementById('edit-gear-brand')?.value || '',
+      category: topDoc.getElementById('edit-gear-category')?.value || '',
+      weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value) || 0,
+      price: topDoc.getElementById('edit-gear-price')?.value || '',
+      imgUrl: topDoc.getElementById('edit-gear-img')?.value || '',
+      desc: topDoc.getElementById('edit-gear-desc')?.value || '',
+      isWorn: topDoc.getElementById('edit-gear-worn')?.checked || false,
+      isConsumable: topDoc.getElementById('edit-gear-cons')?.checked || false
+    };
+
+    if (!updatedItem.name) {
+      alert('Item Name is required.');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+      }
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(() => {
+        topDoc.getElementById('gear-edit-modal-overlay')?.remove();
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      })
+      .withFailureHandler(err => {
+        alert(`Failed to save changes: ${err.message}`);
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save Changes';
+        }
+      })
+      .editGearItemServer(originalName, updatedItem);
   };
 </script>
 
@@ -891,6 +1158,20 @@
   }
 
   /* Strict Column Width Allocations */
+  .col-gear-select {
+    width: 35px !important;
+    text-align: center !important;
+  }
+
+  .col-gear-select input[type="checkbox"] {
+    cursor: pointer !important;
+    width: 14px !important;
+    height: 14px !important;
+    accent-color: var(--agm-primary) !important;
+    margin: 0 !important;
+    vertical-align: middle !important;
+  }
+
   .col-gear-img {
     width: 65px !important;
     text-align: center !important;
@@ -921,7 +1202,7 @@
   }
 
   .col-gear-actions {
-    width: 120px !important;
+    width: 140px !important;
     text-align: center !important;
   }
 
@@ -967,6 +1248,12 @@
     border-color: rgba(230, 126, 34, 0.5) !important;
     color: #ff9f43 !important;
     box-shadow: 0 0 8px rgba(230, 126, 34, 0.3) !important;
+  }
+
+  .action-btn.btn-edit:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: rgba(52, 152, 219, 0.4) !important;
+    color: #54a0ff !important;
   }
 
   .action-btn.btn-delete {
@@ -1133,5 +1420,159 @@
   @keyframes agm-spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
+  }
+
+  /* Unit Selector Toggle Styling */
+  .agm-unit-toggle {
+    display: flex !important;
+    align-items: center !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    height: 32px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .agm-unit-btn {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #bbb !important;
+    width: 32px !important;
+    height: 100% !important;
+    font-size: 11px !important;
+    font-weight: bold !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+    text-transform: lowercase !important;
+  }
+  .agm-unit-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #fff !important;
+  }
+  .agm-unit-btn.active-unit {
+    background: var(--agm-primary) !important;
+    color: #fff !important;
+    font-weight: 700 !important;
+  }
+
+  /* Bulk action bar styling */
+  .agm-bulk-bar {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 10px 14px !important;
+    background: rgba(52, 152, 219, 0.05) !important;
+    border: 1px solid rgba(52, 152, 219, 0.15) !important;
+    border-radius: 8px !important;
+    margin-top: 10px !important;
+    box-sizing: border-box !important;
+    transition: all 0.3s ease !important;
+    width: 100% !important;
+  }
+  .agm-bulk-bar.hidden {
+    display: none !important;
+  }
+  .agm-bulk-count {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #94a3b8 !important;
+    margin-right: auto !important;
+  }
+  .agm-bulk-btn {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #fff !important;
+    border-radius: 6px !important;
+    padding: 5px 12px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    height: 28px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .agm-bulk-btn:hover {
+    transform: translateY(-1px) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+  .agm-bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: rgba(52, 152, 219, 0.4) !important;
+    color: #54a0ff !important;
+  }
+  .agm-bulk-btn.bulk-cons:hover {
+    background: rgba(230, 126, 34, 0.2) !important;
+    border-color: rgba(230, 126, 34, 0.4) !important;
+    color: #ff9f43 !important;
+  }
+  .agm-bulk-btn.bulk-delete {
+    background: rgba(231, 76, 60, 0.1) !important;
+    border-color: rgba(231, 76, 60, 0.2) !important;
+    color: #ff7675 !important;
+  }
+  .agm-bulk-btn.bulk-delete:hover {
+    background: rgba(231, 76, 60, 0.25) !important;
+    border-color: rgba(231, 76, 60, 0.5) !important;
+    color: #ff7675 !important;
+    box-shadow: 0 0 8px rgba(231, 76, 60, 0.3) !important;
+  }
+
+  /* Range and input search popover filter styles */
+  .header-filter-input {
+    width: 100% !important;
+    height: 26px !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 6px !important;
+    padding: 2px 8px !important;
+    color: #fff !important;
+    font-size: 11px !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: normal !important;
+  }
+  .header-filter-input:focus {
+    border-color: var(--agm-primary) !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+  }
+  .header-filter-input-small {
+    width: 55px !important;
+    height: 26px !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 6px !important;
+    padding: 2px 6px !important;
+    color: #fff !important;
+    font-size: 11px !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+    font-family: 'Inter', sans-serif !important;
+    font-weight: normal !important;
+  }
+  .header-filter-input-small:focus {
+    border-color: var(--agm-primary) !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+  }
+  .range-filter-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+  .range-filter-row span {
+    color: #94a3b8 !important;
+    font-size: 11px !important;
   }
 </style>
