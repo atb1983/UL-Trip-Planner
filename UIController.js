@@ -82,3 +82,7 @@ function showBucketListDialog(isSelectionDisabled = false) {
 function showBucketListManagementDialog() {
   return showBucketListDialog(true);
 }
+
+function showMapDialog() {
+  return HtmlService.createTemplateFromFile('Component_MapDialog').evaluate().getContent();
+}

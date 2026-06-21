@@ -1,119 +1,173 @@
 <script>
-/**
- * Client_Modals.html
- * Generic modal engine, menu handling, and interactive overlays.
- */
+  /**
+   * Client_Modals.html
+   * Generic modal engine, menu handling, and interactive overlays.
+   */
 
-function globalToggleGlobalMenu(event) {
-  if (event) event.stopPropagation();
-  const overlay = document.getElementById('global-menu-overlay');
-  if (overlay) {
-    const isOpening = overlay.classList.contains('hidden');
-    overlay.classList.toggle('hidden');
-    if (isOpening) {
-      window.updateStorageUsageIndicator();
-      window.globalRefreshExcelStatus();
+  function globalToggleGlobalMenu(event) {
+    if (event) event.stopPropagation();
+    const overlay = document.getElementById('global-menu-overlay');
+    if (overlay) {
+      const isOpening = overlay.classList.contains('hidden');
+      overlay.classList.toggle('hidden');
+      if (isOpening) {
+        window.updateStorageUsageIndicator();
+        window.globalRefreshExcelStatus();
+      }
     }
   }
-}
-window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+  window.globalToggleGlobalMenu = globalToggleGlobalMenu;
 
-function globalHandleMenuAction(action) {
-  globalToggleGlobalMenu();
-  switch (action) {
-    case 'packwizard': globalOpenGearSheet(); break;
-    case 'astro': 
-      globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-      google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
-      break;
-    case 'lunar':
-      globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-      google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
-      break;
-    case 'bucketList': globalOpenBucketListModal(); break;
-    case 'logicManager': globalOpenGearConfigurationDirect(); break;
-    case 'reset': globalClearCache(); break;
-  }
-}
-window.globalHandleMenuAction = globalHandleMenuAction;
-
-function globalOpenBucketListModal() {
-  globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
-  google.script.run.withSuccessHandler(html => { 
-    if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST"); 
-  }).globalOpenBucketListModal(); 
-}
-window.globalOpenBucketListModal = globalOpenBucketListModal;
-
-function globalOpenGearConfigurationDirect() {
-  globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
-
-  // Apply full-screen styles to the modal
-  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-  const mb = document.getElementById('modal-body');
-  if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
-  if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
-
-  // Small delay ensures the modal DOM is rendered before triggering the content loader
-  setTimeout(() => {
-    if (typeof loadGearLogicManager === 'function') {
-      loadGearLogicManager();
+  function globalHandleMenuAction(action) {
+    globalToggleGlobalMenu();
+    switch (action) {
+      case 'packwizard': globalOpenGearSheet(); break;
+      case 'astro':
+        globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
+        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
+        break;
+      case 'lunar':
+        globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
+        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
+        break;
+      case 'bucketList': globalOpenBucketListModal(); break;
+      case 'logicManager': globalOpenGearConfigurationDirect(); break;
+      case 'map': window.globalOpenMap(); break;
+      case 'reset': globalClearCache(); break;
     }
-  }, 50);
-}
-window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
-
-function globalShowWebAppModal(content, title, useIframe = true) {
-  const titleEl = document.getElementById('modal-title');
-  const bodyEl = document.getElementById('modal-body');
-  const overlayEl = document.getElementById('webapp-modal-overlay');
-
-  if (!titleEl || !bodyEl || !overlayEl) return;
-  titleEl.innerText = title || "System Dialog";
-
-  if (useIframe) {
-    const escaped = content.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-    bodyEl.innerHTML = `<iframe srcdoc="${escaped}" style="border:none; width:100%; height:650px;"></iframe>`;
-  } else {
-    bodyEl.innerHTML = content;
   }
-  overlayEl.classList.remove('hidden');
-}
-window.globalShowWebAppModal = globalShowWebAppModal;
+  window.globalHandleMenuAction = globalHandleMenuAction;
 
-function globalCloseWebAppModal(needsRefresh = false) {
-  document.getElementById('webapp-modal-overlay').classList.add('hidden');
-  document.getElementById('modal-body').innerHTML = '';
+  function globalOpenMap() {
+    const existing = document.getElementById('map-dialog-overlay');
+    if (existing) {
+      if (typeof window.globalOpenMapDialog === 'function') {
+        window.globalOpenMapDialog(null, null, 'openstreetmap');
+      } else {
+        console.error("globalOpenMapDialog is not defined");
+      }
+      return;
+    }
 
-  // Reset any full-screen style overrides
-  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-  const mb = document.getElementById('modal-body');
-  if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
-  if (mb) { mb.style.maxHeight = ''; }
-  
-  const step0 = document.getElementById('step-0');
-  if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
-    window.globalRefreshDashboardExtras();
+    globalShowModalLoading("🗺️ MAP EXPLORER", "Loading interactive map...");
+
+    var onSuccess = function(html) {
+      globalCloseWebAppModal();
+      if (html) {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+
+        const scripts = container.querySelectorAll('script');
+        container.querySelectorAll('script').forEach(s => s.remove());
+
+        document.body.appendChild(container);
+
+        scripts.forEach(s => {
+          const newScript = document.createElement('script');
+          newScript.textContent = s.textContent;
+          document.body.appendChild(newScript);
+        });
+
+        if (typeof window.globalOpenMapDialog === 'function') {
+          window.globalOpenMapDialog(null, null, 'openstreetmap');
+        } else {
+          console.error("globalOpenMapDialog was not bound to window.");
+          alert("Failed to initialize map dialog.");
+        }
+      } else {
+        alert("Failed to load map layout.");
+      }
+    };
+
+    var onFailure = function(err) {
+      globalCloseWebAppModal();
+      alert("RPC Error: " + err.message);
+    };
+
+    google.script.run
+      .withSuccessHandler(onSuccess)
+      .withFailureHandler(onFailure)
+      .showMapDialog();
   }
+  window.globalOpenMap = globalOpenMap;
 
-  if (needsRefresh) window.process(true);
-}
-window.globalCloseWebAppModal = globalCloseWebAppModal;
+  function globalOpenBucketListModal() {
+    globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
+    google.script.run.withSuccessHandler(html => {
+      if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST");
+    }).globalOpenBucketListModal();
+  }
+  window.globalOpenBucketListModal = globalOpenBucketListModal;
 
-function globalShowModalLoading(titleText, messageText = "Loading...") {
-  document.getElementById('modal-title').innerText = titleText;
-  document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-}
-window.globalShowModalLoading = globalShowModalLoading;
+  function globalOpenGearConfigurationDirect() {
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
 
-function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
+    // Apply full-screen styles to the modal
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
+    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
 
-  modalTitle.innerText = title;
-  modalBody.innerHTML = `
+    // Small delay ensures the modal DOM is rendered before triggering the content loader
+    setTimeout(() => {
+      if (typeof loadGearLogicManager === 'function') {
+        loadGearLogicManager();
+      }
+    }, 50);
+  }
+  window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+
+  function globalShowWebAppModal(content, title, useIframe = true) {
+    const titleEl = document.getElementById('modal-title');
+    const bodyEl = document.getElementById('modal-body');
+    const overlayEl = document.getElementById('webapp-modal-overlay');
+
+    if (!titleEl || !bodyEl || !overlayEl) return;
+    titleEl.innerText = title || "System Dialog";
+
+    if (useIframe) {
+      const escaped = content.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+      bodyEl.innerHTML = `<iframe srcdoc="${escaped}" style="border:none; width:100%; height:650px;"></iframe>`;
+    } else {
+      bodyEl.innerHTML = content;
+    }
+    overlayEl.classList.remove('hidden');
+  }
+  window.globalShowWebAppModal = globalShowWebAppModal;
+
+  function globalCloseWebAppModal(needsRefresh = false) {
+    document.getElementById('webapp-modal-overlay').classList.add('hidden');
+    document.getElementById('modal-body').innerHTML = '';
+
+    // Reset any full-screen style overrides
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
+    if (mb) { mb.style.maxHeight = ''; }
+
+    const step0 = document.getElementById('step-0');
+    if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
+      window.globalRefreshDashboardExtras();
+    }
+
+    if (needsRefresh) window.process(true);
+  }
+  window.globalCloseWebAppModal = globalCloseWebAppModal;
+
+  function globalShowModalLoading(titleText, messageText = "Loading...") {
+    document.getElementById('modal-title').innerText = titleText;
+    document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+  window.globalShowModalLoading = globalShowModalLoading;
+
+  function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+
+    modalTitle.innerText = title;
+    modalBody.innerHTML = `
     <div style="text-align:center; padding: 30px 20px;">
       <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
       <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
@@ -123,12 +177,12 @@ function globalShowConfirmDialog(title, message, confirmText, cancelText, onConf
       </div>
     </div>
   `;
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-}
-window.globalShowConfirmDialog = globalShowConfirmDialog;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
 
-function globalShowCalendarAuthModal(authUrl, message) {
-  const authHtml = `
+  function globalShowCalendarAuthModal(authUrl, message) {
+    const authHtml = `
     <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
       <div style="font-size: 70px; margin-bottom: 30px;">🗓️</div>
       <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
@@ -141,7 +195,7 @@ function globalShowCalendarAuthModal(authUrl, message) {
         <button onclick="globalCloseWebAppModal()" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
       </div>
     </div>`;
-  globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
-}
-window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+    globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
+  }
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 </script>
