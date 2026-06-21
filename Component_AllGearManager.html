@@ -52,6 +52,50 @@
   };
 
   /**
+   * Dynamically populates the Category and Brand dropdown filters from unique values in table rows.
+   */
+  window.globalPopulateHeaderFilters = function (doc) {
+    const brandSelect = doc.getElementById('header-filter-brand');
+    const categorySelect = doc.getElementById('header-filter-category');
+    if (!brandSelect || !categorySelect) return;
+
+    const currentBrandVal = brandSelect.value;
+    const currentCategoryVal = categorySelect.value;
+
+    brandSelect.innerHTML = '<option value="">All</option>';
+    categorySelect.innerHTML = '<option value="">All</option>';
+
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    const brands = new Set();
+    const categories = new Set();
+
+    rows.forEach(row => {
+      const brand = row.querySelector('.badge-brand')?.textContent?.trim() || '';
+      const category = row.querySelector('.badge-category')?.textContent?.trim() || '';
+      if (brand && brand !== '-') brands.add(brand);
+      if (category && category !== 'Other') categories.add(category);
+    });
+
+    Array.from(brands).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'})).forEach(brand => {
+      const opt = doc.createElement('option');
+      opt.value = brand.toLowerCase();
+      opt.textContent = brand;
+      brandSelect.appendChild(opt);
+    });
+
+    Array.from(categories).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'})).forEach(category => {
+      const opt = doc.createElement('option');
+      opt.value = category.toLowerCase();
+      opt.textContent = category;
+      categorySelect.appendChild(opt);
+    });
+
+    // Restore selected values if still present
+    brandSelect.value = currentBrandVal;
+    categorySelect.value = currentCategoryVal;
+  };
+
+  /**
    * Filters the gear library table.
    */
   window.globalFilterGearTable = function (val) {
@@ -62,24 +106,67 @@
     }
 
     const searchInput = doc.getElementById('gear-search');
+    const filterBrand = doc.getElementById('header-filter-brand');
+    const filterName = doc.getElementById('header-filter-name');
+    const filterCategory = doc.getElementById('header-filter-category');
+    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterDesc = doc.getElementById('header-filter-desc');
+
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
+    const brandVal = (filterBrand?.value || '').toLowerCase();
+    const nameVal = (filterName?.value || '').toLowerCase();
+    const categoryVal = (filterCategory?.value || '').toLowerCase();
+    const weightVal = (filterWeight?.value || '').toLowerCase();
+    const descVal = (filterDesc?.value || '').toLowerCase();
 
     // Persist filters in localStorage
     localStorage.setItem('agm-filter-search', query);
+    localStorage.setItem('agm-filter-brand', brandVal);
+    localStorage.setItem('agm-filter-name', nameVal);
+    localStorage.setItem('agm-filter-category', categoryVal);
+    localStorage.setItem('agm-filter-weight', weightVal);
+    localStorage.setItem('agm-filter-desc', descVal);
 
     const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
 
     rows.forEach(row => {
       const searchText = row.getAttribute('data-search') || '';
-      const isVisible = !query || searchText.includes(query);
+      
+      const rowBrand = (row.getAttribute('data-brand') || '').toLowerCase();
+      const rowCategory = (row.getAttribute('data-category') || '').toLowerCase();
+      const rowName = (row.querySelector('.gear-item-name-text')?.textContent || '').toLowerCase();
+      const rowWeight = parseFloat(row.getAttribute('data-weight')) || 0;
+      const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').toLowerCase();
+
+      // Main search filter
+      const matchSearch = !query || searchText.includes(query);
+
+      // Header column filters
+      const matchBrand = !brandVal || rowBrand === brandVal;
+      const matchName = !nameVal || rowName.includes(nameVal);
+      const matchCategory = !categoryVal || rowCategory === categoryVal;
+      
+      let matchWeight = true;
+      if (weightVal) {
+        const wtLimit = parseFloat(weightVal);
+        if (!isNaN(wtLimit)) {
+          matchWeight = rowWeight <= wtLimit;
+        } else {
+          matchWeight = (row.querySelector('.badge-weight')?.textContent || '').toLowerCase().includes(weightVal);
+        }
+      }
+
+      const matchDesc = !descVal || rowDesc.includes(descVal);
+
+      const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc;
       row.style.display = isVisible ? '' : 'none';
       if (isVisible) visibleCount++;
     });
 
     const clearBtn = doc.getElementById('agm-clear-filters');
     if (clearBtn) {
-      const hasActiveFilters = !!query;
+      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || !!weightVal || !!descVal;
       clearBtn.classList.toggle('hidden', !hasActiveFilters);
     }
 
@@ -109,7 +196,18 @@
     }
 
     const searchInput = doc.getElementById('gear-search');
+    const filterBrand = doc.getElementById('header-filter-brand');
+    const filterName = doc.getElementById('header-filter-name');
+    const filterCategory = doc.getElementById('header-filter-category');
+    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterDesc = doc.getElementById('header-filter-desc');
+
     if (searchInput) searchInput.value = '';
+    if (filterBrand) filterBrand.value = '';
+    if (filterName) filterName.value = '';
+    if (filterCategory) filterCategory.value = '';
+    if (filterWeight) filterWeight.value = '';
+    if (filterDesc) filterDesc.value = '';
 
     window.globalFilterGearTable();
   };
@@ -124,10 +222,28 @@
       doc = iframe.contentDocument;
     }
 
+    window.globalPopulateHeaderFilters(doc);
+
     const searchInput = doc.getElementById('gear-search');
+    const filterBrand = doc.getElementById('header-filter-brand');
+    const filterName = doc.getElementById('header-filter-name');
+    const filterCategory = doc.getElementById('header-filter-category');
+    const filterWeight = doc.getElementById('header-filter-weight');
+    const filterDesc = doc.getElementById('header-filter-desc');
+
     const cachedSearch = localStorage.getItem('agm-filter-search') || '';
+    const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
+    const cachedName = localStorage.getItem('agm-filter-name') || '';
+    const cachedCategory = localStorage.getItem('agm-filter-category') || '';
+    const cachedWeight = localStorage.getItem('agm-filter-weight') || '';
+    const cachedDesc = localStorage.getItem('agm-filter-desc') || '';
 
     if (searchInput) searchInput.value = cachedSearch;
+    if (filterBrand) filterBrand.value = cachedBrand;
+    if (filterName) filterName.value = cachedName;
+    if (filterCategory) filterCategory.value = cachedCategory;
+    if (filterWeight) filterWeight.value = cachedWeight;
+    if (filterDesc) filterDesc.value = cachedDesc;
 
     // Apply restored filters
     window.globalFilterGearTable();
@@ -484,6 +600,43 @@
     font-size: var(--table-font-size, 12px) !important;
     color: #e0e0e0 !important;
     table-layout: fixed !important; /* Strictly lock columns */
+  }
+
+  /* Header Cell Filters Styling */
+  .header-cell-content {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .header-title-wrap {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+  }
+  .header-filter-input, .header-filter-select {
+    width: 100% !important;
+    height: 26px !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 6px !important;
+    padding: 2px 6px !important;
+    color: #fff !important;
+    font-size: 11px !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+    transition: border-color 0.2s ease, background 0.2s ease !important;
+    font-weight: normal !important;
+    font-family: 'Inter', sans-serif !important;
+  }
+  .header-filter-input::placeholder {
+    color: rgba(255, 255, 255, 0.3) !important;
+  }
+  .header-filter-input:focus, .header-filter-select:focus {
+    border-color: var(--agm-primary) !important;
+    background: rgba(0, 0, 0, 0.6) !important;
   }
 
   .gear-table th {
