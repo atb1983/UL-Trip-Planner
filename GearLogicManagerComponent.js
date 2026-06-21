@@ -1048,11 +1048,15 @@ const GearLogicManagerComponent = {
           height: 36px !important;
           display: inline-flex !important;
           align-items: center !important;
+          justify-content: center !important;
+          align-self: center !important;
           gap: 6px !important;
           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
           box-sizing: border-box !important;
           box-shadow: 0 2px 8px rgba(231, 76, 60, 0.1) !important;
+          margin: 0 !important;
           margin-right: 8px !important;
+          line-height: 1 !important;
         }
         .glm-clear-btn:hover {
           background: rgba(231, 76, 60, 0.22) !important;
