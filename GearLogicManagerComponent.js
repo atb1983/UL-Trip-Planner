@@ -141,11 +141,11 @@ const GearLogicManagerComponent = {
 
       return isModified
         ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
-        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">${parts}</span>` +
+        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
         `</div>`
         : `<div class="cell-gear-wrap">` +
-        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${parts}</span>` +
+        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 11px);">${parts}</span>` +
         `</div>`;
     };
 
@@ -231,6 +231,10 @@ const GearLogicManagerComponent = {
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
+            <div class="glm-font-adjust">
+              <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size">A−</button>
+              <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size">A+</button>
+            </div>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
@@ -417,6 +421,42 @@ const GearLogicManagerComponent = {
           align-items: center !important;
           gap: 10px !important;
         }
+        .glm-font-adjust {
+          display: inline-flex !important;
+          align-items: center !important;
+          background: rgba(255, 255, 255, 0.03) !important;
+          border: 1px solid rgba(255, 255, 255, 0.05) !important;
+          border-radius: 20px !important;
+          padding: 2px !important;
+          height: 36px !important;
+          box-sizing: border-box !important;
+        }
+        .glm-font-btn {
+          background: transparent !important;
+          border: none !important;
+          color: rgba(255, 255, 255, 0.7) !important;
+          font-size: 11px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+          width: 28px !important;
+          height: 30px !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          border-radius: 15px !important;
+          transition: all 0.2s ease !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          line-height: 1 !important;
+          user-select: none !important;
+        }
+        .glm-font-btn:hover {
+          background: rgba(255, 255, 255, 0.08) !important;
+          color: #fff !important;
+        }
+        .glm-font-btn:active {
+          transform: scale(0.9) !important;
+        }
         .glm-stat-badge {
           display: inline-flex !important;
           align-items: center !important;
@@ -560,9 +600,9 @@ const GearLogicManagerComponent = {
           background: rgba(255, 255, 255, 0.2);
         }
 
-        .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; overflow:hidden; }
+        .logic-table { width:100%; border-collapse:collapse; font-size:var(--table-font-size, 11px) !important; table-layout:auto; overflow:hidden; }
         .logic-table thead tr { background: #13192b !important; }
-        .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); border-right:1px solid rgba(255,255,255,0.05); white-space:nowrap; }
+        .logic-table th { padding:8px; text-align:left; font-size:calc(var(--table-font-size, 11px) - 2px) !important; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); border-right:1px solid rgba(255,255,255,0.05); white-space:nowrap; }
         .logic-table th select {
           background: transparent !important;
           border: none !important;
@@ -699,8 +739,8 @@ const GearLogicManagerComponent = {
 
         /* ── Badges ── */
         .act-icon { font-size:13px; vertical-align:middle; }
-        .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:10px; white-space:nowrap; }
-        .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:10px; white-space:nowrap; }
+        .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:calc(var(--table-font-size, 11px) - 1px) !important; white-space:nowrap; }
+        .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:calc(var(--table-font-size, 11px) - 1px) !important; white-space:nowrap; }
         .badge-customized {
           display: inline-block;
           background: rgba(241, 196, 15, 0.15) !important;
