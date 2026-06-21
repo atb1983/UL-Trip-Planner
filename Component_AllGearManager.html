@@ -7,6 +7,20 @@
   let gearSortDirection = {};
 
   /**
+   * Returns the active document context (main document or sandbox iframe).
+   */
+  window.globalGetActiveDocument = function () {
+    if (document.getElementById('all-gear-manager-root')) {
+      return document;
+    }
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      return iframe.contentDocument;
+    }
+    return document;
+  };
+
+  /**
    * Invalidates the client cache.
    */
   window.invalidateAllGearCache = function () {
@@ -60,13 +74,15 @@
     const categorySelect = doc.getElementById('header-filter-category');
     const weightSelect = doc.getElementById('header-filter-weight');
     const descSelect = doc.getElementById('header-filter-desc');
+    const priceSelect = doc.getElementById('header-filter-price');
 
     const selectMap = {
       brand: { el: brandSelect, values: new Set() },
       name: { el: nameSelect, values: new Set() },
       category: { el: categorySelect, values: new Set() },
       weight: { el: weightSelect, values: new Set() },
-      desc: { el: descSelect, values: new Set() }
+      desc: { el: descSelect, values: new Set() },
+      price: { el: priceSelect, values: new Set() }
     };
 
     const currentVals = {};
@@ -85,12 +101,14 @@
       const category = row.querySelector('.badge-category')?.textContent?.trim() || '';
       const weight = row.querySelector('.badge-weight')?.textContent?.trim() || '';
       const desc = row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
+      const price = row.querySelector('.badge-price')?.textContent?.trim() || '';
 
       if (brand && brand !== '-') selectMap.brand.values.add(brand);
       if (name) selectMap.name.values.add(name);
       if (category && category !== 'Other') selectMap.category.values.add(category);
       if (weight && weight !== '-') selectMap.weight.values.add(weight);
       if (desc && desc !== '-') selectMap.desc.values.add(desc);
+      if (price && price !== '-') selectMap.price.values.add(price);
     });
 
     for (const key in selectMap) {
@@ -98,10 +116,10 @@
       if (!config.el) continue;
 
       let sortedValues = Array.from(config.values);
-      if (key === 'weight') {
+      if (key === 'weight' || key === 'price') {
         sortedValues.sort((a, b) => {
-          const numA = parseFloat(a) || 0;
-          const numB = parseFloat(b) || 0;
+          const numA = parseFloat(a.replace(/[^0-9.]/g, '')) || 0;
+          const numB = parseFloat(b.replace(/[^0-9.]/g, '')) || 0;
           return numA - numB;
         });
       } else {
@@ -120,25 +138,16 @@
   };
 
   /**
-   * Filters the gear library table.
-   */
-  /**
    * Toggles the visibility of a column's absolute popover filter.
    */
   window.globalToggleHeaderFilterPopover = function (colKey, event) {
     if (event) event.stopPropagation();
 
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-
+    const doc = window.globalGetActiveDocument();
     const popovers = doc.querySelectorAll('.header-filter-popover');
     const targetPopover = doc.getElementById(`popover-filter-${colKey}`);
     const isCurrentlyHidden = targetPopover?.classList.contains('hidden');
 
-    // Close all other popovers first
     popovers.forEach(p => p.classList.add('hidden'));
 
     if (isCurrentlyHidden && targetPopover) {
@@ -150,11 +159,7 @@
    * Closes all column header popovers.
    */
   window.globalCloseAllHeaderPopovers = function () {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
+    const doc = window.globalGetActiveDocument();
     const popovers = doc.querySelectorAll('.header-filter-popover');
     popovers.forEach(p => p.classList.add('hidden'));
   };
@@ -163,11 +168,7 @@
    * Filters the gear library table.
    */
   window.globalFilterGearTable = function (val) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
+    const doc = window.globalGetActiveDocument();
 
     const searchInput = doc.getElementById('gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
@@ -175,6 +176,7 @@
     const filterCategory = doc.getElementById('header-filter-category');
     const filterWeight = doc.getElementById('header-filter-weight');
     const filterDesc = doc.getElementById('header-filter-desc');
+    const filterPrice = doc.getElementById('header-filter-price');
 
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
     const brandVal = (filterBrand?.value || '').toLowerCase();
@@ -182,6 +184,7 @@
     const categoryVal = (filterCategory?.value || '').toLowerCase();
     const weightVal = (filterWeight?.value || '').toLowerCase();
     const descVal = (filterDesc?.value || '').toLowerCase();
+    const priceVal = (filterPrice?.value || '').toLowerCase();
 
     // Persist filters in localStorage
     localStorage.setItem('agm-filter-search', query);
@@ -190,6 +193,7 @@
     localStorage.setItem('agm-filter-category', categoryVal);
     localStorage.setItem('agm-filter-weight', weightVal);
     localStorage.setItem('agm-filter-desc', descVal);
+    localStorage.setItem('agm-filter-price', priceVal);
 
     // Toggle active state classes on the trigger buttons
     const updateTriggerClass = (id, hasValue) => {
@@ -201,6 +205,7 @@
     updateTriggerClass('trigger-filter-category', !!categoryVal);
     updateTriggerClass('trigger-filter-weight', !!weightVal);
     updateTriggerClass('trigger-filter-desc', !!descVal);
+    updateTriggerClass('trigger-filter-price', !!priceVal);
 
     const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
@@ -213,6 +218,7 @@
       const rowCategory = (row.querySelector('.badge-category')?.textContent || '').trim().toLowerCase();
       const rowWeight = (row.querySelector('.badge-weight')?.textContent || '').trim().toLowerCase();
       const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').trim().toLowerCase();
+      const rowPrice = (row.querySelector('.badge-price')?.textContent || '').trim().toLowerCase();
 
       // Main search filter
       const matchSearch = !query || searchText.includes(query);
@@ -223,15 +229,16 @@
       const matchCategory = !categoryVal || rowCategory === categoryVal;
       const matchWeight = !weightVal || rowWeight === weightVal;
       const matchDesc = !descVal || rowDesc === descVal;
+      const matchPrice = !priceVal || rowPrice === priceVal;
 
-      const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc;
+      const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc && matchPrice;
       row.style.display = isVisible ? '' : 'none';
       if (isVisible) visibleCount++;
     });
 
     const clearBtn = doc.getElementById('agm-clear-filters');
     if (clearBtn) {
-      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || !!weightVal || !!descVal;
+      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || !!weightVal || !!descVal || !!priceVal;
       clearBtn.classList.toggle('hidden', !hasActiveFilters);
     }
 
@@ -241,10 +248,7 @@
     }
 
     // Save container HTML back to cache
-    let rootContainer = document.getElementById('all-gear-manager-root');
-    if (!rootContainer && iframe && iframe.contentDocument) {
-      rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
-    }
+    const rootContainer = doc.getElementById('all-gear-manager-root');
     if (rootContainer) {
       cachedAllGearHtml = rootContainer.innerHTML;
     }
@@ -254,11 +258,7 @@
    * Clears all filters.
    */
   window.globalClearAllGearFilters = function () {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
+    const doc = window.globalGetActiveDocument();
 
     const searchInput = doc.getElementById('gear-search');
     const filterBrand = doc.getElementById('header-filter-brand');
@@ -266,6 +266,7 @@
     const filterCategory = doc.getElementById('header-filter-category');
     const filterWeight = doc.getElementById('header-filter-weight');
     const filterDesc = doc.getElementById('header-filter-desc');
+    const filterPrice = doc.getElementById('header-filter-price');
 
     if (searchInput) searchInput.value = '';
     if (filterBrand) filterBrand.value = '';
@@ -273,6 +274,7 @@
     if (filterCategory) filterCategory.value = '';
     if (filterWeight) filterWeight.value = '';
     if (filterDesc) filterDesc.value = '';
+    if (filterPrice) filterPrice.value = '';
 
     window.globalFilterGearTable();
   };
@@ -281,11 +283,7 @@
    * Restores filter states from localStorage.
    */
   window.globalRestoreGearFilters = function () {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
+    const doc = window.globalGetActiveDocument();
 
     window.globalPopulateHeaderFilters(doc);
 
@@ -295,6 +293,7 @@
     const filterCategory = doc.getElementById('header-filter-category');
     const filterWeight = doc.getElementById('header-filter-weight');
     const filterDesc = doc.getElementById('header-filter-desc');
+    const filterPrice = doc.getElementById('header-filter-price');
 
     const cachedSearch = localStorage.getItem('agm-filter-search') || '';
     const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
@@ -302,6 +301,7 @@
     const cachedCategory = localStorage.getItem('agm-filter-category') || '';
     const cachedWeight = localStorage.getItem('agm-filter-weight') || '';
     const cachedDesc = localStorage.getItem('agm-filter-desc') || '';
+    const cachedPrice = localStorage.getItem('agm-filter-price') || '';
 
     if (searchInput) searchInput.value = cachedSearch;
     if (filterBrand) filterBrand.value = cachedBrand;
@@ -309,6 +309,7 @@
     if (filterCategory) filterCategory.value = cachedCategory;
     if (filterWeight) filterWeight.value = cachedWeight;
     if (filterDesc) filterDesc.value = cachedDesc;
+    if (filterPrice) filterPrice.value = cachedPrice;
 
     // Apply restored filters
     window.globalFilterGearTable();
@@ -318,12 +319,7 @@
    * Adjusts the font size of the gear table.
    */
   window.globalAdjustGearTableFont = function (change) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-
+    const doc = window.globalGetActiveDocument();
     const table = doc.querySelector('.gear-table');
     if (table) {
       let currentSize = parseInt(localStorage.getItem('agm-table-font-size') || '12', 10);
@@ -332,10 +328,7 @@
       localStorage.setItem('agm-table-font-size', currentSize.toString());
 
       // Save updated DOM back to cache
-      let rootContainer = document.getElementById('all-gear-manager-root');
-      if (!rootContainer && iframe && iframe.contentDocument) {
-        rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
-      }
+      const rootContainer = doc.getElementById('all-gear-manager-root');
       if (rootContainer) {
         cachedAllGearHtml = rootContainer.innerHTML;
       }
@@ -348,12 +341,7 @@
   window.globalSortGearTable = function (colClass, event) {
     if (event) event.stopPropagation();
 
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-
+    const doc = window.globalGetActiveDocument();
     const tbody = doc.querySelector('.gear-table tbody');
     if (!tbody) return;
 
@@ -389,6 +377,10 @@
         valA = parseFloat(a.getAttribute('data-weight')) || 0;
         valB = parseFloat(b.getAttribute('data-weight')) || 0;
         return isAsc ? valA - valB : valB - valA;
+      } else if (colClass === 'col-gear-price') {
+        valA = parseFloat((a.querySelector('.badge-price')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+        valB = parseFloat((b.querySelector('.badge-price')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+        return isAsc ? valA - valB : valB - valA;
       }
       return 0;
     });
@@ -397,13 +389,78 @@
     rows.forEach(row => tbody.appendChild(row));
 
     // Save updated DOM back to cache
-    let rootContainer = document.getElementById('all-gear-manager-root');
-    if (!rootContainer && iframe && iframe.contentDocument) {
-      rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
-    }
+    const rootContainer = doc.getElementById('all-gear-manager-root');
     if (rootContainer) {
       cachedAllGearHtml = rootContainer.innerHTML;
     }
+  };
+
+  /**
+   * Action triggers for marking worn, consumable, or deleting.
+   */
+  window.globalToggleGearWorn = function (itemName, btnEl, event) {
+    if (event) event.stopPropagation();
+    btnEl.classList.toggle('active-worn');
+    const isActive = btnEl.classList.contains('active-worn');
+    
+    google.script.run
+      .withSuccessHandler(() => {
+        console.log("Worn updated for " + itemName);
+        window.invalidateAllGearCache();
+      })
+      .withFailureHandler(err => {
+        console.error("Failed to update worn for " + itemName + ": " + err.message);
+        btnEl.classList.toggle('active-worn', !isActive);
+      })
+      .toggleGearWornServer(itemName);
+  };
+
+  window.globalToggleGearConsumable = function (itemName, btnEl, event) {
+    if (event) event.stopPropagation();
+    btnEl.classList.toggle('active-cons');
+    const isActive = btnEl.classList.contains('active-cons');
+    
+    google.script.run
+      .withSuccessHandler(() => {
+        console.log("Consumable updated for " + itemName);
+        window.invalidateAllGearCache();
+      })
+      .withFailureHandler(err => {
+        console.error("Failed to update consumable for " + itemName + ": " + err.message);
+        btnEl.classList.toggle('active-cons', !isActive);
+      })
+      .toggleGearConsumableServer(itemName);
+  };
+
+  window.globalDeleteGearItem = function (itemName, btnEl, event) {
+    if (event) event.stopPropagation();
+    if (!confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) return;
+    
+    const row = btnEl.closest('.agm-gear-row');
+    if (row) {
+      row.style.opacity = '0.4';
+      row.style.pointerEvents = 'none';
+    }
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (row) row.remove();
+        console.log("Deleted " + itemName);
+        window.invalidateAllGearCache();
+        
+        const doc = window.globalGetActiveDocument();
+        window.globalFilterGearTable();
+        window.globalPopulateHeaderFilters(doc);
+      })
+      .withFailureHandler(err => {
+        console.error("Failed to delete " + itemName + ": " + err.message);
+        if (row) {
+          row.style.opacity = '1';
+          row.style.pointerEvents = 'auto';
+        }
+        alert("Failed to delete item: " + err.message);
+      })
+      .deleteGearItemServer(itemName);
   };
 
   /**
@@ -506,14 +563,13 @@
   .agm-toolbar {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)) !important;
     border: 1px solid var(--agm-border) !important;
-    border-radius: 14px !important;
-    padding: 14px 18px !important;
+    border-radius: 12px !important;
+    padding: 10px 14px !important;
     margin-bottom: 20px !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
     backdrop-filter: blur(10px) !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
     font-family: 'Inter', sans-serif;
   }
 
@@ -521,21 +577,21 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 16px !important;
+    gap: 12px !important;
     width: 100% !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
   }
 
   .agm-top-row {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
-    padding-bottom: 12px !important;
+    border-bottom: none !important;
+    padding-bottom: 0 !important;
   }
 
   .agm-search-wrap {
     position: relative !important;
     flex: 1 !important;
-    min-width: 250px !important;
-    height: 38px !important;
+    min-width: 150px !important;
+    height: 32px !important;
     display: flex !important;
     align-items: center !important;
     margin: 0 !important;
@@ -551,7 +607,7 @@
 
   .agm-search-input {
     width: 100% !important;
-    height: 100% !important;
+    height: 32px !important;
     background: rgba(0, 0, 0, 0.25) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 8px !important;
@@ -560,6 +616,7 @@
     font-size: 13px !important;
     transition: all 0.2s ease !important;
     outline: none !important;
+    box-sizing: border-box !important;
   }
 
   .agm-search-input:focus {
@@ -571,19 +628,27 @@
   .agm-stats-wrap {
     display: flex !important;
     align-items: center !important;
-    gap: 12px !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
   }
 
   .agm-clear-btn {
     background: rgba(231, 76, 60, 0.15) !important;
     border: 1px solid rgba(231, 76, 60, 0.3) !important;
     color: #ff7675 !important;
-    padding: 6px 12px !important;
+    padding: 0 12px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    width: auto !important;
     border-radius: 8px !important;
     font-size: 12px !important;
     font-weight: 600 !important;
     cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
   }
 
   .agm-clear-btn:hover {
@@ -598,21 +663,32 @@
 
   .agm-font-adjust {
     display: flex !important;
+    align-items: center !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 8px !important;
     overflow: hidden !important;
+    height: 32px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .agm-font-btn {
     background: rgba(255, 255, 255, 0.03) !important;
     border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
     color: #bbb !important;
-    width: 28px !important;
-    height: 28px !important;
+    width: 32px !important;
+    height: 100% !important;
     font-size: 11px !important;
     font-weight: bold !important;
     cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
   }
 
   .agm-font-btn:hover {
@@ -626,10 +702,11 @@
     gap: 6px !important;
     background: rgba(255, 255, 255, 0.04) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    padding: 6px 12px !important;
+    padding: 0 12px !important;
     border-radius: 8px !important;
-    height: 28px !important;
+    height: 32px !important;
     box-sizing: border-box !important;
+    margin: 0 !important;
   }
 
   .agm-stat-badge .badge-dot {
@@ -637,12 +714,30 @@
     height: 6px !important;
     border-radius: 50% !important;
     background: var(--agm-primary) !important;
+    margin: 0 !important;
   }
 
   .agm-stat-badge .badge-label {
     font-size: 12px !important;
     font-weight: 600 !important;
     color: #ccc !important;
+    margin: 0 !important;
+  }
+
+  .agm-toolbar .spinner {
+    width: 18px !important;
+    height: 18px !important;
+    border: 2px solid rgba(255, 255, 255, 0.1) !important;
+    border-top: 2px solid var(--agm-primary) !important;
+    border-radius: 50% !important;
+    animation: agm-spin 1s linear infinite !important;
+    margin: 0 4px !important;
+    box-sizing: border-box !important;
+  }
+
+  @keyframes agm-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
   }
 
 
@@ -785,23 +880,100 @@
   }
 
   .col-gear-brand {
-    width: 110px !important;
+    width: 100px !important;
   }
 
   .col-gear-name {
-    width: 240px !important;
+    width: 220px !important;
   }
 
   .col-gear-category {
-    width: 130px !important;
+    width: 120px !important;
   }
 
   .col-gear-weight {
-    width: 110px !important;
+    width: 90px !important;
+  }
+
+  .col-gear-price {
+    width: 90px !important;
   }
 
   .col-gear-desc {
     width: auto !important; /* description takes the remaining space */
+  }
+
+  .col-gear-actions {
+    width: 120px !important;
+    text-align: center !important;
+  }
+
+  .action-buttons-wrap {
+    display: inline-flex !important;
+    gap: 6px !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .action-btn {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #bbb !important;
+    border-radius: 6px !important;
+    width: 28px !important;
+    height: 28px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    font-size: 13px !important;
+    transition: all 0.2s ease !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .action-btn:hover {
+    transform: scale(1.15) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    color: #fff !important;
+  }
+
+  .action-btn.btn-worn.active-worn {
+    background: rgba(52, 152, 219, 0.25) !important;
+    border-color: rgba(52, 152, 219, 0.5) !important;
+    color: #54a0ff !important;
+    box-shadow: 0 0 8px rgba(52, 152, 219, 0.3) !important;
+  }
+
+  .action-btn.btn-cons.active-cons {
+    background: rgba(230, 126, 34, 0.25) !important;
+    border-color: rgba(230, 126, 34, 0.5) !important;
+    color: #ff9f43 !important;
+    box-shadow: 0 0 8px rgba(230, 126, 34, 0.3) !important;
+  }
+
+  .action-btn.btn-delete {
+    background: rgba(231, 76, 60, 0.1) !important;
+    border-color: rgba(231, 76, 60, 0.2) !important;
+  }
+
+  .action-btn.btn-delete:hover {
+    background: rgba(231, 76, 60, 0.25) !important;
+    border-color: rgba(231, 76, 60, 0.5) !important;
+    color: #ff7675 !important;
+    box-shadow: 0 0 8px rgba(231, 76, 60, 0.3) !important;
+  }
+
+  .badge-price {
+    background: rgba(46, 204, 113, 0.1) !important;
+    border: 1px solid rgba(46, 204, 113, 0.2) !important;
+    color: #2ecc71 !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    font-family: 'Inter', sans-serif !important;
+    display: inline-block !important;
   }
 
   .gear-img-container {
