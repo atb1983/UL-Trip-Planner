@@ -17,7 +17,7 @@ const Componnent_AllGearManager = {
       let bg = 'rgba(255, 255, 255, 0.05)';
       let border = 'rgba(255, 255, 255, 0.1)';
       let text = '#aaa';
-      
+
       if (cat.includes('tent') || cat.includes('tarp') || cat.includes('shelter') || cat.includes('person tent')) {
         bg = 'rgba(46, 204, 113, 0.08)'; border = 'rgba(46, 204, 113, 0.25)'; text = '#2ecc71';
       } else if (cat.includes('bag') || cat.includes('pad') || cat.includes('pillow') || cat.includes('sleep') || cat.includes('seating') || cat.includes('mat')) {
@@ -33,7 +33,7 @@ const Componnent_AllGearManager = {
       } else if (cat.includes('first aid') || cat.includes('safety') || cat.includes('tool') || cat.includes('keys') || cat.includes('knife') || cat.includes('lock')) {
         bg = 'rgba(231, 76, 60, 0.08)'; border = 'rgba(231, 76, 60, 0.25)'; text = '#ff7675';
       }
-      
+
       return `<span class="badge-category" style="background:${bg} !important; border:1px solid ${border} !important; color:${text} !important;">${category}</span>`;
     };
 
@@ -99,44 +99,60 @@ const Componnent_AllGearManager = {
         <table class="gear-table">
           <thead>
             <tr>
-              <th class="col-gear-img">
-                <div class="header-cell-content" style="align-items: center; justify-content: center;">
-                  <div>📷 Img</div>
-                  <div style="height: 26px;"></div>
-                </div>
-              </th>
+              <th class="col-gear-img">📷 Img</th>
               <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
-                <div class="header-cell-content">
-                  <div class="header-title-wrap">🏷️ Brand <span class="sort-indicator">⇅</span></div>
-                  <select id="header-filter-brand" class="header-filter-select" onclick="event.stopPropagation()" onchange="window.globalFilterGearTable()">
-                    <option value="">All</option>
-                  </select>
+                <div class="header-title-wrap">
+                  <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
+                  <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-brand" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
                 </div>
               </th>
               <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
-                <div class="header-cell-content">
-                  <div class="header-title-wrap">📦 Item Name <span class="sort-indicator">⇅</span></div>
-                  <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                <div class="header-title-wrap">
+                  <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
+                  <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-name" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
                 </div>
               </th>
               <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
-                <div class="header-cell-content">
-                  <div class="header-title-wrap">📂 Category <span class="sort-indicator">⇅</span></div>
-                  <select id="header-filter-category" class="header-filter-select" onclick="event.stopPropagation()" onchange="window.globalFilterGearTable()">
-                    <option value="">All</option>
-                  </select>
+                <div class="header-title-wrap">
+                  <span>📂 Category <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
+                  <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-category" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
                 </div>
               </th>
               <th class="col-gear-weight" onclick="window.globalSortGearTable('col-gear-weight', event)" style="cursor: pointer;">
-                <div class="header-cell-content">
-                  <div class="header-title-wrap">⚖️ Weight <span class="sort-indicator">⇅</span></div>
-                  <input type="text" id="header-filter-weight" placeholder="Max wt..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                <div class="header-title-wrap">
+                  <span>⚖️ Weight <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-weight" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('weight', event)" title="Filter Weight">🔍</button>
+                  <div id="popover-filter-weight" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-weight" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
                 </div>
               </th>
               <th class="col-gear-desc">
-                <div class="header-cell-content">
-                  <div class="header-title-wrap">📝 Description</div>
-                  <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onclick="event.stopPropagation()" oninput="window.globalFilterGearTable()">
+                <div class="header-title-wrap">
+                  <span>📝 Description</span>
+                  <button id="trigger-filter-desc" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('desc', event)" title="Filter Description">🔍</button>
+                  <div id="popover-filter-desc" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-desc" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
                 </div>
               </th>
             </tr>

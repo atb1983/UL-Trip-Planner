@@ -52,47 +52,111 @@
   };
 
   /**
-   * Dynamically populates the Category and Brand dropdown filters from unique values in table rows.
+   * Dynamically populates the Brand, Item Name, Category, Weight, and Description dropdown filters from unique values in table rows.
    */
   window.globalPopulateHeaderFilters = function (doc) {
     const brandSelect = doc.getElementById('header-filter-brand');
+    const nameSelect = doc.getElementById('header-filter-name');
     const categorySelect = doc.getElementById('header-filter-category');
-    if (!brandSelect || !categorySelect) return;
+    const weightSelect = doc.getElementById('header-filter-weight');
+    const descSelect = doc.getElementById('header-filter-desc');
 
-    const currentBrandVal = brandSelect.value;
-    const currentCategoryVal = categorySelect.value;
+    const selectMap = {
+      brand: { el: brandSelect, values: new Set() },
+      name: { el: nameSelect, values: new Set() },
+      category: { el: categorySelect, values: new Set() },
+      weight: { el: weightSelect, values: new Set() },
+      desc: { el: descSelect, values: new Set() }
+    };
 
-    brandSelect.innerHTML = '<option value="">All</option>';
-    categorySelect.innerHTML = '<option value="">All</option>';
+    const currentVals = {};
+    for (const key in selectMap) {
+      const config = selectMap[key];
+      if (config.el) {
+        currentVals[key] = config.el.value;
+        config.el.innerHTML = '<option value="">All</option>';
+      }
+    }
 
     const rows = doc.querySelectorAll('.agm-gear-row');
-    const brands = new Set();
-    const categories = new Set();
-
     rows.forEach(row => {
       const brand = row.querySelector('.badge-brand')?.textContent?.trim() || '';
+      const name = row.querySelector('.gear-item-name-text')?.textContent?.trim() || '';
       const category = row.querySelector('.badge-category')?.textContent?.trim() || '';
-      if (brand && brand !== '-') brands.add(brand);
-      if (category && category !== 'Other') categories.add(category);
+      const weight = row.querySelector('.badge-weight')?.textContent?.trim() || '';
+      const desc = row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
+
+      if (brand && brand !== '-') selectMap.brand.values.add(brand);
+      if (name) selectMap.name.values.add(name);
+      if (category && category !== 'Other') selectMap.category.values.add(category);
+      if (weight && weight !== '-') selectMap.weight.values.add(weight);
+      if (desc && desc !== '-') selectMap.desc.values.add(desc);
     });
 
-    Array.from(brands).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'})).forEach(brand => {
-      const opt = doc.createElement('option');
-      opt.value = brand.toLowerCase();
-      opt.textContent = brand;
-      brandSelect.appendChild(opt);
-    });
+    for (const key in selectMap) {
+      const config = selectMap[key];
+      if (!config.el) continue;
 
-    Array.from(categories).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'})).forEach(category => {
-      const opt = doc.createElement('option');
-      opt.value = category.toLowerCase();
-      opt.textContent = category;
-      categorySelect.appendChild(opt);
-    });
+      let sortedValues = Array.from(config.values);
+      if (key === 'weight') {
+        sortedValues.sort((a, b) => {
+          const numA = parseFloat(a) || 0;
+          const numB = parseFloat(b) || 0;
+          return numA - numB;
+        });
+      } else {
+        sortedValues.sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'}));
+      }
 
-    // Restore selected values if still present
-    brandSelect.value = currentBrandVal;
-    categorySelect.value = currentCategoryVal;
+      sortedValues.forEach(val => {
+        const opt = doc.createElement('option');
+        opt.value = val.toLowerCase();
+        opt.textContent = val;
+        config.el.appendChild(opt);
+      });
+
+      config.el.value = currentVals[key];
+    }
+  };
+
+  /**
+   * Filters the gear library table.
+   */
+  /**
+   * Toggles the visibility of a column's absolute popover filter.
+   */
+  window.globalToggleHeaderFilterPopover = function (colKey, event) {
+    if (event) event.stopPropagation();
+
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const popovers = doc.querySelectorAll('.header-filter-popover');
+    const targetPopover = doc.getElementById(`popover-filter-${colKey}`);
+    const isCurrentlyHidden = targetPopover?.classList.contains('hidden');
+
+    // Close all other popovers first
+    popovers.forEach(p => p.classList.add('hidden'));
+
+    if (isCurrentlyHidden && targetPopover) {
+      targetPopover.classList.remove('hidden');
+    }
+  };
+
+  /**
+   * Closes all column header popovers.
+   */
+  window.globalCloseAllHeaderPopovers = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const popovers = doc.querySelectorAll('.header-filter-popover');
+    popovers.forEach(p => p.classList.add('hidden'));
   };
 
   /**
@@ -127,37 +191,38 @@
     localStorage.setItem('agm-filter-weight', weightVal);
     localStorage.setItem('agm-filter-desc', descVal);
 
+    // Toggle active state classes on the trigger buttons
+    const updateTriggerClass = (id, hasValue) => {
+      const trigger = doc.getElementById(id);
+      if (trigger) trigger.classList.toggle('active-filter', hasValue);
+    };
+    updateTriggerClass('trigger-filter-brand', !!brandVal);
+    updateTriggerClass('trigger-filter-name', !!nameVal);
+    updateTriggerClass('trigger-filter-category', !!categoryVal);
+    updateTriggerClass('trigger-filter-weight', !!weightVal);
+    updateTriggerClass('trigger-filter-desc', !!descVal);
+
     const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
 
     rows.forEach(row => {
       const searchText = row.getAttribute('data-search') || '';
       
-      const rowBrand = (row.getAttribute('data-brand') || '').toLowerCase();
-      const rowCategory = (row.getAttribute('data-category') || '').toLowerCase();
-      const rowName = (row.querySelector('.gear-item-name-text')?.textContent || '').toLowerCase();
-      const rowWeight = parseFloat(row.getAttribute('data-weight')) || 0;
-      const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').toLowerCase();
+      const rowBrand = (row.querySelector('.badge-brand')?.textContent || '').trim().toLowerCase();
+      const rowName = (row.querySelector('.gear-item-name-text')?.textContent || '').trim().toLowerCase();
+      const rowCategory = (row.querySelector('.badge-category')?.textContent || '').trim().toLowerCase();
+      const rowWeight = (row.querySelector('.badge-weight')?.textContent || '').trim().toLowerCase();
+      const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').trim().toLowerCase();
 
       // Main search filter
       const matchSearch = !query || searchText.includes(query);
 
       // Header column filters
       const matchBrand = !brandVal || rowBrand === brandVal;
-      const matchName = !nameVal || rowName.includes(nameVal);
+      const matchName = !nameVal || rowName === nameVal;
       const matchCategory = !categoryVal || rowCategory === categoryVal;
-      
-      let matchWeight = true;
-      if (weightVal) {
-        const wtLimit = parseFloat(weightVal);
-        if (!isNaN(wtLimit)) {
-          matchWeight = rowWeight <= wtLimit;
-        } else {
-          matchWeight = (row.querySelector('.badge-weight')?.textContent || '').toLowerCase().includes(weightVal);
-        }
-      }
-
-      const matchDesc = !descVal || rowDesc.includes(descVal);
+      const matchWeight = !weightVal || rowWeight === weightVal;
+      const matchDesc = !descVal || rowDesc === descVal;
 
       const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc;
       row.style.display = isVisible ? '' : 'none';
@@ -603,20 +668,62 @@
   }
 
   /* Header Cell Filters Styling */
-  .header-cell-content {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 6px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-  }
   .header-title-wrap {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
     width: 100% !important;
+    position: relative !important;
+    white-space: nowrap !important;
+    gap: 4px !important;
   }
-  .header-filter-input, .header-filter-select {
+  .header-filter-trigger {
+    background: transparent !important;
+    border: none !important;
+    color: #94a3b8 !important;
+    cursor: pointer !important;
+    font-size: 11px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 20px !important;
+    height: 20px !important;
+    line-height: 1 !important;
+    letter-spacing: normal !important;
+    border-radius: 4px !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    vertical-align: middle !important;
+    flex-shrink: 0 !important;
+  }
+  .header-filter-trigger:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #fff !important;
+  }
+  .header-filter-trigger.active-filter {
+    background: rgba(52, 152, 219, 0.25) !important;
+    color: var(--agm-primary) !important;
+  }
+  .header-filter-popover {
+    position: absolute !important;
+    top: 100% !important;
+    right: 0 !important;
+    background: #0f1423 !important;
+    border: 1px solid var(--agm-border) !important;
+    border-radius: 8px !important;
+    padding: 8px !important;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
+    z-index: 100 !important;
+    min-width: 140px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  .header-filter-popover.hidden {
+    display: none !important;
+  }
+  .header-filter-select {
     width: 100% !important;
     height: 26px !important;
     background: rgba(0, 0, 0, 0.4) !important;
@@ -631,10 +738,7 @@
     font-weight: normal !important;
     font-family: 'Inter', sans-serif !important;
   }
-  .header-filter-input::placeholder {
-    color: rgba(255, 255, 255, 0.3) !important;
-  }
-  .header-filter-input:focus, .header-filter-select:focus {
+  .header-filter-select:focus {
     border-color: var(--agm-primary) !important;
     background: rgba(0, 0, 0, 0.6) !important;
   }
@@ -646,7 +750,7 @@
     background: #0f1423 !important; /* Solid background matching dark theme */
     color: #94a3b8 !important;
     font-weight: 600 !important;
-    padding: 12px 14px !important;
+    padding: 12px 6px !important;
     border-bottom: 2px solid var(--agm-border) !important;
     user-select: none !important;
     transition: background 0.2s ease !important;
@@ -659,7 +763,7 @@
   }
 
   .gear-table td {
-    padding: 12px 14px !important;
+    padding: 12px 6px !important;
     border-bottom: 1px solid var(--agm-border) !important;
     vertical-align: middle !important;
     background: #0b1021; /* Keeps backdrop solid under sticky headers */
