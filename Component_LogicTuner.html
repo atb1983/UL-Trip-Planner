@@ -77,8 +77,11 @@
     const currentItem = element.querySelector('.strike-label').innerText;
 
     // Open the new modal for a prettier and more functional experience
-    window.openLogicTunerModal(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
+    // Route through parent window so it opens above the Gear Manager dialog/iframe
+    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
   }
+
 
   /**
    * Loads and displays the full Gear Logic Manager.
@@ -253,7 +256,7 @@
           return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${k}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
             `${icon} ${name}` +
             `<span class="gear-action-icons">` +
-            `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+            `<span class="gear-edit-indicator" onclick="window.globalEditLogicRule('${key}', '${k}', event)" title="Tune layer">⚙️</span>` +
             `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${k}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
             `</span>` +
             `</span>`;
@@ -354,6 +357,10 @@
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
 
+    // Open the modal immediately in a loading state — no perceived delay
+    const loadingFn = (window !== window.parent && window.parent.openLogicTunerModalLoading) ? window.parent.openLogicTunerModalLoading : window.openLogicTunerModalLoading;
+    if (loadingFn) loadingFn(layerKey);
+
     const handleRules = rules => {
       const rule = rules.find(r => r.key === key);
       if (rule) {
@@ -386,8 +393,12 @@
         }
 
         const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
-        window.openLogicTunerModal(rule.key, layerKey, currentValue, currentClothingObject, undefined, isSleep ? 'sleep' : 'clothing');
+        // Route through parent window so it opens above the Gear Manager dialog/iframe
+        const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+        tunerFn(rule.key, layerKey, currentValue, currentClothingObject, undefined, isSleep ? 'sleep' : 'clothing');
       } else {
+        const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
+        if (closeFn) closeFn();
         globalShowToast("Rule not found for editing.");
       }
     };
@@ -395,12 +406,20 @@
     if (isSleep) {
       google.script.run
         .withSuccessHandler(handleRules)
-        .withFailureHandler(globalHandleGlobalError)
+        .withFailureHandler(err => {
+          const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
+          if (closeFn) closeFn();
+          globalHandleGlobalError(err);
+        })
         .getSleepLogicData(clientOverrides, currentActivity);
     } else {
       google.script.run
         .withSuccessHandler(handleRules)
-        .withFailureHandler(globalHandleGlobalError)
+        .withFailureHandler(err => {
+          const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
+          if (closeFn) closeFn();
+          globalHandleGlobalError(err);
+        })
         .getClothingLogicData(clientOverrides);
     }
   }
