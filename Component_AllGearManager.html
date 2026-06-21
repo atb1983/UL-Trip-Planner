@@ -1,10 +1,22 @@
 <script>
   /**
-   * Client-side logic for the All Gear Manager (Master Gear Library).
+   * Client-side interactive logic for Component_AllGearManager.
    */
-  let cachedAllGearHtml = null;
 
-  function loadAllGearManager() {
+  let cachedAllGearHtml = null;
+  let gearSortDirection = {};
+
+  /**
+   * Invalidates the client cache.
+   */
+  window.invalidateAllGearCache = function () {
+    cachedAllGearHtml = null;
+  };
+
+  /**
+   * Loads the Master Gear Library content from the server or cache.
+   */
+  window.loadAllGearManager = function () {
     let container = document.getElementById('all-gear-manager-root');
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
@@ -14,6 +26,7 @@
 
     if (cachedAllGearHtml) {
       container.innerHTML = cachedAllGearHtml;
+      window.globalRestoreGearFilters();
       return;
     }
 
@@ -21,7 +34,7 @@
       <div class="modal-loader-container" style="padding: 100px 0; text-align: center;">
         <div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>
         <p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">
-          🤖 Loading Master Gear Library...
+          📦 Loading Master Gear Library...
         </p>
       </div>
     `;
@@ -30,16 +43,662 @@
       .withSuccessHandler(html => {
         cachedAllGearHtml = html;
         container.innerHTML = html;
+        window.globalRestoreGearFilters();
       })
       .withFailureHandler(err => {
-        container.innerHTML = `<div style="padding: 20px; color: #ff7675;">Failed to load Master Gear Library: ${err.message}</div>`;
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
       })
       .getAllGearHtml();
-  }
+  };
 
-  // Bind to window context per guidelines
-  window.loadAllGearManager = loadAllGearManager;
-  window.invalidateAllGearCache = function() {
-    cachedAllGearHtml = null;
+  /**
+   * Filters the gear library table.
+   */
+  window.globalFilterGearTable = function (val) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const searchInput = doc.getElementById('gear-search');
+    const categorySelect = doc.getElementById('filter-gear-category');
+    const brandSelect = doc.getElementById('filter-gear-brand');
+
+    const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
+    const selectedCategory = (categorySelect?.value || '').toLowerCase();
+    const selectedBrand = (brandSelect?.value || '').toLowerCase();
+
+    // Persist filters in localStorage
+    localStorage.setItem('agm-filter-search', query);
+    localStorage.setItem('agm-filter-category', selectedCategory);
+    localStorage.setItem('agm-filter-brand', selectedBrand);
+
+    const rows = doc.querySelectorAll('.gear-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+      const searchText = row.getAttribute('data-search') || '';
+      const rowCategory = row.getAttribute('data-category') || '';
+      const rowBrand = row.getAttribute('data-brand') || '';
+
+      const matchSearch = !query || searchText.includes(query);
+      const matchCategory = !selectedCategory || rowCategory === selectedCategory;
+      const matchBrand = !selectedBrand || rowBrand === selectedBrand;
+
+      const isVisible = matchSearch && matchCategory && matchBrand;
+      row.style.display = isVisible ? '' : 'none';
+      if (isVisible) visibleCount++;
+    });
+
+    const clearBtn = doc.getElementById('agm-clear-filters');
+    if (clearBtn) {
+      const hasActiveFilters = !!query || !!selectedCategory || !!selectedBrand;
+      clearBtn.classList.toggle('hidden', !hasActiveFilters);
+    }
+
+    const emptyState = doc.querySelector('.gear-empty-state');
+    if (emptyState) {
+      emptyState.style.display = visibleCount === 0 ? '' : 'none';
+    }
+
+    // Save container HTML back to cache
+    let rootContainer = document.getElementById('all-gear-manager-root');
+    if (!rootContainer && iframe && iframe.contentDocument) {
+      rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
+    }
+    if (rootContainer) {
+      cachedAllGearHtml = rootContainer.innerHTML;
+    }
+  };
+
+  /**
+   * Clears all filters.
+   */
+  window.globalClearAllGearFilters = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const searchInput = doc.getElementById('gear-search');
+    const categorySelect = doc.getElementById('filter-gear-category');
+    const brandSelect = doc.getElementById('filter-gear-brand');
+
+    if (searchInput) searchInput.value = '';
+    if (categorySelect) categorySelect.value = '';
+    if (brandSelect) brandSelect.value = '';
+
+    window.globalFilterGearTable();
+  };
+
+  /**
+   * Restores filter states from localStorage.
+   */
+  window.globalRestoreGearFilters = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const searchInput = doc.getElementById('gear-search');
+    const categorySelect = doc.getElementById('filter-gear-category');
+    const brandSelect = doc.getElementById('filter-gear-brand');
+
+    const cachedSearch = localStorage.getItem('agm-filter-search') || '';
+    const cachedCategory = localStorage.getItem('agm-filter-category') || '';
+    const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
+
+    if (searchInput) searchInput.value = cachedSearch;
+    if (categorySelect) categorySelect.value = cachedCategory;
+    if (brandSelect) brandSelect.value = cachedBrand;
+
+    // Apply restored filters
+    window.globalFilterGearTable();
+  };
+
+  /**
+   * Adjusts the font size of the gear table.
+   */
+  window.globalAdjustGearTableFont = function (change) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const table = doc.querySelector('.gear-table');
+    if (table) {
+      let currentSize = parseInt(localStorage.getItem('agm-table-font-size') || '12', 10);
+      currentSize = Math.max(9, Math.min(18, currentSize + change));
+      table.style.setProperty('--table-font-size', currentSize + 'px');
+      localStorage.setItem('agm-table-font-size', currentSize.toString());
+
+      // Save updated DOM back to cache
+      let rootContainer = document.getElementById('all-gear-manager-root');
+      if (!rootContainer && iframe && iframe.contentDocument) {
+        rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
+      }
+      if (rootContainer) {
+        cachedAllGearHtml = rootContainer.innerHTML;
+      }
+    }
+  };
+
+  /**
+   * Sorts the gear table by column.
+   */
+  window.globalSortGearTable = function (colClass, event) {
+    if (event) event.stopPropagation();
+
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    const tbody = doc.querySelector('.gear-table tbody');
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll('.gear-row'));
+    const isAsc = !gearSortDirection[colClass];
+    gearSortDirection[colClass] = isAsc;
+
+    // Remove sorting class from other headers
+    const headers = doc.querySelectorAll('.gear-table th');
+    headers.forEach(th => th.classList.remove('sorted-asc', 'sorted-desc'));
+
+    const headerCell = event ? event.currentTarget : doc.querySelector(`.gear-table th.${colClass}`);
+    if (headerCell) {
+      headerCell.classList.add(isAsc ? 'sorted-asc' : 'sorted-desc');
+    }
+
+    rows.sort((a, b) => {
+      let valA, valB;
+
+      if (colClass === 'col-gear-brand') {
+        valA = a.getAttribute('data-brand') || '';
+        valB = b.getAttribute('data-brand') || '';
+        return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      } else if (colClass === 'col-gear-name') {
+        valA = a.querySelector('.gear-item-name-text')?.textContent?.trim()?.toLowerCase() || '';
+        valB = b.querySelector('.gear-item-name-text')?.textContent?.trim()?.toLowerCase() || '';
+        return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      } else if (colClass === 'col-gear-category') {
+        valA = a.getAttribute('data-category') || '';
+        valB = b.getAttribute('data-category') || '';
+        return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      } else if (colClass === 'col-gear-weight') {
+        valA = parseFloat(a.getAttribute('data-weight')) || 0;
+        valB = parseFloat(b.getAttribute('data-weight')) || 0;
+        return isAsc ? valA - valB : valB - valA;
+      }
+      return 0;
+    });
+
+    // Re-append sorted rows to the DOM
+    rows.forEach(row => tbody.appendChild(row));
+
+    // Save updated DOM back to cache
+    let rootContainer = document.getElementById('all-gear-manager-root');
+    if (!rootContainer && iframe && iframe.contentDocument) {
+      rootContainer = iframe.contentDocument.getElementById('all-gear-manager-root');
+    }
+    if (rootContainer) {
+      cachedAllGearHtml = rootContainer.innerHTML;
+    }
+  };
+
+  /**
+   * Premium fullscreen or modal image viewer overlay.
+   */
+  window.globalShowImagePreview = function (url, name, event) {
+    if (event) event.stopPropagation();
+
+    // Create dynamic preview overlay in the top-level document
+    const topDoc = window.parent?.document || document;
+    let overlay = topDoc.getElementById('gear-image-preview-overlay');
+    
+    if (!overlay) {
+      overlay = topDoc.createElement('div');
+      overlay.id = 'gear-image-preview-overlay';
+      overlay.style.position = 'fixed';
+      overlay.style.top = '0';
+      overlay.style.left = '0';
+      overlay.style.width = '100vw';
+      overlay.style.height = '100vh';
+      overlay.style.backgroundColor = 'rgba(10, 15, 30, 0.95)';
+      overlay.style.zIndex = '99999';
+      overlay.style.display = 'flex';
+      overlay.style.flexDirection = 'column';
+      overlay.style.alignItems = 'center';
+      overlay.style.justifyContent = 'center';
+      overlay.style.backdropFilter = 'blur(12px)';
+      overlay.style.transition = 'all 0.3s ease';
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+
+      overlay.innerHTML = `
+        <div style="position: absolute; top: 20px; right: 25px; color: #fff; font-size: 32px; cursor: pointer; font-family: sans-serif; user-select: none;" onclick="this.parentNode.style.opacity='0'; this.parentNode.style.pointerEvents='none';">&times;</div>
+        <div class="preview-img-wrapper" style="max-width: 85%; max-height: 80%; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transform: scale(0.9); transition: transform 0.3s ease;">
+          <img id="preview-img-src" src="" alt="" style="max-width: 100%; max-height: 70vh; display: block; object-fit: contain;">
+        </div>
+        <div id="preview-img-title" style="color: #fff; margin-top: 20px; font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5); text-align: center; padding: 0 20px;"></div>
+      `;
+
+      topDoc.body.appendChild(overlay);
+    }
+
+    const imgEl = overlay.querySelector('#preview-img-src');
+    const titleEl = overlay.querySelector('#preview-img-title');
+    const wrapper = overlay.querySelector('.preview-img-wrapper');
+
+    if (imgEl && titleEl) {
+      imgEl.src = url;
+      titleEl.innerText = name;
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      if (wrapper) {
+        wrapper.style.transform = 'scale(1)';
+      }
+    }
+
+    // Dismiss overlay on background click
+    overlay.onclick = function(e) {
+      if (e.target === overlay) {
+        overlay.style.opacity = '0';
+        overlay.style.pointerEvents = 'none';
+        if (wrapper) {
+          wrapper.style.transform = 'scale(0.9)';
+        }
+      }
+    };
   };
 </script>
+
+<style>
+  /* Styling for the Master Gear Library table */
+  :root {
+    --agm-primary: #3498db;
+    --agm-bg-dark: #0b1021;
+    --agm-bg-card: rgba(255, 255, 255, 0.03);
+    --agm-border: rgba(255, 255, 255, 0.08);
+  }
+
+  .agm-info-banner {
+    background: rgba(52, 152, 219, 0.08) !important;
+    border: 1px solid rgba(52, 152, 219, 0.2) !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    margin-bottom: 16px !important;
+    color: #b0c4de !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    box-sizing: border-box !important;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .agm-info-banner span {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+  }
+
+  .agm-toolbar {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)) !important;
+    border: 1px solid var(--agm-border) !important;
+    border-radius: 14px !important;
+    padding: 14px 18px !important;
+    margin-bottom: 20px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
+    backdrop-filter: blur(10px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .agm-toolbar-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    width: 100% !important;
+    flex-wrap: wrap !important;
+  }
+
+  .agm-top-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    padding-bottom: 12px !important;
+  }
+
+  .agm-search-wrap {
+    position: relative !important;
+    flex: 1 !important;
+    min-width: 250px !important;
+    height: 38px !important;
+    display: flex !important;
+    align-items: center !important;
+    margin: 0 !important;
+  }
+
+  .agm-search-icon {
+    position: absolute !important;
+    left: 12px !important;
+    opacity: 0.5 !important;
+    font-size: 14px !important;
+    pointer-events: none !important;
+  }
+
+  .agm-search-input {
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 8px !important;
+    padding: 0 12px 0 36px !important;
+    color: #fff !important;
+    font-size: 13px !important;
+    transition: all 0.2s ease !important;
+    outline: none !important;
+  }
+
+  .agm-search-input:focus {
+    border-color: var(--agm-primary) !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.25) !important;
+  }
+
+  .agm-stats-wrap {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+  }
+
+  .agm-clear-btn {
+    background: rgba(231, 76, 60, 0.15) !important;
+    border: 1px solid rgba(231, 76, 60, 0.3) !important;
+    color: #ff7675 !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+  }
+
+  .agm-clear-btn:hover {
+    background: rgba(231, 76, 60, 0.25) !important;
+    border-color: rgba(231, 76, 60, 0.5) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .agm-clear-btn.hidden {
+    display: none !important;
+  }
+
+  .agm-font-adjust {
+    display: flex !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+  }
+
+  .agm-font-btn {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: none !important;
+    color: #bbb !important;
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 11px !important;
+    font-weight: bold !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+  }
+
+  .agm-font-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #fff !important;
+  }
+
+  .agm-stat-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    height: 28px !important;
+    box-sizing: border-box !important;
+  }
+
+  .agm-stat-badge .badge-dot {
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background: var(--agm-primary) !important;
+  }
+
+  .agm-stat-badge .badge-label {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #ccc !important;
+  }
+
+  .agm-bottom-row {
+    justify-content: flex-start !important;
+    gap: 20px !important;
+  }
+
+  .agm-filter-group {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .agm-filter-label {
+    font-size: 12px !important;
+    color: #999 !important;
+    font-weight: 500 !important;
+  }
+
+  .agm-filter-group select {
+    background: rgba(0, 0, 0, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: #ddd !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    outline: none !important;
+    font-size: 12px !important;
+    transition: all 0.2s ease !important;
+    cursor: pointer !important;
+  }
+
+  .agm-filter-group select:focus {
+    border-color: var(--agm-primary) !important;
+    color: #fff !important;
+  }
+
+  /* ── Gear Table ── */
+  .gear-manager-container {
+    border: 1px solid var(--agm-border) !important;
+    border-radius: 12px !important;
+    overflow-x: auto !important;
+    background: rgba(0, 0, 0, 0.1) !important;
+  }
+
+  .gear-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    text-align: left !important;
+    font-family: 'Inter', sans-serif;
+    font-size: var(--table-font-size, 12px) !important;
+    color: #e0e0e0 !important;
+  }
+
+  .gear-table th {
+    background: rgba(255, 255, 255, 0.03) !important;
+    color: #94a3b8 !important;
+    font-weight: 600 !important;
+    padding: 12px 14px !important;
+    border-bottom: 1px solid var(--agm-border) !important;
+    user-select: none !important;
+    transition: background 0.2s ease !important;
+  }
+
+  .gear-table th:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #fff !important;
+  }
+
+  .gear-table td {
+    padding: 10px 14px !important;
+    border-bottom: 1px solid var(--agm-border) !important;
+    vertical-align: middle !important;
+  }
+
+  .gear-row {
+    transition: all 0.2s ease !important;
+  }
+
+  .gear-row:hover {
+    background: rgba(255, 255, 255, 0.02) !important;
+  }
+
+  .col-gear-img {
+    width: 60px !important;
+    text-align: center !important;
+  }
+
+  .gear-img-container {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    cursor: zoom-in !important;
+    background: rgba(0,0,0,0.3) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: transform 0.2s ease, border-color 0.2s ease !important;
+  }
+
+  .gear-img-container:hover {
+    transform: scale(1.1) !important;
+    border-color: var(--agm-primary) !important;
+  }
+
+  .gear-thumb {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+  }
+
+  .gear-img-placeholder {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.1) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 16px !important;
+    opacity: 0.5 !important;
+  }
+
+  .badge-brand {
+    background: rgba(241, 196, 15, 0.08) !important;
+    border: 1px solid rgba(241, 196, 15, 0.2) !important;
+    color: #f1c40f !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-weight: 500 !important;
+    font-size: 11px !important;
+    display: inline-block !important;
+  }
+
+  .badge-category {
+    background: rgba(155, 89, 182, 0.08) !important;
+    border: 1px solid rgba(155, 89, 182, 0.2) !important;
+    color: #bb8fce !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-weight: 500 !important;
+    font-size: 11px !important;
+    display: inline-block !important;
+    text-transform: capitalize !important;
+  }
+
+  .badge-weight {
+    background: rgba(46, 204, 113, 0.08) !important;
+    border: 1px solid rgba(46, 204, 113, 0.2) !important;
+    color: #2ecc71 !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    font-size: 11px !important;
+    display: inline-block !important;
+  }
+
+  .gear-item-name-text {
+    font-weight: 600 !important;
+    color: #fff !important;
+  }
+
+  .gear-display-name {
+    color: #888 !important;
+    font-size: 11px !important;
+  }
+
+  .gear-desc-text {
+    max-width: 280px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    opacity: 0.65 !important;
+  }
+
+  .sort-indicator {
+    font-size: 10px !important;
+    opacity: 0.3 !important;
+    margin-left: 4px !important;
+  }
+
+  .gear-table th:hover .sort-indicator {
+    opacity: 0.8 !important;
+  }
+
+  .sorted-asc .sort-indicator {
+    opacity: 1 !important;
+    color: var(--agm-primary) !important;
+    content: "▲";
+  }
+
+  .sorted-desc .sort-indicator {
+    opacity: 1 !important;
+    color: var(--agm-primary) !important;
+    content: "▼";
+  }
+
+  .spinner-ring {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(255,255,255,0.05);
+    border-top: 3px solid transparent;
+    border-radius: 50%;
+    animation: agm-spin 0.8s linear infinite;
+  }
+
+  @keyframes agm-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+</style>

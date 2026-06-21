@@ -870,8 +870,17 @@ function getAllGearItems() {
  */
 function getGearLibraryFull() {
   try {
-    const repo = ServiceRegistry.getGearRepository();
-    const masterGear = repo.getMasterGearValues();
+    const files = DriveApp.getFilesByName("atb1983's Pack.csv");
+    let masterGear = [];
+    if (files.hasNext()) {
+      const csvFile = files.next();
+      const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
+      if (csvData && csvData.length > 1) masterGear = csvData;
+    }
+    if (masterGear.length === 0) {
+      // CSV not found or empty; no fallback to Google Sheet as per user request
+      return [];
+    }
     if (!masterGear || masterGear.length < 2) return [];
 
     const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
@@ -1047,7 +1056,7 @@ function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
 function getAllGearHtml() {
   try {
     const items = getGearLibraryFull();
-    return AllGearManagerComponent.render(items);
+    return Componnent_AllGearManager.render(items);
   } catch (e) {
     console.error("All Gear Manager HTML Gen Error:", e);
     return `<div style="padding:20px; color:#ff7675;">Failed to generate gear library view.</div>`;
