@@ -874,18 +874,40 @@ function getGearLibraryFull() {
     const masterGear = repo.getMasterGearValues();
     if (!masterGear || masterGear.length < 2) return [];
 
-    return masterGear.slice(1).map(row => ({
-      name: row[0] ? row[0].toString().trim() : "",
-      displayName: row[1] ? row[1].toString().trim() : "", // New column for Display Name
-      weight: parseFloat(row[2]) || 0, // Shifted index
-      category: row[3] || "Other", // Shifted index
-      isConsumable: row[4] === true || row[4] === "TRUE", // Shifted index
-      isWorn: row[5] === true || row[5] === "TRUE", // Shifted index
-      icon: row[6] || "📦", // Shifted index
-      desc: row[7] || "", // Shifted index
-      tempRange: row[8] || "", // Shifted index
-      imgUrl: row[9] || "" // Shifted index
-    })).filter(i => !!i.name);
+    const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys, defaultIdx) => {
+      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      return idx !== -1 ? idx : defaultIdx;
+    };
+
+    const idxName = findIdx(["name", "item"], 0);
+    const idxDisplay = headers.findIndex(h => h.includes("display"));
+    const idxWeight = findIdx(["weight"], 2);
+    const idxCategory = findIdx(["category", "cat"], 3);
+    const idxBrand = findIdx(["brand"], -1);
+    const idxConsumable = findIdx(["consumable"], 4);
+    const idxWorn = findIdx(["worn"], 5);
+    const idxIcon = findIdx(["icon"], 6);
+    const idxDesc = findIdx(["desc", "description"], 7);
+    const idxTemp = findIdx(["temp"], 8);
+    const idxImg = findIdx(["image", "img"], 9);
+
+    return masterGear.slice(1).map(row => {
+      const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
+      return {
+        name: row[idxName] ? row[idxName].toString().trim() : "",
+        displayName: idxDisplay !== -1 && row[idxDisplay] ? row[idxDisplay].toString().trim() : "",
+        weight: idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0,
+        category: categoryVal,
+        brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
+        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE") : false,
+        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE") : false,
+        icon: idxIcon !== -1 && row[idxIcon] ? row[idxIcon].toString().trim() : "📦",
+        desc: idxDesc !== -1 && row[idxDesc] ? row[idxDesc].toString().trim() : "",
+        tempRange: idxTemp !== -1 && row[idxTemp] ? row[idxTemp].toString().trim() : "",
+        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : ""
+      };
+    }).filter(i => !!i.name);
   } catch (e) {
     console.error("Failed to fetch rich gear library:", e.message);
     return [];
@@ -1018,6 +1040,20 @@ function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
     return `<div style="padding:20px; color:#ff7675;">Failed to generate logic view.</div>`;
   }
 }
+
+/**
+ * Combined RPC: Fetches and renders All Gear Manager (Master Gear Library) HTML in one trip.
+ */
+function getAllGearHtml() {
+  try {
+    const items = getGearLibraryFull();
+    return AllGearManagerComponent.render(items);
+  } catch (e) {
+    console.error("All Gear Manager HTML Gen Error:", e);
+    return `<div style="padding:20px; color:#ff7675;">Failed to generate gear library view.</div>`;
+  }
+}
+
 
 function getSettingsData() {
   return {

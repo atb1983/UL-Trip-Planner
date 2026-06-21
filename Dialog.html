@@ -70,6 +70,8 @@
           Locations</button>
         <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
           Gear Configuration</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
+          Master Gear Library</button>
         <button class="menu-item" onclick="globalHandleMenuAction('map')"><span class="menu-icon">🗺️</span> Open
           Map</button>
         <div class="menu-divider"></div>
@@ -169,6 +171,7 @@
   <?!= include('Client_Utils'); ?>
   <?!= include('Component_GearPreviewOverlay'); ?>
   <?!= include('Component_LogicTuner'); ?>
+  <?!= include('Component_AllGearManager'); ?>
   <?!= include('Component_LogicTunerModal'); ?>
   <?!= include('Component_PastTripLogs'); ?>
   <?!= include('Component_GearIndividualElementDialog'); ?>
