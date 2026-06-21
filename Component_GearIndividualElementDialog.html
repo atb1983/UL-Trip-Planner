@@ -73,6 +73,17 @@
   function globalOpenUnifiedGearDialog(event, source, mode = 'edit', sectionKey = null) {
     if (event) event.stopPropagation();
 
+    // Check if the Tune Suggestion Modal is open
+    const logicTunerModal = document.getElementById('logic-tuner-modal');
+    const isTunerOpen = logicTunerModal && !logicTunerModal.classList.contains('hidden');
+    if (isTunerOpen) {
+      window._isNestedEditMode = true;
+      const overlay = document.getElementById('webapp-modal-overlay');
+      if (overlay) overlay.style.zIndex = '10005';
+    } else {
+      window._isNestedEditMode = false;
+    }
+
     // 1. Initialize State
     window._unifiedState = {
       mode: mode, // 'view', 'edit', 'create'
