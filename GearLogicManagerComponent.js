@@ -260,6 +260,9 @@ const GearLogicManagerComponent = {
             </div>
           </td>
           <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
+          <td class="col-preview" style="text-align: center; vertical-align: middle;">
+            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+          </td>
           <td class="col-active">${renderCell(r, 'active')}</td>
           <td class="col-static">${renderCell(r, 'static')}</td>
           <td class="col-shell">${renderCell(r, 'shell')}</td>
@@ -269,9 +272,6 @@ const GearLogicManagerComponent = {
           <td class="col-gloves">${renderCell(r, 'gloves')}</td>
           <td class="col-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
-          <td class="col-preview" style="text-align: center;">
-            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 700; transition: all 0.2s;">👁️ Preview</button>
-          </td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px;">
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
@@ -311,15 +311,15 @@ const GearLogicManagerComponent = {
             </div>
           </td>
           <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
+          <td class="col-preview" style="text-align: center; vertical-align: middle;">
+            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+          </td>
           <td class="col-pad">${renderCell(r, 'pad')}</td>
           <td class="col-tent">${renderCell(r, 'tent')}</td>
           <td class="col-bag">${renderCell(r, 'bag')}</td>
           <td class="col-base">${renderCell(r, 'base')}</td>
           <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
-          <td class="col-preview" style="text-align: center;">
-            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 700; transition: all 0.2s;">👁️ Preview</button>
-          </td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px;">
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
@@ -391,6 +391,7 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-active" onclick="window.globalSortLogicTable('col-active', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>🏃 Active <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -472,7 +473,6 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-preview" style="text-align: center; width: 80px;">👁️</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
@@ -504,6 +504,7 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-pad" onclick="window.globalSortLogicTable('col-pad', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>💤 Pad <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -558,7 +559,6 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-preview" style="text-align: center; width: 80px;">👁️</th>
               </tr>
             </thead>
             <tbody>${sleepRows}</tbody>
@@ -634,22 +634,9 @@ const GearLogicManagerComponent = {
 
         .col-sleep-mode {
           min-width: 90px;
-          position: sticky !important;
-          left: 0 !important;
-          z-index: 4 !important;
-          background-color: inherit !important;
         }
         .col-sleep-temp {
           min-width: 80px;
-          position: sticky !important;
-          left: 90px !important;
-          z-index: 4 !important;
-          background-color: inherit !important;
-        }
-        .logic-table th.col-sleep-mode,
-        .logic-table th.col-sleep-temp {
-          z-index: 6 !important;
-          background-color: inherit !important;
         }
         .col-pad { min-width:130px; }
         .col-tent { min-width:130px; }
@@ -1029,22 +1016,27 @@ const GearLogicManagerComponent = {
         /* Sticky Left Columns */
         .col-activity {
           min-width: 90px;
-          position: sticky !important;
-          left: 0 !important;
-          z-index: 4 !important;
-          background-color: inherit !important;
         }
         .col-temp {
           min-width: 80px;
-          position: sticky !important;
-          left: 90px !important;
-          z-index: 4 !important;
-          background-color: inherit !important;
         }
-        .logic-table th.col-activity,
-        .logic-table th.col-temp {
-          z-index: 6 !important;
-          background-color: inherit !important;
+        .col-preview {
+          min-width: 45px !important;
+          width: 45px !important;
+          text-align: center !important;
+          vertical-align: middle !important;
+        }
+        .btn-preview-row {
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          vertical-align: middle !important;
+          line-height: 1 !important;
+          transition: all 0.2s ease !important;
+        }
+        .btn-preview-row:hover {
+          transform: scale(1.15) !important;
+          filter: brightness(1.2) !important;
         }
 
         /* Column widths */
@@ -1057,9 +1049,7 @@ const GearLogicManagerComponent = {
         .col-gloves { min-width:130px; }
         .col-acc { min-width:130px; }
         .col-dog { min-width:130px; }
-        .col-preview { min-width:90px; text-align: center; }
-
-        /* ── Rows ── */
+        /* Rows */
         .logic-row { transition:background 0.15s; position:relative; }
         .logic-row:hover td { background:rgba(255,255,255,0.05) !important; }
         .row-modified { position:relative; }
