@@ -53,10 +53,11 @@
             document.getElementById('tuner-new-preview-icon').textContent = v ? icon : '';
             filterGearAlternatives(v);
             document.getElementById('ltm-clear-btn').classList.toggle('hidden', !v);
+            updateSaveButtonVisibility();
           "
           autocomplete="off"
         ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
-          onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden');">✕</button>
+          onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
       </div>
 
       <!-- Alternatives list -->
@@ -77,7 +78,6 @@
 
     <!-- Footer -->
     <div class="ltm-footer">
-      <button class="ltm-btn ltm-btn-cancel" onclick="globalCloseLogicTunerModal()">Cancel</button>
       <button class="ltm-btn ltm-btn-save" onclick="saveLogicTunerChanges()">
         <span class="ltm-save-label">💾 Save Override</span>
         <span class="ltm-save-spinner" style="display:none;align-items:center;gap:6px;">
@@ -95,6 +95,16 @@
   let currentLogicType = '';
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
+
+  function updateSaveButtonVisibility() {
+    const inputVal = document.getElementById('tuner-search-input').value.trim();
+    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
+    const footer = document.querySelector('.ltm-footer');
+    const hasChange = inputVal && inputVal !== currentItem;
+    if (footer) {
+      footer.style.display = hasChange ? 'flex' : 'none';
+    }
+  }
 
   /**
    * Opens the modal immediately in a loading state — no perceived delay on click.
@@ -140,6 +150,7 @@
     document.getElementById('logic-tuner-modal').classList.remove('hidden');
     setTimeout(() => document.getElementById('tuner-search-input').focus(), 80);
     loadGearAlternatives();
+    updateSaveButtonVisibility();
   };
 
   window.globalCloseLogicTunerModal = function () {
@@ -147,6 +158,61 @@
     document.getElementById('tuner-alternatives-list').innerHTML =
       '<div class="ltm-list-loading"><div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div><span>Loading gear items…</span></div>';
   };
+
+  function createAlternativeRow(name, category, tempRange, icon) {
+    const row = document.createElement('div');
+    row.className = 'ltm-row';
+    const rangeBadge = tempRange ? `<span style="font-size:10px; opacity:0.5; margin-right:8px; padding:2px 6px; background:rgba(255,255,255,0.06); border-radius:4px;">${tempRange}</span>` : '';
+    row.innerHTML = `<span class="ltm-row-icon">${icon || '👕'}</span><span class="ltm-row-name">${name}</span>${rangeBadge}<span class="ltm-row-pick">Select →</span>`;
+    row.onclick = (e) => { event = e; selectAlternative(name); };
+    return row;
+  }
+
+  function getSimilarGearItems(currentItemName, categoryKey) {
+    if (!currentItemName || currentItemName === '—') return [];
+    
+    // Clean the item name: remove emojis, convert to lowercase
+    const cleanName = currentItemName.replace(/[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?/g, '').toLowerCase().trim();
+    if (!cleanName) return [];
+    
+    // Split into words, filter out short words
+    const stopWords = ['and', 'with', 'the', 'for', 'in', 'on', 'at', 'by', 'an', 'a', 'of', 'or', 'to', 'is', 'it'];
+    const words = cleanName.split(/[\s,()/\-]+/)
+      .map(w => w.trim())
+      .filter(w => w.length > 2 && !stopWords.includes(w));
+      
+    if (words.length === 0) return [];
+    
+    const iconFn = window.globalGetGearIcon || (() => '');
+    const matches = [];
+    
+    allGearItems.forEach(item => {
+      const itemLower = item.toLowerCase();
+      // Don't include the exact current item itself
+      if (itemLower === cleanName) return;
+      
+      // Calculate how many keywords match
+      let matchCount = 0;
+      words.forEach(word => {
+        if (itemLower.includes(word)) {
+          matchCount++;
+        }
+      });
+      
+      if (matchCount > 0) {
+        matches.push({
+          name: item,
+          category: categoryKey,
+          tempRange: '',
+          icon: iconFn(item, categoryKey) || '👕',
+          score: matchCount
+        });
+      }
+    });
+    
+    // Sort by number of matching words descending
+    return matches.sort((a, b) => b.score - a.score);
+  }
 
   function loadGearAlternatives() {
     const listContainer = document.getElementById('tuner-alternatives-list');
@@ -156,18 +222,23 @@
       '<span>Loading recommendations…</span>' +
       '</div>';
 
+    const render = (alts) => {
+      if (window.cachedMasterGearList) {
+        allGearItems = window.cachedMasterGearList;
+        displayAlternatives(alts);
+      } else {
+        google.script.run.withSuccessHandler(items => {
+          window.cachedMasterGearList = items;
+          allGearItems = items;
+          displayAlternatives(alts);
+        }).getAllGearItems();
+      }
+    };
+
     if (lastApiResult && lastApiResult.activity && currentLogicType && currentLogicSection) {
       google.script.run
         .withSuccessHandler(alts => {
-          displayAlternatives(alts);
-          if (window.cachedMasterGearList) {
-            allGearItems = window.cachedMasterGearList;
-          } else {
-            google.script.run.withSuccessHandler(items => {
-              window.cachedMasterGearList = items;
-              allGearItems = items;
-            }).getAllGearItems();
-          }
+          render(alts);
         })
         .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType);
     }
@@ -175,12 +246,46 @@
 
   function displayAlternatives(alts) {
     const listContainer = document.getElementById('tuner-alternatives-list');
-    if (!alts || alts.length === 0) {
+    listContainer.innerHTML = '';
+
+    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
+    const similar = getSimilarGearItems(currentItem, currentLogicType);
+
+    // Combine them, avoiding duplicates by name
+    const seen = new Set();
+    const combined = [];
+
+    // 1. Add specific logic suggestions first (highest priority)
+    if (alts && alts.length > 0) {
+      alts.forEach(alt => {
+        const cleanName = alt.name.trim();
+        if (!seen.has(cleanName)) {
+          seen.add(cleanName);
+          combined.push({
+            name: alt.name,
+            category: alt.category,
+            tempRange: alt.tempRange,
+            icon: alt.icon
+          });
+        }
+      });
+    }
+
+    // 2. Add similar library items
+    similar.forEach(sim => {
+      const cleanName = sim.name.trim();
+      if (!seen.has(cleanName)) {
+        seen.add(cleanName);
+        combined.push(sim);
+      }
+    });
+
+    if (combined.length === 0) {
       listContainer.innerHTML = '<div class="ltm-list-empty">No specific matches — search the library above or type a custom name.</div>';
       return;
     }
-    listContainer.innerHTML = '';
-    alts.forEach(alt => {
+
+    combined.forEach(alt => {
       const row = createAlternativeRow(alt.name, alt.category, alt.tempRange, alt.icon);
       listContainer.appendChild(row);
     });
@@ -223,6 +328,7 @@
     // Highlight selected row
     document.querySelectorAll('#tuner-alternatives-list .ltm-row, #tuner-alternatives-list .tuner-alternative-row').forEach(r => r.classList.remove('ltm-row-selected', 'selected'));
     if (event && event.currentTarget) event.currentTarget.classList.add('ltm-row-selected', 'selected');
+    updateSaveButtonVisibility();
   }
 
   function saveLogicTunerChanges() {
