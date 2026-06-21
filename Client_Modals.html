@@ -83,6 +83,17 @@
   window.globalShowWebAppModal = globalShowWebAppModal;
 
   function globalCloseWebAppModal(needsRefresh = false) {
+    if (window._isNestedEditMode) {
+      window._isNestedEditMode = false;
+      const overlay = document.getElementById('webapp-modal-overlay');
+      if (overlay) overlay.style.zIndex = '';
+      
+      // Reload Gear Logic Manager in the background
+      if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
+      if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
+      return; // Keep overlay open with reloaded Logic Manager
+    }
+
     document.getElementById('webapp-modal-overlay').classList.add('hidden');
     document.getElementById('modal-body').innerHTML = '';
 
@@ -100,6 +111,7 @@
     if (needsRefresh) window.process(true);
   }
   window.globalCloseWebAppModal = globalCloseWebAppModal;
+  window.closeWebAppModal = globalCloseWebAppModal;
 
   function globalShowModalLoading(titleText, messageText = "Loading...") {
     document.getElementById('modal-title').innerText = titleText;
