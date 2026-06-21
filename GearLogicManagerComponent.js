@@ -136,43 +136,57 @@ const GearLogicManagerComponent = {
       const tokens = displayVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
       const parts = tokens.map(t => {
         const icon = getGearIcon(t, catKey);
-        return `<span style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed;">${icon} ${t.trim()}</span>`;
+        return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">${icon} ${t.trim()}</span>`;
       }).join('<br>');
 
       return isModified
-        ? `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="display:flex; flex-direction:column; gap:0; cursor:pointer;" title="Click to tune layer">` +
+        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
         `<span style="text-decoration:line-through; opacity:0.35; font-size:9px; line-height:1.2;">${defaultVal}</span>` +
         `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:11px; line-height:1.3;">${parts}</span>` +
         `</div>`
-        : `<div class="tuneable-gear" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}')" style="cursor:pointer;" title="Click to tune layer">` +
+        : `<div class="cell-gear-wrap">` +
         `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:11px;">${parts}</span>` +
         `</div>`;
     };
 
-    const rows = rules.map((r, idx) => {
+    // Sort rules by activity group first, then temperature, to align everything beautifully
+    const sortedRules = [...rules].sort((a, b) => {
+      const actA = (a.activity || '').toLowerCase();
+      const actB = (b.activity || '').toLowerCase();
+      if (actA !== actB) return actA.localeCompare(actB);
+      
+      const tempValA = parseFloat(getTempValueFromLabel(a.temp));
+      const tempValB = parseFloat(getTempValueFromLabel(b.temp));
+      const tA = isNaN(tempValA) ? 999 : tempValA;
+      const tB = isNaN(tempValB) ? 999 : tempValB;
+      return tA - tB;
+    });
+
+    const rows = sortedRules.map((r, idx) => {
       const isModified = !!r.override;
+      const isGroupEnd = (idx === sortedRules.length - 1) || (sortedRules[idx + 1].activity !== r.activity);
       const tStyles = getStylesForTemp(r.temp);
       const actStyles = getActivityStyles(r.activity);
       const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
       const cleanActivity = r.activity.replace(emojiRegex, '').trim();
 
-      let rowBg = 'transparent';
+      let rowBg = '#0b1021';
       const a = r.activity.toLowerCase();
-      if (a.includes('walk')) rowBg = 'rgba(52, 152, 219, 0.03)';
-      else if (a.includes('hik')) rowBg = 'rgba(46, 204, 113, 0.03)';
-      else if (a.includes('run')) rowBg = 'rgba(231, 76, 60, 0.03)';
-      else if (a.includes('bike') || a.includes('cycl')) rowBg = 'rgba(241, 196, 15, 0.02)';
-      else if (a.includes('trek')) rowBg = 'rgba(155, 89, 182, 0.03)';
-      else if (a.includes('camp')) rowBg = 'rgba(230, 126, 34, 0.025)';
-      else if (a.includes('climb')) rowBg = 'rgba(127, 140, 141, 0.025)';
-      else rowBg = idx % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent';
+      if (a.includes('walk')) rowBg = '#0c1626';
+      else if (a.includes('hik')) rowBg = '#091c14';
+      else if (a.includes('run')) rowBg = '#220f12';
+      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+      else if (a.includes('trek')) rowBg = '#140c1d';
+      else if (a.includes('camp')) rowBg = '#1f1309';
+      else if (a.includes('climb')) rowBg = '#15171a';
+      else rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
 
       if (isModified) {
-        rowBg = 'rgba(52, 152, 219, 0.09)'; // Highlight modified rows a bit more strongly
+        rowBg = '#162238'; // Highlight modified rows a bit more strongly
       }
 
       return `
-        <tr class="logic-row ${isModified ? 'row-modified' : ''}" 
+        <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
             id="logic-row-${r.key}"
             data-key="${r.key}"
             data-modified="${isModified}" 
@@ -199,7 +213,6 @@ const GearLogicManagerComponent = {
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px;">
-              <button class="btn-icon-hover" onclick="window.globalCopyLogicRule('${r.key}')" title="Copy Row Suggestions">📋 Copy</button>
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
             </div>
           </td>
@@ -338,7 +351,7 @@ const GearLogicManagerComponent = {
         .glm-search-wrap {
           position: relative !important;
           flex: 1 !important;
-          height: 38px !important;
+          height: 34px !important;
           display: flex !important;
           align-items: center !important;
         }
@@ -356,7 +369,7 @@ const GearLogicManagerComponent = {
         }
         .glm-search-input {
           width: 100% !important;
-          height: 38px !important;
+          height: 34px !important;
           box-sizing: border-box !important;
           background: rgba(0, 0, 0, 0.2) !important;
           border: 1px solid rgba(255, 255, 255, 0.1) !important;
@@ -382,7 +395,7 @@ const GearLogicManagerComponent = {
           font-weight: 700;
           opacity: 0.8;
           background: rgba(255, 255, 255, 0.03);
-          height: 28px;
+          height: 34px;
           box-sizing: border-box;
           padding: 0 12px;
           border-radius: 20px;
@@ -499,6 +512,21 @@ const GearLogicManagerComponent = {
 
         /* ── Table ── */
         .logic-manager-container { background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,0.06); border-radius:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:12px; }
+        .logic-manager-container::-webkit-scrollbar {
+          height: 6px;
+        }
+        .logic-manager-container::-webkit-scrollbar-track {
+          background: rgba(255, 255, 255, 0.02);
+          border-radius: 3px;
+        }
+        .logic-manager-container::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.12);
+          border-radius: 3px;
+        }
+        .logic-manager-container::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+
         .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; overflow:hidden; }
         .logic-table thead tr { background:rgba(255,255,255,0.04); }
         .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
@@ -516,6 +544,8 @@ const GearLogicManagerComponent = {
           width: 100% !important;
           padding: 0 16px 0 0 !important;
           margin: 0 !important;
+          display: inline-flex !important;
+          align-items: center !important;
           -webkit-appearance: none !important;
           -moz-appearance: none !important;
           appearance: none !important;
@@ -527,7 +557,7 @@ const GearLogicManagerComponent = {
           color: #fff !important;
           text-transform: none !important;
         }
-        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.025); vertical-align:middle; white-space:nowrap; position:relative; }
+        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.05); vertical-align:middle; white-space:nowrap; position:relative; }
 
         /* Column hover highlight */
         .logic-table td:hover::after {
@@ -548,18 +578,19 @@ const GearLogicManagerComponent = {
           position: sticky !important;
           left: 0 !important;
           z-index: 4 !important;
-          background-color: #0b1021 !important;
+          background-color: inherit !important;
         }
         .col-temp {
           min-width: 80px;
           position: sticky !important;
           left: 90px !important;
           z-index: 4 !important;
-          background-color: #0b1021 !important;
+          background-color: inherit !important;
         }
         .logic-table th.col-activity,
         .logic-table th.col-temp {
           z-index: 6 !important;
+          background-color: #0b1021 !important;
         }
 
         /* Column widths */
@@ -575,7 +606,7 @@ const GearLogicManagerComponent = {
 
         /* ── Rows ── */
         .logic-row { transition:background 0.15s; position:relative; }
-        .logic-row:hover { background:rgba(255,255,255,0.035) !important; }
+        .logic-row:hover td { background:rgba(255,255,255,0.05) !important; }
         .row-modified { position:relative; }
         .row-modified::after { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:${logisticsColor}; z-index:10; }
 
@@ -591,7 +622,7 @@ const GearLogicManagerComponent = {
           opacity: 0 !important;
           pointer-events: none;
           transition: opacity 0.2s ease;
-          background: linear-gradient(90deg, transparent, #0b1021 30%, #0b1021) !important;
+          background: linear-gradient(90deg, transparent, rgba(11, 16, 33, 0.9) 30%, rgba(11, 16, 33, 0.98)) !important;
           padding-left: 24px !important;
           padding-right: 8px !important;
           z-index: 5 !important;
@@ -653,27 +684,28 @@ const GearLogicManagerComponent = {
           100% { box-shadow: 0 0 6px rgba(241, 196, 15, 0.5); border-color: rgba(241, 196, 15, 0.8); }
         }
 
-        .tuneable-gear {
+        .tuneable-gear-item {
           position: relative !important;
           padding-right: 14px !important;
           transition: all 0.2s ease !important;
+          display: inline-block !important;
         }
-        .tuneable-gear:hover {
-          filter: brightness(1.2) !important;
+        .tuneable-gear-item:hover {
+          filter: brightness(1.25) !important;
         }
-        .tuneable-gear::after {
+        .tuneable-gear-item::after {
           content: '⚙️';
           position: absolute !important;
-          right: 2px !important;
+          right: 0 !important;
           top: 50% !important;
           transform: translateY(-50%) !important;
           opacity: 0 !important;
           transition: opacity 0.2s ease !important;
-          font-size: 10px !important;
+          font-size: 9px !important;
           pointer-events: none !important;
         }
-        .tuneable-gear:hover::after {
-          opacity: 0.7 !important;
+        .tuneable-gear-item:hover::after {
+          opacity: 0.8 !important;
         }
 
         /* ── Clear Filters & Active Filter select ── */
@@ -728,6 +760,11 @@ const GearLogicManagerComponent = {
         @keyframes fadeInRow {
           from { opacity: 0; transform: translateY(2px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Group divider spacing */
+        .logic-row.group-end td {
+          border-bottom: 12px solid rgba(5, 7, 16, 0.6) !important;
         }
 
         /* ── Mobile card layout ── */
