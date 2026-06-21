@@ -160,6 +160,12 @@ const GearLogicManagerComponent = {
           <td class="col-gloves">${renderCell(r, 'gloves')}</td>
           <td class="col-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
+          <td class="col-actions-hover">
+            <div class="row-action-buttons" style="display:flex; gap:6px;">
+              <button class="btn-icon-hover" onclick="window.globalCopyLogicRule('${r.key}')" title="Copy Row Suggestions">📋 Copy</button>
+              ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
+            </div>
+          </td>
         </tr>`;
      }).join('');
 
@@ -184,10 +190,20 @@ const GearLogicManagerComponent = {
       </div>
       <div class="logic-manager-container">
         <table class="logic-table">
-          <thead>
+           <thead>
             <tr>
-              <th class="col-activity">Activity</th>
-              <th class="col-temp">Temp</th>
+              <th class="col-activity">
+                <select id="filter-activity" onchange="window.globalFilterLogicTable()">
+                  <option value="">🏷️ Activity</option>
+                  ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-temp">
+                <select id="filter-temp" onchange="window.globalFilterLogicTable()">
+                  <option value="">🌡️ Temp</option>
+                  ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
+                </select>
+              </th>
               <th class="col-active">Active Layer 🏃</th>
               <th class="col-static">Carry Layer ⛺</th>
               <th class="col-shell">Shell 🛡️</th>
@@ -399,15 +415,71 @@ const GearLogicManagerComponent = {
 .no-results #logic-empty-state { display: table-row !important; }
 
         /* ── Table ── */
-.logic-manager-container { background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,0.06); border-radius:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:12px; }
-        .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; }
+        .logic-manager-container { background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,0.06); border-radius:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:12px; }
+        .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; overflow:hidden; }
         .logic-table thead tr { background:rgba(255,255,255,0.04); }
         .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
-        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.025); vertical-align:middle; white-space:nowrap; }
+        .logic-table th select {
+          background: transparent !important;
+          border: none !important;
+          color: inherit !important;
+          font-size: inherit !important;
+          font-family: inherit !important;
+          font-weight: inherit !important;
+          text-transform: uppercase !important;
+          letter-spacing: inherit !important;
+          cursor: pointer !important;
+          outline: none !important;
+          width: 100% !important;
+          padding: 0 16px 0 0 !important;
+          margin: 0 !important;
+          -webkit-appearance: none !important;
+          -moz-appearance: none !important;
+          appearance: none !important;
+          background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><polygon points='0,2 8,2 4,6' fill='%233498db'/></svg>") no-repeat right center !important;
+          background-position: calc(100% - 4px) center !important;
+        }
+        .logic-table th select option {
+          background-color: #0b1021 !important;
+          color: #fff !important;
+          text-transform: none !important;
+        }
+        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.025); vertical-align:middle; white-space:nowrap; position:relative; }
+
+        /* Column hover highlight */
+        .logic-table td:hover::after {
+          content: "";
+          position: absolute;
+          background-color: rgba(255, 255, 255, 0.035);
+          left: 0;
+          right: 0;
+          top: -9999px;
+          bottom: -9999px;
+          z-index: -1;
+          pointer-events: none;
+        }
+
+        /* Sticky Left Columns */
+        .col-activity {
+          min-width: 90px;
+          position: sticky !important;
+          left: 0 !important;
+          z-index: 4 !important;
+          background-color: #0b1021 !important;
+        }
+        .col-temp {
+          min-width: 80px;
+          position: sticky !important;
+          left: 90px !important;
+          z-index: 4 !important;
+          background-color: #0b1021 !important;
+        }
+        .logic-table th.col-activity,
+        .logic-table th.col-temp {
+          z-index: 6 !important;
+        }
 
         /* Column widths */
-        .col-activity { min-width:90px; }
-        .col-temp { min-width:80px; }
         .col-active { min-width:130px; }
         .col-static { min-width:130px; }
         .col-shell { min-width:130px; }
@@ -419,10 +491,60 @@ const GearLogicManagerComponent = {
         .col-dog { min-width:130px; }
 
         /* ── Rows ── */
-        .logic-row { transition:background 0.15s; }
+        .logic-row { transition:background 0.15s; position:relative; }
         .logic-row:hover { background:rgba(255,255,255,0.035) !important; }
         .row-modified { position:relative; }
-        .row-modified::after { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:${logisticsColor}; }
+        .row-modified::after { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:${logisticsColor}; z-index:10; }
+
+        /* Hover Action Buttons */
+        .col-actions-hover {
+          position: absolute !important;
+          right: 8px !important;
+          top: 0 !important;
+          bottom: 0 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: flex-end !important;
+          opacity: 0 !important;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+          background: linear-gradient(90deg, transparent, #0b1021 30%, #0b1021) !important;
+          padding-left: 24px !important;
+          padding-right: 8px !important;
+          z-index: 5 !important;
+        }
+        .logic-row:hover .col-actions-hover {
+          opacity: 1 !important;
+          pointer-events: auto !important;
+        }
+        .btn-icon-hover, .btn-reset-hover {
+          background: rgba(255, 255, 255, 0.08) !important;
+          border: 1px solid rgba(255, 255, 255, 0.15) !important;
+          color: #fff !important;
+          font-size: 10px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+          padding: 4px 8px !important;
+          border-radius: 6px !important;
+          transition: all 0.15s !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 4px !important;
+          white-space: nowrap !important;
+        }
+        .btn-icon-hover:hover {
+          background: rgba(255, 255, 255, 0.18) !important;
+          border-color: rgba(255, 255, 255, 0.3) !important;
+          transform: translateY(-1px);
+        }
+        .btn-reset-hover {
+          background: ${safetyColor} !important;
+          border-color: rgba(255, 255, 255, 0.15) !important;
+        }
+        .btn-reset-hover:hover {
+          filter: brightness(1.2) !important;
+          transform: translateY(-1px);
+        }
 
         /* ── Badges ── */
         .act-icon { font-size:13px; vertical-align:middle; }
@@ -450,6 +572,18 @@ const GearLogicManagerComponent = {
           .col-gloves::before { content: '🧤 Gloves: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-acc::before { content: '🎒 Accessories: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-dog::before { content: '🐕 Dog Gear: '; font-weight:800; opacity:0.5; font-size:9px; }
+
+          .col-actions-hover {
+            position: static !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            background: rgba(255, 255, 255, 0.02) !important;
+            padding: 8px 0 !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            border-top: 1px dashed rgba(255, 255, 255, 0.08) !important;
+            margin-top: 8px !important;
+          }
         }
       </style>
       <script>
