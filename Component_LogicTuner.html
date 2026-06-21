@@ -245,6 +245,32 @@ window.globalFilterLogicTable = function(val) {
   const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
   const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
 
+  // Sync active-filter classes for styling visual feedback
+  const syncClass = (id, value) => {
+    const el = doc.getElementById(id);
+    if (el) el.classList.toggle('active-filter', !!value);
+  };
+  syncClass('filter-activity', actFilter);
+  syncClass('filter-temp', tempFilter);
+  syncClass('filter-active', activeFilter);
+  syncClass('filter-static', staticFilter);
+  syncClass('filter-shell', shellFilter);
+  syncClass('filter-bottom', bottomFilter);
+  syncClass('filter-socks', socksFilter);
+  syncClass('filter-shoes', shoesFilter);
+  syncClass('filter-gloves', glovesFilter);
+  syncClass('filter-acc', accFilterVal);
+  syncClass('filter-dog', dogFilter);
+
+  // Toggle "Clear Filters" button visibility in the toolbar
+  const hasActiveFilter = !!query || !!modifiedOnly || !!actFilter || !!tempFilter || !!modeFilter ||
+                          !!activeFilter || !!staticFilter || !!shellFilter || !!bottomFilter ||
+                          !!socksFilter || !!shoesFilter || !!glovesFilter || !!accFilterVal || !!dogFilter;
+  const clearBtn = doc.getElementById('glm-clear-filters');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !hasActiveFilter);
+  }
+
   const rows = doc.querySelectorAll('.logic-row');
   let visibleCount = 0;
   rows.forEach(row => {
@@ -282,9 +308,92 @@ window.globalFilterLogicTable = function(val) {
     row.style.display = isVisible ? '' : 'none';
     if (isVisible) visibleCount++;
   });
+
+  // Run dynamic search query text highlights inside visible cells
+  highlightSearchQuery(doc, query);
+
   const emptyState = doc.getElementById('logic-empty-state');
   if (emptyState) emptyState.style.display = visibleCount === 0 ? '' : 'none';
 };
+
+window.globalClearAllFilters = function() {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  const selectors = doc.querySelectorAll('.logic-table th select');
+  selectors.forEach(s => {
+    s.value = '';
+    s.classList.remove('active-filter');
+  });
+  const searchInput = doc.getElementById('logic-search');
+  if (searchInput) searchInput.value = '';
+  const modifiedToggle = doc.getElementById('modified-only-toggle');
+  if (modifiedToggle && modifiedToggle.checked) {
+    modifiedToggle.checked = false;
+    const btn = doc.getElementById('modified-toggle-btn');
+    if (btn) btn.classList.remove('active');
+  }
+  window.globalFilterLogicTable();
+};
+
+function highlightSearchQuery(doc, query) {
+  // Clear any existing highlight wraps
+  doc.querySelectorAll('.search-match').forEach(el => {
+    const parent = el.parentNode;
+    if (parent) {
+      parent.replaceChild(doc.createTextNode(el.textContent), el);
+      parent.normalize();
+    }
+  });
+
+  if (!query) return;
+
+  // Highlight matches in badge activity/temp and gear layer lists
+  const targetElements = doc.querySelectorAll('.badge-activity, .badge-temp, .tuneable-gear span');
+  targetElements.forEach(el => {
+    // Traverse leaf text nodes to prevent HTML breakages (e.g. icon emojis or structures)
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    const textNodes = [];
+    let node;
+    while (node = walker.nextNode()) {
+      textNodes.push(node);
+    }
+
+    textNodes.forEach(node => {
+      const textVal = node.nodeValue;
+      const lowerText = textVal.toLowerCase();
+      const idx = lowerText.indexOf(query);
+      if (idx !== -1) {
+        const parent = node.parentNode;
+        if (parent && parent.className !== 'search-match') {
+          const fragment = doc.createDocumentFragment();
+          let currentText = textVal;
+          while (true) {
+            const currentIdx = currentText.toLowerCase().indexOf(query);
+            if (currentIdx === -1) break;
+
+            if (currentIdx > 0) {
+              fragment.appendChild(doc.createTextNode(currentText.substring(0, currentIdx)));
+            }
+
+            const span = doc.createElement('span');
+            span.className = 'search-match';
+            span.textContent = currentText.substring(currentIdx, currentIdx + query.length);
+            fragment.appendChild(span);
+
+            currentText = currentText.substring(currentIdx + query.length);
+          }
+          if (currentText.length > 0) {
+            fragment.appendChild(doc.createTextNode(currentText));
+          }
+          parent.replaceChild(fragment, node);
+        }
+      }
+    });
+  });
+}
 
 window.globalHighlightFilterColumn = function(dropdown) {
   // Obsolete helper - dropdown filters are in the toolbar now
