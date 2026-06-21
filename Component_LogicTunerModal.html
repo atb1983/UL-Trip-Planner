@@ -274,10 +274,10 @@
 
     google.script.run
       .withSuccessHandler(() => {
-        // Update the Gear Logic Manager table row immediately via iframe
+        // Update the Gear Logic Manager table row immediately
         try {
           const iframe = document.querySelector('#modal-body iframe');
-          const tunerWin = iframe ? iframe.contentWindow : null;
+          const tunerWin = (iframe && iframe.contentWindow) ? iframe.contentWindow : window;
           const updateFn = tunerWin && tunerWin.globalUpdateRowFromTuner;
           if (updateFn) {
             updateFn(currentLogicKey, currentLogicType, cleanedClothingState[currentLogicType], currentLogicSection === 'sleep');
