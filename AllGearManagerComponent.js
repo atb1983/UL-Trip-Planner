@@ -12,8 +12,30 @@ const Componnent_AllGearManager = {
       return `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">No gear items found in pack.csv.</div>`;
     }
 
-    const uniqueCategories = [...new Set(items.map(i => i.category || 'Other'))].sort();
-    const uniqueBrands = [...new Set(items.map(i => i.brand || 'No Brand'))].sort();
+    const getCategoryBadge = (category) => {
+      const cat = (category || 'Other').toLowerCase();
+      let bg = 'rgba(255, 255, 255, 0.05)';
+      let border = 'rgba(255, 255, 255, 0.1)';
+      let text = '#aaa';
+      
+      if (cat.includes('tent') || cat.includes('tarp') || cat.includes('shelter') || cat.includes('person tent')) {
+        bg = 'rgba(46, 204, 113, 0.08)'; border = 'rgba(46, 204, 113, 0.25)'; text = '#2ecc71';
+      } else if (cat.includes('bag') || cat.includes('pad') || cat.includes('pillow') || cat.includes('sleep') || cat.includes('seating') || cat.includes('mat')) {
+        bg = 'rgba(155, 89, 182, 0.08)'; border = 'rgba(155, 89, 182, 0.25)'; text = '#bb8fce';
+      } else if (cat.includes('shirt') || cat.includes('pant') || cat.includes('short') || cat.includes('sock') || cat.includes('glove') || cat.includes('hat') || cat.includes('layer') || cat.includes('wear') || cat.includes('clothing') || cat.includes('beanie') || cat.includes('cap') || cat.includes('hoodie') || cat.includes('windbreaker') || cat.includes('jacket') || cat.includes('underware') || cat.includes('leggin')) {
+        bg = 'rgba(52, 152, 219, 0.08)'; border = 'rgba(52, 152, 219, 0.25)'; text = '#3498db';
+      } else if (cat.includes('electronic') || cat.includes('camera') || cat.includes('watch') || cat.includes('speaker') || cat.includes('light') || cat.includes('pump') || cat.includes('head light') || cat.includes('computer')) {
+        bg = 'rgba(230, 126, 34, 0.08)'; border = 'rgba(230, 126, 34, 0.25)'; text = '#e67e22';
+      } else if (cat.includes('food') || cat.includes('cook') || cat.includes('pot') || cat.includes('teapot') || cat.includes('spork') || cat.includes('lunchbox') || cat.includes('container') || cat.includes('kettle')) {
+        bg = 'rgba(241, 196, 15, 0.08)'; border = 'rgba(241, 196, 15, 0.25)'; text = '#f1c40f';
+      } else if (cat.includes('water') || cat.includes('filter') || cat.includes('bladder') || cat.includes('bottle') || cat.includes('pouch')) {
+        bg = 'rgba(26, 188, 156, 0.08)'; border = 'rgba(26, 188, 156, 0.25)'; text = '#1abc9c';
+      } else if (cat.includes('first aid') || cat.includes('safety') || cat.includes('tool') || cat.includes('keys') || cat.includes('knife') || cat.includes('lock')) {
+        bg = 'rgba(231, 76, 60, 0.08)'; border = 'rgba(231, 76, 60, 0.25)'; text = '#ff7675';
+      }
+      
+      return `<span class="badge-category" style="background:${bg} !important; border:1px solid ${border} !important; color:${text} !important;">${category}</span>`;
+    };
 
     const rows = items.map((item, idx) => {
       const imgCell = item.imgUrl
@@ -24,19 +46,19 @@ const Componnent_AllGearManager = {
       const cleanDesc = item.desc ? item.desc.replace(/"/g, '&quot;') : '';
 
       return `
-        <tr class="gear-row" 
+        <tr class="agm-gear-row" 
             data-index="${idx}"
             data-brand="${(item.brand || '').toLowerCase()}"
             data-category="${(item.category || '').toLowerCase()}"
             data-weight="${item.weight || 0}"
-            data-search="${(item.name + ' ' + (item.brand || '') + ' ' + (item.category || '') + ' ' + (item.desc || '')).toLowerCase()}">
+            data-search="${(item.name + ' ' + (item.desc || '')).toLowerCase()}">
           <td class="col-gear-img">${imgCell}</td>
           <td class="col-gear-brand"><span class="badge-brand">${item.brand || '-'}</span></td>
           <td class="col-gear-name">
             <span class="gear-item-name-text">${item.name}</span>
             ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
           </td>
-          <td class="col-gear-category"><span class="badge-category">${item.category || 'Other'}</span></td>
+          <td class="col-gear-category">${getCategoryBadge(item.category || 'Other')}</td>
           <td class="col-gear-weight"><span class="badge-weight">${weightDisplay}</span></td>
           <td class="col-gear-desc"><div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div></td>
         </tr>`;
@@ -47,14 +69,14 @@ const Componnent_AllGearManager = {
       <div class="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Master Gear Library:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, filter by category/brand, and view details. Click on any thumbnail image to see a larger view.
+          <b>Master Gear Library:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items and view details. Click on any thumbnail image to see a larger view.
         </div>
       </div>
       <div class="agm-toolbar">
         <div class="agm-toolbar-row agm-top-row">
           <div class="agm-search-wrap">
             <span class="agm-search-icon">🔍</span>
-            <input type="text" id="gear-search" placeholder="Search gear name, brand, category, desc..." 
+            <input type="text" id="gear-search" placeholder="Search gear name, desc..." 
                    class="agm-search-input"
                    onkeyup="window.globalFilterGearTable(this.value)">
           </div>
@@ -69,22 +91,6 @@ const Componnent_AllGearManager = {
               <span class="badge-label">${items.length} items</span>
             </div>
             <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
-          </div>
-        </div>
-        <div class="agm-toolbar-row agm-bottom-row">
-          <div class="agm-filter-group">
-            <label class="agm-filter-label">Category:</label>
-            <select id="filter-gear-category" onchange="window.globalFilterGearTable()">
-              <option value="">All Categories</option>
-              ${uniqueCategories.map(c => `<option value="${c.toLowerCase()}">${c}</option>`).join('')}
-            </select>
-          </div>
-          <div class="agm-filter-group">
-            <label class="agm-filter-label">Brand:</label>
-            <select id="filter-gear-brand" onchange="window.globalFilterGearTable()">
-              <option value="">All Brands</option>
-              ${uniqueBrands.map(b => `<option value="${b.toLowerCase()}">${b}</option>`).join('')}
-            </select>
           </div>
         </div>
       </div>
