@@ -43,7 +43,11 @@ const Componnent_AllGearManager = {
         : `<div class="gear-img-placeholder">📦</div>`;
 
       const weightDisplay = item.weight !== undefined ? `${item.weight} g` : '-';
+      const priceDisplay = item.price !== undefined && item.price !== "" ? `${item.price}` : '-';
       const cleanDesc = item.desc ? item.desc.replace(/"/g, '&quot;') : '';
+      const cleanName = item.name ? item.name.replace(/'/g, "\\'") : '';
+      const wornClass = item.isWorn ? 'active-worn' : '';
+      const consClass = item.isConsumable ? 'active-cons' : '';
 
       return `
         <tr class="agm-gear-row" 
@@ -51,16 +55,25 @@ const Componnent_AllGearManager = {
             data-brand="${(item.brand || '').toLowerCase()}"
             data-category="${(item.category || '').toLowerCase()}"
             data-weight="${item.weight || 0}"
+            data-price="${(item.price || '').toLowerCase()}"
             data-search="${(item.name + ' ' + (item.desc || '')).toLowerCase()}">
           <td class="col-gear-img">${imgCell}</td>
-          <td class="col-gear-brand"><span class="badge-brand">${item.brand || '-'}</span></td>
           <td class="col-gear-name">
             <span class="gear-item-name-text">${item.name}</span>
             ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
           </td>
+          <td class="col-gear-brand"><span class="badge-brand">${item.brand || '-'}</span></td>
           <td class="col-gear-category">${getCategoryBadge(item.category || 'Other')}</td>
           <td class="col-gear-weight"><span class="badge-weight">${weightDisplay}</span></td>
+          <td class="col-gear-price"><span class="badge-price">${priceDisplay}</span></td>
           <td class="col-gear-desc"><div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div></td>
+          <td class="col-gear-actions">
+            <div class="action-buttons-wrap">
+              <button class="action-btn btn-worn ${wornClass}" onclick="window.globalToggleGearWorn('${cleanName}', this, event)" title="Mark as Worn (👕)">👕</button>
+              <button class="action-btn btn-cons ${consClass}" onclick="window.globalToggleGearConsumable('${cleanName}', this, event)" title="Mark as Consumable (🍶)">🍶</button>
+              <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
+            </div>
+          </td>
         </tr>`;
     }).join('');
 
@@ -100,23 +113,23 @@ const Componnent_AllGearManager = {
           <thead>
             <tr>
               <th class="col-gear-img">📷 Img</th>
-              <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
-                  <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-brand" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
-                  </div>
-                </div>
-              </th>
               <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
                 <div class="header-title-wrap">
                   <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
                   <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
                     <select id="header-filter-name" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
+                </div>
+              </th>
+              <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
+                <div class="header-title-wrap">
+                  <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
+                  <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-brand" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
                       <option value="">All</option>
                     </select>
                   </div>
@@ -144,6 +157,17 @@ const Componnent_AllGearManager = {
                   </div>
                 </div>
               </th>
+              <th class="col-gear-price" onclick="window.globalSortGearTable('col-gear-price', event)" style="cursor: pointer;">
+                <div class="header-title-wrap">
+                  <span>💵 Price <span class="sort-indicator">⇅</span></span>
+                  <button id="trigger-filter-price" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('price', event)" title="Filter Price">🔍</button>
+                  <div id="popover-filter-price" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-price" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
+                      <option value="">All</option>
+                    </select>
+                  </div>
+                </div>
+              </th>
               <th class="col-gear-desc">
                 <div class="header-title-wrap">
                   <span>📝 Description</span>
@@ -155,10 +179,11 @@ const Componnent_AllGearManager = {
                   </div>
                 </div>
               </th>
+              <th class="col-gear-actions">⚙️ Actions</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
-          <tr class="gear-empty-state" style="display:none;"><td colspan="6" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
+          <tr class="gear-empty-state" style="display:none;"><td colspan="8" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
         </table>
       </div>
     `;

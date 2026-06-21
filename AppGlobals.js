@@ -870,30 +870,31 @@ function getAllGearItems() {
  */
 function getGearLibraryFull() {
   try {
-    if (typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
-      return STATIC_PACK_DATA;
-    }
-    const files = DriveApp.getFilesByName("atb1983's Pack.csv");
     let masterGear = [];
-    if (files.hasNext()) {
-      const csvFile = files.next();
-      const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
-      if (csvData && csvData.length > 1) masterGear = csvData;
+    try {
+      const files = DriveApp.getFilesByName("atb1983's Pack.csv");
+      if (files.hasNext()) {
+        const csvFile = files.next();
+        const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
+        if (csvData && csvData.length > 1) masterGear = csvData;
+      }
+    } catch (driveErr) {
+      console.warn("DriveApp read failed: " + driveErr.message);
     }
+
     if (masterGear.length === 0) {
-      // CSV not found or empty; no fallback to Google Sheet as per user request
+      if (typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
+        return STATIC_PACK_DATA;
+      }
       return [];
     }
-    if (!masterGear || masterGear.length < 2) return [];
 
     const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
     const findIdx = (keys, defaultIdx) => {
-      // Try exact matches first
       for (const k of keys) {
         const exactIdx = headers.indexOf(k);
         if (exactIdx !== -1) return exactIdx;
       }
-      // Fall back to partial matches
       const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
       return idx !== -1 ? idx : defaultIdx;
     };
@@ -903,12 +904,13 @@ function getGearLibraryFull() {
     const idxWeight = findIdx(["weight"], 2);
     const idxCategory = findIdx(["category", "cat"], 3);
     const idxBrand = findIdx(["brand"], -1);
-    const idxConsumable = findIdx(["consumable"], 4);
-    const idxWorn = findIdx(["worn"], 5);
-    const idxIcon = findIdx(["icon"], 6);
-    const idxDesc = findIdx(["desc", "description"], 7);
-    const idxTemp = findIdx(["temp"], 8);
-    const idxImg = findIdx(["image", "img", "imageurl"], 9);
+    const idxConsumable = findIdx(["consumable"], -1);
+    const idxWorn = findIdx(["worn"], -1);
+    const idxIcon = findIdx(["icon"], -1);
+    const idxDesc = findIdx(["desc", "description"], -1);
+    const idxTemp = findIdx(["temp"], -1);
+    const idxImg = findIdx(["image", "img", "imageurl"], -1);
+    const idxPrice = findIdx(["price"], -1);
 
     return masterGear.slice(1).map(row => {
       const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
@@ -918,12 +920,13 @@ function getGearLibraryFull() {
         weight: idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0,
         category: categoryVal,
         brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
-        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE") : false,
-        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE") : false,
+        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE" || row[idxConsumable] === 1 || row[idxConsumable] === "1") : false,
+        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE" || row[idxWorn] === 1 || row[idxWorn] === "1") : false,
         icon: idxIcon !== -1 && row[idxIcon] ? row[idxIcon].toString().trim() : "📦",
         desc: idxDesc !== -1 && row[idxDesc] ? row[idxDesc].toString().trim() : "",
         tempRange: idxTemp !== -1 && row[idxTemp] ? row[idxTemp].toString().trim() : "",
-        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : ""
+        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : "",
+        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : ""
       };
     }).filter(i => !!i.name);
   } catch (e) {
@@ -1876,4 +1879,106 @@ function getLocationDialogShell() {
     styles: SituationReportView.getLocationDialogStyles(),
     tabs: SituationReportView.renderLocationTabs()
   };
+}
+
+/**
+ * Helper to modify the atb1983's Pack.csv library file on Google Drive.
+ */
+function modifyGearLibraryCsv(itemName, action) {
+  try {
+    let files;
+    try {
+      files = DriveApp.getFilesByName("atb1983's Pack.csv");
+    } catch (driveErr) {
+      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
+    }
+    if (!files.hasNext()) {
+      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
+    }
+    const csvFile = files.next();
+    const csvContent = csvFile.getBlob().getDataAsString();
+    const parsed = Utilities.parseCsv(csvContent);
+    if (parsed.length < 1) {
+      throw new Error("CSV file is empty.");
+    }
+
+    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
+    
+    let idxWorn = headers.indexOf("worn");
+    if (idxWorn === -1 && action === 'worn') {
+      headers.push("worn");
+      parsed[0].push("worn");
+      idxWorn = headers.length - 1;
+    }
+    let idxConsumable = headers.indexOf("consumable");
+    if (idxConsumable === -1 && action === 'consumable') {
+      headers.push("consumable");
+      parsed[0].push("consumable");
+      idxConsumable = headers.length - 1;
+    }
+    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
+    if (idxName === -1) {
+      throw new Error("Could not find item or name column in CSV.");
+    }
+
+    let modifiedRows = [];
+    modifiedRows.push(parsed[0]); // Header row
+
+    for (let i = 1; i < parsed.length; i++) {
+      const row = parsed[i];
+      while (row.length < headers.length) {
+        row.push("");
+      }
+      const rowName = (row[idxName] || "").toString().trim();
+      if (rowName.toLowerCase() === itemName.toLowerCase()) {
+        if (action === 'delete') {
+          continue; // skip row
+        } else if (action === 'worn') {
+          const currentVal = (row[idxWorn] || "").toString().toUpperCase() === "TRUE";
+          row[idxWorn] = (!currentVal).toString().toUpperCase();
+        } else if (action === 'consumable') {
+          const currentVal = (row[idxConsumable] || "").toString().toUpperCase() === "TRUE";
+          row[idxConsumable] = (!currentVal).toString().toUpperCase();
+        }
+      }
+      modifiedRows.push(row);
+    }
+
+    const newCsvString = stringifyCsvDataHelper(modifiedRows);
+    csvFile.setContent(newCsvString);
+
+    // Invalidate Cache
+    const cache = CacheService.getScriptCache();
+    const newTs = Date.now().toString();
+    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+
+    return { success: true };
+  } catch (e) {
+    console.error("modifyGearLibraryCsv error:", e.message);
+    throw e;
+  }
+}
+
+function stringifyCsvDataHelper(data) {
+  return data.map(row => {
+    return row.map(cell => {
+      const str = (cell === null || cell === undefined) ? "" : cell.toString();
+      if (str.includes(",") || str.includes("\"") || str.includes("\n") || str.includes("\r")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }).join(",");
+  }).join("\n");
+}
+
+function toggleGearWornServer(itemName) {
+  return modifyGearLibraryCsv(itemName, 'worn');
+}
+
+function toggleGearConsumableServer(itemName) {
+  return modifyGearLibraryCsv(itemName, 'consumable');
+}
+
+function deleteGearItemServer(itemName) {
+  return modifyGearLibraryCsv(itemName, 'delete');
 }

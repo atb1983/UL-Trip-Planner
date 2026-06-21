@@ -89,12 +89,13 @@ function compileCsvData() {
     const idxWeight = findIdx(["weight"], 2);
     const idxCategory = findIdx(["category", "cat"], 3);
     const idxBrand = findIdx(["brand"], -1);
-    const idxConsumable = findIdx(["consumable"], 4);
-    const idxWorn = findIdx(["worn"], 5);
-    const idxIcon = findIdx(["icon"], 6);
-    const idxDesc = findIdx(["desc", "description"], 7);
-    const idxTemp = findIdx(["temp"], 8);
-    const idxImg = findIdx(["image", "img", "imageurl"], 9);
+    const idxConsumable = findIdx(["consumable"], -1);
+    const idxWorn = findIdx(["worn"], -1);
+    const idxIcon = findIdx(["icon"], -1);
+    const idxDesc = findIdx(["desc", "description"], -1);
+    const idxTemp = findIdx(["temp"], -1);
+    const idxImg = findIdx(["image", "img", "imageurl"], -1);
+    const idxPrice = findIdx(["price"], -1);
     
     const items = parsed.slice(1).map(row => {
       const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
@@ -104,12 +105,13 @@ function compileCsvData() {
         weight: idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0,
         category: categoryVal,
         brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
-        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE" || row[idxConsumable] === 1 || row[idxConsumable] === "1") : false,
-        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE" || row[idxWorn] === 1 || row[idxWorn] === "1") : false,
+        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE" || row[idxConsumable] === 1 || row[idxConsumable] === "1" || row[idxConsumable] === "true") : false,
+        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE" || row[idxWorn] === 1 || row[idxWorn] === "1" || row[idxWorn] === "true") : false,
         icon: idxIcon !== -1 && row[idxIcon] && row[idxIcon] !== "Big 3" && row[idxIcon] !== "Pack, Tent, Sleep System" ? row[idxIcon].toString().trim() : "📦",
         desc: idxDesc !== -1 && row[idxDesc] ? row[idxDesc].toString().trim() : "",
         tempRange: idxTemp !== -1 && row[idxTemp] ? row[idxTemp].toString().trim() : "",
-        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : ""
+        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : "",
+        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : ""
       };
     }).filter(i => !!i.name);
     
