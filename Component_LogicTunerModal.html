@@ -21,7 +21,8 @@
 
       <!-- Current vs New row -->
       <div class="ltm-compare-row">
-        <div class="ltm-compare-block ltm-compare-current">
+        <div class="ltm-compare-block ltm-compare-current" style="position: relative;">
+          <span class="ltm-block-edit" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" style="position: absolute; top: 6px; right: 8px; font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit current item">✏️</span>
           <div class="ltm-compare-icon" id="tuner-current-item-icon"></div>
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">Current</div>
@@ -29,7 +30,8 @@
           </div>
         </div>
         <div class="ltm-compare-arrow">→</div>
-        <div class="ltm-compare-block ltm-compare-new">
+        <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
+          <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event)" style="position: absolute; top: 6px; right: 8px; font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
           <div class="ltm-compare-icon" id="tuner-new-preview-icon"></div>
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">New Override</div>
@@ -96,6 +98,39 @@
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
 
+  function editGearElement(name, event) {
+    if (event) event.stopPropagation();
+    if (!name || name === '—') return;
+    
+    // Find rich details
+    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    const item = richLibrary.find(i => i.name.toLowerCase() === name.toLowerCase()) || { name: name };
+    
+    // Create a temporary element with data attributes
+    const tempEl = document.createElement('div');
+    tempEl.setAttribute('data-name', item.name || '');
+    tempEl.setAttribute('data-display-name', item.displayName || item.name || '');
+    tempEl.setAttribute('data-weight', item.weight || 0);
+    tempEl.setAttribute('data-category', item.category || currentLogicType || 'Other');
+    tempEl.setAttribute('data-worn', item.isWorn ? 'true' : 'false');
+    tempEl.setAttribute('data-cons', item.isConsumable ? 'true' : 'false');
+    tempEl.setAttribute('data-img', item.imgUrl || '');
+    tempEl.setAttribute('data-icon', item.icon || '📦');
+    tempEl.setAttribute('data-desc', item.desc || '');
+    tempEl.setAttribute('data-temp', item.tempRange || '');
+    
+    // Determine sectionKey
+    const sectionKey = currentLogicSection || 'clothing';
+    
+    // Call the dialog open function
+    const openFn = window.globalOpenUnifiedGearDialog || window.parent?.globalOpenUnifiedGearDialog;
+    if (openFn) {
+      openFn(event, tempEl, 'edit', sectionKey);
+    } else {
+      console.error("globalOpenUnifiedGearDialog function not found.");
+    }
+  }
+
   function updateSaveButtonVisibility() {
     const inputVal = document.getElementById('tuner-search-input').value.trim();
     const currentItem = document.getElementById('tuner-current-item').textContent.trim();
@@ -103,6 +138,16 @@
     const hasChange = inputVal && inputVal !== currentItem;
     if (footer) {
       footer.style.display = hasChange ? 'flex' : 'none';
+    }
+
+    // Toggle edit buttons visibility
+    const editCurrentBtn = document.getElementById('ltm-edit-current-btn');
+    if (editCurrentBtn) {
+      editCurrentBtn.style.display = (currentItem && currentItem !== '—') ? 'inline-block' : 'none';
+    }
+    const editNewBtn = document.getElementById('ltm-edit-new-btn');
+    if (editNewBtn) {
+      editNewBtn.style.display = (inputVal && inputVal !== '—') ? 'inline-block' : 'none';
     }
   }
 
@@ -163,7 +208,12 @@
     const row = document.createElement('div');
     row.className = 'ltm-row';
     const rangeBadge = tempRange ? `<span style="font-size:10px; opacity:0.5; margin-right:8px; padding:2px 6px; background:rgba(255,255,255,0.06); border-radius:4px;">${tempRange}</span>` : '';
-    row.innerHTML = `<span class="ltm-row-icon">${icon || '👕'}</span><span class="ltm-row-name">${name}</span>${rangeBadge}<span class="ltm-row-pick">Select →</span>`;
+    const cleanName = name.replace(/'/g, "\\'");
+    row.innerHTML = `<span class="ltm-row-icon">${icon || '👕'}</span>` +
+      `<span class="ltm-row-name">${name}</span>` +
+      `${rangeBadge}` +
+      `<span class="ltm-row-edit" onclick="editGearElement('${cleanName}', event)" style="padding: 2px 6px; margin-right: 8px; opacity: 0.5; cursor: pointer;" title="Edit item details">✏️</span>` +
+      `<span class="ltm-row-pick">Select →</span>`;
     row.onclick = (e) => { event = e; selectAlternative(name); };
     return row;
   }
@@ -311,7 +361,11 @@
       const row = document.createElement('div');
       row.className = 'ltm-row';
       const icon = iconFn(item, currentLogicType);
-      row.innerHTML = `<span class="ltm-row-icon">${icon}</span><span class="ltm-row-name">${item}</span><span class="ltm-row-pick">Select →</span>`;
+      const cleanItem = item.replace(/'/g, "\\'");
+      row.innerHTML = `<span class="ltm-row-icon">${icon}</span>` +
+        `<span class="ltm-row-name">${item}</span>` +
+        `<span class="ltm-row-edit" onclick="editGearElement('${cleanItem}', event)" style="padding: 2px 6px; margin-right: 8px; opacity: 0.5; cursor: pointer;" title="Edit item details">✏️</span>` +
+        `<span class="ltm-row-pick">Select →</span>`;
       row.onclick = (e) => { event = e; selectAlternative(item); };
       listContainer.appendChild(row);
     });

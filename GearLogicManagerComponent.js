@@ -188,13 +188,13 @@ const GearLogicManagerComponent = {
         const icon = getGearIcon(t, catKey);
         const name = t.trim();
         return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}', event)" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
-               `${icon} ${name}` +
-               `<span class="gear-action-icons">` +
-                 `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
-                 (isModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${r.key}', '${overrideKey}', event)" title="Reset layer to default">↩</span>` : '') +
-                 `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
-               `</span>` +
-               `</span>`;
+          `${icon} ${name}` +
+          `<span class="gear-action-icons">` +
+          `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+          (isModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${r.key}', '${overrideKey}', event)" title="Reset layer to default">↩</span>` : '') +
+          `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+          `</span>` +
+          `</span>`;
       }).join('<br>');
 
       return isModified
@@ -212,7 +212,7 @@ const GearLogicManagerComponent = {
       const actA = (a.activity || '').toLowerCase();
       const actB = (b.activity || '').toLowerCase();
       if (actA !== actB) return actA.localeCompare(actB);
-      
+
       const tempValA = parseFloat(getTempValueFromLabel(a.temp));
       const tempValB = parseFloat(getTempValueFromLabel(b.temp));
       const tA = isNaN(tempValA) ? 999 : tempValA;
@@ -282,7 +282,7 @@ const GearLogicManagerComponent = {
       const isGroupEnd = (idx === sleepRules.length - 1) || (sleepRules[idx + 1].loadout !== r.loadout);
       const tStyles = getStylesForTemp(r.temp);
       const cleanLoadout = r.loadout.toUpperCase();
-      
+
       const loadoutStyles = r.loadout === 'ultralight'
         ? { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⚡' }
         : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
@@ -323,7 +323,14 @@ const GearLogicManagerComponent = {
     }).join('');
 
     return `
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet"><div class="glm-toolbar">
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+      <div class="glm-info-banner" id="glm-info-banner">
+        <span>💡</span>
+        <div style="flex: 1;">
+          <b>Gear Suggestion Logic Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip. Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>. Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
+        </div>
+      </div>
+      <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
           <div class="glm-search-wrap">
@@ -563,6 +570,43 @@ const GearLogicManagerComponent = {
         .col-base { min-width:130px; }
         .col-sleep-acc { min-width:130px; }
         .col-sleep-dog { min-width:130px; }
+        /* ── Info Banner ── */
+        .glm-info-banner {
+          background: rgba(52, 152, 219, 0.05) !important;
+          border: 1px solid rgba(52, 152, 219, 0.15) !important;
+          border-radius: 12px !important;
+          padding: 12px 16px !important;
+          margin-bottom: 16px !important;
+          color: #b0c4de !important;
+          font-size: 11.5px !important;
+          line-height: 1.5 !important;
+          font-family: var(--font-family) !important;
+          display: flex !important;
+          align-items: flex-start !important;
+          gap: 10px !important;
+          box-sizing: border-box !important;
+        }
+        .glm-info-banner span {
+          font-size: 14px !important;
+          line-height: 1.2 !important;
+        }
+        .glm-info-close {
+          background: transparent !important;
+          border: none !important;
+          color: #888 !important;
+          font-size: 18px !important;
+          cursor: pointer !important;
+          margin: -6px -6px 0 0 !important;
+          padding: 0 4px !important;
+          opacity: 0.5 !important;
+          transition: all 0.2s ease !important;
+          line-height: 1 !important;
+        }
+        .glm-info-close:hover {
+          opacity: 1 !important;
+          color: #ff7675 !important;
+        }
+
         /* ── GLM Toolbar ── */
         .glm-toolbar {
           background: linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)) !important;
@@ -1191,6 +1235,19 @@ const GearLogicManagerComponent = {
   window.globalCopyLogicRule = function(key) {
     if (typeof originalCopy === 'function') { originalCopy(key); }
     showToast('Rule copied to clipboard');
+  };
+
+  // Hide info banner if setting is stored
+  const banner = document.getElementById('glm-info-banner');
+  if (banner && localStorage.getItem('hide_glm_info_banner') === 'true') {
+    banner.style.display = 'none';
+  }
+
+  window.globalHideInfoBanner = function(event) {
+    if (event) event.stopPropagation();
+    const b = document.getElementById('glm-info-banner');
+    if (b) b.style.display = 'none';
+    localStorage.setItem('hide_glm_info_banner', 'true');
   };
 
   // Show loading spinner during initial render (will be hidden later by code)
