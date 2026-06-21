@@ -269,6 +269,9 @@ const GearLogicManagerComponent = {
           <td class="col-gloves">${renderCell(r, 'gloves')}</td>
           <td class="col-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
+          <td class="col-preview" style="text-align: center;">
+            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 700; transition: all 0.2s;">👁️ Preview</button>
+          </td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px;">
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
@@ -314,6 +317,9 @@ const GearLogicManagerComponent = {
           <td class="col-base">${renderCell(r, 'base')}</td>
           <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
+          <td class="col-preview" style="text-align: center;">
+            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 700; transition: all 0.2s;">👁️ Preview</button>
+          </td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px;">
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
@@ -466,10 +472,11 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-preview" style="text-align: center; width: 80px;">👁️</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="11" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="12" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -551,10 +558,11 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-preview" style="text-align: center; width: 80px;">👁️</th>
               </tr>
             </thead>
             <tbody>${sleepRows}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="8" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="9" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -1049,6 +1057,7 @@ const GearLogicManagerComponent = {
         .col-gloves { min-width:130px; }
         .col-acc { min-width:130px; }
         .col-dog { min-width:130px; }
+        .col-preview { min-width:90px; text-align: center; }
 
         /* ── Rows ── */
         .logic-row { transition:background 0.15s; position:relative; }
