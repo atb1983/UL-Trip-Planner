@@ -38,59 +38,6 @@
   }
   window.globalHandleMenuAction = globalHandleMenuAction;
 
-  function globalOpenMap() {
-    const existing = document.getElementById('map-dialog-overlay');
-    if (existing) {
-      if (typeof window.globalOpenMapDialog === 'function') {
-        window.globalOpenMapDialog(null, null, 'openstreetmap');
-      } else {
-        console.error("globalOpenMapDialog is not defined");
-      }
-      return;
-    }
-
-    globalShowModalLoading("🗺️ MAP EXPLORER", "Loading interactive map...");
-
-    var onSuccess = function(html) {
-      globalCloseWebAppModal();
-      if (html) {
-        const container = document.createElement('div');
-        container.innerHTML = html;
-
-        const scripts = container.querySelectorAll('script');
-        container.querySelectorAll('script').forEach(s => s.remove());
-
-        document.body.appendChild(container);
-
-        scripts.forEach(s => {
-          const newScript = document.createElement('script');
-          newScript.textContent = s.textContent;
-          document.body.appendChild(newScript);
-        });
-
-        if (typeof window.globalOpenMapDialog === 'function') {
-          window.globalOpenMapDialog(null, null, 'openstreetmap');
-        } else {
-          console.error("globalOpenMapDialog was not bound to window.");
-          alert("Failed to initialize map dialog.");
-        }
-      } else {
-        alert("Failed to load map layout.");
-      }
-    };
-
-    var onFailure = function(err) {
-      globalCloseWebAppModal();
-      alert("RPC Error: " + err.message);
-    };
-
-    google.script.run
-      .withSuccessHandler(onSuccess)
-      .withFailureHandler(onFailure)
-      .showMapDialog();
-  }
-  window.globalOpenMap = globalOpenMap;
-
   function globalOpenBucketListModal() {
     globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
     google.script.run.withSuccessHandler(html => {

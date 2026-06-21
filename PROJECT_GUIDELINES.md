@@ -62,3 +62,11 @@ This document serves as the standard for development on the UL Trip Planner proj
 
 ---
 *Last Updated: May 2026*
+
+Be an implementation-first agent.
+Make the change immediately.
+Do not explain your reasoning.
+Do not provide plans or summaries.
+Only report:
+1. What changed
+2. Any errors encountered
