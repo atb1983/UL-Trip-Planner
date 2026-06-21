@@ -1877,11 +1877,15 @@
     header.style.alignItems = 'center';
     header.style.justifyContent = 'space-between';
     header.style.gap = '12px';
+    header.style.flexWrap = 'nowrap';
+    header.style.whiteSpace = 'nowrap';
     
     const titleContainer = document.createElement('div');
     titleContainer.style.display = 'flex';
     titleContainer.style.alignItems = 'center';
     titleContainer.style.gap = '8px';
+    titleContainer.style.flexWrap = 'nowrap';
+    titleContainer.style.whiteSpace = 'nowrap';
     
     const titleText = document.createElement('h3');
     titleText.textContent = isSleep ? '🛌 Sleep System' : '👕 Clothing Layout';
@@ -1891,13 +1895,18 @@
     titleText.style.fontWeight = '800';
     titleText.style.textTransform = 'uppercase';
     titleText.style.letterSpacing = '0.5px';
+    titleText.style.whiteSpace = 'nowrap';
+    titleText.style.flexShrink = '0';
     
     const badges = document.createElement('div');
     badges.style.display = 'flex';
     badges.style.gap = '6px';
+    badges.style.flexWrap = 'nowrap';
+    badges.style.whiteSpace = 'nowrap';
+    badges.style.flexShrink = '0';
     badges.innerHTML = `
-      <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px;">${activityText}</span>
-      <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px;">${tempText}</span>
+      <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+      <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
     `;
     
     titleContainer.appendChild(titleText);
@@ -1912,6 +1921,7 @@
     closeBtn.style.cursor = 'pointer';
     closeBtn.style.padding = '0';
     closeBtn.style.lineHeight = '1';
+    closeBtn.style.flexShrink = '0';
     closeBtn.onclick = () => { overlay.remove(); };
     closeBtn.onmouseover = () => { closeBtn.style.color = '#ff7675'; };
     closeBtn.onmouseout = () => { closeBtn.style.color = 'rgba(255,255,255,0.5)'; };
