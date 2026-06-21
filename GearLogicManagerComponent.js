@@ -18,12 +18,12 @@ const GearLogicManagerComponent = {
 
     // Shared temperature styling – map label to value then use global helper
     function getTempValueFromLabel(label) {
-      const match = window.UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
+      const match = UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
       return match ? match.val : 'any';
     }
-    const getTempStyles = (temp) => {
+    const getStylesForTemp = (temp) => {
       const val = getTempValueFromLabel(temp);
-      return window.getTempStyles(val);
+      return getTempStyles(val);
     };
 
     const getActivityStyles = (activity) => {
@@ -119,7 +119,7 @@ const GearLogicManagerComponent = {
 
     const rows = rules.map((r, idx) => {
       const isModified = !!r.override;
-      const tStyles = getTempStyles(r.temp);
+      const tStyles = getStylesForTemp(r.temp);
       const actStyles = getActivityStyles(r.activity);
       const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
       const cleanActivity = r.activity.replace(emojiRegex, '').trim();
