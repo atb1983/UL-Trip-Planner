@@ -528,8 +528,8 @@ const GearLogicManagerComponent = {
         }
 
         .logic-table { width:100%; border-collapse:collapse; font-size:11px; table-layout:auto; overflow:hidden; }
-        .logic-table thead tr { background:rgba(255,255,255,0.04); }
-        .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; }
+        .logic-table thead tr { background: #13192b !important; }
+        .logic-table th { padding:8px; text-align:left; font-size:9px; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); border-right:1px solid rgba(255,255,255,0.05); white-space:nowrap; }
         .logic-table th select {
           background: transparent !important;
           border: none !important;
@@ -557,7 +557,11 @@ const GearLogicManagerComponent = {
           color: #fff !important;
           text-transform: none !important;
         }
-        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.05); vertical-align:middle; white-space:nowrap; position:relative; }
+        .logic-table td { padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.05); border-right:1px solid rgba(255,255,255,0.035); vertical-align:middle; white-space:nowrap; position:relative; }
+        .logic-table th:last-child,
+        .logic-table td:last-child {
+          border-right: none !important;
+        }
 
         /* Column hover highlight */
         .logic-table td:hover::after {
@@ -590,7 +594,7 @@ const GearLogicManagerComponent = {
         .logic-table th.col-activity,
         .logic-table th.col-temp {
           z-index: 6 !important;
-          background-color: #0b1021 !important;
+          background-color: inherit !important;
         }
 
         /* Column widths */
