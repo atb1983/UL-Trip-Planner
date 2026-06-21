@@ -234,6 +234,17 @@ window.globalFilterLogicTable = function(val) {
   const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
   const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
   
+  // Layer filters
+  const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
+  const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
+  const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
+  const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
+  const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
+  const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
+  const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
+  const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
+  const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
+
   const rows = doc.querySelectorAll('.logic-row');
   let visibleCount = 0;
   rows.forEach(row => {
@@ -243,7 +254,31 @@ window.globalFilterLogicTable = function(val) {
     const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
     const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
     const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
-    const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode;
+    
+    // Cell matches
+    const cellActive = row.querySelector('.col-active')?.innerText?.toLowerCase() || '';
+    const cellStatic = row.querySelector('.col-static')?.innerText?.toLowerCase() || '';
+    const cellShell = row.querySelector('.col-shell')?.innerText?.toLowerCase() || '';
+    const cellBottom = row.querySelector('.col-bottom')?.innerText?.toLowerCase() || '';
+    const cellSocks = row.querySelector('.col-socks')?.innerText?.toLowerCase() || '';
+    const cellShoes = row.querySelector('.col-shoes')?.innerText?.toLowerCase() || '';
+    const cellGloves = row.querySelector('.col-gloves')?.innerText?.toLowerCase() || '';
+    const cellAcc = row.querySelector('.col-acc')?.innerText?.toLowerCase() || '';
+    const cellDog = row.querySelector('.col-dog')?.innerText?.toLowerCase() || '';
+
+    const matchActive = !activeFilter || cellActive.includes(activeFilter);
+    const matchStatic = !staticFilter || cellStatic.includes(staticFilter);
+    const matchShell = !shellFilter || cellShell.includes(shellFilter);
+    const matchBottom = !bottomFilter || cellBottom.includes(bottomFilter);
+    const matchSocks = !socksFilter || cellSocks.includes(socksFilter);
+    const matchShoes = !shoesFilter || cellShoes.includes(shoesFilter);
+    const matchGloves = !glovesFilter || cellGloves.includes(glovesFilter);
+    const matchAcc = !accFilterVal || cellAcc.includes(accFilterVal);
+    const matchDog = !dogFilter || cellDog.includes(dogFilter);
+
+    const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode &&
+                      matchActive && matchStatic && matchShell && matchBottom &&
+                      matchSocks && matchShoes && matchGloves && matchAcc && matchDog;
     row.style.display = isVisible ? '' : 'none';
     if (isVisible) visibleCount++;
   });
