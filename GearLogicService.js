@@ -68,6 +68,63 @@ const GearLogicService = {
   },
 
   /**
+   * Compiles the sleep logic table (Sheet Data + User Overrides).
+   */
+  getSleepLogicData(clientOverrides = {}, currentActivity = 'hiking') {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetValues = repo.getSleepValues();
+    if (!sheetValues || sheetValues.length < 2) return [];
+
+    const overrides = clientOverrides || {};
+    const actClean = currentActivity.toLowerCase().trim();
+    const rules = [];
+
+    const headerIndices = [];
+    sheetValues.forEach((row, idx) => {
+      if (row[0] && row[0].toString().toLowerCase().includes("min temp")) {
+        headerIndices.push(idx);
+      }
+    });
+
+    if (headerIndices.length === 0) return [];
+
+    const parseTable = (startIdx, endIdx, sleepMode) => {
+      for (let i = startIdx; i < endIdx; i++) {
+        const row = sheetValues[i];
+        if (!row || !row[0]) continue;
+        const tempRange = row[0].toString().trim();
+        if (tempRange.toLowerCase().includes("min temp")) continue;
+
+        const key = `${actClean}_${tempRange}_${sleepMode}`.toLowerCase().replace(/\s+/g, '');
+
+        rules.push({
+          temp: tempRange,
+          loadout: sleepMode,
+          key,
+          pad: row[1] || "-",
+          tent: row[2] || "-",
+          bag: row[3] || "-",
+          base: (row[4] || "-") + " + " + (row[5] || "-"),
+          accessories: row[6] || "-",
+          dog: row[7] || "-",
+          override: overrides[key] || null
+        });
+      }
+    };
+
+    const firstHeader = headerIndices[0];
+    const secondHeader = headerIndices[1] !== undefined ? headerIndices[1] : sheetValues.length;
+
+    parseTable(firstHeader + 1, secondHeader, 'comfort');
+
+    if (headerIndices[1] !== undefined) {
+      parseTable(secondHeader + 1, sheetValues.length, 'ultralight');
+    }
+
+    return rules;
+  },
+
+  /**
    * Fetches alternative gear suggestions based on context.
    */
   getAlternatives(section, activity, gearCategoryKey) {
