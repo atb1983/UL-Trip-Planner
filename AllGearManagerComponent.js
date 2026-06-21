@@ -37,9 +37,14 @@ const Componnent_AllGearManager = {
       return `<span class="badge-category" style="background:${bg} !important; border:1px solid ${border} !important; color:${text} !important;">${category}</span>`;
     };
 
+    const escapeHtmlAttr = (str) => {
+      if (!str) return '';
+      return str.toString().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+
     const rows = items.map((item, idx) => {
       const imgCell = item.imgUrl
-        ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${item.name}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
+        ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
 
       const weightDisplay = item.weight !== undefined ? `${item.weight} g` : '-';
@@ -49,14 +54,16 @@ const Componnent_AllGearManager = {
       const wornClass = item.isWorn ? 'active-worn' : '';
       const consClass = item.isConsumable ? 'active-cons' : '';
 
+      const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''}`.toLowerCase();
+
       return `
         <tr class="agm-gear-row" 
             data-index="${idx}"
-            data-brand="${(item.brand || '').toLowerCase()}"
-            data-category="${(item.category || '').toLowerCase()}"
+            data-brand="${escapeHtmlAttr((item.brand || '').toLowerCase())}"
+            data-category="${escapeHtmlAttr((item.category || '').toLowerCase())}"
             data-weight="${item.weight || 0}"
-            data-price="${(item.price || '').toLowerCase()}"
-            data-search="${(item.name + ' ' + (item.desc || '')).toLowerCase()}">
+            data-price="${escapeHtmlAttr((item.price || '').toLowerCase())}"
+            data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-img">${imgCell}</td>
           <td class="col-gear-name">
             <span class="gear-item-name-text">${item.name}</span>
