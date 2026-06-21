@@ -10,6 +10,7 @@ function doGet() {
 
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
+  const optionsMenu = ui.createMenu('⚙️ System Options');
   
   if (CONFIG.DATA_SOURCE === 'SHEETS') {
     optionsMenu.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo').addSeparator();
@@ -18,7 +19,7 @@ function onOpen() {
 
   ui.createMenu('🏔️ Trip Planner')
     .addItem('🏔️ Plan Trip', 'showGearDialog')
-
+    .addSubMenu(optionsMenu)
     .addToUi();
 }
 
