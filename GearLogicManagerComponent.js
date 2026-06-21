@@ -512,34 +512,44 @@ const GearLogicManagerComponent = {
         /* ── Tabs ── */
         .glm-tabs {
           display: flex !important;
-          gap: 8px !important;
-          margin-bottom: 16px !important;
+          gap: 12px !important;
+          margin-bottom: 20px !important;
           border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-          padding-bottom: 8px !important;
+          padding-bottom: 10px !important;
         }
         .glm-tab-btn {
-          background: transparent !important;
-          border: none !important;
-          color: rgba(255, 255, 255, 0.5) !important;
+          background: rgba(255, 255, 255, 0.02) !important;
+          border: 1px solid rgba(255, 255, 255, 0.06) !important;
+          color: rgba(255, 255, 255, 0.4) !important;
           font-size: 13px !important;
           font-weight: 700 !important;
           cursor: pointer !important;
-          padding: 8px 16px !important;
-          border-radius: 8px !important;
-          transition: all 0.25s ease !important;
+          padding: 10px 20px !important;
+          border-radius: 10px !important;
+          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
           font-family: var(--font-family) !important;
           display: inline-flex !important;
           align-items: center !important;
-          gap: 6px !important;
+          gap: 8px !important;
+          outline: none !important;
         }
         .glm-tab-btn:hover {
           color: #fff !important;
-          background: rgba(255, 255, 255, 0.04) !important;
+          background: rgba(255, 255, 255, 0.05) !important;
+          border-color: rgba(255, 255, 255, 0.15) !important;
+          transform: translateY(-1px) !important;
         }
-        .glm-tab-btn.active {
-          color: #fff !important;
-          background: rgba(255, 255, 255, 0.08) !important;
-          box-shadow: 0 0 10px rgba(255, 255, 255, 0.05) !important;
+        .glm-tab-btn.active[data-tab="clothing"] {
+          color: #3498db !important;
+          background: linear-gradient(135deg, rgba(52, 152, 219, 0.18), rgba(52, 152, 219, 0.06)) !important;
+          border: 1px solid rgba(52, 152, 219, 0.45) !important;
+          box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25) !important;
+        }
+        .glm-tab-btn.active[data-tab="sleep"] {
+          color: #9b59b6 !important;
+          background: linear-gradient(135deg, rgba(155, 89, 182, 0.18), rgba(155, 89, 182, 0.06)) !important;
+          border: 1px solid rgba(155, 89, 182, 0.45) !important;
+          box-shadow: 0 4px 15px rgba(155, 89, 182, 0.25) !important;
         }
         .glm-tab-content.hidden {
           display: none !important;
@@ -860,7 +870,16 @@ const GearLogicManagerComponent = {
 .no-results #logic-empty-state { display: table-row !important; }
 
         /* ── Table ── */
-        .logic-manager-container { background: rgba(255,255,255,0.08); backdrop-filter: blur(8px); border:1px solid rgba(255,255,255,0.06); border-radius:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:12px; }
+        .logic-manager-container {
+          background: linear-gradient(160deg, #181c2e, #111420) !important;
+          border: 1px solid rgba(255, 255, 255, 0.12) !important;
+          border-radius: 16px !important;
+          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04) inset !important;
+          backdrop-filter: blur(10px) !important;
+          overflow-x: auto !important;
+          -webkit-overflow-scrolling: touch !important;
+          padding: 16px !important;
+        }
         .logic-manager-container::-webkit-scrollbar {
           height: 6px;
         }
