@@ -4,6 +4,13 @@
    * Renders a vector figure layout of clothing or sleep gear inside a beautiful modal.
    */
 
+  function getGearIcon(val, defaultIcon) {
+    if (!val || val === '-') return defaultIcon;
+    const emojiRegex = /^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
+    const match = val.match(emojiRegex);
+    return match ? match[0] : defaultIcon;
+  }
+
   function getPreviewSvg(activityText, isSleep, gear) {
     const act = activityText.toLowerCase();
     
@@ -14,26 +21,29 @@
           <path d="M50 160 L90 100 L130 160 Z" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
           <line x1="5" y1="160" x2="195" y2="160" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
           
-          <polygon points="20,160 100,50 180,160" fill="rgba(46,204,113,0.03)" stroke="${gear.tent !== '-' ? '#2ecc71' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" stroke-dasharray="${gear.tent !== '-' ? 'none' : '4,4'}" />
+          <polygon points="20,160 100,50 180,160" fill="rgba(46,204,113,0.03)" stroke="${gear.tent !== '-' ? '#2ecc71' : 'rgba(46,204,113,0.2)'}" stroke-width="2.5" stroke-dasharray="${gear.tent !== '-' ? 'none' : '4,4'}" />
           <polygon points="35,160 100,65 165,160" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
           
-          <rect x="50" y="148" width="100" height="8" rx="2" fill="${gear.pad !== '-' ? 'rgba(230,126,34,0.15)' : 'none'}" stroke="${gear.pad !== '-' ? '#e67e22' : 'rgba(255,255,255,0.1)'}" stroke-width="1.5" stroke-dasharray="${gear.pad !== '-' ? 'none' : '3,3'}" />
+          <rect x="50" y="148" width="100" height="8" rx="2" fill="${gear.pad !== '-' ? 'rgba(230,126,34,0.15)' : 'none'}" stroke="${gear.pad !== '-' ? '#e67e22' : 'rgba(230,126,34,0.2)'}" stroke-width="1.5" stroke-dasharray="${gear.pad !== '-' ? 'none' : '3,3'}" />
           
-          <rect x="55" y="132" width="22" height="12" rx="4" fill="${gear.accessories !== '-' ? 'rgba(52,152,219,0.2)' : 'none'}" stroke="${gear.accessories !== '-' ? '#3498db' : 'rgba(255,255,255,0.1)'}" stroke-width="1.5" />
+          <rect x="55" y="132" width="22" height="12" rx="4" fill="${gear.accessories !== '-' ? 'rgba(52,152,219,0.2)' : 'none'}" stroke="${gear.accessories !== '-' ? '#3498db' : 'rgba(52,152,219,0.2)'}" stroke-width="1.5" />
           
-          <path d="M 72 130 L 142 135 C 152 136, 152 148, 142 149 L 72 147 C 62 147, 62 130, 72 130 Z" fill="${gear.bag !== '-' ? 'rgba(155,89,182,0.2)' : 'none'}" stroke="${gear.bag !== '-' ? '#9b59b6' : 'rgba(255,255,255,0.15)'}" stroke-width="2" />
+          <path d="M 72 130 L 142 135 C 152 136, 152 148, 142 149 L 72 147 C 62 147, 62 130, 72 130 Z" fill="${gear.bag !== '-' ? 'rgba(155,89,182,0.2)' : 'none'}" stroke="${gear.bag !== '-' ? '#9b59b6' : 'rgba(155,89,182,0.2)'}" stroke-width="2" />
                 
-          <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#34495e' : 'rgba(255,255,255,0.15)'}" stroke-width="1.5"/>
-          <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#34495e' : 'rgba(255,255,255,0.15)'}" stroke-width="1.5"/>
+          <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
+          <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
           
           ${gear.dog !== '-' ? `
-            <g transform="translate(115, 128)">
-              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(241,196,15,0.1)" stroke="#f1c40f" stroke-width="1.5"/>
-              <circle cx="28" cy="12" r="5" fill="rgba(241,196,15,0.15)" stroke="#f1c40f" stroke-width="1.5"/>
-              <line x1="12" y1="28" x2="10" y2="34" stroke="#f1c40f" stroke-width="1.5"/>
-              <line x1="16" y1="28" x2="16" y2="34" stroke="#f1c40f" stroke-width="1.5"/>
-              <line x1="24" y1="28" x2="24" y2="34" stroke="#f1c40f" stroke-width="1.5"/>
-              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f1c40f" stroke-width="1"/>
+            <!-- Separated Dog Frame -->
+            <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+            <!-- Scaled up Dog Shape -->
+            <g transform="translate(138, 120) scale(1.65)">
+              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
+              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
             </g>
           ` : ''}
           
@@ -42,7 +52,14 @@
           <circle cx="66" cy="132" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
           <circle cx="108" cy="140" r="6" class="preview-hotspot hs-bag" data-layer="bag"/>
           <circle cx="70" cy="122" r="6" class="preview-hotspot hs-base" data-layer="base"/>
-          ${gear.dog !== '-' ? `<circle cx="135" cy="150" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+          ${gear.dog !== '-' ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+          <text x="100" y="47" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="tent" style="opacity: ${gear.tent !== '-' ? '1' : '0.22'};">${getGearIcon(gear.tent, '⛺')}</text>
+          <text x="110" y="137" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="pad" style="opacity: ${gear.pad !== '-' ? '1' : '0.22'};">${getGearIcon(gear.pad, '💤')}</text>
+          <text x="108" y="123" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bag" style="opacity: ${gear.bag !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bag, '🛌')}</text>
+          <text x="70" y="105" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="base" style="opacity: ${gear.base !== '-' ? '1' : '0.22'};">${getGearIcon(gear.base, '👕')}</text>
+          <text x="48" y="132" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🎒')}</text>
+          ${gear.dog !== '-' ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
         </svg>
       `;
     }
@@ -86,14 +103,14 @@
         <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
 
         <!-- Fatter Cycling Silhouette -->
-        <circle cx="106" cy="52" r="12" fill="rgba(255,255,255,0.2)" stroke="${gear.accessories !== '-' ? '#bdc3c7' : 'rgba(255,255,255,0.35)'}" stroke-width="2" />
-        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.2)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arm (filled logic via double stroke) -->
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.3)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Leg (filled logic via double stroke) -->
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.3)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else if (act.includes('run')) {
       headX = 112; headY = 40;
@@ -113,22 +130,22 @@
       
       actionFigureSvg = `
         <!-- Fatter Running Silhouette -->
-        <circle cx="112" cy="40" r="12" fill="rgba(255,255,255,0.2)" stroke="${gear.accessories !== '-' ? '#bdc3c7' : 'rgba(255,255,255,0.35)'}" stroke-width="2" />
-        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.2)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         
         <!-- Arms -->
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.3)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.3)'}" stroke-width="10" stroke-linecap="round" />
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="6" stroke-linecap="round" />
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
         
         <!-- Legs -->
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.3)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
         
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.3)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else {
       headX = 100; headY = 42;
@@ -150,24 +167,24 @@
         <!-- Hiking poles -->
         <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
         <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
-
+ 
         <!-- Fatter Hiker Silhouette -->
-        <circle cx="100" cy="42" r="12" fill="rgba(255,255,255,0.2)" stroke="${gear.accessories !== '-' ? '#bdc3c7' : 'rgba(255,255,255,0.35)'}" stroke-width="2" />
-        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.2)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         
         <!-- Arms -->
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.3)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.3)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         
         <!-- Legs -->
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.3)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
         
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.3)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.2)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     }
 
@@ -179,7 +196,10 @@
     let dogSvg = '';
     if (gear.dog && gear.dog !== '-') {
       dogSvg = `
-        <g transform="translate(45, 115)">
+        <!-- Separated Dog Frame -->
+        <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+        <!-- Scaled up Dog Shape -->
+        <g transform="translate(15, 118) scale(1.65)">
           <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
           <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
           <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
@@ -209,7 +229,17 @@
         <circle cx="${legX}" cy="${legY}" r="6" class="preview-hotspot hs-bottom" data-layer="bottom"/>
         <circle cx="${footLeftX - 1}" cy="${footLeftY - 6}" r="6" class="preview-hotspot hs-socks" data-layer="socks"/>
         <circle cx="${footRightX}" cy="${footRightY}" r="6" class="preview-hotspot hs-shoes" data-layer="shoes"/>
-        ${gear.dog !== '-' ? `<circle cx="65" cy="137" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+        ${gear.dog !== '-' ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+        <text x="${headX}" y="${headY - 16}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🧢')}</text>
+        <text x="${torsoX + 22}" y="${torsoY - 5}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="active" style="opacity: ${gear.active !== '-' ? '1' : '0.22'};">${getGearIcon(gear.active, '👕')}</text>
+        <text x="${backX - 22}" y="${backY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="static" style="opacity: ${gear.static !== '-' ? '1' : '0.22'};">${getGearIcon(gear.static, '🧥')}</text>
+        <text x="${torsoX + 28}" y="${torsoY + 12}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shell" style="opacity: ${gear.shell !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shell, '🛡️')}</text>
+        <text x="${handX - 18}" y="${handY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="gloves" style="opacity: ${gear.gloves !== '-' ? '1' : '0.22'};">${getGearIcon(gear.gloves, '🧤')}</text>
+        <text x="${legX + 20}" y="${legY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bottom" style="opacity: ${gear.bottom !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bottom, '👖')}</text>
+        <text x="${footLeftX - 19}" y="${footLeftY - 6}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="socks" style="opacity: ${gear.socks !== '-' ? '1' : '0.22'};">${getGearIcon(gear.socks, '🧦')}</text>
+        <text x="${footRightX + 18}" y="${footRightY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shoes" style="opacity: ${gear.shoes !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shoes, '👟')}</text>
+        ${gear.dog !== '-' ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
       </svg>
     `;
   }
@@ -267,6 +297,20 @@
       styleSheet.textContent = `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes scaleUp { from { transform: scale(0.9) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes pulseActive {
+          0% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+          50% {
+            r: 7.5px;
+            filter: drop-shadow(0 0 6px rgba(46,204,113,0.9));
+          }
+          100% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+        }
         .preview-hotspot {
           fill: #3498db;
           stroke: #fff;
@@ -275,11 +319,27 @@
           transition: all 0.2s ease;
           filter: drop-shadow(0 0 3px rgba(52,152,219,0.5));
         }
+        .preview-hotspot.active-hotspot {
+          fill: #2ecc71;
+          filter: drop-shadow(0 0 3px rgba(46,204,113,0.6));
+          animation: pulseActive 2s infinite ease-in-out;
+        }
         .preview-hotspot:hover {
           fill: #f1c40f;
           stroke-width: 2px;
           r: 8px;
           filter: drop-shadow(0 0 6px rgba(241,196,15,0.8));
+          animation: none;
+        }
+        .preview-icon-label {
+          cursor: pointer;
+          transition: all 0.2s ease;
+          user-select: none;
+          font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif;
+        }
+        .preview-icon-label:hover {
+          font-size: 19px !important;
+          filter: drop-shadow(0 0 4px rgba(241,196,15,0.8));
         }
         .preview-tooltip {
           position: absolute;
@@ -386,7 +446,25 @@
     actionCloseBtn.style.fontWeight = '700';
     actionCloseBtn.style.cursor = 'pointer';
     actionCloseBtn.style.transition = 'all 0.15s ease';
-    actionCloseBtn.onclick = () => { overlay.remove(); };
+    const tooltip = document.createElement('div');
+    tooltip.className = 'preview-tooltip';
+    document.body.appendChild(tooltip);
+    
+    function closePreview() {
+      overlay.remove();
+      tooltip.remove();
+      window.removeEventListener('keydown', handleKeyDown);
+    }
+    
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        closePreview();
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown);
+
+    actionCloseBtn.onclick = () => { closePreview(); };
     actionCloseBtn.onmouseover = () => {
       actionCloseBtn.style.background = 'rgba(255,255,255,0.1)';
       actionCloseBtn.style.color = '#fff';
@@ -407,16 +485,11 @@
     // Backdrop click close behavior
     overlay.onclick = (e) => {
       if (e.target === overlay) {
-        overlay.remove();
-        tooltip.remove();
+        closePreview();
       }
     };
     
     document.body.appendChild(overlay);
-    
-    const tooltip = document.createElement('div');
-    tooltip.className = 'preview-tooltip';
-    document.body.appendChild(tooltip);
     
     const gearMeta = isSleep ? {
       tent: { label: 'Shelter', icon: '⛺' },
@@ -459,10 +532,13 @@
       const info = gearMeta[layerKey];
       const val = gear[layerKey];
       
+      if (val && val !== '-') {
+        hs.classList.add('active-hotspot');
+      }
+      
       hs.onclick = (e) => {
         e.stopPropagation();
-        overlay.remove();
-        tooltip.remove();
+        closePreview();
         const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
         if (onHotspotClick) {
           onHotspotClick(apiLayerKey);
