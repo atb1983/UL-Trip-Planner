@@ -870,6 +870,9 @@ function getAllGearItems() {
  */
 function getGearLibraryFull() {
   try {
+    if (typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
+      return STATIC_PACK_DATA;
+    }
     const files = DriveApp.getFilesByName("atb1983's Pack.csv");
     let masterGear = [];
     if (files.hasNext()) {
@@ -885,6 +888,12 @@ function getGearLibraryFull() {
 
     const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
     const findIdx = (keys, defaultIdx) => {
+      // Try exact matches first
+      for (const k of keys) {
+        const exactIdx = headers.indexOf(k);
+        if (exactIdx !== -1) return exactIdx;
+      }
+      // Fall back to partial matches
       const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
       return idx !== -1 ? idx : defaultIdx;
     };
@@ -899,7 +908,7 @@ function getGearLibraryFull() {
     const idxIcon = findIdx(["icon"], 6);
     const idxDesc = findIdx(["desc", "description"], 7);
     const idxTemp = findIdx(["temp"], 8);
-    const idxImg = findIdx(["image", "img"], 9);
+    const idxImg = findIdx(["image", "img", "imageurl"], 9);
 
     return masterGear.slice(1).map(row => {
       const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
@@ -919,7 +928,7 @@ function getGearLibraryFull() {
     }).filter(i => !!i.name);
   } catch (e) {
     console.error("Failed to fetch rich gear library:", e.message);
-    return [];
+    throw e;
   }
 }
 
@@ -1059,7 +1068,10 @@ function getAllGearHtml() {
     return Componnent_AllGearManager.render(items);
   } catch (e) {
     console.error("All Gear Manager HTML Gen Error:", e);
-    return `<div style="padding:20px; color:#ff7675;">Failed to generate gear library view.</div>`;
+    return `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">
+      Failed to generate gear library view.<br>
+      <span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${e.message}</span>
+    </div>`;
   }
 }
 
