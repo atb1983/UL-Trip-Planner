@@ -1068,7 +1068,7 @@ function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
 function getAllGearHtml() {
   try {
     const items = getGearLibraryFull();
-    return Componnent_AllGearManager.render(items);
+    return Component_AllGearManager.render(items);
   } catch (e) {
     console.error("All Gear Manager HTML Gen Error:", e);
     return `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">
@@ -1981,4 +1981,164 @@ function toggleGearConsumableServer(itemName) {
 
 function deleteGearItemServer(itemName) {
   return modifyGearLibraryCsv(itemName, 'delete');
+}
+
+function editGearItemServer(originalItemName, updatedItem) {
+  try {
+    let files;
+    try {
+      files = DriveApp.getFilesByName("atb1983's Pack.csv");
+    } catch (driveErr) {
+      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
+    }
+    if (!files.hasNext()) {
+      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
+    }
+    const csvFile = files.next();
+    const csvContent = csvFile.getBlob().getDataAsString();
+    const parsed = Utilities.parseCsv(csvContent);
+    if (parsed.length < 1) {
+      throw new Error("CSV file is empty.");
+    }
+
+    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
+    const findIdxOrCreate = (keys, defaultHeaderName) => {
+      for (const k of keys) {
+        const exactIdx = headers.indexOf(k);
+        if (exactIdx !== -1) return exactIdx;
+      }
+      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      if (idx !== -1) return idx;
+      // create it
+      headers.push(defaultHeaderName);
+      parsed[0].push(defaultHeaderName);
+      return headers.length - 1;
+    };
+
+    const idxName = findIdxOrCreate(["name", "item"], "Item");
+    const idxDisplay = findIdxOrCreate(["display"], "Display Name");
+    const idxWeight = findIdxOrCreate(["weight"], "Weight");
+    const idxCategory = findIdxOrCreate(["category", "cat"], "Category");
+    const idxBrand = findIdxOrCreate(["brand"], "Brand");
+    const idxConsumable = findIdxOrCreate(["consumable"], "Consumable");
+    const idxWorn = findIdxOrCreate(["worn"], "Worn");
+    const idxDesc = findIdxOrCreate(["desc", "description"], "Description");
+    const idxImg = findIdxOrCreate(["image", "img", "imageurl"], "Image URL");
+    const idxPrice = findIdxOrCreate(["price"], "Price");
+
+    let found = false;
+    for (let i = 1; i < parsed.length; i++) {
+      const row = parsed[i];
+      while (row.length < headers.length) {
+        row.push("");
+      }
+      const rowName = (row[idxName] || "").toString().trim();
+      if (rowName.toLowerCase() === originalItemName.toLowerCase()) {
+        row[idxName] = updatedItem.name;
+        if (idxDisplay !== -1) row[idxDisplay] = updatedItem.displayName || "";
+        if (idxWeight !== -1) row[idxWeight] = updatedItem.weight;
+        if (idxCategory !== -1) row[idxCategory] = updatedItem.category;
+        if (idxBrand !== -1) row[idxBrand] = updatedItem.brand || "";
+        if (idxConsumable !== -1) row[idxConsumable] = updatedItem.isConsumable ? "TRUE" : "FALSE";
+        if (idxWorn !== -1) row[idxWorn] = updatedItem.isWorn ? "TRUE" : "FALSE";
+        if (idxDesc !== -1) row[idxDesc] = updatedItem.desc || "";
+        if (idxImg !== -1) row[idxImg] = updatedItem.imgUrl || "";
+        if (idxPrice !== -1) row[idxPrice] = updatedItem.price || "";
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      throw new Error("Item not found in CSV.");
+    }
+
+    const newCsvString = stringifyCsvDataHelper(parsed);
+    csvFile.setContent(newCsvString);
+
+    // Invalidate Cache
+    const cache = CacheService.getScriptCache();
+    const newTs = Date.now().toString();
+    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+
+    return { success: true };
+  } catch (e) {
+    console.error("editGearItemServer error:", e.message);
+    throw e;
+  }
+}
+
+function bulkModifyGearLibraryCsvServer(itemNames, action) {
+  try {
+    let files;
+    try {
+      files = DriveApp.getFilesByName("atb1983's Pack.csv");
+    } catch (driveErr) {
+      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
+    }
+    if (!files.hasNext()) {
+      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
+    }
+    const csvFile = files.next();
+    const csvContent = csvFile.getBlob().getDataAsString();
+    const parsed = Utilities.parseCsv(csvContent);
+    if (parsed.length < 1) {
+      throw new Error("CSV file is empty.");
+    }
+
+    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
+    let idxWorn = headers.indexOf("worn");
+    if (idxWorn === -1 && action === 'worn') {
+      headers.push("worn");
+      parsed[0].push("worn");
+      idxWorn = headers.length - 1;
+    }
+    let idxConsumable = headers.indexOf("consumable");
+    if (idxConsumable === -1 && action === 'consumable') {
+      headers.push("consumable");
+      parsed[0].push("consumable");
+      idxConsumable = headers.length - 1;
+    }
+    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
+    if (idxName === -1) {
+      throw new Error("Could not find item or name column in CSV.");
+    }
+
+    const namesSet = new Set(itemNames.map(n => n.toLowerCase().trim()));
+    let modifiedRows = [];
+    modifiedRows.push(parsed[0]); // Header row
+
+    for (let i = 1; i < parsed.length; i++) {
+      const row = parsed[i];
+      while (row.length < headers.length) {
+        row.push("");
+      }
+      const rowName = (row[idxName] || "").toString().trim();
+      if (namesSet.has(rowName.toLowerCase())) {
+        if (action === 'delete') {
+          continue; // skip row
+        } else if (action === 'worn') {
+          const currentVal = (row[idxWorn] || "").toString().toUpperCase() === "TRUE";
+          row[idxWorn] = (!currentVal).toString().toUpperCase();
+        } else if (action === 'consumable') {
+          const currentVal = (row[idxConsumable] || "").toString().toUpperCase() === "TRUE";
+          row[idxConsumable] = (!currentVal).toString().toUpperCase();
+        }
+      }
+      modifiedRows.push(row);
+    }
+
+    const newCsvString = stringifyCsvDataHelper(modifiedRows);
+    csvFile.setContent(newCsvString);
+
+    // Invalidate Cache
+    const cache = CacheService.getScriptCache();
+    const newTs = Date.now().toString();
+    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+
+    return { success: true };
+  } catch (e) {
+    console.error("bulkModifyGearLibraryCsvServer error:", e.message);
+    throw e;
+  }
 }

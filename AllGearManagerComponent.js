@@ -1,7 +1,7 @@
 /**
  * Component_AllGearManager: Encapsulates the UI logic for rendering the Master Gear Library table.
  */
-const Componnent_AllGearManager = {
+const Component_AllGearManager = {
   /**
    * Renders the Master Gear Library table.
    * @param {Array<Object>} items - An array of gear library items.
@@ -64,6 +64,9 @@ const Componnent_AllGearManager = {
             data-weight="${item.weight || 0}"
             data-price="${escapeHtmlAttr((item.price || '').toLowerCase())}"
             data-search="${escapeHtmlAttr(searchStr)}">
+          <td class="col-gear-select">
+            <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
+          </td>
           <td class="col-gear-img">${imgCell}</td>
           <td class="col-gear-name">
             <span class="gear-item-name-text">${item.name}</span>
@@ -78,6 +81,7 @@ const Componnent_AllGearManager = {
             <div class="action-buttons-wrap">
               <button class="action-btn btn-worn ${wornClass}" onclick="window.globalToggleGearWorn('${cleanName}', this, event)" title="Mark as Worn (👕)">👕</button>
               <button class="action-btn btn-cons ${consClass}" onclick="window.globalToggleGearConsumable('${cleanName}', this, event)" title="Mark as Consumable (🍶)">🍶</button>
+              <button class="action-btn btn-edit" onclick="window.globalShowEditGearModal('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
               <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
             </div>
           </td>
@@ -89,7 +93,7 @@ const Componnent_AllGearManager = {
       <div class="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Master Gear Library:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items and view details. Click on any thumbnail image to see a larger view.
+          <b>Master Gear Library:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
         </div>
       </div>
       <div class="agm-toolbar">
@@ -102,6 +106,13 @@ const Componnent_AllGearManager = {
           </div>
           <div class="agm-stats-wrap">
             <button id="agm-clear-filters" class="agm-clear-btn hidden" onclick="window.globalClearAllGearFilters()" title="Clear all filters">✕ Clear Filters</button>
+            
+            <!-- Weight Unit Selector -->
+            <div class="agm-unit-toggle">
+              <button id="agm-unit-g" class="agm-unit-btn" onclick="window.globalSetWeightUnit('g')" title="Grams">g</button>
+              <button id="agm-unit-oz" class="agm-unit-btn" onclick="window.globalSetWeightUnit('oz')" title="Ounces">oz</button>
+            </div>
+
             <div class="agm-font-adjust">
               <button class="agm-font-btn font-dec" onclick="window.globalAdjustGearTableFont(-1)" title="Decrease font size">A−</button>
               <button class="agm-font-btn font-inc" onclick="window.globalAdjustGearTableFont(1)" title="Increase font size">A+</button>
@@ -113,21 +124,28 @@ const Componnent_AllGearManager = {
             <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
           </div>
         </div>
+
+        <!-- Bulk Action Bar -->
+        <div id="agm-bulk-bar" class="agm-bulk-bar hidden">
+          <span id="agm-bulk-count" class="agm-bulk-count">0 items selected</span>
+          <button class="agm-bulk-btn bulk-worn" onclick="window.globalBulkAction('worn')" title="Toggle Worn for selected">👕 Toggle Worn</button>
+          <button class="agm-bulk-btn bulk-cons" onclick="window.globalBulkAction('consumable')" title="Toggle Consumable for selected">🍶 Toggle Consumable</button>
+          <button class="agm-bulk-btn bulk-delete" onclick="window.globalBulkAction('delete')" title="Delete selected">🗑️ Delete Selected</button>
+        </div>
       </div>
 
       <div class="gear-manager-container">
         <table class="gear-table">
           <thead>
             <tr>
+              <th class="col-gear-select"><input type="checkbox" id="agm-select-all" onclick="window.globalToggleSelectAllGear(this)"></th>
               <th class="col-gear-img">📷 Img</th>
               <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
                 <div class="header-title-wrap">
                   <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
                   <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-name" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
                   </div>
                 </div>
               </th>
@@ -136,9 +154,7 @@ const Componnent_AllGearManager = {
                   <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
                   <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-brand" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <input type="text" id="header-filter-brand" placeholder="Filter brand..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
                   </div>
                 </div>
               </th>
@@ -147,9 +163,7 @@ const Componnent_AllGearManager = {
                   <span>📂 Category <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
                   <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-category" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
                   </div>
                 </div>
               </th>
@@ -158,9 +172,11 @@ const Componnent_AllGearManager = {
                   <span>⚖️ Weight <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-weight" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('weight', event)" title="Filter Weight">🔍</button>
                   <div id="popover-filter-weight" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-weight" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <div class="range-filter-row">
+                      <input type="number" id="header-filter-weight-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+                      <span>-</span>
+                      <input type="number" id="header-filter-weight-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+                    </div>
                   </div>
                 </div>
               </th>
@@ -169,9 +185,11 @@ const Componnent_AllGearManager = {
                   <span>💵 Price <span class="sort-indicator">⇅</span></span>
                   <button id="trigger-filter-price" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('price', event)" title="Filter Price">🔍</button>
                   <div id="popover-filter-price" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-price" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <div class="range-filter-row">
+                      <input type="number" id="header-filter-price-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+                      <span>-</span>
+                      <input type="number" id="header-filter-price-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+                    </div>
                   </div>
                 </div>
               </th>
@@ -180,9 +198,7 @@ const Componnent_AllGearManager = {
                   <span>📝 Description</span>
                   <button id="trigger-filter-desc" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('desc', event)" title="Filter Description">🔍</button>
                   <div id="popover-filter-desc" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-desc" class="header-filter-select" onchange="window.globalFilterGearTable(); window.globalCloseAllHeaderPopovers();">
-                      <option value="">All</option>
-                    </select>
+                    <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
                   </div>
                 </div>
               </th>
@@ -190,16 +206,15 @@ const Componnent_AllGearManager = {
             </tr>
           </thead>
           <tbody>${rows}</tbody>
-          <tr class="gear-empty-state" style="display:none;"><td colspan="8" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
+          <tr class="gear-empty-state" style="display:none;"><td colspan="9" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
         </table>
       </div>
     `;
   }
 };
 
-// Aliasing the typo class to the correct spelling just in case
-const Component_AllGearManager = Componnent_AllGearManager;
+// Exporting clean component name
 if (typeof global !== 'undefined') {
-  global.Componnent_AllGearManager = Componnent_AllGearManager;
   global.Component_AllGearManager = Component_AllGearManager;
 }
+
