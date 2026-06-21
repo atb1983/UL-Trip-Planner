@@ -62,38 +62,24 @@
     }
 
     const searchInput = doc.getElementById('gear-search');
-    const categorySelect = doc.getElementById('filter-gear-category');
-    const brandSelect = doc.getElementById('filter-gear-brand');
-
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
-    const selectedCategory = (categorySelect?.value || '').toLowerCase();
-    const selectedBrand = (brandSelect?.value || '').toLowerCase();
 
     // Persist filters in localStorage
     localStorage.setItem('agm-filter-search', query);
-    localStorage.setItem('agm-filter-category', selectedCategory);
-    localStorage.setItem('agm-filter-brand', selectedBrand);
 
-    const rows = doc.querySelectorAll('.gear-row');
+    const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
 
     rows.forEach(row => {
       const searchText = row.getAttribute('data-search') || '';
-      const rowCategory = row.getAttribute('data-category') || '';
-      const rowBrand = row.getAttribute('data-brand') || '';
-
-      const matchSearch = !query || searchText.includes(query);
-      const matchCategory = !selectedCategory || rowCategory === selectedCategory;
-      const matchBrand = !selectedBrand || rowBrand === selectedBrand;
-
-      const isVisible = matchSearch && matchCategory && matchBrand;
+      const isVisible = !query || searchText.includes(query);
       row.style.display = isVisible ? '' : 'none';
       if (isVisible) visibleCount++;
     });
 
     const clearBtn = doc.getElementById('agm-clear-filters');
     if (clearBtn) {
-      const hasActiveFilters = !!query || !!selectedCategory || !!selectedBrand;
+      const hasActiveFilters = !!query;
       clearBtn.classList.toggle('hidden', !hasActiveFilters);
     }
 
@@ -123,12 +109,7 @@
     }
 
     const searchInput = doc.getElementById('gear-search');
-    const categorySelect = doc.getElementById('filter-gear-category');
-    const brandSelect = doc.getElementById('filter-gear-brand');
-
     if (searchInput) searchInput.value = '';
-    if (categorySelect) categorySelect.value = '';
-    if (brandSelect) brandSelect.value = '';
 
     window.globalFilterGearTable();
   };
@@ -144,16 +125,9 @@
     }
 
     const searchInput = doc.getElementById('gear-search');
-    const categorySelect = doc.getElementById('filter-gear-category');
-    const brandSelect = doc.getElementById('filter-gear-brand');
-
     const cachedSearch = localStorage.getItem('agm-filter-search') || '';
-    const cachedCategory = localStorage.getItem('agm-filter-category') || '';
-    const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
 
     if (searchInput) searchInput.value = cachedSearch;
-    if (categorySelect) categorySelect.value = cachedCategory;
-    if (brandSelect) brandSelect.value = cachedBrand;
 
     // Apply restored filters
     window.globalFilterGearTable();
@@ -202,7 +176,7 @@
     const tbody = doc.querySelector('.gear-table tbody');
     if (!tbody) return;
 
-    const rows = Array.from(tbody.querySelectorAll('.gear-row'));
+    const rows = Array.from(tbody.querySelectorAll('.agm-gear-row'));
     const isAsc = !gearSortDirection[colClass];
     gearSortDirection[colClass] = isAsc;
 
@@ -490,46 +464,16 @@
     color: #ccc !important;
   }
 
-  .agm-bottom-row {
-    justify-content: flex-start !important;
-    gap: 20px !important;
-  }
-
-  .agm-filter-group {
-    display: flex !important;
-    align-items: center !important;
-    gap: 8px !important;
-  }
-
-  .agm-filter-label {
-    font-size: 12px !important;
-    color: #999 !important;
-    font-weight: 500 !important;
-  }
-
-  .agm-filter-group select {
-    background: rgba(0, 0, 0, 0.25) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    color: #ddd !important;
-    padding: 6px 12px !important;
-    border-radius: 8px !important;
-    outline: none !important;
-    font-size: 12px !important;
-    transition: all 0.2s ease !important;
-    cursor: pointer !important;
-  }
-
-  .agm-filter-group select:focus {
-    border-color: var(--agm-primary) !important;
-    color: #fff !important;
-  }
 
   /* ── Gear Table ── */
   .gear-manager-container {
     border: 1px solid var(--agm-border) !important;
     border-radius: 12px !important;
-    overflow-x: auto !important;
-    background: rgba(0, 0, 0, 0.1) !important;
+    max-height: calc(100vh - 240px) !important; /* Fixed viewport height */
+    overflow-y: auto !important; /* Scroll body vertically */
+    overflow-x: auto !important; /* Support horizontal overflow if resizing */
+    background: rgba(10, 15, 30, 0.4) !important;
+    position: relative !important;
   }
 
   .gear-table {
@@ -539,40 +483,68 @@
     font-family: 'Inter', sans-serif;
     font-size: var(--table-font-size, 12px) !important;
     color: #e0e0e0 !important;
+    table-layout: fixed !important; /* Strictly lock columns */
   }
 
   .gear-table th {
-    background: rgba(255, 255, 255, 0.03) !important;
+    position: sticky !important;
+    top: -1px !important;
+    z-index: 10 !important;
+    background: #0f1423 !important; /* Solid background matching dark theme */
     color: #94a3b8 !important;
     font-weight: 600 !important;
     padding: 12px 14px !important;
-    border-bottom: 1px solid var(--agm-border) !important;
+    border-bottom: 2px solid var(--agm-border) !important;
     user-select: none !important;
     transition: background 0.2s ease !important;
+    box-shadow: inset 0 -1px 0 var(--agm-border); /* Solid bottom border separation */
   }
 
   .gear-table th:hover {
-    background: rgba(255, 255, 255, 0.06) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
     color: #fff !important;
   }
 
   .gear-table td {
-    padding: 10px 14px !important;
+    padding: 12px 14px !important;
     border-bottom: 1px solid var(--agm-border) !important;
     vertical-align: middle !important;
+    background: #0b1021; /* Keeps backdrop solid under sticky headers */
   }
 
-  .gear-row {
+  .agm-gear-row {
     transition: all 0.2s ease !important;
+    display: table-row !important; /* Force correct table layout */
   }
 
-  .gear-row:hover {
+  .agm-gear-row:hover td {
     background: rgba(255, 255, 255, 0.02) !important;
   }
 
+  /* Strict Column Width Allocations */
   .col-gear-img {
-    width: 60px !important;
+    width: 65px !important;
     text-align: center !important;
+  }
+
+  .col-gear-brand {
+    width: 110px !important;
+  }
+
+  .col-gear-name {
+    width: 240px !important;
+  }
+
+  .col-gear-category {
+    width: 130px !important;
+  }
+
+  .col-gear-weight {
+    width: 90px !important;
+  }
+
+  .col-gear-desc {
+    width: auto !important; /* description takes the remaining space */
   }
 
   .gear-img-container {
@@ -623,6 +595,10 @@
     font-weight: 500 !important;
     font-size: 11px !important;
     display: inline-block !important;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .badge-category {
@@ -635,6 +611,10 @@
     font-size: 11px !important;
     display: inline-block !important;
     text-transform: capitalize !important;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .badge-weight {
@@ -651,6 +631,10 @@
   .gear-item-name-text {
     font-weight: 600 !important;
     color: #fff !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    display: block;
+    line-height: 1.3;
   }
 
   .gear-display-name {
@@ -659,11 +643,14 @@
   }
 
   .gear-desc-text {
-    max-width: 280px !important;
-    white-space: nowrap !important;
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
     overflow: hidden !important;
-    text-overflow: ellipsis !important;
     opacity: 0.65 !important;
+    line-height: 1.4 !important;
+    word-break: break-word !important;
   }
 
   .sort-indicator {
