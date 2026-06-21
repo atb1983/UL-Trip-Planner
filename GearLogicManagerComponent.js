@@ -21,9 +21,15 @@ const GearLogicManagerComponent = {
       const match = UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
       return match ? match.val : 'any';
     }
+    function getTempIconFromLabel(label) {
+      const match = UNIFIED_TEMP_RANGES.find(tr => tr.label === label);
+      return match ? match.i : '🌡️';
+    }
     const getStylesForTemp = (temp) => {
       const val = getTempValueFromLabel(temp);
-      return getTempStyles(val);
+      const styles = getTempStyles(val);
+      styles.icon = getTempIconFromLabel(temp);
+      return styles;
     };
 
     const getActivityStyles = (activity) => {
@@ -89,9 +95,35 @@ const GearLogicManagerComponent = {
       return isWorn ? '👕' : '🎒';
     };
 
+    const getUniqueItemsForCol = (key, overrideKey = key) => {
+      const items = new Set();
+      rules.forEach(r => {
+        const val = r[key] || '';
+        const overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey] : null;
+        const activeVal = (overriddenVal || val).replace(/<[^>]*>?/gm, '').trim();
+        if (activeVal && activeVal !== "-") {
+          activeVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).forEach(token => {
+            const trimmed = token.trim();
+            if (trimmed) items.add(trimmed);
+          });
+        }
+      });
+      return [...items].sort();
+    };
+
     const uniqueActivities = [...new Set(rules.map(r => r.activity))].sort();
     const uniqueTemps = [...new Set(rules.map(r => r.temp))].sort();
     const uniqueModes = [...new Set(rules.map(r => r.loadout))].sort();
+
+    const uniqueActiveItems = getUniqueItemsForCol('active');
+    const uniqueStaticItems = getUniqueItemsForCol('static');
+    const uniqueShellItems = getUniqueItemsForCol('shell');
+    const uniqueBottomItems = getUniqueItemsForCol('bottom');
+    const uniqueSocksItems = getUniqueItemsForCol('socks');
+    const uniqueShoesItems = getUniqueItemsForCol('shoes');
+    const uniqueGlovesItems = getUniqueItemsForCol('gloves');
+    const uniqueAccItems = getUniqueItemsForCol('accessories');
+    const uniqueDogItems = getUniqueItemsForCol('dog', 'dogActive');
 
     const renderCell = (r, catKey, overrideKey) => {
       if (!overrideKey) overrideKey = catKey;
@@ -201,18 +233,63 @@ const GearLogicManagerComponent = {
               <th class="col-temp">
                 <select id="filter-temp" onchange="window.globalFilterLogicTable()">
                   <option value="">🌡️ Temp</option>
-                  ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${t}</option>`).join('')}
+                  ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
                 </select>
               </th>
-              <th class="col-active">Active Layer 🏃</th>
-              <th class="col-static">Carry Layer ⛺</th>
-              <th class="col-shell">Shell 🛡️</th>
-              <th class="col-bottom">Bottoms 👖</th>
-              <th class="col-socks">Socks 🧦</th>
-              <th class="col-shoes">Shoes 👟</th>
-              <th class="col-gloves">Gloves 🧤</th>
-              <th class="col-acc">Accessories</th>
-              <th class="col-dog">Dog Gear 🐕</th>
+              <th class="col-active">
+                <select id="filter-active" onchange="window.globalFilterLogicTable()">
+                  <option value="">🏃 Active</option>
+                  ${uniqueActiveItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'active')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-static">
+                <select id="filter-static" onchange="window.globalFilterLogicTable()">
+                  <option value="">⛺ Carry</option>
+                  ${uniqueStaticItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'static')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-shell">
+                <select id="filter-shell" onchange="window.globalFilterLogicTable()">
+                  <option value="">🛡️ Shell</option>
+                  ${uniqueShellItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shell')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-bottom">
+                <select id="filter-bottom" onchange="window.globalFilterLogicTable()">
+                  <option value="">👖 Bottoms</option>
+                  ${uniqueBottomItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bottom')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-socks">
+                <select id="filter-socks" onchange="window.globalFilterLogicTable()">
+                  <option value="">🧦 Socks</option>
+                  ${uniqueSocksItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'socks')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-shoes">
+                <select id="filter-shoes" onchange="window.globalFilterLogicTable()">
+                  <option value="">👟 Shoes</option>
+                  ${uniqueShoesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shoes')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-gloves">
+                <select id="filter-gloves" onchange="window.globalFilterLogicTable()">
+                  <option value="">🧤 Gloves</option>
+                  ${uniqueGlovesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'gloves')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-acc">
+                <select id="filter-acc" onchange="window.globalFilterLogicTable()">
+                  <option value="">🎒 Acc</option>
+                  ${uniqueAccItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
+                </select>
+              </th>
+              <th class="col-dog">
+                <select id="filter-dog" onchange="window.globalFilterLogicTable()">
+                  <option value="">🐕 Dog</option>
+                  ${uniqueDogItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
+                </select>
+              </th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
