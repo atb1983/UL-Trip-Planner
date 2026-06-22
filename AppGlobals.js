@@ -870,126 +870,10 @@ function getAllGearItems() {
  */
 function getGearLibraryFull() {
   try {
-    let masterGear = [];
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      try {
-        const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear?category=Master%20Gear`, {
-          method: "get",
-          headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-          muteHttpExceptions: true
-        });
-        if (response.getResponseCode() === 200) {
-          const data = JSON.parse(response.getContentText());
-          if (Array.isArray(data) && data.length > 1) {
-            masterGear = data;
-          }
-        }
-      } catch (mongoErr) {
-        console.warn("MongoDB read failed in getGearLibraryFull: " + mongoErr.message);
-      }
-    } else {
-      try {
-        const files = DriveApp.getFilesByName("atb1983's Pack.csv");
-        if (files.hasNext()) {
-          const csvFile = files.next();
-          const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
-          if (csvData && csvData.length > 1) masterGear = csvData;
-        }
-      } catch (driveErr) {
-        console.warn("DriveApp read failed: " + driveErr.message);
-      }
-    }
-
-    if (masterGear.length === 0) {
-      if (typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
-        return STATIC_PACK_DATA.map(item => {
-          const markedAsWeightType = item.markedAsWeightType !== undefined 
-            ? parseInt(item.markedAsWeightType, 10) || 0 
-            : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0));
-          return {
-            brand: item.brand || "",
-            category: item.category || "Other",
-            description: item.description || item.desc || "",
-            imageUrl: item.imageUrl || item.imgUrl || "",
-            item: item.item || item.name || "",
-            listSubtitle: item.listSubtitle || item.displayName || "",
-            listTitle: item.listTitle || "",
-            markedAsWeightType: markedAsWeightType,
-            price: item.price !== undefined ? item.price.toString() : (item.tempRange !== undefined ? item.tempRange.toString() : ""),
-            quantity: item.quantity !== undefined ? item.quantity : 1,
-            unit: item.unit || "g",
-            url: item.url || "",
-            weight: item.weight || 0,
-            
-            // Legacy aliases
-            name: item.item || item.name || "",
-            displayName: item.listSubtitle || item.displayName || "",
-            desc: item.description || item.desc || "",
-            imgUrl: item.imageUrl || item.imgUrl || "",
-            isWorn: markedAsWeightType === 1,
-            isConsumable: markedAsWeightType === 2
-          };
-        });
-      }
-      return [];
-    }
-
-    const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
-    const findIdx = (keys) => {
-      const lowerKeys = keys.map(k => k.toLowerCase());
-      return headers.findIndex(h => lowerKeys.includes(h));
-    };
-
-    const idxBrand = findIdx(["brand"]);
-    const idxCategory = findIdx(["category"]);
-    const idxDescription = findIdx(["description", "desc"]);
-    const idxImageUrl = findIdx(["imageurl", "imageUrl", "img", "image"]);
-    const idxItem = findIdx(["item", "name"]);
-    const idxListSubtitle = findIdx(["listsubtitle", "listSubtitle", "displayname", "display"]);
-    const idxListTitle = findIdx(["listtitle", "listTitle"]);
-    const idxMarkedAsWeightType = findIdx(["markedasweighttype", "markedAsWeightType"]);
-    const idxPrice = findIdx(["price"]);
-    const idxQuantity = findIdx(["quantity"]);
-    const idxUnit = findIdx(["unit"]);
-    const idxUrl = findIdx(["url"]);
-    const idxWeight = findIdx(["weight"]);
-    const idxBestForTemp = findIdx(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"]);
-    const idxBestForActivity = findIdx(["bestforactivity", "bestForActivity", "activity"]);
-
-    return masterGear.slice(1).map(row => {
-      const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
-      const weightTypeVal = idxMarkedAsWeightType !== -1 && row[idxMarkedAsWeightType] !== "" ? parseInt(row[idxMarkedAsWeightType], 10) || 0 : 0;
-      
-      const itemObj = {
-        brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
-        category: idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other",
-        description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
-        imageUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
-        item: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
-        listSubtitle: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
-        listTitle: idxListTitle !== -1 && row[idxListTitle] ? row[idxListTitle].toString().trim() : "",
-        markedAsWeightType: weightTypeVal,
-        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : "",
-        quantity: idxQuantity !== -1 && row[idxQuantity] !== "" ? parseInt(row[idxQuantity], 10) || 1 : 1,
-        unit: idxUnit !== -1 && row[idxUnit] ? row[idxUnit].toString().trim() : "g",
-        url: idxUrl !== -1 && row[idxUrl] ? row[idxUrl].toString().trim() : "",
-        bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
-        bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
-        weight: weightVal,
-        
-        // Legacy aliases
-        name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
-        displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
-        desc: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
-        imgUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
-        isWorn: weightTypeVal === 1,
-        isConsumable: weightTypeVal === 2
-      };
-      return itemObj;
-    }).filter(i => !!i.item);
+    return ServiceRegistry.getGearRepository().getGearLibraryFull();
   } catch (e) {
     console.error("Failed to fetch rich gear library:", e.message);
-    throw e;
+    return ErrorHandler.format(e);
   }
 }
 
@@ -998,28 +882,7 @@ function getGearLibraryFull() {
  */
 function saveCustomItemToLibrary(item) {
   try {
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/add-custom`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify({ item: item }),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      return true;
-    }
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Item Name", "Display Name", "Weight", "Category", "Consumable", "Worn", "Icon", "Description", "Temp Range", "Image URL"]);
-    }
-
-    sheet.appendRow([item.name, item.displayName || '', item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
-    return true;
+    return ServiceRegistry.getGearRepository().saveCustomItem(item);
   } catch (e) {
     console.error("Library sync failed: " + e.message);
     return false;
@@ -1280,8 +1143,8 @@ function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRef
 function confirmAndMigrateToMongo() {
   const ui = SpreadsheetApp.getUi();
   const response = ui.alert('🚀 Confirm Database Migration',
-    'This will push all current data from "Clothing & Activities", "Sleep System", and "Master Gear" to MongoDB.\n\n' +
-    'Ensure your Node.js server and ngrok tunnel are active.\n\nProceed?',
+    'This will push all current data from "Clothing & Activities", "Sleep System", and "Master Gear" directly to MongoDB Atlas.\n\n' +
+    'Ensure your MONGODB_API_KEY and CONFIG.API_CONFIG are configured. Proceed?',
     ui.ButtonSet.YES_NO);
 
   if (response === ui.Button.YES) {
@@ -1304,16 +1167,24 @@ function migrateToMongoDB() {
 
     const rows = sheet.getDataRange().getValues();
     try {
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/seed`, {
+      const payload = {
+        dataSource: CONFIG.API_CONFIG.CLUSTER_NAME || "Cluster0",
+        database: CONFIG.API_CONFIG.DATABASE_NAME || "trip-planner",
+        collection: "sheets",
+        filter: { category: name },
+        update: { $set: { category: name, rows: rows } },
+        upsert: true
+      };
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/action/updateOne`, {
         method: "post",
         contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify({ category: name, rows: rows }),
+        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+        payload: JSON.stringify(payload),
         muteHttpExceptions: true
       });
 
       if (response.getResponseCode() === 200) {
-        log += `✅ ${name}: ${rows.length} rows migrated.\n`;
+        log += `✅ ${name}: ${rows.length} rows migrated directly to Atlas.\n`;
       } else {
         log += `❌ ${name}: Server Error (${response.getContentText().substring(0, 50)}...)\n`;
       }
@@ -1958,89 +1829,7 @@ function getLocationDialogShell() {
  */
 function modifyGearLibraryCsv(itemName, action) {
   try {
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const payload = { itemName: itemName, action: action };
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/action`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      const cache = CacheService.getScriptCache();
-      const newTs = Date.now().toString();
-      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-      return { success: true };
-    }
-
-    let files;
-    try {
-      files = DriveApp.getFilesByName("atb1983's Pack.csv");
-    } catch (driveErr) {
-      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
-    }
-    if (!files.hasNext()) {
-      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
-    }
-    const csvFile = files.next();
-    const csvContent = csvFile.getBlob().getDataAsString();
-    const parsed = Utilities.parseCsv(csvContent);
-    if (parsed.length < 1) {
-      throw new Error("CSV file is empty.");
-    }
-
-    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
-    
-    let idxWeightType = headers.indexOf("markedasweighttype");
-    if (idxWeightType === -1) {
-      headers.push("markedAsWeightType");
-      parsed[0].push("markedAsWeightType");
-      idxWeightType = headers.length - 1;
-    }
-    
-    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
-    if (idxName === -1) {
-      throw new Error("Could not find item or name column in CSV.");
-    }
-
-    let modifiedRows = [];
-    modifiedRows.push(parsed[0]); // Header row
-
-    for (let i = 1; i < parsed.length; i++) {
-      const row = parsed[i];
-      while (row.length < headers.length) {
-        row.push("");
-      }
-      const rowName = (row[idxName] || "").toString().trim();
-      if (rowName.toLowerCase() === itemName.toLowerCase()) {
-        if (action === 'delete') {
-          continue; // skip row
-        } else if (action === 'worn') {
-          const currentVal = parseInt(row[idxWeightType], 10) || 0;
-          row[idxWeightType] = currentVal === 1 ? 0 : 1;
-        } else if (action === 'consumable') {
-          const currentVal = parseInt(row[idxWeightType], 10) || 0;
-          row[idxWeightType] = currentVal === 2 ? 0 : 2;
-        } else if (action.indexOf('setWeightType:') === 0) {
-          const val = parseInt(action.substring(14), 10) || 0;
-          row[idxWeightType] = val;
-        }
-      }
-      modifiedRows.push(row);
-    }
-
-    const newCsvString = stringifyCsvDataHelper(modifiedRows);
-    csvFile.setContent(newCsvString);
-
-    // Invalidate Cache
-    const cache = CacheService.getScriptCache();
-    const newTs = Date.now().toString();
-    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-
-    return { success: true };
+    return ServiceRegistry.getGearRepository().modifyGearItem(itemName, action);
   } catch (e) {
     console.error("modifyGearLibraryCsv error:", e.message);
     throw e;
@@ -2077,111 +1866,7 @@ function deleteGearItemServer(itemName) {
 
 function editGearItemServer(originalItemName, updatedItem) {
   try {
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const payload = { originalItemName: originalItemName, updatedItem: updatedItem };
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/edit`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      const cache = CacheService.getScriptCache();
-      const newTs = Date.now().toString();
-      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-      return { success: true };
-    }
-
-    let files;
-    try {
-      files = DriveApp.getFilesByName("atb1983's Pack.csv");
-    } catch (driveErr) {
-      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
-    }
-    if (!files.hasNext()) {
-      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
-    }
-    const csvFile = files.next();
-    const csvContent = csvFile.getBlob().getDataAsString();
-    const parsed = Utilities.parseCsv(csvContent);
-    if (parsed.length < 1) {
-      throw new Error("CSV file is empty.");
-    }
-
-    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
-    const findIdxOrCreate = (keys, defaultHeaderName) => {
-      for (const k of keys) {
-        const exactIdx = headers.indexOf(k);
-        if (exactIdx !== -1) return exactIdx;
-      }
-      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
-      if (idx !== -1) return idx;
-      // create it
-      headers.push(defaultHeaderName);
-      parsed[0].push(defaultHeaderName);
-      return headers.length - 1;
-    };
-
-    const idxBrand = findIdxOrCreate(["brand"], "brand");
-    const idxCategory = findIdxOrCreate(["category"], "category");
-    const idxDescription = findIdxOrCreate(["description", "desc"], "description");
-    const idxImageUrl = findIdxOrCreate(["imageurl", "imageUrl", "img"], "imageUrl");
-    const idxItem = findIdxOrCreate(["item", "name"], "item");
-    const idxListSubtitle = findIdxOrCreate(["listsubtitle", "listSubtitle", "displayname", "display"], "listSubtitle");
-    const idxListTitle = findIdxOrCreate(["listtitle", "listTitle"], "listTitle");
-    const idxMarkedAsWeightType = findIdxOrCreate(["markedasweighttype", "markedAsWeightType"], "markedAsWeightType");
-    const idxPrice = findIdxOrCreate(["price"], "price");
-    const idxQuantity = findIdxOrCreate(["quantity"], "quantity");
-    const idxUnit = findIdxOrCreate(["unit"], "unit");
-    const idxUrl = findIdxOrCreate(["url"], "url");
-    const idxBestForTemp = findIdxOrCreate(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"], "bestForTemp");
-    const idxBestForActivity = findIdxOrCreate(["bestforactivity", "bestForActivity", "activity"], "bestForActivity");
-    const idxWeight = findIdxOrCreate(["weight"], "weight");
-
-    let found = false;
-    for (let i = 1; i < parsed.length; i++) {
-      const row = parsed[i];
-      while (row.length < headers.length) {
-        row.push("");
-      }
-      const rowName = (row[idxItem] || "").toString().trim();
-      if (rowName.toLowerCase() === originalItemName.toLowerCase()) {
-        row[idxBrand] = updatedItem.brand || "";
-        row[idxCategory] = updatedItem.category || "";
-        row[idxDescription] = updatedItem.description || updatedItem.desc || "";
-        row[idxImageUrl] = updatedItem.imageUrl || updatedItem.imgUrl || "";
-        row[idxItem] = updatedItem.item || updatedItem.name || "";
-        row[idxListSubtitle] = updatedItem.listSubtitle || updatedItem.displayName || "";
-        row[idxListTitle] = updatedItem.listTitle || "";
-        row[idxMarkedAsWeightType] = updatedItem.markedAsWeightType !== undefined ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0));
-        row[idxPrice] = updatedItem.price || "";
-        row[idxQuantity] = updatedItem.quantity !== undefined ? updatedItem.quantity : 1;
-        row[idxUnit] = updatedItem.unit || "g";
-        row[idxUrl] = updatedItem.url || "";
-        row[idxBestForTemp] = updatedItem.bestForTemp || "any";
-        row[idxBestForActivity] = updatedItem.bestForActivity || "any";
-        row[idxWeight] = updatedItem.weight;
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      throw new Error("Item not found in CSV.");
-    }
-
-    const newCsvString = stringifyCsvDataHelper(parsed);
-    csvFile.setContent(newCsvString);
-
-    // Invalidate Cache
-    const cache = CacheService.getScriptCache();
-    const newTs = Date.now().toString();
-    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-
-    return { success: true };
+    return ServiceRegistry.getGearRepository().editGearItem(originalItemName, updatedItem);
   } catch (e) {
     console.error("editGearItemServer error:", e.message);
     throw e;
@@ -2190,88 +1875,7 @@ function editGearItemServer(originalItemName, updatedItem) {
 
 function bulkModifyGearLibraryCsvServer(itemNames, action) {
   try {
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const payload = { itemNames: itemNames, action: action };
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/bulk-action`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      const cache = CacheService.getScriptCache();
-      const newTs = Date.now().toString();
-      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-      return { success: true };
-    }
-
-    let files;
-    try {
-      files = DriveApp.getFilesByName("atb1983's Pack.csv");
-    } catch (driveErr) {
-      throw new Error("Authorization Required: Please open Extensions -> Apps Script in the Google Sheet menu and run any function once (e.g., getGearLibraryFull) to authorize Google Drive access permissions.");
-    }
-    if (!files.hasNext()) {
-      throw new Error("Could not find atb1983's Pack.csv on Google Drive.");
-    }
-    const csvFile = files.next();
-    const csvContent = csvFile.getBlob().getDataAsString();
-    const parsed = Utilities.parseCsv(csvContent);
-    if (parsed.length < 1) {
-      throw new Error("CSV file is empty.");
-    }
-
-    const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
-    let idxWeightType = headers.indexOf("markedasweighttype");
-    if (idxWeightType === -1) {
-      headers.push("markedAsWeightType");
-      parsed[0].push("markedAsWeightType");
-      idxWeightType = headers.length - 1;
-    }
-    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
-    if (idxName === -1) {
-      throw new Error("Could not find item or name column in CSV.");
-    }
-
-    const namesSet = new Set(itemNames.map(n => n.toLowerCase().trim()));
-    let modifiedRows = [];
-    modifiedRows.push(parsed[0]); // Header row
-
-    for (let i = 1; i < parsed.length; i++) {
-      const row = parsed[i];
-      while (row.length < headers.length) {
-        row.push("");
-      }
-      const rowName = (row[idxName] || "").toString().trim();
-      if (namesSet.has(rowName.toLowerCase())) {
-        if (action === 'delete') {
-          continue; // skip row
-        } else if (action === 'worn') {
-          const currentVal = parseInt(row[idxWeightType], 10) || 0;
-          row[idxWeightType] = currentVal === 1 ? 0 : 1;
-        } else if (action === 'consumable') {
-          const currentVal = parseInt(row[idxWeightType], 10) || 0;
-          row[idxWeightType] = currentVal === 2 ? 0 : 2;
-        } else if (action.indexOf('setWeightType:') === 0) {
-          const val = parseInt(action.substring(14), 10) || 0;
-          row[idxWeightType] = val;
-        }
-      }
-      modifiedRows.push(row);
-    }
-
-    const newCsvString = stringifyCsvDataHelper(modifiedRows);
-    csvFile.setContent(newCsvString);
-
-    // Invalidate Cache
-    const cache = CacheService.getScriptCache();
-    const newTs = Date.now().toString();
-    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
-
-    return { success: true };
+    return ServiceRegistry.getGearRepository().bulkModifyGear(itemNames, action);
   } catch (e) {
     console.error("bulkModifyGearLibraryCsvServer error:", e.message);
     throw e;
