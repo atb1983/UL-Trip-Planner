@@ -469,6 +469,31 @@
     btnEl.classList.add('active');
   };
 
+  window.globalSelectModalWeightType = function (val, btnEl) {
+    const parent = btnEl.closest('.edit-segment-control-wrapper');
+    if (!parent) return;
+    const hiddenIn = parent.querySelector('#edit-gear-weight-type');
+    if (hiddenIn) hiddenIn.value = val;
+    
+    parent.querySelectorAll('.opt-logic-btn').forEach(btn => {
+      btn.classList.remove('active');
+      btn.style.background = 'rgba(255,255,255,0.02)';
+      btn.style.borderColor = 'rgba(255,255,255,0.08)';
+    });
+    
+    btnEl.classList.add('active');
+    if (val === 0) {
+      btnEl.style.background = 'rgba(52, 152, 219, 0.15)';
+      btnEl.style.borderColor = '#3498db';
+    } else if (val === 1) {
+      btnEl.style.background = 'rgba(46, 204, 113, 0.15)';
+      btnEl.style.borderColor = '#2ecc71';
+    } else if (val === 2) {
+      btnEl.style.background = 'rgba(230, 126, 34, 0.15)';
+      btnEl.style.borderColor = '#e67e22';
+    }
+  };
+
   window.globalDeleteGearItem = function (itemName, btnEl, event) {
     if (event) event.stopPropagation();
     if (!confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) return;
@@ -738,6 +763,7 @@
     const currentDisplayName = row.querySelector('.gear-display-name')?.textContent?.trim() || '';
     const currentCategory = row.querySelector('.badge-category')?.textContent?.trim() || '';
     const currentWeight = parseFloat(row.getAttribute('data-weight')) || 0;
+    const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
     const currentPrice = row.querySelector('.badge-price')?.textContent?.trim() || '';
     const currentDesc = row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
     const currentImg = row.querySelector('.gear-thumb')?.getAttribute('src') || '';
@@ -782,25 +808,28 @@
 
     const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease;`;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
+    const sectionHeaderStyle = `font-size: 10px; font-weight: 700; color: #3498db; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; margin-top: 6px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 4px;`;
 
     overlay.innerHTML = `
-      <div class="edit-modal-card" style="background: rgba(15, 20, 35, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); width: 480px; max-width: 95%; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.65); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="edit-modal-card" style="background: rgba(15, 20, 35, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); width: 540px; max-width: 95%; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.65); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">✏️ Edit Gear Item</h3>
           <span style="font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#888'" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times;</span>
         </div>
         
-        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 14px;">
+        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 12px;">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
+          <div style="${sectionHeaderStyle}">📦 Identification</div>
+
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">📦 Item Name *</label>
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">Item Name *</label>
             <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle}" ${inputFocusEvents}>
           </div>
           
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">🏷️ Display Name (Optional)</label>
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">Display Name (Optional)</label>
             <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
           </div>
 
@@ -815,10 +844,12 @@
             </div>
           </div>
 
+          <div style="${sectionHeaderStyle}">⚖️ Specs & Pricing</div>
+
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <div style="display: flex; flex-direction: column; gap: 5px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">⚖️ Weight (g)</label>
-              <input type="number" step="any" id="edit-gear-weight" value="${currentWeight}" style="${inputStyle}" ${inputFocusEvents}>
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">Weight (${currentWeightUnit})</label>
+              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
             <div style="display: flex; flex-direction: column; gap: 5px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">💵 Price</label>
@@ -826,16 +857,18 @@
             </div>
           </div>
 
+          <div style="${sectionHeaderStyle}">📷 Links & Media</div>
+
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">📷 Image URL</label>
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">Image URL</label>
             <div style="display: flex; align-items: center; gap: 10px;">
               <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); preview.src = this.value; preview.style.display = this.value ? 'block' : 'none';">
-              <img id="edit-gear-img-preview" src="${currentImg}" style="max-height: 40px; max-width: 60px; border-radius: 4px; object-fit: contain; border: 1px solid rgba(255,255,255,0.1); display: ${currentImg ? 'block' : 'none'};" alt="Preview">
+              <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.style.display='none';" onclick="window.globalShowImagePreview(this.src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="max-height: 50px; max-width: 75px; width: 75px; height: 50px; border-radius: 6px; object-fit: contain; border: 1px solid rgba(255,255,255,0.15); display: ${currentImg ? 'block' : 'none'}; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.transform='scale(1.05)'; this.style.borderColor='#3498db';" onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(255,255,255,0.15)';" title="Click to view full screen" alt="Preview">
             </div>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">🔗 Product URL</label>
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">Product URL</label>
             <div style="display: flex; align-items: center; gap: 8px;">
               <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
               <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'};" title="Go to URL">🔗</a>
@@ -844,14 +877,26 @@
 
           <div style="display: flex; flex-direction: column; gap: 5px;">
             <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">📝 Description</label>
-            <textarea id="edit-gear-desc" style="${inputStyle} height: 60px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
+            <textarea id="edit-gear-desc" style="${inputStyle} height: 50px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 5px; margin: 8px 0; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
-            <div class="agm-segment-control edit-segment-control" id="edit-gear-weight-type-control" data-val="${currentWeightType}">
-              <button type="button" class="agm-segment-btn btn-carry ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalSegment(0, this)" title="Carry (default pack weight)">🎒 Carry</button>
-              <button type="button" class="agm-segment-btn btn-worn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalSegment(1, this)" title="Worn (on body) 👕">👕 Worn</button>
-              <button type="button" class="agm-segment-btn btn-cons ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalSegment(2, this)" title="Consumable (food/water/fuel) 🍶">🍶 Consumable</button>
+          <div style="${sectionHeaderStyle}">⚙️ Optimization Logic</div>
+
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <div class="edit-segment-control-wrapper" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; margin-top: 4px;">
+              <button type="button" class="opt-logic-btn ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(0, this)" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; background: ${currentWeightType === 0 ? 'rgba(52, 152, 219, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 0 ? '#3498db' : 'rgba(255,255,255,0.08)'}; border-radius: 8px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <span style="font-size: 18px;">🎒</span>
+                <span style="font-size: 11px; font-weight: 600;">Pack Carry</span>
+              </button>
+              <button type="button" class="opt-logic-btn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(1, this)" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; background: ${currentWeightType === 1 ? 'rgba(46, 204, 113, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 1 ? '#2ecc71' : 'rgba(255,255,255,0.08)'}; border-radius: 8px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <span style="font-size: 18px;">👕</span>
+                <span style="font-size: 11px; font-weight: 600;">Body Worn</span>
+              </button>
+              <button type="button" class="opt-logic-btn ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(2, this)" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; background: ${currentWeightType === 2 ? 'rgba(230, 126, 34, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 2 ? '#e67e22' : 'rgba(255,255,255,0.08)'}; border-radius: 8px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <span style="font-size: 18px;">🍏</span>
+                <span style="font-size: 11px; font-weight: 600;">Consumable</span>
+              </button>
+              <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
             </div>
           </div>
 
@@ -885,6 +930,33 @@
     `;
     
     topDoc.body.appendChild(overlay);
+
+    // Dismiss overlay on backdrop click
+    overlay.onclick = function(e) {
+      if (e.target === overlay) {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.remove(), 300);
+      }
+    };
+
+    // Dismiss overlay on ESC key
+    const escHandler = (e) => {
+      if (e.key === 'Escape') {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.remove(), 300);
+        topDoc.removeEventListener('keydown', escHandler);
+      }
+    };
+    topDoc.addEventListener('keydown', escHandler);
+
+    // Auto-focus first input and select content
+    setTimeout(() => {
+      const nameInput = topDoc.getElementById('edit-gear-name');
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.select();
+      }
+    }, 100);
 
     // Trigger transitions
     setTimeout(() => {
@@ -924,7 +996,7 @@
     const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
     const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
 
-    const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type-control')?.getAttribute('data-val') || '0', 10);
+    const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type')?.value || '0', 10);
 
     const updatedItem = {
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
@@ -941,7 +1013,9 @@
       url: url,
       bestForTemp: bestForTemp,
       bestForActivity: bestForActivity,
-      weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value) || 0
+      weight: currentWeightUnit === 'oz'
+        ? parseFloat((parseFloat(topDoc.getElementById('edit-gear-weight')?.value || 0) / 0.035274).toFixed(1))
+        : parseFloat(topDoc.getElementById('edit-gear-weight')?.value || 0)
     };
 
     if (!updatedItem.item) {
