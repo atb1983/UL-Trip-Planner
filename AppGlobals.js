@@ -935,6 +935,8 @@ function getGearLibraryFull() {
     const idxUnit = findIdx(["unit"]);
     const idxUrl = findIdx(["url"]);
     const idxWeight = findIdx(["weight"]);
+    const idxBestForTemp = findIdx(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"]);
+    const idxBestForActivity = findIdx(["bestforactivity", "bestForActivity", "activity"]);
 
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
@@ -953,6 +955,8 @@ function getGearLibraryFull() {
         quantity: idxQuantity !== -1 && row[idxQuantity] !== "" ? parseInt(row[idxQuantity], 10) || 1 : 1,
         unit: idxUnit !== -1 && row[idxUnit] ? row[idxUnit].toString().trim() : "g",
         url: idxUrl !== -1 && row[idxUrl] ? row[idxUrl].toString().trim() : "",
+        bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
+        bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
         weight: weightVal,
         
         // Legacy aliases
@@ -1970,6 +1974,9 @@ function modifyGearLibraryCsv(itemName, action) {
         } else if (action === 'consumable') {
           const currentVal = parseInt(row[idxWeightType], 10) || 0;
           row[idxWeightType] = currentVal === 2 ? 0 : 2;
+        } else if (action.indexOf('setWeightType:') === 0) {
+          const val = parseInt(action.substring(14), 10) || 0;
+          row[idxWeightType] = val;
         }
       }
       modifiedRows.push(row);
@@ -2008,6 +2015,10 @@ function toggleGearWornServer(itemName) {
 
 function toggleGearConsumableServer(itemName) {
   return modifyGearLibraryCsv(itemName, 'consumable');
+}
+
+function setGearWeightTypeServer(itemName, weightType) {
+  return modifyGearLibraryCsv(itemName, 'setWeightType:' + weightType);
 }
 
 function deleteGearItemServer(itemName) {
@@ -2058,6 +2069,8 @@ function editGearItemServer(originalItemName, updatedItem) {
     const idxQuantity = findIdxOrCreate(["quantity"], "quantity");
     const idxUnit = findIdxOrCreate(["unit"], "unit");
     const idxUrl = findIdxOrCreate(["url"], "url");
+    const idxBestForTemp = findIdxOrCreate(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"], "bestForTemp");
+    const idxBestForActivity = findIdxOrCreate(["bestforactivity", "bestForActivity", "activity"], "bestForActivity");
     const idxWeight = findIdxOrCreate(["weight"], "weight");
 
     let found = false;
@@ -2080,6 +2093,8 @@ function editGearItemServer(originalItemName, updatedItem) {
         row[idxQuantity] = updatedItem.quantity !== undefined ? updatedItem.quantity : 1;
         row[idxUnit] = updatedItem.unit || "g";
         row[idxUrl] = updatedItem.url || "";
+        row[idxBestForTemp] = updatedItem.bestForTemp || "any";
+        row[idxBestForActivity] = updatedItem.bestForActivity || "any";
         row[idxWeight] = updatedItem.weight;
         found = true;
         break;
@@ -2154,6 +2169,9 @@ function bulkModifyGearLibraryCsvServer(itemNames, action) {
         } else if (action === 'consumable') {
           const currentVal = parseInt(row[idxWeightType], 10) || 0;
           row[idxWeightType] = currentVal === 2 ? 0 : 2;
+        } else if (action.indexOf('setWeightType:') === 0) {
+          const val = parseInt(action.substring(14), 10) || 0;
+          row[idxWeightType] = val;
         }
       }
       modifiedRows.push(row);
