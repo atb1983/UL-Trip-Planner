@@ -316,8 +316,130 @@
     const savedUnit = localStorage.getItem('agm-weight-unit') || 'g';
     window.globalSetWeightUnit(savedUnit);
 
+    // Apply saved column visibilities
+    window.globalApplySavedColumnVisibilities();
+
+    // Restore settings panel open state
+    const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
+    const panel = doc.getElementById('agm-settings-panel');
+    if (panel) {
+      panel.style.display = settingsOpen ? 'flex' : 'none';
+    }
+
     // Bind outside clicks
     window.globalBindOutsideClickDismiss(doc);
+  };
+
+  /**
+   * Toggles the visibility of the settings panel.
+   */
+  window.globalToggleSettingsPanel = function() {
+    const doc = window.globalGetActiveDocument();
+    const panel = doc.getElementById('agm-settings-panel');
+    if (panel) {
+      const isHidden = panel.style.display === 'none';
+      panel.style.display = isHidden ? 'flex' : 'none';
+      localStorage.setItem('agm-settings-panel-open', isHidden ? 'true' : 'false');
+    }
+  };
+
+  /**
+   * Toggles a column's visibility by class name.
+   */
+  window.globalToggleColumnVisibility = function(colClass, show) {
+    const doc = window.globalGetActiveDocument();
+    const elements = doc.querySelectorAll(`.${colClass}`);
+    elements.forEach(el => {
+      if (show) {
+        el.classList.remove('hidden-column');
+      } else {
+        el.classList.add('hidden-column');
+      }
+    });
+    localStorage.setItem(`agm-col-visible-${colClass}`, show ? 'true' : 'false');
+
+    // Sync checking the checkbox
+    const checkbox = doc.getElementById(`checkbox-vis-${colClass}`);
+    if (checkbox) checkbox.checked = show;
+  };
+
+  /**
+   * Restores all saved column visibility preferences from local storage.
+   */
+  window.globalApplySavedColumnVisibilities = function() {
+    const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-price', 'col-gear-desc', 'col-gear-wtype'];
+    cols.forEach(col => {
+      const saved = localStorage.getItem(`agm-col-visible-${col}`);
+      const visible = saved === null ? true : (saved === 'true');
+      window.globalToggleColumnVisibility(col, visible);
+    });
+  };
+
+  /**
+   * Handles selecting a file for PackWizard sync.
+   */
+  window.globalHandlePackWizardFile = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const doc = window.globalGetActiveDocument();
+    const status = doc.getElementById('settings-pw-status');
+    const syncBtn = doc.getElementById('settings-pw-sync-btn');
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      window._packWizardFileData = e.target.result;
+      if (status) status.innerText = file.name;
+      if (syncBtn) syncBtn.disabled = false;
+    };
+    reader.readAsText(file);
+  };
+
+  /**
+   * Executes the PackWizard import sync on the server.
+   */
+  window.globalRunPackWizardSync = function() {
+    const doc = window.globalGetActiveDocument();
+    const syncBtn = doc.getElementById('settings-pw-sync-btn');
+    const status = doc.getElementById('settings-pw-status');
+    const inputData = (window._packWizardFileData || '').trim();
+
+    if (!inputData) return alert("Please select a PackWizard export file first.");
+
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.innerText = "Syncing...";
+    }
+
+    const handleSuccess = function(msg) {
+      alert(msg);
+      if (syncBtn) {
+        syncBtn.innerText = "Sync Gear Library";
+      }
+      if (status) status.innerText = "No file selected";
+      window._packWizardFileData = '';
+      window.invalidateAllGearCache();
+      window.loadAllGearManager();
+    };
+
+    const handleFailure = function(err) {
+      alert(`Sync failed: ${err.message}`);
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.innerText = "Sync Gear Library";
+      }
+    };
+
+    if (inputData.startsWith('{')) {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .importFullPackWizardLibrary(inputData);
+    } else {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .importPackWizardCSV(inputData);
+    }
   };
 
   /**
@@ -538,6 +660,11 @@
     if (btnG) btnG.classList.toggle('active-unit', unit === 'g');
     if (btnOz) btnOz.classList.toggle('active-unit', unit === 'oz');
 
+    const sBtnG = doc.getElementById('agm-settings-unit-g');
+    const sBtnOz = doc.getElementById('agm-settings-unit-oz');
+    if (sBtnG) sBtnG.classList.toggle('active-unit', unit === 'g');
+    if (sBtnOz) sBtnOz.classList.toggle('active-unit', unit === 'oz');
+
     const rows = doc.querySelectorAll('.agm-gear-row');
     rows.forEach(row => {
       const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
@@ -735,42 +862,87 @@
   };
 
   /**
-   * Premium modal for editing gear item details.
+   * Helper that acts as a bridge: reads from a table row and opens the isolated edit gear modal.
    */
-  window.globalShowEditGearModal = function (originalName, event) {
+  window.globalShowEditGearModalFromRow = function (originalName, event) {
     if (event) event.stopPropagation();
     
     const doc = window.globalGetActiveDocument();
-    const row = event.currentTarget.closest('.agm-gear-row');
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    let row = null;
+    for (const r of rows) {
+      if ((r.getAttribute('data-name') || '').toLowerCase() === originalName.toLowerCase()) {
+        row = r;
+        break;
+      }
+    }
     if (!row) return;
+
+    const itemData = {
+      originalName: originalName,
+      brand: row.querySelector('.badge-brand')?.textContent?.trim() || '',
+      name: row.querySelector('.gear-item-name-text')?.textContent?.trim() || '',
+      displayName: row.querySelector('.gear-display-name')?.textContent?.trim() || '',
+      category: row.querySelector('.badge-category')?.textContent?.trim() || '',
+      weight: parseFloat(row.getAttribute('data-weight')) || 0,
+      price: row.querySelector('.badge-price')?.textContent?.trim() || '',
+      desc: row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '',
+      imgUrl: row.querySelector('.gear-thumb')?.getAttribute('src') || '',
+      url: row.getAttribute('data-url') || '',
+      bestForTemp: row.getAttribute('data-best-for-temp') || 'any',
+      bestForActivity: row.getAttribute('data-best-for-activity') || 'any',
+      weightType: parseInt(row.getAttribute('data-weight-type') || '0', 10),
+      listTitle: row.getAttribute('data-title') || '',
+      quantity: parseInt(row.getAttribute('data-quantity'), 10) || 1,
+      unit: row.getAttribute('data-unit') || 'g'
+    };
+
+    const onSaveCallback = function () {
+      window.invalidateAllGearCache();
+      window.loadAllGearManager();
+    };
+
+    window.globalShowEditGearModal(itemData, onSaveCallback);
+  };
+
+  /**
+   * Premium modal for editing gear item details.
+   */
+  window.globalShowEditGearModal = function (itemData, onSaveCallback) {
+    window._editingGearItemData = itemData;
+    window._onEditGearSaveCallback = onSaveCallback;
+
+    const currentBrand = itemData.brand || '';
+    const currentName = itemData.name || '';
+    const currentDisplayName = itemData.displayName || '';
+    const currentCategory = itemData.category || '';
+    const currentWeight = parseFloat(itemData.weight) || 0;
+    const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
+    const currentPrice = itemData.price || '';
+    const currentDesc = itemData.desc || '';
+    const currentImg = itemData.imgUrl || '';
+    const currentUrl = itemData.url || '';
+    const currentBestForTemp = itemData.bestForTemp || 'any';
+    const currentBestForActivity = itemData.bestForActivity || 'any';
+    const currentWeightType = parseInt(itemData.weightType || '0', 10);
+    
+    const doc = window.globalGetActiveDocument();
 
     // Gather unique brands and categories for autocompletion
     const brandsSet = new Set();
     const categoriesSet = new Set();
-    const allRows = doc.querySelectorAll('.agm-gear-row');
-    allRows.forEach(r => {
-      const b = r.querySelector('.badge-brand')?.textContent?.trim();
-      const c = r.querySelector('.badge-category')?.textContent?.trim();
-      if (b && b !== '-') brandsSet.add(b);
-      if (c && c !== '-') categoriesSet.add(c);
-    });
+    if (doc) {
+      const allRows = doc.querySelectorAll('.agm-gear-row');
+      allRows.forEach(r => {
+        const b = r.querySelector('.badge-brand')?.textContent?.trim();
+        const c = r.querySelector('.badge-category')?.textContent?.trim();
+        if (b && b !== '-') brandsSet.add(b);
+        if (c && c !== '-') categoriesSet.add(c);
+      });
+    }
 
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
     const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => `<option value="${c.replace(/"/g, '&quot;')}">`).join('');
-
-    const currentBrand = row.querySelector('.badge-brand')?.textContent?.trim() || '';
-    const currentName = row.querySelector('.gear-item-name-text')?.textContent?.trim() || '';
-    const currentDisplayName = row.querySelector('.gear-display-name')?.textContent?.trim() || '';
-    const currentCategory = row.querySelector('.badge-category')?.textContent?.trim() || '';
-    const currentWeight = parseFloat(row.getAttribute('data-weight')) || 0;
-    const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
-    const currentPrice = row.querySelector('.badge-price')?.textContent?.trim() || '';
-    const currentDesc = row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
-    const currentImg = row.querySelector('.gear-thumb')?.getAttribute('src') || '';
-    const currentUrl = row.getAttribute('data-url') || '';
-    const currentBestForTemp = row.getAttribute('data-best-for-temp') || 'any';
-    const currentBestForActivity = row.getAttribute('data-best-for-activity') || 'any';
-    const currentWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
 
     const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [
       { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
@@ -921,9 +1093,14 @@
             </div>
           </div>
 
-          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
-            <button type="button" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #ccc; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">Cancel</button>
-            <button type="button" id="edit-gear-save-btn" style="background: #3498db; border: none; color: #fff; padding: 9px 20px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';" onclick="window.globalSaveGearEdit('${originalName.replace(/'/g, "\\'")}')">Save Changes</button>
+          <div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
+            <details id="agm-settings-details" style="display:inline-block;"><summary style="cursor:pointer; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding:9px 12px; color:#ccc; border-radius:8px; font-size:13px; font-weight:500;">⚙️ Settings</summary>
+            <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; margin-top:5px; font-size:12px; color:#888;">Settings panel content</div>
+            </details>
+            <div style="display:flex; gap: 12px;">
+              <button type="button" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #ccc; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">Cancel</button>
+              <button type="button" id="edit-gear-save-btn" style="background: #3498db; border: none; color: #fff; padding: 9px 20px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">Save Changes</button>
+            </div>
           </div>
         </form>
       </div>
@@ -970,7 +1147,7 @@
   /**
    * Submits the edit gear form.
    */
-  window.globalSaveGearEdit = function (originalName) {
+  window.globalSaveGearEdit = function () {
     const topDoc = window.parent?.document || document;
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
     if (saveBtn) {
@@ -978,20 +1155,10 @@
       saveBtn.textContent = 'Saving...';
     }
 
-    // Find row to preserve original fields
-    const doc = window.globalGetActiveDocument();
-    const rows = doc.querySelectorAll('.agm-gear-row');
-    let row = null;
-    for (const r of rows) {
-      if ((r.getAttribute('data-name') || '').toLowerCase() === originalName.toLowerCase()) {
-        row = r;
-        break;
-      }
-    }
-
-    const listTitle = row ? (row.getAttribute('data-title') || '') : '';
-    const quantity = row ? parseInt(row.getAttribute('data-quantity'), 10) || 1 : 1;
-    const unit = row ? (row.getAttribute('data-unit') || 'g') : 'g';
+    const originalName = window._editingGearItemData?.originalName || '';
+    const listTitle = window._editingGearItemData?.listTitle || '';
+    const quantity = parseInt(window._editingGearItemData?.quantity, 10) || 1;
+    const unit = window._editingGearItemData?.unit || 'g';
     const url = topDoc.getElementById('edit-gear-url')?.value || '';
     const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
     const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
@@ -1030,8 +1197,9 @@
     google.script.run
       .withSuccessHandler(() => {
         topDoc.getElementById('gear-edit-modal-overlay')?.remove();
-        window.invalidateAllGearCache();
-        window.loadAllGearManager();
+        if (typeof window._onEditGearSaveCallback === 'function') {
+          window._onEditGearSaveCallback(updatedItem);
+        }
       })
       .withFailureHandler(err => {
         alert(`Failed to save changes: ${err.message}`);
@@ -2181,4 +2349,78 @@
     background-color: #0b1021 !important;
     color: #fff !important;
   }
+
+  /* Settings Panel & Column Visibility CSS */
+  .hidden-column {
+    display: none !important;
+  }
+  .settings-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--agm-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding-bottom: 4px;
+  }
+  .settings-col-cb-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .settings-cb-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #e0e0e0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .settings-cb-label input {
+    cursor: pointer;
+    margin: 0;
+  }
+  .settings-import-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .settings-import-btn {
+    background: rgba(46, 204, 113, 0.15) !important;
+    border: 1px solid rgba(46, 204, 113, 0.3) !important;
+    color: #2ecc71 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    padding: 6px 12px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    text-align: center !important;
+  }
+  .settings-import-btn:hover {
+    background: rgba(46, 204, 113, 0.25) !important;
+    border-color: rgba(46, 204, 113, 0.5) !important;
+  }
+  .settings-run-btn {
+    background: var(--agm-primary) !important;
+    border: none !important;
+    color: white !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    padding: 6px 12px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    text-align: center !important;
+  }
+  .settings-run-btn:hover {
+    opacity: 0.9 !important;
+  }
+  .settings-run-btn:disabled {
+    opacity: 0.4 !important;
+    cursor: not-allowed !important;
+  }
 </style>
+
