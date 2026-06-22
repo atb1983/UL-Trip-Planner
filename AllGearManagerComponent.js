@@ -205,11 +205,11 @@ const Component_AllGearManager = {
           </td>
           
           <td class="col-gear-wtype">
-            <div class="agm-segment-control" data-original-val="${item.markedAsWeightType || 0}">
-              <button class="agm-segment-btn btn-carry ${item.markedAsWeightType === 0 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 0, this, event)" title="Carry (default pack weight)">🎒</button>
-              <button class="agm-segment-btn btn-worn ${item.markedAsWeightType === 1 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 1, this, event)" title="Worn (on body) 👕">👕</button>
-              <button class="agm-segment-btn btn-cons ${item.markedAsWeightType === 2 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 2, this, event)" title="Consumable (food/water/fuel) 🍶">🍶</button>
-            </div>
+            <select class="agm-weight-type-select-inline" data-original-val="${item.markedAsWeightType || 0}" onchange="window.globalSetGearWeightTypeInline('${cleanName}', this, event)">
+              <option value="0" ${item.markedAsWeightType === 0 ? 'selected' : ''}>Carry 🎒</option>
+              <option value="1" ${item.markedAsWeightType === 1 ? 'selected' : ''}>Worn 👕</option>
+              <option value="2" ${item.markedAsWeightType === 2 ? 'selected' : ''}>Consumable 🍶</option>
+            </select>
           </td>
           
           <td class="col-gear-actions">
