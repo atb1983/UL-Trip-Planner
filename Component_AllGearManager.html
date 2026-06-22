@@ -320,10 +320,14 @@
     window.globalApplySavedColumnVisibilities();
 
     // Restore settings panel open state
-    const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
-    const panel = doc.getElementById('agm-settings-panel');
+    const settingsOpen = localStorage.getItem('agm-settings-panel-open') !== 'false';
+    const panel = doc.getElementById('agm-settings-column');
+    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
     if (panel) {
-      panel.style.display = settingsOpen ? 'flex' : 'none';
+      panel.classList.toggle('agm-settings-hidden', !settingsOpen);
+    }
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('settings-closed', !settingsOpen);
     }
 
     // Bind outside clicks
@@ -335,11 +339,14 @@
    */
   window.globalToggleSettingsPanel = function() {
     const doc = window.globalGetActiveDocument();
-    const panel = doc.getElementById('agm-settings-panel');
+    const panel = doc.getElementById('agm-settings-column');
+    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
     if (panel) {
-      const isHidden = panel.style.display === 'none';
-      panel.style.display = isHidden ? 'flex' : 'none';
-      localStorage.setItem('agm-settings-panel-open', isHidden ? 'true' : 'false');
+      const isHidden = panel.classList.toggle('agm-settings-hidden');
+      localStorage.setItem('agm-settings-panel-open', isHidden ? 'false' : 'true');
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('settings-closed', isHidden);
+      }
     }
   };
 
@@ -2356,6 +2363,7 @@
   }
   .agm-main-layout {
     display: flex !important;
+    flex-direction: row-reverse !important;
     gap: 20px !important;
     align-items: flex-start !important;
     width: 100% !important;
@@ -2372,6 +2380,9 @@
     flex-direction: column !important;
     gap: 20px !important;
     box-sizing: border-box !important;
+  }
+  .agm-settings-column.agm-settings-hidden {
+    display: none !important;
   }
   .agm-table-column {
     flex: 1 !important;
@@ -2472,6 +2483,34 @@
   .settings-run-btn:disabled {
     opacity: 0.4 !important;
     cursor: not-allowed !important;
+  }
+  .agm-settings-toggle-btn {
+    background: rgba(46, 204, 113, 0.12) !important;
+    border: 1px solid rgba(46, 204, 113, 0.25) !important;
+    color: #2ecc71 !important;
+    padding: 0 12px !important;
+    height: 32px !important;
+    margin: 0 0 0 4px !important;
+    width: auto !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+  }
+  .agm-settings-toggle-btn:hover {
+    background: rgba(46, 204, 113, 0.2) !important;
+    border-color: rgba(46, 204, 113, 0.4) !important;
+    transform: translateY(-1px) !important;
+  }
+  .agm-settings-toggle-btn.settings-closed {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #aaa !important;
   }
 </style>
 

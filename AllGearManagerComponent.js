@@ -233,7 +233,7 @@ const Component_AllGearManager = {
       </div>
       <div class="agm-main-layout">
         <!-- Left Side: Settings Panel (1 single column, always visible) -->
-        <div class="agm-settings-column">
+        <div id="agm-settings-column" class="agm-settings-column">
           <!-- Group 1: Display Preferences -->
           <div class="settings-group">
             <div class="settings-group-title">📐 Display Preferences</div>
@@ -320,6 +320,7 @@ const Component_AllGearManager = {
                   <span class="badge-dot"></span>
                   <span class="badge-label">${items.length} items</span>
                 </div>
+                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Master Settings">⚙️ Settings</button>
                 <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
               </div>
             </div>
