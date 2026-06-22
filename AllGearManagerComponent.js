@@ -42,6 +42,19 @@ const Component_AllGearManager = {
       return str.toString().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     };
 
+    // Gather unique brands and categories for autocompletion suggestions
+    const brandsSet = new Set();
+    const categoriesSet = new Set();
+    items.forEach(item => {
+      const b = (item.brand || '').trim();
+      const c = (item.category || '').trim();
+      if (b && b !== '-') brandsSet.add(b);
+      if (c && c !== '-') categoriesSet.add(c);
+    });
+
+    const brandOptions = Array.from(brandsSet).sort().map(b => `<option value="${escapeHtmlAttr(b)}">`).join('');
+    const categoryOptions = Array.from(categoriesSet).sort().map(c => `<option value="${escapeHtmlAttr(c)}">`).join('');
+
     const rows = items.map((item, idx) => {
       const imgCell = item.imgUrl
         ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
@@ -59,29 +72,123 @@ const Component_AllGearManager = {
       return `
         <tr class="agm-gear-row" 
             data-index="${idx}"
-            data-brand="${escapeHtmlAttr((item.brand || '').toLowerCase())}"
-            data-category="${escapeHtmlAttr((item.category || '').toLowerCase())}"
+            data-name="${escapeHtmlAttr(item.name)}"
+            data-display="${escapeHtmlAttr(item.displayName || '')}"
+            data-brand="${escapeHtmlAttr(item.brand || '')}"
+            data-category="${escapeHtmlAttr(item.category || '')}"
             data-weight="${item.weight || 0}"
-            data-price="${escapeHtmlAttr((item.price || '').toLowerCase())}"
+            data-price="${escapeHtmlAttr(item.price || '')}"
+            data-desc="${escapeHtmlAttr(item.desc || '')}"
+            data-img="${escapeHtmlAttr(item.imgUrl || '')}"
             data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-select">
             <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
           </td>
           <td class="col-gear-img">${imgCell}</td>
-          <td class="col-gear-name">
-            <span class="gear-item-name-text">${item.name}</span>
-            ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+          
+          <td class="col-gear-name agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              <span class="gear-item-name-text">${item.name}</span>
+              ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper">
+                <input type="text" class="agm-inline-input agm-input-name" placeholder="Item Name" value="${escapeHtmlAttr(item.name)}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <div class="cell-actions">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
           </td>
-          <td class="col-gear-brand"><span class="badge-brand">${item.brand || '-'}</span></td>
-          <td class="col-gear-category">${getCategoryBadge(item.category || 'Other')}</td>
-          <td class="col-gear-weight"><span class="badge-weight">${weightDisplay}</span></td>
-          <td class="col-gear-price"><span class="badge-price">${priceDisplay}</span></td>
-          <td class="col-gear-desc"><div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div></td>
+          
+          <td class="col-gear-brand agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              <span class="badge-brand">${item.brand || '-'}</span>
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper">
+                <input type="text" class="agm-inline-input agm-input-brand" list="agm-brand-suggestions" value="${escapeHtmlAttr(item.brand || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <div class="cell-actions">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          
+          <td class="col-gear-category agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              ${getCategoryBadge(item.category || 'Other')}
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper">
+                <input type="text" class="agm-inline-input agm-input-category" list="agm-category-suggestions" value="${escapeHtmlAttr(item.category || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <div class="cell-actions">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          
+          <td class="col-gear-weight agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              <span class="badge-weight">${weightDisplay}</span>
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper agm-weight-edit-container">
+                <input type="number" step="any" class="agm-inline-input agm-input-weight" value="${item.weight || 0}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <span class="agm-weight-unit-label" style="font-size: 10px; color: #888;">g</span>
+                <div class="cell-actions">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          
+          <td class="col-gear-price agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              <span class="badge-price">${priceDisplay}</span>
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper">
+                <input type="text" class="agm-inline-input agm-input-price" value="${escapeHtmlAttr(item.price || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <div class="cell-actions">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          
+          <td class="col-gear-desc agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+            <div class="view-mode">
+              <div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div>
+              <span class="cell-pencil">✏️</span>
+            </div>
+            <div class="edit-mode">
+              <div class="cell-edit-wrapper" style="align-items: flex-end;">
+                <textarea class="agm-inline-textarea agm-input-desc" style="height: 36px; resize: vertical;" onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); window.globalSaveCellEdit(this, event); } else if(event.key==='Escape') { window.globalCancelCellEdit(this, event); }">${item.desc || ''}</textarea>
+                <div class="cell-actions" style="flex-direction: column; gap: 4px;">
+                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
+                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                </div>
+              </div>
+            </div>
+          </td>
+          
           <td class="col-gear-actions">
             <div class="action-buttons-wrap">
               <button class="action-btn btn-worn ${wornClass}" onclick="window.globalToggleGearWorn('${cleanName}', this, event)" title="Mark as Worn (👕)">👕</button>
               <button class="action-btn btn-cons ${consClass}" onclick="window.globalToggleGearConsumable('${cleanName}', this, event)" title="Mark as Consumable (🍶)">🍶</button>
-              <button class="action-btn btn-edit" onclick="window.globalShowEditGearModal('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
+              <button class="action-btn btn-edit" onclick="const td = this.closest('.agm-gear-row').querySelector('.col-gear-name'); window.globalStartCellEdit(td, event);" title="Edit Item (✏️)">✏️</button>
               <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
             </div>
           </td>
@@ -89,6 +196,8 @@ const Component_AllGearManager = {
     }).join('');
 
     return `
+      <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
+      <datalist id="agm-category-suggestions">${categoryOptions}</datalist>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
       <div class="agm-info-banner">
         <span>💡</span>
