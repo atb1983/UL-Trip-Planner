@@ -897,7 +897,7 @@ function getGearLibraryFull() {
             listSubtitle: item.listSubtitle || item.displayName || "",
             listTitle: item.listTitle || "",
             markedAsWeightType: markedAsWeightType,
-            price: item.price !== undefined ? item.price.toString() : "",
+            price: item.price !== undefined ? item.price.toString() : (item.tempRange !== undefined ? item.tempRange.toString() : ""),
             quantity: item.quantity !== undefined ? item.quantity : 1,
             unit: item.unit || "g",
             url: item.url || "",
@@ -918,7 +918,8 @@ function getGearLibraryFull() {
 
     const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
     const findIdx = (keys) => {
-      return headers.findIndex(h => keys.some(k => h === k));
+      const lowerKeys = keys.map(k => k.toLowerCase());
+      return headers.findIndex(h => lowerKeys.includes(h));
     };
 
     const idxBrand = findIdx(["brand"]);
