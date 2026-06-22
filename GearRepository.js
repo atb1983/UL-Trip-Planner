@@ -3,7 +3,35 @@
  */
 class MongoGearRepository {
   constructor(apiConfig = CONFIG.API_CONFIG) {
-    this.apiConfig = apiConfig;
+    this.apiConfig = { ...apiConfig };
+    try {
+      const connUrl = PropertiesService.getScriptProperties().getProperty("MONGODB_CONNECTION_URL");
+      if (connUrl) {
+        const raw = connUrl.replace(/^mongodb(?:\+srv)?:\/\//, '');
+        const slashIdx = raw.indexOf('/');
+        if (slashIdx !== -1) {
+          const pathPart = raw.substring(slashIdx + 1);
+          const qIdx = pathPart.indexOf('?');
+          const dbName = qIdx !== -1 ? pathPart.substring(0, qIdx) : pathPart;
+          if (dbName.trim()) {
+            this.apiConfig.DATABASE_NAME = decodeURIComponent(dbName.trim());
+          }
+        }
+        
+        if (!this.apiConfig.CLUSTER_NAME) {
+          const atIdx = raw.indexOf('@');
+          const hostPart = atIdx !== -1 ? raw.substring(atIdx + 1) : raw;
+          const hostName = hostPart.split('/')[0].split(':')[0];
+          const hostParts = hostName.split('.');
+          if (hostParts.length > 0 && hostParts[0]) {
+            this.apiConfig.CLUSTER_NAME = hostParts[0];
+          }
+        }
+        console.log(`> [MONGO_REPO] Parsed connection URL: DB=${this.apiConfig.DATABASE_NAME}, Cluster=${this.apiConfig.CLUSTER_NAME}`);
+      }
+    } catch (e) {
+      console.warn("> [MONGO_REPO] Connection URL parsing failed, using config: " + e.message);
+    }
   }
 
   readCategory(categoryName) {
@@ -564,4 +592,29 @@ function importFullPackWizardLibrary(jsonInput) {
     ServiceRegistry.getGearRepository().seedCategory("Master Gear", rows);
     return { status: `Successfully loaded ${items.length} items directly to the database.` };
   } catch (e) { return ErrorHandler.format(e); }
+}
+
+/**
+ * Imports a batch of gear items into the Master Gear Library.
+ * If isFirstBatch is true, initializes a new library with the correct headers.
+ */
+function importGearBatch(headers, batchRows, isFirstBatch) {
+  try {
+    let rows = [headers];
+    if (!isFirstBatch) {
+      const existing = ServiceRegistry.getGearRepository().getMasterGearValues();
+      if (existing && existing.length > 0) {
+        rows = existing;
+      }
+    }
+    
+    batchRows.forEach(row => {
+      rows.push(row);
+    });
+    
+    ServiceRegistry.getGearRepository().seedCategory("Master Gear", rows);
+    return true;
+  } catch (e) {
+    throw new Error("Server import error: " + e.message);
+  }
 }

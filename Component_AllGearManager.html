@@ -383,6 +383,22 @@
   };
 
   /**
+   * Triggers the file selection dialog.
+   */
+  window.globalClickSelectFile = function() {
+    const doc = window.globalGetActiveDocument();
+    const fileInput = doc.getElementById('settings-pw-file');
+    if (fileInput) {
+      fileInput.click();
+    } else {
+      console.error("> [AGM] File input element not found");
+    }
+  };
+
+  /**
+   * Handles selecting a file for PackWizard sync.
+   */
+  /**
    * Handles selecting a file for PackWizard sync.
    */
   window.globalHandlePackWizardFile = function(input) {
@@ -392,13 +408,96 @@
     const status = doc.getElementById('settings-pw-status');
     const syncBtn = doc.getElementById('settings-pw-sync-btn');
     
+    const isJSON = file.name.endsWith('.json');
+    const isCSV = file.name.endsWith('.csv');
+    
+    if (!isJSON && !isCSV) {
+      alert("Error: Only CSV and JSON files are supported.");
+      input.value = '';
+      if (status) status.innerText = "No file selected";
+      if (syncBtn) syncBtn.disabled = true;
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = function(e) {
-      window._packWizardFileData = e.target.result;
-      if (status) status.innerText = file.name;
-      if (syncBtn) syncBtn.disabled = false;
+      const text = e.target.result;
+      if (isCSV) {
+        try {
+          const parsed = window.globalParseCSV(text);
+          if (parsed.length === 0 || parsed[0].length === 0) {
+            throw new Error("The selected CSV file is empty.");
+          }
+          
+          const headers = parsed[0].map(h => h.trim().toLowerCase());
+          const required = [
+            'brand', 'category', 'description', 'imageurl', 'item',
+            'listsubtitle', 'listtitle', 'markedasweighttype', 'price',
+            'quantity', 'unit', 'url', 'weight'
+          ];
+          
+          const missing = required.filter(r => !headers.includes(r));
+          if (missing.length > 0) {
+            throw new Error("Invalid CSV format. Missing columns: " + missing.join(", "));
+          }
+          
+          window._parsedCSVRows = parsed.slice(1);
+          window._csvHeaders = headers;
+          window._isCSVMode = true;
+          
+          if (status) status.innerText = `${file.name} (${window._parsedCSVRows.length} items)`;
+          if (syncBtn) syncBtn.disabled = false;
+        } catch (err) {
+          alert("Verification failed: " + err.message);
+          input.value = '';
+          if (status) status.innerText = "No file selected";
+          if (syncBtn) syncBtn.disabled = true;
+          window._parsedCSVRows = null;
+          window._isCSVMode = false;
+        }
+      } else {
+        window._packWizardFileData = text;
+        window._isCSVMode = false;
+        if (status) status.innerText = file.name;
+        if (syncBtn) syncBtn.disabled = false;
+      }
     };
     reader.readAsText(file);
+  };
+
+  /**
+   * RFC 4180 compliant CSV parser.
+   */
+  window.globalParseCSV = function(text) {
+    const lines = [];
+    let row = [""];
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      const next = text[i+1];
+      if (c === '"') {
+        if (inQuotes && next === '"') {
+          row[row.length - 1] += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (c === ',' && !inQuotes) {
+        row.push('');
+      } else if ((c === '\r' || c === '\n') && !inQuotes) {
+        if (c === '\r' && next === '\n') {
+          i++;
+        }
+        lines.push(row);
+        row = [''];
+      } else {
+        row[row.length - 1] += c;
+      }
+    }
+    if (row.length > 1 || row[0] !== '') {
+      lines.push(row);
+    }
+    return lines;
   };
 
   /**
@@ -408,44 +507,109 @@
     const doc = window.globalGetActiveDocument();
     const syncBtn = doc.getElementById('settings-pw-sync-btn');
     const status = doc.getElementById('settings-pw-status');
-    const inputData = (window._packWizardFileData || '').trim();
 
-    if (!inputData) return alert("Please select a PackWizard export file first.");
+    if (window._isCSVMode) {
+      const rows = window._parsedCSVRows;
+      if (!rows || rows.length === 0) return alert("Please select a valid CSV file first.");
 
-    if (syncBtn) {
-      syncBtn.disabled = true;
-      syncBtn.innerText = "Syncing...";
-    }
-
-    const handleSuccess = function(msg) {
-      alert(msg);
       if (syncBtn) {
-        syncBtn.innerText = "Sync Gear Library";
+        syncBtn.disabled = true;
+        syncBtn.innerText = "Starting...";
       }
-      if (status) status.innerText = "No file selected";
-      window._packWizardFileData = '';
-      window.invalidateAllGearCache();
-      window.loadAllGearManager();
-    };
 
-    const handleFailure = function(err) {
-      alert(`Sync failed: ${err.message}`);
+      const headers = window._csvHeaders;
+      const targetHeaders = [
+        'brand', 'category', 'description', 'imageUrl', 'item',
+        'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
+        'quantity', 'unit', 'url', 'weight'
+      ];
+      const colMap = targetHeaders.map(h => headers.indexOf(h.toLowerCase()));
+
+      const mappedRows = rows.map(r => {
+        return colMap.map(idx => {
+          const val = r[idx];
+          return val === undefined ? '' : val.trim();
+        });
+      });
+
+      const batchSize = 50;
+      let currentIdx = 0;
+      const totalRows = mappedRows.length;
+
+      function uploadNextBatch() {
+        if (currentIdx >= totalRows) {
+          alert(`Successfully imported ${totalRows} items.`);
+          if (syncBtn) {
+            syncBtn.disabled = true;
+            syncBtn.innerText = "Sync Gear Library";
+          }
+          if (status) status.innerText = "No file selected";
+          window._parsedCSVRows = null;
+          window._isCSVMode = false;
+          window.invalidateAllGearCache();
+          window.loadAllGearManager();
+          return;
+        }
+
+        const batch = mappedRows.slice(currentIdx, currentIdx + batchSize);
+        const isFirst = (currentIdx === 0);
+        const percent = Math.min(100, Math.round((currentIdx / totalRows) * 100));
+
+        if (syncBtn) {
+          syncBtn.innerText = `Syncing: ${percent}%...`;
+        }
+        if (status) {
+          status.innerText = `Uploaded ${currentIdx} of ${totalRows} items...`;
+        }
+
+        google.script.run
+          .withSuccessHandler(() => {
+            currentIdx += batchSize;
+            uploadNextBatch();
+          })
+          .withFailureHandler(err => {
+            alert(`Import failed at item ${currentIdx}: ${err.message}`);
+            if (syncBtn) {
+              syncBtn.disabled = false;
+              syncBtn.innerText = "Sync Gear Library";
+            }
+          })
+          .importGearBatch(targetHeaders, batch, isFirst);
+      }
+
+      uploadNextBatch();
+    } else {
+      const inputData = (window._packWizardFileData || '').trim();
+      if (!inputData) return alert("Please select a file first.");
+
       if (syncBtn) {
-        syncBtn.disabled = false;
-        syncBtn.innerText = "Sync Gear Library";
+        syncBtn.disabled = true;
+        syncBtn.innerText = "Syncing...";
       }
-    };
 
-    if (inputData.startsWith('{')) {
+      const handleSuccess = function(msg) {
+        alert(msg);
+        if (syncBtn) {
+          syncBtn.innerText = "Sync Gear Library";
+        }
+        if (status) status.innerText = "No file selected";
+        window._packWizardFileData = '';
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      };
+
+      const handleFailure = function(err) {
+        alert(`Sync failed: ${err.message}`);
+        if (syncBtn) {
+          syncBtn.disabled = false;
+          syncBtn.innerText = "Sync Gear Library";
+        }
+      };
+
       google.script.run
         .withSuccessHandler(handleSuccess)
         .withFailureHandler(handleFailure)
         .importFullPackWizardLibrary(inputData);
-    } else {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .importPackWizardCSV(inputData);
     }
   };
 

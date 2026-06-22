@@ -295,7 +295,7 @@ const Component_AllGearManager = {
           <div class="settings-group">
             <div class="settings-group-title">🔄 PackWizard Sync</div>
             <div class="settings-group-content settings-import-wrap">
-              <button type="button" class="settings-import-btn" onclick="document.getElementById('settings-pw-file').click()">📁 Select CSV / JSON</button>
+              <button type="button" class="settings-import-btn" onclick="window.globalClickSelectFile()">📁 Select CSV / JSON</button>
               <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
               <button type="button" id="settings-pw-sync-btn" class="settings-run-btn" disabled onclick="window.globalRunPackWizardSync()">Sync Gear Library</button>
               <div id="settings-pw-status" style="font-size: 9px; color: #888; text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">No file selected</div>
