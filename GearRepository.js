@@ -1,24 +1,128 @@
 /**
- * GearRepository: Handles all Spreadsheet Data Access and CSV Imports
+ * MongoGearRepository: MongoDB Atlas Data API provider.
+ */
+class MongoGearRepository {
+  constructor(apiConfig = CONFIG.API_CONFIG) {
+    this.apiConfig = apiConfig;
+  }
+
+  readCategory(categoryName) {
+    try {
+      const payload = {
+        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
+        database: this.apiConfig.DATABASE_NAME || "trip-planner",
+        collection: "sheets",
+        filter: { category: categoryName }
+      };
+      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/findOne`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      
+      const data = JSON.parse(response.getContentText());
+      return (data.document && data.document.rows) ? data.document.rows : [];
+    } catch (e) {
+      console.error(`> [MONGO_REPO] Fetch from Atlas Failed: ${e.message}`);
+      throw new Error(`Failed to query from MongoDB Atlas Data API. Please check your script property MONGODB_API_KEY and API_CONFIG.`);
+    }
+  }
+
+  writeCategory(categoryName, rows) {
+    try {
+      const payload = {
+        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
+        database: this.apiConfig.DATABASE_NAME || "trip-planner",
+        collection: "sheets",
+        filter: { category: categoryName },
+        update: { $set: { category: categoryName, rows: rows } },
+        upsert: true
+      };
+      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/updateOne`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      return true;
+    } catch (e) {
+      console.error(`> [MONGO_REPO] Write to Atlas Failed: ${e.message}`);
+      throw new Error(`Failed to write to MongoDB Atlas. Details: ${e.message}`);
+    }
+  }
+}
+
+/**
+ * GoogleSheetsGearRepository: Native Google Sheets provider.
+ */
+class GoogleSheetsGearRepository {
+  constructor() {
+    this.spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  }
+
+  readCategory(categoryName) {
+    try {
+      const sheet = this.spreadsheet.getSheetByName(categoryName);
+      if (!sheet) {
+        console.warn(`> [SHEETS_REPO] Sheet not found: ${categoryName}`);
+        return [];
+      }
+      return sheet.getDataRange().getValues();
+    } catch (e) {
+      console.error(`> [SHEETS_REPO] Read Sheet Failed: ${e.message}`);
+      throw new Error(`Failed to read from Google Sheet: ${categoryName}. Details: ${e.message}`);
+    }
+  }
+
+  writeCategory(categoryName, rows) {
+    try {
+      let sheet = this.spreadsheet.getSheetByName(categoryName);
+      if (!sheet) {
+        sheet = this.spreadsheet.insertSheet(categoryName);
+      }
+      sheet.clear();
+      if (rows && rows.length > 0) {
+        sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+      }
+      return true;
+    } catch (e) {
+      console.error(`> [SHEETS_REPO] Write Sheet Failed: ${e.message}`);
+      throw new Error(`Failed to write to Google Sheet: ${categoryName}. Details: ${e.message}`);
+    }
+  }
+}
+
+/**
+ * GearRepository: High-level repository that acts as a boundary.
+ * Orchestrates caching and uses the configured repository provider (strategy pattern).
  */
 class GearRepository {
   constructor(dataSource = CONFIG.DATA_SOURCE, apiConfig = CONFIG.API_CONFIG) {
     this.dataSource = dataSource;
-    this.apiConfig = apiConfig;
-    this.spreadsheet = SpreadsheetApp.getActiveSpreadsheet(); // Keep reference for SHEET mode
+    if (dataSource === 'MONGODB') {
+      this.provider = new MongoGearRepository(apiConfig);
+    } else {
+      this.provider = new GoogleSheetsGearRepository();
+    }
   }
 
-  getClothingValues() { return this._getValues(CONFIG.SHEETS.CLOTHING); } // Uses new CONFIG.SHEETS
-  getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }     // Uses new CONFIG.SHEETS
-  
-  getMasterGearValues() { 
-    const sheetName = CONFIG.SHEETS.MASTER_GEAR; // Uses new CONFIG.SHEETS
-    return this._getValues(sheetName); 
-  }
+  getClothingValues() { return this._getValues(CONFIG.SHEETS.CLOTHING); }
+  getSleepValues() { return this._getValues(CONFIG.SHEETS.SLEEP); }
+  getMasterGearValues() { return this._getValues(CONFIG.SHEETS.MASTER_GEAR); }
 
   _getValues(sheetName) {
     const cache = CacheService.getScriptCache();
-    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0"; // Still relevant for cache invalidation
+    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
     const cacheKey = `${this.dataSource}_GEAR_DATA_${sheetName.replace(/\s+/g, '_')}_${syncTs}`;
 
     let cachedData = cache.get(cacheKey);
@@ -27,39 +131,16 @@ class GearRepository {
       return JSON.parse(cachedData);
     }
 
-    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from ${this.dataSource}...`);
+    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from provider (${this.dataSource})...`);
+    const values = this.provider.readCategory(sheetName);
+    cache.put(cacheKey, JSON.stringify(values), 3600);
+    return values;
+  }
 
-    if (this.dataSource === 'SHEETS') {
-      try {
-        const sheet = this.spreadsheet.getSheetByName(sheetName);
-        if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
-        const values = sheet.getDataRange().getValues();
-        cache.put(cacheKey, JSON.stringify(values), 3600); // Cache for 1 hour
-        return values;
-      } catch (e) {
-        console.error(`> [GEAR_REPO] Fetch from Sheet Failed: ${e.message}`);
-        throw new Error(`Failed to read from Google Sheet "${sheetName}". Please ensure it exists and is accessible.`);
-      }
-    } else if (this.dataSource === 'MONGODB') {
-      try {
-        const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/gear?category=${encodeURIComponent(sheetName)}`, {
-          method: "get",
-          headers: { "Authorization": `Bearer ${this.apiConfig.AUTH_TOKEN}` },
-          muteHttpExceptions: true
-        });
-
-        if (response.getResponseCode() !== 200) throw new Error(`API Error: ${response.getContentText()}`);
-        
-        const values = JSON.parse(response.getContentText());
-        cache.put(cacheKey, JSON.stringify(values), 3600);
-        return values;
-      } catch (e) {
-        console.error(`> [GEAR_REPO] Fetch from API Failed: ${e.message}`);
-        throw new Error(`The Gear API is currently offline or unreachable. Please check connection.`);
-      }
-    } else {
-      throw new Error(`Unsupported data source: ${this.dataSource}`);
-    }
+  seedCategory(categoryName, rows) {
+    const success = this.provider.writeCategory(categoryName, rows);
+    this._invalidateCache();
+    return success;
   }
 
   fetchClothingGear(searchAct, searchTmp, loadoutMode = SLEEP_MODE_COMFORT, overrideKey, clientOverrides = {}) {
@@ -69,7 +150,7 @@ class GearRepository {
       console.log(`> [GEAR_REPO] Applying Client Logic Override for ${overrideKey}`);
       return {
         clothing: override,
-        dogActive: override.dogActive || "-", // Allow dogActive to be part of clothing override if needed
+        dogActive: override.dogActive || "-",
         isOverride: true
       };
     }
@@ -93,7 +174,6 @@ class GearRepository {
       const matchAct = (r[idx.act] || "").toString().toLowerCase().includes(searchAct);
       const matchTemp = (r[idx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp;
       
-      // If a loadout column exists, filter by mode. Otherwise, default to matching act/temp.
       const matchLoadout = idx.loadout === -1 || 
         (r[idx.loadout] || "comfort").toString().toLowerCase().includes(loadoutMode.toLowerCase());
         
@@ -125,7 +205,7 @@ class GearRepository {
       };
     }
 
-    const data = this.getSleepValues(); // Uses new CONFIG.SHEETS
+    const data = this.getSleepValues();
     let tableStart = 1;
     if (mode === SLEEP_MODE_ULTRALIGHT) {
       const hIndices = data.reduce((acc, row, i) => row[0].toString().includes("Min Temp") ? [...acc, i] : acc, []);
@@ -140,29 +220,275 @@ class GearRepository {
     };
   }
 
-  /**
-   * Returns a list of all gear names from the repository.
-   */
   getSyncedGearNames() {
     try {
       let names = [];
-      if (this.dataSource === 'SHEETS') {
-        const extractNames = (sheetName) => {
-          const values = this._getValues(sheetName);
-          values.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); });
-        };
-        extractNames(CONFIG.SHEETS.CLOTHING);
-        extractNames(CONFIG.SHEETS.SLEEP);
-      } else {
-        const clothingData = this.getClothingValues();
-        const sleepData = this.getSleepValues();
-        [clothingData, sleepData].forEach(data => data.slice(1).forEach(row => { if (row[0]) names.push(row[0].toString().trim()); }));
-      }
+      const clothingData = this.getClothingValues();
+      const sleepData = this.getSleepValues();
+      [clothingData, sleepData].forEach(data => {
+        if (data && data.length > 0) {
+          data.slice(1).forEach(row => {
+            if (row[0]) names.push(row[0].toString().trim());
+          });
+        }
+      });
       return [...new Set(names)];
     } catch (e) {
       console.error("Failed to fetch synced gear names: " + e.message);
       return [];
     }
+  }
+
+  getGearLibraryFull() {
+    let masterGear = this.getMasterGearValues();
+    if (masterGear.length === 0) {
+      if (this.dataSource !== 'MONGODB' && typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
+        return STATIC_PACK_DATA.map(item => {
+          const markedAsWeightType = item.markedAsWeightType !== undefined 
+            ? parseInt(item.markedAsWeightType, 10) || 0 
+            : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0));
+          return {
+            brand: item.brand || "",
+            category: item.category || "Other",
+            description: item.description || item.desc || "",
+            imageUrl: item.imageUrl || item.imgUrl || "",
+            item: item.item || item.name || "",
+            listSubtitle: item.listSubtitle || item.displayName || "",
+            listTitle: item.listTitle || "",
+            markedAsWeightType: markedAsWeightType,
+            price: item.price !== undefined ? item.price.toString() : (item.tempRange !== undefined ? item.tempRange.toString() : ""),
+            quantity: item.quantity !== undefined ? item.quantity : 1,
+            unit: item.unit || "g",
+            url: item.url || "",
+            weight: item.weight || 0,
+            
+            name: item.item || item.name || "",
+            displayName: item.listSubtitle || item.displayName || "",
+            desc: item.description || item.desc || "",
+            imgUrl: item.imageUrl || item.imgUrl || "",
+            isWorn: markedAsWeightType === 1,
+            isConsumable: markedAsWeightType === 2
+          };
+        });
+      }
+      return [];
+    }
+
+    const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys) => {
+      const lowerKeys = keys.map(k => k.toLowerCase());
+      return headers.findIndex(h => lowerKeys.includes(h));
+    };
+
+    const idxBrand = findIdx(["brand"]);
+    const idxCategory = findIdx(["category"]);
+    const idxDescription = findIdx(["description", "desc"]);
+    const idxImageUrl = findIdx(["imageurl", "imageUrl", "img", "image"]);
+    const idxItem = findIdx(["item", "name"]);
+    const idxListSubtitle = findIdx(["listsubtitle", "listSubtitle", "displayname", "display"]);
+    const idxListTitle = findIdx(["listtitle", "listTitle"]);
+    const idxMarkedAsWeightType = findIdx(["markedasweighttype", "markedAsWeightType"]);
+    const idxPrice = findIdx(["price"]);
+    const idxQuantity = findIdx(["quantity"]);
+    const idxUnit = findIdx(["unit"]);
+    const idxUrl = findIdx(["url"]);
+    const idxWeight = findIdx(["weight"]);
+    const idxBestForTemp = findIdx(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"]);
+    const idxBestForActivity = findIdx(["bestforactivity", "bestForActivity", "activity"]);
+
+    return masterGear.slice(1).map(row => {
+      const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
+      const weightTypeVal = idxMarkedAsWeightType !== -1 && row[idxMarkedAsWeightType] !== "" ? parseInt(row[idxMarkedAsWeightType], 10) || 0 : 0;
+      
+      const itemObj = {
+        brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
+        category: idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other",
+        description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
+        imageUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
+        item: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
+        listSubtitle: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
+        listTitle: idxListTitle !== -1 && row[idxListTitle] ? row[idxListTitle].toString().trim() : "",
+        markedAsWeightType: weightTypeVal,
+        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : "",
+        quantity: idxQuantity !== -1 && row[idxQuantity] !== "" ? parseInt(row[idxQuantity], 10) || 1 : 1,
+        unit: idxUnit !== -1 && row[idxUnit] ? row[idxUnit].toString().trim() : "g",
+        url: idxUrl !== -1 && row[idxUrl] ? row[idxUrl].toString().trim() : "",
+        bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
+        bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
+        weight: weightVal,
+        
+        name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
+        displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
+        desc: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
+        imgUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
+        isWorn: weightTypeVal === 1,
+        isConsumable: weightTypeVal === 2
+      };
+      return itemObj;
+    }).filter(i => !!i.item);
+  }
+
+  saveCustomItem(item) {
+    let masterGearRows = [['Item Name', 'Display Name', 'Weight', 'Category', 'Consumable', 'Worn', 'Icon', 'Description', 'Temp Range', 'Image URL']];
+    try {
+      const existing = this.getMasterGearValues();
+      if (existing && existing.length > 0) {
+        masterGearRows = existing;
+      }
+    } catch (e) {
+      console.warn("> [GEAR_REPO] Failed to fetch existing master gear: " + e.message);
+    }
+    masterGearRows.push([item.name, item.displayName || '', item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
+    
+    return this.seedCategory("Master Gear", masterGearRows);
+  }
+
+  modifyGearItem(itemName, action) {
+    let rows = this.getMasterGearValues();
+    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+
+    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    let idxWeightType = headers.indexOf("markedasweighttype");
+    if (idxWeightType === -1) {
+      headers.push("markedAsWeightType");
+      rows[0].push("markedAsWeightType");
+      idxWeightType = headers.length - 1;
+    }
+    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
+    if (idxName === -1) throw new Error("Name/Item column not found.");
+
+    let modifiedRows = [rows[0]];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      while (row.length < headers.length) row.push("");
+      const rowName = (row[idxName] || "").toString().trim();
+      if (rowName.toLowerCase() === itemName.toLowerCase()) {
+        if (action === 'delete') {
+          continue;
+        } else if (action === 'worn') {
+          const val = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = val === 1 ? 0 : 1;
+        } else if (action === 'consumable') {
+          const val = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = val === 2 ? 0 : 2;
+        } else if (action.indexOf('setWeightType:') === 0) {
+          row[idxWeightType] = parseInt(action.substring(14), 10) || 0;
+        }
+      }
+      modifiedRows.push(row);
+    }
+
+    this.seedCategory("Master Gear", modifiedRows);
+    return { success: true };
+  }
+
+  editGearItem(originalItemName, updatedItem) {
+    let rows = this.getMasterGearValues();
+    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+
+    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    const findIdxOrCreate = (keys, defaultHeaderName) => {
+      for (const k of keys) {
+        const exactIdx = headers.indexOf(k);
+        if (exactIdx !== -1) return exactIdx;
+      }
+      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      if (idx !== -1) return idx;
+      headers.push(defaultHeaderName);
+      rows[0].push(defaultHeaderName);
+      return headers.length - 1;
+    };
+
+    const idxBrand = findIdxOrCreate(["brand"], "brand");
+    const idxCategory = findIdxOrCreate(["category"], "category");
+    const idxDescription = findIdxOrCreate(["description", "desc"], "description");
+    const idxImageUrl = findIdxOrCreate(["imageurl", "imageUrl", "img"], "imageUrl");
+    const idxItem = findIdxOrCreate(["item", "name"], "item");
+    const idxListSubtitle = findIdxOrCreate(["listsubtitle", "listSubtitle", "displayname", "display"], "listSubtitle");
+    const idxListTitle = findIdxOrCreate(["listtitle", "listTitle"], "listTitle");
+    const idxMarkedAsWeightType = findIdxOrCreate(["markedasweighttype", "markedAsWeightType"], "markedAsWeightType");
+    const idxPrice = findIdxOrCreate(["price"], "price");
+    const idxQuantity = findIdxOrCreate(["quantity"], "quantity");
+    const idxUnit = findIdxOrCreate(["unit"], "unit");
+    const idxUrl = findIdxOrCreate(["url"], "url");
+    const idxBestForTemp = findIdxOrCreate(["bestfortemp", "bestForTemp", "temperature"], "bestForTemp");
+    const idxBestForActivity = findIdxOrCreate(["bestforactivity", "bestForActivity", "activity"], "bestForActivity");
+    const idxWeight = findIdxOrCreate(["weight"], "weight");
+
+    let found = false;
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      while (row.length < headers.length) row.push("");
+      const rowName = (row[idxItem] || "").toString().trim();
+      if (rowName.toLowerCase() === originalItemName.toLowerCase()) {
+        row[idxBrand] = updatedItem.brand || "";
+        row[idxCategory] = updatedItem.category || "";
+        row[idxDescription] = updatedItem.description || updatedItem.desc || "";
+        row[idxImageUrl] = updatedItem.imageUrl || updatedItem.imgUrl || "";
+        row[idxItem] = updatedItem.item || updatedItem.name || "";
+        row[idxListSubtitle] = updatedItem.listSubtitle || updatedItem.displayName || "";
+        row[idxListTitle] = updatedItem.listTitle || "";
+        row[idxMarkedAsWeightType] = updatedItem.markedAsWeightType !== undefined ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0));
+        row[idxPrice] = updatedItem.price || "";
+        row[idxQuantity] = updatedItem.quantity !== undefined ? updatedItem.quantity : 1;
+        row[idxUnit] = updatedItem.unit || "g";
+        row[idxUrl] = updatedItem.url || "";
+        row[idxBestForTemp] = updatedItem.bestForTemp || "any";
+        row[idxBestForActivity] = updatedItem.bestForActivity || "any";
+        row[idxWeight] = updatedItem.weight;
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw new Error("Item not found in database.");
+
+    this.seedCategory("Master Gear", rows);
+    return { success: true };
+  }
+
+  bulkModifyGear(itemNames, action) {
+    let rows = this.getMasterGearValues();
+    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+
+    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    let idxWeightType = headers.indexOf("markedasweighttype");
+    if (idxWeightType === -1) {
+      headers.push("markedAsWeightType");
+      rows[0].push("markedAsWeightType");
+      idxWeightType = headers.length - 1;
+    }
+    const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
+    if (idxName === -1) throw new Error("Name/Item column not found.");
+
+    const namesSet = new Set(itemNames.map(n => n.toLowerCase().trim()));
+    let modifiedRows = [rows[0]];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      while (row.length < headers.length) row.push("");
+      const rowName = (row[idxName] || "").toString().trim();
+      if (namesSet.has(rowName.toLowerCase())) {
+        if (action === 'delete') {
+          continue;
+        } else if (action === 'worn') {
+          const val = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = val === 1 ? 0 : 1;
+        } else if (action === 'consumable') {
+          const val = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = val === 2 ? 0 : 2;
+        } else if (action.indexOf('setWeightType:') === 0) {
+          row[idxWeightType] = parseInt(action.substring(14), 10) || 0;
+        }
+      }
+      modifiedRows.push(row);
+    }
+
+    this.seedCategory("Master Gear", modifiedRows);
+    return { success: true };
+  }
+
+  _invalidateCache() {
+    const newTs = Date.now().toString();
+    PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
   }
 }
 
@@ -173,56 +499,40 @@ function importPackWizardCSV(csvInput) {
   try {
     const data = Utilities.parseCsv(csvInput);
 
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const headers = data[0].map(h => h.toLowerCase().trim());
-      const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
-      const idxWeight = headers.indexOf("weight");
-      const idxBrand = headers.indexOf("brand");
-      const idxCategory = headers.indexOf("category");
-      const idxPrice = headers.indexOf("price");
-      const idxDescription = headers.indexOf("description") !== -1 ? headers.indexOf("description") : headers.indexOf("desc");
-
-      const items = data.slice(1).map(row => ({
-        name: row[idxName] || "Unnamed Item",
-        category: idxCategory !== -1 ? row[idxCategory] : "Imported",
-        weight: parseFloat(row[idxWeight]) || 0,
-        brand: idxBrand !== -1 ? row[idxBrand] : "-",
-        price: idxPrice !== -1 ? row[idxPrice] : "",
-        description: idxDescription !== -1 ? row[idxDescription] : ""
-      }));
-
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/import-csv`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify({ items: items }),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      setSyncTimestamp();
-      return { status: `Imported ${items.length} items to MongoDB.` };
-    }
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
-    let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
-    sheet.clear();
-    
     const headers = data[0].map(h => h.toLowerCase().trim());
     const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
     const idxWeight = headers.indexOf("weight");
+    const idxBrand = headers.indexOf("brand");
+    const idxCategory = headers.indexOf("category");
+    const idxPrice = headers.indexOf("price");
+    const idxDescription = headers.indexOf("description") !== -1 ? headers.indexOf("description") : headers.indexOf("desc");
 
-    const rows = data.slice(1).map(row => [
-      row[idxName] || "Unnamed Item",
-      "Imported",
-      (parseFloat(row[idxWeight]) || 0).toFixed(3)
-    ]);
+    const items = data.slice(1).map(row => ({
+      name: row[idxName] || "Unnamed Item",
+      category: idxCategory !== -1 ? row[idxCategory] : "Imported",
+      weight: parseFloat(row[idxWeight]) || 0,
+      brand: idxBrand !== -1 ? row[idxBrand] : "-",
+      price: idxPrice !== -1 ? row[idxPrice] : "",
+      description: idxDescription !== -1 ? row[idxDescription] : ""
+    }));
 
-    sheet.getRange(1, 1, 1, 3).setValues([["Name", "Category", "Weight (kg)"]]).setFontWeight("bold");
-    sheet.getRange(2, 1, rows.length, 3).setValues(rows);
-    setSyncTimestamp();
-    return { status: `Imported ${rows.length} items.` };
+    const rows = [
+      ['item', 'category', 'weight', 'brand', 'price', 'description', 'markedAsWeightType']
+    ];
+    items.forEach(it => {
+      rows.push([
+        it.name,
+        it.category,
+        it.weight,
+        it.brand,
+        it.price,
+        it.description,
+        0
+      ]);
+    });
+
+    ServiceRegistry.getGearRepository().seedCategory("Master Gear", rows);
+    return { status: `Imported ${items.length} items directly to the database.` };
   } catch (e) {
     return ErrorHandler.format(e);
   }
@@ -236,39 +546,22 @@ function importFullPackWizardLibrary(jsonInput) {
     const pack = JSON.parse(jsonInput);
     const items = pack.items || [];
 
-    if (CONFIG.DATA_SOURCE === 'MONGODB') {
-      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/import-json`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
-        payload: JSON.stringify({ items: items }),
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-      setSyncTimestamp();
-      return { status: `Successfully loaded ${items.length} items to MongoDB.` };
-    }
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
-    let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
-    sheet.clear();
-    
     const syncDate = new Date().toLocaleString();
-    const headers = [["Name", "Category", "Weight (kg)", "Brand", "Model", "Last Synced: " + syncDate]];
-    sheet.getRange(1, 1, 1, headers[0].length).setValues(headers).setFontWeight("bold").setBackground("#d9ead3");
-    
-    const rows = items.map(item => [
-      item.name || "Unnamed Item",
-      item.category || "Uncategorized",
-      parseFloat(item.weight) || 0,
-      item.brand || "-",
-      item.model || "-"
-    ]);
+    const rows = [
+      ['item', 'category', 'weight', 'brand', 'model', 'lastSynced']
+    ];
+    items.forEach(it => {
+      rows.push([
+        it.name || 'Unnamed Item',
+        it.category || 'Uncategorized',
+        parseFloat(it.weight) || 0,
+        it.brand || '-',
+        it.model || '-',
+        syncDate
+      ]);
+    });
 
-    if (rows.length > 0) sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
-    setSyncTimestamp();
-    return { status: `Successfully loaded ${rows.length} items.` };
+    ServiceRegistry.getGearRepository().seedCategory("Master Gear", rows);
+    return { status: `Successfully loaded ${items.length} items directly to the database.` };
   } catch (e) { return ErrorHandler.format(e); }
 }

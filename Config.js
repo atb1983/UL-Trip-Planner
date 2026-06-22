@@ -9,13 +9,13 @@ const SLEEP_MODE_COMFORT = 'comfort';
  */
 const CONFIG = {
   // Set your primary data source: 'SHEETS' or 'MONGODB'
-  //DATA_SOURCE: 'MONGODB', // Change to 'MONGODB' when your API is ready
-  DATA_SOURCE: 'SHEETS', // Change to 'MONGODB' when your API is ready
+  DATA_SOURCE: 'MONGODB', // Connect directly to MongoDB Atlas Data API
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
   get API_CONFIG() {
     return {
-      BASE_URL: "https://your-api-endpoint.com/api/v1", // Replace with your ngrok tunnel or deployed server URL
-      AUTH_TOKEN: PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") || "your_secure_api_token"
+      BASE_URL: "https://data.mongodb-api.com/app/YOUR_APP_ID/endpoint/data/v1", // Replace with your Atlas Data API endpoint URL
+      CLUSTER_NAME: "Cluster0", // Replace with your Atlas Cluster name
+      DATABASE_NAME: "trip-planner" // Replace with your database name
     };
   },
 

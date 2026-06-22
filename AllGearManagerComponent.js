@@ -8,9 +8,8 @@ const Component_AllGearManager = {
    * @returns {string} HTML string for the gear manager.
    */
   render(items) {
-    if (!items || items.length === 0) {
-      return `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">No gear items found in pack.csv.</div>`;
-    }
+    const hasItems = items && items.length > 0;
+    const itemsList = hasItems ? items : [];
 
     const getCategoryBadge = (category) => {
       const cat = (category || 'Other').toLowerCase();
@@ -45,7 +44,7 @@ const Component_AllGearManager = {
     // Gather unique brands and categories for autocompletion suggestions
     const brandsSet = new Set();
     const categoriesSet = new Set();
-    items.forEach(item => {
+    itemsList.forEach(item => {
       const b = (item.brand || '').trim();
       const c = (item.category || '').trim();
       if (b && b !== '-') brandsSet.add(b);
@@ -55,7 +54,7 @@ const Component_AllGearManager = {
     const brandOptions = Array.from(brandsSet).sort().map(b => `<option value="${escapeHtmlAttr(b)}">`).join('');
     const categoryOptions = Array.from(categoriesSet).sort().map(c => `<option value="${escapeHtmlAttr(c)}">`).join('');
 
-    const rows = items.map((item, idx) => {
+    const rows = hasItems ? itemsList.map((item, idx) => {
       const imgCell = item.imgUrl
         ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
@@ -219,7 +218,7 @@ const Component_AllGearManager = {
             </div>
           </td>
         </tr>`;
-    }).join('');
+    }).join('') : `<tr class="gear-db-empty-state"><td colspan="10" style="text-align:center; padding:30px; color:#ff7675; font-weight:bold;">No gear items found in pack.csv.</td></tr>`;
 
     return `
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
