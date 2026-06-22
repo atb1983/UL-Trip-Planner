@@ -172,6 +172,39 @@ class GearRepository {
 function importPackWizardCSV(csvInput) {
   try {
     const data = Utilities.parseCsv(csvInput);
+
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const headers = data[0].map(h => h.toLowerCase().trim());
+      const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
+      const idxWeight = headers.indexOf("weight");
+      const idxBrand = headers.indexOf("brand");
+      const idxCategory = headers.indexOf("category");
+      const idxPrice = headers.indexOf("price");
+      const idxDescription = headers.indexOf("description") !== -1 ? headers.indexOf("description") : headers.indexOf("desc");
+
+      const items = data.slice(1).map(row => ({
+        name: row[idxName] || "Unnamed Item",
+        category: idxCategory !== -1 ? row[idxCategory] : "Imported",
+        weight: parseFloat(row[idxWeight]) || 0,
+        brand: idxBrand !== -1 ? row[idxBrand] : "-",
+        price: idxPrice !== -1 ? row[idxPrice] : "",
+        description: idxDescription !== -1 ? row[idxDescription] : ""
+      }));
+
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/import-csv`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify({ items: items }),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      setSyncTimestamp();
+      return { status: `Imported ${items.length} items to MongoDB.` };
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
     let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     sheet.clear();
@@ -202,6 +235,22 @@ function importFullPackWizardLibrary(jsonInput) {
   try {
     const pack = JSON.parse(jsonInput);
     const items = pack.items || [];
+
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/import-json`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify({ items: items }),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      setSyncTimestamp();
+      return { status: `Successfully loaded ${items.length} items to MongoDB.` };
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet(); // Always uses SpreadsheetApp for import
     let sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     sheet.clear();

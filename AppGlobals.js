@@ -871,15 +871,33 @@ function getAllGearItems() {
 function getGearLibraryFull() {
   try {
     let masterGear = [];
-    try {
-      const files = DriveApp.getFilesByName("atb1983's Pack.csv");
-      if (files.hasNext()) {
-        const csvFile = files.next();
-        const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
-        if (csvData && csvData.length > 1) masterGear = csvData;
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      try {
+        const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear?category=Master%20Gear`, {
+          method: "get",
+          headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+          muteHttpExceptions: true
+        });
+        if (response.getResponseCode() === 200) {
+          const data = JSON.parse(response.getContentText());
+          if (Array.isArray(data) && data.length > 1) {
+            masterGear = data;
+          }
+        }
+      } catch (mongoErr) {
+        console.warn("MongoDB read failed in getGearLibraryFull: " + mongoErr.message);
       }
-    } catch (driveErr) {
-      console.warn("DriveApp read failed: " + driveErr.message);
+    } else {
+      try {
+        const files = DriveApp.getFilesByName("atb1983's Pack.csv");
+        if (files.hasNext()) {
+          const csvFile = files.next();
+          const csvData = Utilities.parseCsv(csvFile.getBlob().getDataAsString());
+          if (csvData && csvData.length > 1) masterGear = csvData;
+        }
+      } catch (driveErr) {
+        console.warn("DriveApp read failed: " + driveErr.message);
+      }
     }
 
     if (masterGear.length === 0) {
@@ -980,6 +998,20 @@ function getGearLibraryFull() {
  */
 function saveCustomItemToLibrary(item) {
   try {
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/add-custom`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify({ item: item }),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      return true;
+    }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName("Master Gear") || ss.insertSheet("Master Gear");
     if (sheet.getLastRow() === 0) {
@@ -1926,6 +1958,24 @@ function getLocationDialogShell() {
  */
 function modifyGearLibraryCsv(itemName, action) {
   try {
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const payload = { itemName: itemName, action: action };
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/action`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      const cache = CacheService.getScriptCache();
+      const newTs = Date.now().toString();
+      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+      return { success: true };
+    }
+
     let files;
     try {
       files = DriveApp.getFilesByName("atb1983's Pack.csv");
@@ -2027,6 +2077,24 @@ function deleteGearItemServer(itemName) {
 
 function editGearItemServer(originalItemName, updatedItem) {
   try {
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const payload = { originalItemName: originalItemName, updatedItem: updatedItem };
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/edit`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      const cache = CacheService.getScriptCache();
+      const newTs = Date.now().toString();
+      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+      return { success: true };
+    }
+
     let files;
     try {
       files = DriveApp.getFilesByName("atb1983's Pack.csv");
@@ -2122,6 +2190,24 @@ function editGearItemServer(originalItemName, updatedItem) {
 
 function bulkModifyGearLibraryCsvServer(itemNames, action) {
   try {
+    if (CONFIG.DATA_SOURCE === 'MONGODB') {
+      const payload = { itemNames: itemNames, action: action };
+      const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/gear/bulk-action`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "Authorization": `Bearer ${CONFIG.API_CONFIG.AUTH_TOKEN}` },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error(`API Error: ${response.getContentText()}`);
+      }
+      const cache = CacheService.getScriptCache();
+      const newTs = Date.now().toString();
+      PropertiesService.getScriptProperties().setProperty("LAST_SYNC_TIMESTAMP", newTs);
+      return { success: true };
+    }
+
     let files;
     try {
       files = DriveApp.getFilesByName("atb1983's Pack.csv");
