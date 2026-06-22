@@ -80,6 +80,7 @@ const Component_AllGearManager = {
             data-price="${escapeHtmlAttr(item.price || '')}"
             data-desc="${escapeHtmlAttr(item.desc || '')}"
             data-img="${escapeHtmlAttr(item.imgUrl || '')}"
+            data-url="${escapeHtmlAttr(item.url || '')}"
             data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-select">
             <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
@@ -88,8 +89,11 @@ const Component_AllGearManager = {
           
           <td class="col-gear-name agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
-              <span class="gear-item-name-text">${item.name}</span>
-              ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+              <div class="gear-item-name-wrap">
+                <span class="gear-item-name-text">${item.name}</span>
+                ${item.url ? ` <a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link" style="color: var(--agm-primary); text-decoration: none; margin-left: 6px; font-size: 11px; display: inline-block; vertical-align: middle;">🔗</a>` : ''}
+                ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+              </div>
               <span class="cell-pencil">✏️</span>
             </div>
             <div class="edit-mode">
