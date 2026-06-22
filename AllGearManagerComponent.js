@@ -214,7 +214,7 @@ const Component_AllGearManager = {
           
           <td class="col-gear-actions">
             <div class="action-buttons-wrap">
-              <button class="action-btn btn-edit" onclick="window.globalShowEditGearModal('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
+              <button class="action-btn btn-edit" onclick="window.globalShowEditGearModalFromRow('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
               <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
             </div>
           </td>
@@ -256,7 +256,80 @@ const Component_AllGearManager = {
               <span class="badge-dot"></span>
               <span class="badge-label">${items.length} items</span>
             </div>
+            <button type="button" class="agm-clear-btn" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; margin-left: 4px;" onclick="window.globalToggleSettingsPanel()" title="Master Settings">⚙️ Settings</button>
             <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
+          </div>
+        </div>
+
+        <!-- Settings Panel -->
+        <div id="agm-settings-panel" class="agm-settings-panel" style="display: none; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 12px; margin-top: 10px; flex-direction: column; gap: 14px;">
+          <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px;">
+            <!-- Column 1: Visible Columns -->
+            <div>
+              <div class="settings-section-title">👁️ Visible Columns</div>
+              <div class="settings-col-cb-list">
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-img" checked onchange="window.globalToggleColumnVisibility('col-gear-img', this.checked)">
+                  <span>📷 Image</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-brand" checked onchange="window.globalToggleColumnVisibility('col-gear-brand', this.checked)">
+                  <span>🏷️ Brand</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-category" checked onchange="window.globalToggleColumnVisibility('col-gear-category', this.checked)">
+                  <span>📂 Category</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-weight" checked onchange="window.globalToggleColumnVisibility('col-gear-weight', this.checked)">
+                  <span>⚖️ Weight</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-price" checked onchange="window.globalToggleColumnVisibility('col-gear-price', this.checked)">
+                  <span>💵 Price</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-desc" checked onchange="window.globalToggleColumnVisibility('col-gear-desc', this.checked)">
+                  <span>📝 Description</span>
+                </label>
+                <label class="settings-cb-label">
+                  <input type="checkbox" id="checkbox-vis-col-gear-wtype" checked onchange="window.globalToggleColumnVisibility('col-gear-wtype', this.checked)">
+                  <span>⚙️ Type</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Column 2: Units & Font -->
+            <div>
+              <div class="settings-section-title">📐 Display Preferences</div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px;">
+                  <span>Weight Unit</span>
+                  <div class="agm-unit-toggle" style="margin: 0;">
+                    <button id="agm-settings-unit-g" class="agm-unit-btn" onclick="window.globalSetWeightUnit('g')" title="Grams">g</button>
+                    <button id="agm-settings-unit-oz" class="agm-unit-btn" onclick="window.globalSetWeightUnit('oz')" title="Ounces">oz</button>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px;">
+                  <span>Font Size</span>
+                  <div class="agm-font-adjust" style="margin: 0;">
+                    <button class="agm-font-btn font-dec" onclick="window.globalAdjustGearTableFont(-1)" title="Decrease font size">A−</button>
+                    <button class="agm-font-btn font-inc" onclick="window.globalAdjustGearTableFont(1)" title="Increase font size">A+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Column 3: PackWizard Import -->
+            <div>
+              <div class="settings-section-title">🔄 PackWizard Sync</div>
+              <div class="settings-import-wrap">
+                <button type="button" class="settings-import-btn" onclick="document.getElementById('settings-pw-file').click()">📁 Select CSV / JSON</button>
+                <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
+                <button type="button" id="settings-pw-sync-btn" class="settings-run-btn" disabled onclick="window.globalRunPackWizardSync()">Sync Gear Library</button>
+                <div id="settings-pw-status" style="font-size: 9px; color: #888; text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">No file selected</div>
+              </div>
+            </div>
           </div>
         </div>
 
