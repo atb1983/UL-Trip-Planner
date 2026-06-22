@@ -482,6 +482,20 @@
           badge.textContent = `${weightG} g`;
         }
       }
+
+      // Sync active inline weight edit inputs as well
+      const weightInput = row.querySelector('.agm-input-weight');
+      const unitLabel = row.querySelector('.agm-weight-unit-label');
+      if (weightInput) {
+        if (unit === 'oz') {
+          weightInput.value = (weightG * 0.035274).toFixed(2);
+        } else {
+          weightInput.value = weightG;
+        }
+      }
+      if (unitLabel) {
+        unitLabel.textContent = unit;
+      }
     });
 
     window.invalidateAllGearCache();
@@ -805,20 +819,43 @@
       saveBtn.textContent = 'Saving...';
     }
 
+    // Find row to preserve original fields
+    const doc = window.globalGetActiveDocument();
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    let row = null;
+    for (const r of rows) {
+      if ((r.getAttribute('data-name') || '').toLowerCase() === originalName.toLowerCase()) {
+        row = r;
+        break;
+      }
+    }
+
+    const listTitle = row ? (row.getAttribute('data-title') || '') : '';
+    const quantity = row ? parseInt(row.getAttribute('data-quantity'), 10) || 1 : 1;
+    const unit = row ? (row.getAttribute('data-unit') || 'g') : 'g';
+    const url = row ? (row.getAttribute('data-url') || '') : '';
+
+    const isWorn = topDoc.getElementById('edit-gear-worn')?.checked || false;
+    const isConsumable = topDoc.getElementById('edit-gear-cons')?.checked || false;
+    const markedAsWeightType = isWorn ? 1 : (isConsumable ? 2 : 0);
+
     const updatedItem = {
-      name: topDoc.getElementById('edit-gear-name')?.value || '',
-      displayName: topDoc.getElementById('edit-gear-display')?.value || '',
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
       category: topDoc.getElementById('edit-gear-category')?.value || '',
-      weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value) || 0,
+      description: topDoc.getElementById('edit-gear-desc')?.value || '',
+      imageUrl: topDoc.getElementById('edit-gear-img')?.value || '',
+      item: topDoc.getElementById('edit-gear-name')?.value || '',
+      listSubtitle: topDoc.getElementById('edit-gear-display')?.value || '',
+      listTitle: listTitle,
+      markedAsWeightType: markedAsWeightType,
       price: topDoc.getElementById('edit-gear-price')?.value || '',
-      imgUrl: topDoc.getElementById('edit-gear-img')?.value || '',
-      desc: topDoc.getElementById('edit-gear-desc')?.value || '',
-      isWorn: topDoc.getElementById('edit-gear-worn')?.checked || false,
-      isConsumable: topDoc.getElementById('edit-gear-cons')?.checked || false
+      quantity: quantity,
+      unit: unit,
+      url: url,
+      weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value) || 0
     };
 
-    if (!updatedItem.name) {
+    if (!updatedItem.item) {
       alert('Item Name is required.');
       if (saveBtn) {
         saveBtn.disabled = false;
@@ -842,6 +879,201 @@
       })
       .editGearItemServer(originalName, updatedItem);
   };
+
+  /**
+   * Starts inline editing for a single cell.
+   */
+  window.globalStartCellEdit = function (cell, event) {
+    if (event) {
+      event.stopPropagation();
+      // If clicking inside input fields or action buttons, don't trigger start editing again
+      if (event.target.closest('.edit-mode')) return;
+    }
+    
+    // Resolve element to td if not already
+    if (!cell.classList.contains('agm-editable-cell')) {
+      cell = cell.closest('.agm-editable-cell');
+    }
+    if (!cell) return;
+
+    // Cancel any other active editing cells to keep UI clean
+    const doc = window.globalGetActiveDocument();
+    doc.querySelectorAll('.agm-editable-cell.agm-editing-cell').forEach(c => {
+      if (c !== cell) {
+        window.globalCancelCellEdit(c);
+      }
+    });
+
+    cell.classList.add('agm-editing-cell');
+    
+    // If it's a weight input, ensure it matches the current unit
+    const row = cell.closest('.agm-gear-row');
+    if (row) {
+      const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+      const weightInput = cell.querySelector('.agm-input-weight');
+      const unitLabel = cell.querySelector('.agm-weight-unit-label');
+      if (weightInput) {
+        if (currentWeightUnit === 'oz') {
+          weightInput.value = (weightG * 0.035274).toFixed(2);
+        } else {
+          weightInput.value = weightG;
+        }
+      }
+      if (unitLabel) {
+        unitLabel.textContent = currentWeightUnit;
+      }
+    }
+
+    const input = cell.querySelector('input, textarea');
+    if (input) {
+      input.focus();
+      if (input.select) input.select();
+    }
+  };
+
+  /**
+   * Cancels inline editing for a single cell and restores original input values.
+   */
+  window.globalCancelCellEdit = function (cell, event) {
+    if (event) event.stopPropagation();
+    
+    if (!cell.classList.contains('agm-editable-cell')) {
+      cell = cell.closest('.agm-editable-cell');
+    }
+    if (!cell) return;
+
+    const row = cell.closest('.agm-gear-row');
+    if (!row) return;
+
+    const name = row.getAttribute('data-name') || '';
+    const displayName = row.getAttribute('data-display') || '';
+    const imgUrl = row.getAttribute('data-img') || '';
+    const brand = row.getAttribute('data-brand') || '';
+    const category = row.getAttribute('data-category') || '';
+    const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+    const price = row.getAttribute('data-price') || '';
+    const desc = row.getAttribute('data-desc') || '';
+
+    const nameInput = cell.querySelector('.agm-input-name');
+    const displayInput = cell.querySelector('.agm-input-display');
+    const imgInput = cell.querySelector('.agm-input-img');
+    const brandInput = cell.querySelector('.agm-input-brand');
+    const catInput = cell.querySelector('.agm-input-category');
+    const weightInput = cell.querySelector('.agm-input-weight');
+    const priceInput = cell.querySelector('.agm-input-price');
+    const descInput = cell.querySelector('.agm-input-desc');
+
+    if (nameInput) nameInput.value = name;
+    if (displayInput) displayInput.value = displayName;
+    if (imgInput) imgInput.value = imgUrl;
+    if (brandInput) brandInput.value = brand;
+    if (catInput) catInput.value = category;
+    if (weightInput) {
+      if (currentWeightUnit === 'oz') {
+        weightInput.value = (weightG * 0.035274).toFixed(2);
+      } else {
+        weightInput.value = weightG;
+      }
+    }
+    if (priceInput) priceInput.value = price;
+    if (descInput) descInput.value = desc;
+
+    cell.classList.remove('agm-editing-cell');
+  };
+
+  /**
+   * Saves the inline edits of a single cell.
+   */
+  window.globalSaveCellEdit = function (cell, event) {
+    if (event) event.stopPropagation();
+    
+    if (!cell.classList.contains('agm-editable-cell')) {
+      cell = cell.closest('.agm-editable-cell');
+    }
+    if (!cell) return;
+
+    const row = cell.closest('.agm-gear-row');
+    if (!row) return;
+
+    const originalName = row.getAttribute('data-name') || '';
+
+    // Read initial values from row's data attributes
+    let name = row.getAttribute('data-name') || '';
+    let displayName = row.getAttribute('data-display') || '';
+    let imgUrl = row.getAttribute('data-img') || '';
+    let brand = row.getAttribute('data-brand') || '';
+    let category = row.getAttribute('data-category') || '';
+    let weight = parseFloat(row.getAttribute('data-weight')) || 0;
+    let price = row.getAttribute('data-price') || '';
+    let desc = row.getAttribute('data-desc') || '';
+
+    // Extract values from inputs inside the cell being edited
+    const nameInput = cell.querySelector('.agm-input-name');
+    const displayInput = cell.querySelector('.agm-input-display');
+    const imgInput = cell.querySelector('.agm-input-img');
+    const brandInput = cell.querySelector('.agm-input-brand');
+    const catInput = cell.querySelector('.agm-input-category');
+    const weightInput = cell.querySelector('.agm-input-weight');
+    const priceInput = cell.querySelector('.agm-input-price');
+    const descInput = cell.querySelector('.agm-input-desc');
+
+    if (nameInput) name = nameInput.value.trim();
+    if (displayInput) displayName = displayInput.value.trim();
+    if (imgInput) imgUrl = imgInput.value.trim();
+    if (brandInput) brand = brandInput.value.trim();
+    if (catInput) category = catInput.value.trim();
+    if (weightInput) {
+      const val = parseFloat(weightInput.value) || 0;
+      if (currentWeightUnit === 'oz') {
+        weight = parseFloat((val / 0.035274).toFixed(1));
+      } else {
+        weight = val;
+      }
+    }
+    if (priceInput) price = priceInput.value.trim();
+    if (descInput) desc = descInput.value.trim();
+
+    if (nameInput && !name) {
+      alert('Item Name is required.');
+      return;
+    }
+
+    const inputs = cell.querySelectorAll('input, textarea, button');
+    inputs.forEach(i => i.disabled = true);
+    cell.style.opacity = '0.7';
+
+    const isWorn = row.querySelector('.btn-worn')?.classList.contains('active-worn') || false;
+    const isCons = row.querySelector('.btn-cons')?.classList.contains('active-cons') || false;
+    const markedAsWeightType = isWorn ? 1 : (isCons ? 2 : 0);
+
+    const updatedItem = {
+      brand: brand,
+      category: category,
+      description: desc,
+      imageUrl: imgUrl,
+      item: name,
+      listSubtitle: displayName,
+      listTitle: row.getAttribute('data-title') || '',
+      markedAsWeightType: markedAsWeightType,
+      price: price,
+      quantity: parseInt(row.getAttribute('data-quantity'), 10) || 1,
+      unit: row.getAttribute('data-unit') || 'g',
+      url: row.getAttribute('data-url') || '',
+      weight: weight
+    };
+
+    google.script.run
+      .withSuccessHandler(() => {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      })
+      .withFailureHandler(err => {
+        alert(`Failed to save changes: ${err.message}`);
+        inputs.forEach(i => i.disabled = false);
+        cell.style.opacity = '1';
+      })
+      .editGearItemServer(originalName, updatedItem);
+  };
 </script>
 
 <style>
@@ -851,6 +1083,106 @@
     --agm-bg-dark: #0b1021;
     --agm-bg-card: rgba(255, 255, 255, 0.03);
     --agm-border: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Cell-level inline edit styles */
+  .agm-editable-cell {
+    position: relative !important;
+    cursor: pointer !important;
+    transition: background 0.2s ease !important;
+  }
+  .agm-editable-cell:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+  }
+  .agm-editable-cell .cell-pencil {
+    opacity: 0 !important;
+    transition: opacity 0.2s ease !important;
+    margin-left: 6px !important;
+    font-size: 11px !important;
+    color: var(--agm-primary) !important;
+    pointer-events: none !important;
+    vertical-align: middle !important;
+  }
+  .agm-editable-cell:hover .cell-pencil {
+    opacity: 1 !important;
+  }
+  .agm-editable-cell .edit-mode {
+    display: none !important;
+  }
+  .agm-editable-cell.agm-editing-cell .view-mode {
+    display: none !important;
+  }
+  .agm-editable-cell.agm-editing-cell .edit-mode {
+    display: block !important;
+  }
+  .agm-editable-cell.agm-editing-cell {
+    background: rgba(52, 152, 219, 0.08) !important;
+    cursor: default !important;
+  }
+  .agm-editable-cell .view-mode {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 6px !important;
+  }
+  .agm-editable-cell .view-mode > *:first-child {
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+  .cell-edit-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+  .cell-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    flex-shrink: 0 !important;
+  }
+  .cell-action-btn {
+    cursor: pointer !important;
+    font-size: 11px !important;
+    padding: 2px !important;
+    opacity: 0.7 !important;
+    transition: opacity 0.2s !important;
+  }
+  .cell-action-btn:hover {
+    opacity: 1 !important;
+  }
+  .agm-inline-input, .agm-inline-textarea {
+    background: rgba(0, 0, 0, 0.45) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 6px !important;
+    color: #fff !important;
+    font-size: 11px !important;
+    padding: 4px 6px !important;
+    outline: none !important;
+    transition: all 0.2s ease !important;
+    box-sizing: border-box !important;
+    font-family: 'Inter', sans-serif !important;
+    width: 100% !important;
+  }
+  .agm-inline-input:focus, .agm-inline-textarea:focus {
+    border-color: var(--agm-primary) !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    box-shadow: 0 0 6px rgba(52, 152, 219, 0.4) !important;
+  }
+  .inline-edit-inputs {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+  .agm-weight-edit-container {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+  }
+  .agm-weight-edit-container input {
+    flex: 1 !important;
+    min-width: 40px !important;
   }
 
   .agm-info-banner {
@@ -1187,9 +1519,9 @@
     background: rgba(255, 255, 255, 0.02) !important;
   }
 
-  /* Strict Column Width Allocations */
+  /* Strict Column Width Allocations in em units to scale with font size */
   .col-gear-select {
-    width: 35px !important;
+    width: 3.2em !important;
     text-align: center !important;
   }
 
@@ -1203,28 +1535,28 @@
   }
 
   .col-gear-img {
-    width: 65px !important;
+    width: 6em !important;
     text-align: center !important;
   }
 
   .col-gear-brand {
-    width: 100px !important;
+    width: 9em !important;
   }
 
   .col-gear-name {
-    width: 220px !important;
+    width: 20em !important;
   }
 
   .col-gear-category {
-    width: 120px !important;
+    width: 11em !important;
   }
 
   .col-gear-weight {
-    width: 90px !important;
+    width: 8.5em !important;
   }
 
   .col-gear-price {
-    width: 90px !important;
+    width: 8.5em !important;
   }
 
   .col-gear-desc {
@@ -1232,7 +1564,7 @@
   }
 
   .col-gear-actions {
-    width: 140px !important;
+    width: 13em !important;
     text-align: center !important;
   }
 

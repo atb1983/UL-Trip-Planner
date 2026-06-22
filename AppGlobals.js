@@ -884,51 +884,86 @@ function getGearLibraryFull() {
 
     if (masterGear.length === 0) {
       if (typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
-        return STATIC_PACK_DATA;
+        return STATIC_PACK_DATA.map(item => {
+          const markedAsWeightType = item.markedAsWeightType !== undefined 
+            ? parseInt(item.markedAsWeightType, 10) || 0 
+            : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0));
+          return {
+            brand: item.brand || "",
+            category: item.category || "Other",
+            description: item.description || item.desc || "",
+            imageUrl: item.imageUrl || item.imgUrl || "",
+            item: item.item || item.name || "",
+            listSubtitle: item.listSubtitle || item.displayName || "",
+            listTitle: item.listTitle || "",
+            markedAsWeightType: markedAsWeightType,
+            price: item.price !== undefined ? item.price.toString() : "",
+            quantity: item.quantity !== undefined ? item.quantity : 1,
+            unit: item.unit || "g",
+            url: item.url || "",
+            weight: item.weight || 0,
+            
+            // Legacy aliases
+            name: item.item || item.name || "",
+            displayName: item.listSubtitle || item.displayName || "",
+            desc: item.description || item.desc || "",
+            imgUrl: item.imageUrl || item.imgUrl || "",
+            isWorn: markedAsWeightType === 1,
+            isConsumable: markedAsWeightType === 2
+          };
+        });
       }
       return [];
     }
 
     const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
-    const findIdx = (keys, defaultIdx) => {
-      for (const k of keys) {
-        const exactIdx = headers.indexOf(k);
-        if (exactIdx !== -1) return exactIdx;
-      }
-      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
-      return idx !== -1 ? idx : defaultIdx;
+    const findIdx = (keys) => {
+      return headers.findIndex(h => keys.some(k => h === k));
     };
 
-    const idxName = findIdx(["name", "item"], 0);
-    const idxDisplay = headers.findIndex(h => h.includes("display"));
-    const idxWeight = findIdx(["weight"], 2);
-    const idxCategory = findIdx(["category", "cat"], 3);
-    const idxBrand = findIdx(["brand"], -1);
-    const idxConsumable = findIdx(["consumable"], -1);
-    const idxWorn = findIdx(["worn"], -1);
-    const idxIcon = findIdx(["icon"], -1);
-    const idxDesc = findIdx(["desc", "description"], -1);
-    const idxTemp = findIdx(["temp"], -1);
-    const idxImg = findIdx(["image", "img", "imageurl"], -1);
-    const idxPrice = findIdx(["price"], -1);
+    const idxBrand = findIdx(["brand"]);
+    const idxCategory = findIdx(["category"]);
+    const idxDescription = findIdx(["description", "desc"]);
+    const idxImageUrl = findIdx(["imageurl", "imageUrl", "img", "image"]);
+    const idxItem = findIdx(["item", "name"]);
+    const idxListSubtitle = findIdx(["listsubtitle", "listSubtitle", "displayname", "display"]);
+    const idxListTitle = findIdx(["listtitle", "listTitle"]);
+    const idxMarkedAsWeightType = findIdx(["markedasweighttype", "markedAsWeightType"]);
+    const idxPrice = findIdx(["price"]);
+    const idxQuantity = findIdx(["quantity"]);
+    const idxUnit = findIdx(["unit"]);
+    const idxUrl = findIdx(["url"]);
+    const idxWeight = findIdx(["weight"]);
 
     return masterGear.slice(1).map(row => {
-      const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
-      return {
-        name: row[idxName] ? row[idxName].toString().trim() : "",
-        displayName: idxDisplay !== -1 && row[idxDisplay] ? row[idxDisplay].toString().trim() : "",
-        weight: idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0,
-        category: categoryVal,
+      const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
+      const weightTypeVal = idxMarkedAsWeightType !== -1 && row[idxMarkedAsWeightType] !== "" ? parseInt(row[idxMarkedAsWeightType], 10) || 0 : 0;
+      
+      const itemObj = {
         brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
-        isConsumable: idxConsumable !== -1 ? (row[idxConsumable] === true || row[idxConsumable] === "TRUE" || row[idxConsumable] === 1 || row[idxConsumable] === "1") : false,
-        isWorn: idxWorn !== -1 ? (row[idxWorn] === true || row[idxWorn] === "TRUE" || row[idxWorn] === 1 || row[idxWorn] === "1") : false,
-        icon: idxIcon !== -1 && row[idxIcon] ? row[idxIcon].toString().trim() : "📦",
-        desc: idxDesc !== -1 && row[idxDesc] ? row[idxDesc].toString().trim() : "",
-        tempRange: idxTemp !== -1 && row[idxTemp] ? row[idxTemp].toString().trim() : "",
-        imgUrl: idxImg !== -1 && row[idxImg] ? row[idxImg].toString().trim() : "",
-        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : ""
+        category: idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other",
+        description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
+        imageUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
+        item: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
+        listSubtitle: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
+        listTitle: idxListTitle !== -1 && row[idxListTitle] ? row[idxListTitle].toString().trim() : "",
+        markedAsWeightType: weightTypeVal,
+        price: idxPrice !== -1 && row[idxPrice] ? row[idxPrice].toString().trim() : "",
+        quantity: idxQuantity !== -1 && row[idxQuantity] !== "" ? parseInt(row[idxQuantity], 10) || 1 : 1,
+        unit: idxUnit !== -1 && row[idxUnit] ? row[idxUnit].toString().trim() : "g",
+        url: idxUrl !== -1 && row[idxUrl] ? row[idxUrl].toString().trim() : "",
+        weight: weightVal,
+        
+        // Legacy aliases
+        name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
+        displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
+        desc: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
+        imgUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
+        isWorn: weightTypeVal === 1,
+        isConsumable: weightTypeVal === 2
       };
-    }).filter(i => !!i.name);
+      return itemObj;
+    }).filter(i => !!i.item);
   } catch (e) {
     console.error("Failed to fetch rich gear library:", e.message);
     throw e;
@@ -1904,18 +1939,13 @@ function modifyGearLibraryCsv(itemName, action) {
 
     const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
     
-    let idxWorn = headers.indexOf("worn");
-    if (idxWorn === -1 && action === 'worn') {
-      headers.push("worn");
-      parsed[0].push("worn");
-      idxWorn = headers.length - 1;
+    let idxWeightType = headers.indexOf("markedasweighttype");
+    if (idxWeightType === -1) {
+      headers.push("markedAsWeightType");
+      parsed[0].push("markedAsWeightType");
+      idxWeightType = headers.length - 1;
     }
-    let idxConsumable = headers.indexOf("consumable");
-    if (idxConsumable === -1 && action === 'consumable') {
-      headers.push("consumable");
-      parsed[0].push("consumable");
-      idxConsumable = headers.length - 1;
-    }
+    
     const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
     if (idxName === -1) {
       throw new Error("Could not find item or name column in CSV.");
@@ -1934,11 +1964,11 @@ function modifyGearLibraryCsv(itemName, action) {
         if (action === 'delete') {
           continue; // skip row
         } else if (action === 'worn') {
-          const currentVal = (row[idxWorn] || "").toString().toUpperCase() === "TRUE";
-          row[idxWorn] = (!currentVal).toString().toUpperCase();
+          const currentVal = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = currentVal === 1 ? 0 : 1;
         } else if (action === 'consumable') {
-          const currentVal = (row[idxConsumable] || "").toString().toUpperCase() === "TRUE";
-          row[idxConsumable] = (!currentVal).toString().toUpperCase();
+          const currentVal = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = currentVal === 2 ? 0 : 2;
         }
       }
       modifiedRows.push(row);
@@ -2015,16 +2045,19 @@ function editGearItemServer(originalItemName, updatedItem) {
       return headers.length - 1;
     };
 
-    const idxName = findIdxOrCreate(["name", "item"], "Item");
-    const idxDisplay = findIdxOrCreate(["display"], "Display Name");
-    const idxWeight = findIdxOrCreate(["weight"], "Weight");
-    const idxCategory = findIdxOrCreate(["category", "cat"], "Category");
-    const idxBrand = findIdxOrCreate(["brand"], "Brand");
-    const idxConsumable = findIdxOrCreate(["consumable"], "Consumable");
-    const idxWorn = findIdxOrCreate(["worn"], "Worn");
-    const idxDesc = findIdxOrCreate(["desc", "description"], "Description");
-    const idxImg = findIdxOrCreate(["image", "img", "imageurl"], "Image URL");
-    const idxPrice = findIdxOrCreate(["price"], "Price");
+    const idxBrand = findIdxOrCreate(["brand"], "brand");
+    const idxCategory = findIdxOrCreate(["category"], "category");
+    const idxDescription = findIdxOrCreate(["description", "desc"], "description");
+    const idxImageUrl = findIdxOrCreate(["imageurl", "imageUrl", "img"], "imageUrl");
+    const idxItem = findIdxOrCreate(["item", "name"], "item");
+    const idxListSubtitle = findIdxOrCreate(["listsubtitle", "listSubtitle", "displayname", "display"], "listSubtitle");
+    const idxListTitle = findIdxOrCreate(["listtitle", "listTitle"], "listTitle");
+    const idxMarkedAsWeightType = findIdxOrCreate(["markedasweighttype", "markedAsWeightType"], "markedAsWeightType");
+    const idxPrice = findIdxOrCreate(["price"], "price");
+    const idxQuantity = findIdxOrCreate(["quantity"], "quantity");
+    const idxUnit = findIdxOrCreate(["unit"], "unit");
+    const idxUrl = findIdxOrCreate(["url"], "url");
+    const idxWeight = findIdxOrCreate(["weight"], "weight");
 
     let found = false;
     for (let i = 1; i < parsed.length; i++) {
@@ -2032,18 +2065,21 @@ function editGearItemServer(originalItemName, updatedItem) {
       while (row.length < headers.length) {
         row.push("");
       }
-      const rowName = (row[idxName] || "").toString().trim();
+      const rowName = (row[idxItem] || "").toString().trim();
       if (rowName.toLowerCase() === originalItemName.toLowerCase()) {
-        row[idxName] = updatedItem.name;
-        if (idxDisplay !== -1) row[idxDisplay] = updatedItem.displayName || "";
-        if (idxWeight !== -1) row[idxWeight] = updatedItem.weight;
-        if (idxCategory !== -1) row[idxCategory] = updatedItem.category;
-        if (idxBrand !== -1) row[idxBrand] = updatedItem.brand || "";
-        if (idxConsumable !== -1) row[idxConsumable] = updatedItem.isConsumable ? "TRUE" : "FALSE";
-        if (idxWorn !== -1) row[idxWorn] = updatedItem.isWorn ? "TRUE" : "FALSE";
-        if (idxDesc !== -1) row[idxDesc] = updatedItem.desc || "";
-        if (idxImg !== -1) row[idxImg] = updatedItem.imgUrl || "";
-        if (idxPrice !== -1) row[idxPrice] = updatedItem.price || "";
+        row[idxBrand] = updatedItem.brand || "";
+        row[idxCategory] = updatedItem.category || "";
+        row[idxDescription] = updatedItem.description || updatedItem.desc || "";
+        row[idxImageUrl] = updatedItem.imageUrl || updatedItem.imgUrl || "";
+        row[idxItem] = updatedItem.item || updatedItem.name || "";
+        row[idxListSubtitle] = updatedItem.listSubtitle || updatedItem.displayName || "";
+        row[idxListTitle] = updatedItem.listTitle || "";
+        row[idxMarkedAsWeightType] = updatedItem.markedAsWeightType !== undefined ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0));
+        row[idxPrice] = updatedItem.price || "";
+        row[idxQuantity] = updatedItem.quantity !== undefined ? updatedItem.quantity : 1;
+        row[idxUnit] = updatedItem.unit || "g";
+        row[idxUrl] = updatedItem.url || "";
+        row[idxWeight] = updatedItem.weight;
         found = true;
         break;
       }
@@ -2087,17 +2123,11 @@ function bulkModifyGearLibraryCsvServer(itemNames, action) {
     }
 
     const headers = parsed[0].map(h => h.toString().toLowerCase().trim());
-    let idxWorn = headers.indexOf("worn");
-    if (idxWorn === -1 && action === 'worn') {
-      headers.push("worn");
-      parsed[0].push("worn");
-      idxWorn = headers.length - 1;
-    }
-    let idxConsumable = headers.indexOf("consumable");
-    if (idxConsumable === -1 && action === 'consumable') {
-      headers.push("consumable");
-      parsed[0].push("consumable");
-      idxConsumable = headers.length - 1;
+    let idxWeightType = headers.indexOf("markedasweighttype");
+    if (idxWeightType === -1) {
+      headers.push("markedAsWeightType");
+      parsed[0].push("markedAsWeightType");
+      idxWeightType = headers.length - 1;
     }
     const idxName = headers.indexOf("item") !== -1 ? headers.indexOf("item") : headers.indexOf("name");
     if (idxName === -1) {
@@ -2118,11 +2148,11 @@ function bulkModifyGearLibraryCsvServer(itemNames, action) {
         if (action === 'delete') {
           continue; // skip row
         } else if (action === 'worn') {
-          const currentVal = (row[idxWorn] || "").toString().toUpperCase() === "TRUE";
-          row[idxWorn] = (!currentVal).toString().toUpperCase();
+          const currentVal = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = currentVal === 1 ? 0 : 1;
         } else if (action === 'consumable') {
-          const currentVal = (row[idxConsumable] || "").toString().toUpperCase() === "TRUE";
-          row[idxConsumable] = (!currentVal).toString().toUpperCase();
+          const currentVal = parseInt(row[idxWeightType], 10) || 0;
+          row[idxWeightType] = currentVal === 2 ? 0 : 2;
         }
       }
       modifiedRows.push(row);
