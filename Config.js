@@ -12,9 +12,11 @@ const CONFIG = {
   //DATA_SOURCE: 'MONGODB', // Change to 'MONGODB' when your API is ready
   DATA_SOURCE: 'SHEETS', // Change to 'MONGODB' when your API is ready
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
-  API_CONFIG: {
-    BASE_URL: "https://your-api-endpoint.com/api/v1", // Replace with your ngrok tunnel or deployed server URL
-    AUTH_TOKEN: "your_secure_api_token" // Match this in your Node.js .env
+  get API_CONFIG() {
+    return {
+      BASE_URL: "https://your-api-endpoint.com/api/v1", // Replace with your ngrok tunnel or deployed server URL
+      AUTH_TOKEN: PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") || "your_secure_api_token"
+    };
   },
 
   // Google Sheet Names (only used if DATA_SOURCE is 'SHEETS')
