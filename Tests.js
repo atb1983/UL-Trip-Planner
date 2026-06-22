@@ -109,3 +109,40 @@ class SimpleTester {
     }
   }
 }
+
+/**
+ * Quick connection test to verify MongoDB Atlas Data API configuration.
+ */
+function testMongoConnection() {
+  console.log("Starting MongoDB Atlas connection test...");
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    console.log(`DataSource Mode: ${repo.dataSource}`);
+    
+    const dbName = repo.provider.apiConfig.DATABASE_NAME;
+    const clusterName = repo.provider.apiConfig.CLUSTER_NAME;
+    const baseUrl = repo.provider.apiConfig.BASE_URL;
+    
+    console.log(`Base URL: ${baseUrl}`);
+    console.log(`Cluster Name: ${clusterName}`);
+    console.log(`Database Name: ${dbName}`);
+    
+    const startTime = Date.now();
+    const values = repo.getMasterGearValues();
+    const duration = Date.now() - startTime;
+    
+    console.log(`Fetch succeeded! Time taken: ${duration}ms`);
+    console.log(`Number of rows fetched: ${values.length}`);
+    if (values.length > 0) {
+      console.log(`Header row: ${JSON.stringify(values[0])}`);
+    } else {
+      console.log("No rows found. (Empty Master Gear Library)");
+    }
+    console.log("✅ MongoDB Connection Test: PASSED");
+    return "SUCCESS: Connected and queried successfully! Rows: " + values.length;
+  } catch (e) {
+    console.error("❌ MongoDB Connection Test: FAILED");
+    console.error("Error Details: " + e.message);
+    throw e;
+  }
+}
