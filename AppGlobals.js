@@ -740,7 +740,7 @@ function clearAllCaches() {
     const keys = scriptProps.getKeys();
 
     keys.forEach(key => {
-      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY") { // preserve important keys
+      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY" && key !== "MONGODB_API_KEY" && key !== "MONGODB_CONNECTION_URL" && key !== "MONGODB_API_KEY_public") { // preserve important keys
         scriptProps.deleteProperty(key);
       }
     });

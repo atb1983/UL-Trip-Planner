@@ -12,10 +12,11 @@ const CONFIG = {
   DATA_SOURCE: 'MONGODB', // Connect directly to MongoDB Atlas Data API
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
   get API_CONFIG() {
+    const appId = PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY_public") || "gpnpzyda";
     return {
-      BASE_URL: "https://data.mongodb-api.com/app/YOUR_APP_ID/endpoint/data/v1", // Replace with your Atlas Data API endpoint URL
-      CLUSTER_NAME: "Cluster0", // Replace with your Atlas Cluster name
-      DATABASE_NAME: "trip-planner" // Replace with your database name
+      BASE_URL: `https://data.mongodb-api.com/app/${appId}/endpoint/data/v1`,
+      CLUSTER_NAME: "Cluster0",
+      DATABASE_NAME: "trip-planner"
     };
   },
 
