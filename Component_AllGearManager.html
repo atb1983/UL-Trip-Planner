@@ -141,6 +141,7 @@
     const filterDesc = doc.getElementById('header-filter-desc');
     const filterPriceMin = doc.getElementById('header-filter-price-min');
     const filterPriceMax = doc.getElementById('header-filter-price-max');
+    const filterWtype = doc.getElementById('header-filter-wtype');
 
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
     const brandVal = (filterBrand?.value || '').toLowerCase();
@@ -151,6 +152,7 @@
     const descVal = (filterDesc?.value || '').toLowerCase();
     const priceMinVal = parseFloat(filterPriceMin?.value) || null;
     const priceMaxVal = parseFloat(filterPriceMax?.value) || null;
+    const wtypeVal = filterWtype?.value || '';
 
     // Persist filters in localStorage
     localStorage.setItem('agm-filter-search', query);
@@ -162,6 +164,7 @@
     localStorage.setItem('agm-filter-desc', descVal);
     localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
     localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
+    localStorage.setItem('agm-filter-wtype', wtypeVal);
 
     // Toggle active state classes on the trigger buttons
     const updateTriggerClass = (id, hasValue) => {
@@ -174,6 +177,7 @@
     updateTriggerClass('trigger-filter-weight', weightMinVal !== null || weightMaxVal !== null);
     updateTriggerClass('trigger-filter-desc', !!descVal);
     updateTriggerClass('trigger-filter-price', priceMinVal !== null || priceMaxVal !== null);
+    updateTriggerClass('trigger-filter-wtype', !!wtypeVal);
 
     const rows = doc.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
@@ -187,6 +191,7 @@
       const rowWeight = parseFloat(row.getAttribute('data-weight')) || 0;
       const rowDesc = (row.querySelector('.gear-desc-text')?.textContent || '').trim().toLowerCase();
       const rowPrice = parseFloat((row.querySelector('.badge-price')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+      const rowWtype = row.getAttribute('data-weight-type') || '0';
 
       // Main search filter
       const matchSearch = !query || searchText.includes(query);
@@ -200,8 +205,9 @@
       const matchDesc = !descVal || rowDesc.includes(descVal);
       const matchPrice = (priceMinVal === null || rowPrice >= priceMinVal) &&
                          (priceMaxVal === null || rowPrice <= priceMaxVal);
+      const matchWtype = !wtypeVal || rowWtype === wtypeVal;
 
-      const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc && matchPrice;
+      const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc && matchPrice && matchWtype;
       row.style.display = isVisible ? '' : 'none';
       if (isVisible) visibleCount++;
 
@@ -214,7 +220,7 @@
 
     const clearBtn = doc.getElementById('agm-clear-filters');
     if (clearBtn) {
-      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || weightMinVal !== null || weightMaxVal !== null || !!descVal || priceMinVal !== null || priceMaxVal !== null;
+      const hasActiveFilters = !!query || !!brandVal || !!nameVal || !!categoryVal || weightMinVal !== null || weightMaxVal !== null || !!descVal || priceMinVal !== null || priceMaxVal !== null || !!wtypeVal;
       clearBtn.classList.toggle('hidden', !hasActiveFilters);
     }
 
@@ -248,6 +254,7 @@
     const filterDesc = doc.getElementById('header-filter-desc');
     const filterPriceMin = doc.getElementById('header-filter-price-min');
     const filterPriceMax = doc.getElementById('header-filter-price-max');
+    const filterWtype = doc.getElementById('header-filter-wtype');
 
     if (searchInput) searchInput.value = '';
     if (filterBrand) filterBrand.value = '';
@@ -258,6 +265,7 @@
     if (filterDesc) filterDesc.value = '';
     if (filterPriceMin) filterPriceMin.value = '';
     if (filterPriceMax) filterPriceMax.value = '';
+    if (filterWtype) filterWtype.value = '';
 
     window.globalFilterGearTable();
   };
@@ -277,6 +285,7 @@
     const filterDesc = doc.getElementById('header-filter-desc');
     const filterPriceMin = doc.getElementById('header-filter-price-min');
     const filterPriceMax = doc.getElementById('header-filter-price-max');
+    const filterWtype = doc.getElementById('header-filter-wtype');
 
     const cachedSearch = localStorage.getItem('agm-filter-search') || '';
     const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
@@ -287,6 +296,7 @@
     const cachedDesc = localStorage.getItem('agm-filter-desc') || '';
     const cachedPriceMin = localStorage.getItem('agm-filter-price-min') || '';
     const cachedPriceMax = localStorage.getItem('agm-filter-price-max') || '';
+    const cachedWtype = localStorage.getItem('agm-filter-wtype') || '';
 
     if (searchInput) searchInput.value = cachedSearch;
     if (filterBrand) filterBrand.value = cachedBrand;
@@ -297,6 +307,7 @@
     if (filterDesc) filterDesc.value = cachedDesc;
     if (filterPriceMin) filterPriceMin.value = cachedPriceMin;
     if (filterPriceMax) filterPriceMax.value = cachedPriceMax;
+    if (filterWtype) filterWtype.value = cachedWtype;
 
     // Apply restored filters
     window.globalFilterGearTable();
@@ -389,41 +400,73 @@
     }
   };
 
-  /**
-   * Action triggers for marking worn, consumable, or deleting.
-   */
-  window.globalToggleGearWorn = function (itemName, btnEl, event) {
+  window.globalSetGearWeightType = function (itemName, weightType, btnEl, event) {
     if (event) event.stopPropagation();
-    btnEl.classList.toggle('active-worn');
-    const isActive = btnEl.classList.contains('active-worn');
+    const controlEl = btnEl.closest('.agm-segment-control');
+    const originalVal = parseInt(controlEl ? (controlEl.getAttribute('data-original-val') || '0') : '0', 10);
     
+    if (controlEl) {
+      controlEl.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
+      btnEl.classList.add('active');
+    }
+
     google.script.run
       .withSuccessHandler(() => {
-        console.log("Worn updated for " + itemName);
+        console.log("Weight type updated for " + itemName + " to " + weightType);
+        if (controlEl) {
+          controlEl.setAttribute('data-original-val', weightType);
+          const row = controlEl.closest('.agm-gear-row');
+          if (row) {
+            row.setAttribute('data-weight-type', weightType);
+          }
+        }
         window.invalidateAllGearCache();
       })
       .withFailureHandler(err => {
-        console.error("Failed to update worn for " + itemName + ": " + err.message);
-        btnEl.classList.toggle('active-worn', !isActive);
+        console.error("Failed to update weight type for " + itemName + ": " + err.message);
+        if (controlEl) {
+          controlEl.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
+          const originalBtn = controlEl.querySelectorAll('.agm-segment-btn')[originalVal];
+          if (originalBtn) originalBtn.classList.add('active');
+        }
       })
-      .toggleGearWornServer(itemName);
+      .setGearWeightTypeServer(itemName, weightType);
   };
 
-  window.globalToggleGearConsumable = function (itemName, btnEl, event) {
-    if (event) event.stopPropagation();
-    btnEl.classList.toggle('active-cons');
-    const isActive = btnEl.classList.contains('active-cons');
-    
+  window.globalBulkWeightTypeAction = function (weightType) {
+    const doc = window.globalGetActiveDocument();
+    const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
+    if (checkboxes.length === 0) return;
+
+    const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
+    const spinner = doc.getElementById('agm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    const bulkBar = doc.getElementById('agm-bulk-bar');
+    if (bulkBar) bulkBar.style.pointerEvents = 'none';
+
     google.script.run
       .withSuccessHandler(() => {
-        console.log("Consumable updated for " + itemName);
+        if (spinner) spinner.classList.add('hidden');
+        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        
         window.invalidateAllGearCache();
+        window.loadAllGearManager();
       })
       .withFailureHandler(err => {
-        console.error("Failed to update consumable for " + itemName + ": " + err.message);
-        btnEl.classList.toggle('active-cons', !isActive);
+        if (spinner) spinner.classList.add('hidden');
+        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        alert(`Bulk action failed: ${err.message}`);
       })
-      .toggleGearConsumableServer(itemName);
+      .bulkModifyGearLibraryCsvServer(itemNames, 'setWeightType:' + weightType);
+  };
+
+  window.globalSelectModalSegment = function (val, btnEl) {
+    const parent = btnEl.closest('.agm-segment-control');
+    if (!parent) return;
+    parent.setAttribute('data-val', val);
+    parent.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
+    btnEl.classList.add('active');
   };
 
   window.globalDeleteGearItem = function (itemName, btnEl, event) {
@@ -698,9 +741,22 @@
     const currentPrice = row.querySelector('.badge-price')?.textContent?.trim() || '';
     const currentDesc = row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '';
     const currentImg = row.querySelector('.gear-thumb')?.getAttribute('src') || '';
-    
-    const isWorn = row.querySelector('.btn-worn')?.classList.contains('active-worn') || false;
-    const isCons = row.querySelector('.btn-cons')?.classList.contains('active-cons') || false;
+    const currentUrl = row.getAttribute('data-url') || '';
+    const currentBestForTemp = row.getAttribute('data-best-for-temp') || 'any';
+    const currentBestForActivity = row.getAttribute('data-best-for-activity') || 'any';
+    const currentWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
+
+    const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [
+      { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
+      { val: 'gt18', label: '>18º', i: '🔥' },
+      { val: 'range15_18', label: '15–18°C', i: '☀️' },
+      { val: 'range12_15', label: '12–15°C', i: '🍃' },
+      { val: 'range8_12', label: '8–12°C', i: '🌤️' },
+      { val: 'range5_8', label: '5–8°C', i: '🥶' },
+      { val: 'range2_5', label: '2–5°C', i: '❄️' },
+      { val: 'range0_2', label: '0–2°C', i: '🧊' },
+      { val: 'lt0', label: '<0°C', i: '🏔️' }
+    ];
 
     const topDoc = window.parent?.document || document;
     let overlay = topDoc.getElementById('gear-edit-modal-overlay');
@@ -772,7 +828,18 @@
 
           <div style="display: flex; flex-direction: column; gap: 5px;">
             <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">📷 Image URL</label>
-            <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); preview.src = this.value; preview.style.display = this.value ? 'block' : 'none';">
+              <img id="edit-gear-img-preview" src="${currentImg}" style="max-height: 40px; max-width: 60px; border-radius: 4px; object-fit: contain; border: 1px solid rgba(255,255,255,0.1); display: ${currentImg ? 'block' : 'none'};" alt="Preview">
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">🔗 Product URL</label>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
+              <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'};" title="Go to URL">🔗</a>
+            </div>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 5px;">
@@ -780,13 +847,33 @@
             <textarea id="edit-gear-desc" style="${inputStyle} height: 60px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
           </div>
 
-          <div style="display: flex; gap: 20px; margin: 8px 0; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; user-select: none; color: #b0c4de;">
-              <input type="checkbox" id="edit-gear-worn" ${isWorn ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #3498db; cursor: pointer;"> Worn 👕
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; user-select: none; color: #b0c4de;">
-              <input type="checkbox" id="edit-gear-cons" ${isCons ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #e67e22; cursor: pointer;"> Consumable 🍶
-            </label>
+          <div style="display: flex; flex-direction: column; gap: 5px; margin: 8px 0; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
+            <div class="agm-segment-control edit-segment-control" id="edit-gear-weight-type-control" data-val="${currentWeightType}">
+              <button type="button" class="agm-segment-btn btn-carry ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalSegment(0, this)" title="Carry (default pack weight)">🎒 Carry</button>
+              <button type="button" class="agm-segment-btn btn-worn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalSegment(1, this)" title="Worn (on body) 👕">👕 Worn</button>
+              <button type="button" class="agm-segment-btn btn-cons ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalSegment(2, this)" title="Consumable (food/water/fuel) 🍶">🍶 Consumable</button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div style="display: flex; flex-direction: column; gap: 5px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">🌡️ Best for Temp</label>
+              <select id="edit-gear-best-temp" style="${inputStyle} background: #0f1423; font-weight: normal; font-family: 'Inter', sans-serif;">
+                ${tempRanges.map(t => `<option value="${t.val}" ${currentBestForTemp === t.val ? 'selected' : ''}>${t.i} ${t.label}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 5px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px;">🏃 Best for Activity</label>
+              <select id="edit-gear-best-activity" style="${inputStyle} background: #0f1423; font-weight: normal; font-family: 'Inter', sans-serif;">
+                ${[
+                  { val: 'any', label: 'ANY ACTIVITY (default)' },
+                  { val: 'Walk 🚶', label: 'Walk 🚶' },
+                  { val: 'Hiking 🏔️', label: 'Hiking 🏔️' },
+                  { val: 'Cycling 🚴', label: 'Cycling 🚴' },
+                  { val: 'Running 🏃', label: 'Running 🏃' }
+                ].map(a => `<option value="${a.val}" ${currentBestForActivity === a.val ? 'selected' : ''}>${a.label}</option>`).join('')}
+              </select>
+            </div>
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px;">
@@ -833,11 +920,11 @@
     const listTitle = row ? (row.getAttribute('data-title') || '') : '';
     const quantity = row ? parseInt(row.getAttribute('data-quantity'), 10) || 1 : 1;
     const unit = row ? (row.getAttribute('data-unit') || 'g') : 'g';
-    const url = row ? (row.getAttribute('data-url') || '') : '';
+    const url = topDoc.getElementById('edit-gear-url')?.value || '';
+    const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
+    const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
 
-    const isWorn = topDoc.getElementById('edit-gear-worn')?.checked || false;
-    const isConsumable = topDoc.getElementById('edit-gear-cons')?.checked || false;
-    const markedAsWeightType = isWorn ? 1 : (isConsumable ? 2 : 0);
+    const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type-control')?.getAttribute('data-val') || '0', 10);
 
     const updatedItem = {
       brand: topDoc.getElementById('edit-gear-brand')?.value || '',
@@ -852,6 +939,8 @@
       quantity: quantity,
       unit: unit,
       url: url,
+      bestForTemp: bestForTemp,
+      bestForActivity: bestForActivity,
       weight: parseFloat(topDoc.getElementById('edit-gear-weight')?.value) || 0
     };
 
@@ -1006,6 +1095,9 @@
     let weight = parseFloat(row.getAttribute('data-weight')) || 0;
     let price = row.getAttribute('data-price') || '';
     let desc = row.getAttribute('data-desc') || '';
+    let url = row.getAttribute('data-url') || '';
+    let bestForTemp = row.getAttribute('data-best-for-temp') || 'any';
+    let bestForActivity = row.getAttribute('data-best-for-activity') || 'any';
 
     // Extract values from inputs inside the cell being edited
     const nameInput = cell.querySelector('.agm-input-name');
@@ -1042,9 +1134,7 @@
     inputs.forEach(i => i.disabled = true);
     cell.style.opacity = '0.7';
 
-    const isWorn = row.querySelector('.btn-worn')?.classList.contains('active-worn') || false;
-    const isCons = row.querySelector('.btn-cons')?.classList.contains('active-cons') || false;
-    const markedAsWeightType = isWorn ? 1 : (isCons ? 2 : 0);
+    const markedAsWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
 
     const updatedItem = {
       brand: brand,
@@ -1058,7 +1148,9 @@
       price: price,
       quantity: parseInt(row.getAttribute('data-quantity'), 10) || 1,
       unit: row.getAttribute('data-unit') || 'g',
-      url: row.getAttribute('data-url') || '',
+      url: url,
+      bestForTemp: bestForTemp,
+      bestForActivity: bestForActivity,
       weight: weight
     };
 
@@ -1563,8 +1655,13 @@
     width: auto !important; /* description takes the remaining space */
   }
 
+  .col-gear-wtype {
+    width: 8.5em !important;
+    text-align: center !important;
+  }
+
   .col-gear-actions {
-    width: 13em !important;
+    width: 5.5em !important;
     text-align: center !important;
   }
 
@@ -1889,7 +1986,76 @@
     box-shadow: 0 0 8px rgba(231, 76, 60, 0.3) !important;
   }
 
-  /* Range and input search popover filter styles */
+  /* Segmented control styling */
+  .agm-segment-control {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    border-radius: 6px !important;
+    overflow: hidden !important;
+    height: 24px !important;
+    box-sizing: border-box !important;
+    vertical-align: middle !important;
+  }
+
+  .agm-segment-btn {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 8px !important;
+    height: 100% !important;
+    font-size: 11px !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    opacity: 0.45 !important;
+    color: #fff !important;
+    transition: all 0.2s ease !important;
+    outline: none !important;
+  }
+  .agm-segment-btn:hover {
+    opacity: 0.8 !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+  }
+  .agm-segment-btn.active {
+    font-weight: bold !important;
+    opacity: 1 !important;
+  }
+  
+  .agm-segment-btn.btn-carry.active {
+    background: rgba(255, 255, 255, 0.12) !important;
+  }
+  .agm-segment-btn.btn-worn.active {
+    background: rgba(52, 152, 219, 0.2) !important;
+  }
+  .agm-segment-btn.btn-cons.active {
+    background: rgba(230, 126, 34, 0.2) !important;
+  }
+
+  .bulk-segment-control {
+    height: 24px !important;
+  }
+  .bulk-segment-control .agm-segment-btn {
+    font-size: 11px !important;
+    padding: 0 8px !important;
+  }
+
+  .edit-segment-control {
+    height: 28px !important;
+    width: 100% !important;
+  }
+  .edit-segment-control .agm-segment-btn {
+    flex: 1 !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+  }
+
+  .agm-weight-type-select option, .agm-bulk-select option, #edit-gear-weight-type option {
+    background-color: #0b1021 !important;
+    color: #fff !important;
+  }
+
   .header-filter-input {
     width: 100% !important;
     height: 26px !important;
@@ -1936,5 +2102,9 @@
   .range-filter-row span {
     color: #94a3b8 !important;
     font-size: 11px !important;
+  }
+  .agm-weight-type-select option, .agm-bulk-select option, #edit-gear-weight-type option {
+    background-color: #0b1021 !important;
+    color: #fff !important;
   }
 </style>

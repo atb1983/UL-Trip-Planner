@@ -64,10 +64,22 @@ const Component_AllGearManager = {
       const priceDisplay = item.price !== undefined && item.price !== "" ? `${item.price}` : '-';
       const cleanDesc = item.desc ? item.desc.replace(/"/g, '&quot;') : '';
       const cleanName = item.name ? item.name.replace(/'/g, "\\'") : '';
-      const wornClass = item.isWorn ? 'active-worn' : '';
-      const consClass = item.isConsumable ? 'active-cons' : '';
 
       const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''}`.toLowerCase();
+
+      let metaHtml = '';
+      if ((item.bestForTemp && item.bestForTemp !== 'any') || (item.bestForActivity && item.bestForActivity !== 'any')) {
+        metaHtml += '<div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; line-height: 1;">';
+        if (item.bestForTemp && item.bestForTemp !== 'any') {
+          const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+          const tempObj = tempRanges.find(t => t.val === item.bestForTemp) || { label: item.bestForTemp, i: '🌡️' };
+          metaHtml += `<span style="font-size: 9px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 4px; color: #b0c4de; display: inline-flex; align-items: center; gap: 2px;">${tempObj.i} ${tempObj.label}</span>`;
+        }
+        if (item.bestForActivity && item.bestForActivity !== 'any') {
+          metaHtml += `<span style="font-size: 9px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 4px; color: #b0c4de; display: inline-flex; align-items: center; gap: 2px;">${item.bestForActivity}</span>`;
+        }
+        metaHtml += '</div>';
+      }
 
       return `
         <tr class="agm-gear-row" 
@@ -81,6 +93,9 @@ const Component_AllGearManager = {
             data-desc="${escapeHtmlAttr(item.desc || '')}"
             data-img="${escapeHtmlAttr(item.imgUrl || '')}"
             data-url="${escapeHtmlAttr(item.url || '')}"
+            data-best-for-temp="${escapeHtmlAttr(item.bestForTemp || 'any')}"
+            data-best-for-activity="${escapeHtmlAttr(item.bestForActivity || 'any')}"
+            data-weight-type="${item.markedAsWeightType || 0}"
             data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-select">
             <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
@@ -93,6 +108,7 @@ const Component_AllGearManager = {
                 <span class="gear-item-name-text">${item.name}</span>
                 ${item.url ? ` <a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link" style="color: var(--agm-primary); text-decoration: none; margin-left: 6px; font-size: 11px; display: inline-block; vertical-align: middle;">🔗</a>` : ''}
                 ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+                ${metaHtml}
               </div>
               <span class="cell-pencil">✏️</span>
             </div>
@@ -188,10 +204,16 @@ const Component_AllGearManager = {
             </div>
           </td>
           
+          <td class="col-gear-wtype">
+            <div class="agm-segment-control" data-original-val="${item.markedAsWeightType || 0}">
+              <button class="agm-segment-btn btn-carry ${item.markedAsWeightType === 0 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 0, this, event)" title="Carry (default pack weight)">🎒</button>
+              <button class="agm-segment-btn btn-worn ${item.markedAsWeightType === 1 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 1, this, event)" title="Worn (on body) 👕">👕</button>
+              <button class="agm-segment-btn btn-cons ${item.markedAsWeightType === 2 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 2, this, event)" title="Consumable (food/water/fuel) 🍶">🍶</button>
+            </div>
+          </td>
+          
           <td class="col-gear-actions">
             <div class="action-buttons-wrap">
-              <button class="action-btn btn-worn ${wornClass}" onclick="window.globalToggleGearWorn('${cleanName}', this, event)" title="Mark as Worn (👕)">👕</button>
-              <button class="action-btn btn-cons ${consClass}" onclick="window.globalToggleGearConsumable('${cleanName}', this, event)" title="Mark as Consumable (🍶)">🍶</button>
               <button class="action-btn btn-edit" onclick="window.globalShowEditGearModal('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
               <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
             </div>
@@ -241,8 +263,11 @@ const Component_AllGearManager = {
         <!-- Bulk Action Bar -->
         <div id="agm-bulk-bar" class="agm-bulk-bar hidden">
           <span id="agm-bulk-count" class="agm-bulk-count">0 items selected</span>
-          <button class="agm-bulk-btn bulk-worn" onclick="window.globalBulkAction('worn')" title="Toggle Worn for selected">👕 Toggle Worn</button>
-          <button class="agm-bulk-btn bulk-cons" onclick="window.globalBulkAction('consumable')" title="Toggle Consumable for selected">🍶 Toggle Consumable</button>
+          <div class="agm-segment-control bulk-segment-control" style="margin-right: 8px;">
+            <button class="agm-segment-btn btn-carry" onclick="window.globalBulkWeightTypeAction(0)" title="Set selected to Carry">🎒 Carry</button>
+            <button class="agm-segment-btn btn-worn" onclick="window.globalBulkWeightTypeAction(1)" title="Set selected to Worn 👕">👕 Worn</button>
+            <button class="agm-segment-btn btn-cons" onclick="window.globalBulkWeightTypeAction(2)" title="Set selected to Consumable 🍶">🍶 Consumable</button>
+          </div>
           <button class="agm-bulk-btn bulk-delete" onclick="window.globalBulkAction('delete')" title="Delete selected">🗑️ Delete Selected</button>
         </div>
       </div>
@@ -315,11 +340,25 @@ const Component_AllGearManager = {
                   </div>
                 </div>
               </th>
+              <th class="col-gear-wtype">
+                <div class="header-title-wrap">
+                  <span>⚙️ Type</span>
+                  <button id="trigger-filter-wtype" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('wtype', event)" title="Filter Type">🔍</button>
+                  <div id="popover-filter-wtype" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+                    <select id="header-filter-wtype" class="header-filter-input" onchange="window.globalFilterGearTable()">
+                      <option value="">All Types</option>
+                      <option value="0">Carry</option>
+                      <option value="1">Worn</option>
+                      <option value="2">Consumable</option>
+                    </select>
+                  </div>
+                </div>
+              </th>
               <th class="col-gear-actions">⚙️ Actions</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
-          <tr class="gear-empty-state" style="display:none;"><td colspan="9" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
+          <tr class="gear-empty-state" style="display:none;"><td colspan="10" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
         </table>
       </div>
     `;
