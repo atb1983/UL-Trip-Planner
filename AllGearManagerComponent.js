@@ -192,7 +192,7 @@ const Component_AllGearManager = {
             <div class="action-buttons-wrap">
               <button class="action-btn btn-worn ${wornClass}" onclick="window.globalToggleGearWorn('${cleanName}', this, event)" title="Mark as Worn (👕)">👕</button>
               <button class="action-btn btn-cons ${consClass}" onclick="window.globalToggleGearConsumable('${cleanName}', this, event)" title="Mark as Consumable (🍶)">🍶</button>
-              <button class="action-btn btn-edit" onclick="const td = this.closest('.agm-gear-row').querySelector('.col-gear-name'); window.globalStartCellEdit(td, event);" title="Edit Item (✏️)">✏️</button>
+              <button class="action-btn btn-edit" onclick="window.globalShowEditGearModal('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
               <button class="action-btn btn-delete" onclick="window.globalDeleteGearItem('${cleanName}', this, event)" title="Delete Item">🗑️</button>
             </div>
           </td>
