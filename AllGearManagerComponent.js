@@ -124,7 +124,7 @@ const Component_AllGearManager = {
           
           <td class="col-gear-brand agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
-              <span class="badge-brand">${item.brand || '-'}</span>
+              <span>${item.brand || '-'}</span>
               <span class="cell-pencil">✏️</span>
             </div>
             <div class="edit-mode">
