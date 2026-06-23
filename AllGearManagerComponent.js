@@ -218,7 +218,7 @@ const Component_AllGearManager = {
             </div>
           </td>
         </tr>`;
-    }).join('') : `<tr class="gear-db-empty-state"><td colspan="10" style="text-align:center; padding:30px; color:#ff7675; font-weight:bold;">No gear items found in pack.csv.</td></tr>`;
+    }).join('') : '';
 
     return `
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>

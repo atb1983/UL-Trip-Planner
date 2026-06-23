@@ -10,7 +10,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
 const uri = process.env.MONGO_URI;
@@ -98,6 +98,19 @@ const context = vm.createContext({
   Utilities: {
     formatDate(date, tz, format) {
       return date.toISOString().split('T')[0];
+    },
+    DigestAlgorithm: {
+      MD5: 'MD5',
+      SHA_1: 'SHA-1',
+      SHA_256: 'SHA-256',
+      SHA_512: 'SHA-512'
+    },
+    computeDigest(algorithm, value) {
+      const crypto = require('crypto');
+      const hash = crypto.createHash(algorithm.toLowerCase().replace('_', ''));
+      hash.update(value);
+      const buffer = hash.digest();
+      return Array.from(new Int8Array(buffer));
     }
   },
   // GAS UrlFetchApp using synchronous curl with direct MongoDB local interceptor
