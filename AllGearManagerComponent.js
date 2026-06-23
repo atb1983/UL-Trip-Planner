@@ -67,11 +67,12 @@ const Component_AllGearManager = {
       </div>`;
 
       const weightDisplay = item.weight !== undefined ? `${item.weight} g` : '-';
-      const priceDisplay = item.price !== undefined && item.price !== "" ? `${item.price}` : '-';
       const cleanDesc = item.desc ? item.desc.replace(/"/g, '&quot;') : '';
       const cleanName = item.name ? item.name.replace(/'/g, "\\'") : '';
+      const tagsList = Array.isArray(item.tags) ? item.tags : [];
+      const tagsStr = tagsList.join(' ');
 
-      const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''}`.toLowerCase();
+      const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''} ${tagsStr}`.toLowerCase();
 
       let metaHtml = '';
       if ((item.bestForTemp && item.bestForTemp !== 'any') || (item.bestForActivity && item.bestForActivity !== 'any')) {
@@ -95,13 +96,13 @@ const Component_AllGearManager = {
             data-brand="${escapeHtmlAttr(item.brand || '')}"
             data-category="${escapeHtmlAttr(item.category || '')}"
             data-weight="${item.weight || 0}"
-            data-price="${escapeHtmlAttr(item.price || '')}"
             data-desc="${escapeHtmlAttr(item.desc || '')}"
             data-img="${escapeHtmlAttr(item.imgUrl || '')}"
             data-url="${escapeHtmlAttr(item.url || '')}"
             data-best-for-temp="${escapeHtmlAttr(item.bestForTemp || 'any')}"
             data-best-for-activity="${escapeHtmlAttr(item.bestForActivity || 'any')}"
             data-weight-type="${item.markedAsWeightType || 0}"
+            data-tags="${escapeHtmlAttr(JSON.stringify(tagsList))}"
             data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-select">
             <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
@@ -176,23 +177,6 @@ const Component_AllGearManager = {
               </div>
             </div>
           </td>
-          
-          <td class="col-gear-price agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
-            <div class="view-mode">
-              <span class="badge-price">${priceDisplay}</span>
-              <span class="cell-pencil">✏️</span>
-            </div>
-            <div class="edit-mode">
-              <div class="cell-edit-wrapper">
-                <input type="text" class="agm-inline-input agm-input-price" value="${escapeHtmlAttr(item.price || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
-                <div class="cell-actions">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
-                </div>
-              </div>
-            </div>
-          </td>
-          
           <td class="col-gear-desc agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
               <div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div>
@@ -283,11 +267,6 @@ const Component_AllGearManager = {
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-weight" checked onchange="window.globalToggleColumnVisibility('col-gear-weight', this.checked)">
                 <span>⚖️ Weight</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-price" checked onchange="window.globalToggleColumnVisibility('col-gear-price', this.checked)">
-                <span>💵 Price</span>
-              </label>
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-desc" checked onchange="window.globalToggleColumnVisibility('col-gear-desc', this.checked)">
                 <span>📝 Description</span>
@@ -395,20 +374,6 @@ const Component_AllGearManager = {
                     </div>
                   </div>
                 </div>
-              </th>
-              <th class="col-gear-price" onclick="window.globalSortGearTable('col-gear-price', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>💵 Price <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-price" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('price', event)" title="Filter Price">🔍</button>
-                  <div id="popover-filter-price" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <div class="range-filter-row">
-                      <input type="number" id="header-filter-price-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
-                      <span>-</span>
-                      <input type="number" id="header-filter-price-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
-                    </div>
-                  </div>
-                </div>
-              </th>
               <th class="col-gear-desc">
                 <div class="header-title-wrap">
                   <span>📝 Description</span>
