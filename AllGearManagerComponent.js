@@ -301,8 +301,6 @@ const Component_AllGearManager = {
               </a>
               <button type="button" class="settings-import-btn" onclick="window.globalClickSelectFile()">📁 Select CSV / JSON</button>
               <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
-              <button type="button" id="settings-pw-sync-btn" class="settings-run-btn" disabled onclick="window.globalRunPackWizardSync()">Sync Gear Library</button>
-              <div id="settings-pw-status" style="font-size: 9px; color: #888; text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">No file selected</div>
             </div>
           </div>
         </div>
@@ -434,7 +432,7 @@ const Component_AllGearManager = {
               <div style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
                 Your Master Gear Library is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file (e.g. exported from PackWizard).
               </div>
-              <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile(); const panel = window.globalGetActiveDocument().getElementById('agm-settings-column'); if (panel && panel.classList.contains('agm-settings-hidden')) { window.globalToggleSettingsPanel(); }">
+              <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
                 📁 Select CSV / JSON File
               </button>
             </td>
