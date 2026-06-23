@@ -74,22 +74,37 @@ const context = vm.createContext({
     }
   },
   // GAS CacheService
-  CacheService: {
-    getScriptCache() {
-      return {
-        get(key) { return null; },
-        put(key, val, ttl) {},
-        removeAll() {}
-      };
-    },
-    getUserCache() {
-      return {
-        get(key) { return null; },
-        put(key, val, ttl) {},
-        removeAll() {}
-      };
-    }
-  },
+  CacheService: (() => {
+    const localCache = {};
+    return {
+      getScriptCache() {
+        return {
+          get(key) {
+            const cached = localCache[key];
+            if (cached && cached.expiry > Date.now()) {
+              return cached.val;
+            }
+            delete localCache[key];
+            return null;
+          },
+          put(key, val, ttl = 600) {
+            localCache[key] = {
+              val: val,
+              expiry: Date.now() + (ttl * 1000)
+            };
+          },
+          removeAll() {
+            for (const k in localCache) {
+              delete localCache[k];
+            }
+          }
+        };
+      },
+      getUserCache() {
+        return this.getScriptCache();
+      }
+    };
+  })(),
   // GAS Session
   Session: {
     getScriptTimeZone() { return "Europe/Madrid"; }
