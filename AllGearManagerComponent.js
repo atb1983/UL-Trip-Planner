@@ -295,6 +295,10 @@ const Component_AllGearManager = {
           <div class="settings-group">
             <div class="settings-group-title">🔄 PackWizard Sync</div>
             <div class="settings-group-content settings-import-wrap">
+              <a href="https://packwizard.com" target="_blank" class="pw-link-badge" style="display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#3498db; text-decoration:none; margin-bottom:10px; font-weight:500; opacity:0.85; transition:opacity 0.2s; align-self:center;" onmouseover="this.style.opacity='1'; this.style.color='#5dade2'" onmouseout="this.style.opacity='0.85'; this.style.color='#3498db'">
+                <span>🔗</span>
+                <span>Get CSV from PackWizard.com 🧙‍♂️</span>
+              </a>
               <button type="button" class="settings-import-btn" onclick="window.globalClickSelectFile()">📁 Select CSV / JSON</button>
               <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
               <button type="button" id="settings-pw-sync-btn" class="settings-run-btn" disabled onclick="window.globalRunPackWizardSync()">Sync Gear Library</button>
@@ -422,7 +426,19 @@ const Component_AllGearManager = {
             </tr>
           </thead>
           <tbody>${rows}</tbody>
-          <tr class="gear-empty-state" style="display:none;"><td colspan="10" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching items found.</td></tr>
+          <tr class="gear-empty-state" style="display:none;">
+            <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
+              <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <span>📦</span> No matching items found
+              </div>
+              <div style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
+                Your Master Gear Library is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file (e.g. exported from PackWizard).
+              </div>
+              <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile(); const panel = window.globalGetActiveDocument().getElementById('agm-settings-column'); if (panel && panel.classList.contains('agm-settings-hidden')) { window.globalToggleSettingsPanel(); }">
+                📁 Select CSV / JSON File
+              </button>
+            </td>
+          </tr>
         </table>
       </div>
     `;
