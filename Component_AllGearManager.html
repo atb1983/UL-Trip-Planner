@@ -2244,9 +2244,6 @@
   }
 
   .gear-table th {
-    position: sticky !important;
-    top: -1px !important;
-    z-index: 10 !important;
     background: #0f1423 !important; /* Solid background matching dark theme */
     color: #94a3b8 !important;
     font-weight: 600 !important;
@@ -2255,6 +2252,7 @@
     user-select: none !important;
     transition: background 0.2s ease !important;
     box-shadow: inset 0 -1px 0 var(--agm-border); /* Solid bottom border separation */
+    white-space: nowrap !important;
   }
 
   .gear-table th:hover {
