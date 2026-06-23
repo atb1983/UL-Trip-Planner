@@ -319,8 +319,8 @@
     // Apply saved column visibilities
     window.globalApplySavedColumnVisibilities();
 
-    // Restore settings panel open state
-    const settingsOpen = localStorage.getItem('agm-settings-panel-open') !== 'false';
+    // Restore settings panel open state (defaults to closed/false)
+    const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
     if (panel) {
@@ -445,7 +445,21 @@
           window._csvHeaders = headers;
           window._isCSVMode = true;
           
-          if (status) status.innerText = `${file.name} (${window._parsedCSVRows.length} items)`;
+          if (status) {
+            status.innerHTML = `
+              <div style="margin-top: 10px; border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 10px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box; white-space: normal;">
+                <div style="font-weight: 600; color: #2ecc71; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-size: 11px;">
+                  <span>📄</span> <span style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;">${file.name}</span>
+                </div>
+                <div style="font-size: 10px; color: #ccc; margin-bottom: 6px;">
+                  ✅ Valid entries found: <b>${window._parsedCSVRows.length}</b>
+                </div>
+                <div style="font-size: 9px; color: #aaa; line-height: 1.3;">
+                  Ready to import! Click <b>Sync Gear Library</b> below to write to the database.
+                </div>
+              </div>
+            `;
+          }
           if (syncBtn) syncBtn.disabled = false;
         } catch (err) {
           alert("Verification failed: " + err.message);
@@ -458,7 +472,30 @@
       } else {
         window._packWizardFileData = text;
         window._isCSVMode = false;
-        if (status) status.innerText = file.name;
+        
+        let count = 0;
+        try {
+          const parsedJson = JSON.parse(text);
+          count = Array.isArray(parsedJson) ? parsedJson.length : 1;
+        } catch (err) {
+          count = 1;
+        }
+
+        if (status) {
+          status.innerHTML = `
+            <div style="margin-top: 10px; border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 10px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box; white-space: normal;">
+              <div style="font-weight: 600; color: #2ecc71; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-size: 11px;">
+                <span>📄</span> <span style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;">${file.name}</span>
+              </div>
+              <div style="font-size: 10px; color: #ccc; margin-bottom: 6px;">
+                ✅ Valid entries found: <b>${count}</b>
+              </div>
+              <div style="font-size: 9px; color: #aaa; line-height: 1.3;">
+                Ready to import! Click <b>Sync Gear Library</b> below to write to the database.
+              </div>
+            </div>
+          `;
+        }
         if (syncBtn) syncBtn.disabled = false;
       }
     };
