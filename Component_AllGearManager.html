@@ -370,11 +370,8 @@
     if (checkbox) checkbox.checked = show;
   };
 
-  /**
-   * Restores all saved column visibility preferences from local storage.
-   */
   window.globalApplySavedColumnVisibilities = function() {
-    const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-price', 'col-gear-desc', 'col-gear-wtype', 'col-gear-option'];
+    const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-price', 'col-gear-desc', 'col-gear-wtype'];
     cols.forEach(col => {
       const saved = localStorage.getItem(`agm-col-visible-${col}`);
       const visible = saved === null ? true : (saved === 'true');
@@ -2304,7 +2301,7 @@
   }
 
   .col-gear-img {
-    width: 6em !important;
+    width: 7.5em !important;
     text-align: center !important;
   }
 
@@ -2326,6 +2323,13 @@
 
   .col-gear-price {
     width: 8.5em !important;
+    text-align: right !important;
+  }
+  .col-gear-price .view-mode {
+    justify-content: flex-end !important;
+  }
+  .col-gear-price .agm-inline-input {
+    text-align: right !important;
   }
 
   .col-gear-desc {
@@ -2334,11 +2338,6 @@
 
   .col-gear-wtype {
     width: 10.5em !important;
-    text-align: center !important;
-  }
-
-  .col-gear-option {
-    width: 11.5em !important;
     text-align: center !important;
   }
 
@@ -2447,6 +2446,27 @@
     display: block !important;
   }
 
+  .gear-url-link {
+    color: var(--agm-primary) !important;
+    text-decoration: none !important;
+    font-size: 11px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 4px !important;
+    background: rgba(255,255,255,0.04) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    transition: all 0.2s ease !important;
+    flex-shrink: 0 !important;
+  }
+  .gear-url-link:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: var(--agm-primary) !important;
+    transform: scale(1.1) !important;
+  }
+
   .gear-img-placeholder {
     width: 42px !important;
     height: 42px !important;
@@ -2514,6 +2534,8 @@
   .gear-display-name {
     color: #888 !important;
     font-size: 11px !important;
+    display: block !important;
+    margin-top: 2px !important;
   }
 
   .gear-desc-text {
