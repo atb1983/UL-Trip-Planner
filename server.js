@@ -100,9 +100,63 @@ const context = vm.createContext({
       return date.toISOString().split('T')[0];
     }
   },
-  // GAS UrlFetchApp using synchronous curl
+  // GAS UrlFetchApp using synchronous curl with direct MongoDB local interceptor
   UrlFetchApp: {
     fetch(url, options = {}) {
+      // Intercept MongoDB Atlas Data API calls and query local Mongo instance directly
+      if (url.includes('/action/findOne') || url.includes('/action/updateOne')) {
+        const action = url.includes('/action/findOne') ? 'findOne' : 'updateOne';
+        try {
+          const payload = typeof options.payload === 'string' ? JSON.parse(options.payload) : options.payload;
+          const category = payload.filter && payload.filter.category;
+          const rows = payload.update && payload.update.$set && payload.update.$set.rows;
+          
+          const args = [
+            path.join(__dirname, 'scripts/query-db.js'),
+            action,
+            category || ""
+          ];
+          if (action === 'updateOne' && rows) {
+            args.push(JSON.stringify(rows));
+          }
+
+          const stdout = execFileSync('node', args, { encoding: 'utf8' });
+          
+          let jsonLine = "";
+          const lines = stdout.trim().split('\n');
+          for (let i = lines.length - 1; i >= 0; i--) {
+            const line = lines[i].trim();
+            if (line.startsWith('[') || line.startsWith('{')) {
+              jsonLine = line;
+              break;
+            }
+          }
+          if (action === 'findOne' && !jsonLine) {
+            throw new Error("Could not find valid JSON in child process output. Raw output: " + stdout);
+          }
+
+          let resBody = "";
+          if (action === 'findOne') {
+            const rowsData = JSON.parse(jsonLine);
+            resBody = JSON.stringify({ document: { category, rows: rowsData } });
+          } else {
+            resBody = JSON.stringify({ matchedCount: 1, modifiedCount: 1 });
+          }
+
+          return {
+            getResponseCode() { return 200; },
+            getContentText() { return resBody; }
+          };
+        } catch (err) {
+          console.error(`Local MongoDB simulation interception failed for ${action}:`, err.message);
+          return {
+            getResponseCode() { return 500; },
+            getContentText() { return JSON.stringify({ error: err.message }); }
+          };
+        }
+      }
+
+      // Default fallback: make synchronous curl request
       const args = ['-s', '-i', '-L'];
       const method = (options.method || 'GET').toUpperCase();
       args.push('-X', method);
@@ -220,7 +274,24 @@ async function startServer() {
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
 
-    db = client.db("trip_planner");
+    // Parse database name dynamically from MONGO_URI, default to trip-planner (matching Config.js)
+    let dbName = "trip-planner";
+    try {
+      const raw = uri.replace(/^mongodb(?:\+srv)?:\/\//, '');
+      const slashIdx = raw.indexOf('/');
+      if (slashIdx !== -1) {
+        const pathPart = raw.substring(slashIdx + 1);
+        const qIdx = pathPart.indexOf('?');
+        const parsed = qIdx !== -1 ? pathPart.substring(0, qIdx) : pathPart;
+        if (parsed.trim()) {
+          dbName = decodeURIComponent(parsed.trim());
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+    console.log(`Using database: "${dbName}"`);
+    db = client.db(dbName);
 
     // Load backend codebase
     loadScripts();
