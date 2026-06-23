@@ -374,7 +374,7 @@
    * Restores all saved column visibility preferences from local storage.
    */
   window.globalApplySavedColumnVisibilities = function() {
-    const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-price', 'col-gear-desc', 'col-gear-wtype'];
+    const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-price', 'col-gear-desc', 'col-gear-wtype', 'col-gear-option'];
     cols.forEach(col => {
       const saved = localStorage.getItem(`agm-col-visible-${col}`);
       const visible = saved === null ? true : (saved === 'true');
@@ -936,6 +936,11 @@
           const row = controlEl.closest('.agm-gear-row');
           if (row) {
             row.setAttribute('data-weight-type', weightType);
+            const selectEl = row.querySelector('.agm-weight-type-select-inline');
+            if (selectEl) {
+              selectEl.value = weightType;
+              selectEl.setAttribute('data-original-val', weightType);
+            }
           }
         }
         window.invalidateAllGearCache();
@@ -963,6 +968,13 @@
         const row = selectEl.closest('.agm-gear-row');
         if (row) {
           row.setAttribute('data-weight-type', weightType);
+          const inlineControl = row.querySelector('.inline-segment-control');
+          if (inlineControl) {
+            inlineControl.setAttribute('data-original-val', weightType);
+            inlineControl.querySelectorAll('.agm-segment-btn').forEach((btn, idx) => {
+              btn.classList.toggle('active', idx === weightType);
+            });
+          }
         }
         window.invalidateAllGearCache();
       })
@@ -2321,6 +2333,11 @@
   }
 
   .col-gear-wtype {
+    width: 10.5em !important;
+    text-align: center !important;
+  }
+
+  .col-gear-option {
     width: 11.5em !important;
     text-align: center !important;
   }
@@ -2705,6 +2722,18 @@
     font-size: 11px !important;
     padding: 0 8px !important;
   }
+  .inline-segment-control .agm-segment-btn {
+    font-size: 14px !important;
+    opacity: 0.65 !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .inline-segment-control .agm-segment-btn.active {
+    opacity: 1 !important;
+    font-weight: bold !important;
+  }
 
   .edit-segment-control {
     height: 28px !important;
@@ -2934,10 +2963,11 @@
     width: 100% !important;
     max-width: 120px !important;
     height: 28px !important;
-    background: rgba(0, 0, 0, 0.4) !important;
+    background: rgba(0, 0, 0, 0.4) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center !important;
+    background-size: 12px !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 6px !important;
-    padding: 2px 4px !important;
+    padding: 0 24px 0 8px !important;
     color: #fff !important;
     font-size: 11px !important;
     outline: none !important;
@@ -2945,10 +2975,14 @@
     transition: border-color 0.2s ease, background 0.2s ease !important;
     font-family: 'Inter', sans-serif !important;
     cursor: pointer !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    line-height: 26px !important;
   }
   .agm-weight-type-select-inline:focus {
     border-color: var(--agm-primary) !important;
-    background: rgba(0, 0, 0, 0.6) !important;
+    background-color: rgba(0, 0, 0, 0.6) !important;
   }
   .agm-weight-type-select-inline option {
     background-color: #0b1021 !important;
