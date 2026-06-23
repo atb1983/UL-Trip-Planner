@@ -55,9 +55,16 @@ const Component_AllGearManager = {
     const categoryOptions = Array.from(categoriesSet).sort().map(c => `<option value="${escapeHtmlAttr(c)}">`).join('');
 
     const rows = hasItems ? itemsList.map((item, idx) => {
-      const imgCell = item.imgUrl
+      const linkHtml = item.url
+        ? `<a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link">🔗</a>`
+        : '';
+      const mainImg = item.imgUrl
         ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
+      const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">
+        ${mainImg}
+        ${linkHtml}
+      </div>`;
 
       const weightDisplay = item.weight !== undefined ? `${item.weight} g` : '-';
       const priceDisplay = item.price !== undefined && item.price !== "" ? `${item.price}` : '-';
@@ -105,8 +112,7 @@ const Component_AllGearManager = {
             <div class="view-mode">
               <div class="gear-item-name-wrap">
                 <span class="gear-item-name-text">${item.name}</span>
-                ${item.url ? ` <a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link" style="color: var(--agm-primary); text-decoration: none; margin-left: 6px; font-size: 11px; display: inline-block; vertical-align: middle;">🔗</a>` : ''}
-                ${item.displayName ? `<br><small class="gear-display-name">${item.displayName}</small>` : ''}
+                ${item.displayName ? `<small class="gear-display-name">${item.displayName}</small>` : ''}
                 ${metaHtml}
               </div>
               <span class="cell-pencil">✏️</span>
@@ -204,18 +210,12 @@ const Component_AllGearManager = {
           </td>
           
           <td class="col-gear-wtype">
-            <select class="agm-weight-type-select-inline" data-original-val="${item.markedAsWeightType || 0}" onchange="window.globalSetGearWeightTypeInline('${cleanName}', this, event)">
-              <option value="0" ${item.markedAsWeightType === 0 ? 'selected' : ''}>Carry 🎒</option>
-              <option value="1" ${item.markedAsWeightType === 1 ? 'selected' : ''}>Worn 👕</option>
-              <option value="2" ${item.markedAsWeightType === 2 ? 'selected' : ''}>Consumable 🍶</option>
-            </select>
-          </td>
-          
-          <td class="col-gear-option">
-            <div class="agm-segment-control inline-segment-control" data-original-val="${item.markedAsWeightType || 0}" style="margin: 0 auto; display: inline-flex; width: 100%; max-width: 100px; height: 26px;">
-              <button type="button" class="agm-segment-btn btn-carry ${item.markedAsWeightType === 0 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 0, this, event)" title="Carry" style="flex: 1; padding: 0;">🎒</button>
-              <button type="button" class="agm-segment-btn btn-worn ${item.markedAsWeightType === 1 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 1, this, event)" title="Worn" style="flex: 1; padding: 0;">👕</button>
-              <button type="button" class="agm-segment-btn btn-cons ${item.markedAsWeightType === 2 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 2, this, event)" title="Consumable" style="flex: 1; padding: 0;">🍶</button>
+            <div style="display: flex; align-items: center; justify-content: center; width: 100%;">
+              <select class="agm-weight-type-select-inline" data-original-val="${item.markedAsWeightType || 0}" onchange="window.globalSetGearWeightTypeInline('${cleanName}', this, event)">
+                <option value="0" ${item.markedAsWeightType === 0 ? 'selected' : ''}>Carry 🎒</option>
+                <option value="1" ${item.markedAsWeightType === 1 ? 'selected' : ''}>Worn 👕</option>
+                <option value="2" ${item.markedAsWeightType === 2 ? 'selected' : ''}>Consumable 🍶</option>
+              </select>
             </div>
           </td>
           
@@ -432,13 +432,12 @@ const Component_AllGearManager = {
                   </div>
                 </div>
               </th>
-              <th class="col-gear-option">⚙️ Option</th>
               <th class="col-gear-actions">⚙️ Actions</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
           <tr class="gear-empty-state" style="display:none;">
-            <td colspan="11" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
+            <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
               <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <span>📦</span> No matching items found
               </div>
