@@ -289,6 +289,7 @@ class GearRepository {
             unit: item.unit || "g",
             url: item.url || "",
             weight: item.weight || 0,
+            tags: item.tags ? (Array.isArray(item.tags) ? item.tags : item.tags.toString().split(',').map(t => t.trim()).filter(Boolean)) : [],
 
             name: item.item || item.name || "",
             displayName: item.listSubtitle || item.displayName || "",
@@ -323,6 +324,7 @@ class GearRepository {
     const idxWeight = findIdx(["weight"]);
     const idxBestForTemp = findIdx(["bestfortemp", "bestForTemp", "bestfortemperature", "temperature"]);
     const idxBestForActivity = findIdx(["bestforactivity", "bestForActivity", "activity"]);
+    const idxTags = findIdx(["tags", "tag"]);
 
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
@@ -344,6 +346,7 @@ class GearRepository {
         bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
         bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
         weight: weightVal,
+        tags: idxTags !== -1 && row[idxTags] ? (Array.isArray(row[idxTags]) ? row[idxTags] : row[idxTags].toString().split(',').map(t => t.trim()).filter(Boolean)) : [],
 
         name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
         displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
@@ -442,6 +445,7 @@ class GearRepository {
     const idxBestForTemp = findIdxOrCreate(["bestfortemp", "bestForTemp", "temperature"], "bestForTemp");
     const idxBestForActivity = findIdxOrCreate(["bestforactivity", "bestForActivity", "activity"], "bestForActivity");
     const idxWeight = findIdxOrCreate(["weight"], "weight");
+    const idxTags = findIdxOrCreate(["tags", "tag"], "tags");
 
     let found = false;
     for (let i = 1; i < rows.length; i++) {
@@ -464,6 +468,7 @@ class GearRepository {
         row[idxBestForTemp] = updatedItem.bestForTemp || "any";
         row[idxBestForActivity] = updatedItem.bestForActivity || "any";
         row[idxWeight] = updatedItem.weight;
+        row[idxTags] = Array.isArray(updatedItem.tags) ? updatedItem.tags.join(", ") : (updatedItem.tags || "");
         found = true;
         break;
       }
