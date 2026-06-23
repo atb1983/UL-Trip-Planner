@@ -211,6 +211,14 @@ const Component_AllGearManager = {
             </select>
           </td>
           
+          <td class="col-gear-option">
+            <div class="agm-segment-control inline-segment-control" data-original-val="${item.markedAsWeightType || 0}" style="margin: 0 auto; display: inline-flex; width: 100%; max-width: 100px; height: 26px;">
+              <button type="button" class="agm-segment-btn btn-carry ${item.markedAsWeightType === 0 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 0, this, event)" title="Carry" style="flex: 1; padding: 0;">🎒</button>
+              <button type="button" class="agm-segment-btn btn-worn ${item.markedAsWeightType === 1 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 1, this, event)" title="Worn" style="flex: 1; padding: 0;">👕</button>
+              <button type="button" class="agm-segment-btn btn-cons ${item.markedAsWeightType === 2 ? 'active' : ''}" onclick="window.globalSetGearWeightType('${cleanName}', 2, this, event)" title="Consumable" style="flex: 1; padding: 0;">🍶</button>
+            </div>
+          </td>
+          
           <td class="col-gear-actions">
             <div class="action-buttons-wrap">
               <button class="action-btn btn-edit" onclick="window.globalShowEditGearModalFromRow('${cleanName}', event)" title="Edit Item (✏️)">✏️</button>
@@ -287,6 +295,10 @@ const Component_AllGearManager = {
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-wtype" checked onchange="window.globalToggleColumnVisibility('col-gear-wtype', this.checked)">
                 <span>⚙️ Type</span>
+              </label>
+              <label class="settings-cb-label">
+                <input type="checkbox" id="checkbox-vis-col-gear-option" checked onchange="window.globalToggleColumnVisibility('col-gear-option', this.checked)">
+                <span>⚡ Option</span>
               </label>
             </div>
           </div>
@@ -420,12 +432,13 @@ const Component_AllGearManager = {
                   </div>
                 </div>
               </th>
+              <th class="col-gear-option">⚙️ Option</th>
               <th class="col-gear-actions">⚙️ Actions</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
           <tr class="gear-empty-state" style="display:none;">
-            <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
+            <td colspan="11" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
               <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <span>📦</span> No matching items found
               </div>
