@@ -19,7 +19,7 @@ function runAllPackingTests() {
   tester.group("Packing State Management", () => {
     const store = PropertiesService.getUserProperties();
     const original = store.getProperty('PACKED_ITEMS');
-    
+
     try {
       // Setup clean state
       store.setProperty('PACKED_ITEMS', JSON.stringify([]));
@@ -64,12 +64,12 @@ function runAllPackingTests() {
     const itemName = "Sleeping Bag 🛌";
     const weight = 0.85;
     const html = SituationReportView.renderPackableItem(itemName, false, weight, "🛌", "Sleep", false, false, true);
-    
+
     // Check for attributes required by updateAllFooters and togglePackItem
     tester.assert(html.includes(`data-name="Sleeping Bag"`), "HTML should contain raw name attribute");
     tester.assert(html.includes(`data-norm-name="sleeping bag"`), "HTML should contain normalized name attribute");
     tester.assert(html.includes(`data-weight="${weight}"`), "HTML should contain weight attribute");
-    
+
     // Check for interaction safety
     tester.assert(html.includes('onclick="event.stopPropagation(); togglePackItem'), "Icon should have stopPropagation to prevent tooltip bubbling");
     tester.assert(html.includes('style="color: #e67e22; font-weight: 800;"'), "Should apply recommended tactical styling");
@@ -116,21 +116,34 @@ class SimpleTester {
 function testMongoConnection() {
   console.log("Starting MongoDB Atlas connection test...");
   try {
+    // Reset cached repository instance to ensure we pick up configuration changes
+    if (ServiceRegistry && ServiceRegistry._instances) {
+      ServiceRegistry._instances.repo = null;
+    }
+
+    // Explicitly check and correct incorrect appId script property if needed
+    const props = PropertiesService.getScriptProperties();
+    let appId = props.getProperty("MONGODB_API_KEY_public");
+    if (appId === "vkdfbfde") {
+      console.log("Detected incorrect appId 'vkdfbfde' in script properties. Fixing to 'gpnpzyda'...");
+      props.setProperty("MONGODB_API_KEY_public", "gpnpzyda");
+    }
+
     const repo = ServiceRegistry.getGearRepository();
     console.log(`DataSource Mode: ${repo.dataSource}`);
-    
+
     const dbName = repo.provider.apiConfig.DATABASE_NAME;
     const clusterName = repo.provider.apiConfig.CLUSTER_NAME;
     const baseUrl = repo.provider.apiConfig.BASE_URL;
-    
+
     console.log(`Base URL: ${baseUrl}`);
     console.log(`Cluster Name: ${clusterName}`);
     console.log(`Database Name: ${dbName}`);
-    
+
     const startTime = Date.now();
     const values = repo.getMasterGearValues();
     const duration = Date.now() - startTime;
-    
+
     console.log(`Fetch succeeded! Time taken: ${duration}ms`);
     console.log(`Number of rows fetched: ${values.length}`);
     if (values.length > 0) {

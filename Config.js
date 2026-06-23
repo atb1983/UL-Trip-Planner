@@ -12,7 +12,17 @@ const CONFIG = {
   DATA_SOURCE: 'MONGODB', // Connect directly to MongoDB Atlas Data API
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
   get API_CONFIG() {
-    const appId = PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY_public") || "gpnpzyda";
+    let appId = PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY_public");
+    if (appId === "vkdfbfde") {
+      console.warn("> [CONFIG] Detected incorrect client app ID 'vkdfbfde'. Correcting to 'gpnpzyda'.");
+      try {
+        PropertiesService.getScriptProperties().setProperty("MONGODB_API_KEY_public", "gpnpzyda");
+      } catch (e) {
+        console.error("> [CONFIG] Failed to update script property MONGODB_API_KEY_public: " + e.message);
+      }
+      appId = "gpnpzyda";
+    }
+    appId = appId || "gpnpzyda";
     return {
       BASE_URL: `https://data.mongodb-api.com/app/${appId}/endpoint/data/v1`,
       CLUSTER_NAME: "Cluster0",
@@ -172,7 +182,7 @@ const APP_CONSTANTS = {
     INTENSITY_PENALTY: 10,
 
     // Unified Hazard Thresholds (Synced with Severity Logic)
-    WIND_ADVISORY: 15, 
+    WIND_ADVISORY: 15,
     WIND_CRITICAL: 30,
     WIND_PENALTY_FACTOR_NORMAL: 1,
     WIND_PENALTY_FACTOR_HIGH: 1.5,
@@ -192,8 +202,8 @@ const APP_CONSTANTS = {
     SEVERITY_YELLOW_PENALTY: 15,
 
     // Thermal Thresholds
-    THERMAL_CRITICAL_HIGH: 35, 
-    THERMAL_CRITICAL_LOW: 0, 
+    THERMAL_CRITICAL_HIGH: 35,
+    THERMAL_CRITICAL_LOW: 0,
     THERMAL_FEEL_LOW: -2,
     THERMAL_ADVISORY_LOW: 10,
     THERMAL_ADVISORY_HIGH_NORMAL: 30,
@@ -221,9 +231,9 @@ const APP_CONSTANTS = {
     ELECTROLYTE_UNIT_WEIGHT: 0.005 // kg
   },
   HYDRATION_RATES: {
-    aerobic:  { hWR: 12, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output) - Reduced hWR
-    standard: { hWR: 9,  dWR: 14, hCR: 7.5, dCR: 9.5 }, // Hike
-    low:      { hWR: 4.5, dWR: 7.5, hCR: 5.5, dCR: 5.5 } // Walk (Revised for safer minimums)
+    aerobic: { hWR: 12, dWR: 20, hCR: 12, dCR: 16 }, // Run/Cycle (High output) - Reduced hWR
+    standard: { hWR: 9, dWR: 14, hCR: 7.5, dCR: 9.5 }, // Hike
+    low: { hWR: 4.5, dWR: 7.5, hCR: 5.5, dCR: 5.5 } // Walk (Revised for safer minimums)
   },
   DOG: {
     WATER_BASE: 40, // ml per kg per day (base)
@@ -246,15 +256,15 @@ const APP_CONSTANTS = {
     REST_HRS_OVERNIGHT: 14
   },
   BASE_GEAR: [
-    { name: "🎒 Backpack", weight: 0.85 }, 
+    { name: "🎒 Backpack", weight: 0.85 },
     { name: "📍 Stakes", weight: 0.08 },
     { name: "🕸️ Ground Sheet / Net", weight: 0.15 },
-    { name: "🔦 Headlamp", weight: 0.06 }, 
-    { name: "🩹 First Aid Kit", weight: 0.12 }, 
+    { name: "🔦 Headlamp", weight: 0.06 },
+    { name: "🩹 First Aid Kit", weight: 0.12 },
     { name: "💧 Water Filter", weight: 0.09 },
-    { name: "🔋 Powerbank", weight: 0.22 }, 
-    { name: "🧼 Microfiber Towel", weight: 0.04 }, 
-    { name: "🪥 Toothbrush & Paste", weight: 0.03 } 
+    { name: "🔋 Powerbank", weight: 0.22 },
+    { name: "🧼 Microfiber Towel", weight: 0.04 },
+    { name: "🪥 Toothbrush & Paste", weight: 0.03 }
   ],
   get GEAR_CATEGORIES() { return THEME.GEAR_CATEGORIES; },
   get COLORS() {

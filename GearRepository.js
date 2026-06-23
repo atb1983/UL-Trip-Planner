@@ -17,7 +17,7 @@ class MongoGearRepository {
             this.apiConfig.DATABASE_NAME = decodeURIComponent(dbName.trim());
           }
         }
-        
+
         if (!this.apiConfig.CLUSTER_NAME) {
           const atIdx = raw.indexOf('@');
           const hostPart = atIdx !== -1 ? raw.substring(atIdx + 1) : raw;
@@ -53,7 +53,7 @@ class MongoGearRepository {
       if (response.getResponseCode() !== 200) {
         throw new Error(`API Error: ${response.getContentText()}`);
       }
-      
+
       const data = JSON.parse(response.getContentText());
       return (data.document && data.document.rows) ? data.document.rows : [];
     } catch (e) {
@@ -187,7 +187,7 @@ class GearRepository {
     if (data.length === 0) return { clothing: {}, dogActive: "-" };
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
-    
+
     const idx = {
       act: findIdx(["activity"]), temp: findIdx(["temp", "min expected"]),
       loadout: findIdx(["loadout", "mode", "system"]),
@@ -201,10 +201,10 @@ class GearRepository {
     const row = data.slice(1).find(r => {
       const matchAct = (r[idx.act] || "").toString().toLowerCase().includes(searchAct);
       const matchTemp = (r[idx.temp] || "").toString().replace(/\s+/g, '').toLowerCase() === searchTmp;
-      
-      const matchLoadout = idx.loadout === -1 || 
+
+      const matchLoadout = idx.loadout === -1 ||
         (r[idx.loadout] || "comfort").toString().toLowerCase().includes(loadoutMode.toLowerCase());
-        
+
       return matchAct && matchTemp && matchLoadout;
     });
 
@@ -272,8 +272,8 @@ class GearRepository {
     if (masterGear.length === 0) {
       if (this.dataSource !== 'MONGODB' && typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
         return STATIC_PACK_DATA.map(item => {
-          const markedAsWeightType = item.markedAsWeightType !== undefined 
-            ? parseInt(item.markedAsWeightType, 10) || 0 
+          const markedAsWeightType = item.markedAsWeightType !== undefined
+            ? parseInt(item.markedAsWeightType, 10) || 0
             : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0));
           return {
             brand: item.brand || "",
@@ -289,7 +289,7 @@ class GearRepository {
             unit: item.unit || "g",
             url: item.url || "",
             weight: item.weight || 0,
-            
+
             name: item.item || item.name || "",
             displayName: item.listSubtitle || item.displayName || "",
             desc: item.description || item.desc || "",
@@ -327,7 +327,7 @@ class GearRepository {
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
       const weightTypeVal = idxMarkedAsWeightType !== -1 && row[idxMarkedAsWeightType] !== "" ? parseInt(row[idxMarkedAsWeightType], 10) || 0 : 0;
-      
+
       const itemObj = {
         brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
         category: idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other",
@@ -344,7 +344,7 @@ class GearRepository {
         bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
         bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
         weight: weightVal,
-        
+
         name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
         displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
         desc: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
@@ -367,7 +367,7 @@ class GearRepository {
       console.warn("> [GEAR_REPO] Failed to fetch existing master gear: " + e.message);
     }
     masterGearRows.push([item.name, item.displayName || '', item.weight, item.category, item.isConsumable, item.isWorn, item.icon, item.desc, item.tempRange, item.imgUrl]);
-    
+
     return this.seedCategory("Master Gear", masterGearRows);
   }
 
@@ -607,11 +607,11 @@ function importGearBatch(headers, batchRows, isFirstBatch) {
         rows = existing;
       }
     }
-    
+
     batchRows.forEach(row => {
       rows.push(row);
     });
-    
+
     ServiceRegistry.getGearRepository().seedCategory("Master Gear", rows);
     return true;
   } catch (e) {

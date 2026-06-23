@@ -1,15 +1,33 @@
 {
   "scripts": {
-    "start": "node server.js",
+    "start": "nodemon -e js,html server.js",
     "push:watch": "node scripts/watch-push.mjs"
   },
   "devDependencies": {
-    "@types/google-apps-script": "^2.0.8"
+    "@types/google-apps-script": "^2.0.8",
+    "nodemon": "^3.1.14"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "mongodb": "^7.3.0",
     "mongoose": "^9.6.1"
-  }
+  },
+  "name": "ul-trip-planner",
+  "version": "1.0.0",
+  "description": "",
+  "main": "AdviceEngine.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atb1983/UL-Trip-Planner.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/atb1983/UL-Trip-Planner/issues"
+  },
+  "homepage": "https://github.com/atb1983/UL-Trip-Planner#readme"
 }
