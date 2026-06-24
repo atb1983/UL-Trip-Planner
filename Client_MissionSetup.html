@@ -162,6 +162,7 @@ window.addEventListener('load', function() {
         if (locInField) {
           locInField.addEventListener('input', () => {
             if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+            if (typeof globalValidateWizardStep === 'function') globalValidateWizardStep(1);
           });
         }
       }
@@ -215,12 +216,31 @@ window.addEventListener('load', function() {
         if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
         if (typeof globalRenderActivityOptions === 'function') globalRenderActivityOptions();
 
+        // 3. Attach reactive validation listeners to wizard steps
+        setTimeout(() => {
+          // Step 2: Profile validation (activity always has default, but validate for consistency)
+          const actIn = document.getElementById('act-in');
+          if (actIn && typeof globalValidateWizardStep === 'function') {
+            actIn.addEventListener('change', () => globalValidateWizardStep(2));
+          }
+          
+          // Step 3: Duration validation
+          const startDateIn = document.getElementById('start-date-in');
+          const durationIn = document.getElementById('duration-in');
+          if (startDateIn && typeof globalValidateWizardStep === 'function') {
+            startDateIn.addEventListener('change', () => globalValidateWizardStep(3));
+          }
+          if (durationIn && typeof globalValidateWizardStep === 'function') {
+            durationIn.addEventListener('change', () => globalValidateWizardStep(3));
+          }
+        }, 100);
+
         // Restore mission parameters from localStorage, falling back to server defaults
         const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
         const p = localParams || state.params;
 
         if (p) {
-          globalSetActivity(p.activity || "Hiking 🏔️");
+          globalSetActivity(p.activity || "Walk 🚶");
 
           // Centralized Restoration: Recovers Coords/Name/Validation Status
           if (!globalRestoreLocationFromStorage('loc', p)) {
