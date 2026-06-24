@@ -32,6 +32,15 @@ let db;
 
 // 1. Google Apps Script emulation environment (VM Context)
 const context = vm.createContext({
+  // Template variable defaults (set by GAS template.xxx = ... before evaluate())
+  // Providing safe defaults here prevents "not defined" errors in local dev rendering.
+  initialLocation: '',
+  initialCoords: '{}',
+  events: '[]',
+  weatherMode: 'live',
+  initialData: '{}',
+  focusLogic: false,
+
   console,
   setTimeout,
   setInterval,
