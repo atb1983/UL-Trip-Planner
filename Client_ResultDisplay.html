@@ -125,7 +125,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       const ageMs = now - (r.timestamp || 0);
       const ageHours = ageMs / (1000 * 60 * 60);
       
-      // Threshold: 2 hours. Only show if mission is UNLOCKED (planning mode).
+      // Threshold: 2 hours. Only show if mission is UNLOCKED (planning mode) and not completed.
       if (ageHours >= 2 && !window.isMissionLocked) {
         noticeEl.classList.remove('hidden');
         const infoEl = document.getElementById('stale-data-info');
