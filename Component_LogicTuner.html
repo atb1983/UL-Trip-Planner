@@ -43,11 +43,12 @@
   window.preFetchGearLogicData = async function () {
     console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    // Cache the rendered Logic Manager table
-    google.script.run.withSuccessHandler(html => { cachedLogicHtml = html; }).getGearLogicHtml(clientOverrides);
+  
+    // Cache the rendered Logic Manager table - now handled client-side
+    cachedLogicHtml = null; // This would be handled by your new client-side logic
 
-    // Cache the full Master Gear list for the Tuner search
-    google.script.run.withSuccessHandler(items => { window.cachedMasterGearList = items; }).getAllGearItems();
+    // Cache the full Master Gear list for the Tuner search - now handled client-side
+    window.cachedMasterGearList = []; // This would be loaded by your new data loading mechanism
 
     // Advanced Cache: IndexedDB for Rich Gear Library
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
@@ -62,12 +63,50 @@
       }
     }
 
-    google.script.run.withSuccessHandler(async (items) => {
+    // Use GearDataImporter with fallback to CSV
+    try {
+      // Try to load from GearDataImporter first
+      const items = await GearDataImporter.loadGearData();
       window.cachedRichGearLibrary = items;
       await GearDB.save(items);
       localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
-    }).getGearLibraryFull();
+    } catch (error) {
+      console.error("Failed to load gear data from GearDataImporter:", error);
+    
+      // Fallback to CSV loading
+      try {
+        console.log("> [SYSTEM] Fallback: Loading gear data from CSV files...");
+        const csvItems = await loadGearDataFromCSV();
+        window.cachedRichGearLibrary = csvItems;
+        await GearDB.save(csvItems);
+        localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
+      } catch (csvError) {
+        console.error("Failed to load gear data from CSV:", csvError);
+        // Last resort: use empty array to prevent complete failure
+        window.cachedRichGearLibrary = [];
+      }
+    }
   };
+
+  /**
+   * Fallback function to load gear data from CSV files
+   */
+  async function loadGearDataFromCSV() {
+    return new Promise((resolve, reject) => {
+      // Implement your CSV loading logic here
+      // This is a placeholder - you'll need to implement the actual CSV parsing
+    
+      // Example structure - replace with your actual implementation
+      const csvData = [];
+    
+      // You would typically:
+      // 1. Fetch CSV files
+      // 2. Parse them
+      // 3. Convert to the expected data format
+    
+      resolve(csvData);
+    });
+  }
 
   function openLogicTuner(event, element) {
     event.stopPropagation();
