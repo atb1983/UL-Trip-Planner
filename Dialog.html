@@ -74,6 +74,8 @@
           Master Gear Library</button>
         <button class="menu-item" onclick="globalHandleMenuAction('map')"><span class="menu-icon">🗺️</span> Open
           Map</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('importCsv')"><span class="menu-icon">📥</span>
+          Import CSV System</button>
         <div class="menu-divider"></div>
 
         <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
@@ -167,6 +169,20 @@
     </div>
   </div>
 
+  <!-- CSV Fallback Import Progress Modal -->
+  <div id="import-progress-modal" class="modal-overlay hidden" style="z-index: 2000;">
+    <div class="modal-content" style="max-width: 400px; text-align: center; padding: 30px 24px; background: rgba(15, 15, 15, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px;">
+      <div style="font-size: 40px; margin-bottom: 16px;">📥</div>
+      <h3 style="margin-top: 0; color: #fff; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Syncing Gear System</h3>
+      <p id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">Initializing...</p>
+      <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
+        <div id="import-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;"></div>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button id="import-close-btn" class="hidden" onclick="document.getElementById('import-progress-modal').classList.add('hidden')" style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
+      </div>
+    </div>
+  </div>
 
   <?!= include('Client_Utils'); ?>
   <?!= include('Component_GearPreviewOverlay'); ?>
@@ -262,6 +278,62 @@
 
     // Explicitly attach to window per project guidelines
     window.globalRefreshExcelStatus = globalRefreshExcelStatus;
+
+    function globalStartImportFlow() {
+      const modal = document.getElementById('import-progress-modal');
+      const bar = document.getElementById('import-progress-bar');
+      const msg = document.getElementById('import-progress-message');
+      const closeBtn = document.getElementById('import-close-btn');
+
+      if (!modal || !bar || !msg || !closeBtn) return;
+
+      modal.classList.remove('hidden');
+      bar.style.width = '0%';
+      msg.innerText = 'Starting import...';
+      closeBtn.classList.add('hidden');
+
+      // Trigger server-side import
+      google.script.run
+        .withSuccessHandler(res => {
+          console.log('Import started on server:', res);
+        })
+        .withFailureHandler(err => {
+          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${err.message}</span>`;
+          closeBtn.classList.remove('hidden');
+        })
+        .importFromExcelFallback();
+
+      // Start polling progress
+      let intervalId = setInterval(() => {
+        google.script.run
+          .withSuccessHandler(status => {
+            if (!status) return;
+            if (status.percent !== undefined) {
+              bar.style.width = status.percent + '%';
+              msg.innerText = status.message || 'Processing...';
+
+              if (status.percent === 100) {
+                clearInterval(intervalId);
+                closeBtn.classList.remove('hidden');
+                window.globalRefreshExcelStatus();
+                // If we are on dashboard or plan view, trigger refresh to load new gear list
+                if (typeof window.globalRefreshMissionData === 'function') {
+                  window.globalRefreshMissionData();
+                }
+              } else if (status.percent === -1) {
+                clearInterval(intervalId);
+                msg.innerHTML = `<span style="color: #e74c3c;">${status.message}</span>`;
+                closeBtn.classList.remove('hidden');
+              }
+            }
+          })
+          .withFailureHandler(err => {
+            console.error('Progress polling failed:', err);
+          })
+          .getImportProgress();
+      }, 600);
+    }
+    window.globalStartImportFlow = globalStartImportFlow;
 
   </script>
 </body>

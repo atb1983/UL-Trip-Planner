@@ -638,11 +638,16 @@ function getLastUpdatedTimestamp() {
  */
 function getExcelSyncStatus() {
   try {
-    const files = DriveApp.getFilesByName("UL Hiking System.xlsx");
-    if (files.hasNext()) {
-      const file = files.next();
-      const date = Utilities.formatDate(file.getLastUpdated(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
-      return { exists: true, date: date, name: file.getName() };
+    const clothingFiles = DriveApp.getFilesByName("UL Hiking System - Clothing & Activities.csv");
+    const sleepFiles = DriveApp.getFilesByName("UL Hiking System - Sleep System.csv");
+    if (clothingFiles.hasNext() && sleepFiles.hasNext()) {
+      const clothingFile = clothingFiles.next();
+      const sleepFile = sleepFiles.next();
+      const cDate = clothingFile.getLastUpdated();
+      const sDate = sleepFile.getLastUpdated();
+      const latest = cDate > sDate ? cDate : sDate;
+      const date = Utilities.formatDate(latest, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm");
+      return { exists: true, date: date, name: "CSV Fallback Files" };
     }
     return { exists: false, date: null };
   } catch (e) {
@@ -651,42 +656,81 @@ function getExcelSyncStatus() {
 }
 
 /**
- * Fallback RPC: Imports data from the Excel file in Drive if sheets are missing.
- * Note: Requires Advanced Drive Service for seamless conversion, 
- * or utilizes temp file creation logic.
+ * Fallback RPC: Imports data from the CSV file in Drive if sheets are missing.
  */
 function importFromExcelFallback() {
+  const cache = CacheService.getScriptCache();
   try {
-    const files = DriveApp.getFilesByName("UL Hiking System.xlsx");
-    if (!files.hasNext()) throw new Error("Excel file 'UL Hiking System.xlsx' not found in Drive.");
+    let ui;
+    try {
+      ui = SpreadsheetApp.getUi();
+    } catch(e) {}
 
-    const excelFile = files.next();
-    // Convert Excel to Google Sheets (Temporary)
-    const blob = excelFile.getBlob();
-    const resource = {
-      title: "[TEMP] Excel Import",
-      mimeType: MimeType.GOOGLE_SHEETS
+    const setStatus = (pct, msg) => {
+      cache.put('IMPORT_PROGRESS_STATUS', JSON.stringify({ percent: pct, message: msg }), 120);
+      try {
+        if (ui) ui.toast(msg, 'Import Progress', 5);
+      } catch(e) {}
     };
 
-    // This uses the Drive API to convert the file
-    const tempFile = Drive.Files.insert(resource, blob);
-    const tempSs = SpreadsheetApp.openById(tempFile.id);
-
-    // Sync logic similar to PackWizard import
-    const clothingData = tempSs.getSheetByName(CONFIG.SHEETS.CLOTHING).getDataRange().getValues(); // Uses new CONFIG.SHEETS
-    const sleepData = tempSs.getSheetByName(CONFIG.SHEETS.SLEEP).getDataRange().getValues();     // Uses new CONFIG.SHEETS
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    ss.getSheetByName(CONFIG.SHEETS.CLOTHING).clear().getRange(1, 1, clothingData.length, clothingData[0].length).setValues(clothingData);
-    ss.getSheetByName(CONFIG.SHEETS.SLEEP).clear().getRange(1, 1, sleepData.length, sleepData[0].length).setValues(sleepData);
-
-    // Cleanup
-    Drive.Files.remove(tempFile.id);
+    setStatus(10, 'Locating CSV files in Drive...');
+    
+    // Clothing CSV
+    const clothingFiles = DriveApp.getFilesByName('UL Hiking System - Clothing & Activities.csv');
+    if (!clothingFiles.hasNext()) {
+      setStatus(0, 'Error: Clothing CSV file not found.');
+      throw new Error("CSV file 'UL Hiking System - Clothing & Activities.csv' not found in Drive.");
+    }
+    
+    setStatus(30, 'Reading Clothing CSV data...');
+    const clothingCsv = clothingFiles.next().getBlob();
+    const clothingData = Utilities.parseCsv(clothingCsv.getDataAsString());
+    
+    // Sleep CSV
+    const sleepFiles = DriveApp.getFilesByName('UL Hiking System - Sleep System.csv');
+    if (!sleepFiles.hasNext()) {
+      setStatus(0, 'Error: Sleep CSV file not found.');
+      throw new Error("CSV file 'UL Hiking System - Sleep System.csv' not found in Drive.");
+    }
+    
+    setStatus(50, 'Reading Sleep CSV data...');
+    const sleepCsv = sleepFiles.next().getBlob();
+    const sleepData = Utilities.parseCsv(sleepCsv.getDataAsString());
+    
+    setStatus(70, 'Writing data to database...');
+    // Write to active provider (MongoDB or Google Sheets)
+    const repo = ServiceRegistry.getGearRepository();
+    repo.provider.writeCategory(CONFIG.SHEETS.CLOTHING, clothingData);
+    repo.provider.writeCategory(CONFIG.SHEETS.SLEEP, sleepData);
+    
+    setStatus(90, 'Caching imported data...');
+    // Cache imported CSV data
+    try {
+      const payload = JSON.stringify({ clothingCsv: clothingData, sleepCsv: sleepData });
+      cache.put('CSV_IMPORT_CACHE', payload, 21600); // 6 hours
+    } catch (cacheErr) {
+      console.warn('Failed to cache CSV import data:', cacheErr);
+    }
+    
     setSyncTimestamp();
-
-    return { success: true, message: "Successfully synced from Excel fallback." };
+    setStatus(100, 'Import completed successfully!');
+    return { success: true, message: 'Successfully synced from CSV fallback.' };
   } catch (e) {
+    cache.put('IMPORT_PROGRESS_STATUS', JSON.stringify({ percent: -1, message: 'Error: ' + e.message }), 120);
     return ErrorHandler.format(e);
+  }
+}
+
+/**
+ * RPC to get progress of the import process.
+ */
+function getImportProgress() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const status = cache.get('IMPORT_PROGRESS_STATUS');
+    return status ? JSON.parse(status) : { percent: 0, message: 'Waiting to start...' };
+  } catch (e) {
+    return { percent: -1, error: e.message };
   }
 }
 

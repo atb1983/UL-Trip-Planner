@@ -21,6 +21,10 @@ function onOpen() {
     .addItem('🏔️ Plan Trip', 'showGearDialog')
     .addSubMenu(optionsMenu)
     .addToUi();
+  // Prompt for sample data import if no data present
+  if (!hasExistingData()) {
+    showSampleDataDialog();
+  }
 }
 
 function include(filename) {

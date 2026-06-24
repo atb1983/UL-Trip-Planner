@@ -160,7 +160,23 @@ class GearRepository {
     }
 
     console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from provider (${this.dataSource})...`);
-    const values = this.provider.readCategory(sheetName);
+    let values = this.provider.readCategory(sheetName);
+
+    // If database has no info for clothing or sleep sheets, trigger automatic CSV fallback import
+    if ((!values || values.length <= 1) && (sheetName === CONFIG.SHEETS.CLOTHING || sheetName === CONFIG.SHEETS.SLEEP)) {
+      console.log(`> [GEAR_REPO] DB has no info for ${sheetName}. Triggering automatic CSV import fallback...`);
+      try {
+        if (typeof importFromExcelFallback === 'function') {
+          const res = importFromExcelFallback();
+          if (res && res.success) {
+            values = this.provider.readCategory(sheetName);
+          }
+        }
+      } catch (e) {
+        console.error("> [GEAR_REPO] Automatic CSV fallback import failed: " + e.message);
+      }
+    }
+
     cache.put(cacheKey, JSON.stringify(values), 3600);
     return values;
   }
