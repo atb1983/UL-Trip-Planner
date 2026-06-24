@@ -269,6 +269,44 @@ const context = vm.createContext({
       }
     }
   },
+  // GAS HtmlService - template renderer emulation
+  HtmlService: {
+    createTemplateFromFile(filename) {
+      return {
+        evaluate() {
+          const self = this;
+          return {
+            getContent() {
+              return renderTemplate(filename);
+            },
+            setWidth(w) {
+              self._width = w;
+              return this;
+            },
+            setHeight(h) {
+              self._height = h;
+              return this;
+            },
+            setTitle(t) {
+              self._title = t;
+              return this;
+            },
+            addMetaTag(name, content) {
+              self._meta = { name, content };
+              return this;
+            },
+            setXFrameOptionsMode(mode) {
+              self._xFrame = mode;
+              return this;
+            }
+          };
+        }
+      };
+    },
+    XFrameOptionsMode: {
+      ALLOWALL: 'ALLOWALL'
+    }
+  },
   // GAS SpreadsheetApp
   SpreadsheetApp: {
     getUi() {
