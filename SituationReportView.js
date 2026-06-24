@@ -661,7 +661,7 @@ const SituationReportView = {
     `;
   },
 
-  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, generalAlerts = [], nextChangeText = "", daylightRemaining = "", missionWindow = null) {
+  renderTimelineContent(hazardsByDate, dateLabels, weatherObj, duration, score, generalAlerts = [], nextChangeText = "", daylightRemaining = "", missionWindow = null, isForecastStale = false) {
     let totalHazards = 0;
     Object.values(hazardsByDate).forEach(h => totalHazards += h.length);
 
@@ -714,6 +714,17 @@ const SituationReportView = {
         ${currentContext}
         ${scoreBadge}
       </div>`;
+
+    if (isForecastStale) {
+        timelineHtml += `
+            <div class="pulse-row" style="margin-bottom: 20px; padding: 12px; background: ${THEME.SEMANTIC.CRITICAL}1A; border: 1px solid ${THEME.SEMANTIC.CRITICAL}33; border-radius: 12px; font-size: 13px; line-height: 1.5; color: ${THEME.SEMANTIC.CRITICAL}; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <div style="font-size: 9px; font-weight: 900; color: ${THEME.SEMANTIC.CRITICAL}; text-transform: uppercase; letter-spacing: 0.5px;">🚨 FORECAST DATA STALE</div>
+                    <button onclick="globalRefreshWeatherData(true)" style="background: ${THEME.SEMANTIC.CRITICAL}; color: white; border: none; padding: 4px 8px; border-radius: 6px; font-size: 10px; cursor: pointer; font-weight: bold;">Refresh</button>
+                </div>
+                The weather forecast data is older than 6 hours. Consider refreshing for the latest conditions.
+            </div>`;
+    }
 
     if (nextChangeText) {
         timelineHtml += `

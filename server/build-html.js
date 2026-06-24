@@ -63,7 +63,8 @@ function build() {
     { input: 'Trip_MainView.html', output: 'index.html' },
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
-    { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' }
+    { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
+    { input: 'Component_ImportDialog.html', output: 'import-dialog.html' }
   ];
   
   filesToProcess.forEach(({ input, output }) => {
