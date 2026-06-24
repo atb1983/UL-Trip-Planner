@@ -61,6 +61,12 @@ const context = vm.createContext({
     getScriptProperties() {
       return {
         getProperty(key) { 
+          // Special handling for MONGODB_API_KEY to directly use the environment variable
+          // This should be the actual MongoDB Atlas Data API Key.
+          if (key === "MONGODB_API_KEY") {
+            return process.env.MONGO_URI;
+          }
+          // Original logic for other properties (trimming, unquoting)
           let val = process.env[key] || "";
           val = val.trim();
           if (val.endsWith(';')) val = val.slice(0, -1).trim();
@@ -114,6 +120,7 @@ const context = vm.createContext({
       }
     };
   })(),
+  db: null, // Placeholder for MongoDB database client
   // GAS Session
   Session: {
     getScriptTimeZone() { return "Europe/Madrid"; }
@@ -417,6 +424,7 @@ async function startServer() {
     console.log(`Using database: "${dbName}"`);
     db = client.db(dbName);
 
+    context.db = db; // Pass the db object to the VM context
     // Load backend codebase
     loadScripts();
 

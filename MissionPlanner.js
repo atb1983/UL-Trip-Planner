@@ -24,6 +24,10 @@ class MissionPlanner {
     const durationHours = missionWindow.durationHours;
     
     const userOverrides = clientOverrides; // Use client-provided overrides
+
+    // Calculate if forecast data is stale (e.g., older than 6 hours)
+    const weatherTimestamp = weather?.dt * 1000; // Convert to milliseconds
+    const isForecastStale = weatherTimestamp ? (Date.now() - weatherTimestamp > (6 * 60 * 60 * 1000)) : false;
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
@@ -122,7 +126,8 @@ class MissionPlanner {
       isNewTrip: params.isNewTrip || false,
       briefingOrder: clientBriefingOrder,
       customStartTs: params.customStartTs,
-      customDurationHours: params.customDurationHours
+      customDurationHours: params.customDurationHours,
+      isForecastStale: isForecastStale // Add this new property
     };
 
     // Centralized Warning Analysis & Scoring

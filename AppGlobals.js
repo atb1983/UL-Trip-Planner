@@ -784,7 +784,7 @@ function clearAllCaches() {
     const keys = scriptProps.getKeys();
 
     keys.forEach(key => {
-      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY" && key !== "MONGODB_API_KEY" && key !== "MONGODB_CONNECTION_URL" && key !== "MONGODB_API_KEY_public") { // preserve important keys
+      if (key !== "OPENWEATHER_KEY" && key !== "NASA_API_KEY" && key !== "IPGEOLOCATION_KEY" && key !== "MONGO_URI" && key !== "MONGODB_CONNECTION_URL" && key !== "MONGODB_API_KEY_public") { // preserve important keys
         scriptProps.deleteProperty(key);
       }
     });
@@ -1222,7 +1222,7 @@ function migrateToMongoDB() {
       const response = UrlFetchApp.fetch(`${CONFIG.API_CONFIG.BASE_URL}/action/updateOne`, {
         method: "post",
         contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") }, // Use the correct API key
         payload: JSON.stringify(payload),
         muteHttpExceptions: true
       });
@@ -1242,12 +1242,12 @@ function migrateToMongoDB() {
 /**
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
-function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
+async function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
   console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`);
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
 
   try {
-    const repo = new FavoritePlacesRepository();
+    const repo = new FavoritePlacesRepository(globalThis.db);
     let favorites = repo.getAll();
 
     // Enrich with distance if user location is known
@@ -1526,10 +1526,10 @@ function getMockNearbySpots(lat, lon) {
 /**
  * RPC to toggle the 'isFavorite' status of a bucket list item.
  */
-function toggleFavoriteMarker(name, isFav) {
+async function toggleFavoriteMarker(name, isFav) {
   try {
-    const repo = new FavoritePlacesRepository();
-    const success = repo.updateByName(name, { isFavorite: isFav });
+    const repo = new FavoritePlacesRepository(globalThis.db);
+    const success = await repo.updateByName(name, { isFavorite: isFav });
     console.log(`> [BUCKET] Favorite toggle ${success ? 'successful' : 'failed'} for: ${name} -> ${isFav}`);
     return success;
   } catch (e) {
@@ -1542,7 +1542,7 @@ function toggleFavoriteMarker(name, isFav) {
  * Consolidated RPC: Validates, enriches, and saves a favorite place in one trip.
  * Significantly improves "Add" speed by reducing round-trips.
  */
-function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
+async function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
   try {
     const locationInfo = (typeof queryOrInfo === 'object' && queryOrInfo !== null) ? queryOrInfo : { name: queryOrInfo, lat, lon };
     console.log(`> [PLACES] Fast-track save initiated for: ${locationInfo.name || 'Unknown'}`);
@@ -1561,10 +1561,10 @@ function addFavoritePlaceEnriched(queryOrInfo, lat = null, lon = null) {
       voyage: `https://en.wikivoyage.org/wiki/Special:Search?search=${encodeURIComponent(validation.name)}`
     };
 
-    saveFavoritePlace(place);
+    await saveFavoritePlace(place);
     return { success: true, name: validation.name, place: place };
   } catch (e) {
-    return { success: false, error: e.message };
+    return { success: false, error: e.message || e.toString() };
   }
 }
 
@@ -1589,11 +1589,11 @@ function getEnrichedRecentLocations(userLat = null, userLon = null) {
   });
 }
 
-function saveFavoritePlace(place) {
+async function saveFavoritePlace(place) {
   console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
   try {
-    const repo = new FavoritePlacesRepository();
-    repo.add(place);
+    const repo = new FavoritePlacesRepository(globalThis.db);
+    await repo.add(place);
     console.log(`> [BUCKET] Successfully saved to database: ${place?.name}`);
     return true;
   } catch (e) {
@@ -1602,10 +1602,10 @@ function saveFavoritePlace(place) {
   }
 }
 
-function updateFavoriteNote(name, note) {
+async function updateFavoriteNote(name, note) {
   try {
-    const repo = new FavoritePlacesRepository();
-    const success = repo.updateByName(name, { note: note });
+    const repo = new FavoritePlacesRepository(globalThis.db);
+    const success = await repo.updateByName(name, { note: note });
     console.log(`> [BUCKET] Note ${success ? 'updated' : 'failed to update'} for: ${name}`);
     return success;
   } catch (e) {
@@ -1702,10 +1702,10 @@ function reverseGeocode(latOrInfo, lon = null, query = null) {
   }
 }
 
-function deleteFavoritePlace(name) {
+async function deleteFavoritePlace(name) {
   try {
-    const repo = new FavoritePlacesRepository();
-    const success = repo.deleteByName(name);
+    const repo = new FavoritePlacesRepository(globalThis.db);
+    const success = await repo.deleteByName(name);
     console.log(`> [BUCKET] Delete ${success ? 'successful' : 'failed'} for: ${name}`);
     return success;
   } catch (e) {
@@ -1861,7 +1861,7 @@ function globalOpenBucketListModal(isSelectionDisabled = false) {
 function saveMultipleFavoritePlaces(newPlaces) {
   if (!Array.isArray(newPlaces) || newPlaces.length === 0) return false;
   try {
-    const repo = new FavoritePlacesRepository();
+    const repo = new FavoritePlacesRepository(globalThis.db); // Pass the MongoDB client
     const result = repo.addMany(newPlaces);
     console.log(`> [PLACES] Batch saved ${result.insertedCount} places to database.`);
     return true;

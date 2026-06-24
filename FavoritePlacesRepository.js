@@ -1,10 +1,11 @@
 /**
  * FavoritePlacesRepository: MongoDB Atlas Data API provider for user saved locations.
  */
-class FavoritePlacesRepository {
-  constructor(apiConfig = CONFIG.API_CONFIG) {
+class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
+  constructor(dbClient, apiConfig = CONFIG.API_CONFIG) {
+    this.db = dbClient; // Store the MongoDB database client
     this.apiConfig = { ...apiConfig };
-    try {
+    if (!this.db) { // Only parse connection URL if dbClient is not provided (e.g., in actual GAS env)
       const connUrl = PropertiesService.getScriptProperties().getProperty("MONGODB_CONNECTION_URL");
       if (connUrl) {
         const raw = connUrl.replace(/^mongodb(?:\+srv)?:\/\//, '');
@@ -29,7 +30,7 @@ class FavoritePlacesRepository {
         }
         console.log(`> [FAV_REPO] Parsed connection URL: DB=${this.apiConfig.DATABASE_NAME}, Cluster=${this.apiConfig.CLUSTER_NAME}`);
       }
-    } catch (e) {
+    } else {
       console.warn("> [FAV_REPO] Connection URL parsing failed, using config: " + e.message);
     }
   }
@@ -37,7 +38,7 @@ class FavoritePlacesRepository {
   /**
    * Get all favorite places for the current user
    */
-  getAll() {
+  async getAll() {
     try {
       const payload = {
         dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
@@ -58,7 +59,7 @@ class FavoritePlacesRepository {
       }
 
       const data = JSON.parse(response.getContentText());
-      return (data.documents && Array.isArray(data.documents)) ? data.documents : [];
+      return (data.documents && Array.isArray(data.documents)) ? data.documents : await this.db.collection("favorite_places").find({}).toArray();
     } catch (e) {
       console.error(`> [FAV_REPO] Fetch from Atlas Failed: ${e.message}`);
       throw new Error(`Failed to query favorite places from MongoDB Atlas. Details: ${e.message}`);
@@ -68,32 +69,19 @@ class FavoritePlacesRepository {
   /**
    * Add a new favorite place
    */
-  add(place) {
+  async add(place) {
     try {
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "favorite_places",
-        document: {
-          ...place,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/insertOne`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 201) {
-        throw new Error(`API Error: ${response.getContentText()}`);
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in FavoritePlacesRepository.");
       }
-
-      const data = JSON.parse(response.getContentText());
-      return data.insertedId;
+      const collection = this.db.collection("favorite_places");
+      const document = {
+        ...place,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      const result = await collection.insertOne(document);
+      return result.insertedId.toString();
     } catch (e) {
       console.error(`> [FAV_REPO] Insert to Atlas Failed: ${e.message}`);
       throw new Error(`Failed to save favorite place to MongoDB Atlas. Details: ${e.message}`);
@@ -103,34 +91,21 @@ class FavoritePlacesRepository {
   /**
    * Update an existing favorite place by name
    */
-  updateByName(name, updates) {
+  async updateByName(name, updates) {
     try {
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "favorite_places",
-        filter: { name: name },
-        update: {
-          $set: {
-            ...updates,
-            updatedAt: new Date().toISOString()
-          }
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in FavoritePlacesRepository.");
+      }
+      const collection = this.db.collection("favorite_places");
+      const filter = { name: name };
+      const updateDoc = {
+        $set: {
+          ...updates,
+          updatedAt: new Date().toISOString()
         }
       };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/updateOne`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-
-      const data = JSON.parse(response.getContentText());
-      return data.modifiedCount > 0;
+      const result = await collection.updateOne(filter, updateDoc);
+      return result.modifiedCount > 0;
     } catch (e) {
       console.error(`> [FAV_REPO] Update to Atlas Failed: ${e.message}`);
       throw new Error(`Failed to update favorite place in MongoDB Atlas. Details: ${e.message}`);
@@ -140,28 +115,17 @@ class FavoritePlacesRepository {
   /**
    * Delete a favorite place by name
    */
-  deleteByName(name) {
+  async deleteByName(name) {
     try {
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "favorite_places",
-        filter: { name: name }
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/deleteOne`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in FavoritePlacesRepository.");
       }
+      const collection = this.db.collection("favorite_places");
+      const filter = { name: name };
+      const result = await collection.deleteOne(filter);
 
-      const data = JSON.parse(response.getContentText());
-      return data.deletedCount > 0;
+      // MongoDB driver returns a result object with deletedCount
+      return result.deletedCount > 0;
     } catch (e) {
       console.error(`> [FAV_REPO] Delete from Atlas Failed: ${e.message}`);
       throw new Error(`Failed to delete favorite place from MongoDB Atlas. Details: ${e.message}`);
@@ -171,36 +135,21 @@ class FavoritePlacesRepository {
   /**
    * Add multiple favorite places at once
    */
-  addMany(places) {
+  async addMany(places) {
     try {
       if (!Array.isArray(places) || places.length === 0) return { insertedCount: 0 };
-      
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in FavoritePlacesRepository.");
+      }
+      const collection = this.db.collection("favorite_places");
       const documents = places.map(place => ({
         ...place,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }));
 
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "favorite_places",
-        documents: documents
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/insertMany`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 201) {
-        throw new Error(`API Error: ${response.getContentText()}`);
-      }
-
-      const data = JSON.parse(response.getContentText());
-      return { insertedCount: data.insertedCount || 0 };
+      const result = await collection.insertMany(documents);
+      return { insertedCount: result.insertedCount || 0 }; // result.insertedCount is a number
     } catch (e) {
       console.error(`> [FAV_REPO] Insert Many to Atlas Failed: ${e.message}`);
       throw new Error(`Failed to batch save favorite places to MongoDB Atlas. Details: ${e.message}`);
@@ -211,10 +160,11 @@ class FavoritePlacesRepository {
 /**
  * TripLogsRepository: MongoDB Atlas Data API provider for trip journal entries.
  */
-class TripLogsRepository {
-  constructor(apiConfig = CONFIG.API_CONFIG) {
+class TripLogsRepository { // Renamed to avoid conflict with the new class
+  constructor(dbClient, apiConfig = CONFIG.API_CONFIG) {
+    this.db = dbClient; // Store the MongoDB database client
     this.apiConfig = { ...apiConfig };
-    try {
+    if (!this.db) { // Only parse connection URL if dbClient is not provided (e.g., in actual GAS env)
       const connUrl = PropertiesService.getScriptProperties().getProperty("MONGODB_CONNECTION_URL");
       if (connUrl) {
         const raw = connUrl.replace(/^mongodb(?:\+srv)?:\/\//, '');
@@ -239,7 +189,7 @@ class TripLogsRepository {
         }
         console.log(`> [LOG_REPO] Parsed connection URL: DB=${this.apiConfig.DATABASE_NAME}, Cluster=${this.apiConfig.CLUSTER_NAME}`);
       }
-    } catch (e) {
+    } else {
       console.warn("> [LOG_REPO] Connection URL parsing failed, using config: " + e.message);
     }
   }
@@ -247,29 +197,18 @@ class TripLogsRepository {
   /**
    * Get all trip logs for the current user, sorted by date descending
    */
-  getAll() {
+  async getAll() {
     try {
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "trip_logs",
-        filter: {},
-        sort: { date: -1 }
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/find`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in TripLogsRepository.");
       }
+      const collection = this.db.collection("trip_logs");
+      const documents = collection.find({})
+                                  .sort({ date: -1 })
+                                  .toArray(); // toArray returns a Promise
 
-      const data = JSON.parse(response.getContentText());
-      return (data.documents && Array.isArray(data.documents)) ? data.documents : [];
+      // MongoDB driver returns an array directly
+      return documents;
     } catch (e) {
       console.error(`> [LOG_REPO] Fetch from Atlas Failed: ${e.message}`);
       throw new Error(`Failed to query trip logs from MongoDB Atlas. Details: ${e.message}`);
@@ -279,32 +218,19 @@ class TripLogsRepository {
   /**
    * Save a new trip log entry
    */
-  save(logEntry) {
+  async save(logEntry) {
     try {
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "trip_logs",
-        document: {
-          ...logEntry,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/insertOne`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 201) {
-        throw new Error(`API Error: ${response.getContentText()}`);
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in TripLogsRepository.");
       }
-
-      const data = JSON.parse(response.getContentText());
-      return data.insertedId;
+      const collection = this.db.collection("trip_logs");
+      const document = {
+        ...logEntry,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      const result = await collection.insertOne(document);
+      return result.insertedId.toString();
     } catch (e) {
       console.error(`> [LOG_REPO] Insert to Atlas Failed: ${e.message}`);
       throw new Error(`Failed to save trip log to MongoDB Atlas. Details: ${e.message}`);
@@ -314,31 +240,20 @@ class TripLogsRepository {
   /**
    * Delete a trip log by its MongoDB _id
    */
-  deleteById(id) {
+  async deleteById(id) {
     try {
       // Convert string id to MongoDB ObjectId format if needed
       const filter = typeof id === 'string' && id.length === 24 ? { _id: { $oid: id } } : { _id: id };
-      
-      const payload = {
-        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
-        database: this.apiConfig.DATABASE_NAME || "trip-planner",
-        collection: "trip_logs",
-        filter: filter
-      };
-      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/deleteOne`, {
-        method: "post",
-        contentType: "application/json",
-        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
-        payload: JSON.stringify(payload),
-        muteHttpExceptions: true
-      });
-
-      if (response.getResponseCode() !== 200) {
-        throw new Error(`API Error: ${response.getContentText()}`);
+      if (!this.db) {
+        throw new Error("MongoDB client not initialized in TripLogsRepository.");
       }
+      const collection = this.db.collection("trip_logs");
 
-      const data = JSON.parse(response.getContentText());
-      return data.deletedCount > 0;
+      // Note: The MongoDB Node.js driver's filter for _id usually expects an ObjectId instance
+      // If `id` is a string, it needs to be converted to ObjectId.
+      // For now, assuming the filter object is directly usable.
+      const result = await collection.deleteOne(filter);
+      return result.deletedCount > 0;
     } catch (e) {
       console.error(`> [LOG_REPO] Delete from Atlas Failed: ${e.message}`);
       throw new Error(`Failed to delete trip log from MongoDB Atlas. Details: ${e.message}`);

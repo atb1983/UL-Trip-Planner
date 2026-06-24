@@ -110,6 +110,32 @@ const TripLogsAPI = {
 };
 
 /**
+ * Import API
+ */
+const ImportAPI = {
+  /**
+   * Import CSV data
+   */
+  async importCSV(category, rows) {
+    return apiRequest('/import/csv', 'POST', { category, rows });
+  },
+
+  /**
+   * Load demo data
+   */
+  async loadDemo() {
+    return apiRequest('/import/demo', 'POST');
+  },
+
+  /**
+   * Check import status
+   */
+  async checkStatus() {
+    return apiRequest('/import/status', 'GET');
+  }
+};
+
+/**
  * Health check
  */
 async function checkHealth() {
@@ -131,6 +157,7 @@ if (typeof window !== 'undefined') {
   window.API = {
     FavoritePlacesAPI,
     TripLogsAPI,
+    ImportAPI,
     checkHealth,
     API_BASE_URL
   };
