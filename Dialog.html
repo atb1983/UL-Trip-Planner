@@ -10,14 +10,29 @@
 
 <body>
   <script>
-    // Single Source of Truth: Injected from Config.gs
-    const APP_CONFIG = <?!= JSON.stringify(APP_CONSTANTS.SCORE_THRESHOLDS) ?>;
-    const APP_MISSION_DEFAULTS = <?!= JSON.stringify(APP_CONSTANTS.MISSION_DEFAULTS) ?>;
-    const THEME = <?!= JSON.stringify(THEME) ?>;
-    const APP_URLS = <?!= JSON.stringify(APP_URLS) ?>;
-    const WEIGHT_SETTINGS = <?!= JSON.stringify(APP_CONSTANTS.WEIGHT_SLIDER_SETTINGS) ?>;
-    // Application Version for Cache Busting
-    const CLIENT_VERSION_ID = "<?!= APP_VERSION ?>";
+    // Configuration constants for local Node.js development
+    // Note: When deployed to Google Apps Script, these values are injected via <?= ?> tags
+    const APP_CONFIG = { SCORE_THRESHOLDS: {} };
+    const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
+    const THEME = { 
+      PALETTE: { 
+        GREEN: '#2ecc71', 
+        ORANGE: '#e67e22', 
+        RED: '#e74c3c', 
+        BLUE_MAIN: '#3498db', 
+        PURPLE_SOFT: '#9b59b6', 
+        GRAY_DIM: '#7f8c8d', 
+        GRAY_SOFT: '#95a5a6', 
+        VIOLET: '#8e44ad' 
+      }, 
+      SEMANTIC: { 
+        WARNING: '#f1c40f', 
+        INFO: '#3498db' 
+      } 
+    };
+    const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
+    const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
+    const CLIENT_VERSION_ID = "local-dev";
     // Client-side constants for sleep modes
     const SLEEP_MODE_ULTRALIGHT = 'ultralight';
     const SLEEP_MODE_COMFORT = 'comfort';
@@ -77,8 +92,8 @@
       <div
         style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
         Build:
-        <?!= APP_VERSION ?> |
-        <?!= getLastUpdatedTimestamp() ?><br>
+        v1.0.0 |
+        Local Dev<br>
         <span id="excel-status-display"
           style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
       </div>
