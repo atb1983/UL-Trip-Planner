@@ -126,8 +126,57 @@ const context = vm.createContext({
       hash.update(value);
       const buffer = hash.digest();
       return Array.from(new Int8Array(buffer));
+    },
+    parseCsv(csvString) {
+      const rows = [];
+      const lines = csvString.split(/\r?\n/);
+      for (const line of lines) {
+        if (line.trim() === '') { rows.push([]); continue; }
+        const row = [];
+        let inQuote = false, cell = '';
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuote && line[i + 1] === '"') { cell += '"'; i++; }
+            else { inQuote = !inQuote; }
+          } else if (ch === ',' && !inQuote) {
+            row.push(cell); cell = '';
+          } else {
+            cell += ch;
+          }
+        }
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows;
     }
   },
+  // GAS DriveApp - local filesystem emulation for CSV imports
+  DriveApp: (() => {
+    const csvDir = __dirname;
+    return {
+      getFilesByName(fileName) {
+        const filePath = path.join(csvDir, fileName);
+        const exists = fs.existsSync(filePath);
+        let used = false;
+        return {
+          hasNext() { return exists && !used; },
+          next() {
+            used = true;
+            const content = fs.readFileSync(filePath, 'utf8');
+            return {
+              getBlob() {
+                return {
+                  getDataAsString() { return content; }
+                };
+              },
+              getLastUpdated() { return new Date(fs.statSync(filePath).mtime); }
+            };
+          }
+        };
+      }
+    };
+  })(),
   // GAS UrlFetchApp using synchronous curl with direct MongoDB local interceptor
   UrlFetchApp: {
     fetch(url, options = {}) {
