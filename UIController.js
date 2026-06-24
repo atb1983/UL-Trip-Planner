@@ -36,7 +36,7 @@ function include(filename) {
 }
 
 function showGearDialog() {
-  const html = HtmlService.createTemplateFromFile('Dialog').evaluate().setWidth(1100).setHeight(850); // setWidth and setHeight are ignored when returning getContent()
+  const html = HtmlService.createHtmlOutputFromFile('Dialog').setWidth(1100).setHeight(850);
   return html.getContent();
 }
 
