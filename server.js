@@ -513,7 +513,7 @@ if (typeof google === 'undefined') {
 });
 
 // POST endpoint to handle client-side RPC calls
-app.post('/api/rpc', (req, res) => {
+app.post('/api/rpc', async (req, res) => {
   const { method, args } = req.body;
   
   if (typeof context[method] !== 'function') {
@@ -521,7 +521,7 @@ app.post('/api/rpc', (req, res) => {
   }
   
   try {
-    const result = context[method](...args);
+    const result = await context[method](...args);
     res.json({ result });
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
