@@ -2,14 +2,63 @@
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
  */
 const JournalService = {
-  // Server-side storage disabled per technical requirement.
-  // Use LocalJournalRepository in the browser instead.
-  saveLog(logEntry) {
-    return false; 
+  // Lazy-loaded repository instance
+  _tripLogsRepo: null,
+  
+  _getTripLogsRepository() {
+    if (!this._tripLogsRepo) {
+      this._tripLogsRepo = new TripLogsRepository();
+    }
+    return this._tripLogsRepo;
   },
-  getLogs() { return []; },
+
+  saveLog(logEntry) {
+    try {
+      const repo = this._getTripLogsRepository();
+      const id = repo.save(logEntry);
+      console.log(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
+      return { success: true, id: id };
+    } catch (e) {
+      console.error(`> [JOURNAL] Failed to save trip log: ${e.message}`);
+      return { success: false, error: e.message };
+    }
+  },
+  
+  getLogs() {
+    try {
+      const repo = this._getTripLogsRepository();
+      const logs = repo.getAll();
+      console.log(`> [JOURNAL] Retrieved ${logs.length} trip logs from database.`);
+      return logs;
+    } catch (e) {
+      console.error(`> [JOURNAL] Failed to fetch trip logs: ${e.message}`);
+      return [];
+    }
+  },
+  
   deleteLog(index) {
-    return false;
+    try {
+      const repo = this._getTripLogsRepository();
+      const logs = repo.getAll();
+      
+      if (index < 0 || index >= logs.length) {
+        console.warn(`> [JOURNAL] Invalid log index: ${index}`);
+        return false;
+      }
+      
+      const logToDelete = logs[index];
+      const success = repo.deleteById(logToDelete._id || logToDelete.id);
+      
+      if (success) {
+        console.log(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
+      } else {
+        console.warn(`> [JOURNAL] Failed to delete trip log at index ${index}`);
+      }
+      return success;
+    } catch (e) {
+      console.error(`> [JOURNAL] Failed to delete trip log: ${e.message}`);
+      return false;
+    }
   },
 
   /**

@@ -1243,23 +1243,27 @@ function migrateToMongoDB() {
  * FAVORITE PLACES: CRUD operations for user bucket list.
  */
 function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
-  console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`); // New log for entry confirmation
+  console.log(`> [BUCKET-SERVER] === Entering getFavoritePlaces function ===`);
   console.log(`> [BUCKET] getFavoritePlaces called. Lat: ${lat}, Lon: ${lon}, Sort: ${sortBy}`);
 
-  // Per UserProperties Policy, favorites must be stored in the browser. 
-  // The server now acts as a stateless processor.
-  let favorites = [];
+  try {
+    const repo = new FavoritePlacesRepository();
+    let favorites = repo.getAll();
 
-  // Enrich with distance if user location is known
-  if (lat !== null && lon !== null) {
-    favorites.forEach(f => {
-      if (f.lat && f.lon) f.distance = CommonUtils.calculateDistance(lat, lon, f.lat, f.lon);
-    });
+    // Enrich with distance if user location is known
+    if (lat !== null && lon !== null) {
+      favorites.forEach(f => {
+        if (f.lat && f.lon) f.distance = CommonUtils.calculateDistance(lat, lon, f.lat, f.lon);
+      });
+    }
+
+    console.log(`> [BUCKET] Retrieved ${favorites.length} favorite places from database.`);
+    return favorites;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to fetch favorites: ${e.message}`);
+    // Return empty array on error to prevent client-side crash
+    return [];
   }
-
-  // Proximity lookup is now decoupled and handled client-side via fetchNearbyLocations 
-  // to ensure the initial load of saved locations is near-instant.
-  return favorites;
 }
 
 /**
@@ -1523,9 +1527,15 @@ function getMockNearbySpots(lat, lon) {
  * RPC to toggle the 'isFavorite' status of a bucket list item.
  */
 function toggleFavoriteMarker(name, isFav) {
-  let places = getFavoritePlaces(null, null);
-  // logic removed for server-side persistence
-  return false;
+  try {
+    const repo = new FavoritePlacesRepository();
+    const success = repo.updateByName(name, { isFavorite: isFav });
+    console.log(`> [BUCKET] Favorite toggle ${success ? 'successful' : 'failed'} for: ${name} -> ${isFav}`);
+    return success;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to toggle favorite: ${e.message}`);
+    return false;
+  }
 }
 
 /**
@@ -1581,13 +1591,27 @@ function getEnrichedRecentLocations(userLat = null, userLon = null) {
 
 function saveFavoritePlace(place) {
   console.log(`> [BUCKET] saveFavoritePlace initiated for: ${place?.name}`);
-  // No-op: Persistence is handled in the browser.
-  return true;
+  try {
+    const repo = new FavoritePlacesRepository();
+    repo.add(place);
+    console.log(`> [BUCKET] Successfully saved to database: ${place?.name}`);
+    return true;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to save favorite place: ${e.message}`);
+    throw e;
+  }
 }
 
 function updateFavoriteNote(name, note) {
-  // No-op: Persistence is handled in the browser.
-  return false;
+  try {
+    const repo = new FavoritePlacesRepository();
+    const success = repo.updateByName(name, { note: note });
+    console.log(`> [BUCKET] Note ${success ? 'updated' : 'failed to update'} for: ${name}`);
+    return success;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to update note: ${e.message}`);
+    return false;
+  }
 }
 
 function validateLocation(queryOrInfo) {
@@ -1679,8 +1703,15 @@ function reverseGeocode(latOrInfo, lon = null, query = null) {
 }
 
 function deleteFavoritePlace(name) {
-  // No-op: Persistence is handled in the browser.
-  return true;
+  try {
+    const repo = new FavoritePlacesRepository();
+    const success = repo.deleteByName(name);
+    console.log(`> [BUCKET] Delete ${success ? 'successful' : 'failed'} for: ${name}`);
+    return success;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to delete favorite place: ${e.message}`);
+    return false;
+  }
 }
 
 /**
@@ -1829,9 +1860,15 @@ function globalOpenBucketListModal(isSelectionDisabled = false) {
  */
 function saveMultipleFavoritePlaces(newPlaces) {
   if (!Array.isArray(newPlaces) || newPlaces.length === 0) return false;
-  console.log(`> [PLACES] Batch saving ${newPlaces.length} trip spots.`);
-  // No-op: Managed browser-side.
-  return true;
+  try {
+    const repo = new FavoritePlacesRepository();
+    const result = repo.addMany(newPlaces);
+    console.log(`> [PLACES] Batch saved ${result.insertedCount} places to database.`);
+    return true;
+  } catch (e) {
+    console.error(`> [PLACES] Failed to batch save places: ${e.message}`);
+    return false;
+  }
 }
 
 /**

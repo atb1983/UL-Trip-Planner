@@ -1,15 +1,6 @@
 Fresh start -> show the dashboard and a import sample data dialog.
 
-
-2. Trip Profile 🏔️
-Select Activity, we need to preselect one of the activities if there is not persistence available . the ´next´buttons should be reactive for all the wizard steps . 💡
-TRAVEL TIPS some show there the recommended start/return 
-
 bugs:
-
-RPC Error in showAstroEventsDialog: HtmlService is not defined localhost:3000:2786:28
-    get http://localhost:3000/:2786
-RPC Error in showLunarPhaseDialog: HtmlService is not defined
 
 📂 LOCATIONS LIST Retrieving saved locations... is not working.   we need to persit locations on the db
 Trips should be stored on the data base
