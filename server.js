@@ -429,17 +429,28 @@ app.get('/', (req, res) => {
     const proxyScript = `
 <script>
 if (typeof google === 'undefined') {
-  function createRunner(successHandler, failureHandler) {
+  function createRunner(successHandler, failureHandler, userObject) {
     return new Proxy({}, {
       get(target, propKey) {
         if (propKey === 'withSuccessHandler') {
           return function(handler) {
-            return createRunner(handler, failureHandler);
+            return createRunner(handler, failureHandler, userObject);
           };
         }
         if (propKey === 'withFailureHandler') {
           return function(handler) {
-            return createRunner(successHandler, handler);
+            return createRunner(successHandler, handler, userObject);
+          };
+        }
+        if (propKey === 'withUserObject') {
+          return function(obj) {
+            return createRunner(successHandler, failureHandler, obj);
+          };
+        }
+        if (propKey === 'then') {
+          // Support async/await by returning a thenable
+          return function() {
+            return this;
           };
         }
         return function(...args) {
@@ -457,7 +468,7 @@ if (typeof google === 'undefined') {
               if (failureHandler) failureHandler(new Error(data.error));
               else console.error("RPC Error in " + propKey + ":", data.error);
             } else {
-              if (successHandler) successHandler(data.result);
+              if (successHandler) successHandler(data.result, userObject);
             }
           })
           .catch(err => {
