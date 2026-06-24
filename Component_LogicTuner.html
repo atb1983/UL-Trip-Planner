@@ -64,18 +64,26 @@
     }
 
     // Use GearDataImporter with fallback to CSV
-    try {
-      // Try to load from GearDataImporter first
-      const items = await GearDataImporter.loadGearData();
-      window.cachedRichGearLibrary = items;
-      await GearDB.save(items);
-      localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
-    } catch (error) {
-      console.error("Failed to load gear data from GearDataImporter:", error);
-    
-      // Fallback to CSV loading
+    if (typeof GearDataImporter !== 'undefined' && GearDataImporter.loadGearData) {
       try {
-        console.log("> [SYSTEM] Fallback: Loading gear data from CSV files...");
+        // Try to load from GearDataImporter first
+        const items = await GearDataImporter.loadGearData();
+        window.cachedRichGearLibrary = items;
+        await GearDB.save(items);
+        localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
+      } catch (error) {
+        console.warn("GearDataImporter failed, falling back to CSV:", error.message);
+        await loadFromCSV();
+      }
+    } else {
+      // GearDataImporter not available, use CSV directly
+      console.log("> [SYSTEM] GearDataImporter not loaded, using CSV fallback");
+      await loadFromCSV();
+    }
+    
+    async function loadFromCSV() {
+      try {
+        console.log("> [SYSTEM] Loading gear data from CSV files...");
         const csvItems = await loadGearDataFromCSV();
         window.cachedRichGearLibrary = csvItems;
         await GearDB.save(csvItems);
