@@ -7,7 +7,7 @@ class MissionPlanner {
     this.userSettings = userSettings;
   }
 
-  plan(params, forceRefresh) {
+  async plan(params, forceRefresh) {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
     
     const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, userCount, petCount } = params;
@@ -144,7 +144,7 @@ class MissionPlanner {
     missionContext.severityColor = intel.maxSeverity === 2 ? 'severe' : (intel.maxSeverity === 1 ? 'moderate' : 'stable');
 
     console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
-    const reportData = SituationReportPresenter.prepare(missionContext);
+    const reportData = await SituationReportPresenter.prepare(missionContext);
 
     // Merge Data: Combine Planner logic with Presenter's UI output.
     const finalResult = { // No change here

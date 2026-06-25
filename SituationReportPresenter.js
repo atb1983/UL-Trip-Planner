@@ -2,7 +2,7 @@
  * SituationReportPresenter: Coordinates data between the Planner and the View.
  */
 const SituationReportPresenter = {
-  prepare(context) { // Line 5
+  async prepare(context) { // Line 5
     const { weatherObj, durationHours, weatherMode, activity, dogComing, cityInput, totalList, result, logicOverridden, score, missionWindow } = context;
     const startIdx = missionWindow.startIdx; // Numerical index for meteorological data lookups
 
@@ -83,7 +83,7 @@ const SituationReportPresenter = {
     const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice, context.missionWindow);
 
     // 5.5 Inspiration selection: Suggest trips based on favorites or discovery history
-    const inspirationLoc = this._selectInspirationLocation(context);
+    const inspirationLoc = await this._selectInspirationLocation(context);
 
     // 6. Report Assembly
     const report = this._assembleReport({
@@ -991,10 +991,10 @@ const SituationReportPresenter = {
   /**
    * Logic to select a suggested location for the inspiration feature.
    */
-  _selectInspirationLocation(context = {}) {
+  async _selectInspirationLocation(context = {}) {
     const { cityInput, weatherObj } = context || {};
     try {
-      const favorites = getFavoritePlaces();
+      const favorites = await getFavoritePlaces();
       const currentLocName = (cityInput || weatherObj?.location || "").toLowerCase();
       const candidates = (favorites || []).filter(f => (f.name || "").toLowerCase() !== currentLocName);
       

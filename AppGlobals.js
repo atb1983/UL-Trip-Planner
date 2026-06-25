@@ -1167,8 +1167,8 @@ function deleteTripLog(index) {
 /**
  * RPC to fetch all data required for the inspiration card in a single call.
  */
-function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh) {
-  const favoritePlaces = getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
+async function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh) {
+  const favoritePlaces = await getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
   const astroEventsData = getAstroEventsData({ name: userLocName, lat: userLat, lon: userLon }, weatherMode, forceRefresh);
 
   let discoveryPlaces = [];
