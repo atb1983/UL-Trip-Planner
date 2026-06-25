@@ -521,7 +521,12 @@ app.post('/api/rpc', async (req, res) => {
   }
   
   try {
-    const result = await context[method](...args);
+    let result;
+    if (method === 'plan') {
+      result = await context[method](...args);
+    } else {
+      result = context[method](...args);
+    }
     res.json({ result });
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
