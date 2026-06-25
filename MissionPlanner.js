@@ -25,15 +25,15 @@ class MissionPlanner {
     
     const userOverrides = clientOverrides; // Use client-provided overrides
 
+    // Pass numeric duration to the weather service
+    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+
     // Calculate if forecast data is stale (e.g., older than 6 hours)
     const weatherTimestamp = weather?.dt * 1000; // Convert to milliseconds
     const isForecastStale = weatherTimestamp ? (Date.now() - weatherTimestamp > (6 * 60 * 60 * 1000)) : false;
     const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
-
-    // Pass numeric duration to the weather service
-    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
 
     const astroService = ServiceRegistry.getAstroEventsService();
     const astroData = astroService.fetchEvents({ name: cityInput || weather.location, lat, lon }, new Date(weather.dt * 1000), 180, weatherMode) || { events: [] };
