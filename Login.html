@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg: #0D1117;
+      --color-card-bg: #161B22;
+      --color-border: #30363D;
+      --color-text: #C9D1D9;
+      --color-text-secondary: #8B949E;
+      --color-google-blue: #4285F4;
+      --color-google-blue-hover: #5a95f5;
+    }
+    body, html {
+      height: 100%;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--color-bg);
+      font-family: 'Inter', sans-serif;
+    }
+    .login-container {
+      text-align: center;
+      background: var(--color-card-bg);
+      padding: 40px 50px;
+      border-radius: 16px;
+      border: 1px solid var(--color-border);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      max-width: 320px;
+    }
+    .login-title {
+      color: var(--color-text);
+      font-weight: 900;
+      font-size: 28px;
+      margin: 0 0 10px 0;
+    }
+    .login-subtitle {
+      color: var(--color-text-secondary);
+      font-size: 14px;
+      margin-bottom: 30px;
+    }
+    .google-signin-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background-color: var(--color-google-blue);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      transition: background-color 0.2s;
+    }
+    .google-signin-btn:hover {
+      background-color: var(--color-google-blue-hover);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-title">UL Trip Planner</div>
+    <div class="login-subtitle">Sign in to continue</div>
+    <a href="/api/auth/google" class="google-signin-btn">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#fff" d="M16.51 8.25H9v3h4.26c-.44 1.83-2.31 3.25-4.26 3.25-2.53 0-4.59-2.06-4.59-4.59s2.06-4.59 4.59-4.59c1.18 0 2.27.46 3.09 1.28l2.38-2.38C13.97 1.28 11.62 0 9 0 4.03 0 0 4.03 0 9s4.03 9 9 9c5 0 8.5-3.58 8.5-8.75 0-.59-.06-1.15-.19-1.68z"></path></svg>
+      <span>Sign in with Google</span>
+    </a>
+  </div>
+</body>
+</html>

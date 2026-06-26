@@ -1,5 +1,9 @@
 require('dotenv').config();
 const express = require('express');
+const mongoose = require('mongoose');
+const session = require('express-session');
+const passport = require('passport');
+const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const fs = require('fs');
 const path = require('path');
@@ -7,6 +11,12 @@ const vm = require('vm');
 const { execFileSync } = require('child_process');
 
 const app = express();
+
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
+  resave: false,
+  saveUninitialized: true,
+}));
 const port = process.env.PORT || 3000;
 
 // Middleware
@@ -27,6 +37,10 @@ const client = new MongoClient(uri, {
     deprecationErrors: true,
   }
 });
+
+// Passport (Auth) Middleware
+app.use(passport.initialize());
+app.use(passport.session());
 
 let db;
 
@@ -401,6 +415,59 @@ function renderTemplate(filename) {
   }
 }
 
+const userSchema = new mongoose.Schema({
+  googleId: String,
+  displayName: String,
+  email: String,
+  photo: String,
+});
+const User = mongoose.model('User', userSchema);
+
+// ============================================
+// AUTHENTICATION (PASSPORT)
+// ============================================
+
+passport.use(new GoogleStrategy({
+    clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
+    callbackURL: "/api/auth/google/callback"
+  },
+  async (accessToken, refreshToken, profile, done) => {
+    const existingUser = await User.findOne({ googleId: profile.id });
+    if (existingUser) {
+      return done(null, existingUser);
+    }
+    const newUser = await new User({
+      googleId: profile.id,
+      displayName: profile.displayName,
+      email: profile.emails[0].value,
+      photo: profile.photos[0].value,
+    }).save();
+    done(null, newUser);
+  }
+));
+
+passport.serializeUser((user, done) => {
+  done(null, user.id);
+});
+
+passport.deserializeUser((id, done) => {
+  User.findById(id).then(user => {
+    done(null, user);
+  });
+});
+
+app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+
+app.get('/api/auth/google/callback', passport.authenticate('google', { failureRedirect: '/login.html' }), (req, res) => {
+  res.redirect('/'); // Redirect to the main app on success
+});
+
+app.get('/api/auth/logout', (req, res) => {
+  req.logout(() => res.redirect('/login.html'));
+});
+
+
 // Start database client and listen
 async function startServer() {
   try {
@@ -440,8 +507,16 @@ async function startServer() {
   }
 }
 
+// Middleware to protect routes
+const ensureAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.redirect('/login.html');
+};
+
 // serve local web application
-app.get('/', (req, res) => {
+app.get('/', ensureAuthenticated, (req, res) => {
   try {
     let html = renderTemplate('Dialog');
     
@@ -515,8 +590,18 @@ if (typeof google === 'undefined') {
   }
 });
 
+// Serve login page
+app.get('/login.html', (req, res) => {
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'Login.html'), 'utf8');
+    res.send(html);
+  } catch (err) {
+    res.status(500).send("Failed to render login page: " + err.message);
+  }
+});
+
 // POST endpoint to handle client-side RPC calls
-app.post('/api/rpc', async (req, res) => {
+app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   const { method, args } = req.body;
   
   if (typeof context[method] !== 'function') {
@@ -533,7 +618,7 @@ app.post('/api/rpc', async (req, res) => {
 });
 
 // POST endpoint to save trips
-app.post('/api/trips', async (req, res) => {
+app.post('/api/trips', ensureAuthenticated, async (req, res) => {
   try {
     const payload = req.body;
     if (!payload || Object.keys(payload).length === 0) {

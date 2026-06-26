@@ -6,11 +6,21 @@
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const session = require('express-session');
+const passport = require('passport');
+const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const { MongoClient, ServerApiVersion } = require('mongodb');
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Session Middleware
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
+  resave: false,
+  saveUninitialized: true,
+}));
 
 // Middleware
 app.use(cors());
@@ -25,10 +35,15 @@ mongoose.connect(MONGODB_URI)
   .then(() => console.log('✅ Connected to MongoDB'))
   .catch(err => console.error('❌ MongoDB connection error:', err));
 
+// Passport (Auth) Middleware
+app.use(passport.initialize());
+app.use(passport.session());
+
 // ============================================
 // MODELS
 // ============================================
 
+// Add userId to associate data with a user
 const favoritePlaceSchema = new mongoose.Schema({
   name: { type: String, required: true, unique: true },
   lat: { type: Number, required: true },
@@ -40,10 +55,12 @@ const favoritePlaceSchema = new mongoose.Schema({
   isFavorite: { type: Boolean, default: false },
   note: String,
   createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
+  updatedAt: { type: Date, default: Date.now },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
 });
 
 const tripLogSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   title: String,
   date: { type: Date, default: Date.now },
   journal: {
@@ -79,15 +96,78 @@ const tripLogSchema = new mongoose.Schema({
 const FavoritePlace = mongoose.model('FavoritePlace', favoritePlaceSchema);
 const TripLog = mongoose.model('TripLog', tripLogSchema);
 
+const userSchema = new mongoose.Schema({
+  googleId: String,
+  displayName: String,
+  email: String,
+  photo: String,
+});
+const User = mongoose.model('User', userSchema);
+
+// ============================================
+// AUTHENTICATION (PASSPORT)
+// ============================================
+
+passport.use(new GoogleStrategy({
+    clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
+    callbackURL: "/api/auth/google/callback"
+  },
+  async (accessToken, refreshToken, profile, done) => {
+    const existingUser = await User.findOne({ googleId: profile.id });
+    if (existingUser) {
+      return done(null, existingUser);
+    }
+    const newUser = await new User({
+      googleId: profile.id,
+      displayName: profile.displayName,
+      email: profile.emails[0].value,
+      photo: profile.photos[0].value,
+    }).save();
+    done(null, newUser);
+  }
+));
+
+passport.serializeUser((user, done) => {
+  done(null, user.id);
+});
+
+passport.deserializeUser((id, done) => {
+  User.findById(id).then(user => {
+    done(null, user);
+  });
+});
+
+app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+
+app.get('/api/auth/google/callback', passport.authenticate('google', { failureRedirect: '/login.html' }), (req, res) => {
+  res.redirect('/'); // Redirect to the main app on success
+});
+
+app.get('/api/auth/logout', (req, res) => {
+  req.logout(() => res.redirect('/login.html'));
+});
+
+// Middleware to protect routes
+const ensureAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.redirect('/login.html');
+};
+
+// Protect the main app route
+app.get('/', ensureAuthenticated, (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
+
 // ============================================
 // FAVORITE PLACES ROUTES
 // ============================================
 
 // Get all favorite places
-app.get('/api/favorite-places', async (req, res) => {
+app.get('/api/favorite-places', ensureAuthenticated, async (req, res) => {
   try {
     const { lat, lon } = req.query;
-    let places = await FavoritePlace.find({}).sort({ name: 1 });
+    let places = await FavoritePlace.find({ userId: req.user.id }).sort({ name: 1 }).lean();
     
     // Calculate distances if user location provided
     if (lat && lon) {
@@ -110,9 +190,9 @@ app.get('/api/favorite-places', async (req, res) => {
 });
 
 // Add a new favorite place
-app.post('/api/favorite-places', async (req, res) => {
+app.post('/api/favorite-places', ensureAuthenticated, async (req, res) => {
   try {
-    const place = new FavoritePlace(req.body);
+    const place = new FavoritePlace({ ...req.body, userId: req.user.id });
     await place.save();
     res.status(201).json({ success: true, id: place._id, place });
   } catch (error) {
@@ -122,13 +202,13 @@ app.post('/api/favorite-places', async (req, res) => {
 });
 
 // Update a favorite place by name
-app.put('/api/favorite-places/:name', async (req, res) => {
+app.put('/api/favorite-places/:name', ensureAuthenticated, async (req, res) => {
   try {
     const { name } = req.params;
     const updates = { ...req.body, updatedAt: new Date() };
     
     const place = await FavoritePlace.findOneAndUpdate(
-      { name: decodeURIComponent(name) },
+      { name: decodeURIComponent(name), userId: req.user.id },
       { $set: updates },
       { new: true }
     );
@@ -145,10 +225,10 @@ app.put('/api/favorite-places/:name', async (req, res) => {
 });
 
 // Delete a favorite place by name
-app.delete('/api/favorite-places/:name', async (req, res) => {
+app.delete('/api/favorite-places/:name', ensureAuthenticated, async (req, res) => {
   try {
     const { name } = req.params;
-    const result = await FavoritePlace.deleteOne({ name: decodeURIComponent(name) });
+    const result = await FavoritePlace.deleteOne({ name: decodeURIComponent(name), userId: req.user.id });
     
     if (result.deletedCount === 0) {
       return res.status(404).json({ error: 'Place not found' });
@@ -162,13 +242,16 @@ app.delete('/api/favorite-places/:name', async (req, res) => {
 });
 
 // Add multiple favorite places
-app.post('/api/favorite-places/batch', async (req, res) => {
+app.post('/api/favorite-places/batch', ensureAuthenticated, async (req, res) => {
   try {
     const places = req.body.places;
     if (!Array.isArray(places) || places.length === 0) {
       return res.status(400).json({ error: 'Invalid places array' });
     }
     
+    // Add userId to each place
+    places.forEach(p => p.userId = req.user.id);
+
     const result = await FavoritePlace.insertMany(places, { ordered: false });
     res.json({ success: true, insertedCount: result.length });
   } catch (error) {
@@ -182,9 +265,9 @@ app.post('/api/favorite-places/batch', async (req, res) => {
 // ============================================
 
 // Get all trip logs
-app.get('/api/trip-logs', async (req, res) => {
+app.get('/api/trip-logs', ensureAuthenticated, async (req, res) => {
   try {
-    const logs = await TripLog.find({}).sort({ date: -1 });
+    const logs = await TripLog.find({ userId: req.user.id }).sort({ date: -1 });
     res.json(logs);
   } catch (error) {
     console.error('Error fetching trip logs:', error);
@@ -193,9 +276,9 @@ app.get('/api/trip-logs', async (req, res) => {
 });
 
 // Save a new trip log
-app.post('/api/trip-logs', async (req, res) => {
+app.post('/api/trip-logs', ensureAuthenticated, async (req, res) => {
   try {
-    const log = new TripLog(req.body);
+    const log = new TripLog({ ...req.body, userId: req.user.id });
     await log.save();
     res.status(201).json({ success: true, id: log._id });
   } catch (error) {
@@ -205,10 +288,10 @@ app.post('/api/trip-logs', async (req, res) => {
 });
 
 // Delete a trip log by ID
-app.delete('/api/trip-logs/:id', async (req, res) => {
+app.delete('/api/trip-logs/:id', ensureAuthenticated, async (req, res) => {
   try {
     const { id } = req.params;
-    const result = await TripLog.deleteOne({ _id: id });
+    const result = await TripLog.deleteOne({ _id: id, userId: req.user.id });
     
     if (result.deletedCount === 0) {
       return res.status(404).json({ error: 'Log not found' });
