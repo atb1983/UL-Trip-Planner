@@ -331,6 +331,9 @@ window.addEventListener('load', function() {
 
       // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
       if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+      
+      // Update user info display if authenticated
+      if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
     .withFailureHandler(globalHandleGlobalError)
     .getLastMissionState();

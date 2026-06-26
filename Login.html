@@ -353,6 +353,7 @@
         const data = await response.json();
         
         if (response.ok) {
+          localStorage.setItem('show_dashboard_on_load', 'true');
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Login failed';
@@ -381,6 +382,7 @@
         const data = await response.json();
         
         if (response.ok) {
+          localStorage.setItem('show_dashboard_on_load', 'true');
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Registration failed';

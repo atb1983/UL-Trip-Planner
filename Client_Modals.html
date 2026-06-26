@@ -35,7 +35,11 @@
       case 'allGearManager': globalOpenAllGearManagerDirect(); break;
       case 'map': window.globalOpenMap(); break;
       case 'importCsv': window.globalStartImportFlow(); break;
-      case 'reset': globalClearCache(); break;
+      case 'logout': window.globalLogout(); break;
+      case 'reset': 
+        globalClearCache();
+        window.globalLogout();
+        break;
     }
   }
   window.globalHandleMenuAction = globalHandleMenuAction;
@@ -180,4 +184,72 @@
     globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
   }
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+
+  function globalLogout() {
+    if (!confirm("Are you sure you want to sign out?")) return;
+    
+    // Clear all local storage
+    localStorage.clear();
+    
+    // Call server logout endpoint
+    fetch('/api/auth/logout', { method: 'POST' })
+      .then(() => {
+        window.location.href = '/login.html';
+      })
+      .catch(err => {
+        console.error('Logout error:', err);
+        // Still redirect even if server call fails
+        window.location.href = '/login.html';
+      });
+  }
+  window.globalLogout = globalLogout;
+
+  function globalUpdateUserInfo() {
+    // Fetch user info from server
+    fetch('/api/auth/check')
+      .then(res => res.json())
+      .then(data => {
+        if (data.authenticated && data.user) {
+          const user = data.user;
+          const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          
+          // Update dashboard user info
+          const userInfoDisplay = document.getElementById('user-info-display');
+          const userAvatar = document.getElementById('user-avatar');
+          const userName = document.getElementById('user-name');
+          
+          if (userInfoDisplay) {
+            userInfoDisplay.style.display = 'flex';
+            if (userAvatar) userAvatar.textContent = initial;
+            if (userName) userName.textContent = user.displayName || user.username || 'User';
+          }
+          
+          // Update setup header user info
+          const headerUserInfo = document.getElementById('header-user-info');
+          const headerUserAvatar = document.getElementById('header-user-avatar');
+          const headerUserName = document.getElementById('header-user-name');
+          
+          if (headerUserInfo) {
+            headerUserInfo.style.display = 'flex';
+            if (headerUserAvatar) headerUserAvatar.textContent = initial;
+            if (headerUserName) headerUserName.textContent = user.displayName || user.username || 'User';
+          }
+          
+          // Update system options menu user info
+          const menuUserInfo = document.getElementById('menu-user-info');
+          const menuUserAvatar = document.getElementById('menu-user-avatar');
+          const menuUserName = document.getElementById('menu-user-name');
+          const menuUserEmail = document.getElementById('menu-user-email');
+          
+          if (menuUserInfo) {
+            menuUserInfo.style.display = 'block';
+            if (menuUserAvatar) menuUserAvatar.textContent = initial;
+            if (menuUserName) menuUserName.textContent = user.displayName || user.username || 'User';
+            if (menuUserEmail) menuUserEmail.textContent = user.email || '';
+          }
+        }
+      })
+      .catch(err => console.error('Failed to fetch user info:', err));
+  }
+  window.globalUpdateUserInfo = globalUpdateUserInfo;
 </script>
