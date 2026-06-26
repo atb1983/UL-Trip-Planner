@@ -1360,7 +1360,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
       const name = tags.name || tags.description || "Unnamed Highlight";
       const latVal = e.lat || (e.center ? e.center.lat : null);
       const lonVal = e.lon || (e.center ? e.center.lon : null);
-
+      
       if (!latVal || !lonVal || !tags.name) return null;
 
       // Category Mapping
@@ -1378,7 +1378,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
         name: name,
         lat: parseFloat(latVal),
         lon: parseFloat(lonVal),
-        img: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
+        img: getWikipediaPageImage(name) || "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
         details: `Discovered via OpenStreetMap. Type: ${mainCategory}.`,
         wiki: tags.wikipedia ? `https://en.wikipedia.org/wiki/${tags.wikipedia.replace('en:', '')}` : `https://www.openstreetmap.org/${e.type}/${e.id}`,
         isLocal: true,
@@ -1535,21 +1535,6 @@ function getMockNearbySpots(lat, lon) {
       isLocal: true, priority: 4
     }
   ];
-}
-
-/**
- * RPC to toggle the 'isFavorite' status of a bucket list item.
- */
-async function toggleFavoriteMarker(name, isFav) {
-  try {
-    const repo = new FavoritePlacesRepository(globalThis.db);
-    const success = await repo.updateByName(name, { isFavorite: isFav });
-    console.log(`> [BUCKET] Favorite toggle ${success ? 'successful' : 'failed'} for: ${name} -> ${isFav}`);
-    return success;
-  } catch (e) {
-    console.error(`> [BUCKET] Failed to toggle favorite: ${e.message}`);
-    return false;
-  }
 }
 
 /**
