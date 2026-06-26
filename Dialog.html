@@ -341,6 +341,55 @@
     }
     window.globalStartImportFlow = globalStartImportFlow;
 
+    /**
+     * Client-side function to handle location selection from inspiration or saved lists.
+     * This function is intended to be run in the browser context.
+     * It updates the main destination input and navigates to the trip profile wizard.
+     */
+    function globalSelectLocation(name, lat, lon, activity = null, time = null) {
+      console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
+
+      // Update the location input
+      const cityInput = document.getElementById('city-input');
+      if (cityInput) {
+        cityInput.value = name;
+      }
+
+      // Store coordinates if provided
+      if (lat && lon) {
+        localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+      }
+
+      // Prefill mission parameters with the selected location
+      if (typeof window.globalPreferenceManager !== 'undefined') {
+        const currentParams = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
+        const updatedParams = {
+          ...currentParams,
+          cityInput: name,
+          lat: lat,
+          lon: lon,
+          locationLabel: name
+        };
+        window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
+      }
+
+      // Navigate to wizard step 1 (Trip Profile) if not already there
+      if (typeof window.globalChangeStep === 'function') {
+        const setupView = document.getElementById('setup-view');
+        if (setupView) {
+          setupView.classList.remove('hidden');
+        }
+        window.globalChangeStep(1);
+        window.globalDisplayMissionCompletedStatus(); // Clear any completion status
+      }
+
+      // Trigger mission data refresh with new location
+      if (typeof window.globalRefreshMissionData === 'function') {
+        window.globalRefreshMissionData(true);
+      }
+    }
+    window.globalSelectLocation = globalSelectLocation;
+
   </script>
 </body>
 
