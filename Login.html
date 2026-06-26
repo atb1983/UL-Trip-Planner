@@ -353,7 +353,9 @@
         const data = await response.json();
         
         if (response.ok) {
-          localStorage.setItem('show_dashboard_on_load', 'true');
+          // Clear all previous user data when logging in
+          localStorage.clear();
+          sessionStorage.clear();
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Login failed';
@@ -382,7 +384,9 @@
         const data = await response.json();
         
         if (response.ok) {
-          localStorage.setItem('show_dashboard_on_load', 'true');
+          // Clear all previous user data when registering
+          localStorage.clear();
+          sessionStorage.clear();
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Registration failed';
