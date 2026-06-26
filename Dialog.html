@@ -74,22 +74,33 @@
         <h3>🛠️ SYSTEM OPTIONS</h3>
         <span class="modal-close" onclick="globalToggleGlobalMenu()">&times;</span>
       </div>
-      <div class="menu-list">
-        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial
-          Outlook</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
-          Forecast</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
-          Locations</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
-          Gear Configuration</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
-          Master Gear Library</button>
-        <div class="menu-divider"></div>
-
-        <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
-          Factory Reset</button>
+  <div class="menu-list">
+    <div id="menu-user-info" style="padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 8px; display: none;">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+        <div id="menu-user-avatar" style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: white;">U</div>
+        <div style="flex: 1; overflow: hidden;">
+          <div id="menu-user-name" style="font-size: 13px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</div>
+          <div id="menu-user-email" style="font-size: 10px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">user@example.com</div>
+        </div>
       </div>
+    </div>
+    
+    <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial
+      Outlook</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
+      Forecast</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
+      Locations</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
+      Gear Configuration</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
+      Master Gear Library</button>
+    <div class="menu-divider"></div>
+
+    <button class="menu-item" onclick="globalHandleMenuAction('logout')"><span class="menu-icon">🚪</span> Sign Out</button>
+    <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
+      Factory Reset</button>
+  </div>
       <div
         style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
         Build:
