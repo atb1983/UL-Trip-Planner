@@ -356,6 +356,8 @@
           // Clear all previous user data when logging in
           localStorage.clear();
           sessionStorage.clear();
+          // Set flag to show dashboard first
+          localStorage.setItem('show_dashboard_on_load', 'true');
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Login failed';
@@ -387,6 +389,8 @@
           // Clear all previous user data when registering
           localStorage.clear();
           sessionStorage.clear();
+          // Set flag to show dashboard first
+          localStorage.setItem('show_dashboard_on_load', 'true');
           window.location.href = '/';
         } else {
           errorDiv.textContent = data.error || 'Registration failed';
