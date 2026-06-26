@@ -1807,24 +1807,39 @@ const SituationReportView = {
    */
   renderLocationCard(loc, isDiscovery = false, isSelectionDisabled = false) {
     const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
-    const isFav = loc.isFavorite;
     const escapedName = loc.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const distBadge = loc.distance ? `<div class="loc-card-badge">📍 ${loc.distance.toFixed(1)} km</div>` : '';
     const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Start Adventure 🏔️</button>` : '';
-    const favIcon = isFav ? '⭐' : '☆';
-    const favColor = isFav ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD : 'rgba(255,255,255,0.4)';
     const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Open Wiki">🌐</a>` : '';
-    const bgImg = loc.img || "https://images.unsplash.com/photo-1573339607881-208e75e4b267?auto=format&fit=crop&w=1200&q=80";
+    const bgImg = loc.img || "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
+
+    let typeHtml = '';
+    if (isDiscovery && loc.category) {
+      const cat = loc.category.toLowerCase();
+      let icon = '📍';
+      let color = '#777';
+      if (cat.includes('nature')) { icon = '🌲'; color = '#2ecc71'; }
+      else if (cat.includes('historic')) { icon = '🏛️'; color = '#e67e22'; }
+      else if (cat.includes('tourist')) { icon = '📸'; color = '#3498db'; }
+      
+      typeHtml = `<div class="loc-card-type" style="color: ${color}; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; display: flex; align-items: center; gap: 4px;">
+                    <span style="font-size: 12px;">${icon}</span>
+                    <span>${loc.category}</span>
+                  </div>`;
+    }
 
     return `
       <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
         <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer; transition: filter 0.2s;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${escapedName}'), '_blank')" title="View photos on Google Images">
           <div class="loc-card-scrim"></div>
           ${distBadge}
-          <div class="loc-card-fav" onclick="event.stopPropagation(); globalToggleFavoriteMarker('${escapedName}', ${!isFav})" style="color: ${favColor}">${favIcon}</div>
         </div>
         <div class="loc-card-body">
-          <div class="loc-card-info"><h4 class="loc-card-name">${loc.name}</h4><p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p></div>
+          <div class="loc-card-info">
+            <h4 class="loc-card-name">${loc.name}</h4>
+            <p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p>
+            ${typeHtml}
+          </div>
           <div class="loc-card-footer"><div class="loc-card-meta-actions">${wikiBtn}</div>${selectAction}</div>
         </div>
       </div>`;
