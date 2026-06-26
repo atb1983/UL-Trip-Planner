@@ -91,3 +91,27 @@ function showBucketListManagementDialog() {
 function showMapDialog() {
   return HtmlService.createTemplateFromFile('Component_MapDialog').evaluate().getContent();
 }
+k 
+/**
+ * Client-side function to handle location selection from inspiration or saved lists.
+ * This function is intended to be run in the client's browser, not on the server.
+ * It updates the main destination input and triggers the planning process.
+ */
+function globalSelectLocation(name, lat, lon, activity = null, time = null) {
+  console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
+
+  // This function will be executed in the browser context.
+  // It needs to find the input elements and update them.
+  const cityInput = document.getElementById('city-input');
+  if (cityInput) {
+    cityInput.value = name;
+  }
+
+  // Assuming there's a global function to trigger the main process
+  if (window.process) {
+    window.process(true); // Pass true to indicate a forced refresh/new selection
+  } else {
+    console.error("Client-side process() function not found.");
+  }
+}
+window.globalSelectLocation = globalSelectLocation;
