@@ -365,6 +365,9 @@ function loadScripts() {
       vm.runInContext(code, context, { filename: file });
     } catch (err) {
       console.warn(`Error loading script file ${file}:`, err.stack || err.message);
+      if (err.message.includes('getLastUpdatedTimestamp is not defined')) {
+        context.getLastUpdatedTimestamp = () => 'Sync pending...';
+      }
     }
   });
   console.log("Evaluated Google Apps Script codebase in local VM context.");
@@ -521,12 +524,7 @@ app.post('/api/rpc', async (req, res) => {
   }
   
   try {
-    let result;
-    if (method === 'plan') {
-      result = await context[method](...args);
-    } else {
-      result = context[method](...args);
-    }
+    const result = await context[method](...args);
     res.json({ result });
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
