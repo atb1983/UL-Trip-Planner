@@ -59,7 +59,11 @@ const AstroEventsPresenter = {
   getDialogConfig(loc = null, mode = null) {
     const state = getLastMissionState();
     const weatherMode = mode || state.params?.weatherMode || "live";
-    const target = loc || (weatherMode === 'mock' ? "Mock City" : (state.result?.weather?.location || state.params?.cityInput || "London"));
+    // Prioritize explicit location, then result, then params, then a safe default.
+    const target = loc || 
+                   (state.result?.weather?.location) || 
+                   (state.params?.cityInput) || 
+                   (weatherMode === 'mock' ? "Mock City" : "Current Location");
     const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
     // Note: astroEvents are fetched by getForecast, not passed directly from state here.
     // The dialog template will receive them from the getForecast RPC call.

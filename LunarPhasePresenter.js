@@ -56,7 +56,10 @@ const LunarPhasePresenter = {
   getDialogConfig(loc = null, mode = null) {
     const state = getLastMissionState();
     const weatherMode = mode || state.params?.weatherMode || "live";
-    const target = loc || (weatherMode === 'mock' ? "🧪 Mock City" : (state.result?.weather?.location || state.params?.cityInput || "Selected Location"));
+    const target = loc || 
+                   (state.result?.weather?.location) || 
+                   (state.params?.cityInput) || 
+                   (weatherMode === 'mock' ? "🧪 Mock City" : "Selected Location");
     const coords = state.result?.weather?.coord || state.result?.briefing?.locationDetails || { lat: 40.41, lon: -3.70 };
     const events = state.result?.weather?.astroEvents || [];
 
