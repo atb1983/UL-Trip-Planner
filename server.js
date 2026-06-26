@@ -440,8 +440,13 @@ function setupAuthentication() {
     { usernameField: 'email' },
     async (email, password, done) => {
       try {
-        const user = await User.findOne({ email, authType: 'local' });
+        const user = await User.findOne({ email, authType: 'local' }).select('+password');
         if (!user) {
+          return done(null, false, { message: 'Invalid email or password' });
+        }
+        
+        if (!user.password) {
+          console.error('User found but password is missing:', user._id);
           return done(null, false, { message: 'Invalid email or password' });
         }
         
@@ -452,6 +457,7 @@ function setupAuthentication() {
         
         return done(null, user);
       } catch (err) {
+        console.error('Login error:', err);
         return done(err);
       }
     }
