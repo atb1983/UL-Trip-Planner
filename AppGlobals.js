@@ -469,7 +469,7 @@ function runPackingSanityCheck() {
   PackingService.runSanityCheck();
 }
 
-function getLastMissionState() {
+async function getLastMissionState() {
   // Mission parameters are managed via client-side globalPreferenceManager.
   let lastParams = null; // This will be populated if the client passes state or if we implement server-side drafts.
   let notification = null;
@@ -535,7 +535,7 @@ function getLastMissionState() {
   // Prepare trip inspiration for the initial dashboard screen
   let inspirationHtml = "";
   try {
-    const loc = SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
+    const loc = await SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
     if (loc) {
       const choice = {
         badge: '🌲 ADVENTURE IDEA',
@@ -1248,7 +1248,7 @@ async function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 
   try {
     const repo = new FavoritePlacesRepository(globalThis.db);
-    let favorites = repo.getAll();
+    let favorites = await repo.getAll();
 
     // Enrich with distance if user location is known
     if (lat !== null && lon !== null) {
@@ -1874,9 +1874,9 @@ function saveMultipleFavoritePlaces(newPlaces) {
 /**
  * RPC: Returns professional HTML cards for the user's bucket list.
  */
-function getSavedLocationsHtml(lat = null, lon = null, isSelectionDisabled = false) {
+async function getSavedLocationsHtml(lat = null, lon = null, isSelectionDisabled = false) {
   try {
-    const places = getFavoritePlaces(lat, lon);
+    const places = await getFavoritePlaces(lat, lon);
     if (!places.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🌟 Your bucket list is empty. Add locations to start planning!</div>`;
 
     return places.map(p => SituationReportView.renderLocationCard(p, false, isSelectionDisabled)).join('');
