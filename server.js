@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
+const LocalStrategy = require('passport-local').Strategy;
+const bcrypt = require('bcrypt');
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const fs = require('fs');
 const path = require('path');
@@ -420,57 +422,234 @@ const userSchema = new mongoose.Schema({
   displayName: String,
   email: String,
   photo: String,
+  username: { type: String, unique: true, sparse: true },
+  password: { type: String, select: false },
+  authType: { type: String, enum: ['google', 'local'], default: 'local' }
 });
 const User = mongoose.model('User', userSchema);
 
 // ============================================
-// AUTHENTICATION (PASSPORT)
+// AUTHENTICATION (PASSPORT) - Will be initialized after DB connection
 // ============================================
 
-passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
-    callbackURL: `http://localhost:${port}/api/auth/google/callback`
-  },
-  async (accessToken, refreshToken, profile, done) => {
-    const existingUser = await User.findOne({ googleId: profile.id });
-    if (existingUser) {
-      return done(null, existingUser);
+function setupAuthentication() {
+  const callbackURL = `http://127.0.0.1:${port}/api/auth/google/callback`;
+  
+  // Local authentication strategy
+  passport.use(new LocalStrategy(
+    { usernameField: 'email' },
+    async (email, password, done) => {
+      try {
+        const user = await User.findOne({ email, authType: 'local' });
+        if (!user) {
+          return done(null, false, { message: 'Invalid email or password' });
+        }
+        
+        const isPasswordValid = await bcrypt.compare(password, user.password);
+        if (!isPasswordValid) {
+          return done(null, false, { message: 'Invalid email or password' });
+        }
+        
+        return done(null, user);
+      } catch (err) {
+        return done(err);
+      }
     }
-    const newUser = await new User({
-      googleId: profile.id,
-      displayName: profile.displayName,
-      email: profile.emails[0].value,
-      photo: profile.photos[0].value,
-    }).save();
-    done(null, newUser);
-  }
-));
+  ));
+  
+  passport.use(new GoogleStrategy({
+      clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
+      callbackURL: callbackURL
+    },
+    async (accessToken, refreshToken, profile, done) => {
+      try {
+        const existingUser = await User.findOne({ googleId: profile.id });
+        if (existingUser) {
+          return done(null, existingUser);
+        }
+        const newUser = await new User({
+          googleId: profile.id,
+          displayName: profile.displayName,
+          email: profile.emails[0].value,
+          photo: profile.photos[0].value,
+        }).save();
+        done(null, newUser);
+      } catch (err) {
+        done(err);
+      }
+    }
+  ));
 
-passport.serializeUser((user, done) => {
-  done(null, user.id);
-});
-
-passport.deserializeUser((id, done) => {
-  User.findById(id).then(user => {
-    done(null, user);
+  passport.serializeUser((user, done) => {
+    done(null, user.id);
   });
-});
 
-app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+  passport.deserializeUser((id, done) => {
+    User.findById(id).then(user => {
+      done(null, user);
+    }).catch(err => done(err));
+  });
 
-app.get('/api/auth/google/callback', passport.authenticate('google', { failureRedirect: '/login.html' }), (req, res) => {
-  res.redirect('/'); // Redirect to the main app on success
-});
+  // Local auth routes
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      const { username, email, password } = req.body;
+      
+      if (!username || !email || !password) {
+        return res.status(400).json({ error: 'Username, email, and password are required' });
+      }
+      
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      }
+      
+      const existingUser = await User.findOne({ 
+        $or: [{ email }, { username }] 
+      });
+      
+      if (existingUser) {
+        return res.status(400).json({ error: 'User with this email or username already exists' });
+      }
+      
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
+      const newUser = new User({
+        username,
+        email,
+        password: hashedPassword,
+        authType: 'local',
+        displayName: username
+      });
+      
+      await newUser.save();
+      
+      req.login(newUser, (err) => {
+        if (err) {
+          return res.status(500).json({ error: 'Login failed after registration' });
+        }
+        return res.status(201).json({ 
+          success: true, 
+          user: { 
+            id: newUser._id, 
+            username: newUser.username, 
+            email: newUser.email 
+          } 
+        });
+      });
+    } catch (err) {
+      console.error('Registration error:', err);
+      res.status(500).json({ error: 'Registration failed' });
+    }
+  });
 
-app.get('/api/auth/logout', (req, res) => {
-  req.logout(() => res.redirect('/login.html'));
-});
+  app.post('/api/auth/login', (req, res, next) => {
+    passport.authenticate('local', (err, user, info) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      if (!user) {
+        return res.status(401).json({ error: info ? info.message : 'Login failed' });
+      }
+      req.logIn(user, (err) => {
+        if (err) {
+          return res.status(500).json({ error: 'Login failed' });
+        }
+        return res.json({ 
+          success: true, 
+          user: { 
+            id: user._id, 
+            username: user.username, 
+            email: user.email,
+            displayName: user.displayName
+          } 
+        });
+      });
+    })(req, res, next);
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ error: 'Logout failed' });
+      }
+      res.json({ success: true });
+    });
+  });
+
+  app.get('/api/auth/check', (req, res) => {
+    if (req.isAuthenticated()) {
+      return res.json({ 
+        authenticated: true, 
+        user: { 
+          id: req.user._id, 
+          username: req.user.username, 
+          email: req.user.email,
+          displayName: req.user.displayName,
+          photo: req.user.photo,
+          authType: req.user.authType
+        } 
+      });
+    }
+    res.json({ authenticated: false });
+  });
+
+  app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+
+  // Enhanced callback with detailed error logging
+  app.get('/api/auth/google/callback', (req, res, next) => {
+    passport.authenticate('google', (err, user, info) => {
+      if (err) {
+        console.error("DETAILED OAUTH ERROR:", err);
+        console.error("Error message:", err.message);
+        if (err.raw) {
+          console.error("Raw Google response:", err.raw);
+        }
+        return res.status(500).send(`Authentication failed: ${err.message}`);
+      }
+      if (!user) {
+        console.error("No user returned from Google");
+        return res.redirect('/login.html');
+      }
+      req.logIn(user, (err) => {
+        if (err) {
+          console.error("Login error:", err);
+          return res.status(500).send("Login failed");
+        }
+        return res.redirect('/');
+      });
+    })(req, res, next);
+  });
+
+  app.get('/api/auth/logout', (req, res) => {
+    req.logout(() => res.redirect('/login.html'));
+  });
+  
+  console.log('Authentication routes configured');
+  console.log('Callback URL:', callbackURL);
+}
 
 
 // Start database client and listen
 async function startServer() {
   try {
+    // Wait for Mongoose connection to be fully ready
+    console.log('Connecting to MongoDB...');
+    await mongoose.connect(uri);
+    
+    // Wait for connection state to be connected
+    let attempts = 0;
+    while (mongoose.connection.readyState !== 1 && attempts < 50) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      attempts++;
+    }
+    
+    if (mongoose.connection.readyState !== 1) {
+      throw new Error('Mongoose connection failed to reach ready state');
+    }
+    
+    console.log('Mongoose connected to MongoDB');
+    
     await client.connect();
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
@@ -495,6 +674,10 @@ async function startServer() {
     db = client.db(dbName);
 
     context.db = db; // Pass the db object to the VM context
+    
+    // Setup authentication after DB is connected
+    setupAuthentication();
+    
     // Load backend codebase
     loadScripts();
 

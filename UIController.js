@@ -91,7 +91,7 @@ function showBucketListManagementDialog() {
 function showMapDialog() {
   return HtmlService.createTemplateFromFile('Component_MapDialog').evaluate().getContent();
 }
-k 
+
 /**
  * Client-side function to handle location selection from inspiration or saved lists.
  * This function is intended to be run in the client's browser, not on the server.
