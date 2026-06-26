@@ -12,10 +12,15 @@ const JournalService = {
     return this._tripLogsRepo;
   },
 
-  saveLog(logEntry) {
+  async saveLog(logEntry) {
     try {
-      const repo = this._getTripLogsRepository();
-      const id = repo.save(logEntry);
+      const repo = new TripLogsRepository(globalThis.db);
+      // If it's a history entry, remove any previous one to keep only the last
+      if (logEntry.isHistory) {
+        await repo.deleteMany({ isHistory: true });
+      }
+
+      const id = await repo.save(logEntry);
       console.log(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
       return { success: true, id: id };
     } catch (e) {
@@ -24,11 +29,18 @@ const JournalService = {
     }
   },
   
-  getLogs() {
+  async getLogs(lastOnly = false) {
     try {
-      const repo = this._getTripLogsRepository();
-      const logs = repo.getAll();
-      console.log(`> [JOURNAL] Retrieved ${logs.length} trip logs from database.`);
+      const repo = new TripLogsRepository(globalThis.db);
+      let logs;
+      if (lastOnly) {
+        const results = await repo.find({ isHistory: true }, { sort: { timestamp: -1 }, limit: 1 });
+        logs = results.length > 0 ? results[0] : null;
+      } else {
+        logs = await repo.getAll();
+      }
+      const logCount = Array.isArray(logs) ? logs.length : (logs ? 1 : 0);
+      console.log(`> [JOURNAL] Retrieved ${logCount} trip logs from database.`);
       return logs;
     } catch (e) {
       console.error(`> [JOURNAL] Failed to fetch trip logs: ${e.message}`);
