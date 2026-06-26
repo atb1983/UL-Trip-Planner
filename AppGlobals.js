@@ -386,6 +386,14 @@ function getGearData(params) {
 
     // Store in cache for future rapid access
     SessionService.saveResult(params, result);
+
+    // Also save to the database for persistent history
+    try {
+      JournalService.saveLog({ ...params, ...result, isHistory: true });
+    } catch (e) {
+      console.error("> [HISTORY] Failed to save mission to database:", e.message);
+    }
+
     return result;
   } catch (e) {
     return ErrorHandler.format(e);
@@ -471,8 +479,14 @@ function runPackingSanityCheck() {
 
 async function getLastMissionState() {
   // Mission parameters are managed via client-side globalPreferenceManager.
-  let lastParams = null; // This will be populated if the client passes state or if we implement server-side drafts.
+  let lastParams = null; 
   let notification = null;
+
+  try {
+    lastParams = JournalService.getLogs(true); // Get the most recent mission
+  } catch(e) {
+    console.warn("> [HISTORY] Failed to retrieve last mission state from DB:", e.message);
+  }
 
   // Intelligence: Re-anchor the draft to the current clock
   if (lastParams && lastParams.originalToday) {

@@ -313,6 +313,54 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
   }
 
   /**
+   * Find trip logs based on a filter and options
+   */
+  async find(filter = {}, options = {}) {
+    try {
+      if (this.db) {
+        const collection = this.db.collection("trip_logs");
+        let cursor = collection.find(filter);
+        if (options.sort) {
+          cursor = cursor.sort(options.sort);
+        }
+        if (options.limit) {
+          cursor = cursor.limit(options.limit);
+        }
+        return await cursor.toArray();
+      } else {
+        // Fallback for GAS environment
+        const payload = {
+          dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
+          database: this.apiConfig.DATABASE_NAME || "trip-planner",
+          collection: "trip_logs",
+          filter: filter,
+          sort: options.sort,
+          limit: options.limit
+        };
+        const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/find`, {
+          method: "post",
+          contentType: "application/json",
+          headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+          payload: JSON.stringify(payload),
+          muteHttpExceptions: true
+        });
+        if (response.getResponseCode() !== 200) {
+          throw new Error(`API Error: ${response.getContentText()}`);
+        }
+        return JSON.parse(response.getContentText()).documents || [];
+      }
+    } catch (e) {
+      console.error(`> [LOG_REPO] Find from Atlas Failed: ${e.message}`);
+      throw new Error(`Failed to find trip logs from MongoDB Atlas. Details: ${e.message}`);
+    }
+  }
+
+  async deleteMany(filter) {
+    const collection = this.db.collection("trip_logs");
+    return await collection.deleteMany(filter);
+  }
+
+  /**
    * Delete a trip log by its MongoDB _id
    */
   async deleteById(id) {
