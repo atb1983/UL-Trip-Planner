@@ -133,9 +133,7 @@ window.addEventListener('load', function() {
 
   google.script.run
     .withSuccessHandler(function(state) {
-      const showDashboard = globalPreferenceManager.get(globalPreferenceManager.KEYS.DASHBOARD_LOAD) === true || 
-                            localStorage.getItem('show_dashboard_on_load') === 'true' || 
-                            !localStorage.getItem('has_seen_welcome_message');
+      const showDashboard = true;
       clearInterval(tipCycle);
 
       // Pre-fetch logic rules and master gear list while app loads
