@@ -97,21 +97,22 @@
       </div>
     </div>
     
-    <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial
-      Outlook</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
-      Forecast</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
-      Locations</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
-      Gear Configuration</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
-      Master Gear Library</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('bmc')" style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span class="menu-icon">☕</span> Buy Me a Coffee</button>
-    <div class="menu-divider"></div>
+    <div style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">📋 PLANNER DATA</div>
+    <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span> Master Gear Library</button>
 
-     <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
-      Factory Reset</button>
+    <div style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">🔭 ENVIRONMENT</div>
+    <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial Outlook</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
+
+    <div style="font-size: 9px; font-weight: 800; color: #ffdd00; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">💖 COMMUNITY</div>
+    <button class="menu-item" onclick="globalHandleMenuAction('bmc')" style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span class="menu-icon">☕</span> Buy Me a Coffee</button>
+
+    <div id="menu-admin-section" style="display: none;">
+      <div style="font-size: 9px; font-weight: 800; color: #e74c3c; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">🛠️ ADMIN</div>
+      <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
+    </div>
   </div>
       <div
         style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
