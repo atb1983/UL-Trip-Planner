@@ -77,14 +77,14 @@
       border-radius: 24px;
       border: 2px solid var(--color-border);
       box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-      max-width: 360px;
+      max-width: 400px;
       position: relative;
       z-index: 1;
       backdrop-filter: blur(10px);
     }
     .login-logo {
-      width: 100px;
-      height: 100px;
+      width: 110px;
+      height: 110px;
       margin: 0 auto 24px;
       background: linear-gradient(135deg, var(--color-accent) 0%, #2980b9 100%);
       border-radius: 24px;
@@ -100,9 +100,9 @@
     }
     .login-logo svg {
       width: 56px;
-      height: 56px;
+      height: 56px;      
     }
-    .title {
+    .title {      
       color: var(--color-text);
       font-weight: 900;
       font-size: 36px;
@@ -277,12 +277,7 @@
   </div>
   <div class="container">
     <div class="login-logo">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="white"/>
-        <path d="M2 17L12 22L22 17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M2 12L12 17L22 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="12" cy="12" r="2" fill="white" opacity="0.8"/>
-      </svg>
+      <img src="/assets/icon without bg.png" alt="Ultra Light Trip Planner Logo">
     </div>
     <div class="login-adventure-icons">
       <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -300,7 +295,7 @@
         <path d="M9 21H15" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
       </svg>
     </div>
-    <div class="title">Trip Planner</div>
+    <div class="title">Ultra Light Trip Planner</div>
     <div class="subtitle">Sign in to continue</div>
     
     <div class="auth-tabs">
@@ -312,12 +307,6 @@
       <form onsubmit="handleLogin(event)">
         <input type="email" id="login-email" placeholder="Email" required>
         <input type="password" id="login-password" placeholder="Password" required>
-        <div style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 4px 0;">
-          <input type="checkbox" id="remember-me" style="width: auto; margin: 0;">
-          <label for="remember-me" style="margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); cursor: pointer;">
-            Remember Me
-          </label>
-        </div>
         <button type="submit" class="auth-btn">Sign In</button>
       </form>
     </div>
@@ -418,8 +407,7 @@
       e.preventDefault();
       const email = document.getElementById('login-email').value;
       const password = document.getElementById('login-password').value;
-      const rememberMe = document.getElementById('remember-me').checked;
-      await performAuthAction('/api/auth/login', { email, password, rememberMe }, 'Login failed');
+      await performAuthAction('/api/auth/login', { email, password }, 'Login failed');
     }
     
     async function handleRegister(e) {

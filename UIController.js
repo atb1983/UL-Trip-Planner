@@ -3,7 +3,7 @@
  */
 function doGet() {
   return HtmlService.createTemplateFromFile('Dialog')
-    .evaluate().setTitle('Trip Planner')
+    .evaluate().setTitle(CONFIG.APP_NAME)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -11,13 +11,10 @@ function doGet() {
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
   const optionsMenu = ui.createMenu('⚙️ System Options');
-  
-  if (CONFIG.DATA_SOURCE === 'SHEETS') {
-    optionsMenu.addItem('📤 Migrate to MongoDB', 'confirmAndMigrateToMongo').addSeparator();
-  }
+
   optionsMenu.addItem('🧹 Clear Cache & Fix Errors', 'confirmAndClearAllCaches');
 
-  ui.createMenu('🏔️ Trip Planner')
+  ui.createMenu('🏔️ ' + CONFIG.APP_NAME)
     .addItem('🏔️ Plan Trip', 'showGearDialog')
     .addSubMenu(optionsMenu)
     .addToUi();
