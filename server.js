@@ -20,6 +20,9 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
   resave: false,
   saveUninitialized: true,
+  cookie: {
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+  }
 }));
 const port = process.env.PORT || 3000;
 
@@ -626,11 +629,6 @@ function setupAuthentication() {
       }
       if (!user) {
         return res.status(401).json({ error: info ? info.message : 'Login failed' });
-      }
-
-      // Handle "Remember Me"
-      if (req.body.rememberMe) {
-        req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
       }
 
       req.logIn(user, (err) => {

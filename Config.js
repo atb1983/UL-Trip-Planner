@@ -8,6 +8,7 @@ const SLEEP_MODE_COMFORT = 'comfort';
  * CONFIGURATION: Centralized "Magic Numbers" for easy tuning
  */
 const CONFIG = {
+  APP_NAME: 'Ultra Light Trip Planner',
   // Set your primary data source: 'SHEETS' or 'MONGODB'
   DATA_SOURCE: 'MONGODB', // Connect directly to MongoDB Atlas Data API
   // API Configuration (only used if DATA_SOURCE is 'MONGODB')
