@@ -267,6 +267,7 @@ const Component_AllGearManager = {
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-weight" checked onchange="window.globalToggleColumnVisibility('col-gear-weight', this.checked)">
                 <span>⚖️ Weight</span>
+              </label>
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-desc" checked onchange="window.globalToggleColumnVisibility('col-gear-desc', this.checked)">
                 <span>📝 Description</span>
@@ -274,10 +275,6 @@ const Component_AllGearManager = {
               <label class="settings-cb-label">
                 <input type="checkbox" id="checkbox-vis-col-gear-wtype" checked onchange="window.globalToggleColumnVisibility('col-gear-wtype', this.checked)">
                 <span>⚙️ Type</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-option" checked onchange="window.globalToggleColumnVisibility('col-gear-option', this.checked)">
-                <span>⚡ Option</span>
               </label>
             </div>
           </div>
@@ -374,6 +371,7 @@ const Component_AllGearManager = {
                     </div>
                   </div>
                 </div>
+              </th>
               <th class="col-gear-desc">
                 <div class="header-title-wrap">
                   <span>📝 Description</span>
@@ -406,8 +404,11 @@ const Component_AllGearManager = {
               <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <span>📦</span> No matching items found
               </div>
-              <div style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
-                Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file (e.g. exported from PackWizard).
+              <div id="agm-empty-state-text" style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
+                Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
+              </div>
+              <div id="agm-empty-pw-hint" style="font-size:10px; max-width:480px; margin:-10px auto 15px auto; opacity:0.6; line-height:1.4;">
+                (e.g. exported from PackWizard)
               </div>
               <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
                 📁 Select CSV / JSON File

@@ -377,6 +377,23 @@
       const visible = saved === null ? true : (saved === 'true');
       window.globalToggleColumnVisibility(col, visible);
     });
+    window.globalApplyPackWizardVisibility();
+  };
+
+  /**
+   * Shows or hides all PackWizard-related UI based on the plugin_packwizard localStorage flag.
+   */
+  window.globalApplyPackWizardVisibility = function() {
+    const doc = window.globalGetActiveDocument();
+    const pwEnabled = localStorage.getItem('plugin_packwizard') !== 'false';
+
+    // Settings panel sync group
+    const pwGroup = doc.getElementById('gear-manager-pw-sync-group');
+    if (pwGroup) pwGroup.style.display = pwEnabled ? '' : 'none';
+
+    // Empty-state PackWizard hint text
+    const pwHint = doc.getElementById('agm-empty-pw-hint');
+    if (pwHint) pwHint.style.display = pwEnabled ? '' : 'none';
   };
 
   /**
