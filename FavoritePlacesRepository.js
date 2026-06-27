@@ -335,11 +335,13 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
         return await cursor.toArray();
       } else {
         // Fallback for GAS environment
+        const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+        const scopedFilter = { ...filter, ...(userId ? { userId } : {}) };
         const payload = {
           dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
           database: this.apiConfig.DATABASE_NAME || "trip-planner",
           collection: "trip_logs",
-          filter: filter,
+          filter: scopedFilter,
           sort: options.sort,
           limit: options.limit
         };
@@ -379,11 +381,13 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
         const result = await collection.deleteOne(queryFilter);
         return result.deletedCount > 0;
       } else {
+        const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+        const scopedFilter = { ...filter, ...(userId ? { userId } : {}) };
         const payload = {
           dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
           database: this.apiConfig.DATABASE_NAME || "trip-planner",
           collection: "trip_logs",
-          filter: filter
+          filter: scopedFilter
         };
         const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/deleteOne`, {
           method: "post",
