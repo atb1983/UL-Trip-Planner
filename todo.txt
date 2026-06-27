@@ -20,15 +20,7 @@ profile
 Email not verified — check your inbox should try to be in one row instead of 2 if it´s possible
 
 
-plugins: 🧩 SYSTEM PLUGINS some pluggins need api keys we need a way to link to the correct website so the user can sign up and a way to input that key into that plugin
 order plugins by category and then by name.
-maybe don´t allow the enable without that key or show a warning icon and a pecil icon next to it or if the user tries to tap to eanble we show the key input
-
-geolocation options is also a plugin basic one
-
-IPGEOLOCATION_KEY (geolocation)
-NASA_API_KEY= (astro outlook)
-OPENWEATHER_KEY= weather
 
 
 For me:
