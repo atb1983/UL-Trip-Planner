@@ -245,15 +245,25 @@ function globalRenderActivityOptions() {
   const input = document.getElementById('act-in');
   if (!container || !input) return;
 
-  // Preserve existing selection or default to first activity (Walk) for consistency with static HTML
-  const currentValue = input.value || 'Walk 🚶';
+  const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+  const actHike = localStorage.getItem('activity_Hike') !== 'false';
+  const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+  const actRun = localStorage.getItem('activity_Run') !== 'false';
+
+  // Preserve existing selection or default to first enabled activity
+  let currentValue = input.value || 'Walk 🚶';
   
   const options = [
-    { value: 'Walk 🚶', icon: '🚶', label: 'Walk', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.' },
-    { value: 'Hiking 🏔️', icon: '🏔️', label: 'Hike', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.' },
-    { value: 'Running 🏃', icon: '🏃', label: 'Run', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' },
-    { value: 'Cycling 🚴', icon: '🚴', label: 'Cycle', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' }
-  ];
+    { value: 'Walk 🚶', icon: '🚶', label: 'Walk', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.', enabled: actWalk },
+    { value: 'Hiking 🏔️', icon: '🏔️', label: 'Hike', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.', enabled: actHike },
+    { value: 'Running 🏃', icon: '🏃', label: 'Run', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.', enabled: actRun },
+    { value: 'Cycling 🚴', icon: '🚴', label: 'Cycle', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.', enabled: actCycle }
+  ].filter(opt => opt.enabled);
+
+  if (options.length > 0 && !options.some(opt => opt.value === currentValue)) {
+    currentValue = options[0].value;
+    input.value = currentValue;
+  }
 
   container.innerHTML = options.map(opt => `
     <div class="option-opt has-tooltip ${opt.value === currentValue ? 'active' : ''}" 
@@ -267,8 +277,9 @@ function globalRenderActivityOptions() {
   `).join('');
 
   // Responsive grid layout adjustment
+  const activeCount = options.length || 1;
   container.style.display = 'grid';
-  container.style.gridTemplateColumns = (window.innerWidth > 400) ? 'repeat(4, 1fr)' : 'repeat(2, 1fr)';
+  container.style.gridTemplateColumns = (window.innerWidth > 400) ? `repeat(${activeCount}, 1fr)` : 'repeat(2, 1fr)';
   container.style.gap = '8px';
 }
 window.globalRenderActivityOptions = globalRenderActivityOptions;
