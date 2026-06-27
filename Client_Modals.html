@@ -403,6 +403,7 @@
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
+    const locations = localStorage.getItem('plugin_locations') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -437,6 +438,7 @@
           ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
           ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
           ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
+          ${renderPluginCard('locations', 'Saved Locations', '🌟', 'Manage your saved locations database and explore nearby coordinates.', locations)}
 
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
@@ -485,7 +487,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations'];
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
       if (el) {
@@ -519,6 +521,7 @@
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
+    const locations = localStorage.getItem('plugin_locations') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -532,6 +535,9 @@
       
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
       if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
+
+      const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
+      if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
