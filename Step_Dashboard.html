@@ -56,17 +56,12 @@
     </div>
 
     <!-- Management Grid: Active only when idle -->
-    <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr;">
+    <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr;">
       <div id="dashboard-saved-locations-card" class="mgmt-card has-tooltip" onclick="window.globalOpenBucketListModal(this)">
         <span id="saved-locations-count-badge" style="position: absolute; top: -5px; right: -5px; background: var(--accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e; font-weight: 900; z-index: 10;">0</span>
         <span class="mgmt-icon">🌟</span>
         <span class="mgmt-label">Saved Locations</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
-      </div>
-      <div class="mgmt-card has-tooltip" onclick="window.globalOpenGearConfigurationDirect(this)">
-        <span class="mgmt-icon">⚙️</span>
-        <span class="mgmt-label">Gear Configuration</span>
-        <div class="custom-tooltip" style="width: 150px; top: 105%; bottom: auto;">Tune the gear recommendation engine.</div>
       </div>
     </div>
 
