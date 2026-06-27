@@ -225,10 +225,12 @@ const context = vm.createContext({
           const category = payload.filter && payload.filter.category;
           const rows = payload.update && payload.update.$set && payload.update.$set.rows;
           
+          const userId = context.currentUser ? context.currentUser.id : "";
           const args = [
             path.join(__dirname, 'scripts/query-db.js'),
             action,
-            category || ""
+            category || "",
+            userId
           ];
           if (action === 'updateOne' && rows) {
             args.push(JSON.stringify(rows));
@@ -877,9 +879,26 @@ function setupAuthentication() {
 // Start database client and listen
 async function startServer() {
   try {
+    // Parse database name dynamically from MONGO_URI, default to trip-planner (matching Config.js)
+    let dbName = "trip-planner";
+    try {
+      const raw = uri.replace(/^mongodb(?:\+srv)?:\/\//, '');
+      const slashIdx = raw.indexOf('/');
+      if (slashIdx !== -1) {
+        const pathPart = raw.substring(slashIdx + 1);
+        const qIdx = pathPart.indexOf('?');
+        const parsed = qIdx !== -1 ? pathPart.substring(0, qIdx) : pathPart;
+        if (parsed.trim()) {
+          dbName = decodeURIComponent(parsed.trim());
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+
     // Wait for Mongoose connection to be fully ready
     console.log('Connecting to MongoDB...');
-    await mongoose.connect(uri);
+    await mongoose.connect(uri, { dbName: dbName });
     
     // Wait for connection state to be connected
     let attempts = 0;
@@ -898,22 +917,6 @@ async function startServer() {
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
 
-    // Parse database name dynamically from MONGO_URI, default to trip-planner (matching Config.js)
-    let dbName = "trip-planner";
-    try {
-      const raw = uri.replace(/^mongodb(?:\+srv)?:\/\//, '');
-      const slashIdx = raw.indexOf('/');
-      if (slashIdx !== -1) {
-        const pathPart = raw.substring(slashIdx + 1);
-        const qIdx = pathPart.indexOf('?');
-        const parsed = qIdx !== -1 ? pathPart.substring(0, qIdx) : pathPart;
-        if (parsed.trim()) {
-          dbName = decodeURIComponent(parsed.trim());
-        }
-      }
-    } catch (e) {
-      // Ignore
-    }
     console.log(`Using database: "${dbName}"`);
     db = client.db(dbName);
 
