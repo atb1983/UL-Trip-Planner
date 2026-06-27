@@ -548,23 +548,26 @@ async function getLastMissionState() {
 
   // Prepare trip inspiration for the initial dashboard screen
   let inspirationHtml = "";
-  try {
-    const loc = await SituationReportPresenter._selectInspirationLocation({ cityInput: "" });
-    if (loc) {
-      const choice = {
-        badge: '🌲 ADVENTURE IDEA',
-        icon: '🥾',
-        text: `Exploration near <span class="insp-highlight-loc">${loc.name.split(',')[0]}</span>`,
-        img: loc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
-        place: loc,
-        activity: 'Hiking 🏔️',
-        time: '2',
-        fromTo: 'ADVENTURE OPPORTUNITY'
-      };
-      inspirationHtml = SituationReportView.renderInspirationCard(choice);
+  // Only show inspiration if there's a previous location to provide context
+  if (lastParams && lastParams.cityInput) {
+    try {
+      const loc = await SituationReportPresenter._selectInspirationLocation({ cityInput: lastParams.cityInput });
+      if (loc) {
+        const choice = {
+          badge: '🌲 ADVENTURE IDEA',
+          icon: '🥾',
+          text: `Exploration near <span class="insp-highlight-loc">${loc.name.split(',')[0]}</span>`,
+          img: loc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
+          place: loc,
+          activity: 'Hiking 🏔️',
+          time: '2',
+          fromTo: 'ADVENTURE OPPORTUNITY'
+        };
+        inspirationHtml = SituationReportView.renderInspirationCard(choice);
+      }
+    } catch (e) {
+      console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message);
     }
-  } catch (e) {
-    console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message);
   }
 
   return {
@@ -1949,6 +1952,15 @@ function editGearItemServer(originalItemName, updatedItem) {
     return ServiceRegistry.getGearRepository().editGearItem(originalItemName, updatedItem);
   } catch (e) {
     console.error("editGearItemServer error:", e.message);
+    throw e;
+  }
+}
+
+function addGearItemServer(newItem) {
+  try {
+    return ServiceRegistry.getGearRepository().addGearItem(newItem);
+  } catch (e) {
+    console.error("addGearItemServer error:", e.message);
     throw e;
   }
 }

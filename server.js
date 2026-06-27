@@ -87,6 +87,11 @@ const context = vm.createContext({
           if (key === "MONGODB_API_KEY") {
             return process.env.MONGO_URI;
           }
+          // Prioritize user-specific API keys if they exist in the current context
+          const userKeyMap = { 'OPENWEATHER_KEY': 'openweather', 'NASA_API_KEY': 'nasa', 'IPGEOLOCATION_KEY': 'ipgeolocation' };
+          if (context.currentUser && !context.currentUser.isDeveloper && context.currentUser.apiKeys && context.currentUser.apiKeys[userKeyMap[key]]) {
+            return context.currentUser.apiKeys[userKeyMap[key]];
+          }
           // Original logic for other properties (trimming, unquoting)
           let val = process.env[key] || "";
           val = val.trim();
@@ -466,7 +471,12 @@ const userSchema = new mongoose.Schema({
   passwordResetToken: { type: String, select: false },
   passwordResetExpires: { type: Date, select: false },
   preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
-  isDeveloper: { type: Boolean, default: false }
+  isDeveloper: { type: Boolean, default: false },
+  apiKeys: {
+    openweather: String,
+    nasa: String,
+    ipgeolocation: String
+  }
 });
 const User = mongoose.model('User', userSchema);
 
@@ -730,6 +740,41 @@ function setupAuthentication() {
     } catch (err) {
       console.error('Save preferences error:', err);
       res.status(500).json({ error: 'Failed to save preferences.' });
+    }
+  });
+
+  app.get('/api/auth/api-keys', ensureAuthenticated, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).select('+apiKeys');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      res.json({ apiKeys: user.apiKeys || {} });
+    } catch (err) {
+      console.error('Get API keys error:', err);
+      res.status(500).json({ error: 'Failed to retrieve API keys.' });
+    }
+  });
+
+  app.post('/api/auth/api-keys', ensureAuthenticated, async (req, res) => {
+    try {
+      const { openweather, nasa, ipgeolocation } = req.body;
+      const user = await User.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      user.apiKeys = {
+        openweather: openweather || '',
+        nasa: nasa || '',
+        ipgeolocation: ipgeolocation || ''
+      };
+      user.markModified('apiKeys');
+      await user.save();
+      res.json({ success: true, message: 'API keys saved successfully.' });
+    } catch (err) {
+      console.error('Save API keys error:', err);
+      res.status(500).json({ error: 'Failed to save API keys.' });
     }
   });
 
@@ -1116,10 +1161,19 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     return res.status(404).json({ error: `RPC Method '${method}' not found` });
   }
   
+  // For getGearData, allow access but the presenter will handle UI for unverified users
+  if (method === 'getGearData' && !(req.user.isEmailVerified || req.user.isDeveloper)) {
+    // The SituationReportPresenter will now correctly show a limited dashboard
+    // for unverified users, including the profile button.
+  }
+
   try {
     context.currentUser = {
       id: req.user._id.toString(),
-      email: req.user.email
+      email: req.user.email,
+      isDeveloper: req.user.isDeveloper || false,
+      // Pass API keys into the context for PropertiesService to use
+      apiKeys: req.user.apiKeys || {}
     };
     const result = await context[method](...args);
     res.json({ result });

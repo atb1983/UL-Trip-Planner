@@ -22,12 +22,16 @@ function resolveIncludes(content, baseDir) {
   
   return content.replace(includeRegex, (match, filePath) => {
     try {
-      const fullPath = path.join(baseDir, filePath);
-      if (!fs.existsSync(fullPath)) {
-        console.warn(`Warning: Include file not found: ${filePath}`);
-        return `<!-- Include not found: ${filePath} -->`;
+      let resolvedPath = path.join(baseDir, filePath);
+      if (!fs.existsSync(resolvedPath)) {
+        if (fs.existsSync(resolvedPath + '.html')) {
+          resolvedPath += '.html';
+        } else {
+          console.warn(`Warning: Include file not found: ${filePath}`);
+          return `<!-- Include not found: ${filePath} -->`;
+        }
       }
-      const includedContent = fs.readFileSync(fullPath, 'utf8');
+      const includedContent = fs.readFileSync(resolvedPath, 'utf8');
       console.log(`  ✓ Included: ${filePath}`);
       return includedContent;
     } catch (error) {

@@ -280,3 +280,23 @@ const APP_CONSTANTS = {
     };
   }
 };
+
+const PLUGIN_TIERS = {
+  celestial: 'pro',
+  lunar: 'pro',
+  inspiration: 'pro',
+  trends: 'basic',
+  insights: 'basic',
+  pitch: 'pro',
+  sky: 'pro',
+  tips: 'basic',
+  locations: 'pro',
+  packwizard: 'pro',
+  mock: 'pro',
+  history: 'basic',
+  weather: 'basic'
+};
+
+function getPluginTiers() {
+  return PLUGIN_TIERS;
+}

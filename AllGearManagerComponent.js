@@ -10,6 +10,8 @@ const Component_AllGearManager = {
   render(items) {
     const hasItems = items && items.length > 0;
     const itemsList = hasItems ? items : [];
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const viewMode = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-view-mode')) || 'list';
 
     const getCategoryBadge = (category) => {
       const cat = (category || 'Other').toLowerCase();
@@ -54,19 +56,93 @@ const Component_AllGearManager = {
     const brandOptions = Array.from(brandsSet).sort().map(b => `<option value="${escapeHtmlAttr(b)}">`).join('');
     const categoryOptions = Array.from(categoriesSet).sort().map(c => `<option value="${escapeHtmlAttr(c)}">`).join('');
 
-    const rows = hasItems ? itemsList.map((item, idx) => {
+    const renderTableHeaderHtml = () => `
+      <tr>
+        <th class="col-gear-select"><input type="checkbox" id="agm-select-all" onclick="window.globalToggleSelectAllGear(this)"></th>
+        <th class="col-gear-img">📷 Img</th>
+        <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
+          <div class="header-title-wrap">
+            <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
+            <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
+            <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
+          <div class="header-title-wrap">
+            <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
+            <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
+            <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <input type="text" id="header-filter-brand" placeholder="Filter brand..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
+          <div class="header-title-wrap">
+            <span>📂 Category <span class="sort-indicator">⇅</span></span>
+            <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
+            <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-weight" onclick="window.globalSortGearTable('col-gear-weight', event)" style="cursor: pointer;">
+          <div class="header-title-wrap">
+            <span>⚖️ Weight <span class="sort-indicator">⇅</span></span>
+            <button id="trigger-filter-weight" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('weight', event)" title="Filter Weight">🔍</button>
+            <div id="popover-filter-weight" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <div class="range-filter-row">
+                <input type="number" id="header-filter-weight-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+                <span>-</span>
+                <input type="number" id="header-filter-weight-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
+              </div>
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-desc">
+          <div class="header-title-wrap">
+            <span>📝 Description</span>
+            <button id="trigger-filter-desc" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('desc', event)" title="Filter Description">🔍</button>
+            <div id="popover-filter-desc" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-wtype">
+          <div class="header-title-wrap">
+            <span>⚙️ Type</span>
+            <button id="trigger-filter-wtype" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('wtype', event)" title="Filter Type">🔍</button>
+            <div id="popover-filter-wtype" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+              <select id="header-filter-wtype" class="header-filter-input" onchange="window.globalFilterGearTable()">
+                <option value="">All Types</option>
+                <option value="0">Carry</option>
+                <option value="1">Worn</option>
+                <option value="2">Consumable</option>
+              </select>
+            </div>
+          </div>
+        </th>
+        <th class="col-gear-actions">⚙️ Actions</th>
+      </tr>
+    `;
+
+    const renderRowHtml = (item, idx) => {
       const linkHtml = item.url
         ? `<a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link">🔗</a>`
-        : '';
+        : `<span class="gear-url-link disabled" style="opacity: 0.25; cursor: default; filter: grayscale(1); margin-left: 4px;" title="No product link available">🔗</span>`;
+      
       const mainImg = item.imgUrl
         ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
+      
       const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">
         ${mainImg}
         ${linkHtml}
       </div>`;
 
-      const weightDisplay = item.weight !== undefined ? `${item.weight} g` : '-';
+      const displayWeight = currentWeightUnit === 'oz' ? (item.weight * 0.035274).toFixed(2) : item.weight;
+      const weightDisplay = item.weight !== undefined ? `${displayWeight} ${currentWeightUnit}` : '-';
       const cleanDesc = item.desc ? item.desc.replace(/"/g, '&quot;') : '';
       const cleanName = item.name ? item.name.replace(/'/g, "\\'") : '';
       const tagsList = Array.isArray(item.tags) ? item.tags : [];
@@ -210,7 +286,60 @@ const Component_AllGearManager = {
             </div>
           </td>
         </tr>`;
-    }).join('') : '';
+    };
+
+    let tableHtml = "";
+    if (viewMode === 'grouped') {
+      const groups = {};
+      itemsList.forEach((item, idx) => {
+        const cat = item.category || 'Other';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push({ item, idx });
+      });
+
+      const categoriesSorted = Object.keys(groups).sort();
+      tableHtml = categoriesSorted.map(cat => {
+        const groupRows = groups[cat].map(({ item, idx }) => renderRowHtml(item, idx)).join('');
+        return `
+          <div class="agm-category-group-wrapper" style="margin-bottom: 25px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.04); border-radius: 12px; padding: 15px;">
+            <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; gap: 8px;">
+              📁 ${cat.toUpperCase()} 
+              <span style="font-size: 10px; background: rgba(52, 152, 219, 0.15); color: var(--accent); padding: 2px 6px; border-radius: 4px;">${groups[cat].length}</span>
+            </h3>
+            <table class="gear-table" style="margin-bottom: 0;">
+              <thead>${renderTableHeaderHtml()}</thead>
+              <tbody>${groupRows}</tbody>
+            </table>
+          </div>
+        `;
+      }).join('');
+    } else {
+      const allRows = hasItems ? itemsList.map((item, idx) => renderRowHtml(item, idx)).join('') : '';
+      tableHtml = `
+        <table class="gear-table">
+          <thead>${renderTableHeaderHtml()}</thead>
+          <tbody>
+            ${allRows}
+            <tr class="gear-empty-state" style="display:none;">
+              <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
+                <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
+                  <span>📦</span> No matching items found
+                 </div>
+                 <div id="agm-empty-state-text" style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
+                   Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
+                 </div>
+                 <div id="agm-empty-pw-hint" style="font-size:10px; max-width:480px; margin:-10px auto 15px auto; opacity:0.6; line-height:1.4;">
+                   (e.g. exported from PackWizard)
+                 </div>
+                 <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
+                   📁 Select CSV / JSON File
+                 </button>
+               </td>
+             </tr>
+           </tbody>
+         </table>
+       `;
+    }
 
     return `
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
@@ -233,8 +362,16 @@ const Component_AllGearManager = {
               <div class="settings-row">
                 <span class="settings-label">Weight Unit</span>
                 <div class="agm-unit-toggle" style="margin: 0;">
-                  <button id="agm-settings-unit-g" class="agm-unit-btn" onclick="window.globalSetWeightUnit('g')" title="Grams">g</button>
-                  <button id="agm-settings-unit-oz" class="agm-unit-btn" onclick="window.globalSetWeightUnit('oz')" title="Ounces">oz</button>
+                  <button id="agm-settings-unit-g" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active' : ''}" onclick="window.globalSetWeightUnit('g')" title="Grams">g</button>
+                  <button id="agm-settings-unit-oz" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active' : ''}" onclick="window.globalSetWeightUnit('oz')" title="Ounces">oz</button>
+                </div>
+              </div>
+              <!-- View Mode Layout -->
+              <div class="settings-row">
+                <span class="settings-label">View Layout</span>
+                <div class="agm-unit-toggle" style="margin: 0; display: flex;">
+                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">List</button>
+                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">Grouped</button>
                 </div>
               </div>
               <!-- Font Size -->
@@ -309,6 +446,7 @@ const Component_AllGearManager = {
                   <span class="badge-dot"></span>
                   <span class="badge-label">${items.length} items</span>
                 </div>
+                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalShowAddGearModal()" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); border-color: rgba(46,204,113,0.4);" title="Create New Item">➕ Add Item</button>
                 <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Master Settings">⚙️ Settings</button>
                 <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
               </div>
@@ -327,95 +465,9 @@ const Component_AllGearManager = {
           </div>
 
           <div class="gear-manager-container">
-        <table class="gear-table">
-          <thead>
-            <tr>
-              <th class="col-gear-select"><input type="checkbox" id="agm-select-all" onclick="window.globalToggleSelectAllGear(this)"></th>
-              <th class="col-gear-img">📷 Img</th>
-              <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
-                  <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
-                  <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <input type="text" id="header-filter-brand" placeholder="Filter brand..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>📂 Category <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
-                  <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-weight" onclick="window.globalSortGearTable('col-gear-weight', event)" style="cursor: pointer;">
-                <div class="header-title-wrap">
-                  <span>⚖️ Weight <span class="sort-indicator">⇅</span></span>
-                  <button id="trigger-filter-weight" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('weight', event)" title="Filter Weight">🔍</button>
-                  <div id="popover-filter-weight" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <div class="range-filter-row">
-                      <input type="number" id="header-filter-weight-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
-                      <span>-</span>
-                      <input type="number" id="header-filter-weight-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable()" onchange="window.globalFilterGearTable()">
-                    </div>
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-desc">
-                <div class="header-title-wrap">
-                  <span>📝 Description</span>
-                  <button id="trigger-filter-desc" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('desc', event)" title="Filter Description">🔍</button>
-                  <div id="popover-filter-desc" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onkeyup="window.globalFilterGearTable()">
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-wtype">
-                <div class="header-title-wrap">
-                  <span>⚙️ Type</span>
-                  <button id="trigger-filter-wtype" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('wtype', event)" title="Filter Type">🔍</button>
-                  <div id="popover-filter-wtype" class="header-filter-popover hidden" onclick="event.stopPropagation()">
-                    <select id="header-filter-wtype" class="header-filter-input" onchange="window.globalFilterGearTable()">
-                      <option value="">All Types</option>
-                      <option value="0">Carry</option>
-                      <option value="1">Worn</option>
-                      <option value="2">Consumable</option>
-                    </select>
-                  </div>
-                </div>
-              </th>
-              <th class="col-gear-actions">⚙️ Actions</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-          <tr class="gear-empty-state" style="display:none;">
-            <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
-              <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
-                <span>📦</span> No matching items found
-              </div>
-              <div id="agm-empty-state-text" style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
-                Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
-              </div>
-              <div id="agm-empty-pw-hint" style="font-size:10px; max-width:480px; margin:-10px auto 15px auto; opacity:0.6; line-height:1.4;">
-                (e.g. exported from PackWizard)
-              </div>
-              <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
-                📁 Select CSV / JSON File
-              </button>
-            </td>
-          </tr>
-        </table>
+            ${tableHtml}
+          </div>
+        </div>
       </div>
     `;
   }
@@ -425,4 +477,3 @@ const Component_AllGearManager = {
 if (typeof global !== 'undefined') {
   global.Component_AllGearManager = Component_AllGearManager;
 }
-

@@ -1,17 +1,43 @@
-Fresh start -> show the dashboard and a import sample data dialog.
-
 bugs:
+Select Activity the icons seem height seems small and not vertically aligned with each other. 
+We need to be able to send a verification email to the user and if the user is a developer we should allow full access to the app even if email is not verified
+the cached data i.e. everything related to the gear, fav, etc. we need to make sure that if a new version is avaiable on mongodb, we fetch the new data and we dont´show the cached version. so we need some kind of sync date
+
+
+
+on the plugin dialog we can have a tag that tell us if the feature is a basic or a pro feature ( this is based on the welcome dialog where we have the basic/pro option) this configuration could be added to the configuration file for easy change
+
+
+
+
+Gear closet:
+   - ✏️ Edit Gear Item. take a look to the dialog, in terms of UI UX, try to reduce empty space and different height so it is more standard , add ? icons so the user can tap and know more about each input. 
+   - the optimization & activity could be filled in automatically if we detect the type of item the user has entered, we only need to do this once if the user hasn´t touched the elements of the tab (so we don´t override the user´s data) but we could have some kind of recommendation button that does override or fill in for the user.
+   - 📷 Image URL we could have a button that takes us to google images with info aobut the item so google show the correct image easierly , same as the product url.
+   - the tags could be also suggested the after the user has netered the item name in case we recognise the item.
+
+
+   we should be able to add a new item. we have the edit dialog, we should have something similar promp when create new items
+   we need a way to view the table as we do right now but also a grouped view by category where the user can see separated tables each per each category
+   📦 GEAR CLOSET on the table always show the ´link´ icon, but it is not available just show a grayed out icon
+
+
+
+
+For me:
+- We need a ´clean´version of the csv files so it is not personalized ( remove my name from the csv files) 
+- think of a better name for the app and icon
 
 
 Future:
+Having a companion (dog) is also a plugin and we should hide the ´dog/compation´ info and options across the app 
+
 - Unified CSVs so the user can import export easily instead of having 3 files
 - do not iport dog data unless the user adds a least 1 companion on the adventure team dialog. if it´s the first time the user does it and no dog data is available, we can suggest to import sample dog data.
-- wizard still shows some military wording
 - open map with layers
+- custom duration feature
+- standard/ultralight gear toggle is also a plugin and all related to ´ultralight´
 - improve dashboard. 
    - Directions
    - Water
    - Dog places
-
-- ⚙️ GEAR LOGIC MANAGER, and aster gear library. is there a way to present this more easily to the user?
-donation screen
