@@ -699,8 +699,8 @@
 
   window.globalCloseImportDialogAndReload = function() {
     window.globalCloseImportDialog();
-    window.invalidateAllGearCache();
-    window.loadAllGearManager();
+    if (typeof window.invalidateAllGearCache === 'function') window.invalidateAllGearCache();
+    if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
   };
 
   window.globalTriggerSyncFromModal = function() {
