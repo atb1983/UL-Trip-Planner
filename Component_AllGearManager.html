@@ -70,6 +70,8 @@
       </div>
     `;
 
+    const viewMode = localStorage.getItem('agm-view-mode') || 'list';
+    const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
     google.script.run
       .withSuccessHandler(html => {
         cachedAllGearHtml = html;
@@ -80,7 +82,7 @@
       .withFailureHandler(err => {
         container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
       })
-      .getAllGearHtml();
+      .getAllGearHtml(viewMode, weightUnit);
   };
 
   /**

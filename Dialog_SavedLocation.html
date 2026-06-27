@@ -615,6 +615,16 @@
           // 1. Load from Local Storage (Primary source per UserProperties Policy)
           this.state.items = this._loadFromStorage();
           
+          if (this.server) {
+            this.server.withSuccessHandler(places => {
+              if (places && Array.isArray(places)) {
+                this.state.items = places;
+                this._saveToStorage(places);
+                this.globalRender(newItemName);
+              }
+            }).getFavoritePlaces(null, null, this.state.sortBy || 'title');
+          }
+          
           if (!isUpdate) {
             this.renderSkeletons('placesGrid');
           }

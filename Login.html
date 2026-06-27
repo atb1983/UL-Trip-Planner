@@ -407,7 +407,7 @@
           errorDiv.style.color = '';
           errorDiv.style.borderColor = '';
           // Special handling for unverified email error on login
-          if (data.error === 'Please verify your email before logging in.') {
+          if (data.error === 'Please verify your email to log in.') {
             unverifiedDiv.classList.remove('hidden');
           }
           errorDiv.textContent = data.error || defaultErrorMsg;
