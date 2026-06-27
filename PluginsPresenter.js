@@ -45,11 +45,13 @@ const PluginsPresenter = {
       const res = await fetch('/api/auth/api-keys');
       const data = await res.json();
       const userKeys = data.apiKeys || {};
+      const isDeveloper = data.isDeveloper || false;
 
       return this._plugins.map(plugin => ({
         ...plugin,
-        isEnabled: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
-        isConfigured: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
+        isEnabled: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
+        isConfigured: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
+        isDeveloper: isDeveloper
       })).sort((a, b) => {
         if (a.category < b.category) return -1;
         if (a.category > b.category) return 1;
@@ -58,7 +60,7 @@ const PluginsPresenter = {
     } catch (error) {
       console.error('Failed to get plugin status:', error);
       return this._plugins.map(p => ({ ...p, isEnabled: false, isConfigured: false })).sort((a, b) => {
-        if (a.category < b.category) return -1;
+        if (a.category < b.category) return -1; // No changes here
         if (a.category > b.category) return 1;
         return a.name.localeCompare(b.name);
       });
@@ -97,12 +99,14 @@ const PluginsPresenter = {
     const isSystemCore = !plugin.keyRequired;
     const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
     const actionHandler = isSystemCore ? '' : `onclick="window.ApiKeyManager.showModal().then(res => { if(res) window.location.reload(); })"`;
+    const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
 
     const statusIndicator = isSystemCore
       ? `<div class="plugin-status" style="background-color: #2ecc71;">SYSTEM</div>`
+      : (isDevVerified ? `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`
       : (plugin.isConfigured
         ? `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`
-        : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`);
+        : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`));
 
     const ctaButton = isSystemCore
       ? ''
