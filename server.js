@@ -542,6 +542,10 @@ function setupAuthentication() {
         if (!isPasswordValid) {
           return done(null, false, { message: 'Invalid email or password' });
         }
+
+        if (!user.isEmailVerified) {
+          return done(null, false, { message: 'Please verify your email before logging in.' });
+        }
         
         return done(null, user);
       } catch (err) {
@@ -567,6 +571,7 @@ function setupAuthentication() {
           displayName: profile.displayName,
           email: profile.emails[0].value,
           photo: profile.photos[0].value,
+          isEmailVerified: true, // Google-authenticated emails are already verified
         }).save();
         done(null, newUser);
       } catch (err) {
@@ -632,19 +637,11 @@ function setupAuthentication() {
 
       await newUser.save();
       
-      req.login(newUser, (err) => {
-        if (err) {
-          return res.status(500).json({ error: 'Login failed after registration' });
-        }
-        return res.status(201).json({ 
-          success: true, 
-          user: { 
-            id: newUser._id, 
-            username: newUser.username, 
-            email: newUser.email,
-            isEmailVerified: newUser.isEmailVerified
-          } 
-        });
+      // Don't auto-login — user must verify email first
+      return res.status(201).json({ 
+        success: true,
+        needsVerification: true,
+        message: 'Account created! Please check your email to verify your account before logging in.'
       });
     } catch (err) {
       console.error('Registration error:', err);
@@ -865,15 +862,22 @@ function setupAuthentication() {
     }
   });
   
-  // Resend Verification Email Route
-  app.post('/api/auth/resend-verification', ensureAuthenticated, async (req, res) => {
+  // Resend Verification Email Route (no auth required — unverified users can't log in)
+  app.post('/api/auth/resend-verification', async (req, res) => {
     try {
-      const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found.' });
+      let user;
+
+      if (req.isAuthenticated() && req.user) {
+        // Logged-in user resending from profile modal
+        user = await User.findById(req.user.id);
+      } else if (req.body && req.body.email) {
+        // Unauthenticated user on login page resending by email
+        user = await User.findOne({ email: req.body.email, authType: 'local' });
       }
-      if (user.isEmailVerified) {
-        return res.status(400).json({ message: 'Your email is already verified.' });
+
+      // Always return 200 to avoid email enumeration
+      if (!user || user.isEmailVerified) {
+        return res.json({ success: true, message: 'If your email exists and is unverified, a new link has been sent.' });
       }
 
       // Re-generate token and send email
@@ -898,6 +902,7 @@ function setupAuthentication() {
       res.status(500).json({ error: 'An internal error occurred.' });
     }
   });
+
 
   console.log('Authentication routes configured');
   console.log('Callback URL:', callbackURL);
