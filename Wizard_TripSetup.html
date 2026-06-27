@@ -67,58 +67,6 @@
 
   #active-mission-summary-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
   #active-mission-summary-card:hover { transform: scale(1.01); box-shadow: 0 15px 50px rgba(52, 152, 219, 0.3) !important; }
-  
-  /* Integrated Welcome Banner */
-  .welcome-banner {
-    background: linear-gradient(135deg, rgba(52, 152, 219, 0.1), rgba(41, 128, 185, 0.15));
-    border: 1px solid rgba(52, 152, 219, 0.25);
-    border-radius: 16px;
-    padding: 20px;
-    margin-bottom: 25px;
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    animation: fadeIn 0.5s ease-out;
-    position: relative;
-  }
-  .welcome-banner-logo {
-    width: 64px;
-    height: 64px;
-    flex-shrink: 0;
-    background: linear-gradient(135deg, var(--color-accent) 0%, #2980b9 100%);
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 8px 20px rgba(52, 152, 219, 0.2);
-  }
-  .welcome-banner-logo img {
-    width: 36px;
-    height: 36px;
-  }
-  .welcome-banner-text h3 {
-    margin: 0 0 4px 0;
-    color: #fff;
-    font-weight: 900;
-  }
-  .welcome-banner-text p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--color-text-secondary);
-    line-height: 1.5;
-  }
-  .welcome-close-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    font-size: 12px;
-    line-height: 24px;
-  }
 </style>
 
 <script>
@@ -132,43 +80,11 @@
     container.innerHTML = globalGenerateMissionCardHtml(lastApiResult, { isSetupStep1: true }); // keep isSetupStep1 flag for card styling
   }
   window.globalRenderSetupStep2MissionCard = globalRenderSetupStep2MissionCard;
-
-  function initializeWelcomeMessage() {
-    const welcomeCard = document.getElementById('welcome-banner');
-    if (!welcomeCard) return;
-
-    const hasSeenWelcome = localStorage.getItem('has_seen_welcome_message');
-
-    if (!hasSeenWelcome) {
-      welcomeCard.classList.remove('hidden');
-    }
-
-    const closeBtn = document.getElementById('welcome-close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => {
-        welcomeCard.style.display = 'none';
-        localStorage.setItem('has_seen_welcome_message', 'true');
-      });
-    }
-  }
-  document.addEventListener('DOMContentLoaded', initializeWelcomeMessage);
 </script>
 
 <?!= include('Component_SetupHeader'); ?>
 <div id="setup-stepper"></div>
 
-<div id="welcome-banner" class="welcome-banner hidden">
-  <div class="welcome-banner-logo">
-    <img src="/assets/icon without bg.png" alt="Ultra Light Trip Planner Logo">
-  </div>
-  <div class="welcome-banner-text">
-    <h3>👋 Welcome to your Dashboard!</h3>
-    <p>Your adventure begins here. Start by planning a new trip, or import sample data to see how it works.</p>
-  </div>
-  <div>
-    <button id="welcome-close-btn" class="header-btn welcome-close-btn" title="Dismiss">✖️</button>
-  </div>
-</div>
 <?!= include('Step_Dashboard'); ?>
 <?!= include('Step_Environment'); ?>
 <?!= include('Step_TripProfile'); ?>

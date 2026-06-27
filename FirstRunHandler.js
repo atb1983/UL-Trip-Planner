@@ -72,42 +72,44 @@ async function checkIndexedDB() {
 function showImportSampleDataDialog() {
   console.log("> [FIRST_RUN] Showing import sample data dialog.");
   
-  // Create the dialog element
+  const overlay = document.createElement('div');
+  overlay.id = 'first-run-overlay';
+  overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); animation: fadeIn 0.3s ease;';
+  
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
-  dialog.style.position = 'fixed';
-  dialog.style.top = '50%';
-  dialog.style.left = '50%';
-  dialog.style.transform = 'translate(-50%, -50%)';
-  dialog.style.backgroundColor = 'white';
-  dialog.style.padding = '20px';
-  dialog.style.borderRadius = '8px';
-  dialog.style.boxShadow = '0 2px 10px rgba(0, 0, 0, 0.1)';
-  dialog.style.zIndex = '1000';
-  dialog.style.maxWidth = '500px';
-  dialog.style.width = '90%';
+  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
   
   dialog.innerHTML = `
-    <h2 style="margin-top: 0; color: #333;">Welcome to UL Trip Planner!</h2>
-    <p style="color: #666;">It looks like this is your first time using the app. Would you like to import sample data to get started?</p>
-    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
-      <button id="skip-import-btn" style="padding: 8px 16px; background: #ccc; border: none; border-radius: 4px; cursor: pointer;">Skip</button>
-      <button id="import-sample-data-btn" style="padding: 8px 16px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">Import Sample Data</button>
+    <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
+    <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
+    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">To get you started, would you like to import the recommended sample gear library? This will populate your clothing and sleep systems.</p>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 25px;">
+      <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+        ✅ Yes, Import Sample Data (Recommended)
+      </button>
+      <button id="skip-import-btn" style="padding: 12px; background: transparent; color: var(--color-text-secondary, #888); border: none; cursor: pointer; font-size: 12px; font-weight: 600;">
+        No, I'll start from scratch
+      </button>
     </div>
   `;
   
+  overlay.appendChild(dialog);
   // Add the dialog to the body
-  document.body.appendChild(dialog);
+  document.body.appendChild(overlay);
   
   // Handle button clicks
   document.getElementById('skip-import-btn').addEventListener('click', () => {
     console.log("> [FIRST_RUN] User skipped importing sample data.");
-    dialog.remove();
+    overlay.remove();
+    localStorage.setItem('has_seen_welcome_message', 'true');
   });
   
   document.getElementById('import-sample-data-btn').addEventListener('click', async () => {
     console.log("> [FIRST_RUN] User chose to import sample data.");
-    dialog.remove();
+    const btn = document.getElementById('import-sample-data-btn');
+    btn.disabled = true;
+    btn.textContent = 'Importing...';
     
     try {
       // Import sample data
@@ -116,9 +118,11 @@ function showImportSampleDataDialog() {
       
       // Show a success message
       showSuccessMessage('Sample data imported successfully!');
+      overlay.remove();
+      localStorage.setItem('has_seen_welcome_message', 'true');
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
-      showErrorMessage('Failed to import sample data. Please try again.');
+      btn.textContent = 'Import Failed. Please try again.';
     }
   });
 }
