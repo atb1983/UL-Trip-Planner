@@ -16,21 +16,21 @@
     // Note: When deployed to Google Apps Script, these values are injected via <?= ?> tags
     const APP_CONFIG = { SCORE_THRESHOLDS: {} };
     const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
-    const THEME = { 
-      PALETTE: { 
-        GREEN: '#2ecc71', 
-        ORANGE: '#e67e22', 
-        RED: '#e74c3c', 
-        BLUE_MAIN: '#3498db', 
-        PURPLE_SOFT: '#9b59b6', 
-        GRAY_DIM: '#7f8c8d', 
-        GRAY_SOFT: '#95a5a6', 
-        VIOLET: '#8e44ad' 
-      }, 
-      SEMANTIC: { 
-        WARNING: '#f1c40f', 
-        INFO: '#3498db' 
-      } 
+    const THEME = {
+      PALETTE: {
+        GREEN: '#2ecc71',
+        ORANGE: '#e67e22',
+        RED: '#e74c3c',
+        BLUE_MAIN: '#3498db',
+        PURPLE_SOFT: '#9b59b6',
+        GRAY_DIM: '#7f8c8d',
+        GRAY_SOFT: '#95a5a6',
+        VIOLET: '#8e44ad'
+      },
+      SEMANTIC: {
+        WARNING: '#f1c40f',
+        INFO: '#3498db'
+      }
     };
     const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
     const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
@@ -43,11 +43,13 @@
   <?!= include('Component_Error'); ?>
 
   <!-- Email Verification Banner -->
-  <div id="email-verification-banner" class="hidden" style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
+  <div id="email-verification-banner" class="hidden"
+    style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
     <div style="font-size: 13px; font-weight: 500;">
       <strong>Action Required:</strong> Please check your inbox to verify your email address.
     </div>
-    <button id="resend-verify-btn" onclick="handleResendVerification(event)" style="background: #926c09; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+    <button id="resend-verify-btn" onclick="handleResendVerification(event)"
+      style="background: #926c09; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
       Resend Email
     </button>
   </div>
@@ -86,38 +88,64 @@
         <h3>🛠️ SYSTEM OPTIONS</h3>
         <span class="modal-close" onclick="globalToggleGlobalMenu()">&times;</span>
       </div>
-  <div class="menu-list">
-    <div id="menu-user-info" onclick="globalOpenProfileModal()" style="padding: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; margin-bottom: 12px; display: none; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(52, 152, 219, 0.4)';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.08)';">
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <div id="menu-user-avatar" style="width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: white;">U</div>
-        <div style="flex: 1; overflow: hidden;">
-          <div id="menu-user-name" style="font-size: 13px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</div>
-          <div id="menu-user-email" style="font-size: 10px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">user@example.com</div>
-          <div style="font-size: 9px; color: #3498db; margin-top: 2px; font-weight: 600;">👤 VIEW PROFILE & STATS</div>
+      <div class="menu-list">
+        <div id="menu-user-info" onclick="globalOpenProfileModal()"
+          style="padding: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; margin-bottom: 12px; display: none; cursor: pointer; transition: all 0.2s;"
+          onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(52, 152, 219, 0.4)';"
+          onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.08)';">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div id="menu-user-avatar"
+              style="width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: white;">
+              U</div>
+            <div style="flex: 1; overflow: hidden;">
+              <div id="menu-user-name"
+                style="font-size: 13px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                User</div>
+              <div id="menu-user-email"
+                style="font-size: 10px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                user@example.com</div>
+              <div style="font-size: 9px; color: #3498db; margin-top: 2px; font-weight: 600;">👤 VIEW PROFILE & STATS
+              </div>
+            </div>
+            <div style="color: #666; font-size: 14px; padding-left: 5px;">➔</div>
+          </div>
         </div>
-        <div style="color: #666; font-size: 14px; padding-left: 5px;">➔</div>
+
+        <div
+          style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+          📋 PLANNER DATA</div>
+        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
+          Locations</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
+          Recomendation Engine</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
+          Gear Closet</button>
+
+        <div id="menu-environment-section">
+          <div
+            style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+            🔭 ENVIRONMENT</div>
+          <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
+            Celestial Outlook</button>
+          <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
+            Forecast</button>
+        </div>
+
+        <div
+          style="font-size: 9px; font-weight: 800; color: #ffdd00; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+          💖 COMMUNITY</div>
+        <button class="menu-item" onclick="globalHandleMenuAction('bmc')"
+          style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span
+            class="menu-icon">☕</span> Buy Me a Coffee</button>
+
+        <div id="menu-admin-section" style="display: none;">
+          <div
+            style="font-size: 9px; font-weight: 800; color: #e74c3c; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+            🛠️ ADMIN</div>
+          <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
+            Factory Reset</button>
+        </div>
       </div>
-    </div>
-    
-    <div style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">📋 PLANNER DATA</div>
-    <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved Locations</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span> Gear Configuration</button>
-    <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span> Gear Closet</button>
-
-    <div id="menu-environment-section">
-      <div style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">🔭 ENVIRONMENT</div>
-      <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span> Celestial Outlook</button>
-      <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar Forecast</button>
-    </div>
-
-    <div style="font-size: 9px; font-weight: 800; color: #ffdd00; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">💖 COMMUNITY</div>
-    <button class="menu-item" onclick="globalHandleMenuAction('bmc')" style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span class="menu-icon">☕</span> Buy Me a Coffee</button>
-
-    <div id="menu-admin-section" style="display: none;">
-      <div style="font-size: 9px; font-weight: 800; color: #e74c3c; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">🛠️ ADMIN</div>
-      <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span> Factory Reset</button>
-    </div>
-  </div>
       <div
         style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
         Build:
@@ -208,15 +236,24 @@
 
   <!-- CSV Fallback Import Progress Modal -->
   <div id="import-progress-modal" class="modal-overlay hidden" style="z-index: 2000;">
-    <div class="modal-content" style="max-width: 400px; text-align: center; padding: 30px 24px; background: rgba(15, 15, 15, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px;">
+    <div class="modal-content"
+      style="max-width: 400px; text-align: center; padding: 30px 24px; background: rgba(15, 15, 15, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px;">
       <div style="font-size: 40px; margin-bottom: 16px;">📥</div>
-      <h3 style="margin-top: 0; color: #fff; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Syncing Gear System</h3>
-      <p id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">Initializing...</p>
-      <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
-        <div id="import-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;"></div>
+      <h3
+        style="margin-top: 0; color: #fff; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
+        Syncing Gear System</h3>
+      <p id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">
+        Initializing...</p>
+      <div
+        style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
+        <div id="import-progress-bar"
+          style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;">
+        </div>
       </div>
       <div style="display: flex; justify-content: flex-end;">
-        <button id="import-close-btn" class="hidden" onclick="document.getElementById('import-progress-modal').classList.add('hidden')" style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
+        <button id="import-close-btn" class="hidden"
+          onclick="document.getElementById('import-progress-modal').classList.add('hidden')"
+          style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
       </div>
     </div>
   </div>

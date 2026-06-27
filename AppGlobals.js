@@ -963,6 +963,157 @@ function resetGearOverride(section, ruleKey) {
   // Persistence moved to browser localStorage per policy.
 }
 
+function deleteLogicRule(section, key) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+    const values = repo._getValues(sheetName);
+    if (!values || values.length < 2) return false;
+
+    const headers = values[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+    const idxAct = findIdx(["activity"]);
+    const idxTemp = findIdx(["temp", "min expected"]);
+    const idxLoadout = findIdx(["loadout", "mode", "system"]);
+
+    const newValues = [values[0]];
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      const activity = idxAct !== -1 ? row[idxAct] : (row[0] || "");
+      const temp = idxTemp !== -1 ? row[idxTemp] : (row[1] || "");
+      const loadout = idxLoadout !== -1 ? (row[idxLoadout] || 'comfort') : (row[2] || 'comfort');
+      const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+      if (rowKey !== key) {
+        newValues.push(row);
+      }
+    }
+
+    repo.seedCategory(sheetName, newValues);
+    return true;
+  } catch (e) {
+    console.error("deleteLogicRule failed:", e);
+    return false;
+  }
+}
+
+function copyLogicRule(section, key) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+    const values = repo._getValues(sheetName);
+    if (!values || values.length < 2) return false;
+
+    const headers = values[0].map(h => h.toString().toLowerCase().trim());
+    const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
+    const idxAct = findIdx(["activity"]);
+    const idxTemp = findIdx(["temp", "min expected"]);
+    const idxLoadout = findIdx(["loadout", "mode", "system"]);
+
+    const newValues = [...values];
+    let rowToCopy = null;
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      const activity = idxAct !== -1 ? row[idxAct] : (row[0] || "");
+      const temp = idxTemp !== -1 ? row[idxTemp] : (row[1] || "");
+      const loadout = idxLoadout !== -1 ? (row[idxLoadout] || 'comfort') : (row[2] || 'comfort');
+      const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+      if (rowKey === key) {
+        rowToCopy = [...row];
+        break;
+      }
+    }
+
+    if (rowToCopy) {
+      if (idxAct !== -1) {
+        rowToCopy[idxAct] = rowToCopy[idxAct] + " (Copy)";
+      } else {
+        rowToCopy[0] = rowToCopy[0] + " (Copy)";
+      }
+      newValues.push(rowToCopy);
+      repo.seedCategory(sheetName, newValues);
+      return true;
+    }
+    return false;
+  } catch (e) {
+    console.error("copyLogicRule failed:", e);
+    return false;
+  }
+}
+
+function addLogicRule(section, newRule) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+    const values = repo._getValues(sheetName);
+    if (!values || values.length === 0) return false;
+
+    const headers = values[0];
+    const newRow = new Array(headers.length).fill("-");
+
+    const findIdx = (keys) => headers.map(h => h.toString().toLowerCase().trim()).findIndex(h => keys.some(k => h.includes(k)));
+    
+    const idx = {
+      act: findIdx(["activity"]),
+      temp: findIdx(["temp", "min expected"]),
+      loadout: findIdx(["loadout", "mode", "system"]),
+      active: findIdx(["active"]),
+      static: findIdx(["static", "carry"]),
+      shell: findIdx(["shell"]),
+      bottom: findIdx(["bottom"]),
+      socks: findIdx(["socks"]),
+      shoes: findIdx(["shoes"]),
+      gloves: findIdx(["gloves"]),
+      acc: findIdx(["accessories"]),
+      dog: findIdx(["dog"]),
+      pad: findIdx(["pad"]),
+      tent: findIdx(["tent"]),
+      bag: findIdx(["bag"]),
+      base: findIdx(["base"])
+    };
+
+    if (idx.act !== -1) newRow[idx.act] = newRule.activity || "All";
+    if (idx.temp !== -1) newRow[idx.temp] = newRule.temp || "Any";
+    if (idx.loadout !== -1) newRow[idx.loadout] = newRule.loadout || "comfort";
+
+    if (section === 'sleep') {
+      if (idx.pad !== -1) newRow[idx.pad] = newRule.pad || "-";
+      if (idx.tent !== -1) newRow[idx.tent] = newRule.tent || "-";
+      if (idx.bag !== -1) newRow[idx.bag] = newRule.bag || "-";
+      if (idx.base !== -1) newRow[idx.base] = newRule.base || "-";
+    } else {
+      if (idx.active !== -1) newRow[idx.active] = newRule.active || "-";
+      if (idx.static !== -1) newRow[idx.static] = newRule.static || "-";
+      if (idx.shell !== -1) newRow[idx.shell] = newRule.shell || "-";
+      if (idx.bottom !== -1) newRow[idx.bottom] = newRule.bottom || "-";
+      if (idx.socks !== -1) newRow[idx.socks] = newRule.socks || "-";
+      if (idx.shoes !== -1) newRow[idx.shoes] = newRule.shoes || "-";
+      if (idx.gloves !== -1) newRow[idx.gloves] = newRule.gloves || "-";
+      if (idx.acc !== -1) newRow[idx.acc] = newRule.accessories || "-";
+      if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
+    }
+
+    const newValues = [...values, newRow];
+    repo.seedCategory(sheetName, newValues);
+    return true;
+  } catch (e) {
+    console.error("addLogicRule failed:", e);
+    return false;
+  }
+}
+
+function importDefaultRules(section) {
+  try {
+    if (typeof importFromExcelFallback === 'function') {
+      importFromExcelFallback();
+      return true;
+    }
+    return false;
+  } catch (e) {
+    console.error("importDefaultRules failed:", e);
+    return false;
+  }
+}
+
 /**
  * RPC for Settings: Compiles the full logic table (Sheet + Overrides)
  */
@@ -1381,26 +1532,71 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
         name: name,
         lat: parseFloat(latVal),
         lon: parseFloat(lonVal),
-        img: getWikipediaPageImage(name) || "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
+        img: "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80",
         details: `Discovered via OpenStreetMap. Type: ${mainCategory}.`,
         wiki: tags.wikipedia ? `https://en.wikipedia.org/wiki/${tags.wikipedia.replace('en:', '')}` : `https://www.openstreetmap.org/${e.type}/${e.id}`,
+        wikiTag: tags.wikipedia || null,
         isLocal: true,
         priority: priority,
         category: mainCategory
       };
     }).filter(i => !!i);
 
-    // Optional: Enrich the top few results with images from Wikipedia for better visuals
-    items.slice(0, 5).forEach(item => {
-      const wikiImg = getWikipediaPageImage(item.name);
-      if (wikiImg) item.img = wikiImg;
-    });
+    // Batch enrich items with Wikipedia info
+    enrichItemsWithWikipedia(items);
 
     return items.sort((a, b) => b.priority - a.priority);
   } catch (e) {
     console.error(`> [NEARBY-SERVER] OSM Helper Failed: ${e.message}`);
     return [];
   }
+}
+
+function enrichItemsWithWikipedia(items) {
+  if (!items || items.length === 0) return items;
+  
+  const titleMap = new Map();
+  items.forEach(item => {
+    let title = item.name;
+    if (item.wikiTag) {
+      title = item.wikiTag.replace(/^[a-z]+:/i, '').replace(/_/g, ' ');
+    }
+    if (title) {
+      titleMap.set(item, title);
+    }
+  });
+
+  const uniqueTitles = Array.from(new Set(titleMap.values())).slice(0, 20);
+  if (uniqueTitles.length === 0) return items;
+
+  const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(uniqueTitles.join('|'))}&prop=pageimages|extracts&exintro&explaintext&exchars=200&pithumbsize=600&format=json&origin=*`;
+  
+  try {
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (response.getResponseCode() === 200) {
+      const data = JSON.parse(response.getContentText());
+      const pages = data.query?.pages;
+      if (pages) {
+        Object.values(pages).forEach(page => {
+          const pageTitle = page.title.toLowerCase();
+          items.forEach(item => {
+            const mappedTitle = titleMap.get(item);
+            if (mappedTitle && (mappedTitle.toLowerCase() === pageTitle || pageTitle.includes(mappedTitle.toLowerCase()))) {
+              if (page.thumbnail && page.thumbnail.source) {
+                item.img = page.thumbnail.source;
+              }
+              if (page.extract) {
+                item.details = page.extract;
+              }
+            }
+          });
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("> [NEARBY-SERVER] Wikipedia batch enrichment failed:", e.message);
+  }
+  return items;
 }
 
 /**

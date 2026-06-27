@@ -333,17 +333,20 @@ const GearLogicManagerComponent = {
       <div class="glm-info-banner" id="glm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Gear Suggestion Logic Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip. Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>. Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
+          <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip. Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>. Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
         </div>
       </div>
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
-          <div class="glm-search-wrap">
-            <span class="glm-search-icon">🔍</span>
-            <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
-                   class="glm-search-input"
-                   onkeyup="window.globalFilterLogicTable(this.value)">
+          <div class="glm-search-wrap" style="display:flex; align-items:center; gap:10px;">
+            <div style="position:relative; flex:1; display:flex; align-items:center;">
+              <span class="glm-search-icon" style="position:absolute; left:12px;">🔍</span>
+              <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
+                     class="glm-search-input"
+                     onkeyup="window.globalFilterLogicTable(this.value)" style="padding-left:35px;">
+            </div>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 38px;">➕ Add Rule</button>
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>

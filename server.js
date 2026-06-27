@@ -287,7 +287,7 @@ const context = vm.createContext({
       }
 
       // Default fallback: make synchronous curl request
-      const args = ['-s', '-i', '-L'];
+      const args = ['-s', '-i', '-L', '--max-time', '10'];
       const method = (options.method || 'GET').toUpperCase();
       args.push('-X', method);
       

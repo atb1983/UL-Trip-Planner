@@ -575,6 +575,177 @@
     }
   };
 
+  window.globalDeleteLogicRuleRow = function (section, key) {
+    if (!confirm("Are you sure you want to delete this entire recommendation rule? This action cannot be undone.")) {
+      return;
+    }
+    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        if (typeof loadGearLogicManager === 'function') {
+          loadGearLogicManager();
+        }
+        if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        alert("Failed to delete rule: " + err.message);
+      })
+      .deleteLogicRule(section, key);
+  };
+
+  window.globalCopyLogicRuleRow = function (section, key) {
+    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        if (typeof loadGearLogicManager === 'function') {
+          loadGearLogicManager();
+        }
+        if (typeof globalShowToast === 'function') globalShowToast("Rule copied successfully.");
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        alert("Failed to copy rule: " + err.message);
+      })
+      .copyLogicRule(section, key);
+  };
+
+  window.globalImportDefaultRules = function (section) {
+    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(() => {
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        if (typeof loadGearLogicManager === 'function') {
+          loadGearLogicManager();
+        }
+        if (typeof globalShowToast === 'function') globalShowToast("Default rules imported successfully.");
+      })
+      .withFailureHandler(err => {
+        if (spinner) spinner.classList.add('hidden');
+        alert("Failed to import default rules: " + err.message);
+      })
+      .importDefaultRules(section);
+  };
+
+  window.globalAddNewLogicRulePrompt = function (section) {
+    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
+    
+    const overlay = targetDoc.createElement('div');
+    overlay.id = 'glm-add-rule-overlay';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); z-index:999999; display:flex; align-items:center; justify-content:center; font-family:"Inter",sans-serif;';
+    
+    const modal = targetDoc.createElement('div');
+    modal.style.cssText = 'background:linear-gradient(160deg, #181c2e, #111420); border:1px solid rgba(255,255,255,0.12); border-radius:20px; width:90%; max-width:400px; padding:20px; box-shadow:0 24px 50px rgba(0,0,0,0.8); display:flex; flex-direction:column; gap:15px; color:#fff;';
+    
+    const title = targetDoc.createElement('h3');
+    title.textContent = "➕ Add New Recommendation Rule";
+    title.style.margin = '0 0 10px 0';
+    title.style.fontSize = '16px';
+    title.style.fontWeight = '800';
+    title.style.color = '#3498db';
+    modal.appendChild(title);
+    
+    const form = targetDoc.createElement('div');
+    form.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
+    
+    const actLabel = targetDoc.createElement('label');
+    actLabel.textContent = "Activity (e.g. Hiking, Cycling, or 'All')";
+    actLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
+    const actInput = targetDoc.createElement('input');
+    actInput.type = "text";
+    actInput.value = "All";
+    actInput.placeholder = "All";
+    actInput.style.cssText = 'background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none;';
+    form.appendChild(actLabel);
+    form.appendChild(actInput);
+    
+    const tempLabel = targetDoc.createElement('label');
+    tempLabel.textContent = "Temperature (e.g. Any, 10_18, gt18, lt0)";
+    tempLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
+    const tempInput = targetDoc.createElement('input');
+    tempInput.type = "text";
+    tempInput.value = "Any";
+    tempInput.placeholder = "Any";
+    tempInput.style.cssText = 'background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none;';
+    form.appendChild(tempLabel);
+    form.appendChild(tempInput);
+    
+    let loadoutInput = null;
+    if (section === 'sleep') {
+      const loadoutLabel = targetDoc.createElement('label');
+      loadoutLabel.textContent = "Loadout Mode (comfort / ultralight)";
+      loadoutLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
+      loadoutInput = targetDoc.createElement('select');
+      loadoutInput.style.cssText = 'background:#181c2e; border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none; cursor:pointer;';
+      loadoutInput.innerHTML = `
+        <option value="comfort">Comfort</option>
+        <option value="ultralight">Ultralight</option>
+      `;
+      form.appendChild(loadoutLabel);
+      form.appendChild(loadoutInput);
+    }
+    
+    modal.appendChild(form);
+    
+    const actions = targetDoc.createElement('div');
+    actions.style.cssText = 'display:flex; gap:10px; margin-top:10px;';
+    
+    const cancelBtn = targetDoc.createElement('button');
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.style.cssText = 'flex:1; padding:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#aaa; font-weight:bold; cursor:pointer; font-size:13px;';
+    cancelBtn.onclick = () => overlay.remove();
+    
+    const saveBtn = targetDoc.createElement('button');
+    saveBtn.textContent = "Create Rule";
+    saveBtn.style.cssText = 'flex:1; padding:10px; background:#2ecc71; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; font-size:13px;';
+    saveBtn.onclick = () => {
+      const activity = actInput.value.trim() || "All";
+      const temp = tempInput.value.trim() || "Any";
+      const loadout = loadoutInput ? loadoutInput.value : "comfort";
+      
+      overlay.remove();
+      
+      const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+      const spinner = doc.getElementById('glm-loading-spinner');
+      if (spinner) spinner.classList.remove('hidden');
+      
+      google.script.run
+        .withSuccessHandler(() => {
+          if (spinner) spinner.classList.add('hidden');
+          cachedLogicHtml = null;
+          if (typeof loadGearLogicManager === 'function') {
+            loadGearLogicManager();
+          }
+          if (typeof globalShowToast === 'function') globalShowToast("New rule added successfully!");
+        })
+        .withFailureHandler(err => {
+          if (spinner) spinner.classList.add('hidden');
+          alert("Failed to add rule: " + err.message);
+        })
+        .addLogicRule(section, { activity, temp, loadout });
+    };
+    
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
+    modal.appendChild(actions);
+    overlay.appendChild(modal);
+    targetDoc.body.appendChild(overlay);
+  };
+
   window.globalFilterLogicTable = function (val) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');

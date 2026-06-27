@@ -20,6 +20,7 @@ location list
 
 
 Gear closet:
+   - undefined items when no items are found
    - ✏️ Edit Gear Item. take a look to the dialog, in terms of UI UX, try to reduce empty space and different height so it is more standard , add ? icons so the user can tap and know more about each input. 
    - the optimization & activity could be filled in automatically if we detect the type of item the user has entered, we only need to do this once if the user hasn´t touched the elements of the tab (so we don´t override the user´s data) but we could have some kind of recommendation button that does override or fill in for the user.
    - 📷 Image URL we could have a button that takes us to google images with info aobut the item so google show the correct image easierly , same as the product url.
@@ -35,6 +36,10 @@ For me:
 
 
 Future:
+- Gear closet and gear configuration can be pluggins too.
+- nutrition  can be plugin too 
+
+
 Having a companion (dog) is also a plugin and we should hide the ´dog/compation´ info and options across the app 
 
 better error handling when trying to access a feature but you didn´t set the api key as a user
