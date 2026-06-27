@@ -114,4 +114,3 @@ function globalSelectLocation(name, lat, lon, activity = null, time = null) {
     console.error("Client-side process() function not found.");
   }
 }
-window.globalSelectLocation = globalSelectLocation;

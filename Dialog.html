@@ -40,6 +40,16 @@
 
   <?!= include('Component_Error'); ?>
 
+  <!-- Email Verification Banner -->
+  <div id="email-verification-banner" class="hidden" style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
+    <div style="font-size: 13px; font-weight: 500;">
+      <strong>Action Required:</strong> Please check your inbox to verify your email address.
+    </div>
+    <button id="resend-verify-btn" onclick="handleResendVerification(event)" style="background: #926c09; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+      Resend Email
+    </button>
+  </div>
+
   <?!= include('Component_SetupStepper'); ?>
   <div id="setup-view" class="hidden">
     <?!= include('Wizard_TripSetup'); ?>
@@ -401,6 +411,35 @@
     }
     window.globalSelectLocation = globalSelectLocation;
 
+  </script>
+
+  <script>
+    // Email verification banner logic
+    function showVerificationBanner(isVerified) {
+      const banner = document.getElementById('email-verification-banner');
+      if (banner) {
+        banner.classList.toggle('hidden', isVerified);
+      }
+    }
+
+    async function handleResendVerification(e) {
+      e.preventDefault();
+      const button = document.getElementById('resend-verify-btn');
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Sending...';
+
+      try {
+        const response = await fetch('/api/auth/resend-verification', { method: 'POST' });
+        const data = await response.json();
+        globalShowToast(data.message || 'Verification email sent!', 'success');
+      } catch (err) {
+        globalShowToast('An error occurred. Please try again.', 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }
   </script>
 </body>
 
