@@ -199,11 +199,11 @@ const GearLogicManagerComponent = {
 
       return isModified
         ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 13px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:var(--table-font-size, 13px); line-height:1.3;">${parts}</span>` +
         `</div>`
         : `<div class="cell-gear-wrap">` +
-        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 11px);">${parts}</span>` +
+        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);">${parts}</span>` +
         `</div>`;
     };
 
@@ -273,12 +273,28 @@ const GearLogicManagerComponent = {
           <td class="col-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
           <td class="col-actions-hover">
-            <div class="row-action-buttons" style="display:flex; gap:6px;">
+            <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
+              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Copy Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Copy</button>
+              <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
             </div>
           </td>
         </tr>`;
     }).join('');
+
+    const clothingRowsHtml = sortedRules.length === 0 ? `
+      <tr>
+        <td colspan="13" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
+          <div style="font-size: 32px; margin-bottom: 12px;">🏃</div>
+          <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No recommendation rules defined.</div>
+          <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom recommendation rule.</div>
+          <div style="display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
+            <button onclick="window.globalImportDefaultRules('clothing')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
+            <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">➕ Create New Rule</button>
+          </div>
+        </td>
+      </tr>
+    ` : rows;
 
     const sleepRows = sleepRules.map((r, idx) => {
       const isModified = !!r.override;
@@ -321,12 +337,28 @@ const GearLogicManagerComponent = {
           <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
           <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
           <td class="col-actions-hover">
-            <div class="row-action-buttons" style="display:flex; gap:6px;">
+            <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
+              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Copy Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Copy</button>
+              <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
             </div>
           </td>
         </tr>`;
     }).join('');
+
+    const sleepRowsHtml = sleepRules.length === 0 ? `
+      <tr>
+        <td colspan="10" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
+          <div style="font-size: 32px; margin-bottom: 12px;">🛌</div>
+          <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No sleep system rules defined.</div>
+          <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom sleep system rule.</div>
+          <div style="display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
+            <button onclick="window.globalImportDefaultRules('sleep')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
+            <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">➕ Create New Rule</button>
+          </div>
+        </td>
+      </tr>
+    ` : sleepRows;
 
     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -339,14 +371,15 @@ const GearLogicManagerComponent = {
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
-          <div class="glm-search-wrap" style="display:flex; align-items:center; gap:10px;">
-            <div style="position:relative; flex:1; display:flex; align-items:center;">
-              <span class="glm-search-icon" style="position:absolute; left:12px;">🔍</span>
+          <div style="display:flex; align-items:center; gap:10px; flex:1; max-width:700px;">
+            <div class="glm-search-wrap" style="margin:0;">
+              <span class="glm-search-icon">🔍</span>
               <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
                      class="glm-search-input"
-                     onkeyup="window.globalFilterLogicTable(this.value)" style="padding-left:35px;">
+                     onkeyup="window.globalFilterLogicTable(this.value)">
             </div>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 38px;">➕ Add Rule</button>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 36px; line-height: 36px;">➕ Add Rule</button>
+            <button class="glm-import-csv-btn" onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 36px; line-height: 36px;">📥 Import CSV</button>
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
@@ -476,10 +509,11 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
               </tr>
             </thead>
-            <tbody>${rows}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="12" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
+            <tbody>${clothingRowsHtml}</tbody>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="13" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -562,10 +596,11 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
+                <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
               </tr>
             </thead>
-            <tbody>${sleepRows}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="9" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
+            <tbody>${sleepRowsHtml}</tbody>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="11" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -962,9 +997,9 @@ const GearLogicManagerComponent = {
           background: rgba(255, 255, 255, 0.2);
         }
 
-        .logic-table { width:100%; border-collapse:collapse; font-size:var(--table-font-size, 11px) !important; table-layout:auto; overflow:hidden; }
+        .logic-table { width:100%; border-collapse:collapse; font-size:var(--table-font-size, 13px) !important; table-layout:auto; overflow:hidden; }
         .logic-table thead tr { background: #13192b !important; }
-        .logic-table th { padding:4px 6px !important; text-align:left; font-size:calc(var(--table-font-size, 11px) - 1px) !important; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); border-right:1px solid rgba(255,255,255,0.05); white-space:nowrap; }
+        .logic-table th { padding:4px 6px !important; text-align:left; font-size:calc(var(--table-font-size, 13px) - 1px) !important; color:${baseColor}; text-transform:uppercase; letter-spacing:0.8px; font-weight:900; border-bottom:1px solid rgba(255,255,255,0.08); border-right:1px solid rgba(255,255,255,0.05); white-space:nowrap; }
         .logic-table th select {
           background: transparent !important;
           border: none !important;
@@ -977,7 +1012,7 @@ const GearLogicManagerComponent = {
           cursor: pointer !important;
           outline: none !important;
           width: auto !important;
-          max-width: 68px !important;
+          max-width: 150px !important;
           padding: 0 16px 0 0 !important;
           text-align: right !important;
           text-align-last: right !important;
@@ -1058,26 +1093,13 @@ const GearLogicManagerComponent = {
         .row-modified { position:relative; }
         .row-modified::after { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:${logisticsColor}; z-index:10; }
 
-        /* Hover Action Buttons */
+        /* Action Buttons Column */
         .col-actions-hover {
-          position: absolute !important;
-          right: 8px !important;
-          top: 0 !important;
-          bottom: 0 !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: flex-end !important;
-          opacity: 0 !important;
-          pointer-events: none;
-          transition: opacity 0.2s ease;
-          background: linear-gradient(90deg, transparent, rgba(11, 16, 33, 0.9) 30%, rgba(11, 16, 33, 0.98)) !important;
-          padding-left: 24px !important;
-          padding-right: 8px !important;
-          z-index: 5 !important;
-        }
-        .logic-row:hover .col-actions-hover {
-          opacity: 1 !important;
-          pointer-events: auto !important;
+          text-align: center !important;
+          white-space: nowrap !important;
+          padding: 6px 12px !important;
+          width: 140px !important;
+          min-width: 140px !important;
         }
         .btn-icon-hover, .btn-reset-hover {
           background: rgba(255, 255, 255, 0.08) !important;
@@ -1110,8 +1132,8 @@ const GearLogicManagerComponent = {
 
         /* ── Badges ── */
         .act-icon { font-size:13px; vertical-align:middle; }
-        .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:calc(var(--table-font-size, 11px) - 1px) !important; white-space:nowrap; }
-        .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:calc(var(--table-font-size, 11px) - 1px) !important; white-space:nowrap; }
+        .badge-activity { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:inherit; font-size:calc(var(--table-font-size, 13px) - 1px) !important; white-space:nowrap; }
+        .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:calc(var(--table-font-size, 13px) - 1px) !important; white-space:nowrap; }
         .badge-customized {
           display: inline-block;
           background: rgba(241, 196, 15, 0.15) !important;

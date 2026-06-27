@@ -1,17 +1,19 @@
 bugs:
 Select Activity the icons seem height seems small and not vertically aligned with each other. 
 Fetching live data we ned some timeout just in case 
+if we are on teh step_dashboard -> plugins - > if selecting all plugins  - > save configruation. we take the user automatically to teh dashboard   to the tab briefing. this is not correct. 
+
 
 location list
 - remove teh toggle favourite status 
  - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
 
 🧩 SYSTEM PLUGINS
-  needs a loading indicator as it takes a while to load
   select all checkbox is not vertically aligned with the checkbox icon
 
 
 ⚙️ GEAR LOGIC MANAGER rename to item recomendation engine 
+- add new rule button is not vertically aligned 
   - we should be able to delete rules (the whole row we need confiramtion)
   - we should be able to add new rules (we need at minimun the activity  (it can be all ) and teh tempeature (it can be any )))
   - we should be able to copy rules (rows)
