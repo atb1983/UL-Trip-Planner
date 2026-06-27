@@ -219,7 +219,7 @@ const Component_AllGearManager = {
       <div class="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Master Gear Library:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
+          <b>Gear Closet:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
         </div>
       </div>
       <div class="agm-main-layout">
@@ -407,7 +407,7 @@ const Component_AllGearManager = {
                 <span>📦</span> No matching items found
               </div>
               <div style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
-                Your Master Gear Library is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file (e.g. exported from PackWizard).
+                Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file (e.g. exported from PackWizard).
               </div>
               <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
                 📁 Select CSV / JSON File

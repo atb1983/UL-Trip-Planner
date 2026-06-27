@@ -39,33 +39,71 @@ const GearDataImporter = {
    * @returns {Array<Object>} - An array of objects representing the CSV data.
    */
   parseCSV(csvData) {
-    const lines = csvData.split(/\r?\n/);
-    if (lines.length === 0) return [];
+    const result = [];
+    const rows = [];
+    let currentRow = [];
+    let currentField = '';
+    let inQuotes = false;
     
-    // Find the header line (skip empty or purely decorative icon rows)
+    let i = 0;
+    while (i < csvData.length) {
+      const char = csvData[i];
+      const nextChar = csvData[i + 1];
+      
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          currentField += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = !inQuotes;
+        i++;
+      } else if (char === ',' && !inQuotes) {
+        currentRow.push(currentField);
+        currentField = '';
+        i++;
+      } else if ((char === '\r' || char === '\n') && !inQuotes) {
+        currentRow.push(currentField);
+        currentField = '';
+        if (currentRow.length > 0 && currentRow.some(f => f.trim().length > 0)) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        if (char === '\r' && nextChar === '\n') {
+          i += 2;
+        } else {
+          i++;
+        }
+      } else {
+        currentField += char;
+        i++;
+      }
+    }
+    if (currentField || currentRow.length > 0) {
+      currentRow.push(currentField);
+      if (currentRow.some(f => f.trim().length > 0)) {
+        rows.push(currentRow);
+      }
+    }
+
+    if (rows.length === 0) return [];
+
+    // Find the header row (skip empty or purely decorative icon rows)
     let headerIndex = 0;
-    while (headerIndex < lines.length) {
-      const line = lines[headerIndex].trim();
-      const fields = this.parseCSVLine(line);
+    while (headerIndex < rows.length) {
+      const fields = rows[headerIndex];
       const hasContent = fields.some(f => f.trim().length > 0 && !f.trim().match(/^[🛌🐕👕🛡️👖🧦👟🧤\s]*$/));
       if (hasContent) {
         break;
       }
       headerIndex++;
     }
-    
-    if (headerIndex >= lines.length) return [];
-    
-    const headers = this.parseCSVLine(lines[headerIndex]).map(h => h.trim());
-    const result = [];
-    
-    for (let i = headerIndex + 1; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      
-      const values = this.parseCSVLine(line);
-      if (values.length === 0 || (values.length === 1 && values[0] === "")) continue;
-      
+
+    if (headerIndex >= rows.length) return [];
+
+    const headers = rows[headerIndex].map(h => h.trim());
+    for (let i = headerIndex + 1; i < rows.length; i++) {
+      const values = rows[i];
       const entry = {};
       for (let j = 0; j < headers.length; j++) {
         const headerName = headers[j] || `column_${j}`;
@@ -73,7 +111,6 @@ const GearDataImporter = {
       }
       result.push(entry);
     }
-    
     return result;
   },
 
@@ -81,15 +118,48 @@ const GearDataImporter = {
    * Parses CSV data into a 2D array of rows and columns.
    */
   parseCSVTo2DArray(csvData) {
-    const lines = csvData.split(/\r?\n/);
-    const result = [];
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      const values = this.parseCSVLine(line);
-      result.push(values);
+    const rows = [];
+    let currentRow = [];
+    let currentField = '';
+    let inQuotes = false;
+    
+    let i = 0;
+    while (i < csvData.length) {
+      const char = csvData[i];
+      const nextChar = csvData[i + 1];
+      
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          currentField += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = !inQuotes;
+        i++;
+      } else if (char === ',' && !inQuotes) {
+        currentRow.push(currentField);
+        currentField = '';
+        i++;
+      } else if ((char === '\r' || char === '\n') && !inQuotes) {
+        currentRow.push(currentField);
+        currentField = '';
+        rows.push(currentRow);
+        currentRow = [];
+        if (char === '\r' && nextChar === '\n') {
+          i += 2;
+        } else {
+          i++;
+        }
+      } else {
+        currentField += char;
+        i++;
+      }
     }
-    return result;
+    if (currentField || currentRow.length > 0) {
+      currentRow.push(currentField);
+      rows.push(currentRow);
+    }
+    return rows;
   },
 
   /**
