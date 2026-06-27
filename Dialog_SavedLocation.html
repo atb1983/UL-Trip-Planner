@@ -914,13 +914,36 @@ const distHtml = (dVal !== null)
   : `<span class="dist-badge unknown">📍 unknown</span>`;
               const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
             
+            let badgeBg = 'rgba(255,255,255,0.05)';
+            let badgeBorder = 'rgba(255,255,255,0.1)';
+            let badgeColor = '#888';
+            const cat = (item.category || 'Landmark').toLowerCase();
+            if (cat === 'nature') {
+              badgeBg = 'rgba(46,204,113,0.15)';
+              badgeBorder = 'rgba(46,204,113,0.3)';
+              badgeColor = '#2ecc71';
+            } else if (cat === 'historic') {
+              badgeBg = 'rgba(155,89,182,0.15)';
+              badgeBorder = 'rgba(155,89,182,0.3)';
+              badgeColor = '#9b59b6';
+            } else if (cat === 'tourist') {
+              badgeBg = 'rgba(241,196,15,0.15)';
+              badgeBorder = 'rgba(241,196,15,0.3)';
+              badgeColor = '#f1c40f';
+            } else if (cat === 'landmark') {
+              badgeBg = 'rgba(52,152,219,0.15)';
+              badgeBorder = 'rgba(52,152,219,0.3)';
+              badgeColor = '#3498db';
+            }
+            const catBadge = `<span style="font-size: 8px; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid ${badgeBorder}; vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span>`;
+
             return `
               <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
                 ${ribbonHtml}
                 <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${item.name.replace(/'/g, "\\'")}'), '_blank')" title="View photos on Google Images">
                   <div class="place-body">
-                    <div class="place-name">${item.name}${distHtml}<span style="font-size: 8px; background: rgba(255,255,255,0.05); color: #888; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(255,255,255,0.1); vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span></div>
+                    <div class="place-name">${item.name}${distHtml}${catBadge}</div>
                     <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
                   </div>
                 </div>
@@ -1129,7 +1152,6 @@ const distHtml = (dVal !== null)
               </div>
               </div>
               <div class="card-actions">
-                <div class="btn-icon fav ${favActive}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!p.isFavorite}, this)" title="Toggle Favorite Status">${favIcon}</div>
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
                 ${wikiBtn}

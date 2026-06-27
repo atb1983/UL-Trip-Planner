@@ -59,7 +59,7 @@
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
   function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM RECOMMENDATION ENGINE", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -599,6 +599,7 @@
   };
 
   async function globalOpenPluginsModal() {
+    globalShowModalLoading("🧩 SYSTEM PLUGINS", "Loading plugin configurations...");
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '850px';
 
@@ -801,8 +802,8 @@
         
         <!-- Select All Row -->
         <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 12px 15px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
-          <input type="checkbox" id="select-all-plugins" onchange="globalToggleSelectAllPlugins(this.checked)" style="width: 18px; height: 18px; cursor: pointer; margin: 0;">
-          <label for="select-all-plugins" style="font-weight: 700; color: #eee; font-size: 13px; cursor: pointer;">SELECT ALL PLUGINS</label>
+          <input type="checkbox" id="select-all-plugins" onchange="globalToggleSelectAllPlugins(this.checked)" style="width: 22px; height: 22px; cursor: pointer; margin: 0; display: inline-block; vertical-align: middle;">
+          <label for="select-all-plugins" style="font-weight: 700; color: #eee; font-size: 13px; cursor: pointer; display: inline-block; vertical-align: middle; line-height: 22px;">SELECT ALL PLUGINS</label>
         </div>
 
         <!-- SECTION 1: BASIC PLUGINS -->

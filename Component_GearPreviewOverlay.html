@@ -260,7 +260,9 @@
       onHotspotClick = null
     } = params;
 
-    const overlay = document.createElement('div');
+    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
+
+    const overlay = targetDoc.createElement('div');
     overlay.id = 'glm-preview-overlay';
     overlay.style.position = 'fixed';
     overlay.style.top = '0';
@@ -278,7 +280,7 @@
     
     const figureSvg = getPreviewSvg(activityText, isSleep, gear);
     
-    const modal = document.createElement('div');
+    const modal = targetDoc.createElement('div');
     modal.style.background = 'linear-gradient(160deg, #181c2e, #111420)';
     modal.style.border = '1px solid rgba(255, 255, 255, 0.12)';
     modal.style.borderRadius = '20px';
@@ -291,8 +293,8 @@
     modal.style.animation = 'scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
     
     // Inject stylesheet if not exist
-    if (!document.getElementById('glm-preview-styles')) {
-      const styleSheet = document.createElement('style');
+    if (!targetDoc.getElementById('glm-preview-styles')) {
+      const styleSheet = targetDoc.createElement('style');
       styleSheet.id = 'glm-preview-styles';
       styleSheet.textContent = `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -355,10 +357,10 @@
           display: none;
         }
       `;
-      document.head.appendChild(styleSheet);
+      targetDoc.head.appendChild(styleSheet);
     }
     
-    const header = document.createElement('div');
+    const header = targetDoc.createElement('div');
     header.style.padding = '12px 20px';
     header.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
     header.style.display = 'flex';
@@ -368,14 +370,14 @@
     header.style.flexWrap = 'nowrap';
     header.style.whiteSpace = 'nowrap';
     
-    const titleContainer = document.createElement('div');
+    const titleContainer = targetDoc.createElement('div');
     titleContainer.style.display = 'flex';
     titleContainer.style.alignItems = 'center';
     titleContainer.style.gap = '8px';
     titleContainer.style.flexWrap = 'nowrap';
     titleContainer.style.whiteSpace = 'nowrap';
     
-    const titleText = document.createElement('h3');
+    const titleText = targetDoc.createElement('h3');
     titleText.textContent = isSleep ? '🛌 Sleep System' : '👕 Clothing Layout';
     titleText.style.margin = '0';
     titleText.style.color = '#fff';
@@ -386,7 +388,7 @@
     titleText.style.whiteSpace = 'nowrap';
     titleText.style.flexShrink = '0';
     
-    const badges = document.createElement('div');
+    const badges = targetDoc.createElement('div');
     badges.style.display = 'flex';
     badges.style.gap = '6px';
     badges.style.flexWrap = 'nowrap';
@@ -401,14 +403,14 @@
     titleContainer.appendChild(badges);
     header.appendChild(titleContainer);
     
-    const body = document.createElement('div');
+    const body = targetDoc.createElement('div');
     body.style.flex = '1';
     body.style.display = 'flex';
     body.style.justifyContent = 'center';
     body.style.alignItems = 'center';
     body.style.padding = '12px';
     
-    const sceneCol = document.createElement('div');
+    const sceneCol = targetDoc.createElement('div');
     sceneCol.style.width = '100%';
     sceneCol.style.display = 'flex';
     sceneCol.style.alignItems = 'center';
@@ -419,7 +421,7 @@
     
     body.appendChild(sceneCol);
     
-    const footer = document.createElement('div');
+    const footer = targetDoc.createElement('div');
     footer.style.padding = '12px 20px';
     footer.style.borderTop = '1px solid rgba(255,255,255,0.06)';
     footer.style.background = 'rgba(0,0,0,0.15)';
@@ -428,13 +430,13 @@
     footer.style.alignItems = 'center';
     footer.style.gap = '10px';
 
-    const tipText = document.createElement('div');
+    const tipText = targetDoc.createElement('div');
     tipText.style.color = 'rgba(255,255,255,0.35)';
     tipText.style.fontSize = '10px';
     tipText.style.textAlign = 'center';
     tipText.textContent = '💡 Click any hotspot on the figure to customize its suggested gear.';
     
-    const actionCloseBtn = document.createElement('button');
+    const actionCloseBtn = targetDoc.createElement('button');
     actionCloseBtn.textContent = 'Close Preview';
     actionCloseBtn.style.width = '100%';
     actionCloseBtn.style.padding = '8px 16px';
@@ -446,9 +448,9 @@
     actionCloseBtn.style.fontWeight = '700';
     actionCloseBtn.style.cursor = 'pointer';
     actionCloseBtn.style.transition = 'all 0.15s ease';
-    const tooltip = document.createElement('div');
+    const tooltip = targetDoc.createElement('div');
     tooltip.className = 'preview-tooltip';
-    document.body.appendChild(tooltip);
+    targetDoc.body.appendChild(tooltip);
     
     function closePreview() {
       overlay.remove();
@@ -489,7 +491,7 @@
       }
     };
     
-    document.body.appendChild(overlay);
+    targetDoc.body.appendChild(overlay);
     
     const gearMeta = isSleep ? {
       tent: { label: 'Shelter', icon: '⛺' },
