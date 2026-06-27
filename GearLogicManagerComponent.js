@@ -374,11 +374,11 @@ const GearLogicManagerComponent = {
           <div style="display:flex; align-items:center; gap:10px; flex:1; max-width:700px;">
             <div class="glm-search-wrap" style="margin:0;">
               <span class="glm-search-icon">🔍</span>
-              <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
+              <input type="text" id="logic-search" placeholder="Search rules, items, categories..."
                      class="glm-search-input"
                      onkeyup="window.globalFilterLogicTable(this.value)">
             </div>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; line-height: 1; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
@@ -402,32 +402,7 @@ const GearLogicManagerComponent = {
 
       <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 15px;">
         
-        <!-- Left Side: Settings Panel -->
-        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
-          <div class="settings-group">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display Options</div>
-            <div class="settings-group-content">
-              <!-- Font Size -->
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
-                <div class="glm-font-adjust" style="display: flex; gap: 4px;">
-                  <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A−</button>
-                  <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📥 CSV Operations</div>
-            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
-              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📥 Import CSV</button>
-              <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📤 Export CSV</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Side: Main Table Workspace -->
+        <!-- Left Side: Main Table Workspace -->
         <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
           <div class="glm-tab-content clothing-tab-content">
         <div class="logic-manager-container">
@@ -694,6 +669,9 @@ const GearLogicManagerComponent = {
           box-shadow: 0 4px 15px rgba(155, 89, 182, 0.25) !important;
         }
         .glm-tab-content.hidden {
+          display: none !important;
+        }
+        .glm-settings-column.glm-settings-hidden {
           display: none !important;
         }
 
