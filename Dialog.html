@@ -231,8 +231,19 @@
   <?!= include('Client_Journal'); ?>
   <?!= include('Client_ResultDisplay'); ?>
   <?!= include('Global_PDF_Utils'); ?>
+  <?!= include('GearDataImporter'); ?>
   <?!= include('FirstRunHandler'); ?>
   <?!= include('Client_MissionSetup'); ?>
+
+  <script>
+    // This logic runs after all includes are loaded.
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check if we should show the dashboard on load (set after login)
+      if (localStorage.getItem('show_dashboard_on_load') === 'true') {
+        if (typeof handleFirstRun === 'function') handleFirstRun();
+      }
+    });
+  </script>
 
   <script>
     /**
