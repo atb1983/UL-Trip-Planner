@@ -196,6 +196,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       globalUpdateAdviceTipsCard(r);
       globalUpdateTrendsCard(r);
       globalUpdateWeatherCard(r);
+      if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
       console.log("> [PERF] SIT-REP Grid Hydrated (Deferred)");
     }, 80);
 
