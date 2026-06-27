@@ -3,7 +3,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const uri = process.env.MONGO_URI;
-const [,, action, category, payloadJson] = process.argv;
+const [,, action, category, userId, payloadJson] = process.argv;
 
 if (!uri) {
   console.error("Error: MONGO_URI is missing in env configuration.");
@@ -35,15 +35,20 @@ async function run() {
     const dbName = getDbName(uri);
     const db = client.db(dbName);
     const collection = db.collection("sheets");
+
+    const filter = { category };
+    if (userId) {
+      filter.userId = userId;
+    }
     
     if (action === 'findOne') {
-      const doc = await collection.findOne({ category });
+      const doc = await collection.findOne(filter);
       console.log(JSON.stringify(doc ? doc.rows : []));
     } else if (action === 'updateOne') {
       const rows = JSON.parse(payloadJson);
       await collection.updateOne(
-        { category },
-        { $set: { category, rows } },
+        filter,
+        { $set: { category, userId, rows } },
         { upsert: true }
       );
       console.log("SUCCESS");
