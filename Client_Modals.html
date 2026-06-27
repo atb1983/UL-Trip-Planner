@@ -593,6 +593,17 @@
 
     const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
     if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+
+    const savedLocationsCard = document.getElementById('dashboard-saved-locations-card');
+    if (savedLocationsCard) savedLocationsCard.style.display = locations ? 'flex' : 'none';
+    
+    const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
+    if (mgmtGrid) {
+      mgmtGrid.style.gridTemplateColumns = locations ? '1fr 1fr' : '1fr';
+    }
+
+    const step1Btn = document.getElementById('step1-saved-locations-btn');
+    if (step1Btn) step1Btn.style.display = locations ? 'flex' : 'none';
   }
   window.globalApplyPlugins = globalApplyPlugins;
 </script>
