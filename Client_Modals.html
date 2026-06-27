@@ -399,6 +399,7 @@
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';
     const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
     const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const insights = localStorage.getItem('plugin_insights') !== 'false';
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
@@ -432,6 +433,7 @@
           ${renderPluginCard('lunar', 'Lunar Forecast', '🌙', 'Access moon phases, orbital data, and night-hike advisories.', lunar)}
           ${renderPluginCard('inspiration', 'Inspiration Card', '🚀', 'Discover suggested hikes, nearby landmarks, and trip ideas.', inspiration)}
           ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
+          ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
           ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
           ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
           ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
@@ -483,7 +485,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'pitch', 'sky', 'tips'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips'];
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
       if (el) {
@@ -513,6 +515,7 @@
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';
     const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
     const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const insights = localStorage.getItem('plugin_insights') !== 'false';
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
@@ -570,19 +573,19 @@
     if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
     if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
 
+    const insightsCard = document.getElementById('insight-card-placeholder') || document.getElementById('insight-card-id');
+    if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
+
     const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
     if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
 
-    const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-card-id') || document.getElementById('pitch-assistant-card');
+    const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
     if (pitchCard) pitchCard.style.display = pitch ? 'block' : 'none';
 
-    const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-fullscreen-overlay');
-    if (skyCard) {
-      const parentSky = skyCard.closest('.sit-rep-details') || skyCard;
-      parentSky.style.display = sky ? 'block' : 'none';
-    }
+    const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
+    if (skyCard) skyCard.style.display = sky ? 'block' : 'none';
 
-    const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('tips-card-id');
+    const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
     if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
   }
   window.globalApplyPlugins = globalApplyPlugins;
