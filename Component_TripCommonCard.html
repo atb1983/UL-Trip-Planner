@@ -25,7 +25,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   } = options;
 
   const s = window.globalTripStateResolver.resolve(r, options); // s.isFinished will be true for completed trips
-  const titleText = (title && title.trim()) ? title.toUpperCase() : "ACTIVE MISSION";
+  const titleText = (title && title.trim()) ? title.toUpperCase() : "ACTIVE ADVENTURE";
   const criticalClass = s.isCritical ? 'mission-card-critical-glow' : '';
   const mockBadge = s.isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
 
@@ -158,7 +158,7 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
 
   if (r.deployedAt) {
     const icon = (startIdx === 0) ? "📡" : "🔒";
-    statusParts.push({ text: `${icon} Deployed: ${r.deployedAt}`, tip: 'Mission deployment timestamp.' });
+    statusParts.push({ text: `${icon} Started: ${r.deployedAt}`, tip: 'Adventure start timestamp.' });
   } else if (r.timestamp) {
     const icon = (startIdx === 0) ? "📡" : "📝";
     const d = new Date(r.timestamp);
@@ -189,7 +189,7 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isSetupStep1 
   const startName = (isCustom && r.label) ? r.label : (r.briefing.startDay?.name || 'Today');
   const startIcon = isCustom ? '⚙️' : (r.briefing.startDay?.icon || '🗓️');
   
-  let durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Mission'));
+  let durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Trip'));
   if (isCustom && r.durationLabel) durationLabel = r.durationLabel;
 
   // Resolve Roster from Storage for visual consistency and dynamic icon representation
@@ -210,11 +210,11 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isSetupStep1 
     <div class="mission-card-specs-container">
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">${startIcon}</span>
-        ${_renderEditable(startName, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Manual mission start' : 'Mission start', isLocked, isFinished)}
+        ${_renderEditable(startName, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom start time' : 'Trip start', isLocked, isFinished)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">🕒</span>
-        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Manual mission window' : 'Trip duration', isLocked, isFinished)}
+        ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
@@ -238,7 +238,7 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
          style="position: absolute; top: -12.5px; right: -12.5px; font-size: 20px; z-index: 20; cursor: help; filter: drop-shadow(0 0 10px rgba(0,0,0,0.8));">
       ${gSum.icon}
       <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 135%;">
-        <b style="color: ${gSum.color}; text-transform: uppercase;">${gSum.icon} Mission Alerts</b>\n${gSum.shortHazardList || gSum.hazardList}
+        <b style="color: ${gSum.color}; text-transform: uppercase;">${gSum.icon} Adventure Alerts</b>\n${gSum.shortHazardList || gSum.hazardList}
       </div>
     </div>` : "";
 

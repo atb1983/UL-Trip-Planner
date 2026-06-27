@@ -11,6 +11,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 const app = express();
 
@@ -424,9 +426,62 @@ const userSchema = new mongoose.Schema({
   photo: String,
   username: { type: String, unique: true, sparse: true },
   password: { type: String, select: false },
-  authType: { type: String, enum: ['google', 'local'], default: 'local' }
+  authType: { type: String, enum: ['google', 'local'], default: 'local' },
+  // Email verification
+  isEmailVerified: { type: Boolean, default: false },
+  emailVerifyToken: { type: String, select: false },
+  emailVerifyExpires: { type: Date, select: false },
+  // Password reset
+  passwordResetToken: { type: String, select: false },
+  passwordResetExpires: { type: Date, select: false }
 });
 const User = mongoose.model('User', userSchema);
+
+// ============================================
+// EMAIL TRANSPORTER (Nodemailer)
+// ============================================
+function createEmailTransporter() {
+  // Uses SMTP env vars. For development without real SMTP, falls back to Ethereal (test account).
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    return nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '587'),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+  }
+  // Fallback: log emails to console in development
+  return null;
+}
+
+async function sendEmail({ to, subject, html }) {
+  const transporter = createEmailTransporter();
+  const fromAddress = process.env.SMTP_FROM || 'UL Trip Planner <noreply@ultripplanner.com>';
+
+  if (!transporter) {
+    // Dev mode: print to console
+    console.log('\n📧 ========== EMAIL (DEV MODE) ==========');
+    console.log(`To:      ${to}`);
+    console.log(`Subject: ${subject}`);
+    console.log(`Body:    (HTML email — open link in browser)`);
+    // Extract and print any links from the HTML for easy dev testing
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+    links.forEach(link => console.log(`Link:    ${link}`));
+    console.log('=========================================\n');
+    return { devMode: true };
+  }
+
+  const info = await transporter.sendMail({ from: fromAddress, to, subject, html });
+  console.log(`📧 Email sent to ${to}: ${info.messageId}`);
+  return info;
+}
+
+function getBaseUrl(req) {
+  return process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
+}
 
 // ============================================
 // AUTHENTICATION (PASSPORT) - Will be initialized after DB connection
