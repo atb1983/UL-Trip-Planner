@@ -254,6 +254,7 @@
             if (menuUserName) menuUserName.textContent = user.displayName || user.username || 'User';
             if (menuUserEmail) menuUserEmail.textContent = user.email || '';
           }
+          if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
         }
       })
       .catch(err => console.error('Failed to fetch user info:', err));
@@ -429,15 +430,12 @@
       <div style="padding: 10px 20px; color: #fff;">
         <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
         
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+        <!-- SECTION 1: SYSTEM ACTIONS & UTILITIES -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📌 SYSTEM ACTIONS & UTILITIES</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
           ${renderPluginCard('celestial', 'Celestial Outlook', '🔭', 'Scan future celestial events and lunar tracking details.', celestial)}
           ${renderPluginCard('lunar', 'Lunar Forecast', '🌙', 'Access moon phases, orbital data, and night-hike advisories.', lunar)}
           ${renderPluginCard('inspiration', 'Inspiration Card', '🚀', 'Discover suggested hikes, nearby landmarks, and trip ideas.', inspiration)}
-          ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
-          ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
-          ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
-          ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
-          ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
           ${renderPluginCard('locations', 'Saved Locations', '🌟', 'Manage your saved locations database and explore nearby coordinates.', locations)}
 
           <!-- The 4 Activities Sub-control -->
@@ -467,6 +465,16 @@
           </div>
         </div>
 
+        <!-- SECTION 2: TRIP BRIEFING CARDS -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #e74c3c; text-transform: uppercase; letter-spacing: 1px;">📋 TRIP BRIEFING CARDS</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+          ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
+          ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
+          ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
+          ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
+          ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
+        </div>
+
         <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px;">
           Save Plugin Settings
         </button>
@@ -488,10 +496,12 @@
     }
 
     const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations'];
+    const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
       if (el) {
         localStorage.setItem(`plugin_${p}`, el.checked);
+        preferences[`plugin_${p}`] = el.checked;
       }
     });
 
@@ -499,6 +509,18 @@
     localStorage.setItem('activity_Hike', actHike);
     localStorage.setItem('activity_Cycle', actCycle);
     localStorage.setItem('activity_Run', actRun);
+
+    preferences['activity_Walk'] = actWalk;
+    preferences['activity_Hike'] = actHike;
+    preferences['activity_Cycle'] = actCycle;
+    preferences['activity_Run'] = actRun;
+
+    // Save to database
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to persist plugin preferences to database:", err));
 
     globalCloseWebAppModal();
     globalApplyPlugins();
@@ -511,6 +533,21 @@
     }
   }
   window.globalSavePlugins = globalSavePlugins;
+
+  function globalSyncUserPreferences() {
+    fetch('/api/auth/preferences')
+      .then(res => res.json())
+      .then(data => {
+        if (data.preferences) {
+          Object.keys(data.preferences).forEach(key => {
+            localStorage.setItem(key, data.preferences[key]);
+          });
+          if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
+        }
+      })
+      .catch(err => console.error("Failed to sync preferences:", err));
+  }
+  window.globalSyncUserPreferences = globalSyncUserPreferences;
 
   function globalApplyPlugins() {
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
