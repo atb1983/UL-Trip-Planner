@@ -381,8 +381,8 @@
     overlay.style.pointerEvents = 'none';
     overlay.style.fontFamily = "'Inter', sans-serif";
 
-    const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 34px; box-sizing: border-box;`;
-    const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 34px; line-height: 32px; font-family: 'Inter', sans-serif; cursor: pointer; box-sizing: border-box;`;
+    const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box;`;
+    const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 42px; line-height: 40px; font-family: 'Inter', sans-serif; cursor: pointer; box-sizing: border-box;`;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
     overlay.innerHTML = `
@@ -409,8 +409,8 @@
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="tab-general-content" class="edit-tab-content" style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="display: flex; flex-direction: column; gap: 3px;">
+          <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏷️ Item Name *
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -420,51 +420,48 @@
               </label>
               <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
                 <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()">
-                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; height: 34px; box-sizing: border-box; font-family: 'Inter', sans-serif;" title="🪄 Auto-detect category & tags from name">
+                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; height: 42px; box-sizing: border-box; font-family: 'Inter', sans-serif;" title="🪄 Auto-detect category & tags from name">
                   🪄 Auto-Fill
                 </button>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <div style="display: flex; flex-direction: column; gap: 3px;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  🏭 Brand
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
-                    ❓
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The manufacturer/brand name.</span>
-                  </span>
-                </label>
-                <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
-              </div>
-              <div style="display: flex; flex-direction: column; gap: 3px;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  📂 Category
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
-                    ❓
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The category this item belongs to.</span>
-                  </span>
-                </label>
-                <select id="edit-gear-category" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
-                  ${categoryHtml}
-                </select>
-              </div>
+            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
+                🏭 Brand
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  ❓
+                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The manufacturer/brand name.</span>
+                </span>
+              </label>
+              <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
+            </div>
+            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
+                📂 Category
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  ❓
+                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The category this item belongs to.</span>
+                </span>
+              </label>
+              <select id="edit-gear-category" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
+                ${categoryHtml}
+              </select>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <div style="display: flex; flex-direction: column; gap: 3px;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  ⚖️ Weight (${currentWeightUnit})
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
-                    ❓
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
-                  </span>
-                </label>
-                <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle}" ${inputFocusEvents}>
-              </div>
+            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
+                ⚖️ Weight (${currentWeightUnit})
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  ❓
+                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
+                </span>
+              </label>
+              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
+            <div style="grid-column: span 1;"></div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🌐 Product URL
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -472,14 +469,14 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 34px; width: 100%;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 34px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Search Google">🔍 Search Google</button>
-                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box;" title="Go to URL">🔗</a>
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Search Google">🔍 Search Google</button>
+                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box;" title="Go to URL">🔗 Open Link</a>
               </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📷 Image URL
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -487,14 +484,17 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 34px; width: 100%;">
-                <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); preview.src = this.value; preview.style.display = this.value ? 'block' : 'none';">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 34px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Find on Google Images">🖼️ Find Image</button>
-                <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.style.display='none';" onclick="window.globalShowImagePreview(this.src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="max-height: 34px; max-width: 48px; width: 48px; height: 34px; border-radius: 8px; object-fit: contain; border: 1px solid rgba(255,255,255,0.15); display: ${currentImg ? 'block' : 'none'}; cursor: pointer; transition: all 0.2s; box-sizing: border-box;" onmouseover="this.style.transform='scale(1.05)'; this.style.borderColor='#3498db';" onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(255,255,255,0.15)';" title="Click to view full screen" alt="Preview">
+              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
+                <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Find on Google Images">🖼️ Find Image</button>
+                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'};" title="Click to view full screen">
+                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 24px; max-width: 24px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
+                  <span>👁️ Preview</span>
+                </button>
               </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📝 Description
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -502,10 +502,10 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Material details, technical specs, etc.</span>
                 </span>
               </label>
-              <textarea id="edit-gear-desc" style="${inputStyle} height: 38px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
+              <textarea id="edit-gear-desc" style="${inputStyle} height: 60px; padding: 8px 12px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <style>
                 .tag-bubble {
                   background: rgba(162, 155, 254, 0.15) !important;
@@ -559,8 +559,8 @@
             </div>
           </div>
 
-          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; flex-direction: column; gap: 8px; width: 100%;">
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ✨ Display Name / Nickname
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -571,7 +571,7 @@
               <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ⚙️ Optimization Logic
                 <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
@@ -580,13 +580,13 @@
                 </span>
               </label>
               <div class="edit-segment-control-wrapper" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%;">
-                <button type="button" class="opt-logic-btn ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(0, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 0 ? 'rgba(52, 152, 219, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 0 ? '#3498db' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <button type="button" class="opt-logic-btn ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(0, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 0 ? 'rgba(52, 152, 219, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 0 ? '#3498db' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
                   <span>🎒 Pack Carry</span>
                 </button>
-                <button type="button" class="opt-logic-btn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(1, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 1 ? 'rgba(46, 204, 113, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 1 ? '#2ecc71' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <button type="button" class="opt-logic-btn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(1, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 1 ? 'rgba(46, 204, 113, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 1 ? '#2ecc71' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
                   <span>👕 Body Worn</span>
                 </button>
-                <button type="button" class="opt-logic-btn ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(2, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 2 ? 'rgba(230, 126, 34, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 2 ? '#e67e22' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
+                <button type="button" class="opt-logic-btn ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(2, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 2 ? 'rgba(230, 126, 34, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 2 ? '#e67e22' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
                   <span>🍏 Consumable</span>
                 </button>
                 <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
@@ -628,7 +628,7 @@
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
-            <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">Cancel</button>
+            <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
             <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
               ${itemData.name ? 'Save Changes' : 'Create Item'}
             </button>

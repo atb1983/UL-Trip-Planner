@@ -776,7 +776,7 @@ const STATIC_PACK_DATA = [
     "isConsumable": false,
     "isWorn": false,
     "icon": "📦",
-    "desc": "Unfolding: 2.3m*1.5m\nFabric: 15D Nylon Silicon caoting 5000mm\nColor:dark green，Green, Khaki",
+    "desc": "Unfolding: 2.3m*1.5m\nFabric: 15D Nylon Silicon coating 5000mm\nColor:dark green，Green, Khaki",
     "tempRange": "25",
     "imgUrl": "https://ae-pic-a1.aliexpress-media.com/kf/HTB1XLTOUwHqK1RjSZJnq6zNLpXaA.jpg_960x960q75.jpg_.webp"
   },
