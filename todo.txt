@@ -16,7 +16,19 @@ Gear closet:
 
    we need a way to view the table as we do right now but also a grouped view by category where the user can see separated tables each per each category
 
+profile
+Email not verified — check your inbox should try to be in one row instead of 2 if it´s possible
 
+
+plugins: 🧩 SYSTEM PLUGINS some pluggins need api keys we need a way to link to the correct website so the user can sign up and a way to input that key into that plugin
+order plugins by category and then by name.
+maybe don´t allow the enable without that key or show a warning icon and a pecil icon next to it or if the user tries to tap to eanble we show the key input
+
+geolocation options is also a plugin basic one
+
+IPGEOLOCATION_KEY (geolocation)
+NASA_API_KEY= (astro outlook)
+OPENWEATHER_KEY= weather
 
 
 For me:
@@ -27,12 +39,16 @@ For me:
 Future:
 Having a companion (dog) is also a plugin and we should hide the ´dog/compation´ info and options across the app 
 
+better error handling when trying to access a feature but you didn´t set the api key as a user
+
+
 - Unified CSVs so the user can import export easily instead of having 3 files
 - do not iport dog data unless the user adds a least 1 companion on the adventure team dialog. if it´s the first time the user does it and no dog data is available, we can suggest to import sample dog data.
 - open map with layers
 - custom duration feature
 - standard/ultralight gear toggle is also a plugin and all related to ´ultralight´
-- improve dashboard. 
+- we need a security audit for the whole app, api and database
+
    - Directions
    - Water
    - Dog places

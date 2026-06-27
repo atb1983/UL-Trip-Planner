@@ -295,9 +295,9 @@
           ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
                <span>✅</span><span>Email verified</span>
              </div>`
-          : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:rgba(241,196,15,0.08); border:1px solid rgba(241,196,15,0.3); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#f1c40f;">
-               <div style="display:flex; align-items:center; gap:8px; font-weight:600;"><span>✉️</span><span>Email not verified — check your inbox</span></div>
-               <button onclick="globalResendVerificationEmail(this)" style="background:rgba(241,196,15,0.15); border:1px solid rgba(241,196,15,0.4); color:#f1c40f; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:700; white-space:nowrap; transition:background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+          : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:rgba(241,196,15,0.08); border:1px solid rgba(241,196,15,0.3); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#f1c40f; flex-wrap:nowrap; overflow:hidden;">
+               <div style="display:flex; align-items:center; gap:8px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><span>✉️</span><span style="overflow:hidden; text-overflow:ellipsis;">Email not verified — check your inbox</span></div>
+               <button onclick="globalResendVerificationEmail(this)" style="background:rgba(241,196,15,0.15); border:1px solid rgba(241,196,15,0.4); color:#f1c40f; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:700; white-space:nowrap; transition:background 0.2s; flex-shrink:0;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">
                  Resend Email
                </button>
              </div>`);
@@ -447,13 +447,115 @@
   }
   window.globalResendVerificationEmail = globalResendVerificationEmail;
 
-  function globalOpenPluginsModal() {
+  const pluginKeysMap = {
+    weather: {
+      keyName: 'openweather',
+      displayName: 'OpenWeather API Key',
+      signUpUrl: 'https://openweathermap.org/api'
+    },
+    celestial: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    lunar: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    sky: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    geolocation: {
+      keyName: 'ipgeolocation',
+      displayName: 'IP Geolocation API Key',
+      signUpUrl: 'https://ipgeolocation.io'
+    }
+  };
+
+  window.globalToggleKeyInput = function(id) {
+    const el = document.getElementById(`key-container-${id}`);
+    if (el) {
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+  };
+
+  window.globalSaveSingleApiKey = async function(id, keyName) {
+    const input = document.getElementById(`key-input-${id}`);
+    if (!input) return;
+    const newVal = input.value.trim();
+    
+    window.currentPluginsApiKeys[keyName] = newVal;
+    
+    Object.keys(pluginKeysMap).forEach(pid => {
+      if (pluginKeysMap[pid].keyName === keyName) {
+        const siblingInput = document.getElementById(`key-input-${pid}`);
+        if (siblingInput) siblingInput.value = newVal;
+      }
+    });
+
+    try {
+      const res = await fetch('/api/auth/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(window.currentPluginsApiKeys)
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        globalShowToast("API key saved successfully!");
+        const hasKey = newVal.length > 0;
+        
+        Object.keys(pluginKeysMap).forEach(pid => {
+          if (pluginKeysMap[pid].keyName === keyName) {
+            const container = document.getElementById(`key-container-${pid}`);
+            const checkbox = document.getElementById(`plugin-${pid}`);
+            if (checkbox) {
+              if (hasKey) {
+                checkbox.removeAttribute('onclick');
+              } else {
+                checkbox.setAttribute('onclick', `if(this.checked) { this.checked = false; globalToggleKeyInput('${pid}'); alert('Please configure your API Key first!'); return false; }`);
+                checkbox.checked = false;
+              }
+            }
+            const labelContainer = container?.previousElementSibling?.querySelector('.key-status-label');
+            if (labelContainer) {
+              labelContainer.innerHTML = `
+                ${hasKey ? '<span style="color:#2ecc71;">🔑 Key configured</span>' : '<span style="color:#f1c40f; display:flex; align-items:center; gap:3px;">⚠️ API Key required</span>'}
+                <button type="button" onclick="event.stopPropagation(); globalToggleKeyInput('${pid}')" style="background:none; border:none; color:#3498db; cursor:pointer; padding:2px; font-size:12px; display:inline-flex; align-items:center;" title="Configure API Key">✏️</button>
+              `;
+            }
+            if (container) container.style.display = 'none';
+          }
+        });
+      } else {
+        alert("Failed to save API key: " + (data?.error || "Unknown error"));
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Failed to save API key due to network error");
+    }
+  };
+
+  async function globalOpenPluginsModal() {
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '850px';
 
+    let userApiKeys = { openweather: '', nasa: '', ipgeolocation: '' };
+    try {
+      const res = await fetch('/api/auth/api-keys');
+      const data = await res.json();
+      if (data && data.apiKeys) {
+        userApiKeys = data.apiKeys;
+      }
+    } catch (err) {
+      console.warn("Failed to load user API keys:", err);
+    }
+
     google.script.run
       .withSuccessHandler(tiers => {
-        renderPluginsModalWithTiers(tiers || {});
+        renderPluginsModalWithTiers(tiers || {}, userApiKeys);
       })
       .withFailureHandler(err => {
         console.warn("Failed to load plugin tiers, falling back to defaults:", err);
@@ -461,14 +563,16 @@
           celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
           insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
           locations: 'pro', packwizard: 'pro', mock: 'pro', history: 'basic',
-          weather: 'basic'
-        });
+          weather: 'basic', geolocation: 'basic'
+        }, userApiKeys);
       })
       .getPluginTiers();
   }
   window.globalOpenPluginsModal = globalOpenPluginsModal;
 
-  function renderPluginsModalWithTiers(tiers) {
+  function renderPluginsModalWithTiers(tiers, userApiKeys) {
+    window.currentPluginsApiKeys = { ...userApiKeys };
+
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';
     const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
@@ -482,6 +586,7 @@
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
     const weather = localStorage.getItem('plugin_weather') !== 'false';
+    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -493,6 +598,41 @@
       const isPro = tier === 'pro';
       const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
       const badgeText = isPro ? 'PRO' : 'BASIC';
+      
+      const keyInfo = pluginKeysMap[id];
+      let warningHtml = '';
+      let keyInputHtml = '';
+      let onclickOverride = '';
+
+      if (keyInfo) {
+        const currentKeyVal = window.currentPluginsApiKeys[keyInfo.keyName] || '';
+        const hasKey = currentKeyVal.trim().length > 0;
+        
+        warningHtml = `
+          <div class="key-status-label" style="display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px;">
+            ${hasKey ? '<span style="color:#2ecc71;">🔑 Key configured</span>' : '<span style="color:#f1c40f; display:flex; align-items:center; gap:3px;">⚠️ API Key required</span>'}
+            <button type="button" onclick="event.stopPropagation(); globalToggleKeyInput('${id}')" style="background:none; border:none; color:#3498db; cursor:pointer; padding:2px; font-size:12px; display:inline-flex; align-items:center;" title="Configure API Key">✏️</button>
+          </div>
+        `;
+
+        keyInputHtml = `
+          <div id="key-container-${id}" style="display: none; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="font-size: 11px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-weight: 600; color: #aaa;">${keyInfo.displayName}</span>
+              <a href="${keyInfo.signUpUrl}" target="_blank" style="color: #3498db; text-decoration: none; font-size: 10px;">Get Key ↗</a>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <input type="password" id="key-input-${id}" value="${currentKeyVal}" placeholder="Enter API Key" style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px;" />
+              <button type="button" onclick="globalSaveSingleApiKey('${id}', '${keyInfo.keyName}')" style="background: #3498db; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 700;">Save</button>
+            </div>
+          </div>
+        `;
+
+        if (!hasKey) {
+          onclickOverride = `onclick="if(this.checked) { this.checked = false; globalToggleKeyInput('${id}'); alert('Please configure your ${keyInfo.displayName} first!'); return false; }"`;
+        }
+      }
+
       return `
       <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.2s;">
         <div style="display: flex; align-items: start; gap: 12px;">
@@ -503,11 +643,13 @@
               <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>
             </div>
             <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
+            ${warningHtml}
           </div>
           <div style="position: relative; display: inline-block;">
-            <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
+            <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} ${onclickOverride} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
           </div>
         </div>
+        ${keyInputHtml}
       </div>
       `;
     };
@@ -531,6 +673,7 @@
           ${renderPluginCard('packwizard', 'Packwizard Sync', '🧙‍♂️', 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', packwizard)}
           ${renderPluginCard('mock', 'Scenario Mocking', '🧪', 'Enable sandbox environment mocking and weather scenario simulation triggers.', mock)}
           ${renderPluginCard('history', 'Trip & Search History', '📜', 'Enable tracking of recent coordinates search history and archived trip log history.', history)}
+          ${renderPluginCard('geolocation', 'IP Geolocation', '📍', 'Use IP Geolocation API to auto-detect coordinates and timezone.', geolocation)}
 
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
@@ -590,7 +733,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -658,6 +801,7 @@
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
     const weather = localStorage.getItem('plugin_weather') !== 'false';
+    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
