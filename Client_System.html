@@ -56,6 +56,11 @@ function globalExecuteFullReset() {
   document.getElementById('loader').classList.remove('hidden');
   localStorage.clear();
   sessionStorage.clear();
+  try {
+    indexedDB.deleteDatabase('GearDataDB');
+  } catch (e) {
+    console.warn("Failed to delete IndexedDB:", e);
+  }
   
   fetch('/api/auth/reset', { method: 'POST' })
     .then(() => {

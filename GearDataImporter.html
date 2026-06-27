@@ -78,6 +78,21 @@ const GearDataImporter = {
   },
 
   /**
+   * Parses CSV data into a 2D array of rows and columns.
+   */
+  parseCSVTo2DArray(csvData) {
+    const lines = csvData.split(/\r?\n/);
+    const result = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const values = this.parseCSVLine(line);
+      result.push(values);
+    }
+    return result;
+  },
+
+  /**
    * Parses a single CSV line respecting double quotes.
    */
   parseCSVLine(line) {
@@ -134,6 +149,10 @@ const GearDataImporter = {
    * @returns {Promise<Object|null>} - A promise that resolves with the cached data or null if not found.
    */
   async getCachedData(dataType) {
+    if (!dataType) {
+      console.warn("> [IMPORTER] getCachedData called with undefined or null dataType.");
+      return null;
+    }
     try {
       const db = await this.openIndexedDB();
       return new Promise((resolve, reject) => {
@@ -156,6 +175,10 @@ const GearDataImporter = {
    * @returns {Promise<void>} - A promise that resolves when the data is cached.
    */
   async cacheData(dataType, data) {
+    if (!dataType) {
+      console.warn("> [IMPORTER] cacheData called with undefined or null dataType.");
+      return;
+    }
     try {
       const db = await this.openIndexedDB();
       return new Promise((resolve, reject) => {
