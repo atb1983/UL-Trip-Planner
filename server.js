@@ -16,20 +16,7 @@ const nodemailer = require('nodemailer');
 
 const app = express();
 
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
-  resave: false,
-  saveUninitialized: true,
-  cookie: {
-    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
-  }
-}));
-const port = process.env.PORT || 3000;
-
-// Middleware
-app.use(express.json({ limit: '15mb' }));
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
-app.use('/js', express.static(path.join(__dirname, 'public/js')));
+const { MongoStore } = require('connect-mongo');
 
 const uri = process.env.MONGO_URI;
 if (!uri) {
@@ -45,6 +32,27 @@ const client = new MongoClient(uri, {
     deprecationErrors: true,
   }
 });
+
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
+  resave: false,
+  saveUninitialized: false,
+  store: MongoStore.create({
+    clientPromise: client.connect(),
+    dbName: process.env.MONGO_DB || 'trip-planner',
+    ttl: 14 * 24 * 60 * 60 // 14 days
+  }),
+  cookie: {
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+  }
+}));
+
+const port = process.env.PORT || 3000;
+
+// Middleware
+app.use(express.json({ limit: '15mb' }));
+app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/js', express.static(path.join(__dirname, 'public/js')));
 
 // Passport (Auth) Middleware
 app.use(passport.initialize());
