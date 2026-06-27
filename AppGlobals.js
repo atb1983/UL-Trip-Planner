@@ -1101,6 +1101,93 @@ function addLogicRule(section, newRule) {
   }
 }
 
+function importCSVRules(section, csvRules) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+    const values = repo._getValues(sheetName);
+    if (!values || values.length === 0) return 0;
+
+    const headers = values[0];
+    const findIdx = (keys) => headers.map(h => h.toString().toLowerCase().trim()).findIndex(h => keys.some(k => h.includes(k)));
+    
+    const idx = {
+      act: findIdx(["activity"]),
+      temp: findIdx(["temp", "min expected"]),
+      loadout: findIdx(["loadout", "mode", "system"]),
+      active: findIdx(["active"]),
+      static: findIdx(["static", "carry"]),
+      shell: findIdx(["shell"]),
+      bottom: findIdx(["bottom"]),
+      socks: findIdx(["socks"]),
+      shoes: findIdx(["shoes"]),
+      gloves: findIdx(["gloves"]),
+      acc: findIdx(["accessories"]),
+      dog: findIdx(["dog"]),
+      pad: findIdx(["pad"]),
+      tent: findIdx(["tent"]),
+      bag: findIdx(["bag"]),
+      base: findIdx(["base"])
+    };
+
+    const existingKeys = new Set();
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      const activity = idx.act !== -1 ? row[idx.act] : "";
+      const temp = idx.temp !== -1 ? row[idx.temp] : "";
+      const loadout = idx.loadout !== -1 ? row[idx.loadout] : "comfort";
+      const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+      existingKeys.add(rowKey);
+    }
+
+    let addedCount = 0;
+    const newValues = [...values];
+    for (const newRule of csvRules) {
+      const activity = newRule.activity || "All";
+      const temp = newRule.temp || "Any";
+      const loadout = newRule.loadout || "comfort";
+      const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+
+      if (!existingKeys.has(rowKey)) {
+        const newRow = new Array(headers.length).fill("-");
+        if (idx.act !== -1) newRow[idx.act] = activity;
+        if (idx.temp !== -1) newRow[idx.temp] = temp;
+        if (idx.loadout !== -1) newRow[idx.loadout] = loadout;
+
+        if (section === 'sleep') {
+          if (idx.pad !== -1) newRow[idx.pad] = newRule.pad || "-";
+          if (idx.tent !== -1) newRow[idx.tent] = newRule.tent || "-";
+          if (idx.bag !== -1) newRow[idx.bag] = newRule.bag || "-";
+          if (idx.base !== -1) newRow[idx.base] = newRule.base || "-";
+          if (idx.acc !== -1) newRow[idx.acc] = newRule.accessories || "-";
+          if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
+        } else {
+          if (idx.active !== -1) newRow[idx.active] = newRule.active || "-";
+          if (idx.static !== -1) newRow[idx.static] = newRule.static || "-";
+          if (idx.shell !== -1) newRow[idx.shell] = newRule.shell || "-";
+          if (idx.bottom !== -1) newRow[idx.bottom] = newRule.bottom || "-";
+          if (idx.socks !== -1) newRow[idx.socks] = newRule.socks || "-";
+          if (idx.shoes !== -1) newRow[idx.shoes] = newRule.shoes || "-";
+          if (idx.gloves !== -1) newRow[idx.gloves] = newRule.gloves || "-";
+          if (idx.acc !== -1) newRow[idx.acc] = newRule.accessories || "-";
+          if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
+        }
+        newValues.push(newRow);
+        existingKeys.add(rowKey);
+        addedCount++;
+      }
+    }
+
+    if (addedCount > 0) {
+      repo.seedCategory(sheetName, newValues);
+    }
+    return addedCount;
+  } catch (e) {
+    console.error("importCSVRules failed:", e);
+    throw new Error(e.message);
+  }
+}
+
 function importDefaultRules(section) {
   try {
     if (typeof importFromExcelFallback === 'function') {

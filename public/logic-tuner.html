@@ -599,6 +599,158 @@
       .deleteLogicRule(section, key);
   };
 
+  window.globalTriggerCSVRuleImport = function (section) {
+    let fileInput = document.getElementById('glm-csv-rule-file-picker');
+    if (!fileInput) {
+      fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.id = 'glm-csv-rule-file-picker';
+      fileInput.accept = '.csv';
+      fileInput.style.display = 'none';
+      document.body.appendChild(fileInput);
+    }
+    fileInput.onchange = function (e) {
+      window.globalHandleCSVRuleFileSelected(e.target, section);
+    };
+    fileInput.click();
+  };
+
+  window.globalHandleCSVRuleFileSelected = function (input, section) {
+    if (!input.files || input.files.length === 0) return;
+    const file = input.files[0];
+    const reader = new FileReader();
+    
+    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    reader.onload = function (e) {
+      try {
+        const text = e.target.result;
+        const parsedRules = parseCSVToRules(text, section);
+        if (parsedRules.length === 0) {
+          if (spinner) spinner.classList.add('hidden');
+          alert("Could not parse any rules from the CSV file. Please make sure the format is correct.");
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler((addedCount) => {
+            if (spinner) spinner.classList.add('hidden');
+            cachedLogicHtml = null;
+            if (typeof loadGearLogicManager === 'function') {
+              loadGearLogicManager();
+            }
+            if (typeof globalShowToast === 'function') {
+              globalShowToast(`Successfully imported ${addedCount} rules!`);
+            } else {
+              alert(`Successfully imported ${addedCount} rules!`);
+            }
+            input.value = '';
+          })
+          .withFailureHandler(err => {
+            if (spinner) spinner.classList.add('hidden');
+            alert("Failed to import CSV rules: " + err.message);
+            input.value = '';
+          })
+          .importCSVRules(section, parsedRules);
+      } catch (err) {
+        if (spinner) spinner.classList.add('hidden');
+        alert("Error reading CSV: " + err.message);
+        input.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  function parseCSVToRules(text, section) {
+    const lines = text.split(/\r?\n/);
+    if (lines.length < 2) return [];
+
+    const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    
+    const rules = [];
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      
+      const values = [];
+      let current = '';
+      let inQuotes = false;
+      for (let j = 0; j < line.length; j++) {
+        const char = line[j];
+        if (char === '"' || char === "'") {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          values.push(current.trim().replace(/^["']|["']$/g, ''));
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      values.push(current.trim().replace(/^["']|["']$/g, ''));
+
+      if (values.length === 0 || !values[0]) continue;
+
+      const rule = {};
+      headers.forEach((h, idx) => {
+        const val = values[idx] || '';
+        if (section === 'sleep') {
+          if (h.includes('mode') || h.includes('loadout') || h.includes('system')) rule.loadout = val;
+          else if (h.includes('temp')) rule.temp = val;
+          else if (h.includes('pad')) rule.pad = val;
+          else if (h.includes('tent') || h.includes('shelter')) rule.tent = val;
+          else if (h.includes('bag')) rule.bag = val;
+          else if (h.includes('base')) rule.base = val;
+          else if (h.includes('accessories') || h.includes('acc')) rule.accessories = val;
+          else if (h.includes('dog')) rule.dog = val;
+        } else {
+          if (h.includes('activity')) rule.activity = val;
+          else if (h.includes('temp')) rule.temp = val;
+          else if (h.includes('loadout') || h.includes('mode')) rule.loadout = val;
+          else if (h.includes('active')) rule.active = val;
+          else if (h.includes('carry') || h.includes('static')) rule.static = val;
+          else if (h.includes('shell')) rule.shell = val;
+          else if (h.includes('bottom')) rule.bottom = val;
+          else if (h.includes('socks')) rule.socks = val;
+          else if (h.includes('shoes')) rule.shoes = val;
+          else if (h.includes('gloves')) rule.gloves = val;
+          else if (h.includes('accessories') || h.includes('acc')) rule.accessories = val;
+          else if (h.includes('dog')) rule.dog = val;
+        }
+      });
+
+      if (Object.keys(rule).length < 3) {
+        if (section === 'sleep') {
+          rule.loadout = values[0] || 'comfort';
+          rule.temp = values[1] || 'Any';
+          rule.pad = values[2] || '-';
+          rule.tent = values[3] || '-';
+          rule.bag = values[4] || '-';
+          rule.base = values[5] || '-';
+          rule.accessories = values[6] || '-';
+          rule.dog = values[7] || '-';
+        } else {
+          rule.activity = values[0] || 'All';
+          rule.temp = values[1] || 'Any';
+          rule.loadout = values[2] || 'comfort';
+          rule.active = values[3] || '-';
+          rule.static = values[4] || '-';
+          rule.shell = values[5] || '-';
+          rule.bottom = values[6] || '-';
+          rule.socks = values[7] || '-';
+          rule.shoes = values[8] || '-';
+          rule.gloves = values[9] || '-';
+          rule.accessories = values[10] || '-';
+          rule.dog = values[11] || '-';
+        }
+      }
+
+      rules.push(rule);
+    }
+    return rules;
+  }
+
   window.globalCopyLogicRuleRow = function (section, key) {
     const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
     const spinner = doc.getElementById('glm-loading-spinner');
@@ -968,8 +1120,8 @@
     }
     const table = doc.querySelector('.logic-table');
     if (table) {
-      let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '11', 10);
-      currentSize = Math.max(9, Math.min(16, currentSize + change));
+      let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '13', 10);
+      currentSize = Math.max(10, Math.min(20, currentSize + change));
       table.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('glm-table-font-size', currentSize.toString());
     }
@@ -1028,7 +1180,7 @@
     // Restore table font size
     const table = doc.querySelector('.logic-table');
     if (table) {
-      const savedSize = localStorage.getItem('glm-table-font-size') || '11';
+      const savedSize = localStorage.getItem('glm-table-font-size') || '13';
       table.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
