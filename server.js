@@ -960,6 +960,16 @@ if (typeof google === 'undefined') {
   }
 });
 
+// Serve CSV files from root
+app.get('/*.csv', ensureAuthenticated, (req, res) => {
+  const filePath = path.join(__dirname, decodeURIComponent(req.path));
+  if (fs.existsSync(filePath)) {
+    res.sendFile(filePath);
+  } else {
+    res.status(404).send('CSV file not found');
+  }
+});
+
 // Serve login page
 app.get('/login.html', (req, res) => {
   try {

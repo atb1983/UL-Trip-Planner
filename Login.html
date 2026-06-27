@@ -420,6 +420,10 @@
 
     function handleGoogleSignIn(e) {
       const btn = e.currentTarget;
+      // Clear storage on sign-in attempt to ensure a clean slate
+      localStorage.clear();
+      sessionStorage.clear();
+      localStorage.setItem('show_dashboard_on_load', 'true');
       btn.classList.add('loading');
     }
 
