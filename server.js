@@ -1019,6 +1019,10 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   }
   
   try {
+    context.currentUser = {
+      id: req.user._id.toString(),
+      email: req.user.email
+    };
     const result = await context[method](...args);
     res.json({ result });
   } catch (err) {
@@ -1036,7 +1040,10 @@ app.post('/api/trips', ensureAuthenticated, async (req, res) => {
     }
 
     const collection = db.collection("trips");
-    const result = await collection.insertOne(payload);
+    const result = await collection.insertOne({
+      ...payload,
+      userId: req.user._id.toString()
+    });
 
     res.status(201).json({
       success: true,
@@ -1045,6 +1052,41 @@ app.post('/api/trips', ensureAuthenticated, async (req, res) => {
   } catch (error) {
     console.error("Error inserting trip:", error);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST endpoint to factory reset user data
+app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
+  try {
+    const userIdStr = req.user._id.toString();
+    console.log(`> [SYSTEM] Initiating factory reset for user: ${req.user.email} (${userIdStr})`);
+
+    // 1. Delete user trips
+    await db.collection("trips").deleteMany({ userId: userIdStr });
+    
+    // 2. Delete user trip logs
+    await db.collection("trip_logs").deleteMany({ userId: userIdStr });
+    
+    // 3. Delete user favorite places
+    await db.collection("favorite_places").deleteMany({ userId: userIdStr });
+
+    // 4. Delete user account
+    await User.deleteOne({ _id: req.user._id });
+
+    // 5. Logout session
+    req.logout((err) => {
+      if (err) {
+        console.error('Logout error during reset:', err);
+        return res.status(500).json({ error: 'Failed to logout after reset' });
+      }
+      req.session.destroy(() => {
+        res.json({ success: true, message: 'User account and all data have been completely deleted.' });
+      });
+    });
+
+  } catch (error) {
+    console.error("Error during factory reset:", error);
+    res.status(500).json({ error: "Internal server error during factory reset" });
   }
 });
 

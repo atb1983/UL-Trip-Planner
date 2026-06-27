@@ -56,7 +56,15 @@ function globalExecuteFullReset() {
   document.getElementById('loader').classList.remove('hidden');
   localStorage.clear();
   sessionStorage.clear();
-  google.script.run.withSuccessHandler(() => location.reload(true)).clearAllCaches();
+  
+  fetch('/api/auth/reset', { method: 'POST' })
+    .then(() => {
+      window.location.href = '/login.html';
+    })
+    .catch(err => {
+      console.error('Reset error:', err);
+      window.location.href = '/login.html';
+    });
 }
 window.globalExecuteFullReset = globalExecuteFullReset;
 

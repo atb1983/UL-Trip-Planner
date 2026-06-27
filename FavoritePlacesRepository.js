@@ -42,7 +42,8 @@ class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
     try {
       if (this.db) {
         const collection = this.db.collection("favorite_places");
-        const documents = await collection.find({}).toArray();
+        const filter = globalThis.currentUser ? { userId: globalThis.currentUser.id } : {};
+        const documents = await collection.find(filter).toArray();
         return documents;
       } else {
         // Fallback to UrlFetchApp for GAS environment
@@ -78,6 +79,7 @@ class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
     try {
       const doc = {
         ...place,
+        userId: globalThis.currentUser ? globalThis.currentUser.id : null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -112,7 +114,7 @@ class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
    */
   async updateByName(name, updates) {
     try {
-      const filter = { name: name };
+      const filter = { name: name, ...(globalThis.currentUser ? { userId: globalThis.currentUser.id } : {}) };
       const updateDoc = {
         $set: {
           ...updates,
@@ -151,7 +153,7 @@ class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
    */
   async deleteByName(name) {
     try {
-      const filter = { name: name };
+      const filter = { name: name, ...(globalThis.currentUser ? { userId: globalThis.currentUser.id } : {}) };
       if (this.db) {
         const collection = this.db.collection("favorite_places");
         const result = await collection.deleteOne(filter);
@@ -187,6 +189,7 @@ class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
       if (!Array.isArray(places) || places.length === 0) return { insertedCount: 0 };
       const documents = places.map(place => ({
         ...place,
+        userId: globalThis.currentUser ? globalThis.currentUser.id : null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }));
@@ -264,7 +267,8 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
         throw new Error("MongoDB client not initialized in TripLogsRepository.");
       }
       const collection = this.db.collection("trip_logs");
-      const documents = collection.find({})
+      const filter = globalThis.currentUser ? { userId: globalThis.currentUser.id } : {};
+      const documents = collection.find(filter)
                                   .sort({ date: -1 })
                                   .toArray(); // toArray returns a Promise
 
@@ -283,6 +287,7 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
     try {
       const doc = {
         ...logEntry,
+        userId: globalThis.currentUser ? globalThis.currentUser.id : null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -319,7 +324,8 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
     try {
       if (this.db) {
         const collection = this.db.collection("trip_logs");
-        let cursor = collection.find(filter);
+        const queryFilter = { ...filter, ...(globalThis.currentUser ? { userId: globalThis.currentUser.id } : {}) };
+        let cursor = collection.find(queryFilter);
         if (options.sort) {
           cursor = cursor.sort(options.sort);
         }
@@ -357,7 +363,8 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
 
   async deleteMany(filter) {
     const collection = this.db.collection("trip_logs");
-    return await collection.deleteMany(filter);
+    const queryFilter = { ...filter, ...(globalThis.currentUser ? { userId: globalThis.currentUser.id } : {}) };
+    return await collection.deleteMany(queryFilter);
   }
 
   /**
@@ -366,9 +373,10 @@ class TripLogsRepository { // Renamed to avoid conflict with the new class
   async deleteById(id) {
     try {
       const filter = typeof id === 'string' && id.length === 24 ? { _id: { $oid: id } } : { _id: id };
+      const queryFilter = { ...filter, ...(globalThis.currentUser ? { userId: globalThis.currentUser.id } : {}) };
       if (this.db) {
         const collection = this.db.collection("trip_logs");
-        const result = await collection.deleteOne(filter);
+        const result = await collection.deleteOne(queryFilter);
         return result.deletedCount > 0;
       } else {
         const payload = {
