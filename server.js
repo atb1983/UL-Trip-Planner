@@ -311,36 +311,31 @@ const context = vm.createContext({
   // GAS HtmlService - template renderer emulation
   HtmlService: {
     createTemplateFromFile(filename) {
-      return {
+      const templateVars = {};
+      const template = new Proxy({
+        _vars: templateVars,
         evaluate() {
-          const self = this;
           return {
             getContent() {
-              return renderTemplate(filename);
+              return renderTemplate(filename, templateVars);
             },
-            setWidth(w) {
-              self._width = w;
-              return this;
-            },
-            setHeight(h) {
-              self._height = h;
-              return this;
-            },
-            setTitle(t) {
-              self._title = t;
-              return this;
-            },
-            addMetaTag(name, content) {
-              self._meta = { name, content };
-              return this;
-            },
-            setXFrameOptionsMode(mode) {
-              self._xFrame = mode;
-              return this;
-            }
+            setWidth(w) { return this; },
+            setHeight(h) { return this; },
+            setTitle(t) { return this; },
+            addMetaTag(name, content) { return this; },
+            setXFrameOptionsMode(mode) { return this; }
           };
         }
-      };
+      }, {
+        set(target, key, value) {
+          if (key !== '_vars' && key !== 'evaluate') {
+            templateVars[key] = value;
+          }
+          target[key] = value;
+          return true;
+        }
+      });
+      return template;
     },
     XFrameOptionsMode: {
       ALLOWALL: 'ALLOWALL'
@@ -397,16 +392,23 @@ function loadScripts() {
 }
 
 // 2. Apps Script HtmlService template renderer helper
-function renderTemplate(filename) {
+function renderTemplate(filename, templateVars = {}) {
   try {
     let content = fs.readFileSync(path.join(__dirname, `${filename}.html`), 'utf8');
-    
+
+    // Temporarily inject template variables into the VM context
+    const prevVars = {};
+    for (const [k, v] of Object.entries(templateVars)) {
+      prevVars[k] = context[k];
+      context[k] = v;
+    }
+
     // Replace <?!= include('Filename'); ?> or <?!= include("Filename"); ?>
     content = content.replace(/<\?!=\s*include\(['"]([^'"]+)['"]\);?\s*\?>/g, (match, includeFile) => {
-      return renderTemplate(includeFile);
+      return renderTemplate(includeFile, templateVars);
     });
 
-    // Evaluate general scriptlet tags <?!= expression ?>
+    // Evaluate force-print scriptlet tags <?!= expression ?>
     content = content.replace(/<\?!=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
       try {
         const result = vm.runInContext(code, context);
@@ -416,6 +418,30 @@ function renderTemplate(filename) {
         return `<!-- Error evaluating "${code}": ${e.message} -->`;
       }
     });
+
+    // Evaluate auto-escape scriptlet tags <?= expression ?>
+    content = content.replace(/<\?=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
+      try {
+        const result = vm.runInContext(code, context);
+        if (result === undefined || result === null) return '';
+        // HTML-escape the result (auto-escape behaviour)
+        return String(result)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      } catch (e) {
+        console.warn(`Template evaluation failed for "${code}":`, e.message);
+        return `<!-- Error evaluating "${code}": ${e.message} -->`;
+      }
+    });
+
+    // Restore VM context
+    for (const [k] of Object.entries(templateVars)) {
+      if (prevVars[k] === undefined) delete context[k];
+      else context[k] = prevVars[k];
+    }
 
     return content;
   } catch (e) {
