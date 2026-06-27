@@ -436,7 +436,8 @@ const userSchema = new mongoose.Schema({
   emailVerifyExpires: { type: Date, select: false },
   // Password reset
   passwordResetToken: { type: String, select: false },
-  passwordResetExpires: { type: Date, select: false }
+  passwordResetExpires: { type: Date, select: false },
+  preferences: { type: mongoose.Schema.Types.Mixed, default: {} }
 });
 const User = mongoose.model('User', userSchema);
 
@@ -674,6 +675,33 @@ function setupAuthentication() {
       });
     }
     res.json({ authenticated: false });
+  });
+
+  app.get('/api/auth/preferences', ensureAuthenticated, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id);
+      res.json({ preferences: user?.preferences || {} });
+    } catch (err) {
+      console.error('Fetch preferences error:', err);
+      res.status(500).json({ error: 'Failed to retrieve preferences.' });
+    }
+  });
+
+  app.post('/api/auth/preferences', ensureAuthenticated, async (req, res) => {
+    try {
+      const { preferences } = req.body;
+      const user = await User.findById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'User not found.' });
+      
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+      user.markModified('preferences');
+      await user.save();
+      
+      res.json({ success: true, preferences: user.preferences });
+    } catch (err) {
+      console.error('Save preferences error:', err);
+      res.status(500).json({ error: 'Failed to save preferences.' });
+    }
   });
 
   app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
