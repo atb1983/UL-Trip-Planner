@@ -15,8 +15,11 @@
       </h2>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
-
-      <div onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
+        <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
+        <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+      </div>
+      <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
     </div>
   </div>
 </div>

@@ -1,0 +1,795 @@
+<script>
+  /**
+   * Client_Modals.html
+   * Generic modal engine, menu handling, and interactive overlays.
+   */
+
+  function globalToggleGlobalMenu(event) {
+    if (event) event.stopPropagation();
+    const overlay = document.getElementById('global-menu-overlay');
+    if (overlay) {
+      const isOpening = overlay.classList.contains('hidden');
+      overlay.classList.toggle('hidden');
+      if (isOpening) {
+        if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
+        window.updateStorageUsageIndicator();
+        window.globalRefreshExcelStatus();
+      }
+    }
+  }
+  window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+
+  function globalHandleMenuAction(action) {
+    globalToggleGlobalMenu();
+    switch (action) {
+      case 'packwizard': globalOpenGearSheet(); break;
+      case 'astro':
+        globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
+        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
+        break;
+      case 'lunar':
+        globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
+        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
+        break;
+      case 'bucketList': globalOpenBucketListModal(); break;
+      case 'logicManager': globalOpenGearConfigurationDirect(); break;
+      case 'allGearManager': globalOpenAllGearManagerDirect(); break;
+      case 'plugins': globalOpenPluginsModal(); break;
+      case 'bmc': window.open('https://www.buymeacoffee.com/atb1983', '_blank'); break;
+      case 'map': window.globalOpenMap(); break;
+      case 'importCsv': window.globalStartImportFlow(); break;
+      case 'logout': window.globalLogout(); break;
+      case 'reset': 
+        globalClearCache();
+        window.globalLogout();
+        break;
+    }
+  }
+  window.globalHandleMenuAction = globalHandleMenuAction;
+
+  function globalOpenBucketListModal() {
+    globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
+    google.script.run.withSuccessHandler(html => {
+      if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST");
+    }).globalOpenBucketListModal();
+  }
+  window.globalOpenBucketListModal = globalOpenBucketListModal;
+
+  function globalOpenGearConfigurationDirect() {
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ GEAR LOGIC MANAGER", false);
+
+    // Apply full-screen styles to the modal
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
+    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+
+    // Small delay ensures the modal DOM is rendered before triggering the content loader
+    setTimeout(() => {
+      if (typeof loadGearLogicManager === 'function') {
+        loadGearLogicManager();
+      }
+    }, 50);
+  }
+  window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+
+  function globalOpenAllGearManagerDirect() {
+    if (typeof window.invalidateAllGearCache === 'function') {
+      window.invalidateAllGearCache();
+    }
+    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR CLOSET", false);
+
+    // Apply full-screen styles to the modal
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
+    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+
+    // Small delay ensures the modal DOM is rendered before triggering the content loader
+    setTimeout(() => {
+      if (typeof loadAllGearManager === 'function') {
+        loadAllGearManager();
+      }
+    }, 50);
+  }
+  window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
+
+  function globalShowWebAppModal(content, title, useIframe = true) {
+    const titleEl = document.getElementById('modal-title');
+    const bodyEl = document.getElementById('modal-body');
+    const overlayEl = document.getElementById('webapp-modal-overlay');
+
+    if (!titleEl || !bodyEl || !overlayEl) return;
+    titleEl.innerText = title || "System Dialog";
+
+    if (useIframe) {
+      const escaped = content.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+      bodyEl.innerHTML = `<iframe srcdoc="${escaped}" style="border:none; width:100%; height:650px;"></iframe>`;
+    } else {
+      bodyEl.innerHTML = content;
+    }
+    overlayEl.classList.remove('hidden');
+  }
+  window.globalShowWebAppModal = globalShowWebAppModal;
+
+  function globalCloseWebAppModal(needsRefresh = false) {
+    if (window._isNestedEditMode) {
+      window._isNestedEditMode = false;
+      const overlay = document.getElementById('webapp-modal-overlay');
+      if (overlay) overlay.style.zIndex = '';
+      
+      // Reload Gear Logic Manager in the background
+      if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
+      if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
+      return; // Keep overlay open with reloaded Logic Manager
+    }
+
+    document.getElementById('webapp-modal-overlay').classList.add('hidden');
+    document.getElementById('modal-body').innerHTML = '';
+
+    // Reset any full-screen style overrides
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    const mb = document.getElementById('modal-body');
+    if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
+    if (mb) { mb.style.maxHeight = ''; }
+
+    const step0 = document.getElementById('step-0');
+    if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
+      window.globalRefreshDashboardExtras();
+    }
+
+    if (needsRefresh) window.process(true);
+  }
+  window.globalCloseWebAppModal = globalCloseWebAppModal;
+  window.closeWebAppModal = globalCloseWebAppModal;
+
+  function globalShowModalLoading(titleText, messageText = "Loading...") {
+    document.getElementById('modal-title').innerText = titleText;
+    document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+  window.globalShowModalLoading = globalShowModalLoading;
+
+  function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+
+    modalTitle.innerText = title;
+    modalBody.innerHTML = `
+    <div style="text-align:center; padding: 30px 20px;">
+      <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
+      <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+      <div style="display: flex; gap: 15px;">
+        <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+      </div>
+    </div>
+  `;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  }
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
+
+  function globalShowCalendarAuthModal(authUrl, message) {
+    const authHtml = `
+    <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
+      <div style="font-size: 70px; margin-bottom: 30px;">🗓️</div>
+      <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
+      <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
+      <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+        <a href="${authUrl}" target="_blank" onclick="globalCloseWebAppModal()"
+           style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
+          GRANT ACCESS & SYNC →
+        </a>
+        <button onclick="globalCloseWebAppModal()" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
+      </div>
+    </div>`;
+    globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
+  }
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+
+  function globalLogout() {
+    if (!confirm("Are you sure you want to sign out?")) return;
+    
+    // Clear all local storage and IndexedDB
+    localStorage.clear();
+    try {
+      indexedDB.deleteDatabase('GearDataDB');
+    } catch (e) {
+      console.warn("Failed to delete IndexedDB:", e);
+    }
+    
+    // Call server logout endpoint
+    fetch('/api/auth/logout', { method: 'POST' })
+      .then(() => {
+        window.location.href = '/login.html';
+      })
+      .catch(err => {
+        console.error('Logout error:', err);
+        // Still redirect even if server call fails
+        window.location.href = '/login.html';
+      });
+  }
+  window.globalLogout = globalLogout;
+
+  function globalUpdateUserInfo() {
+    // Fetch user info from server
+    fetch('/api/auth/check')
+      .then(res => res.json())
+      .then(data => {
+        if (data.authenticated && data.user) {
+          const user = data.user;
+          const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          
+          // Update dashboard user info
+          const userInfoDisplay = document.getElementById('user-info-display');
+          const userAvatar = document.getElementById('user-avatar');
+          const userName = document.getElementById('user-name');
+          
+          if (userInfoDisplay) {
+            userInfoDisplay.style.display = 'flex';
+            if (userAvatar) userAvatar.textContent = initial;
+            if (userName) userName.textContent = user.displayName || user.username || 'User';
+          }
+          
+          // Update header user info (both setup and main headers)
+          document.querySelectorAll('.header-user-info-container').forEach(container => {
+            container.style.display = 'flex';
+            const avatar = container.querySelector('.header-user-avatar');
+            const name = container.querySelector('.header-user-name');
+            if (avatar) avatar.textContent = initial;
+            if (name) name.textContent = user.displayName || user.username || 'User';
+          });
+          const setupGear = document.getElementById('setup-header-gear');
+          if (setupGear) setupGear.style.display = 'none';
+          const mainGear = document.getElementById('main-header-gear');
+          if (mainGear) mainGear.style.display = 'none';
+          
+          // Update system options menu user info
+          const menuUserInfo = document.getElementById('menu-user-info');
+          const menuUserAvatar = document.getElementById('menu-user-avatar');
+          const menuUserName = document.getElementById('menu-user-name');
+          const menuUserEmail = document.getElementById('menu-user-email');
+          
+          if (menuUserInfo) {
+            menuUserInfo.style.display = 'block';
+            if (menuUserAvatar) menuUserAvatar.textContent = initial;
+            if (menuUserName) menuUserName.textContent = user.displayName || user.username || 'User';
+            if (menuUserEmail) menuUserEmail.textContent = user.email || '';
+          }
+          const adminSec = document.getElementById('menu-admin-section');
+          if (adminSec) {
+            adminSec.style.display = user.isDeveloper ? 'block' : 'none';
+          }
+          if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
+        }
+      })
+      .catch(err => console.error('Failed to fetch user info:', err));
+  }
+  window.globalUpdateUserInfo = globalUpdateUserInfo;
+
+  async function globalOpenProfileModal() {
+    globalToggleGlobalMenu();
+    globalShowModalLoading("👥 USER PROFILE", "Loading profile stats...");
+    
+    google.script.run
+      .withSuccessHandler(async stats => {
+        const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
+        const userName = document.getElementById('menu-user-name')?.textContent || 'User';
+        const userEmail = document.getElementById('menu-user-email')?.textContent || '';
+        const initial = userName.charAt(0).toUpperCase();
+
+        // Fetch verification status from /api/auth/check
+        let isEmailVerified = true;
+        let isGoogleUser = false;
+        try {
+          const checkRes = await fetch('/api/auth/check');
+          const checkData = await checkRes.json();
+          if (checkData.authenticated && checkData.user) {
+            isEmailVerified = checkData.user.isEmailVerified;
+            isGoogleUser = checkData.user.authType === 'google';
+          }
+        } catch(e) {}
+
+        const verificationBanner = isGoogleUser ? '' : (isEmailVerified
+          ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
+               <span>✅</span><span>Email verified</span>
+             </div>`
+          : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:rgba(241,196,15,0.08); border:1px solid rgba(241,196,15,0.3); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#f1c40f;">
+               <div style="display:flex; align-items:center; gap:8px; font-weight:600;"><span>✉️</span><span>Email not verified — check your inbox</span></div>
+               <button onclick="globalResendVerificationEmail(this)" style="background:rgba(241,196,15,0.15); border:1px solid rgba(241,196,15,0.4); color:#f1c40f; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:700; white-space:nowrap; transition:background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+                 Resend Email
+               </button>
+             </div>`);
+
+        const profileHtml = `
+          <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+            <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
+              <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: white;">
+                ${initial}
+              </div>
+              <div style="flex: 1; overflow: hidden;">
+                <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
+                <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+              </div>
+            </div>
+
+            ${verificationBanner}
+            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+                <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+                <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+                <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+                <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
+              </div>
+            </div>
+
+            <div style="margin-bottom: 25px;">
+              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
+                👥 ADVENTURE TEAM
+              </button>
+            </div>
+
+            <!-- Account Section -->
+            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
+            <div style="display: flex; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
+              <!-- Change Password Row -->
+              <div>
+                <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;">
+                  🔒 CHANGE PASSWORD
+                </button>
+                <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+                  <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+                  <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+                  <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                    Update Password
+                  </button>
+                  <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+                </div>
+              </div>
+
+              <!-- Sign Out Row -->
+              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+                🚪 SIGN OUT
+              </button>
+            </div>
+          </div>
+        `;
+        globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+      })
+      .withFailureHandler(err => {
+        globalShowWebAppModal(`<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load profile stats: ${err.message}</div>`, "👥 USER PROFILE", false);
+      })
+      .getUserProfileStats();
+  }
+  window.globalOpenProfileModal = globalOpenProfileModal;
+
+  function globalHandleProfileChangePassword() {
+    const oldPassword = document.getElementById('profile-old-password').value;
+    const newPassword = document.getElementById('profile-new-password').value;
+    const msgEl = document.getElementById('profile-pw-message');
+    const btn = document.getElementById('profile-save-pw-btn');
+
+    if (!oldPassword || !newPassword) {
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'Please fill out both fields.';
+      return;
+    }
+    if (newPassword.length < 6) {
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'New password must be at least 6 characters.';
+      return;
+    }
+
+    msgEl.style.color = '#888';
+    msgEl.textContent = 'Updating...';
+    btn.disabled = true;
+
+    fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword, newPassword })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        btn.disabled = false;
+        if (status === 200) {
+          msgEl.style.color = '#2ecc71';
+          msgEl.textContent = 'Password updated successfully!';
+          document.getElementById('profile-old-password').value = '';
+          document.getElementById('profile-new-password').value = '';
+        } else {
+          msgEl.style.color = '#ff7675';
+          msgEl.textContent = data.error || 'Failed to update password.';
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        msgEl.style.color = '#ff7675';
+        msgEl.textContent = 'Network error occurred.';
+        console.error(err);
+      });
+  }
+  window.globalHandleProfileChangePassword = globalHandleProfileChangePassword;
+
+  async function globalResendVerificationEmail(btn) {
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    try {
+      const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
+      const data = await res.json();
+      btn.textContent = '✓ Sent!';
+      btn.style.color = '#2ecc71';
+      btn.style.borderColor = 'rgba(46,204,113,0.4)';
+      setTimeout(() => {
+        btn.textContent = original;
+        btn.disabled = false;
+        btn.style.color = '#f1c40f';
+        btn.style.borderColor = 'rgba(241,196,15,0.4)';
+      }, 4000);
+    } catch(e) {
+      btn.textContent = 'Error';
+      btn.disabled = false;
+      setTimeout(() => { btn.textContent = original; }, 2000);
+    }
+  }
+  window.globalResendVerificationEmail = globalResendVerificationEmail;
+
+  function globalOpenPluginsModal() {
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    if (mc) mc.style.maxWidth = '850px';
+
+    google.script.run
+      .withSuccessHandler(tiers => {
+        renderPluginsModalWithTiers(tiers || {});
+      })
+      .withFailureHandler(err => {
+        console.warn("Failed to load plugin tiers, falling back to defaults:", err);
+        renderPluginsModalWithTiers({
+          celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
+          insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
+          locations: 'pro', packwizard: 'pro', mock: 'pro', history: 'basic',
+          weather: 'basic'
+        });
+      })
+      .getPluginTiers();
+  }
+  window.globalOpenPluginsModal = globalOpenPluginsModal;
+
+  function renderPluginsModalWithTiers(tiers) {
+    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
+    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
+    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const insights = localStorage.getItem('plugin_insights') !== 'false';
+    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    const sky = localStorage.getItem('plugin_sky') !== 'false';
+    const tips = localStorage.getItem('plugin_tips') !== 'false';
+    const locations = localStorage.getItem('plugin_locations') !== 'false';
+    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
+    const mock = localStorage.getItem('plugin_mock') !== 'false';
+    const history = localStorage.getItem('plugin_history') !== 'false';
+    const weather = localStorage.getItem('plugin_weather') !== 'false';
+
+    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+    const actHike = localStorage.getItem('activity_Hike') !== 'false';
+    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+    const actRun = localStorage.getItem('activity_Run') !== 'false';
+
+    const renderPluginCard = (id, label, icon, desc, isChecked) => {
+      const tier = tiers[id] || 'basic';
+      const isPro = tier === 'pro';
+      const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
+      const badgeText = isPro ? 'PRO' : 'BASIC';
+      return `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.2s;">
+        <div style="display: flex; align-items: start; gap: 12px;">
+          <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">${icon}</div>
+          <div style="flex: 1;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 14px; font-weight: 800; color: #fff;">${label}</span>
+              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>
+            </div>
+            <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
+          </div>
+          <div style="position: relative; display: inline-block;">
+            <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
+          </div>
+        </div>
+      </div>
+      `;
+    };
+
+    const htmlContent = `
+      <div style="padding: 10px 20px; color: #fff;">
+        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
+        
+        <!-- SECTION 1: SYSTEM ACTIONS & UTILITIES -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📌 SYSTEM ACTIONS & UTILITIES</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
+          ${renderPluginCard('celestial', 'Celestial Outlook', '🔭', 'Scan future celestial events and lunar tracking details.', celestial)}
+          ${renderPluginCard('lunar', 'Lunar Forecast', '🌙', 'Access moon phases, orbital data, and night-hike advisories.', lunar)}
+          ${renderPluginCard('inspiration', 'Inspiration Card', '🚀', 'Discover suggested hikes, nearby landmarks, and trip ideas.', inspiration)}
+        </div>
+
+        <!-- SECTION 2: SETUP & COMPATIBILITY -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #f1c40f; text-transform: uppercase; letter-spacing: 1px;">🛠️ SETUP & COMPATIBILITY</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
+          ${renderPluginCard('locations', 'Saved Locations', '🌟', 'Manage your saved locations database and explore nearby coordinates.', locations)}
+          ${renderPluginCard('packwizard', 'Packwizard Sync', '🧙‍♂️', 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', packwizard)}
+          ${renderPluginCard('mock', 'Scenario Mocking', '🧪', 'Enable sandbox environment mocking and weather scenario simulation triggers.', mock)}
+          ${renderPluginCard('history', 'Trip & Search History', '📜', 'Enable tracking of recent coordinates search history and archived trip log history.', history)}
+
+          <!-- The 4 Activities Sub-control -->
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
+            <div style="display: flex; align-items: start; gap: 12px;">
+              <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
+              <div style="flex: 1;">
+                <div style="font-size: 14px; font-weight: 800; color: #fff;">Setup Activities</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
+              </div>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Walk" ${actWalk ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚶 Walk
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Hike" ${actHike ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏔️ Hike
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Cycle" ${actCycle ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚴 Cycle
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Run" ${actRun ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏃 Run
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: TRIP BRIEFING CARDS -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #e74c3c; text-transform: uppercase; letter-spacing: 1px;">📋 TRIP BRIEFING CARDS</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+          ${renderPluginCard('weather', 'Detailed Forecast', '🌤️', 'Hourly atmospheric conditions, solar data, and wind tracking.', weather)}
+          ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
+          ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
+          ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
+          ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
+          ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
+        </div>
+
+        <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px;">
+          Save Plugin Settings
+        </button>
+      </div>
+    `;
+    globalShowWebAppModal(htmlContent, "🧩 SYSTEM PLUGINS", false);
+  }
+  window.globalOpenPluginsModal = globalOpenPluginsModal;
+
+  function globalSavePlugins() {
+    const actWalk = document.getElementById('act-Walk').checked;
+    const actHike = document.getElementById('act-Hike').checked;
+    const actCycle = document.getElementById('act-Cycle').checked;
+    const actRun = document.getElementById('act-Run').checked;
+
+    if (!actWalk && !actHike && !actCycle && !actRun) {
+      alert("⚠️ You must enable at least one activity option!");
+      return;
+    }
+
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather'];
+    const preferences = {};
+    plugins.forEach(p => {
+      const el = document.getElementById(`plugin-${p}`);
+      if (el) {
+        localStorage.setItem(`plugin_${p}`, el.checked);
+        preferences[`plugin_${p}`] = el.checked;
+      }
+    });
+
+    localStorage.setItem('activity_Walk', actWalk);
+    localStorage.setItem('activity_Hike', actHike);
+    localStorage.setItem('activity_Cycle', actCycle);
+    localStorage.setItem('activity_Run', actRun);
+
+    preferences['activity_Walk'] = actWalk;
+    preferences['activity_Hike'] = actHike;
+    preferences['activity_Cycle'] = actCycle;
+    preferences['activity_Run'] = actRun;
+
+    // Save to database
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to persist plugin preferences to database:", err));
+
+    globalCloseWebAppModal();
+    globalApplyPlugins();
+    globalShowToast("Plugin configurations synchronized!");
+    
+    if (typeof lastApiResult !== 'undefined' && lastApiResult) {
+      globalDraw(lastApiResult);
+    } else {
+      window.location.reload();
+    }
+  }
+  window.globalSavePlugins = globalSavePlugins;
+
+  function globalSyncUserPreferences() {
+    fetch('/api/auth/preferences')
+      .then(res => res.json())
+      .then(data => {
+        if (data.preferences) {
+          Object.keys(data.preferences).forEach(key => {
+            localStorage.setItem(key, data.preferences[key]);
+          });
+          if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
+        }
+      })
+      .catch(err => console.error("Failed to sync preferences:", err));
+  }
+  window.globalSyncUserPreferences = globalSyncUserPreferences;
+
+  function globalApplyPlugins() {
+    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
+    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
+    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const insights = localStorage.getItem('plugin_insights') !== 'false';
+    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    const sky = localStorage.getItem('plugin_sky') !== 'false';
+    const tips = localStorage.getItem('plugin_tips') !== 'false';
+    const locations = localStorage.getItem('plugin_locations') !== 'false';
+    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
+    const mock = localStorage.getItem('plugin_mock') !== 'false';
+    const history = localStorage.getItem('plugin_history') !== 'false';
+    const weather = localStorage.getItem('plugin_weather') !== 'false';
+
+    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+    const actHike = localStorage.getItem('activity_Hike') !== 'false';
+    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+    const actRun = localStorage.getItem('activity_Run') !== 'false';
+
+    const menuList = document.querySelector('.menu-list');
+    if (menuList) {
+      const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
+      if (astroBtn) astroBtn.style.display = celestial ? 'flex' : 'none';
+      
+      const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
+      if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
+
+      const envSec = document.getElementById('menu-environment-section');
+      if (envSec) {
+        envSec.style.display = (celestial || lunar) ? 'block' : 'none';
+      }
+
+      const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
+      if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
+    }
+
+    const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
+    if (inspCard) {
+      const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
+      parentCard.style.display = inspiration ? 'block' : 'none';
+    }
+    
+    const actOpts = document.getElementById('activity-opts');
+    const actLabel = actOpts ? actOpts.previousElementSibling : null;
+    const walkOpt = actOpts ? actOpts.querySelector('[data-value^="Walk"]') : null;
+    const hikeOpt = actOpts ? actOpts.querySelector('[data-value^="Hiking"]') : null;
+    const cycleOpt = actOpts ? actOpts.querySelector('[data-value^="Cycling"]') : null;
+    const runOpt = actOpts ? actOpts.querySelector('[data-value^="Running"]') : null;
+
+    if (walkOpt) walkOpt.style.display = actWalk ? 'flex' : 'none';
+    if (hikeOpt) hikeOpt.style.display = actHike ? 'flex' : 'none';
+    if (cycleOpt) cycleOpt.style.display = actCycle ? 'flex' : 'none';
+    if (runOpt) runOpt.style.display = actRun ? 'flex' : 'none';
+
+    const actSelect = document.getElementById('act-in');
+    if (actSelect) {
+      Array.from(actSelect.options).forEach(opt => {
+        if (opt.value.startsWith('Walk')) opt.disabled = !actWalk;
+        if (opt.value.startsWith('Hiking')) opt.disabled = !actHike;
+        if (opt.value.startsWith('Cycling')) opt.disabled = !actCycle;
+        if (opt.value.startsWith('Running')) opt.disabled = !actRun;
+      });
+      if (actSelect.selectedOptions[0]?.disabled) {
+        const firstEnabled = Array.from(actSelect.options).find(o => !o.disabled);
+        if (firstEnabled) {
+          actSelect.value = firstEnabled.value;
+          if (typeof globalSetActivity === 'function') globalSetActivity(firstEnabled.value);
+        }
+      }
+    }
+
+    const showActivitiesSection = (actWalk || actHike || actCycle || actRun);
+    if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
+    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
+
+    const insightsCard = document.getElementById('insight-card-placeholder') || document.getElementById('insight-card-id');
+    if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
+
+    const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
+    if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
+
+    const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
+    if (pitchCard) pitchCard.style.display = pitch ? 'block' : 'none';
+
+    const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
+    if (skyCard) skyCard.style.display = sky ? 'block' : 'none';
+
+    const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
+    if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+
+    const weatherCard = document.getElementById('weather-card-placeholder') || document.getElementById('weather-card-id');
+    if (weatherCard) weatherCard.style.display = weather ? 'block' : 'none';
+
+    const savedLocationsCard = document.getElementById('dashboard-saved-locations-card');
+    if (savedLocationsCard) savedLocationsCard.style.display = locations ? 'flex' : 'none';
+    
+    const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
+    if (mgmtGrid) {
+      mgmtGrid.style.display = 'grid';
+      mgmtGrid.style.gridTemplateColumns = locations ? '1fr 1fr' : '1fr';
+      mgmtGrid.style.maxWidth = locations ? '480px' : '240px';
+    }
+
+    const step1Btn = document.getElementById('step1-saved-locations-btn');
+    if (step1Btn) {
+      step1Btn.style.display = locations ? 'flex' : 'none';
+    }
+
+    const pwGroup = document.getElementById('gear-manager-pw-sync-group');
+    if (pwGroup) {
+      pwGroup.style.display = packwizard ? 'block' : 'none';
+    }
+
+    const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
+    if (mockOptBtn) mockOptBtn.style.display = mock ? '' : 'none';
+
+    const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
+    if (mockSelectOpt) mockSelectOpt.disabled = !mock;
+
+    if (!mock) {
+      const logicIn = document.getElementById('logic-in');
+      if (logicIn && logicIn.value === 'mock') {
+        logicIn.value = 'live';
+        if (typeof globalSetForecastSource === 'function') {
+          globalSetForecastSource('live');
+        }
+      }
+    }
+
+    const dashboardHistoryBtn = document.getElementById('dashboard-history-btn');
+    if (dashboardHistoryBtn) {
+      if (history) {
+        dashboardHistoryBtn.style.display = '';
+      } else {
+        dashboardHistoryBtn.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    const recentLocations = document.getElementById('recent-locations');
+    if (recentLocations) {
+      if (!history) {
+        recentLocations.classList.add('hidden');
+        recentLocations.innerHTML = '';
+      }
+    }
+  }
+  window.globalApplyPlugins = globalApplyPlugins;
+</script>

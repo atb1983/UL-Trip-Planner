@@ -369,7 +369,7 @@ const SituationReportPresenter = {
           maxForecastAlertSeverity: context.maxForecastAlertSeverity,
           generalAlerts: context.generalAlerts, // Corrected from intel to context
           forecastAlerts: context.forecastAlerts, // Corrected from intel to context
-          forecastSummary: context.forecastSummary, // This line is unchanged, but included for context in the diff.
+          forecastSummary: context.forecastSummary,
           showPlanningTools: true, // Explicitly enable planning tools on the dashboard
           isPlanAvailable: true, // Signal to client that a valid plan exists for download
           daySummary: context.forecastSummary.hasHazard ? (context.forecastSummary.hazardList || "").replace(/\n/g, '<br>') : 'Stable atmospheric conditions predicted for the mission window.',

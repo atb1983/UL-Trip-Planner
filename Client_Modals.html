@@ -232,16 +232,18 @@
             if (userName) userName.textContent = user.displayName || user.username || 'User';
           }
           
-          // Update setup header user info
-          const headerUserInfo = document.getElementById('header-user-info');
-          const headerUserAvatar = document.getElementById('header-user-avatar');
-          const headerUserName = document.getElementById('header-user-name');
-          
-          if (headerUserInfo) {
-            headerUserInfo.style.display = 'flex';
-            if (headerUserAvatar) headerUserAvatar.textContent = initial;
-            if (headerUserName) headerUserName.textContent = user.displayName || user.username || 'User';
-          }
+          // Update header user info (both setup and main headers)
+          document.querySelectorAll('.header-user-info-container').forEach(container => {
+            container.style.display = 'flex';
+            const avatar = container.querySelector('.header-user-avatar');
+            const name = container.querySelector('.header-user-name');
+            if (avatar) avatar.textContent = initial;
+            if (name) name.textContent = user.displayName || user.username || 'User';
+          });
+          const setupGear = document.getElementById('setup-header-gear');
+          if (setupGear) setupGear.style.display = 'none';
+          const mainGear = document.getElementById('main-header-gear');
+          if (mainGear) mainGear.style.display = 'none';
           
           // Update system options menu user info
           const menuUserInfo = document.getElementById('menu-user-info');
@@ -271,7 +273,7 @@
     globalShowModalLoading("👥 USER PROFILE", "Loading profile stats...");
     
     google.script.run
-      .withSuccessHandler(stats => {
+      .withSuccessHandler(async stats => {
         const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
         const userName = document.getElementById('menu-user-name')?.textContent || 'User';
         const userEmail = document.getElementById('menu-user-email')?.textContent || '';
@@ -449,6 +451,24 @@
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '850px';
 
+    google.script.run
+      .withSuccessHandler(tiers => {
+        renderPluginsModalWithTiers(tiers || {});
+      })
+      .withFailureHandler(err => {
+        console.warn("Failed to load plugin tiers, falling back to defaults:", err);
+        renderPluginsModalWithTiers({
+          celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
+          insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
+          locations: 'pro', packwizard: 'pro', mock: 'pro', history: 'basic',
+          weather: 'basic'
+        });
+      })
+      .getPluginTiers();
+  }
+  window.globalOpenPluginsModal = globalOpenPluginsModal;
+
+  function renderPluginsModalWithTiers(tiers) {
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';
     const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
@@ -461,17 +481,27 @@
     const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
+    const weather = localStorage.getItem('plugin_weather') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
     const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
     const actRun = localStorage.getItem('activity_Run') !== 'false';
-        const renderPluginCard = (id, label, icon, desc, isChecked) => `
+
+    const renderPluginCard = (id, label, icon, desc, isChecked) => {
+      const tier = tiers[id] || 'basic';
+      const isPro = tier === 'pro';
+      const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
+      const badgeText = isPro ? 'PRO' : 'BASIC';
+      return `
       <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.2s;">
         <div style="display: flex; align-items: start; gap: 12px;">
           <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">${icon}</div>
           <div style="flex: 1;">
-            <div style="font-size: 14px; font-weight: 800; color: #fff;">${label}</div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 14px; font-weight: 800; color: #fff;">${label}</span>
+              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>
+            </div>
             <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
           </div>
           <div style="position: relative; display: inline-block;">
@@ -479,7 +509,8 @@
           </div>
         </div>
       </div>
-    `;
+      `;
+    };
 
     const htmlContent = `
       <div style="padding: 10px 20px; color: #fff;">
@@ -531,6 +562,7 @@
         <!-- SECTION 3: TRIP BRIEFING CARDS -->
         <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #e74c3c; text-transform: uppercase; letter-spacing: 1px;">📋 TRIP BRIEFING CARDS</h4>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+          ${renderPluginCard('weather', 'Detailed Forecast', '🌤️', 'Hourly atmospheric conditions, solar data, and wind tracking.', weather)}
           ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
           ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
           ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
@@ -558,7 +590,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -625,6 +657,7 @@
     const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
+    const weather = localStorage.getItem('plugin_weather') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -701,6 +734,9 @@
 
     const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
     if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+
+    const weatherCard = document.getElementById('weather-card-placeholder') || document.getElementById('weather-card-id');
+    if (weatherCard) weatherCard.style.display = weather ? 'block' : 'none';
 
     const savedLocationsCard = document.getElementById('dashboard-saved-locations-card');
     if (savedLocationsCard) savedLocationsCard.style.display = locations ? 'flex' : 'none';

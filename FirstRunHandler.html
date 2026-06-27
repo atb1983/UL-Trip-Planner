@@ -57,24 +57,25 @@ window.globalSetPresetMode = function(mode) {
 
 const applySelectedPreset = () => {
   const isPro = selectedPreset === 'pro';
-  const preferences = {
-    plugin_celestial: isPro ? 'true' : 'false',
-    plugin_lunar: isPro ? 'true' : 'false',
-    plugin_inspiration: isPro ? 'true' : 'false',
-    plugin_trends: 'true',
-    plugin_insights: 'true',
-    plugin_pitch: isPro ? 'true' : 'false',
-    plugin_sky: isPro ? 'true' : 'false',
-    plugin_tips: 'true',
-    plugin_locations: isPro ? 'true' : 'false',
-    plugin_packwizard: isPro ? 'true' : 'false',
-    plugin_mock: isPro ? 'true' : 'false',
-    plugin_history: 'true',
-    activity_Walk: 'true',
-    activity_Hike: 'true',
-    activity_Cycle: 'true',
-    activity_Run: 'true'
-  };
+    const preferences = {
+      plugin_celestial: isPro ? 'true' : 'false',
+      plugin_lunar: isPro ? 'true' : 'false',
+      plugin_inspiration: isPro ? 'true' : 'false',
+      plugin_trends: 'true',
+      plugin_insights: 'true',
+      plugin_pitch: isPro ? 'true' : 'false',
+      plugin_sky: isPro ? 'true' : 'false',
+      plugin_tips: 'true',
+      plugin_locations: isPro ? 'true' : 'false',
+      plugin_packwizard: isPro ? 'true' : 'false',
+      plugin_mock: isPro ? 'true' : 'false',
+      plugin_history: 'true',
+      plugin_weather: 'true',
+      activity_Walk: 'true',
+      activity_Hike: 'true',
+      activity_Cycle: 'true',
+      activity_Run: 'true'
+    };
 
   Object.keys(preferences).forEach(k => {
     localStorage.setItem(k, preferences[k]);
@@ -251,6 +252,7 @@ function showImportSampleDataDialog() {
       plugin_packwizard: isPro ? 'true' : 'false',
       plugin_mock: isPro ? 'true' : 'false',
       plugin_history: 'true', // History enabled in both
+      plugin_weather: 'true',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',

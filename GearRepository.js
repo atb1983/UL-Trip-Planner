@@ -495,6 +495,75 @@ class GearRepository {
     return { success: true };
   }
 
+  addGearItem(newItem) {
+    let rows = this.getMasterGearValues();
+    if (!rows || rows.length < 1) {
+      rows = [["brand", "category", "description", "imageUrl", "item", "listSubtitle", "listTitle", "markedAsWeightType", "price", "quantity", "unit", "url", "bestForTemp", "bestForActivity", "weight", "tags"]];
+    }
+
+    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    const findIdxOrCreate = (keys, defaultHeaderName) => {
+      for (const k of keys) {
+        const exactIdx = headers.indexOf(k);
+        if (exactIdx !== -1) return exactIdx;
+      }
+      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      if (idx !== -1) return idx;
+      headers.push(defaultHeaderName);
+      rows[0].push(defaultHeaderName);
+      return headers.length - 1;
+    };
+
+    const idxBrand = findIdxOrCreate(["brand"], "brand");
+    const idxCategory = findIdxOrCreate(["category"], "category");
+    const idxDescription = findIdxOrCreate(["description", "desc"], "description");
+    const idxImageUrl = findIdxOrCreate(["imageurl", "imageUrl", "img"], "imageUrl");
+    const idxItem = findIdxOrCreate(["item", "name"], "item");
+    const idxListSubtitle = findIdxOrCreate(["listsubtitle", "listSubtitle", "displayname", "display"], "listSubtitle");
+    const idxListTitle = findIdxOrCreate(["listtitle", "listTitle"], "listTitle");
+    const idxMarkedAsWeightType = findIdxOrCreate(["markedasweighttype", "markedAsWeightType"], "markedAsWeightType");
+    const idxPrice = findIdxOrCreate(["price"], "price");
+    const idxQuantity = findIdxOrCreate(["quantity"], "quantity");
+    const idxUnit = findIdxOrCreate(["unit"], "unit");
+    const idxUrl = findIdxOrCreate(["url"], "url");
+    const idxBestForTemp = findIdxOrCreate(["bestfortemp", "bestForTemp", "temperature"], "bestForTemp");
+    const idxBestForActivity = findIdxOrCreate(["bestforactivity", "bestForActivity", "activity"], "bestForActivity");
+    const idxWeight = findIdxOrCreate(["weight"], "weight");
+    const idxTags = findIdxOrCreate(["tags", "tag"], "tags");
+
+    // Check duplicate
+    const newName = (newItem.item || newItem.name || "").toString().trim();
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const rowName = (row[idxItem] || "").toString().trim();
+      if (rowName.toLowerCase() === newName.toLowerCase()) {
+        throw new Error("An item with this name already exists in your Gear Closet.");
+      }
+    }
+
+    const newRow = new Array(headers.length).fill("");
+    newRow[idxBrand] = newItem.brand || "";
+    newRow[idxCategory] = newItem.category || "";
+    newRow[idxDescription] = newItem.description || newItem.desc || "";
+    newRow[idxImageUrl] = newItem.imageUrl || newItem.imgUrl || "";
+    newRow[idxItem] = newName;
+    newRow[idxListSubtitle] = newItem.listSubtitle || newItem.displayName || "";
+    newRow[idxListTitle] = newItem.listTitle || "";
+    newRow[idxMarkedAsWeightType] = newItem.markedAsWeightType !== undefined ? newItem.markedAsWeightType : (newItem.isWorn ? 1 : (newItem.isConsumable ? 2 : 0));
+    newRow[idxPrice] = newItem.price || "";
+    newRow[idxQuantity] = newItem.quantity !== undefined ? newItem.quantity : 1;
+    newRow[idxUnit] = newItem.unit || "g";
+    newRow[idxUrl] = newItem.url || "";
+    newRow[idxBestForTemp] = newItem.bestForTemp || "any";
+    newRow[idxBestForActivity] = newItem.bestForActivity || "any";
+    newRow[idxWeight] = newItem.weight || 0;
+    newRow[idxTags] = Array.isArray(newItem.tags) ? newItem.tags.join(", ") : (newItem.tags || "");
+
+    rows.push(newRow);
+    this.seedCategory("Master Gear", rows);
+    return { success: true };
+  }
+
   bulkModifyGear(itemNames, action) {
     let rows = this.getMasterGearValues();
     if (!rows || rows.length < 1) throw new Error("Master Gear not found.");

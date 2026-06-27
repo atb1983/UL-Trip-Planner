@@ -1,0 +1,1423 @@
+<div class="header">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
+      <div onclick="globalReturnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+        <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
+      </div>
+      <div id="btn-replan-header" onclick="globalBackToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
+        <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
+      </div>
+    </div>
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+      <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
+        <span id="out-location-name"></span>
+        <span id="out-location-weather"></span>
+      </h2>
+    </div>
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
+      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
+        <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
+        <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+      </div>
+      <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+    </div>
+  </div>
+</div>
+<input type="hidden" id="city-id-store">
+<div id="out-update-info" class="hidden" style="font-size: 10px; opacity: 0.7; margin-top: 2px; text-align: center;"></div>
+
+<script>
+  (function() {
+    const el = document.getElementById('out-update-info');
+    if (!el) return;
+    // Reactive visibility: Hide the container if it has no content (not stale)
+    const syncVisibility = () => { el.classList.toggle('hidden', !el.innerText.trim()); };
+    const observer = new MutationObserver(syncVisibility);
+    observer.observe(el, { childList: true, characterData: true, subtree: true });
+    syncVisibility(); // Initial check
+  })();
+</script>
+<script>
+// LiveEditor – simplified toolbar (no drag & drop)
+(function() {
+  document.addEventListener('DOMContentLoaded', initLiveEditor);
+  function initLiveEditor() {
+    const liveEls = document.querySelectorAll('[data-live-edit="true"]');
+    liveEls.forEach(el => {
+      if (getComputedStyle(el).position === 'static' || !getComputedStyle(el).position) {
+        el.style.position = 'relative';
+      }
+      if (!el.querySelector('.live-toolbar')) {
+        const toolbar = document.createElement('div');
+        toolbar.className = 'live-toolbar';
+        toolbar.innerHTML = `
+          <button class="toolbar-btn" title="Add" onclick="liveAdd(this)">➕</button>
+          <button class="toolbar-btn" title="Edit" onclick="liveEdit(this)">✏️</button>
+          <button class="toolbar-btn" title="Delete" onclick="liveDelete(this)">🗑️</button>
+        `;
+        el.appendChild(toolbar);
+      }
+    });
+  }
+  window.liveAdd = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    const type = prompt('Enter element type (e.g., div, p, img)');
+    if (!type) return;
+    const newEl = document.createElement(type);
+    if (type.toLowerCase() === 'img') {
+      const src = prompt('Image URL:');
+      if (src) newEl.src = src;
+      newEl.alt = 'New Image';
+    } else {
+      newEl.textContent = 'New ' + type;
+    }
+    newEl.classList.add('editable');
+    container.appendChild(newEl);
+  };
+  window.liveEdit = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    container.querySelectorAll('.editable').forEach(el => {
+      el.setAttribute('contenteditable', 'true');
+      if (!document.activeElement || document.activeElement === document.body) {
+        el.focus();
+      }
+    });
+  };
+  window.liveDelete = function(btn) {
+    if (confirm('Delete this block?')) {
+      const target = btn.closest('[data-live-edit="true"]');
+      if (target) target.remove();
+    }
+  };
+})();
+</script>
+
+<style>
+  #out-location-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #out-location-weather {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+  }
+</style>
+
+<div id="main-content-wrapper">
+  <!-- Infrastructure -->
+  <div class="mission-stepper" id="mission-progress-bar">
+  <div class="mission-step active" id="mstep-briefing" onclick="globalSwitchMainTab('briefing')" data-icon="📡">
+    <div class="step-circle">📡</div>
+    <span class="step-label" data-base-label="Briefing">Briefing</span>
+  </div>
+  <div class="mission-step-line" id="mline-1"></div>
+  <div class="mission-step" id="mstep-gear" onclick="globalSwitchMainTab('gear')" data-icon="🎒">
+    <div class="step-circle">🎒</div>
+    <span class="step-label" data-base-label="Gear">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
+  </div>
+  <div class="mission-step-line" id="mline-2"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-summary" onclick="globalSwitchMainTab('summary')" data-icon="🛰️">
+    <div class="step-circle">🛰️</div>
+    <span class="step-label" data-base-label="Set">Set 🔒</span>
+  </div>
+  <div class="mission-step-line" id="mline-3"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-journal" onclick="globalSwitchMainTab('journal')" data-icon="📓">
+    <div class="step-circle">📓</div>
+    <span class="step-label" data-base-label="Journal">Journal 🔒</span>
+  </div>
+  <div class="mission-step-line" id="mline-4"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-completed" onclick="globalSwitchMainTab('completed')" data-icon="🏆">
+    <div class="step-circle">🏆</div>
+    <span class="step-label" data-base-label="Done">Done 🔒</span>
+  </div>
+</div>
+
+  <!-- Tab Contents -->
+  <div id="view-briefing-tab" class="result-tab-content">
+  <div id="out-status"></div>
+
+  <!-- Stale Data Refresh Notice for Briefing Tab -->
+  <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
+    <div style="font-size: 20px;">⏳</div>
+    <div style="flex: 1;">
+      <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+      <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+    </div>
+    <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+  </div>
+
+  <div id="out-briefing" style="position: relative;"></div>
+  <div id="out-briefing-grid" class="briefing-sections-grid"></div>
+
+  <button class="btn-primary next-step-btn" id="btn-check-gear" onclick="globalSwitchMainTab('gear')">
+    🎒 CHECK YOUR GEAR →
+  </button>
+</div>
+  <div id="view-gear-tab" class="result-tab-content hidden" style="position: relative;">
+  <div id="gear-tab-ready-status" style="margin-bottom: 15px;"></div>
+  <div onclick="globalShowGearConfigModal()" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 14px; z-index: 5;" title="Config Gear Weights">⚙️</div>
+  
+  <div class="card" style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.3); padding: 16px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+    <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">🧳Trip Loadout System</div>
+    <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
+      <div class="option-opt has-tooltip" data-value="comfort" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_COMFORT, true)"><span>🧳</span>Comfort
+        <div class="custom-tooltip" style="width: 180px;">Standard setup with higher safety margins.</div>
+      </div>
+      <div class="option-opt has-tooltip" data-value="ultralight" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_ULTRALIGHT, true)"><span>🪶</span>Ultralight
+        <div class="custom-tooltip" style="width: 180px;">Minimalist setup. Requires experience and stable conditions.</div>
+      </div>
+    </div>
+    <div id="loadout-mini-loader" class="mini-spinner hidden"></div>
+  </div>
+  <input type="hidden" id="sleep-mode-in" value="comfort">
+
+  <div id="out-gear-summary"></div>
+  <div id="ul-goal-info" class="ul-goal-tag" style="display:none; margin: 10px 0 15px 0; text-align:center;"></div>
+  
+  <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🧥 Clothing</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+        <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-cloth"></div>
+  </div>
+
+  <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🐾 Pet Gear</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-dog"></div>
+  </div>
+  
+  <div id="trip-ready-indicator" class="card hidden" style="text-align: center; padding: 30px 20px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(46, 204, 113, 0.3); margin-bottom: 15px; border-radius: 12px;">
+    <h3 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">🚀 READY TO GO</h3>
+    <p style="color: #eee; font-size: 14px;">All your gear is ready. Have a great adventure!</p>
+  </div>
+
+  <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
+    <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🛌 Sleep System</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-sleep"></div>
+  </div>
+
+  <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>💧 Nutrition & Hydration</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-nutrition-icon" class="pack-icon pack-all" data-section-id="nutrition" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+      </span>
+    </h3>
+    <div id="out-nutrition"></div>
+  </div>
+
+  <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>📦 ESSENTIALS & EXTRAS</span>
+      <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
+        <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+        <span onclick="globalOpenUnifiedGearDialog(event, null, 'create', 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; margin-right: 5px;" title="Add custom item">✚</span>
+        <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items">🎒</span>
+      </span>
+    </h3>
+    <div id="checklist-container" style="margin-top: 15px;"></div>
+    <div id="custom-items-container"></div>
+    <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
+  </div>
+  
+  <button id="btn-mission-ready" class="next-step-btn" onclick="globalEnterMissionReadyMode()" style="margin-bottom: 20px;">
+    🚀 ALL SET: START ADVENTURE
+  </button>
+
+  <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div>
+  <?!= include('Component_PackingDashboard'); ?>
+</div>
+  <div id="view-summary-tab" class="result-tab-content hidden">
+  <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); background-image: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80');">
+     <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
+     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">ADVENTURE TIME</h2>
+     <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+       <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+      </div>
+      <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
+        <span id="summary-location-name"></span>
+        <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
+        <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
+     </div>
+     <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
+     <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
+       <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;" title="Unlock gear">🔓</button>
+       <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;" title="Add to Calendar">🗓️</button>
+     </div>
+     <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
+       <button onclick="globalDownloadTripSummary(event)" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 EXPORT TRIP</button>
+       <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
+     </div>
+  </div>
+</div>
+  <div id="view-journal-tab" class="result-tab-content hidden" style="position: relative;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
+    <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📓 TRIP JOURNAL</h3>
+  </div>
+  <div id="trip-notes-panel"></div>
+</div>
+  <div id="view-completed-tab" class="result-tab-content hidden">
+  <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
+     <div style="margin-bottom: 20px; animation: pulse-success 2s infinite;">
+       <div id="done-trophy-emoji" style="font-size: 64px; display: inline-block;">🏆</div>
+     </div>
+     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP COMPLETED</h2>
+     <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete.</p>
+     <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
+       <button onclick="globalDownloadTripSummary(event)" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 DOWNLOAD FINAL REPORT</button>
+       <button onclick="globalReturnToDashboard()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; height: 55px;">🏠 RETURN TO DASHBOARD</button>
+     </div>
+  </div>
+</div>
+
+  <!-- Hidden Component Storage (Shared across SIT-REP tabs) -->
+  <div id="hidden-component-container" class="hidden">
+    <details class="sit-rep-details" id="insight-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="insight-icon-grid" class="summary-icon">🛡️</span>
+      <b id="insight-title">TRIP INSIGHTS</b>
+      <div id="insight-badges" class="summary-badges-container"></div>
+
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 10px;">
+    <div class="insight-group timeline-group">
+      <h5 class="insight-section-header"><span>📍</span> Timeline</h5>
+      <div id="tactical-timeline-injection"></div>
+    </div>
+    <!-- NEW: Celestial Events Section -->
+    <div class="insight-group celestial-events-group">
+      <h5 class="insight-section-header">🌌 Celestial Events</h5>
+      <div id="tactical-astro-injection"></div>
+    </div>
+    <!-- Full Visibility Content (including header and group) will be injected here -->
+    <div id="tactical-visibility-full-injection"></div>
+    <div class="insight-group gear-logic-group">
+      <h5 class="insight-section-header">🎒 Gear Guide</h5>
+      <div id="tactical-gear-logic-injection"></div>
+    </div>
+    <div class="insight-group nutrition-hydration-group">
+      <h5 class="insight-section-header">🍎 Nutrition & Hydration</h5>
+      <div id="tactical-nutrition-injection"></div>
+    </div>
+  </div>
+
+  <style>
+    #insight-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1759167625071-069dc252702f?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(26,26,26,0.3) 0%, rgba(10,10,10,0.85) 100%), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #e74c3c;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+    }
+    #insight-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
+      min-height: auto;
+    }
+
+    #insight-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #insight-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #insight-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #insight-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(231, 76, 60, 0.3);
+    }
+    #insight-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(-5deg);
+      filter: drop-shadow(0 0 10px rgba(231, 76, 60, 0.6));
+    }
+
+    #insight-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #insight-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #insight-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #insight-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #insight-card-id[open] .summary-snapshot { margin-left: auto; }
+    #insight-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+    }
+    #insight-card-id[open] .summary-status { margin-left: 8px; }
+
+    /* Summary Badges Styling */
+    .summary-badges-container {
+      display: flex;
+      gap: 6px;
+      margin-left: 10px;
+      transition: opacity 0.3s ease;
+    }
+    #insight-card-id[open] .summary-badges-container { opacity: 0; pointer-events: none; }
+    
+    .summary-badge-pill {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-alert { color: #ff7675; border-color: rgba(255, 118, 117, 0.3); }
+    .badge-event { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
+
+    /* Mission Health Bar */
+    .mission-health-wrapper {
+      margin: 0 0 15px 0;
+      padding: 0 5px;
+    }
+    .health-bar-container {
+      height: 4px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .health-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.5s;
+      box-shadow: 0 0 10px currentColor;
+    }
+    .health-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      opacity: 0.6;
+    }
+
+    .insight-group {
+      margin-bottom: 15px;
+      padding: 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      transition: all 0.3s ease;
+    }
+
+    .insight-group:last-child { margin-bottom: 0; }
+
+    .insight-section-header {
+      margin: 0 0 10px 0;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-weight: 900; /* Aligned with app's bold headers */
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.8;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+      width: 100%;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    /* Group Specific Color Accents and Styles */
+    .forecast-group { border-left: 4px solid #3498db; }
+    .forecast-group .insight-section-header { color: #3498db; }
+
+    .timeline-group {
+      border-left: 4px solid #3498db;
+      background: rgba(52, 152, 219, 0.03);
+      border-color: rgba(52, 152, 219, 0.15);
+    }
+    .timeline-group .insight-section-header { 
+      color: #3498db; 
+      opacity: 1;
+      border-bottom-color: rgba(52, 152, 219, 0.2);
+    }
+
+    .hazard-group.is-optimal, .timeline-group.is-optimal {
+      border-left-color: #2ecc71 !important;
+      background: rgba(46, 204, 113, 0.06) !important;
+      border-color: rgba(46, 204, 113, 0.2) !important;
+    }
+    .hazard-group.is-optimal .insight-section-header, .timeline-group.is-optimal .insight-section-header {
+      color: #2ecc71 !important;
+      border-bottom-color: rgba(46, 204, 113, 0.2);
+    }
+
+    .celestial-events-group {
+      border-left: 4px solid #f1c40f;
+      position: relative;
+    }
+    .celestial-events-group.is-event-active {
+      background: radial-gradient(circle at top right, rgba(241, 196, 15, 0.08), rgba(255,255,255,0.02));
+      box-shadow: inset 0 0 20px rgba(241, 196, 15, 0.05);
+    }
+    .celestial-events-group .insight-section-header { color: #f1c40f; border-bottom-color: rgba(241, 196, 15, 0.2); }
+
+    /* Visibility Mist/Fog Effect */
+    .visibility-group.has-mist {
+      position: relative;
+      overflow: hidden;
+    }
+    .visibility-group.has-mist::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(45deg, rgba(255,255,255,0.05), transparent);
+      backdrop-filter: blur(1px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .visibility-group {
+      border-left: 4px solid #a29bfe;
+      background: rgba(162, 155, 254, 0.03);
+      border-color: rgba(162, 155, 254, 0.15);
+    }
+    .visibility-group .insight-section-header { 
+      color: #a29bfe; 
+      opacity: 1;
+      border-bottom-color: rgba(162, 155, 254, 0.2);
+    }
+
+    .gear-logic-group {
+      border-left: 4px solid #e67e22;
+      background: rgba(230, 126, 34, 0.03); /* Consistent with other groups */
+      border-color: rgba(230, 126, 34, 0.15);
+    }
+    .gear-logic-group .insight-section-header { 
+      color: #e67e22; 
+      opacity: 1;
+      border-bottom-color: rgba(230, 126, 34, 0.2);
+    }
+
+    .nutrition-hydration-group {
+      border-left: 4px solid #2ecc71;
+      background: rgba(46, 204, 113, 0.03);
+      border-color: rgba(46, 204, 113, 0.15);
+    }
+    .nutrition-hydration-group .insight-section-header {
+      color: #2ecc71;
+      border-bottom-color: rgba(46, 204, 113, 0.2);
+    }
+    .time-jump-btn {
+      cursor: pointer;
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-style: dotted;
+    }
+
+    /* Row-level Pop-up Animation for Trip Intel */
+    .pulse-row:hover {
+      transform: translateY(-5px) scale(1.02);
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 101;
+      filter: brightness(1.15);
+    }
+    .pulse-row:active {
+      transform: translateY(-2px) scale(1.0);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="weather-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="weather-icon-grid" class="summary-icon">📡</span>
+      <b id="weather-title">FORECAST</b>
+      <div id="weather-snapshot-container" >
+        <span id="weather-snapshot-severity" class="vis-alert-pulse" style="font-size: 18px; margin-right: 4px;"></span>
+        <span id="weather-snapshot-icon">☁️</span>
+        <span id="weather-snapshot-temp">--°C</span>
+      </div>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);">
+    <!-- Astronomical Solar Ribbon -->
+    <div id="weather-solar-ribbon-injection" style="margin-bottom: 20px;"></div>
+
+    <!-- Main Dynamic Grid Injection Point (Columns) -->
+    <div id="weather-briefing-grid-injection" style="margin-bottom: 10px;"></div>
+
+    <!-- Dynamic Forecast Table Injection Point -->
+    <div id="weather-forecast-table-container" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 12px;"></div>
+
+    <button onclick="globalOpenExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:20px; margin-bottom:10px; font-size: 13px; width: 100%;">📊 VIEW FULL FORECAST</button>
+  </div>
+
+  <style>
+    #weather-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(26,26,26,0.4) 0%, rgba(10,10,10,0.9) 100%), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #3498db;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #weather-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1; /* Span full width when open */
+      background-image: linear-gradient(rgba(20,20,20,0.7), rgba(10,10,10,0.98)), var(--card-bg-img) !important;
+    }
+
+    #weather-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #weather-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #weather-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #weather-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(52, 152, 219, 0.3);
+    }
+    #weather-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.6));
+    }
+
+    #weather-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #weather-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #weather-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #weather-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #weather-card-id[open] .summary-snapshot { margin-left: auto; }
+  </style>
+</details>
+    <details class="sit-rep-details" id="trends-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="trends-icon-grid" class="summary-icon">📈</span>
+      <b id="trends-title">WEATHER TRENDS</b>
+      <small id="trends-summary" class="summary-status"></small>
+    </div>
+  </summary>
+
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="trends-content-injection">
+      <!-- Trends HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #trends-card-id.sit-rep-details {
+      position: relative;
+      overflow: hidden;
+      border-left: 4px solid #2ecc71;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+
+      /* REAL IMAGE */
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.35),
+          rgba(46, 204, 113, 0.55)
+        ),
+        url('https://images.unsplash.com/a-snowy-road-with-trees-on-both-sides-YPrpSi9Wbxs?auto=format&fit=crop&w=1200&q=80');
+
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+
+      /* IMPORTANT */
+      background-blend-mode: overlay;
+    }
+
+    #trends-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      min-height: auto;
+
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.2),
+          rgba(46, 204, 113, 0.4)
+        ),
+        url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
+
+      background-blend-mode: overlay;
+    }
+
+    #trends-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #trends-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #trends-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Hover */
+    #trends-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.15);
+      box-shadow: 0 12px 40px rgba(46, 204, 113, 0.3);
+    }
+
+    #trends-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(46, 204, 113, 0.6));
+    }
+
+    #trends-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    #trends-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+
+    #trends-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+
+    #trends-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+
+    #trends-card-id[open] .summary-status {
+      margin-left: 8px;
+    }
+
+    .graph-clickable-wrapper {
+      cursor: zoom-in;
+      padding: 8px;
+      border-radius: 8px;
+      transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
+      border: 1px solid transparent;
+    }
+
+    .graph-clickable-wrapper:hover {
+      background-color: rgba(52, 152, 219, 0.1);
+      border-color: rgba(52, 152, 219, 0.3);
+      transform: translateY(-2px);
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="pitch-assistant-card-id">
+  <summary>
+      <div class="summary-wrapper">
+      <span id="pitch-assistant-icon-grid" class="summary-icon">🏕️</span>
+      <b id="pitch-assistant-title">PITCH GUIDE</b>
+      <small id="pitch-assistant-summary" class="summary-status"></small>
+      <span id="pitch-assistant-lock-icon" class="lock-icon" style="display: none;">🔒</span>
+    </div>    
+    <div id="pitch-assistant-locked-message" style="font-size: 11px; opacity: 0.7; margin-top: 5px; display: none;"></div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="pitch-assistant-content-injection">
+      <!-- Environmental Tactics HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #pitch-assistant-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1537905569824-f89f14cceb68?auto=format&fit=crop&w=1200&q=80'); /* Camping image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #e67e22;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #pitch-assistant-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);      
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #pitch-assistant-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #pitch-assistant-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #pitch-assistant-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #pitch-assistant-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(230, 126, 34, 0.3);
+    }
+    #pitch-assistant-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(230, 126, 34, 0.6));
+    }
+
+    #pitch-assistant-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #pitch-assistant-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #pitch-assistant-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #pitch-assistant-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #pitch-assistant-card-id[open] .summary-status { margin-left: 8px; }
+  </style>
+</details>
+    <details class="sit-rep-details" id="sky-timeline-card-id">
+  <summary>
+    <div onclick="event.stopPropagation(); window.globalToggleSkyTimelineFullScreen()" class="sky-fullscreen-btn" title="Full Screen View">
+        <span>⛶</span>
+    </div>
+    <div class="summary-wrapper">
+      <span id="sky-timeline-icon-grid" class="summary-icon">🌌</span>
+      <b id="sky-timeline-title">SKY MAP</b>
+      <small id="sky-timeline-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="sky-timeline-content-injection">
+      <!-- Sky Timeline HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #sky-timeline-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1502957291543-d85480254bf8?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #a29bfe;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #sky-timeline-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #sky-timeline-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative; /* Establish positioning context for absolute children */
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #sky-timeline-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #sky-timeline-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #sky-timeline-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(162, 155, 254, 0.3);
+    }
+    #sky-timeline-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(162, 155, 254, 0.6));
+    }
+
+    #sky-timeline-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #sky-timeline-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #sky-timeline-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #sky-timeline-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #sky-timeline-card-id[open] .summary-status { margin-left: 8px; }
+
+    .sky-fullscreen-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      color: #a29bfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s ease, opacity 0.3s ease;
+      opacity: 0; /* Hidden by default to prevent ghosting */
+      pointer-events: none; /* Prevent accidental clicks when invisible */
+    }
+    .sky-fullscreen-btn:hover {
+      background: rgba(162, 155, 254, 0.2);
+      transform: scale(1.1);
+      border-color: #a29bfe;
+    }
+    #sky-timeline-card-id:hover .sky-fullscreen-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sky-fullscreen-btn span { font-size: 14px; }
+    #sky-timeline-card-id[open] .sky-fullscreen-btn {
+      right: 48px; /* Shift to the left of the 'X' button when card is open */
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="advice-tips-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="advice-tips-icon-grid" class="summary-icon">💡</span>
+      <b id="advice-tips-title">TRAVEL TIPS</b>
+      <span class="summary-separator"></span>
+      <small id="advice-tips-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="advice-tips-content-injection">
+      <!-- Advice & Tips HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #advice-tips-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #f1c40f;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #advice-tips-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(10,10,10,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #advice-tips-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #advice-tips-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #advice-tips-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #advice-tips-card-id:not([open]):hover {
+      transform: translateY(-8px) scale(1.03);
+      filter: brightness(1.25);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(241, 196, 15, 0.1);
+      z-index: 100;
+      border-left-width: 8px !important;
+    }
+    #advice-tips-card-id:active {
+      transform: translateY(-4px) scale(0.98);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
+    }
+    #advice-tips-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(241, 196, 15, 0.6));
+    }
+
+    #advice-tips-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #advice-tips-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #advice-tips-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #advice-tips-card-id .summary-separator {
+      display: none;
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.15);
+      margin: 0 2px;
+    }
+    #advice-tips-card-id[open] .summary-separator {
+      display: block;
+    }
+    #advice-tips-title {
+      letter-spacing: 1.2px;
+      font-weight: 900;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id .summary-status {
+      font-weight: 600;
+      opacity: 0.5;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id[open] .summary-status { margin-left: 2px; }
+  </style>
+</details>
+  </div>
+
+  <!-- Backdrop for mobile slide-in panel -->
+  <div id="trip-notes-backdrop" onclick="globalSwitchMainTab('briefing')"></div>
+</div>
+
+<!-- Toast Notification Container -->
+<div id="toast-container"></div>
+
+<script>
+  /**
+   * Fix for the 'Add to Calendar' button TypeError.
+   * Ensures the function to open the calendar UI exists.
+   */
+  function globalOpenGoogleCalendarEvent(event) {
+    if (typeof event === 'string') {
+      if (event) window.open(event, '_blank');
+      return;
+    }
+    const { title, start, end, description, location } = event;
+    
+    const fmt = (date) => new Date(date).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(description || '')}&location=${encodeURIComponent(location || '')}`;
+    window.open(url, '_blank');
+  }
+  window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
+
+  function globalAddAstroEventToCalendar(el, name, iso) {
+    const original = el.innerHTML;
+    el.style.pointerEvents = 'none';
+    el.innerHTML = '⏳';
+    
+    google.script.run
+      .withSuccessHandler(() => {
+        el.innerHTML = '✅';
+        globalShowToast('Success: ' + name + ' added to calendar.');
+        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+      })
+      .withFailureHandler((err) => {
+        el.innerHTML = '❌';
+        globalShowToast('Error: ' + err.message, 'error');
+        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+      })
+      .addAstroEventToCalendar(name, iso);
+  }
+  window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
+
+  function globalToggleAdviceGroup(type) {
+    const group = document.getElementById('advice-group-' + type);
+    if (!group) return;
+    const isCollapsed = group.classList.toggle('collapsed');
+    
+    // Persist state
+    let states = JSON.parse(localStorage.getItem('ul_advice_toggles') || '{}');
+    states[type] = isCollapsed;
+    localStorage.setItem('ul_advice_toggles', JSON.stringify(states));
+  }
+  window.globalToggleAdviceGroup = globalToggleAdviceGroup;
+
+  function globalInitAdviceToggles(isNewTrip) {
+    if (isNewTrip) {
+      localStorage.removeItem('ul_advice_toggles');
+      return;
+    }
+    const states = JSON.parse(localStorage.getItem('ul_advice_toggles') || '{}');
+    Object.keys(states).forEach(type => {
+      if (states[type]) {
+        const group = document.getElementById('advice-group-' + type);
+        if (group) group.classList.add('collapsed');
+      }
+    });
+  }
+  window.globalInitAdviceToggles = globalInitAdviceToggles;
+</script>
+
+<style>
+  /* Styling for Essentials filter buttons */
+  .filter-bar .filter-btn {
+    border-left: 3px solid transparent; /* Default */
+    transition: border-left-color 0.2s ease;
+  }
+  .filter-bar .filter-btn[data-filter="nutrition"] { border-left-color: #2ecc71; }
+  .filter-bar .filter-btn[data-filter="safety"] { border-left-color: #e74c3c; }
+  .filter-bar .filter-btn[data-filter="base"] { border-left-color: #3498db; }
+
+  /* Active state for filter buttons */
+  .filter-bar .filter-btn.active {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+  }
+
+  /* Trend Tab Interactivity */
+  .trend-btn:hover {
+    background: rgba(255,255,255,0.08) !important;
+    color: #fff !important;
+  }
+</style>
+
+<style>
+  /* Footer Weight Improvements */
+  .tracker-weight-display .weight-value { font-size: 18px !important; }
+  .tracker-weight-display small { font-size: 9px; opacity: 0.6; }
+  .worn-items-row { font-size: 11px; opacity: 0.8; }
+  .worn-value { font-weight: bold; font-family: monospace; }
+  
+  #btn-mission-ready:hover { transform: scale(1.02); filter: brightness(1.1); }
+
+  /* Reactive Gear Tab Icons (Add and Pack) */
+  .pack-icon { 
+    transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+    cursor: pointer; display: inline-block; line-height: 1; vertical-align: middle;
+  }
+  .pack-icon:hover { transform: scale(1.4); filter: brightness(1.3) drop-shadow(0 0 10px var(--accent)) !important; z-index: 5; }
+  .pack-icon:active { transform: scale(0.85); transition-duration: 0.1s; }
+</style>
+
+<style>
+  /* Toast message styling */
+  #toast-container {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none; /* Allow clicks through */
+  }
+  .toast {
+    background-color: #333;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+    transform: translateY(20px);
+    pointer-events: auto; /* Re-enable pointer events for the toast itself */
+    font-size: 14px;
+    min-width: 250px;
+    text-align: center;
+  }
+  .toast-success { background-color: #2ecc71; }
+  .toast-error { background-color: #e74c3c; }
+  .toast-ready { 
+    background: linear-gradient(135deg, #2ecc71, #27ae60);
+    border: 1px solid rgba(255,255,255,0.3);
+    box-shadow: 0 0 20px rgba(46, 204, 113, 0.4);
+  }
+</style>
+<style>
+  /* Shuffle Background Button */
+  .shuffle-bg-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    width: 32px;
+    height: 32px;
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .shuffle-bg-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+    background: rgba(0, 0, 0, 0.5);
+    border-color: var(--accent);
+  }
+</style>
+<style>
+  /* Smooth transition for Loadout changes */
+  #view-gear-tab { transition: opacity 0.3s ease, filter 0.3s ease; }
+  #view-gear-tab.updating-loadout { 
+    opacity: 0.6; 
+    filter: grayscale(0.5); 
+    pointer-events: none; 
+  }
+  #view-gear-tab.updating-loadout #loadout-mini-loader { display: block; }
+
+  .mini-spinner {
+     /* Standard sizing preserved */
+  }
+
+  /* Interactive Weather Trends Enhancements */
+  #environmental-trends-card-placeholder {
+    cursor: grab;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding-bottom: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) rgba(255,255,255,0.05);
+  }
+  #environmental-trends-card-placeholder:active {
+    cursor: grabbing;
+  }
+  #environmental-trends-card-placeholder::-webkit-scrollbar {
+    height: 4px;
+  }
+  #environmental-trends-card-placeholder::-webkit-scrollbar-thumb {
+    background: var(--accent);
+    border-radius: 10px;
+  }
+  #environmental-trends-card-placeholder:hover {
+    transform: translateY(-4px);
+    filter: brightness(1.15);
+    box-shadow: 0 12px 30px rgba(52, 152, 219, 0.25);
+  }
+  #environmental-trends-card-placeholder svg {
+    transition: filter 0.3s ease;
+  }
+  #environmental-trends-card-placeholder:hover svg {
+    filter: drop-shadow(0 0 8px rgba(52, 152, 219, 0.4));
+  }
+
+  /* Journal Button Glow Animation */
+  .btn-journal-glow {
+    animation: journal-glow-pulse 2s infinite ease-in-out;
+    border: 1px solid rgba(255,255,255,0.3) !important;
+  }
+  @keyframes journal-glow-pulse {
+    0%, 100% { box-shadow: 0 0 5px rgba(52, 152, 219, 0.4); transform: scale(1); }
+    50% { box-shadow: 0 0 20px rgba(52, 152, 219, 0.8), 0 0 30px rgba(52, 152, 219, 0.4); transform: scale(1.02); }
+  }
+
+  /* Emoji Pulse Animation */
+  @keyframes pulse-emoji {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.05); opacity: 0.9; }
+  }
+
+  /* Hover effects for action buttons */
+  .icon-action-btn:hover {
+    transform: translateY(-2px) scale(1.05);
+  }
+  #ready-mission-summary-card button:not(.btn-journal-glow):hover {
+    transform: translateY(-2px);
+  }
+</style>
+
+<!-- App Initialization Script -->
+<script src="js/app.init.js"></script>
