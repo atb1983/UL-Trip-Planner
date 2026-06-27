@@ -777,6 +777,35 @@ function setupAuthentication() {
       res.status(500).json({ error: 'An internal error occurred.' });
     }
   });
+
+  // Change Password Route
+  app.post('/api/auth/change-password', ensureAuthenticated, async (req, res) => {
+    try {
+      const { oldPassword, newPassword } = req.body;
+      if (!oldPassword || !newPassword) {
+        return res.status(400).json({ error: 'Old password and new password are required.' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+      }
+      const user = await User.findById(req.user.id).select('+password');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+      if (user.password) {
+        const isMatch = await bcrypt.compare(oldPassword, user.password);
+        if (!isMatch) {
+          return res.status(400).json({ error: 'Incorrect current password.' });
+        }
+      }
+      user.password = await bcrypt.hash(newPassword, 10);
+      await user.save();
+      res.json({ success: true, message: 'Password changed successfully.' });
+    } catch (err) {
+      console.error('Change password error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
   
   // Resend Verification Email Route
   app.post('/api/auth/resend-verification', ensureAuthenticated, async (req, res) => {

@@ -1970,3 +1970,24 @@ function seedCategoryServer(categoryName, rows) {
     throw e;
   }
 }
+
+async function getUserProfileStats() {
+  try {
+    const favoritePlaces = await getFavoritePlaces(null, null) || [];
+    const tripLogs = await getTripLogs() || [];
+    let gearItems = [];
+    try {
+      gearItems = getGearLibraryFull() || [];
+    } catch (e) {
+      console.warn("Failed to get gear library full in profile stats:", e.message);
+    }
+    return {
+      tripsCount: tripLogs.length,
+      favoritesCount: favoritePlaces.length,
+      gearCount: gearItems.length
+    };
+  } catch (e) {
+    console.error("getUserProfileStats error:", e);
+    return { tripsCount: 0, favoritesCount: 0, gearCount: 0 };
+  }
+}
