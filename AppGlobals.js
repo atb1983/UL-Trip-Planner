@@ -1061,10 +1061,10 @@ function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
 /**
  * Combined RPC: Fetches and renders All Gear Manager (Master Gear Library) HTML in one trip.
  */
-function getAllGearHtml() {
+function getAllGearHtml(viewMode = 'list', currentWeightUnit = 'g') {
   try {
     const items = getGearLibraryFull();
-    return Component_AllGearManager.render(items);
+    return Component_AllGearManager.render(items, viewMode, currentWeightUnit);
   } catch (e) {
     console.error("All Gear Manager HTML Gen Error:", e);
     return `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">

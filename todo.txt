@@ -2,10 +2,7 @@ bugs:
 Select Activity the icons seem height seems small and not vertically aligned with each other. 
 We need to be able to send a verification email to the user and if the user is a developer we should allow full access to the app even if email is not verified
 the cached data i.e. everything related to the gear, fav, etc. we need to make sure that if a new version is avaiable on mongodb, we fetch the new data and we dont´show the cached version. so we need some kind of sync date
-Welcome dialog´s font is too small
 
-
-on the plugin dialog we can have a tag that tell us if the feature is a basic or a pro feature ( this is based on the welcome dialog where we have the basic/pro option) this configuration could be added to the configuration file for easy change
 
 
 
@@ -17,9 +14,7 @@ Gear closet:
    - the tags could be also suggested the after the user has netered the item name in case we recognise the item.
 
 
-   we should be able to add a new item. we have the edit dialog, we should have something similar promp when create new items
    we need a way to view the table as we do right now but also a grouped view by category where the user can see separated tables each per each category
-   📦 GEAR CLOSET on the table always show the ´link´ icon, but it is not available just show a grayed out icon
 
 
 

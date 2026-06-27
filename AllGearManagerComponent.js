@@ -7,11 +7,9 @@ const Component_AllGearManager = {
    * @param {Array<Object>} items - An array of gear library items.
    * @returns {string} HTML string for the gear manager.
    */
-  render(items) {
+  render(items, viewMode = 'list', currentWeightUnit = 'g') {
     const hasItems = items && items.length > 0;
     const itemsList = hasItems ? items : [];
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
-    const viewMode = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-view-mode')) || 'list';
 
     const getCategoryBadge = (category) => {
       const cat = (category || 'Other').toLowerCase();

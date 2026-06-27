@@ -62,6 +62,35 @@ class MongoGearRepository {
     }
   }
 
+  getCategoryTimestamp(categoryName) {
+    try {
+      const payload = {
+        dataSource: this.apiConfig.CLUSTER_NAME || "Cluster0",
+        database: this.apiConfig.DATABASE_NAME || "trip-planner",
+        collection: "sheets",
+        filter: { category: categoryName },
+        projection: { updatedAt: 1 }
+      };
+      const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/findOne`, {
+        method: "post",
+        contentType: "application/json",
+        headers: { "api-key": PropertiesService.getScriptProperties().getProperty("MONGODB_API_KEY") },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+
+      if (response.getResponseCode() !== 200) {
+        return null;
+      }
+
+      const data = JSON.parse(response.getContentText());
+      return data.document ? data.document.updatedAt : null;
+    } catch (e) {
+      console.warn(`> [MONGO_REPO] Fetch timestamp failed: ${e.message}`);
+      return null;
+    }
+  }
+
   writeCategory(categoryName, rows) {
     try {
       const payload = {
@@ -69,7 +98,7 @@ class MongoGearRepository {
         database: this.apiConfig.DATABASE_NAME || "trip-planner",
         collection: "sheets",
         filter: { category: categoryName },
-        update: { $set: { category: categoryName, rows: rows } },
+        update: { $set: { category: categoryName, rows: rows, updatedAt: new Date().toISOString() } },
         upsert: true
       };
       const response = UrlFetchApp.fetch(`${this.apiConfig.BASE_URL}/action/updateOne`, {
@@ -150,16 +179,31 @@ class GearRepository {
 
   _getValues(sheetName) {
     const cache = CacheService.getScriptCache();
-    const syncTs = PropertiesService.getScriptProperties().getProperty("LAST_SYNC_TIMESTAMP") || "0";
-    const cacheKey = `${this.dataSource}_GEAR_DATA_${sheetName.replace(/\s+/g, '_')}_${syncTs}`;
+    const cacheKey = `${this.dataSource}_GEAR_DATA_${sheetName.replace(/\s+/g, '_')}`;
 
-    let cachedData = cache.get(cacheKey);
-    if (cachedData) {
-      console.log(`> [GEAR_REPO] Cache Hit for ${sheetName}`);
-      return JSON.parse(cachedData);
+    let cachedDataStr = cache.get(cacheKey);
+    let cachedObj = null;
+    if (cachedDataStr) {
+      try {
+        cachedObj = JSON.parse(cachedDataStr);
+      } catch (e) {}
     }
 
-    console.log(`> [GEAR_REPO] Cache Miss for ${sheetName}. Fetching from provider (${this.dataSource})...`);
+    let dbUpdatedAt = null;
+    if (this.dataSource === 'MONGODB' && typeof this.provider.getCategoryTimestamp === 'function') {
+      try {
+        dbUpdatedAt = this.provider.getCategoryTimestamp(sheetName);
+      } catch (e) {
+        console.warn(`> [GEAR_REPO] Failed to fetch timestamp for ${sheetName}: ${e.message}`);
+      }
+    }
+
+    if (cachedObj && (!dbUpdatedAt || cachedObj.updatedAt === dbUpdatedAt)) {
+      console.log(`> [GEAR_REPO] Cache Hit for ${sheetName}`);
+      return cachedObj.values;
+    }
+
+    console.log(`> [GEAR_REPO] Cache Miss or Stale for ${sheetName}. Fetching from provider (${this.dataSource})...`);
     let values = this.provider.readCategory(sheetName);
 
     // If database has no info for clothing or sleep sheets, trigger automatic CSV fallback import
@@ -170,6 +214,9 @@ class GearRepository {
           const res = importFromExcelFallback();
           if (res && res.success) {
             values = this.provider.readCategory(sheetName);
+            if (this.dataSource === 'MONGODB' && typeof this.provider.getCategoryTimestamp === 'function') {
+              dbUpdatedAt = this.provider.getCategoryTimestamp(sheetName);
+            }
           }
         }
       } catch (e) {
@@ -177,7 +224,11 @@ class GearRepository {
       }
     }
 
-    cache.put(cacheKey, JSON.stringify(values), 3600);
+    const dataToCache = {
+      updatedAt: dbUpdatedAt || new Date().toISOString(),
+      values: values
+    };
+    cache.put(cacheKey, JSON.stringify(dataToCache), 3600);
     return values;
   }
 
