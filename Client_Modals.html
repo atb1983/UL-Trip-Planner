@@ -255,6 +255,10 @@
             if (menuUserName) menuUserName.textContent = user.displayName || user.username || 'User';
             if (menuUserEmail) menuUserEmail.textContent = user.email || '';
           }
+          const adminSec = document.getElementById('menu-admin-section');
+          if (adminSec) {
+            adminSec.style.display = user.isDeveloper ? 'block' : 'none';
+          }
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
         }
       })

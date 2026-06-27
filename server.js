@@ -439,7 +439,8 @@ const userSchema = new mongoose.Schema({
   // Password reset
   passwordResetToken: { type: String, select: false },
   passwordResetExpires: { type: Date, select: false },
-  preferences: { type: mongoose.Schema.Types.Mixed, default: {} }
+  preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
+  isDeveloper: { type: Boolean, default: false }
 });
 const User = mongoose.model('User', userSchema);
 
@@ -672,7 +673,8 @@ function setupAuthentication() {
           displayName: req.user.displayName,
           photo: req.user.photo,
           authType: req.user.authType,
-          isEmailVerified: req.user.isEmailVerified
+          isEmailVerified: req.user.isEmailVerified,
+          isDeveloper: req.user.isDeveloper
         } 
       });
     }
