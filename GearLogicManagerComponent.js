@@ -274,7 +274,7 @@ const GearLogicManagerComponent = {
           <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Copy Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Copy</button>
+              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
               <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
             </div>
@@ -338,7 +338,7 @@ const GearLogicManagerComponent = {
           <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
           <td class="col-actions-hover">
             <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Copy Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Copy</button>
+              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
               <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
               ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
             </div>
@@ -378,15 +378,11 @@ const GearLogicManagerComponent = {
                      class="glm-search-input"
                      onkeyup="window.globalFilterLogicTable(this.value)">
             </div>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 36px; line-height: 36px;">➕ Add Rule</button>
-            <button class="glm-import-csv-btn" onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; height: 36px; line-height: 36px;">📥 Import CSV</button>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
-            <div class="glm-font-adjust">
-              <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size">A−</button>
-              <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size">A+</button>
-            </div>
+            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
@@ -404,7 +400,36 @@ const GearLogicManagerComponent = {
         <button class="glm-tab-btn" data-tab="sleep" onclick="window.globalSwitchTab('sleep')">🛌 Sleep System</button>
       </div>
 
-      <div class="glm-tab-content clothing-tab-content">
+      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 15px;">
+        
+        <!-- Left Side: Settings Panel -->
+        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
+          <div class="settings-group">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display Options</div>
+            <div class="settings-group-content">
+              <!-- Font Size -->
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
+                <div class="glm-font-adjust" style="display: flex; gap: 4px;">
+                  <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A−</button>
+                  <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📥 CSV Operations</div>
+            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
+              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📥 Import CSV</button>
+              <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📤 Export CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Main Table Workspace -->
+        <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          <div class="glm-tab-content clothing-tab-content">
         <div class="logic-manager-container">
           <table class="logic-table">
              <thead>
@@ -603,6 +628,8 @@ const GearLogicManagerComponent = {
             <tr class="logic-empty-state" style="display:none;"><td colspan="11" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
           </table>
         </div>
+      </div>
+      </div>
       </div>
       <style>
 :root {

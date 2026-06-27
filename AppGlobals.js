@@ -1188,6 +1188,18 @@ function importCSVRules(section, csvRules) {
   }
 }
 
+function exportLogicRules(section) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+    const values = repo._getValues(sheetName);
+    return values || [];
+  } catch (e) {
+    console.error("exportLogicRules failed:", e);
+    throw new Error(e.message);
+  }
+}
+
 function importDefaultRules(section) {
   try {
     if (typeof importFromExcelFallback === 'function') {
