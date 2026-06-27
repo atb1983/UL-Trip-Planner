@@ -591,6 +591,11 @@
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
       if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
 
+      const envSec = document.getElementById('menu-environment-section');
+      if (envSec) {
+        envSec.style.display = (celestial || lunar) ? 'block' : 'none';
+      }
+
       const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
     }
