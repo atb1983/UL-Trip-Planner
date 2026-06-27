@@ -2,12 +2,8 @@ Fresh start -> show the dashboard and a import sample data dialog.
 
 bugs:
 
-📂 LOCATIONS LIST Retrieving saved locations... is not working.   we need to persit locations on the db
-Trips should be stored on the data base
-
 
 Future:
-- Create login screen . using google auth as well. we need to store everything associated with that user
 - Unified CSVs so the user can import export easily instead of having 3 files
 - do not iport dog data unless the user adds a least 1 companion on the adventure team dialog. if it´s the first time the user does it and no dog data is available, we can suggest to import sample dog data.
 - wizard still shows some military wording
