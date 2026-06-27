@@ -6,12 +6,9 @@ bugs: are on teh step_dashboard -> plugins - > if selecting all plugins  - > sav
 
 
 
-🧩 SYSTEM PLUGINS
-  select all checkbox is not vertically aligned with the checkbox icon
-
-
 ⚙️  LOGIC engine screen  
 - add new rule button is not vertically aligned 
+- panel should be moved to the right, and the settings button should be able to hide or show it
 - copy button needs confirmation . and it should be called duplicate . and any update should be a soft refresh
 - delete need some confirmation
 - import from csv need some validation , we need an export to csv as well. 
