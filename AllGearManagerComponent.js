@@ -283,7 +283,7 @@ const Component_AllGearManager = {
           </div>
 
           <!-- Group 3: PackWizard Sync -->
-          <div class="settings-group">
+          <div class="settings-group" id="gear-manager-pw-sync-group">
             <div class="settings-group-title">🔄 PackWizard Sync</div>
             <div class="settings-group-content settings-import-wrap">
               <a href="https://packwizard.com" target="_blank" class="pw-link-badge" style="display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#3498db; text-decoration:none; margin-bottom:10px; font-weight:500; opacity:0.85; transition:opacity 0.2s; align-self:center;" onmouseover="this.style.opacity='1'; this.style.color='#5dade2'" onmouseout="this.style.opacity='0.85'; this.style.color='#3498db'">
