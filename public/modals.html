@@ -20,7 +20,10 @@
   window.globalToggleGlobalMenu = globalToggleGlobalMenu;
 
   function globalHandleMenuAction(action) {
-    globalToggleGlobalMenu();
+    const menu = document.getElementById('global-menu-overlay');
+    if (menu && !menu.classList.contains('hidden')) {
+      globalToggleGlobalMenu();
+    }
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
@@ -658,27 +661,42 @@
       `;
     };
 
-    const htmlContent = `
-      <div style="padding: 10px 20px; color: #fff;">
-        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
-        
-        <!-- SECTION 1: SYSTEM ACTIONS & UTILITIES -->
-        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📌 SYSTEM ACTIONS & UTILITIES</h4>
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
-          ${renderPluginCard('celestial', 'Celestial Outlook', '🔭', 'Scan future celestial events and lunar tracking details.', celestial)}
-          ${renderPluginCard('inspiration', 'Inspiration Card', '🚀', 'Discover suggested hikes, nearby landmarks, and trip ideas.', inspiration)}
-          ${renderPluginCard('lunar', 'Lunar Forecast', '🌙', 'Access moon phases, orbital data, and night-hike advisories.', lunar)}
-        </div>
+    const pluginList = [
+      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isChecked: celestial },
+      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isChecked: lunar },
+      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isChecked: inspiration },
+      { id: 'locations', label: 'Saved Locations', icon: '🌟', desc: 'Manage your saved locations database and explore nearby coordinates.', isChecked: locations },
+      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isChecked: packwizard },
+      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isChecked: mock },
+      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isChecked: history },
+      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isChecked: geolocation },
+      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isChecked: weather },
+      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isChecked: insights },
+      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isChecked: trends },
+      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isChecked: pitch },
+      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isChecked: sky },
+      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isChecked: tips }
+    ];
 
-        <!-- SECTION 2: SETUP & COMPATIBILITY -->
-        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #f1c40f; text-transform: uppercase; letter-spacing: 1px;">🛠️ SETUP & COMPATIBILITY</h4>
-        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
-          ${renderPluginCard('geolocation', 'IP Geolocation', '📍', 'Use IP Geolocation API to auto-detect coordinates and timezone.', geolocation)}
-          ${renderPluginCard('packwizard', 'Packwizard Sync', '🧙‍♂️', 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', packwizard)}
-          ${renderPluginCard('locations', 'Saved Locations', '🌟', 'Manage your saved locations database and explore nearby coordinates.', locations)}
-          ${renderPluginCard('mock', 'Scenario Mocking', '🧪', 'Enable sandbox environment mocking and weather scenario simulation triggers.', mock)}
-          ${renderPluginCard('history', 'Trip & Search History', '📜', 'Enable tracking of recent coordinates search history and archived trip log history.', history)}
+    const basicPlugins = [];
+    const proPlugins = [];
 
+    pluginList.forEach(p => {
+      const tier = tiers[p.id] || 'basic';
+      if (tier === 'pro') {
+        proPlugins.push(p);
+      } else {
+        basicPlugins.push(p);
+      }
+    });
+
+    basicPlugins.sort((a, b) => a.label.localeCompare(b.label));
+    proPlugins.sort((a, b) => a.label.localeCompare(b.label));
+
+    const basicHtml = basicPlugins.map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, p.isChecked)).join('');
+    const proHtml = proPlugins.map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, p.isChecked)).join('');
+
+    const activitiesCardHtml = `
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
             <div style="display: flex; align-items: start; gap: 12px;">
@@ -704,17 +722,23 @@
               </label>
             </div>
           </div>
+    `;
+
+    const htmlContent = `
+      <div style="padding: 10px 20px; color: #fff;">
+        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
+        
+        <!-- SECTION 1: BASIC PLUGINS -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #2ecc71; text-transform: uppercase; letter-spacing: 1px;">🟢 BASIC PLUGINS</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 30px;">
+          ${basicHtml}
+          ${activitiesCardHtml}
         </div>
 
-        <!-- SECTION 3: TRIP BRIEFING CARDS -->
-        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #e74c3c; text-transform: uppercase; letter-spacing: 1px;">📋 TRIP BRIEFING CARDS</h4>
+        <!-- SECTION 2: PRO PLUGINS -->
+        <h4 style="margin: 0 0 15px 0; font-size: 12px; font-weight: 700; color: #f1c40f; text-transform: uppercase; letter-spacing: 1px;">🟡 PRO PLUGINS</h4>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
-          ${renderPluginCard('weather', 'Detailed Forecast', '🌤️', 'Hourly atmospheric conditions, solar data, and wind tracking.', weather)}
-          ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
-          ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
-          ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
-          ${renderPluginCard('insights', 'Trip Insights', '🛡️', 'Tactical warnings, gear logic advice, and safety highlights.', insights)}
-          ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
+          ${proHtml}
         </div>
 
         <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px;">
