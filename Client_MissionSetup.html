@@ -254,7 +254,7 @@ window.addEventListener('load', function() {
           const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
           globalSetMockScenario(p.mockScenario || "clear");
           document.getElementById('user-weight-in').value = p.userWeight || 68;
-          globalSetDogComing(p.dogComing === undefined ? true : p.dogComing);
+          globalSetDogComing(p.dogComing === undefined ? false : p.dogComing); // Default to solo (no dog) if no persistence
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
         }
         
