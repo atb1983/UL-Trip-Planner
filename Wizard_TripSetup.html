@@ -42,25 +42,31 @@
     margin-bottom: 30px;
     position: relative;
     z-index: 10;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
   }
   
   .db-btn-primary {
     flex: 1;
     margin: 0 !important;
-    height: 65px !important;
-    border-radius: 16px !important;
+    padding: 18px 10px !important;
+    border-radius: 12px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 4px !important;
-    font-size: 11px !important;
+    gap: 8px !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
     letter-spacing: 1px !important;
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+    font-family: inherit !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
   }
-  .db-btn-primary:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.4) !important; filter: brightness(1.1); }
-  .db-btn-primary span { font-size: 20px; }
+  .db-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.4) !important; filter: brightness(1.1); }
+  .db-btn-primary span { font-size: 24px; }
 
   .featured-inspiration-card { transition: transform 0.3s ease; }
   .featured-inspiration-card:hover { transform: scale(1.02); }

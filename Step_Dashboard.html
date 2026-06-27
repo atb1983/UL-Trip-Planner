@@ -23,6 +23,28 @@
       <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-top: 8px;">You can create a new trip or revisit old ones.</p>
     </div>
 
+    <!-- Trip Inspiration Section (First Step) -->
+    <div id="dashboard-inspiration-container" style="margin-bottom: 25px; text-align: left;">
+      <?!= include('Component_Inspiration'); ?>
+      <div id="inspiration-slot"></div>
+    </div>
+
+    <!-- Stale Data Refresh Notice for Dashboard (Step 0) -->
+    <div id="db-stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out; backdrop-filter: blur(8px); border-radius: 8px;">
+      <div style="font-size: 20px;">⏳</div>
+      <div style="flex: 1;">
+        <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+        <div id="db-stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+      </div>
+      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+      <button onclick="this.parentElement.classList.add('hidden')" style="background: none; border: none; color: #e67e22; font-size: 18px; font-weight: 800; cursor: pointer; padding: 0 4px; margin-left: auto; line-height: 1;">×</button>
+    </div>
+    
+    <!-- Unified Mission Summary Card (Shared with Journal) -->
+    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()" style="position: relative; margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
+      <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
+    </div>
+
     <div class="primary-action-container">
        <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-primary has-tooltip" style="background: linear-gradient(180deg, rgba(52, 152, 219, 0.2), rgba(52, 152, 219, 0.1)) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #3498db !important; position: relative; opacity: 1 !important; cursor: pointer !important;">
          <span>📜</span> <b>HISTORY</b> <span id="history-count-badge" style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
@@ -34,34 +56,18 @@
        </button>
     </div>
 
-    <!-- Stale Data Refresh Notice for Dashboard (Step 0) -->
-    <div id="db-stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
-      <div style="font-size: 20px;">⏳</div>
-      <div style="flex: 1;">
-        <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
-        <div id="db-stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
-      </div>
-      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
-    </div>
-    
-    <!-- Unified Mission Summary Card (Shared with Journal) -->
-    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()" style="position: relative; margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
-      <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
-    </div>
-
-    <!-- Trip Inspiration Section (First Step) -->
-    <div id="dashboard-inspiration-container" style="margin-bottom: 25px; text-align: left;">
-      <?!= include('Component_Inspiration'); ?>
-      <div id="inspiration-slot"></div>
-    </div>
-
     <!-- Management Grid: Active only when idle -->
-    <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr;">
-      <div id="dashboard-saved-locations-card" class="mgmt-card has-tooltip" onclick="window.globalOpenBucketListModal(this)">
+    <div id="dashboard-mgmt-grid" class="management-grid" style="grid-template-columns: 1fr 1fr; max-width: 480px; margin: 0 auto 25px auto; gap: 15px;">
+      <div id="dashboard-saved-locations-card" class="mgmt-card has-tooltip" onclick="window.globalOpenBucketListModal(this)" style="background: linear-gradient(180deg, rgba(241, 196, 15, 0.15), rgba(241, 196, 15, 0.05)) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important; padding: 18px 10px !important;">
         <span id="saved-locations-count-badge" style="position: absolute; top: -5px; right: -5px; background: var(--accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e; font-weight: 900; z-index: 10;">0</span>
         <span class="mgmt-icon">🌟</span>
-        <span class="mgmt-label">Saved Locations</span>
+        <span class="mgmt-label" style="color: #f1c40f !important;">Saved Locations</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
+      </div>
+      <div id="dashboard-plugins-card" class="mgmt-card has-tooltip" onclick="window.globalHandleMenuAction('plugins')" style="background: linear-gradient(180deg, rgba(155, 89, 182, 0.15), rgba(155, 89, 182, 0.05)) !important; border: 1px solid rgba(155, 89, 182, 0.3) !important; color: #9b59b6 !important; padding: 18px 10px !important;">
+        <span class="mgmt-icon">🧩</span>
+        <span class="mgmt-label" style="color: #9b59b6 !important;">System Plugins</span>
+        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
       </div>
     </div>
 
@@ -69,9 +75,13 @@
     <div id="dashboard-featured-card" class="hidden" style="width: 100%; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
     
     <!-- Lifetime Stats Footer with Tooltip -->
-    <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 15px; opacity: 0.8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: help; display: inline-block;">
-      📈 <span id="mgmt-stats-label">0km • 0 trips</span>
-      <div id="mgmt-stats-tooltip" class="custom-tooltip" style="width: 220px; bottom: 130%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
+    <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
+      <div style="font-size: 20px; padding: 8px; background: rgba(52, 152, 219, 0.1); color: #3498db; border-radius: 8px; line-height: 1;">📈</div>
+      <div>
+        <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Lifetime Metrics</div>
+        <div id="mgmt-stats-label" style="font-size: 14px; font-weight: 900; color: #fff; margin-top: 2px;">0km • 0 trips</div>
+      </div>
+      <div id="mgmt-stats-tooltip" class="custom-tooltip" style="width: 220px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
          Calculating lifetime metrics...
       </div>
     </div>

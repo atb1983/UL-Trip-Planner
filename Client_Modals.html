@@ -650,8 +650,9 @@
     
     const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
     if (mgmtGrid) {
-      mgmtGrid.style.display = locations ? 'grid' : 'none';
-      mgmtGrid.style.gridTemplateColumns = '1fr';
+      mgmtGrid.style.display = 'grid';
+      mgmtGrid.style.gridTemplateColumns = locations ? '1fr 1fr' : '1fr';
+      mgmtGrid.style.maxWidth = locations ? '480px' : '240px';
     }
 
     const step1Btn = document.getElementById('step1-saved-locations-btn');
