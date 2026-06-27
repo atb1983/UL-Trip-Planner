@@ -407,6 +407,7 @@
     const locations = localStorage.getItem('plugin_locations') !== 'false';
     const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
+    const history = localStorage.getItem('plugin_history') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -445,6 +446,7 @@
           ${renderPluginCard('locations', 'Saved Locations', '🌟', 'Manage your saved locations database and explore nearby coordinates.', locations)}
           ${renderPluginCard('packwizard', 'Packwizard Sync', '🧙‍♂️', 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', packwizard)}
           ${renderPluginCard('mock', 'Scenario Mocking', '🧪', 'Enable sandbox environment mocking and weather scenario simulation triggers.', mock)}
+          ${renderPluginCard('history', 'Trip & Search History', '📜', 'Enable tracking of recent coordinates search history and archived trip log history.', history)}
 
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
@@ -503,7 +505,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -569,6 +571,7 @@
     const locations = localStorage.getItem('plugin_locations') !== 'false';
     const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
+    const history = localStorage.getItem('plugin_history') !== 'false';
 
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
@@ -672,6 +675,23 @@
         if (typeof globalSetForecastSource === 'function') {
           globalSetForecastSource('live');
         }
+      }
+    }
+
+    const dashboardHistoryBtn = document.getElementById('dashboard-history-btn');
+    if (dashboardHistoryBtn) {
+      if (history) {
+        dashboardHistoryBtn.style.display = '';
+      } else {
+        dashboardHistoryBtn.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    const recentLocations = document.getElementById('recent-locations');
+    if (recentLocations) {
+      if (!history) {
+        recentLocations.classList.add('hidden');
+        recentLocations.innerHTML = '';
       }
     }
   }

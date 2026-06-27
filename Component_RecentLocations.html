@@ -8,6 +8,13 @@ function globalRenderRecentLocationsComponent(containerId) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
+  const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+  if (!historyEnabled) {
+    container.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
+
   const history = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOCATION_HISTORY, []);
   if (history.length === 0) {
     container.classList.add('hidden');
