@@ -33,9 +33,64 @@ async function handleFirstRun() {
   localStorage.removeItem('show_dashboard_on_load');
 }
 
-/**
- * Shows a welcome back message dialog.
- */
+let selectedPreset = 'basic';
+
+window.globalSetPresetMode = function(mode) {
+  selectedPreset = mode;
+  const basicCard = document.getElementById('preset-basic-card');
+  const proCard = document.getElementById('preset-pro-card');
+  
+  if (basicCard && proCard) {
+    if (mode === 'basic') {
+      basicCard.style.borderColor = '#3498db';
+      basicCard.style.background = 'rgba(52,152,219,0.05)';
+      proCard.style.borderColor = 'rgba(255,255,255,0.08)';
+      proCard.style.background = 'rgba(255,255,255,0.02)';
+    } else {
+      proCard.style.borderColor = '#3498db';
+      proCard.style.background = 'rgba(52,152,219,0.05)';
+      basicCard.style.borderColor = 'rgba(255,255,255,0.08)';
+      basicCard.style.background = 'rgba(255,255,255,0.02)';
+    }
+  }
+};
+
+const applySelectedPreset = () => {
+  const isPro = selectedPreset === 'pro';
+  const preferences = {
+    plugin_celestial: isPro ? 'true' : 'false',
+    plugin_lunar: isPro ? 'true' : 'false',
+    plugin_inspiration: isPro ? 'true' : 'false',
+    plugin_trends: 'true',
+    plugin_insights: 'true',
+    plugin_pitch: isPro ? 'true' : 'false',
+    plugin_sky: isPro ? 'true' : 'false',
+    plugin_tips: 'true',
+    plugin_locations: isPro ? 'true' : 'false',
+    plugin_packwizard: isPro ? 'true' : 'false',
+    plugin_mock: isPro ? 'true' : 'false',
+    plugin_history: 'true',
+    activity_Walk: 'true',
+    activity_Hike: 'true',
+    activity_Cycle: 'true',
+    activity_Run: 'true'
+  };
+
+  Object.keys(preferences).forEach(k => {
+    localStorage.setItem(k, preferences[k]);
+  });
+
+  fetch('/api/auth/preferences', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ preferences })
+  }).catch(err => console.error("Failed to store welcome preferences:", err));
+
+  if (typeof window.globalApplyPlugins === 'function') {
+    window.globalApplyPlugins();
+  }
+};
+
 function showWelcomeBackDialog() {
   console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
   const overlay = document.createElement('div');
@@ -44,21 +99,39 @@ function showWelcomeBackDialog() {
   
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
-  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
+  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 480px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
   
   dialog.innerHTML = `
     <div style="font-size: 48px; margin-bottom: 15px;">👋</div>
     <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome Back!</h2>
-    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">Great to see you again. Your existing gear libraries and planner profiles have been successfully loaded.</p>
-    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s; margin-top: 20px;">
+    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 13px; margin-bottom: 20px;">Great to see you again. Choose your workspace preset before we launch.</p>
+    
+    <label style="display:block; text-align:left; font-size:11px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
+    <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
+      <!-- Basic Option Card -->
+      <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:6px;">🟢 Basic Version</div>
+        <div style="font-size:9px; color:#888; margin-top:4px; line-height:1.3;">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
+      </div>
+      <!-- Pro Option Card -->
+      <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:6px;">🚀 Pro Version</div>
+        <div style="font-size:9px; color:#888; margin-top:4px; line-height:1.3;">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
+      </div>
+    </div>
+
+    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s; margin-top: 10px;">
       OK, Let's Go!
     </button>
   `;
   
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
+
+  window.globalSetPresetMode('basic');
   
   document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
+    applySelectedPreset();
     overlay.remove();
     localStorage.setItem('has_seen_welcome_message', 'true');
     if (typeof window.globalChangeStep === 'function') {
@@ -82,14 +155,31 @@ function showImportSampleDataDialog() {
   
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
-  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333); transition: all 0.3s ease;';
+  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 480px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333); transition: all 0.3s ease;';
   
   dialog.innerHTML = `
     <div id="first-run-step-1">
       <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
       <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">To get you started, would you like to import the recommended sample gear library? This will populate your clothing and sleep systems.</p>
-      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 25px;">
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 13px; margin-bottom: 20px;">To get you started, choose your workspace preset and import standard libraries.</p>
+      
+      <label style="display:block; text-align:left; font-size:11px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
+      <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
+        <!-- Basic Option Card -->
+        <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+          <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:6px;">🟢 Basic Version</div>
+          <div style="font-size:9px; color:#888; margin-top:4px; line-height:1.3;">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
+        </div>
+        <!-- Pro Option Card -->
+        <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+          <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:6px;">🚀 Pro Version</div>
+          <div style="font-size:9px; color:#888; margin-top:4px; line-height:1.3;">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
+        </div>
+      </div>
+
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 12px; text-align: left; margin-bottom: 12px;">Would you like to import the recommended sample gear library? This populates your clothing and sleep systems.</p>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
         <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
           ✅ Yes, Import Sample Data (Recommended)
         </button>
@@ -120,6 +210,69 @@ function showImportSampleDataDialog() {
   
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
+
+  let selectedPreset = 'basic';
+
+  window.globalSetPresetMode = function(mode) {
+    selectedPreset = mode;
+    const basicCard = document.getElementById('preset-basic-card');
+    const proCard = document.getElementById('preset-pro-card');
+    
+    if (basicCard && proCard) {
+      if (mode === 'basic') {
+        basicCard.style.borderColor = '#3498db';
+        basicCard.style.background = 'rgba(52,152,219,0.05)';
+        proCard.style.borderColor = 'rgba(255,255,255,0.08)';
+        proCard.style.background = 'rgba(255,255,255,0.02)';
+      } else {
+        proCard.style.borderColor = '#3498db';
+        proCard.style.background = 'rgba(52,152,219,0.05)';
+        basicCard.style.borderColor = 'rgba(255,255,255,0.08)';
+        basicCard.style.background = 'rgba(255,255,255,0.02)';
+      }
+    }
+  };
+
+  // Initial trigger to style basic card
+  window.globalSetPresetMode('basic');
+
+  const applySelectedPreset = () => {
+    const isPro = selectedPreset === 'pro';
+    const preferences = {
+      plugin_celestial: isPro ? 'true' : 'false',
+      plugin_lunar: isPro ? 'true' : 'false',
+      plugin_inspiration: isPro ? 'true' : 'false',
+      plugin_trends: 'true', // Insights Weather Trends always enabled in both
+      plugin_insights: 'true', // Insights details always enabled in both
+      plugin_pitch: isPro ? 'true' : 'false',
+      plugin_sky: isPro ? 'true' : 'false',
+      plugin_tips: 'true', // Travel tips enabled in both
+      plugin_locations: isPro ? 'true' : 'false',
+      plugin_packwizard: isPro ? 'true' : 'false',
+      plugin_mock: isPro ? 'true' : 'false',
+      plugin_history: 'true', // History enabled in both
+      activity_Walk: 'true',
+      activity_Hike: 'true',
+      activity_Cycle: 'true',
+      activity_Run: 'true'
+    };
+
+    // Save client local storage
+    Object.keys(preferences).forEach(k => {
+      localStorage.setItem(k, preferences[k]);
+    });
+
+    // Save to database
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to store welcome preferences:", err));
+
+    if (typeof window.globalApplyPlugins === 'function') {
+      window.globalApplyPlugins();
+    }
+  };
   
   // Helpers to hide/show steps
   const showStep = (stepNumber) => {
@@ -132,12 +285,14 @@ function showImportSampleDataDialog() {
   // Handle button clicks
   document.getElementById('skip-import-btn').addEventListener('click', () => {
     console.log("> [FIRST_RUN] User skipped importing sample data.");
+    applySelectedPreset();
     overlay.remove();
     localStorage.setItem('has_seen_welcome_message', 'true');
   });
   
   document.getElementById('import-sample-data-btn').addEventListener('click', async () => {
     console.log("> [FIRST_RUN] User chose to import sample data.");
+    applySelectedPreset();
     showStep(2);
     
     const progressMsg = document.getElementById('first-run-progress-msg');
