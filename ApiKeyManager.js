@@ -85,9 +85,23 @@ const ApiKeyManager = {
   },
 
   async _saveKeys() {
-    const openweather = document.getElementById('openweather-key').value;
-    const nasa = document.getElementById('nasa-key').value;
-    const ipgeolocation = document.getElementById('ipgeolocation-key').value;
+    const openweather = document.getElementById('openweather-key').value.trim();
+    const nasa = document.getElementById('nasa-key').value.trim();
+    const ipgeolocation = document.getElementById('ipgeolocation-key').value.trim();
+
+    // Validation
+    if (openweather && !/^[a-fA-F0-9]{32}$/.test(openweather)) {
+      alert('OpenWeather API Key must be a 32-character hexadecimal string.');
+      return;
+    }
+    if (nasa && !/^[a-zA-Z0-9_]{40}$/.test(nasa) && nasa !== 'DEMO_KEY') {
+      alert('NASA API Key must be a 40-character alphanumeric string or "DEMO_KEY".');
+      return;
+    }
+    if (ipgeolocation && !/^[a-fA-F0-9]{32}$/.test(ipgeolocation)) {
+      alert('IP Geolocation API Key must be a 32-character hexadecimal string.');
+      return;
+    }
 
     try {
       const response = await fetch('/api/auth/api-keys', {

@@ -918,6 +918,39 @@ function setupAuthentication() {
       res.status(500).json({ error: 'An internal error occurred.' });
     }
   });
+
+  // Delete Account Route
+  app.post('/api/auth/delete-account', ensureAuthenticated, async (req, res) => {
+    try {
+      const { password } = req.body;
+      if (!password) {
+        return res.status(400).json({ error: 'Password is required to delete your account.' });
+      }
+      const user = await User.findById(req.user.id).select('+password');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+      if (user.password) {
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+          return res.status(400).json({ error: 'Incorrect password.' });
+        }
+      }
+      
+      // Delete the user from DB
+      await User.findByIdAndDelete(req.user.id);
+      
+      req.logout((err) => {
+        if (err) {
+          return res.status(500).json({ error: 'Failed to clear session.' });
+        }
+        res.json({ success: true, message: 'Account deleted.' });
+      });
+    } catch (err) {
+      console.error('Delete account error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
   
   // Resend Verification Email Route (no auth required — unverified users can't log in)
   app.post('/api/auth/resend-verification', async (req, res) => {
