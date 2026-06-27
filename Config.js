@@ -294,7 +294,8 @@ const PLUGIN_TIERS = {
   packwizard: 'pro',
   mock: 'pro',
   history: 'basic',
-  weather: 'basic'
+  weather: 'basic',
+  geolocation: 'basic'
 };
 
 function getPluginTiers() {
