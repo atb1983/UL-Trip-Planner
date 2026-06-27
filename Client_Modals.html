@@ -11,6 +11,7 @@
       const isOpening = overlay.classList.contains('hidden');
       overlay.classList.toggle('hidden');
       if (isOpening) {
+        if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
         window.updateStorageUsageIndicator();
         window.globalRefreshExcelStatus();
       }
@@ -33,6 +34,7 @@
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
       case 'allGearManager': globalOpenAllGearManagerDirect(); break;
+      case 'plugins': globalOpenPluginsModal(); break;
       case 'map': window.globalOpenMap(); break;
       case 'importCsv': window.globalStartImportFlow(); break;
       case 'logout': window.globalLogout(); break;
@@ -388,4 +390,200 @@
       });
   }
   window.globalHandleProfileChangePassword = globalHandleProfileChangePassword;
+
+  function globalOpenPluginsModal() {
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    if (mc) mc.style.maxWidth = '850px';
+
+    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
+    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
+    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    const sky = localStorage.getItem('plugin_sky') !== 'false';
+    const tips = localStorage.getItem('plugin_tips') !== 'false';
+
+    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+    const actHike = localStorage.getItem('activity_Hike') !== 'false';
+    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+    const actRun = localStorage.getItem('activity_Run') !== 'false';
+
+    const renderPluginCard = (id, label, icon, desc, isChecked) => `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.2s;">
+        <div style="display: flex; align-items: start; gap: 12px;">
+          <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">${icon}</div>
+          <div style="flex: 1;">
+            <div style="font-size: 14px; font-weight: 800; color: #fff;">${label}</div>
+            <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
+          </div>
+          <div style="position: relative; display: inline-block;">
+            <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    const htmlContent = `
+      <div style="padding: 10px 20px; color: #fff;">
+        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
+        
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+          ${renderPluginCard('celestial', 'Celestial Outlook', '🔭', 'Scan future celestial events and lunar tracking details.', celestial)}
+          ${renderPluginCard('lunar', 'Lunar Forecast', '🌙', 'Access moon phases, orbital data, and night-hike advisories.', lunar)}
+          ${renderPluginCard('inspiration', 'Inspiration Card', '🚀', 'Discover suggested hikes, nearby landmarks, and trip ideas.', inspiration)}
+          ${renderPluginCard('trends', 'Weather Trends', '📈', 'Interactive graphs detailing meteorological variations.', trends)}
+          ${renderPluginCard('pitch', 'Pitch Guide', '🏕️', 'Sunset temperature charts and structural setup assistance.', pitch)}
+          ${renderPluginCard('sky', 'Sky Map', '🌌', 'Interactive night-sky timelines, star transits, and stargazing guides.', sky)}
+          ${renderPluginCard('tips', 'Travel Tips', '💡', 'Safety checklists, tactical warnings, and travel preparation advice.', tips)}
+
+          <!-- The 4 Activities Sub-control -->
+          <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
+            <div style="display: flex; align-items: start; gap: 12px;">
+              <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
+              <div style="flex: 1;">
+                <div style="font-size: 14px; font-weight: 800; color: #fff;">Setup Activities</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
+              </div>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Walk" ${actWalk ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚶 Walk
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Hike" ${actHike ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏔️ Hike
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Cycle" ${actCycle ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚴 Cycle
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <input type="checkbox" id="act-Run" ${actRun ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏃 Run
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px;">
+          Save Plugin Settings
+        </button>
+      </div>
+    `;
+    globalShowWebAppModal(htmlContent, "🧩 SYSTEM PLUGINS", false);
+  }
+  window.globalOpenPluginsModal = globalOpenPluginsModal;
+
+  function globalSavePlugins() {
+    const actWalk = document.getElementById('act-Walk').checked;
+    const actHike = document.getElementById('act-Hike').checked;
+    const actCycle = document.getElementById('act-Cycle').checked;
+    const actRun = document.getElementById('act-Run').checked;
+
+    if (!actWalk && !actHike && !actCycle && !actRun) {
+      alert("⚠️ You must enable at least one activity option!");
+      return;
+    }
+
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'pitch', 'sky', 'tips'];
+    plugins.forEach(p => {
+      const el = document.getElementById(`plugin-${p}`);
+      if (el) {
+        localStorage.setItem(`plugin_${p}`, el.checked);
+      }
+    });
+
+    localStorage.setItem('activity_Walk', actWalk);
+    localStorage.setItem('activity_Hike', actHike);
+    localStorage.setItem('activity_Cycle', actCycle);
+    localStorage.setItem('activity_Run', actRun);
+
+    globalCloseWebAppModal();
+    globalApplyPlugins();
+    globalShowToast("Plugin configurations synchronized!");
+    
+    if (typeof lastApiResult !== 'undefined' && lastApiResult) {
+      globalDraw(lastApiResult);
+    } else {
+      window.location.reload();
+    }
+  }
+  window.globalSavePlugins = globalSavePlugins;
+
+  function globalApplyPlugins() {
+    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
+    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
+    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    const sky = localStorage.getItem('plugin_sky') !== 'false';
+    const tips = localStorage.getItem('plugin_tips') !== 'false';
+
+    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+    const actHike = localStorage.getItem('activity_Hike') !== 'false';
+    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+    const actRun = localStorage.getItem('activity_Run') !== 'false';
+
+    const menuList = document.querySelector('.menu-list');
+    if (menuList) {
+      const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
+      if (astroBtn) astroBtn.style.display = celestial ? 'flex' : 'none';
+      
+      const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
+      if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
+    }
+
+    const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
+    if (inspCard) {
+      const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
+      parentCard.style.display = inspiration ? 'block' : 'none';
+    }
+    
+    const actOpts = document.getElementById('activity-opts');
+    const actLabel = actOpts ? actOpts.previousElementSibling : null;
+    const walkOpt = actOpts ? actOpts.querySelector('[data-value^="Walk"]') : null;
+    const hikeOpt = actOpts ? actOpts.querySelector('[data-value^="Hiking"]') : null;
+    const cycleOpt = actOpts ? actOpts.querySelector('[data-value^="Cycling"]') : null;
+    const runOpt = actOpts ? actOpts.querySelector('[data-value^="Running"]') : null;
+
+    if (walkOpt) walkOpt.style.display = actWalk ? 'flex' : 'none';
+    if (hikeOpt) hikeOpt.style.display = actHike ? 'flex' : 'none';
+    if (cycleOpt) cycleOpt.style.display = actCycle ? 'flex' : 'none';
+    if (runOpt) runOpt.style.display = actRun ? 'flex' : 'none';
+
+    const actSelect = document.getElementById('act-in');
+    if (actSelect) {
+      Array.from(actSelect.options).forEach(opt => {
+        if (opt.value.startsWith('Walk')) opt.disabled = !actWalk;
+        if (opt.value.startsWith('Hiking')) opt.disabled = !actHike;
+        if (opt.value.startsWith('Cycling')) opt.disabled = !actCycle;
+        if (opt.value.startsWith('Running')) opt.disabled = !actRun;
+      });
+      if (actSelect.selectedOptions[0]?.disabled) {
+        const firstEnabled = Array.from(actSelect.options).find(o => !o.disabled);
+        if (firstEnabled) {
+          actSelect.value = firstEnabled.value;
+          if (typeof globalSetActivity === 'function') globalSetActivity(firstEnabled.value);
+        }
+      }
+    }
+
+    const showActivitiesSection = (actWalk || actHike || actCycle || actRun);
+    if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
+    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
+
+    const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
+    if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
+
+    const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-card-id') || document.getElementById('pitch-assistant-card');
+    if (pitchCard) pitchCard.style.display = pitch ? 'block' : 'none';
+
+    const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-fullscreen-overlay');
+    if (skyCard) {
+      const parentSky = skyCard.closest('.sit-rep-details') || skyCard;
+      parentSky.style.display = sky ? 'block' : 'none';
+    }
+
+    const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('tips-card-id');
+    if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+  }
+  window.globalApplyPlugins = globalApplyPlugins;
 </script>

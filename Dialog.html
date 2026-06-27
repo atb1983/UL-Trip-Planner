@@ -107,6 +107,7 @@
       Gear Configuration</button>
     <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
       Master Gear Library</button>
+    <button class="menu-item" onclick="globalHandleMenuAction('plugins')"><span class="menu-icon">🧩</span> Plugins</button>
     <div class="menu-divider"></div>
 
      <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
@@ -239,6 +240,7 @@
   <script>
     // This logic runs after all includes are loaded.
     document.addEventListener('DOMContentLoaded', () => {
+      if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
       // Check if we should show the dashboard on load (set after login)
       if (localStorage.getItem('show_dashboard_on_load') === 'true') {
         if (typeof handleFirstRun === 'function') handleFirstRun();
