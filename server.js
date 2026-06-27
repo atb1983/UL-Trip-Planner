@@ -265,10 +265,10 @@ const context = vm.createContext({
             throw new Error("Could not find valid JSON in child process output. Raw output: " + stdout);
           }
 
-          let resBody = "";
+           let resBody = "";
           if (action === 'findOne') {
-            const rowsData = JSON.parse(jsonLine);
-            resBody = JSON.stringify({ document: { category, rows: rowsData } });
+            const docObj = jsonLine && jsonLine !== "null" ? JSON.parse(jsonLine) : null;
+            resBody = JSON.stringify({ document: docObj ? { category, rows: docObj.rows, updatedAt: docObj.updatedAt } : null });
           } else {
             resBody = JSON.stringify({ matchedCount: 1, modifiedCount: 1 });
           }

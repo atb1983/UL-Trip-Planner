@@ -43,12 +43,12 @@ async function run() {
     
     if (action === 'findOne') {
       const doc = await collection.findOne(filter);
-      console.log(JSON.stringify(doc ? doc.rows : []));
+      console.log(JSON.stringify(doc ? { rows: doc.rows, updatedAt: doc.updatedAt } : null));
     } else if (action === 'updateOne') {
       const rows = JSON.parse(payloadJson);
       await collection.updateOne(
         filter,
-        { $set: { category, userId, rows } },
+        { $set: { category, userId, rows, updatedAt: new Date().toISOString() } },
         { upsert: true }
       );
       console.log("SUCCESS");
