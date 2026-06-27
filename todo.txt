@@ -1,28 +1,31 @@
-bugs:
-Select Activity the icons seem height seems small and not vertically aligned with each other. 
-Fetching live data we ned some timeout just in case 
-if we are on teh step_dashboard -> plugins - > if selecting all plugins  - > save configruation. we take the user automatically to teh dashboard   to the tab briefing. this is not correct. 
-
-
 location list
-- remove teh toggle favourite status 
  - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
+
+
+bugs: are on teh step_dashboard -> plugins - > if selecting all plugins  - > save configruation. we take the user automatically to teh dashboard   to the tab briefing. this is not correct. 
+
+
 
 🧩 SYSTEM PLUGINS
   select all checkbox is not vertically aligned with the checkbox icon
 
 
-⚙️ GEAR LOGIC MANAGER rename to item recomendation engine 
+⚙️  LOGIC engine screen  
 - add new rule button is not vertically aligned 
+- copy button needs confirmation . and it should be called duplicate . and any update should be a soft refresh
+- delete need some confirmation
+- import from csv need some validation , we need an export to csv as well. 
+- the import/export, font size,  should be under a setting panel. same thing we did for gear closet view
+- ➕ Add New Recommendation Rule fields should be a dropbox list with the prefill values we have on the configuration related to activities available and tempeature available
+
   - we should be able to delete rules (the whole row we need confiramtion)
-  - we should be able to add new rules (we need at minimun the activity  (it can be all ) and teh tempeature (it can be any )))
-  - we should be able to copy rules (rows)
-  - if no rules are defined we need to suggest (on the table ) to import from CSV or import default rules or creat new rule (we need icon and highlighted text )
   - the positionining of the preview clothing layout is incorrect . it shows offset down instead of vertically centered to the row 
 
 
 Gear closet:
    - undefined items when no items are found
+   - data of the row is not shown correclty when we try to edit it. i.e. brand, 
+   - from teh csv what we import to category field, should be added to the tags field instead
    - ✏️ Edit Gear Item. take a look to the dialog, in terms of UI UX, try to reduce empty space and different height so it is more standard , add ? icons so the user can tap and know more about each input. 
    - the optimization & activity could be filled in automatically if we detect the type of item the user has entered, we only need to do this once if the user hasn´t touched the elements of the tab (so we don´t override the user´s data) but we could have some kind of recommendation button that does override or fill in for the user.
    - 📷 Image URL we could have a button that takes us to google images with info aobut the item so google show the correct image easierly , same as the product url.
