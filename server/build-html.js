@@ -103,6 +103,16 @@ function build() {
     });
   }
   
+  // Copy ApiKeyManager.js and PluginsPresenter.js to public/
+  const clientScripts = ['ApiKeyManager.js', 'PluginsPresenter.js'];
+  clientScripts.forEach(file => {
+    const srcPath = path.join(COMPONENTS_DIR, file);
+    if (fs.existsSync(srcPath)) {
+      fs.copyFileSync(srcPath, path.join(PUBLIC_DIR, file));
+      console.log(`  ✓ Copied: ${file}`);
+    }
+  });
+  
   // Copy CSS files
   const cssFiles = fs.readdirSync(COMPONENTS_DIR).filter(f => f.endsWith('.css') || f.endsWith('.html') && f.includes('Styles'));
   cssFiles.forEach(file => {

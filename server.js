@@ -29,6 +29,7 @@ const port = process.env.PORT || 3000;
 // Middleware
 app.use(express.json({ limit: '15mb' }));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/js', express.static(path.join(__dirname, 'public/js')));
 
 const uri = process.env.MONGO_URI;
 if (!uri) {
@@ -372,7 +373,7 @@ function loadScripts() {
   
   // Sort files to make sure dependency config/theme files load first
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'DesignTokens.js', 'Typography.js'];
-  const sortedFiles = files.filter(f => f.endsWith('.js') && f !== 'server.js' && f !== 'LiveEditor.js')
+  const sortedFiles = files.filter(f => f.endsWith('.js') && !['server.js', 'LiveEditor.js', 'ApiKeyManager.js', 'PluginsPresenter.js'].includes(f))
     .sort((a, b) => {
       const idxA = order.indexOf(a);
       const idxB = order.indexOf(b);
@@ -1151,6 +1152,27 @@ app.get('/terms.html', (req, res) => {
   } catch (err) {
     res.status(500).send("Failed to render terms page: " + err.message);
   }
+});
+
+
+// Serve API Keys modal
+app.get('/api-keys-modal.html', ensureAuthenticated, (req, res) => {
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'ApiKeysModal.html'), 'utf8');
+    res.send(html);
+  } catch (err) {
+    res.status(500).send("Failed to render API Keys modal: " + err.message);
+  }
+});
+
+// Serve ApiKeyManager client script
+app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
+  res.sendFile(path.join(__dirname, 'ApiKeyManager.js'));
+});
+
+// Serve PluginsPresenter client script
+app.get('/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
+  res.sendFile(path.join(__dirname, 'PluginsPresenter.js'));
 });
 
 // POST endpoint to handle client-side RPC calls
